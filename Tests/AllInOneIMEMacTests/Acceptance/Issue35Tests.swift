@@ -1,38 +1,12 @@
 import Foundation
 import Testing
 
-// Issue #35: putting the clipboard back after our own paste records a copy that clipboard history skipped. A terminal
-// paste (a multi-line result going into a terminal, a kept image from ⌃V's history) puts the text or the image on the
-// clipboard (marked transient: never recorded), posts ⌘V (⌃V), then puts back what was there before, with nothing to
-// mark it as ours: at its next look the history sees a change and records it as a new copy. A token copied in a terminal
-// with Secure Keyboard Entry on, rightly skipped then, ends up in clipboard-history.json and ⌃V's panel; what Clear
-// History (or the history turned off and on) has just removed comes back. Expected: our own put-back is never recorded,
-// and a copy made after it still is.
-//
-// The input method's own code can't be imported here (it is an executable target): its TerminalPaste.swift and its
-// ClipboardHistory.swift (`ClipboardHistoryShared`: the recorder over the general pasteboard and the user's file, its
-// look each second, Clear History, the history turned off and on) are compiled into a child process, with the Mac
-// library and the core, as the input method runs them (`ClipboardHistoryShared.start()`, as at launch). There the
-// general pasteboard is a private one of the child's (the Mac's own clipboard is never touched), Paste from Other Apps is
-// Allow, Accessibility is granted, the keys TerminalPaste posts never leave the child (a ⌘V or ⌃V has the terminal read
-// the clipboard, as another app), the child's home is a folder of the test's (the history's file is never the user's),
-// and the stand-ins are those of the input method's own files not compiled in: whether secure input is on (SecureInput),
-// the config as the file has it (LiveConfig, the history on), the log. A look reads what was copied off the main thread,
-// as the input method's does: the history is read once that read is in.
-
 struct Issue35Tests {
-    /// A token, copied in a terminal with Secure Keyboard Entry on.
     static let token = "ghp_issue35SecretTokenCopiedDuringSecureInput"
-    /// What the user had copied before Clear History.
     static let copied = "what the user copied"
-    /// A multi-line result, as `@improve` or `@question` puts one in.
     static let answer = "first line\nsecond line"
-    /// Copied after it all.
     static let later = "a later copy"
 
-    /// A token copied during secure input, rightly not recorded; then, secure input off (another terminal), a multi-line
-    /// result (a kept image) pasted there: the token is put back on the clipboard, and stays out of the history, its
-    /// panel's list and its file. A copy made after is recorded as before.
     @Test(arguments: [Issue35Child.Scenario.secureText, .secureImage])
     func aTokenSkippedDuringSecureInputIsNeverRecordedByThePutBack(_ scenario: Issue35Child.Scenario) throws {
         let report = try Issue35Child.run(scenario)
@@ -44,8 +18,6 @@ struct Issue35Tests {
         #expect(report.final == [Self.later], "a copy after: only it recorded: \(report)")
     }
 
-    /// Clear History pressed while a paste is still to be put back: the history stays empty when it is, its file too; a
-    /// copy made after is recorded as before.
     @Test func clearHistoryDuringAPasteKeepsItCleared() throws {
         let report = try Issue35Child.run(.clear)
         #expect(report.clipboardText == Self.copied, "the clipboard put back as the user had it: \(report)")
@@ -55,8 +27,6 @@ struct Issue35Tests {
         #expect(report.final == [Self.later], "a copy after: only it recorded: \(report)")
     }
 
-    /// The history turned off and on again while a paste is still to be put back (Settings): it stays empty when it is;
-    /// a copy made after is recorded as before.
     @Test func historyTurnedOffAndOnDuringAPasteStaysEmpty() throws {
         let report = try Issue35Child.run(.offOn)
         #expect(report.clipboardText == Self.copied, "the clipboard put back as the user had it: \(report)")
@@ -69,33 +39,20 @@ struct Issue35Tests {
 
 enum Issue35Child {
     enum Scenario: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// The token copied during secure input, then a multi-line result pasted (`TerminalPaste.paste`).
         case secureText = "secure-text"
-        /// The token copied during secure input, then a kept image pasted with ⌃V (`TerminalPaste.pasteImage`).
         case secureImage = "secure-image"
-        /// A copy recorded, a result pasted, Clear History before it is put back (`ClipboardHistoryShared.clear`).
         case clear
-        /// A copy recorded, a result pasted, the history turned off and on before it is put back
-        /// (`ClipboardHistoryShared.apply`, as Settings does).
         case offOn = "off-on"
         var testDescription: String { rawValue }
     }
 
-    /// What the child saw.
     struct Report: Decodable, CustomStringConvertible {
-        /// What the terminal read off the clipboard at each paste key: "text:…", "png:<bytes>".
         var terminalGot: [String]
-        /// The clipboard after the put back, as another app reads it.
         var clipboardText: String?
-        /// The history's items once the paste was put back and the history had looked (an image "<image>").
         var afterPutBack: [String]
-        /// clipboard-history.json's then, read anew.
         var fileAfterPutBack: [String]
-        /// Whether the file's bytes have the token (or what was cleared) in them at all.
         var fileMentionsIt: Bool
-        /// The history's items after a later copy.
         var final: [String]
-        /// The history's items after each step.
         var steps: [String]
 
         var pasted: Bool { terminalGot.contains("text:" + Issue35Tests.answer) || terminalGot.contains { $0.hasPrefix("png:") } }
@@ -115,7 +72,6 @@ enum Issue35Child {
 
     static func run(_ scenario: Scenario) throws -> Report {
         let executable = try compiled.get()
-        // The child's home: the history's file there, never the user's.
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("issue35-home-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -137,7 +93,6 @@ enum Issue35Child {
         try Issue35Harness.stubs.write(to: stubs, atomically: true, encoding: .utf8)
         let clang = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), ["clang", "-c", stubs.path, "-o", stubsObject.path], timeout: 60)
         guard clang.status == 0 else { throw Failure(description: clang.output) }
-        // The Mac library and the core, as `swift test` built them for this target.
         let sources = ["TerminalPaste.swift", "ClipboardHistory.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("issue35")
@@ -152,7 +107,6 @@ enum Issue35Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue35-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -178,8 +132,6 @@ enum Issue35Child {
     }
 }
 
-/// The child's sources: a harness around the input method's TerminalPaste.swift and ClipboardHistory.swift (nothing of
-/// them rewritten), and C stand-ins for Accessibility and posting keys, linked in ahead of the system's.
 private enum Issue35Harness {
     static let stubs = #"""
 #include <stdint.h>

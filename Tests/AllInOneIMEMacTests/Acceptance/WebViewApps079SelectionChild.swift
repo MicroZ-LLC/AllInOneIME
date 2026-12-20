@@ -1,8 +1,3 @@
-// WebViewApps079SelectionTests' child: what follows main.swift's `let arguments = …` in it (see the header of
-// WebViewApps079SelectionTests.swift). The input method's own controller, as shipped (its `chromiumApp`, `electronApp`,
-// `fieldReading`, `readSelectionAfterKey`, `FocusedField`, `PageContextReader`, `FrontContextReader` and
-// `AllInOneIMEInputController.chromiumApps` untouched), a field of the child's own, Accessibility answered by
-// ObsidianChild's C stand-ins (every call recorded), and the app typed in made to run in the Dock's process.
 extension WebViewApps079SelectionChild {
 
     static let swift = #"""
@@ -414,7 +409,6 @@ MainActor.assumeIsolated { WV.main() }
 exit(0)
 """#
 
-    /// What the child adds to ObsidianChild's C stand-ins: a boolean value put on an element.
     static let extraStubs = #"""
 
 void aio_ax_put_bool(const char *element, const char *attribute, int on) {

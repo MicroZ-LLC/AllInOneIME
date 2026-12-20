@@ -3,8 +3,6 @@ import AppKit
 import os
 import SwiftUI
 
-/// A stand-in AI endpoint for the release images' `@reply`: it answers every request with `answer` (three replies),
-/// and nothing leaves this Mac.
 final class ReleaseImageEndpoint: URLProtocol, @unchecked Sendable {
     private static let current = OSAllocatedUnfairLock(initialState: "")
     static var answer: String {
@@ -50,10 +48,6 @@ final class ReleaseImageEndpoint: URLProtocol, @unchecked Sendable {
 }
 
 extension SelfTest {
-    /// The panels 0.6.5's release notes show, in the Chinese interface and in English (`-en`, English typed, no
-    /// Chinese): Translate as You Type's chip over a draft, `@reply` with a screenshot pasted and its replies, the
-    /// notice of `@agent` that took the Chrome page along, and the custom command editor's "Insert text". Made-up
-    /// content, canned answers and a stand-in endpoint: nothing is sent, nothing of the user's is read.
     static func testReleaseImages(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("0.6.5's release images (canned answers)", needs: .composing)
         let saved = (converter: controller.services.converter, settings: settings, load: controller.services.loadSettings,
@@ -85,7 +79,6 @@ extension SelfTest {
         }
         controller.services.loadSettings = { SelfTest.settings }
         controller.services.secureInputActive = { false }
-        // The panels away from the pointer, so no row shows as hovered in the images.
         let screen = NSScreen.screens[0].frame, mouse = NSEvent.mouseLocation
         client.caretRect = NSRect(x: mouse.x < screen.midX ? screen.maxX - 1100 : screen.minX + 80,
                                   y: mouse.y < screen.midY ? screen.maxY - 120 : screen.minY + 520, width: 1, height: 18)
@@ -94,7 +87,6 @@ extension SelfTest {
 
         for english in [false, true] {
             let suffix = english ? "-en" : ""
-            /// Settings for this language's images: its interface, what's typed, what's translated into.
             func use(input: [Language], outputs: [OutputLanguage]) {
                 settings = (try? Config.load()) ?? .default
                 (settings.typeOut, settings.typeOutMistakes) = (false, false)
@@ -113,7 +105,6 @@ extension SelfTest {
                 client.inserted.removeAll()
             }
 
-            // Translate as You Type: on (its notice), a draft typed, the chip near the caret.
             idle()
             use(input: english ? [.english] : [.chinese, .english], outputs: english ? ["es", "fr"].map(OutputLanguage.init) : [.english, OutputLanguage("ja")])
             let model = CannedTranslationModel(answers: [:])
@@ -135,7 +126,6 @@ extension SelfTest {
             client.bundleIDOverride = nil
             controller.activateServer(client)
 
-            // @reply with a screenshot pasted (⌃V): read here, then three replies.
             use(input: english ? [.english] : [.chinese, .english], outputs: english ? [OutputLanguage("es")] : [.english])
             controller.services.converter = ReleaseImageEndpoint.converter()
             controller.services.recognizeText = vision
@@ -166,13 +156,11 @@ extension SelfTest {
             try? Data(controller.preedit.utf8).write(to: snapshotDirectory.appendingPathComponent("release-reply\(suffix).marked.txt"))
             idle()
 
-            // @agent's notice when it took the Chrome page along.
             controller.showNotice(controller.composer.messages.openedTerminal + UIText.withPage("Pipeline #4821 · deploy-web"), client: client)
             _ = pump(timeout: 0.3) { false }
             snapshot("release-agent-page\(suffix)", in: snapshotDirectory)
             idle()
 
-            // The custom command editor's "Insert text": a signature with a blank and the caret's place.
             UIText.choice = english ? "en" : "zh"
             let snippet = CustomCommand(name: "sig", type: .snippet, summary: english ? "Signature" : "签名",
                                         text: english ? "Best regards,\n{name?}\nAcme Design · {date}\n{cursor}" : "祝好，\n{name?}\n示例设计工作室 · {date}\n{cursor}")
@@ -183,7 +171,6 @@ extension SelfTest {
         }
     }
 
-    /// `view` drawn offscreen in the light appearance, whatever this Mac's is, into a PNG of `size`.
     static func renderLight<V: View>(_ view: V, size: NSSize, to url: URL) {
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),

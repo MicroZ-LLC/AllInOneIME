@@ -4,13 +4,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMERime
 
-/// The candidates' keys with the real librime, as macOS's own panel has them (`Config.candidateLayout`): in a row ← → move
-/// the highlight, on from a page's last candidate to the next page's first and back from its first to the previous page's
-/// last (← on the first page's first moves the caret in the pinyin instead: PinyinCaretRimeAcceptanceTests), and ↑↓ turn
-/// the page; in a column ↑↓ move so and ← → turn the page; - = turn it in either. Nothing is put in on
-/// the way, and the pinyin stays as typed. Full pinyin here (the serialized suite's librime): librime alone, with English
-/// words (`EnglishWordsEngine`), through a session (`FakeHost`) and one @'s line of pills; Shuangpin and Zhuyin, deployed as
-/// the app deploys them, in a process of their own (`CandidateKeysSchemeTests`).
 enum CandidateKeys {
     static let right = KeyEvent(keyCode: VirtualKey.right, characters: "\u{F703}")
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
@@ -19,16 +12,12 @@ enum CandidateKeys {
     static let equal = KeyEvent(keyCode: 0x18, characters: "=")
     static let minus = KeyEvent(keyCode: 0x1B, characters: "-")
 
-    /// What is typed with, and how a key is pressed there.
     struct Typing {
         var composer: Composer
-        /// Presses a key: whether it was taken.
         var press: (KeyEvent) -> Bool
-        /// What went into the field so far.
         var committed: () -> [String]
     }
 
-    /// A composer of its own over `engine`.
     static func typing(_ engine: PinyinEngine, scheme: PinyinScheme = .full, horizontal: Bool) -> Typing {
         let composer = Composer(engine: engine, actionKey: .enter)
         composer.pinyinScheme = scheme
@@ -41,8 +30,6 @@ enum CandidateKeys {
         }, committed: { committed })
     }
 
-    /// Checks every key on `typed`'s candidates (pages of them), each from a composition `make` starts afresh. `minusOnFirstPage`:
-    /// "-" on the first page turns none (Zhuyin's types ㄦ there: its key; after a page on it turns back).
     static func check(_ label: String, horizontal: Bool, typed: String, minusOnFirstPage: Bool = true,
                       make: () throws -> Typing) throws {
         let (move, back) = horizontal ? (right, left) : (down, up)
@@ -64,7 +51,6 @@ enum CandidateKeys {
                     "\(label) \(layout): \(what) puts nothing in (\(typing.committed()), \(typing.composer.engine?.rawInput ?? "-"))")
         }
 
-        // Along the page, on to the next one's first from its last, back to its last from the next one's first.
         let typing = try fresh()
         let size = typing.composer.engineState.candidates.count
         let firstPage = typing.composer.engineState.candidates.map(\.text)
@@ -80,8 +66,6 @@ enum CandidateKeys {
         press(typing, back, size - 1, "the previous")
         #expect(at(typing) == [0, 0], "\(label) \(layout): the first")
         if horizontal {
-            // In a row, ← on the first candidate moves the caret: a syllable back (to the start of one), the highlight
-            // on the first candidate for what is before it.
             let caret = typing.composer.engineState.cursor
             press(typing, back, 1, "← on the first")
             #expect(at(typing) == [0, 0] && typing.composer.engineState.cursor < caret,
@@ -93,7 +77,6 @@ enum CandidateKeys {
         }
         asTyped(typing, "moving")
 
-        // The page keys: on and back, nothing before the first page, the highlight on the page's first.
         let pages = [(pageOn, pageBack, horizontal ? "↓ ↑" : "→ ←"), (equal, minus, "= -")]
         for (on, back, name) in pages {
             let typing = try fresh()
@@ -118,7 +101,7 @@ extension RimeEngineTests {
     @Test(arguments: [true, false])
     func candidateKeysInFullPinyin(horizontal: Bool) throws {
         _ = try RimeFixture.startup.get()
-        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))  // read off the main thread since 0.7.6
+        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
         for typed in ["nihao", "shi"] {
             try CandidateKeys.check("librime \(typed)", horizontal: horizontal, typed: typed) {
                 CandidateKeys.typing(try RimeFixture.session(), horizontal: horizontal)
@@ -131,13 +114,10 @@ extension RimeEngineTests {
         }
     }
 
-    /// A first page with English words on it (`EnglishWordsEngine`'s own): ← in a row (↑ in a column) from the next page's
-    /// first goes back to its last row shown, not to the word that comes first; → (↓) from its last row on to the next
-    /// page's first.
     @Test(arguments: [true, false])
     func candidateKeysOnAPageWithEnglishWords(horizontal: Bool) throws {
         _ = try RimeFixture.startup.get()
-        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))  // read off the main thread since 0.7.6
+        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
         let (move, back) = horizontal ? (CandidateKeys.right, CandidateKeys.left) : (CandidateKeys.down, CandidateKeys.up)
         for typed in ["bedrock", "bedro"] {
             let engine = EnglishWordsEngine(base: try RimeFixture.session(), dictionary: dictionary,
@@ -158,18 +138,15 @@ extension RimeEngineTests {
             for _ in 0..<(first.count - 1) { _ = typing.press(back) }
             #expect(typing.composer.engineState.highlighted == 0 && typing.composer.engineState.candidates.first?.text == first.first)
             #expect(typing.committed().isEmpty && engine.rawInput == typed)
-            // Space picks the row highlighted: the first, the word.
             _ = typing.press(space)
             #expect(typing.committed() == [first[0]], "\(typed)")
         }
     }
 
-    /// The same keys through a session (`InputSession`, as the shell hands it the keys): plain typing's candidates are the
-    /// panel's rows, laid out as the setting says.
     @Test(arguments: [CandidateArrangement.horizontal, .vertical])
     func candidateKeysThroughASession(layout: CandidateArrangement) throws {
         _ = try RimeFixture.startup.get()
-        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))  // read off the main thread since 0.7.6
+        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
         for typed in ["nihao", "shi"] {
             try CandidateKeys.check("session \(typed)", horizontal: layout == .horizontal, typed: typed) {
                 let host = try Self.host(layout: layout, dictionary: dictionary)
@@ -182,12 +159,10 @@ extension RimeEngineTests {
         }
     }
 
-    /// One @'s pinyin candidates, a line of pills beside its rows: a row in either layout. ← → move along it, on to the next
-    /// page from its last and back; - = turn its page; ↑↓ move one @'s rows. The pill highlighted is what Space picks.
     @Test(arguments: [CandidateArrangement.horizontal, .vertical])
     func candidateKeysInOneAtsLine(layout: CandidateArrangement) throws {
         _ = try RimeFixture.startup.get()
-        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))  // read off the main thread since 0.7.6
+        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
         let host = try Self.host(layout: layout, dictionary: dictionary)
         host.press(FakeHost.at)
         host.type("shi")
@@ -205,19 +180,15 @@ extension RimeEngineTests {
         #expect(composer.engineState.pageNumber == 1)
         host.press(CandidateKeys.minus)
         #expect(composer.engineState.pageNumber == 0 && composer.engineState.candidates.map(\.text) == first)
-        // ↑↓: one @'s rows; the pinyin stays.
         let row = host.panel?.highlighted
         host.press(CandidateKeys.down)
         #expect(host.panel?.highlighted == row.map { $0 + 1 } && composer.engineState.pageNumber == 0 && composer.engine?.rawInput == "shi")
         #expect(host.document.isEmpty && composer.oneAt != nil)
-        // Space picks the pill highlighted (the last of the first page) into the text after the magic key.
         host.press(CandidateKeys.up)
         host.press(FakeHost.space)
         #expect(composer.draft.hasSuffix(first[size - 1]), "\(composer.draft)")
     }
 
-    /// A session whose level one is the real librime (English words among its candidates), Chinese first, the candidates
-    /// laid out as `layout`.
     static func host(layout: CandidateArrangement, dictionary: EnglishDictionary) throws -> FakeHost {
         var config = Config.default
         config.candidateLayout = layout
@@ -234,8 +205,6 @@ extension RimeEngineTests {
     }
 }
 
-/// Shuangpin (Xiaohe) and Zhuyin, deployed as the app sets them up (`ShuangpinSchemaTests`, `ZhuyinSchemaTests`), each in a
-/// process of its own (`RimeWorker`): the same keys as full pinyin's. Zhuyin's "-" is ㄦ (its key) until a page was turned on.
 struct CandidateKeysSchemeTests {
     let root = TestScratch.temporary("rime-candidate-keys-\(UUID().uuidString)")
 
@@ -251,9 +220,8 @@ struct CandidateKeysSchemeTests {
         try RimeWorker.run("candidate-keys-zhuyin", root: root)
     }
 
-    /// Each key in both layouts on `typed` (one syllable, pages of candidates; and two), librime alone and with English words.
     static func checkScheme(_ scheme: PinyinScheme, typed: [String], minusOnFirstPage: Bool) throws {
-        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))  // read off the main thread since 0.7.6
+        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
         for horizontal in [true, false] {
             for typed in typed {
                 for english in [false, true] {
@@ -280,9 +248,7 @@ struct CandidateKeysSchemeTests {
             try RimeService.shared.start(sharedDataDir: pack, userDataDir: user, logDir: nil, fullCheck: true,
                                          openCCDir: TraditionalChineseRimeTests.openCC)
             try #require(RimeService.shared.waitUntilReady(timeout: 180))
-            // ni hao; shi.
             try checkScheme(.xiaohe, typed: ["nihc", "ui"], minusOnFirstPage: true)
-            // A click in the pinyin line: ni hao shi jie (PinyinCaretRimeTests).
             try RimeEngineTests.PinyinCaretRimeTests.checkClicks("xiaohe", typed: "nihcuijp", scheme: .xiaohe, exact: false) {
                 let session = try #require(RimeService.shared.makeSession())
                 #expect(session.selectSchema(PinyinScheme.xiaohe.schema))
@@ -302,9 +268,7 @@ struct CandidateKeysSchemeTests {
             try RimeService.shared.start(sharedDataDir: pack, userDataDir: user, logDir: nil, fullCheck: true,
                                          openCCDir: TraditionalChineseRimeTests.openCC)
             try #require(RimeService.shared.waitUntilReady(timeout: 180))
-            // ㄋㄧˇ ㄏㄠˇ; ㄕˋ.
             try checkScheme(.zhuyin, typed: ["su3cl3", "g4"], minusOnFirstPage: false)
-            // A click in the line: ㄋㄧˇ ㄏㄠˇ ㄕˋ, a letter for each key (PinyinCaretRimeTests).
             try RimeEngineTests.PinyinCaretRimeTests.checkClicks("zhuyin", typed: "su3cl3g4", scheme: .zhuyin, exact: true) {
                 let session = try #require(RimeService.shared.makeSession())
                 #expect(session.selectSchema(PinyinScheme.zhuyin.schema))

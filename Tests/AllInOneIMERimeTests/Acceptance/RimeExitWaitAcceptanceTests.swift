@@ -6,12 +6,6 @@ import Testing
 import Darwin
 #endif
 
-// The 0.7.8 audit's F2: an exit waits for librime with no limit. `RimeService.endAtExit`, run by exit() (registered
-// with atexit, `RimeService.endsAtExit`), takes `startLock` (held through a start on another thread), then waits for the
-// learned words' sync and librime's deployment, each for as long as it takes: a librime that stays busy kept the input
-// method from ending at all. Required: with `RimeService.exitWaitLimit` set, the process ends within about that long,
-// with status 0. In a copy of this test process (exit() ends it), a different step is held up each time.
-
 private enum RimeExitWait {
     static let childKey = "ALLINONEIME_RIME_EXIT_WAIT_CHILD"
     static var child: String? { ProcessInfo.processInfo.environment[childKey] }
@@ -20,7 +14,6 @@ private enum RimeExitWait {
     static let rootKey = "ALLINONEIME_RIME_EXIT_WAIT_ROOT"
     static let held = DispatchSemaphore(value: 0)
 
-    // The child alone changes the API table, keeping the original functions to call through to librime.
     static let original = RimeService.shared.api.pointee
     static let creations = Locked(initialState: 0)
 
@@ -71,7 +64,6 @@ struct RimeExitWaitAcceptanceTests {
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: try #require(CommandLine.arguments.first))
-        // As RimeWorker runs its workers: the test bundle's argument kept, if there is one.
         if let bundle = CommandLine.arguments.firstIndex(of: "--test-bundle-path"), bundle + 1 < CommandLine.arguments.count {
             let path = CommandLine.arguments[bundle + 1]
             process.arguments = ["--test-bundle-path", path, "--filter", "RimeExitWaitChildTests", path, "--testing-library", "swift-testing"]
@@ -88,13 +80,11 @@ struct RimeExitWaitAcceptanceTests {
         defer { if process.isRunning { kill(process.processIdentifier, SIGKILL) } }
         var text: String { (try? String(contentsOf: output, encoding: .utf8)) ?? "" }
 
-        // The child starts (the test runner, the bundle) and gets to its exit().
         let starting = Date().addingTimeInterval(60)
         while process.isRunning, !text.contains(RimeExitWait.exiting), Date() < starting { Thread.sleep(forTimeInterval: 0.02) }
         try #require(text.contains(RimeExitWait.exiting), "the child got to its exit():\n\(text)")
         let exited = Date()
 
-        // Then it ends within the limit (0.5 s), and some slack; the code as it was waits for the lock forever.
         let ending = exited.addingTimeInterval(5)
         while process.isRunning, Date() < ending { Thread.sleep(forTimeInterval: 0.02) }
         let took = Date().timeIntervalSince(exited)
@@ -152,7 +142,6 @@ struct RimeExitWaitChildTests {
             case "sync": try #require(service.syncUserData())
             default: service.redeploy()
             }
-            // Give the main queue a chance to prepare the next session as soon as maintenance ends.
             let deadline = Date().addingTimeInterval(15)
             while (!service.isReady || creations.withLock({ $0 }) == before), Date() < deadline {
                 try await Task.sleep(for: .milliseconds(20))
@@ -178,7 +167,6 @@ struct RimeExitWaitChildTests {
             }
             try #require(RimeExitWait.held.wait(timeout: .now() + 5) == .success)
         case "sync":
-            // Skipping the sync altogether and proceeding to teardown would also exit quickly.
             api.pointee.join_maintenance_thread = { _exit(4) }
             api.pointee.run_task = { task in
                 let result = RimeExitWait.original.run_task(task)
@@ -199,7 +187,6 @@ struct RimeExitWaitChildTests {
                 RimeExitWait.block("finalize")
             }
         case "trail":
-            // Stall only the writes *after* finalize, as a disk write might. No app watchdog in this child.
             api.pointee.finalize = {
                 RimeExitWait.original.finalize()
                 guard let queue = Mirror(reflecting: RimeService.trail).descendant("queue") as? DispatchQueue else { _exit(3) }

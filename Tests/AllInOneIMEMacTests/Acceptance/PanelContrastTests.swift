@@ -1,12 +1,6 @@
 import Foundation
 import Testing
 
-/// Compiles the executable's real CandidateView with AppKit, as CandidatePanelLayoutTests does.
-/// Assumed implementation seam: CandidateView.palette(appearance:increaseContrast:) returns the colors
-/// actually used to draw row comments, pinyin numbers, and selected rows (selectedFill,
-/// selectedBorder, selectedBorderWidth). CandidateView.handoffTargets exposes each clickable
-/// destination's shortcut, keycapFrame, and targetFrame. PanelPointer.Handlers accepts a
-/// handoff callback carrying the one-based digit used by the matching ⌘digit shortcut.
 @Suite(.serialized)
 struct PanelContrastTests {
     @Test func rowCommentsAndPinyinNumbersUseAccessibleSemanticColors() throws {

@@ -2,25 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// Spec (0.7.6 review fix 1, item 2): a kept draft (@q typed, the field left without a click) comes back only in the SAME
-// field. Where Accessibility tells no focused element (identity nil: no Accessibility permission, or a web page whose
-// focus is no text element) the field can't be told again, so the draft is DROPPED when the user leaves and returns, in
-// every app EXCEPT an app that tells no field (`FieldInfo.tellsNoField`: WeChat) with Accessibility granted, where nil
-// is allowed and the draft comes back (README, CHANGELOG). Real, equal element identities bring it back in any app; a
-// different element drops it. A key typed in another app's field drops a draft kept, even where Accessibility told no
-// element there.
-//
-// The controller runs in a child (Sources/AllInOneIME compiled with this file's harness in main.swift's place, and a C
-// stand-in for `AXIsProcessTrusted` the child switches): fields of its own, no real Accessibility, nothing typed into
-// another app.
-
 @Suite(.serialized)
 struct Review076RevFix1KeptDraftAcceptanceTests {
     static let weChat = "wechat", chromium = "chromium", native = "native"
 
-    /// Leave a draft and come back with Accessibility telling nothing (`nil`) both times. Not ("chromium", "ax") any more:
-    /// since the 0.7.6 Obsidian spec an app built on Chromium or Electron with Accessibility allowed gets it back, as
-    /// WeChat does (ObsidianKeptDraftAcceptanceTests); "chromium" here is Slack, told so only where it is installed.
     @Test(arguments: [
         ("native", "ax"), ("native", "noax"), ("chromium", "noax"), ("wechat", "noax"),
     ])
@@ -32,27 +17,22 @@ struct Review076RevFix1KeptDraftAcceptanceTests {
         #expect(report["typed"] == "", "nothing of the draft in the field: \(report)")
     }
 
-    /// WeChat tells no field at all: with Accessibility granted a nil element is the field, and the draft comes back.
     @Test func weChatWithAccessibilityTheDraftComesBack() throws {
         let report = try Review076RevFix1Child.run("nil:wechat:ax")
         #expect(report["keptOnLeave"] == "true" && report["restored"] == "true" && report["input"] == "q", "\(report)")
     }
 
-    /// Must stay: a normal app's real, equal element identities: the draft comes back.
     @Test(arguments: ["native", "chromium", "wechat"]) func theSameElementTheDraftComesBack(_ app: String) throws {
         let report = try Review076RevFix1Child.run("same:\(app):ax")
         #expect(report["keptOnLeave"] == "true" && report["restored"] == "true" && report["input"] == "q" && report["typed"] == "", "\(report)")
     }
 
-    /// Must stay: a different element: dropped, nothing in the field.
     @Test(arguments: ["native", "chromium", "wechat"]) func anotherElementTheDraftGoes(_ app: String) throws {
         let report = try Review076RevFix1Child.run("other:\(app):ax")
         #expect(report["keptOnLeave"] == "true", "\(report)")
         #expect(report["restored"] == "false" && report["kept"] == "false" && report["composing"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// A draft kept with a real element; another app's controller activated where Accessibility tells no element (the
-    /// early return of `watchFocus`); a key typed there drops the kept draft, which then doesn't come back.
     @Test func aKeyTypedInAnotherAppDropsTheDraftEvenWithNoElementToldThere() throws {
         let report = try Review076RevFix1Child.run("elsewhere")
         #expect(report["keptOnLeave"] == "true" && report["keptAfterSettle"] == "true", "premise: \(report)")
@@ -144,7 +124,6 @@ enum Review076RevFix1Child {
         return executable
     }
 
-    /// Accessibility allowed or not, as the child says (`revfix1_set_ax`); no key tap; secure input off.
     static let stubSource = #"""
 static volatile int revfix1_ax = 1;
 void revfix1_set_ax(int allowed) { revfix1_ax = allowed; }

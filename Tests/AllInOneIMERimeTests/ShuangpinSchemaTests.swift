@@ -4,9 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMERime
 
-/// Shuangpin (`PinyinScheme`) on rime-ice's own Shuangpin schemas and the real librime: the spelling rules the core reads
-/// the schemes' letters by are the schemas' own, and a scheme picked is deployed and typed with as the app sets it up
-/// (the patch the settings write for its schema, the schema list), in a process of its own (`RimeWorker`).
 struct ShuangpinSchemaTests {
     let root = TestScratch.temporary("rime-shuangpin-\(UUID().uuidString)")
     static var runs: Bool {
@@ -18,8 +15,6 @@ struct ShuangpinSchemaTests {
         try String(contentsOf: RimeFixture.sharedData.appendingPathComponent("\(scheme.schema).schema.yaml"), encoding: .utf8)
     }
 
-    /// Each scheme's spelling rules (`PinyinScheme.algebra`, which `Pinyin.Reading` reads the letters by) are its
-    /// schema's, in order; and each schema has what the patch needs: its Traditional switch, its spelling rules.
     @Test(.enabled(if: RimeWorker.dataAvailable || RimeWorker.required, "needs rime-ice (make deps)"))
     func theSchemesRulesAreRimeIces() throws {
         for scheme in PinyinScheme.shuangpin {
@@ -38,8 +33,6 @@ struct ShuangpinSchemaTests {
         try RimeWorker.run("shuangpin-app", root: root)
     }
 
-    /// What librime commits after the part picked on Return, when nothing is learned (`RimeSession.learns` off): the
-    /// letters typed after it, not as many as the preedit spells out ("xiang" for "xl").
     @Test func lettersAfterThePickAreTheKeysTyped() {
         func composition(_ preedit: String, picked: String) -> RimeSession.Composition {
             let bytes = Array(preedit.utf8), start = picked.utf8.count
@@ -56,7 +49,6 @@ struct ShuangpinSchemaTests {
             let pack = try RemovedCandidatesFilterRimeTests.pack(root, code: "rime-lua",
                                                                  script: String(contentsOf: RemovedCandidatesFilterRimeTests.script, encoding: .utf8))
             let user = root.appendingPathComponent("Rime")
-            // As `RimeStartup` writes them: the patch for both schemas (f ↔ h, Taiwan's characters), and the schema list.
             let outcome = try FuzzyPinyin.apply(["f-h"], characters: .taiwan, scheme: .xiaohe,
                                                 schema: pack.appendingPathComponent("rime_ice.schema.yaml"), userDir: user)
             #expect(outcome == .written)
@@ -69,7 +61,6 @@ struct ShuangpinSchemaTests {
             #expect(RimeService.shared.deploymentStatus == .succeeded)
             let session = try #require(RimeService.shared.makeSession())
             #expect(session.schema == "rime_ice", "a new session starts in full pinyin")
-            // Not deployed: refused, full pinyin's kept.
             #expect(!session.selectSchema("double_pinyin_mspy") && session.schema == "rime_ice")
             #expect(session.selectSchema("double_pinyin_flypy") && session.schema == "double_pinyin_flypy")
             func type(_ letters: String) -> [String] {
@@ -78,16 +69,11 @@ struct ShuangpinSchemaTests {
                 return session.snapshot().candidates.prefix(5).map(\.text)
             }
             #expect(type("nihc").contains("你好"))
-            // Moved onto a Text Replacement's phrase (0.7.7): a punctuation key puts it in, then the mark; Xiaohe's
-            // ";" is no key of its own.
             for (key, mark) in [(Int32(0x2C), "，"), (0x3B, "；"), (0x2E, "。")] {
                 let typed = PhraseBeforeMark.type("nihc", on: session, schema: "double_pinyin_flypy", then: key)
                 #expect(typed.rows.dropFirst().first == PhraseBeforeMark.phrase && typed.highlighted == 1, "\(typed)")
                 #expect(typed.committed == PhraseBeforeMark.phrase + mark && !typed.composing, "\(typed)")
             }
-            // Every syllable's keys as the core reads Xiaohe (`Pinyin.Reading`, with f ↔ h) are librime's: each types a
-            // character of its own, but for two syllables of the core's list (`Pinyin.syllables`) rime-ice has no
-            // character of: nia and nun (full pinyin reads them as ni a, nu n).
             let rules = FuzzyPinyin.pairs.filter { $0.id == "f-h" }.flatMap(\.rules) + PinyinScheme.xiaohe.algebra
             let codes = Pinyin.reading(fuzzy: ["f-h"], scheme: .xiaohe).spellings
             #expect(codes.count > 400 && codes.allSatisfy { $0.count == 2 }, "\(codes.filter { $0.count != 2 })")
@@ -100,7 +86,6 @@ struct ShuangpinSchemaTests {
             #expect(!type("nihc").contains("你好"), "the candidates removed are left out")
             session.setRemovedCandidates([])
 
-            // Nothing learned: Return after a part picked puts in the part and the keys typed after it.
             session.learns = false
             session.clearComposition()
             for byte in "nihcxlma".utf8 { _ = session.processKey(Int32(byte), mask: 0) }
@@ -116,7 +101,6 @@ struct ShuangpinSchemaTests {
             #expect(session.processKey(RimeKey.returnKey, mask: 0))
             #expect(session.takeCommit() == "你好xlma")
 
-            // Full pinyin again on the same session, and the list back to it alone (the scheme's patch removed).
             #expect(session.selectSchema("rime_ice"))
             session.learns = true
             #expect(type("nihao").contains("你好"))

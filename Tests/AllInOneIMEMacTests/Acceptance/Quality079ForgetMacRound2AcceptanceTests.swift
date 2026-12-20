@@ -1,40 +1,10 @@
 import Foundation
 import Testing
 
-/// Quality review 0.7.9, privacy, round 2: an adversarial review of "Remember recent questions turned off forgets them
-/// for good" (e489a5ed: QuestionHistoryStore.swift, `finishForgetAtLaunch`, the record `recent-questions-forgetting`
-/// beside the config file). Decided:
-/// - Remember turned on again is not undone by a later launch. When the forget's record is still there at a launch (its
-///   delete failed, or a quit or a crash came while it was queued) and the user turned Remember on again since, the
-///   launch leaves Remember on in the config and keeps the questions asked after it was on again (those in the file, and
-///   the next one asked); the ones forgotten before (dated before the record) stay forgotten: deleted, never listed.
-/// - When Remember wasn't turned on again, the launch finishes the forget as before: Quality079ForgetMacLaunchSeam…
-///   (`crash-after-mark` there is the same config file, Remember on in it, with no turning on again: the launch saves it
-///   off), kept as they are.
-///
-/// The first process is this file's child (`round2`) in a home of the test's; the launches again are the same child in
-/// the same home, each calling `QuestionHistoryStore.finishForgetAtLaunch()` first, as `runServer` does (main.swift:200).
 @Suite(.serialized)
 struct Quality079ForgetMacRound2AcceptanceTests {
     typealias Child = Quality079ForgetMacChild
 
-    /// The user turns Remember off, then on again in Settings (the window saves it on), and the forget isn't done when
-    /// the input method ends. `failed-delete`: the delete fails (the questions' folder read-only), and fails again when
-    /// Remember is turned on; then the folder is writable again and the input method quits. `queued-crash`: the delete
-    /// waits in the questions' file queue (a write under way) while Remember goes off and on again; then the input method
-    /// ends there (a crash). In both, a question asked a moment after Remember was on again is in the questions file
-    /// beside the forgotten one.
-    ///
-    /// Launched again: Remember is still on in the config; the question asked after is kept and listed; the forgotten
-    /// one is gone from the file and not listed; the next question asked is kept as the input method keeps one
-    /// (`SessionServices.mac.recordQuestion`: Remember on in the config as it parses now). Launched once more: the same.
-    ///
-    /// Expected today: FAIL. The record stays as the switch-off wrote it: `rememberTurnedOn` (QuestionHistoryStore.swift:
-    /// 165-171) only marks the switch settled in this process, and the record goes only once the delete is done
-    /// (`finishIfDone`, :231-238). At the next launch `finishForgetAtLaunch` (:146-153) finds it and does the whole forget
-    /// again, `begin(savingSwitch: true)`: "Remember" saved off in the config file (`saveSwitchOff`, :257-270) and the
-    /// whole questions file emptied (`delete`, :198-214), the question asked after Remember was on again with it; the
-    /// next question isn't kept (Remember is off). The user's "on" is undone without a word, and stays undone.
     @Test(arguments: ["failed-delete", "queued-crash"])
     func rememberTurnedOnAgainIsNotUndoneByTheNextLaunch(_ how: String) throws {
         let home = try Child.home()
@@ -55,8 +25,6 @@ struct Quality079ForgetMacRound2AcceptanceTests {
                 "a later launch lost questions asked with Remember on: \(again)")
         #expect(again["oldShown"] == "false", "\(again)")
     }
-
-    // MARK: The child's ways
 
     static let ways = #"""
 
@@ -164,31 +132,10 @@ struct Quality079ForgetMacRound2AcceptanceTests {
     """#
 }
 
-/// Quality review 0.7.9, privacy, round 2: the self-test never reads or writes the user's config, sync record or recent
-/// questions, also while a forget of the user's questions is under way (its record beside the user's config).
-///
-/// Through SelfTest.run's own setup as SelfTest.swift has it, with no seam: its lines after its waits for another
-/// self-test and a locked screen (`endIfScreenLocked()`) up to its first wait for secure input (`_ = secureInputGoes()`)
-/// are compiled into the child as a function of `SelfTest` (`Quality079ForgetMacChild.selfTestSetup`), the way the
-/// children take main.swift up to its dispatch; nothing else of the self-test runs (no field, window or key). The child's
-/// home stands for the user's: its config folder and the app's data folder are "the user's".
 @Suite(.serialized)
 struct Quality079ForgetMacRound2SelfTestAcceptanceTests {
     typealias Child = Quality079ForgetMacChild
 
-    /// The input method ended midway through turning Remember off (iCloud sync on; the delete queued, the switch not
-    /// saved: its record left beside the config, the questions still on disk); the self-test starts. Its setup changes
-    /// nothing in the user's config folder nor in the app's data folder: the config (Remember as it was), the sync's
-    /// mark, the record (the input method finishes that forget at its own launch), the questions. Its own list of
-    /// questions starts empty, and its config is its own.
-    ///
-    /// Expected today: FAIL. SelfTest.run (SelfTest.swift:2606-2615) points the questions at its own file and clears it
-    /// (`QuestionHistoryStore.clear()`) before `useOwnConfig`: the clear reads `history`, whose `forgetUnderWay`
-    /// (QuestionHistoryStore.swift:110-113) runs `finishForgetAtLaunch` once, on the main thread, while
-    /// `Config.defaultURL` is still the user's. It finds the user's record and finishes that forget in the self-test's
-    /// process: the sync's mark written again in the user's sync folder (`questionsForgotten`,
-    /// ICloudSyncController.swift:399-421, the user's engine, sync on in the user's config) and "Remember" saved off in
-    /// the user's config file (`saveSwitchOff`, QuestionHistoryStore.swift:257-270).
     @Test func theSelfTestTouchesNothingOfTheUsersWhileTheirForgetIsUnderWay() throws {
         let home = try Child.home()
         defer { Child.remove(home) }
@@ -203,16 +150,12 @@ struct Quality079ForgetMacRound2SelfTestAcceptanceTests {
         #expect(r["ownListEmpty"] == "true" && r["ownConfig"] == "true", "\(r)")
     }
 
-    /// Control: with no forget under way, the self-test's setup changes nothing of the user's either, its own list starts
-    /// empty (a question a run before left in its file cleared), and its config is its own.
     @Test func withNoForgetUnderWayTheSelfTestTouchesNothingOfTheUsers() throws {
         let r = try Child.run(Child.round2SelfTest, "self-test-starts-plain")
         #expect(r["sliced"] == "true", "SelfTest.run's setup wasn't found in SelfTest.swift (see selfTestSetup): \(r)")
         #expect(r["usersChanged"] == "", "the self-test changed the user's files: \(r)")
         #expect(r["ownListEmpty"] == "true" && r["ownConfig"] == "true", "\(r)")
     }
-
-    // MARK: The child's ways
 
     static let ways = #"""
 
@@ -301,19 +244,12 @@ struct Quality079ForgetMacRound2SelfTestAcceptanceTests {
 }
 
 extension Quality079ForgetMacChild {
-    /// The child of Quality079ForgetMacRound2AcceptanceTests (uses only what the app has: `finishForgetAtLaunch`,
-    /// `forgetRecordURL`, `SessionServices.mac`).
     static let round2 = Kind(name: "round2", parts: [Quality079ForgetMacRound2AcceptanceTests.ways], ways: ["ForgetRound2Ways"])
 
-    /// The child of Quality079ForgetMacRound2SelfTestAcceptanceTests: its ways and SelfTest.run's setup.
     static let round2SelfTest = Kind(name: "round2-selftest",
                                      parts: [Quality079ForgetMacRound2SelfTestAcceptanceTests.ways, selfTestSetup],
                                      ways: ["ForgetRound2SelfTestWays"])
 
-    /// `SelfTest.q079SelfTestSetup(snapshotDirectory:)`: the lines of `SelfTest.run(snapshotDirectory:…)` (SelfTest.swift)
-    /// after its last wait before its setup (`endIfScreenLocked()`: another self-test, a locked screen) up to its first
-    /// wait for secure input (`_ = secureInputGoes()`), in their order, with `run`'s other arguments as `make selftest`
-    /// passes them (none); it says false when those lines aren't found.
     static var selfTestSetup: String {
         let file = repository.appendingPathComponent("Sources/AllInOneIME/SelfTest.swift")
         var body = "        return false"

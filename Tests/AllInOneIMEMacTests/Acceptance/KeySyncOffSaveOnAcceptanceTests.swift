@@ -1,8 +1,6 @@
 import Foundation
 import Testing
 
-/// Key sync turned off while its copy-back is still waiting, a key saved here meanwhile (login keychain only), then key
-/// sync turned on again before the copy-back ran: the child of Review076SecondPassChild.swift, way in KeySyncOffChild.swift.
 @Suite("Key sync turned off, a key saved, turned on again", .serialized)
 struct KeySyncOffSaveOnAcceptanceTests {
     @Test func aKeySavedWhileKeySyncWasOffIsNotShadowedByTheOldSyncedOne() throws {

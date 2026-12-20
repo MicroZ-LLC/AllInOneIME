@@ -2,19 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// Issue #362 (0.7.7), decision (d): a cheap self-test guard, in the test target only. `NSWindow`'s geometry setters called
-// off the main thread are what the freeze's exception came from (HANG-REPRO.md section A: setContentMinSize: raises
-// "NSWindow geometry should only be modified on the main thread!", the others trap inside AppKit with no name). The guard
-// is a dylib built at test time from `Freeze362GeometryGuard.source` (an Objective-C constructor that swizzles
-// setFrame:display:, setFrame:display:animate:, setContentSize:, setFrameOrigin:, setFrameTopLeftPoint:, setContentMinSize:,
-// setContentMaxSize:, setMinSize:, setMaxSize:): called off the main thread it prints `GEOMETRY-GUARD off-main <selector>`
-// and a stack to stderr (and to the file in FREEZE362_GUARD_LOG), then traps (`__builtin_trap`), unless
-// FREEZE362_GUARD_MODE=log (only reports and calls the original). It is loaded with DYLD_INSERT_LIBRARIES into a process
-// that inherits the variable: the children of the existing panel/window tests inherit the test process's environment.
-// The tests here prove it on a tiny child: an off-main setFrame and setContentMinSize trap and are named, on main nothing
-// happens, and without the guard the off-main minimum-size set raises (caught) instead of trapping.
-//
-// Run the existing tests under it (needs `DYLD_INSERT_LIBRARIES` to reach the test children): see Freeze362's report.
 enum Freeze362GeometryGuard {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
@@ -27,7 +14,6 @@ enum Freeze362GeometryGuard {
         var description: String { "[\(signal.map { "signal \($0)" } ?? "exit \(status)")] \(output)" }
     }
 
-    /// The proof child run with `mode` ("main", "off-frame", "off-min"), the guard in or not.
     static func run(_ mode: String, guarded: Bool) throws -> Run {
         let built = try compiled.get()
         let log = TestScratch.temporary("freeze362-guard-\(UUID().uuidString).log")
@@ -80,7 +66,6 @@ enum Freeze362GeometryGuard {
         guard process.terminationStatus == 0 else { throw Failure(description: "clang \(arguments): \(text)") }
     }
 
-    // GUARD-SOURCE-BEGIN
     static let source = #"""
         #import <AppKit/AppKit.h>
         #import <execinfo.h>
@@ -152,10 +137,7 @@ enum Freeze362GeometryGuard {
             if (file) { fprintf(file, "GEOMETRY-GUARD loaded in %s\n", getprogname()); fclose(file); }
         }
         """#
-    // GUARD-SOURCE-END
 
-    /// A window, its geometry set on the main thread ("main") or on a thread of its own ("off-frame": setFrame:display:,
-    /// "off-min": setContentMinSize: inside @try, as a framework that swallows what it raises).
     static let proofChild = #"""
         #import <AppKit/AppKit.h>
         int main(int argc, const char **argv) {
@@ -209,7 +191,6 @@ struct Freeze362GeometryGuardTests {
         #expect(!run.output.contains("off-main"), "\(run)")
     }
 
-    /// Without the guard the off-main minimum size raises a catchable exception: the guard is what makes it a trap.
     @Test func withoutTheGuardAnOffMainMinimumSizeIsRaisedAndCaught() throws {
         let run = try Guard.run("off-min", guarded: false)
         #expect(!run.output.contains("GEOMETRY-GUARD"), "\(run)")

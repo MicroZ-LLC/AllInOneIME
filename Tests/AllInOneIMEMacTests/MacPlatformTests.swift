@@ -3,8 +3,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEMac
 
-/// The Mac's platform (`Platform.mac`), as the input method, its command line and the installer install it: programs
-/// through `MacProcessLauncher`. Scoped to each test (`Platform.override`), with an in-memory secret store.
 struct MacPlatformTests {
     var mac: Platform {
         var platform = Platform.mac
@@ -15,17 +13,14 @@ struct MacPlatformTests {
     @Test func programsGoThroughTheMacsLauncher() throws {
         let launcher = try #require(Platform.mac.processes as? MacProcessLauncher)
         #expect(launcher.canLaunch)
-        // The login shell's PATH (an input method started by launchd has only the system's) and variables.
         #expect(launcher.environment == ShellEnvironment.current)
         #expect(launcher.loginEnvironment == ShellEnvironment.login)
-        // The developer tools' stand-ins count only with the tools (`DeveloperTools`).
         for program in ["/usr/bin/python3", "/usr/bin/git", "/bin/sh"].map(URL.init(fileURLWithPath:)) {
             #expect(launcher.isRunnable(program)
                 == (!DeveloperTools.isStandIn(program) || DeveloperTools.installed(in: DeveloperTools.folders)))
         }
     }
 
-    /// A program run with no environment of its own gets the login shell's PATH.
     @Test func aProgramGetsTheLoginShellsPath() async throws {
         let command = CustomCommand(name: "path", type: .run, argv: ["/usr/bin/printenv", "PATH"])
         let path = try await Platform.$override.withValue(mac) {
@@ -36,7 +31,6 @@ struct MacPlatformTests {
         #expect(path == ShellEnvironment.current["PATH"])
     }
 
-    /// A key set in the login shell is found there when the keychain has none (`APIKeys.load`).
     @Test func keysFromTheLoginShell() throws {
         let (name, value) = try #require(ShellEnvironment.login.first { $0.key == "PATH" },
             "the login shell gave no PATH in \(ShellEnvironment.loginReadTimeout) s")
@@ -49,8 +43,6 @@ struct MacPlatformTests {
     }
 }
 
-/// How long the login shell has: the input method's 10 s; a test run, what ALLINONEIME_LOGIN_SHELL_TIMEOUT says (`make test`:
-/// 60 s, so a loaded runner's slow shell doesn't leave `ShellEnvironment.login` empty for the whole run).
 struct LoginShellTimeoutTests {
     @Test(arguments: [
         (nil, 10.0), ("60", 60), ("2.5", 2.5), ("0", 10), ("-1", 10), ("abc", 10), ("", 10),
@@ -62,8 +54,6 @@ struct LoginShellTimeoutTests {
     }
 }
 
-/// The keys' store as `Platform.mac` chooses it: the test process has no keychain entitlement, so it is the login
-/// keychain, as in 0.6.4 (an input method signed with the provisioning profile gets `KeySync.system`'s routed store).
 struct MacPlatformKeysTests {
     @Test func withoutTheEntitlementKeysStayInTheLoginKeychain() {
         #expect(!APIKeys.Keychain.processIsEntitled)
@@ -72,15 +62,12 @@ struct MacPlatformKeysTests {
     }
 }
 
-/// The keychain access group the Makefile signs the input method with is the one the core queries: KEYCHAIN_GROUPS,
-/// its team the Makefile's TEAM_ID (`$(TEAM_ID)`, as 0.7.4 writes it).
 struct KeychainGroupTests {
     @Test func theMakefilesGroupIsTheCoresAccessGroup() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let makefile = try String(contentsOf: root.appendingPathComponent("Makefile"), encoding: .utf8)
         let lines = makefile.split(separator: "\n")
-        /// The value the Makefile gives `name` (`name := value`).
         func value(_ name: String) -> String? {
             lines.first { $0.split(separator: " ").first.map(String.init) == name }?
                 .split(separator: "=", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) }

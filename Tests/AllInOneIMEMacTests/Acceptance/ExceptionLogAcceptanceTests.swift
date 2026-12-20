@@ -1,16 +1,6 @@
 import Foundation
 import Testing
 
-// Acceptance tests for the exception log and its start with the input method (0.7.8, after the installed input method
-// hung: an Objective-C exception raised on a background thread was caught and swallowed by the system's frameworks,
-// which left SwiftUI's lock taken and the main thread waiting on it for good, and nothing in the log said so). From the
-// spec: every Objective-C exception is logged as it is raised, with its name, the thread it was raised on and the stack
-// of the symbols it was raised from, one that is caught and swallowed too; its reason cut to 200 characters; at most 5
-// logs of one exception name a run; an uncaught exception handler set before it is still called; nothing a user typed
-// is logged. `HangLog.start()` starts this log and the main-thread watchdog when the input method starts.
-//
-// Each case runs in a process of its own (HangDiagnosticsAcceptanceChild says why and how).
-
 struct ExceptionLogAcceptanceTests {
     typealias Child = HangDiagnosticsAcceptanceChild
 
@@ -32,7 +22,6 @@ struct ExceptionLogAcceptanceTests {
         #expect(onMain.onMain && !onMain.uncaught, "\(onMain)")
         #expect(!onMain.thread.isEmpty)
 
-        // As it is raised: the log has it before the code that catches it runs.
         let expected = ["reported \(Child.onThread)", "caught", "reported \(Child.onMain)", "caught"]
         #expect(outcome.events == expected, "the order of the logs and the catches")
     }
@@ -67,7 +56,6 @@ struct ExceptionLogAcceptanceTests {
 struct HangLogAcceptanceTests {
     typealias Child = HangDiagnosticsAcceptanceChild
 
-    /// The input method's start (main.swift) starts both.
     @Test func theInputMethodStartsTheHangLogWhenItStarts() throws {
         let main = try String(contentsOf: Child.repository.appendingPathComponent("Sources/AllInOneIME/main.swift"),
                               encoding: .utf8)
@@ -77,10 +65,6 @@ struct HangLogAcceptanceTests {
         #expect(!calls.isEmpty, "main.swift doesn't call HangLog.start()")
     }
 
-    /// `HangLog.start()` as the input method calls it: an exception swallowed on a thread of its own is logged with its
-    /// thread and stack, and without what was typed; a stall of the main thread (real time, the input method's watch:
-    /// `StallWatch.standard`, audit E) is logged once, at the first one-second stage, with the main thread's stack, and its
-    /// end once. The child lets the main thread go after 3 s, before the next stage at 10 s.
     @Test func hangLogStartLogsSwallowedExceptionsAndStallsOfTheMainThread() async throws {
         let outcome = try await Child.run("hanglog", timeout: 240)
         let before = outcome.logs("before"), held = outcome.logs("held"), after = outcome.logs("after")
@@ -95,7 +79,6 @@ struct HangLogAcceptanceTests {
         if outcome.values["controlVisible"] == "false" {
             #expect(!outcome.logs.contains { $0.message.contains(typed) }, "what was typed is in the log:\n\(summary)")
         } else {
-            // This Mac's log shows private values: what's private can't be told from what isn't here.
             print("HangLogAcceptanceTests: private values show in this Mac's log; the typed-text check was skipped")
         }
 
@@ -103,7 +86,6 @@ struct HangLogAcceptanceTests {
         let stalls = MainThreadWatchdogAcceptanceTests.durations(in: held)
         #expect(stalls.count == 1, "stall events while the main thread was held: \(stalls)\n\(summary)")
         let stall = try #require(stalls.first)
-        // Allow timer leeway and rounding, but the old two-second limit must fail both checks.
         #expect(stall >= 1 && stall < 2, "first stall reported as \(stall) s")
         let firstHeld = try #require(outcome.logs.first { $0.phase == "held" })
         #expect(firstHeld.at >= 0.9 && firstHeld.at < 2, "logged \(firstHeld.at) s after the main thread was held")

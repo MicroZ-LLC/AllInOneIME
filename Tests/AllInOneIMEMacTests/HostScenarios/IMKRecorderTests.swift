@@ -4,8 +4,6 @@ import AppKit
 import Foundation
 import Testing
 
-/// The developer's IMK call recorder (`IMKRecorder`): off unless its variable is set, and then every call of the field
-/// and its answer in the host-call recording's lines, typed text as lengths unless its own variable says to keep it.
 @MainActor
 struct IMKRecorderTests {
     final class Lines: @unchecked Sendable {
@@ -23,7 +21,6 @@ struct IMKRecorderTests {
         return ProfiledTextClient(profile, text: text.text, selection: text.selection, marked: text.marked)
     }
 
-    /// Off by default: the client is the field's own, and nothing is written.
     @Test func offUnlessItsVariableIsSet() throws {
         let client = try field(.nstextview, "Hi|")
         for environment in [[:], [IMKRecorder.switchVariable: ""], [IMKRecorder.switchVariable: "0"]] {
@@ -34,8 +31,6 @@ struct IMKRecorderTests {
         }
     }
 
-    /// On: the reads a key makes (`FieldTextReading`), what goes in and what is marked, each a line with its answer;
-    /// the field's text and what was put in only as lengths.
     @Test func everyCallWithItsAnswerAndNoTypedText() throws {
         let (recorder, lines) = recorder([IMKRecorder.switchVariable: "1"])
         let client = try field(.chromium, "Hello wor|ld")
@@ -59,7 +54,6 @@ struct IMKRecorderTests {
         #expect(calls.first { $0.name == "selectedRange" }?.range("answer") == 9..<9)
     }
 
-    /// No variable keeps the text: a field's answer is its length, whatever else is set (rule 4).
     @Test func neverTheText() throws {
         let (recorder, lines) = recorder([IMKRecorder.switchVariable: "/dev/null", "ALLINONEIME_IMK_RECORD_TEXT": "1"])
         let client = try field(.nstextview, "Hi Bob|")
@@ -70,7 +64,6 @@ struct IMKRecorderTests {
         #expect(!lines.all.contains { $0.contains("Hi") })
     }
 
-    /// A key down is recorded by kind and length, then whether it was taken; a named key by name.
     @Test func keysAndTheirAnswers() throws {
         let (recorder, lines) = recorder([IMKRecorder.switchVariable: "1"])
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 1, windowNumber: 0, context: nil,
@@ -87,8 +80,6 @@ struct IMKRecorderTests {
         #expect(!lines.text.contains("\"q\""))
     }
 
-    /// A scenario replayed through the recorder's proxy: its calls recorded as a real app's session would be, one line
-    /// each, the same as the field counted.
     @Test(arguments: [HostProfile.nstextview, .chromium, .webkit, .qt])
     func aReplayedScenarioIsRecorded(_ profile: HostProfile) throws {
         let (recorder, lines) = recorder([IMKRecorder.switchVariable: "1"])

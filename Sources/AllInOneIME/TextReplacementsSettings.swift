@@ -2,11 +2,6 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// Settings → Input and keys → under Chinese: whether the Mac's Text Replacements (System Settings > Keyboard > Text
-/// Replacements) are among the candidates while Chinese is typed (`Config.textReplacements`, `TextReplacementsEngine`,
-/// #249), on by default; saved as it changes. Off for one whose shortcut is a syllable they type, whose phrase would move
-/// the second candidate. A row of the search's own (`SettingsSpot.textReplacements`, 0.7.7), shown with Chinese as the
-/// section is.
 struct TextReplacementsSection: View {
     @ObservedObject var model: SettingsModel
 
@@ -30,13 +25,8 @@ struct TextReplacementsSection: View {
     }
 }
 
-/// The Mac's Text Replacements as the session reads them (`SessionServices.textReplacements`): NSSpellChecker's, a copy
-/// in memory, read as a composition starts (about a microsecond); never logged or kept anywhere. Main thread only.
 @MainActor
 enum MacTextReplacements {
-    /// Shortcut to phrase. The spell checker is made by the first read (about 25 ms, once), never at launch: the session
-    /// reads only while the switch is on (`Config.textReplacements`), so with it off none is ever made, and turned on
-    /// later the next composition makes it, with no restart.
     static func read() -> [String: String] {
         NSSpellChecker.shared.userReplacementsDictionary
     }

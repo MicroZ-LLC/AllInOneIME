@@ -2,14 +2,11 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// The unregistered input source's registration wait, using a seam so the test never calls
-/// `TISRegisterInputSource` or changes the user's input sources.
 struct InputSourceStatusMainThreadAcceptanceTests {
     private let missingID = "com.example.allinoneime.never"
 
     @Test @MainActor func measureCurrentRegistrationWait() {
         let check = InputSourceCheck(id: missingID, state: { InputSourceState() }, register: {
-            // This test-only seam models the system registration poll on the main thread.
             // swiftlint:disable:next blocking_call
             Thread.sleep(forTimeInterval: 2)
         })
@@ -20,11 +17,8 @@ struct InputSourceStatusMainThreadAcceptanceTests {
         #expect(!enabled)
     }
 
-    /// Expected API: `InputSourceCheck.isEnabled(completion: @escaping @MainActor (Bool) -> Void)`.
-    /// The About page can call it on the main actor; registration runs elsewhere and the answer returns here.
     @Test @MainActor func unregisteredSourceReturnsFromMainThreadBeforeRegistrationFinishes() async throws {
         let check = InputSourceCheck(id: missingID, state: { InputSourceState() }, register: {
-            // This test-only seam models the system registration poll without touching macOS input sources.
             // swiftlint:disable:next blocking_call
             Thread.sleep(forTimeInterval: 2)
         })
@@ -34,7 +28,6 @@ struct InputSourceStatusMainThreadAcceptanceTests {
         let callElapsed = Date().timeIntervalSince(started)
         #expect(callElapsed < 0.1, "The main thread waited \(callElapsed) s for input source registration")
 
-        // Another test in this process may hold the main thread for seconds; the spec is the 0.1 s return, not how soon the answer lands.
         let deadline = started.addingTimeInterval(60)
         while answer == nil, Date() < deadline {
             try await Task.sleep(for: .milliseconds(20))

@@ -2,36 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The review of the field-change fix (FieldChangeEndsDraftAcceptanceTests): another field of the same app taking the
-// focus with no click (Google Chrome: one IMK client for every field of a page) must DROP a live draft, never put it into
-// the field that has the focus now. A click (`pointerDown`) leaves a one-line `@note`, Translate as You Type's draft and
-// a dead key's accent waiting for its letter as typed (`Composer.commitAll`; `Composer.leavesNothing` is false for them):
-// in the field the click went to, that is where the user wanted it. The focus moved by the page's script, an AX press or
-// `focus()` is no such choice: whatever goes in with no client named goes into the page's one client, so into field B,
-// a field the user never typed it in.
-//
-// As the spec has it (0.7.6's CHANGELOG: a draft never shows in or goes into another field): with a one-line `@note`
-// draft (English, or its text picked from pinyin), Translate as You Type's draft (你好, into English) or a dead key's
-// accent (⌥E, "´") live in field A, Accessibility telling field B has the focus (`DraftKeeper.readers.identity`), and
-// nothing else told (no click, no activation, no deactivation): the draft ends, the panel goes (Translate as You Type's
-// chip alone may stay, as it does whenever nothing is typed with the mode on), nothing at all is put into the page's
-// client, and a later Space and Return put nothing of the old draft in. Must stay: a real click on a
-// one-line `@note` still puts it in as typed (the owner kept it so; CommandDraftKeysTests), which also shows a commit
-// with no client named does reach this harness's field.
-//
-// The ways run in a child of their own, as FieldChangeEndsDraftAcceptanceTests' do (its harness, KeptDraftControllerTests'
-// and ControllerOffMainTests' compiled in with Sources/AllInOneIME). IMK's `client()` answers the page's field there
-// (`PageClient`: IMK takes only its own proxies when a controller is made for a client), as IMK's proxy for the page's one
-// client does in Chrome, so whatever the controller puts in with no client named (`apply(_:client: nil)`) lands in it.
-// Pinyin is the stand-in engine's (`FieldChangeEngine`); the dead key is a layout of the child's own (`FieldDropLayout`:
-// ⌥E waits with "´", as ABC's does); nothing is typed into another app, the panel is drawn invisible, no AI is asked.
-
 @Suite(.serialized)
 struct FieldChangeDropsNotCommitsAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try FieldChangeDropsNotCommitsChild.run(way) }
 
-    /// The review's cases: the focus moves from A to B with nothing told but Accessibility's focused element, while a
-    /// draft a click would leave as typed is live. Nothing of it goes into the page's client, then or with a later key.
     @Test(arguments: ["note-english", "note-pinyin", "translate", "accent"])
     func anotherFieldFocusedWithoutAClickDropsTheDraftAndPutsNothingIn(_ kind: String) throws {
         let report = try Self.run("change:\(kind)")
@@ -45,8 +19,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
         }
         #expect(report["composing"] == "false" && report["panelHasDraft"] == "false" && report["kept"] == "false",
                 "the focus is in field B and the draft from A is still live there: \(report)")
-        // The panel hidden; with Translate as You Type on in the field, its chip alone may stay (it shows there whenever
-        // nothing is being typed).
         #expect(report["panel"] == "false" || kind == "translate" && report["panelChipOnly"] == "true",
                 "the panel still shows with the draft from A gone: \(report)")
         #expect(report["draft"] == "" && report["accent"] == "", "the draft from A is still held: \(report)")
@@ -57,9 +29,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
         #expect(report["composingAfterKeys"] == "false", "\(report)")
     }
 
-    /// Must stay: a real click (the global mouse monitor's `pointerDown`) on a one-line `@note` puts it in as typed, as
-    /// on every way out of its own field (the owner kept it so). Here it also shows that what the controller puts in with
-    /// no client named reaches the page's field, so the drops above are not this harness missing a commit.
     @Test func aClickStillPutsAOneLineNoteInAsTyped() throws {
         let report = try Self.run("click:note-english")
         #expect(report["composingInA"] == "true" && report["draftInA"] == "@note hi" && report["typedInA"] == "", "premise: \(report)")
@@ -67,8 +36,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
         #expect(report["composing"] == "false" && report["typed"] == "@note hi", "\(report)")
     }
 
-    /// After KeptDraftControllerTests' harness, before FieldChangeEndsDraftAcceptanceTests' and ControllerOffMainTests'
-    /// (whose dispatches, after this one's, are never reached): the ways.
     static let harness = #"""
 
     /// A layout of the child's own for the dead key (the Mac's would be whatever this machine has): ⌥E waits with "´",
@@ -255,7 +222,6 @@ struct FieldChangeDropsNotCommitsAcceptanceTests {
     """#
 }
 
-/// The child this suite's ways run in: compiled once, run once for each.
 enum FieldChangeDropsNotCommitsChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
@@ -263,7 +229,6 @@ enum FieldChangeDropsNotCommitsChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: its "REPORT key=value" lines.
     static func run(_ way: String) throws -> [String: String] {
         let result = try launch([way])
         guard result.status == 0 else { throw Failure(description: "the child (\(way)) failed (\(result.status)):\n\(result.output)") }
@@ -308,9 +273,6 @@ enum FieldChangeDropsNotCommitsChild {
         return (process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus, output)
     }
 
-    /// main.swift up to its dispatch, then KeptDraftControllerTests' harness, this suite's (with its dispatch),
-    /// FieldChangeEndsDraftAcceptanceTests' (its engine and keys) and ControllerOffMainTests' (the fields and the
-    /// controller's set-up they share).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("fielddrop-child-\(UUID().uuidString)", isDirectory: true)

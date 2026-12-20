@@ -2,19 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The candidate panel's pinyin line drawn to PNGs, light and dark, to look at (owner, 2026-12-03: the line like Apple's
-/// Pinyin): `zhe shi xi| tong pin yin`, the caret at a syllable boundary, and `zhe shi xi t|o n g pin yin`, inside `tong`,
-/// each with the candidates in a row as librime with rime-ice shows them for the letters before the caret. The line is
-/// the core's (`PinyinLine`, as `Composer.markedText` and `markedCursor` give it to `PanelModel.Input`); the panel is the
-/// app's own view (`CandidateView`), drawn offscreen with its own background, nothing shown on screen. The view is in the
-/// app's executable, which this target can't import: its source is compiled here with the core into a small program, as
-/// CandidatePanelLayoutTests does. Off unless ALLINONEIME_RENDER_PINYIN_LINE names the folder for the images:
-///
-///     swift build --build-tests && ALLINONEIME_RENDER_PINYIN_LINE=/tmp/pinyin-line \
-///         swift test --skip-build --filter PinyinLineRenderTests
-///
-/// writes pinyin-line-boundary-light.png, pinyin-line-boundary-dark.png, pinyin-line-inside-light.png and
-/// pinyin-line-inside-dark.png there.
 @Suite(.serialized, .enabled(if: PinyinLineRender.output != nil, "set ALLINONEIME_RENDER_PINYIN_LINE to a folder"))
 struct PinyinLineRenderTests {
     @Test func rendersTheLineAtABoundaryAndInsideASyllable() throws {
@@ -30,8 +17,6 @@ enum PinyinLineRender {
     static let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The panel's own sources (CandidatePanel.swift, and the two it uses: CommandIcons.swift, LiveSettings.swift) and
-    /// `program`, against the core as `swift build` built it (.build/debug).
     static func compile() throws -> URL {
         let scratch = TestScratch.temporary("pinyin-line-render-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -47,7 +32,6 @@ enum PinyinLineRender {
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: what the program prints can fill a pipe's buffer.
         let log = TestScratch.temporary("pinyin-line-render-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)

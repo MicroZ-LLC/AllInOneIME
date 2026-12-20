@@ -1,9 +1,6 @@
 import Foundation
 import Testing
 
-/// AppKit keeps the main loop running until the quit reply, then calls exit() on that same thread.
-/// Hold librime's deployment join until the main loop answers. An exit handler waiting on main
-/// can't get that answer, even if it dispatched the join itself to a worker.
 struct RimeQuitMainThreadAcceptanceTests {
     @Test func deploymentCanFinishWhileTheMainLoopIsStillRunning() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("rime-quit-\(UUID().uuidString)")

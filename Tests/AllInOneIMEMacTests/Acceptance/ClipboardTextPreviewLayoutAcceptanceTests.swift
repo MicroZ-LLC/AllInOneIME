@@ -3,7 +3,6 @@ import AllInOneIMEMac
 import AppKit
 import Testing
 
-/// Clipboard text uses the same row preference and gap as the existing image preview.
 struct ClipboardTextPreviewLayoutAcceptanceTests {
     typealias Layout = TextPreviewLayout
 

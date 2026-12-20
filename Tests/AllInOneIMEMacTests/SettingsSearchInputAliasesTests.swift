@@ -2,21 +2,16 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// Regression tests for Settings search (`SettingsSpot.search`) finding Chinese typing ways (including Quick /
-/// Simplified Cangjie) and input languages by their common alternative names across English, Simplified Chinese, and
-/// Traditional Chinese interfaces, without breaking "simplified" for Chinese characters.
 @Suite(.serialized)
 struct SettingsSearchInputAliasesTests {
     static let interfaces = ["en", "zh", "zh-Hant"]
 
-    /// Quick / Simplified Cangjie, in English and Chinese (Simplified & Traditional), plus partial second word while typing.
     static let quickQueries = [
         "simplified cangjie", "Simplified Cangjie", "simplified cang",
         "quick", "sucheng", "jianyi",
         "速成", "簡易", "简易", "簡易倉頡", "简易仓颉", "簡化倉頡", "简化仓颉",
     ]
 
-    /// Other Chinese typing ways and shape codes by their common alternative names.
     static let chineseTypingQueries = [
         "zhuyin", "bopomofo", "注音", "注音符號", "注音符号", "大千", "ㄅㄆㄇ", "ㄅㄆㄇㄈ",
         "shuangpin", "double pinyin", "双拼", "雙拼", "xiaohe", "小鹤", "小鶴", "ziranma", "自然码", "自然碼",
@@ -25,13 +20,10 @@ struct SettingsSearchInputAliasesTests {
         "full pinyin", "quanpin", "全拼",
     ]
 
-    /// Queries that belong to Chinese characters: "simplified" alone must still rank Chinese characters first, never
-    /// pulled below Chinese typing by Simplified Cangjie.
     static let chineseCharacterQueries = [
         "simplified", "simplified chinese", "traditional", "简体", "簡體", "繁体", "繁體",
     ]
 
-    /// Input languages by their native and common alternative names.
     static let inputLanguageQueries = [
         "mandarin", "汉语", "漢語",
         "英语", "英語",
@@ -107,8 +99,6 @@ struct SettingsSearchInputAliasesTests {
     }
 }
 
-/// Like `TypingPickerSearchChild`, but loads the shipped String Catalogs via `UIText.useCatalog` so non-built-in
-/// interface languages such as `zh-Hant` resolve their real translated titles and notes rather than falling back to English.
 private enum SettingsSearchCatalogChild {
     static let repository = StringCatalogTests.root
     static let compiled: Result<URL, Error> = Result { try compile() }
@@ -121,7 +111,6 @@ private enum SettingsSearchCatalogChild {
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
         let arguments = [scheme] + searches.flatMap { [$0.interface, $0.query] }
-        // The child reads the core's catalog from the core's checkout, which it is told (CoreCheckout.variable).
         let environment = ["CFFIXED_USER_HOME": home.path, "HOME": home.path, CoreCheckout.variable: core.path]
         let result = try command(executable, arguments, environment: environment, timeout: 60)
         if result.status != 0 { throw TypingPickerSearchChild.Failure(description: "the child failed (\(result.status)):\n\(result.output)") }

@@ -4,28 +4,22 @@ import ApplicationServices
 import Foundation
 import Testing
 
-/// The sign-off review of the conversation walk (0.7.7, revision 9): a busy app's read that gets no answer, the reader's
-/// deadline, a bar's pieces, and what a walk asks.
 struct ConversationPaneSignOffTests {
     let en = InterfaceWords(language: "en")
 
     func walk(_ tree: FixtureTree) throws -> FrontContext.Source? { try walkCutShort(tree).source }
 
-    /// What the walk read, and whether a read without an answer cut it short (`cutShort`, for the log).
     func walkCutShort(_ tree: FixtureTree) throws -> (source: FrontContext.Source?, cutShort: Bool) {
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
         let source = walk.source(above: try #require(tree.focused))
         return (source, walk.cutShort)
     }
 
-    /// The elements (by number) whose text `source` holds.
     func elements(_ source: FrontContext.Source?) -> [Int] {
         guard let source else { return [] }
         return FixtureTree.elements(in: FrontContext(app: "Chat", source: source).text(limit: ReplyContext.Limits.message)).sorted()
     }
 
-    /// A channel of `rows` messages in a page's dialog (Slack's: each row a message's DOM id, its sender's button and its
-    /// text), the composer under it. Row `n` is element `row(n)`, its text `row(n) + 2`.
     static func channel(rows: Int = 12) -> String {
         var lines = ["AXWindow (0,0,800,600) title=T5|nl=0", "  AXWebArea (0,0,800,600) title=T5|nl=0",
                      "    AXGroup/AXApplicationDialog (0,0,800,600)", "      AXList (0,0,800,500)"]
@@ -40,13 +34,8 @@ struct ConversationPaneSignOffTests {
 
     static func row(_ number: Int) -> Int { 4 + 3 * number }
 
-    /// The texts (by number) of `rows` of `channel()`.
     static func texts(ofRows rows: [Int]) -> [Int] { rows.flatMap { [row($0) + 2, row($0) + 3] }.sorted() }
 
-    // MARK: Finding 1: one read not answered in a long read
-
-    /// A role inside a message row gets no answer while time is left (a busy app, a row re-rendered): the walk stops
-    /// there, as at the deadline, and the rows nearer the field stay; nothing older is read.
     @Test func aRoleNotToldInARowKeepsTheNearerRows() throws {
         var tree = FixtureTree(Self.channel())
         tree.leaveUnanswered(kAXRoleAttribute, of: Self.row(9) + 2)
@@ -56,8 +45,6 @@ struct ConversationPaneSignOffTests {
         #expect(cutShort)
     }
 
-    /// The same in an item before a thread's composer: the item it stopped in may be the thread before's (its composer
-    /// further up in it), so that item goes too, as where its field is met.
     @Test func aRoleNotToldInAThreadsItemDropsThatItem() throws {
         var tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -82,11 +69,6 @@ struct ConversationPaneSignOffTests {
         #expect(read == [12, 13], "\(read)")
     }
 
-    // MARK: Finding 2: the deadline's own timeout
-
-    /// The read the reader's deadline ends (its timeout what was left, Accessibility's timer a little early, the clock not
-    /// past it yet) is the deadline's, not a busy app's: what was read stays, and nothing more is asked; the log doesn't
-    /// count it as a busy app's.
     @Test func aReadTheDeadlineEndsKeepsWhatWasRead() throws {
         var tree = FixtureTree(Self.channel())
         tree.runOutOfTime(at: kAXRoleAttribute, of: Self.row(9) + 2)
@@ -95,10 +77,6 @@ struct ConversationPaneSignOffTests {
         #expect(!cutShort)
     }
 
-    // MARK: Finding 3: a subrole read once
-
-    /// Each element's subrole is asked once at the most: whether it is a password field and whether it is another pane
-    /// come from the same answer.
     @Test func eachSubroleIsAskedOnce() throws {
         let tree = FixtureTree(Self.channel())
         _ = try walk(tree)
@@ -106,7 +84,6 @@ struct ConversationPaneSignOffTests {
         #expect(twice.isEmpty, "asked again: \(twice.keys.sorted())")
     }
 
-    /// From that one answer, nothing of a password field is read, nor of what is in it (a page's masked text).
     @Test func aPasswordFieldAmongTheMessagesIsNeverRead() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -124,10 +101,6 @@ struct ConversationPaneSignOffTests {
         #expect(read == [5, 8, 9], "\(read)")
     }
 
-    // MARK: Finding 4: three short pieces before a list
-
-    /// Three short pieces, 45 characters all told (an empty new chat's name and lines in a page with no landmark), then a
-    /// list: more pieces than a bar has, so the list is beside them (a chat list), never their conversation.
     @Test func threeShortPiecesBeforeAListEndThePane() throws {
         let tree = FixtureTree("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -148,10 +121,6 @@ struct ConversationPaneSignOffTests {
         #expect(read == [10, 11, 12], "\(read)")
     }
 
-    // MARK: Finding 5: children not told
-
-    /// A sidebar's list beside a pane whose messages are a list: where the list's children (element 9) or the pane's
-    /// (element 8) get no answer, the sidebar's conversations are never read in their place; nothing is.
     @Test(arguments: [nil, 8, 9] as [Int?])
     func childrenNotToldNeverReadTheSidebar(element: Int?) throws {
         var tree = FixtureTree("""
@@ -176,10 +145,6 @@ struct ConversationPaneSignOffTests {
         #expect(read == (element == nil ? [12, 14] : []), "\(read)")
     }
 
-    // MARK: Finding 6: nothing more asked once stopped
-
-    /// Once a read got no answer, the items older than the one it stopped in are never asked for their DOM id: the last
-    /// item's (the scan), and the next two's.
     @Test func aStoppedReadAsksNoMoreItems() throws {
         var tree = FixtureTree(Self.channel())
         tree.leaveUnanswered(kAXRoleAttribute, of: Self.row(9) + 2)

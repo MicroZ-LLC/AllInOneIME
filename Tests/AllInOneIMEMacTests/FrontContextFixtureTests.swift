@@ -4,12 +4,9 @@ import ApplicationServices
 import Foundation
 import Testing
 
-/// The window in front read from the shapes of real apps' trees (`FrontContextFixtures`): the defects the on-screen check
-/// found (0.7.7, revision 7), each reproduced from its app's tree, and what the reader gives for them now.
 struct FrontContextFixtureTests {
     let en = InterfaceWords(language: "en")
 
-    /// Slack's tree with the duplicated link texts made the same as the sentences they repeat (a shape can't tell).
     static func slack() throws -> (tree: FixtureTree, field: Int, list: Int, rows: [Int]) {
         var tree = FixtureTree(FrontContextFixtures.slack)
         let field = try #require(tree.focused)
@@ -24,11 +21,6 @@ struct FrontContextFixtureTests {
         return (tree, field, list, rows)
     }
 
-    // MARK: Slack: the conversation, a message a row
-
-    /// The on-screen check: Slack's self-DM said "37 messages" for five. Every static text above the composer up to the
-    /// page was a message: the tab rail, the sidebar's other conversations, the header, the tabs, the foreword, each
-    /// message's separator, time, text and its link's copy of it. Now: the four rows of the list above the composer.
     @Test func slackCountsTheMessageRowsOfTheComposersPaneOnly() throws {
         let (tree, field, list, rows) = try Self.slack()
         #expect(rows.count == 4)
@@ -44,7 +36,6 @@ struct FrontContextFixtureTests {
         #expect(read.isDisjoint(with: notMessages), "the foreword or a date: \(read.intersection(notMessages).sorted())")
     }
 
-    /// A message is its row: its sender (a button's title) and its text once, though its link shows the text again.
     @Test func slackMessagesAreTheirSenderAndTheirTextOnce() throws {
         let (tree, field, _, rows) = try Self.slack()
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
@@ -64,7 +55,6 @@ struct FrontContextFixtureTests {
         }
     }
 
-    /// Auto language reads the same walk (`ConversationReader`): the messages of the pane, not the other conversations.
     @Test func slacksMessagesForTheLanguageAreThePanesToo() throws {
         let (tree, field, list, _) = try Self.slack()
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message)
@@ -73,11 +63,6 @@ struct FrontContextFixtureTests {
         #expect(FixtureTree.elements(in: messages).isSubset(of: tree.numbers(in: list)), "\(messages)")
     }
 
-    // MARK: TextEdit: the document's lines
-
-    /// The on-screen check: TextEdit with two lines of text and an empty one said "5 lines": the window's title, the title
-    /// bar's text, the format bar's font size and the two lines. Now the title once (the title bar's copy of it is no
-    /// content line) and the document's two lines, as the core's acceptance tests count a window (review 5).
     @Test func textEditCountsItsTitleOnceAndTheDocumentsLines() throws {
         var tree = FixtureTree(FrontContextFixtures.textEdit)
         let area = try #require(tree.focused)
@@ -91,9 +76,6 @@ struct FrontContextFixtureTests {
         #expect(context.text(limit: ReplyContext.Limits.message) == "Untitled\nFirst line\nSecond line")
     }
 
-    // MARK: Safari: the page's name
-
-    /// The on-screen check: Safari's chip named the page's address: its web area tells no title. Now its window's title.
     @Test func aPageIsNamedByItsWebAreaElseItsWindowElseItsAddress() {
         let address = "https://example.com/news"
         func chip(web: String?, window: String?) -> String {
@@ -107,7 +89,6 @@ struct FrontContextFixtureTests {
     }
 }
 
-/// What of a window is its content (`FrontWindowNodes.window`).
 struct FrontWindowContentTests {
     let window = CGRect(x: 0, y: 0, width: 800, height: 600)
 
@@ -120,7 +101,6 @@ struct FrontWindowContentTests {
         return lines
     }
 
-    /// A find bar (a field among buttons) is a bar: no content. A form (labels and fields) is content.
     @Test func aBarsFieldIsNoContentButAFormsIs() {
         let root = PageNode(role: kAXWindowRole, frame: window, children: [
             node(kAXStaticTextRole, "Notes", y: 4),
@@ -135,9 +115,6 @@ struct FrontWindowContentTests {
         #expect(source == .window(title: "Notes", lines: lines(source)), "the title goes once")
     }
 
-    /// Review 4: a group of controls with a text in the content is no bar: a to-do's row (check box, text, info button),
-    /// a track's (play, title, like, more), a message's (its text, a link's button, a reaction), a mail's header (the
-    /// sender, reply, forward). Only the window's own groups of controls are bars.
     @Test func aRowOfControlsAndTextInTheContentIsNoBar() {
         let rows = [
             node(kAXGroupRole, y: 100, [node(kAXCheckBoxRole, y: 100), node(kAXStaticTextRole, "Buy milk", y: 100),

@@ -2,12 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// A key's geometry stays finite (0.7.8's hang suspects): the outline of a legend with nothing to draw (" ", "", a
-/// no-break space: `MagicKeyNames.legends` gives "" as the lower legend of a symbol the row doesn't have) is an empty
-/// shape, not one moved out to infinity; every other legend is centered on what it draws, all its coordinates finite;
-/// the hairline of a key and of the keyboard's frame is finite at any display scale, 0 too. KeyCap.swift is in the app's
-/// executable, which this target can't import: it is compiled here alone into a small program, with a stand-in for
-/// the magic key's names (MagicKeyRow.swift's), as StartFieldSettleTests does with its file.
 struct KeyCapGeometryTests {
     static let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

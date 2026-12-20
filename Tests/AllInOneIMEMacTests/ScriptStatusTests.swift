@@ -4,11 +4,8 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEMac
 
-/// The script extensions' status lines kept across launches (`ScriptStatus`, `StatusFile`).
 @MainActor
 struct ScriptStatusTests {
-    /// Made, nothing is read (the key that first shows a status line never reads the file); `prepare`, at launch, reads
-    /// it off the main thread, and the values show once in, a value this launch already had kept.
     @Test func theValuesKeptAreReadOffTheMainThread() async throws {
         let folder = TestScratch.temporary("script-status-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

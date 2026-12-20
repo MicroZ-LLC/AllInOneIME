@@ -4,27 +4,11 @@ import AppKit
 import CoreImage
 import SwiftUI
 
-/// `AllInOneIME --showcase OUT-DIR [dark] [zh] [backdrop=colorful|light|dark] [long|many|empty] [short] [scrolled]
-/// [swipe=reminder|note] [site]`: the menu bar panel drawn with the self-test's sample data (`PanelStandIns`: this week's
-/// sample, its times 12-hour in English and 24-hour in Chinese as the self-test's images are, whatever this Mac uses)
-/// and two sample background commands; `long`: long titles and replies, to see what is cut; `many`: more reminders and
-/// tasks than fit (the tasks' search field, "2 more…"); `empty`: nothing yet; `short`: on a screen whose visible part
-/// is 600 pt tall (the panel capped below it: `FloatingPanel.maxPanelHeight`); `scrolled`: its cards scrolled to their
-/// end under the header, which stays; `site`: the backdrop, without its slide's text, as wide as the website's picture of it (1520 × 900),
-/// the panel whole in its middle. Drawn offscreen, so it needs no unlocked screen and shows nothing: over the
-/// showcase's colorful backdrop (or a plain light or dark one), the glass being that backdrop blurred
-/// (`FloatingPanelView.behind`), as the system blurs what's behind the window. Writes `panel.png`, then
-/// `panel-swipe.png` with the first task (with `swipe=`, the first reminder or note) swiped open to its Remove button,
-/// at twice the panel's size in points (a Retina screen's pixels). Nothing real is read or run.
 @MainActor
 enum PanelWidgetsShowcase {
-    /// The backdrop around the panel.
     static let margin: CGFloat = 36
-    /// `short`'s screen: its visible part's height.
     static let shortScreen: CGFloat = 600
-    /// `scrolled`: the panel's cards drawn scrolled to their end.
     private static var scrolled = false
-    /// `site`: the backdrop's width over its height, the website's picture's (1520 × 900), its text left out; nil: the margin all round.
     private static var siteAspect: CGFloat?
 
     enum Backdrop: String { case colorful, light, dark }
@@ -54,10 +38,10 @@ enum PanelWidgetsShowcase {
         siteAspect = options.contains("site") ? 1520 / 900 : nil
         panel.prepareWindow = { window in
             window.appearance = appearance
-            window.alphaValue = 0  // it only holds the panel's state: the panel is drawn offscreen below
+            window.alphaValue = 0
             window.ignoresMouseEvents = true
         }
-        panel.checksOcclusion = false  // an invisible window never counts as seen
+        panel.checksOcclusion = false
         panel.show(below: CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24))
         settle(1.5)
         draw(panel, over: backdrop, chinese: chinese, appearance: appearance, to: output, name: "panel")
@@ -70,7 +54,6 @@ enum PanelWidgetsShowcase {
         exit(0)
     }
 
-    /// The first task, or with `swipe=reminder` or `swipe=note` the first of those.
     private static func rowToSwipe(in panel: FloatingPanel, options: [String]) -> PanelRow? {
         switch options.first(where: { $0.hasPrefix("swipe=") }).map({ String($0.dropFirst(6)) }) {
         case "reminder":
@@ -83,7 +66,6 @@ enum PanelWidgetsShowcase {
         return nil
     }
 
-    /// The panel over the backdrop, its glass the backdrop blurred, at 2×.
     private static func draw(_ panel: FloatingPanel, over backdrop: Backdrop, chinese: Bool, appearance: NSAppearance?,
                              to output: URL, name: String) {
         let panelSize = CGSize(width: FloatingPanel.width, height: ceil(panel.height))
@@ -100,7 +82,7 @@ enum PanelWidgetsShowcase {
             Image(nsImage: backImage)
             FloatingPanelView(panel: panel)
                 .frame(width: panelSize.width, height: panelSize.height)
-                .shadow(color: .black.opacity(0.3), radius: 18, y: 8)  // the window's
+                .shadow(color: .black.opacity(0.3), radius: 18, y: 8)
                 .offset(x: origin.x, y: origin.y)
         }
         let url = output.appendingPathComponent("\(name).png")
@@ -110,7 +92,6 @@ enum PanelWidgetsShowcase {
         print("  \(url.path) (\(Int(size.width * 2))×\(Int(size.height * 2)))")
     }
 
-    /// `view` drawn offscreen in `appearance`, `scale` pixels a point; `scrolled`: what scrolls in it, at its end.
     private static func bitmap<V: View>(_ view: V, size: CGSize, scale: CGFloat, appearance: NSAppearance?,
                                         scrolled: Bool = false) -> NSBitmapImageRep? {
         let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
@@ -132,7 +113,6 @@ enum PanelWidgetsShowcase {
         return rep
     }
 
-    /// Each scroll view in `view` that has more than it shows, scrolled to its end, and drawn so.
     private static func scrollToEnd(_ view: NSView) {
         func scrolls(_ view: NSView) -> [NSScrollView] {
             if let scroll = view as? NSScrollView { return [scroll] }
@@ -147,7 +127,6 @@ enum PanelWidgetsShowcase {
         settle(0.3)
     }
 
-    /// The backdrop as the system's glass shows it: blurred, a little more colorful.
     private static func blur(_ rep: NSBitmapImageRep, size: CGSize) -> NSImage? {
         guard let input = CIImage(bitmapImageRep: rep) else { return nil }
         let blurred = input.clampedToExtent().applyingGaussianBlur(sigma: 30).cropped(to: input.extent)
@@ -156,16 +135,13 @@ enum PanelWidgetsShowcase {
         return NSImage(cgImage: image, size: size)
     }
 
-    /// The main run loop, for `seconds`: what the panel reads (stand-ins, on the main actor) comes in meanwhile.
     private static func settle(_ seconds: TimeInterval) {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 
-    /// A busy, colorful screen, as the showcase's (the glass blurs it), or a plain light or dark one.
     private struct BackdropView: View {
         let kind: Backdrop
         let chinese: Bool
-        /// Off for `site`: the wide backdrop shows its slide's edges beside the panel, and cut-off text looks broken.
         let showsText: Bool
 
         var body: some View {
@@ -198,13 +174,11 @@ enum PanelWidgetsShowcase {
     }
 }
 
-/// The stand-ins' data made long, many or empty, and two background commands: samples, never the user's.
 @MainActor
 struct PanelWidgetSamples {
     let stand: PanelStandIns
     let chinese: Bool
 
-    /// Long titles and replies, to see what's cut.
     func lengthen() {
         let titles = chinese ? ["给物业打电话确认下周二上午维修热水器的具体时间", "把第四季度预算表发给财务部门的王经理审核"]
             : ["Call the building office about Tuesday morning's water heater repair", "Send the Q4 budget sheet to finance for review"]
@@ -232,7 +206,6 @@ struct PanelWidgetSamples {
         SavedNotesStore.save(notes, to: stand.defaults)
     }
 
-    /// More reminders and tasks than are shown at once.
     func multiply() {
         let base = stand.reminders
         stand.reminders = base + (1...8).map { index in
@@ -246,7 +219,6 @@ struct PanelWidgetSamples {
         }
     }
 
-    /// Nothing saved, added, started or counted yet.
     func empty() {
         stand.reminders = []
         stand.sessions = []
@@ -254,7 +226,6 @@ struct PanelWidgetSamples {
         SavedNotesStore.save(SavedNotes(), to: stand.defaults)
     }
 
-    /// One done an hour ago and one running for three minutes, oldest first.
     func runs(long: Bool) -> [ScriptTasks.Run] {
         func command(_ name: String, _ title: String) -> ScriptCommand {
             ScriptCommand(file: URL(fileURLWithPath: "/sample/\(name).sh"), name: name, title: title)

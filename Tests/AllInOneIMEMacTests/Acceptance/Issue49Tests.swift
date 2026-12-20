@@ -2,31 +2,12 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// Issue #49: Settings search lists "Your English words" when no input shows that section. The English words pinyin
-// offers are drawn in an input's chip only for English, or for Chinese without English (SettingsWindow's
-// `inputOptions`). The sidebar's search (`SettingsSpot.search`, with the window's config) leaves out the rows the
-// config doesn't show (`isShown`), but has nothing to say about the English words: with French (or Korean, Hindi) as
-// the only input languages, searching "english words" or "英文词" still lists them, and picking the result outlines
-// the input languages' row with no English words section anywhere on the page. Expected: the result is hidden whenever
-// the section isn't drawn, and still found whenever it is.
-//
-// The input method's own code can't be imported here (it is an executable target): all of Sources/AllInOneIME is
-// compiled into a child process, with the Mac library, the core and librime, as the input method is built. Only
-// main.swift's dispatch (what follows `let arguments = …`) is replaced: the child searches the settings as the
-// sidebar does (`SettingsSpot.search(typed, trigger: config.commandTrigger, config: config)`), with the input
-// languages the test gives, in each interface language, and prints what each search lists. The child's home is a
-// folder of the test's: nothing reads the user's config.
-
 @Suite(.serialized)
 struct Issue49Tests {
-    /// Input languages with neither English nor Chinese: no chip draws the English words.
     static let withoutTheSection: [[Language]] = [[.french], [.korean], [.hindi], [.french, .korean], [.korean, .hindi, .french]]
-    /// Input languages with English, or Chinese without English: a chip draws them.
     static let withTheSection: [[Language]] = [[.english], [.chinese], [.chinese, .english], [.english, .chinese], [.french, .english],
                                                [.chinese, .french], [.korean, .chinese]]
 
-    /// French (Korean, Hindi) the only input languages: searching "english words" or "英文词", in either interface
-    /// language, never lists "Your English words", which no input's chip shows.
     @Test(arguments: withoutTheSection)
     func theEnglishWordsAreNotFoundWhenNoInputShowsThem(_ languages: [Language]) throws {
         let report = try Issue49Child.run(languages)
@@ -38,8 +19,6 @@ struct Issue49Tests {
         }
     }
 
-    /// English among the input languages, or Chinese without English: the same searches still find the English words,
-    /// which a chip shows.
     @Test(arguments: withTheSection)
     func theEnglishWordsAreFoundWhenAnInputShowsThem(_ languages: [Language]) throws {
         let report = try Issue49Child.run(languages)
@@ -53,19 +32,16 @@ struct Issue49Tests {
 }
 
 enum Issue49Child {
-    /// What the user searches the settings for, and in which interface language (config `uiLanguage`).
     static let searches: [(interface: String, query: String)] = [
         ("en", "english words"), ("en", "英文词"), ("zh", "english words"), ("zh", "英文词"),
     ]
 
-    /// A search's rows, as the child printed them.
     struct Search {
         var interface: String
         var query: String
         var found: [Spot]
     }
 
-    /// A row, for the input method's `SettingsSpot` (which can't be imported): its raw value.
     struct Spot: RawRepresentable, Hashable {
         var rawValue: String
         static let englishWords = Spot(rawValue: "englishWords")
@@ -92,12 +68,9 @@ enum Issue49Child {
             ?? repository.appendingPathComponent("ThirdParty")
     }
 
-    /// The searches, with `languages` the input languages (in this order, the first the default, as the settings set
-    /// them: `Config.setOrder`).
     static func run(_ languages: [Language]) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
-        // The child's home: never the user's config.
         let home = fm.temporaryDirectory.appendingPathComponent("issue49-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
@@ -117,7 +90,6 @@ enum Issue49Child {
         let scratch = fm.temporaryDirectory.appendingPathComponent("issue49-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -125,7 +97,6 @@ enum Issue49Child {
         try (String(main[..<cut.upperBound]) + Issue49Harness.swift).write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue49")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             executable: executable,
@@ -136,7 +107,6 @@ enum Issue49Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue49-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -165,8 +135,6 @@ enum Issue49Child {
     }
 }
 
-/// What follows main.swift's `let arguments = …` in the child: the input languages (raw values, comma-separated), then
-/// pairs of an interface language and a query; each searched as the sidebar searches, one `FOUND` line each.
 private enum Issue49Harness {
     static let swift = #"""
 

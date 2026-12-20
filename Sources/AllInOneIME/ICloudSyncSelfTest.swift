@@ -3,11 +3,6 @@ import AllInOneIMERime
 import AppKit
 
 extension SelfTest {
-    /// Sync through iCloud end to end, with a temporary folder as iCloud Drive (never the user's, nor their config, Rime
-    /// folder or questions): the self-test's config syncs as one Mac through the app's controller, a second Mac's config
-    /// beside it; a change on each crosses over, the config is written key by key, the learned words go through the
-    /// self-test's own Rime folder (librime's sync), a placeholder of `settings.json` waits, a corrupt one is set aside,
-    /// Settings → Assistant's checks and Settings → General show it (settings-general-icloud*.png). Everything is put back afterwards.
     static func testICloudSync(snapshotDirectory: URL) {
         section("sync through iCloud (a temporary folder as iCloud Drive)")
         let fm = FileManager.default
@@ -34,7 +29,6 @@ extension SelfTest {
         check(!folder.url.path.contains("Mobile Documents") && folder.url.path.hasPrefix(snapshotDirectory.path),
               "the shared folder is the self-test's own: \(folder.url.path)")
 
-        // This Mac: the self-test's config, sync turned on as Settings does it. The other Mac: a config of its own.
         func edit(_ url: URL, _ change: (inout Config) -> Void) {
             guard var config = try? Config.load(from: url) else { return }
             let before = config
@@ -42,7 +36,6 @@ extension SelfTest {
             try? AIConfig.writing(config, from: before, keys: AIConfig.changedKeys(before, config), at: url)
         }
         edit(configURL) { $0.iCloudSync.enabled = true }
-        // Runs go on the sync queue: each Sync Now is waited for.
         func syncNow() {
             sync.syncNow()
             check(pump(timeout: 30) { !sync.running }, "a run finished")
@@ -66,7 +59,6 @@ extension SelfTest {
         check(sync.status.isSynced && folder.exists, "turned on: synced into the shared folder (\(sync.status))")
         let first = other.run()
         check(first.outcome == .synced && first.uploaded.isEmpty, "the other Mac joins: it takes what is there, puts nothing over it")
-        // A change on the other Mac comes here, written into the config key by key.
         edit(otherDir.appendingPathComponent("config.json")) { $0.candidateLayout = .vertical }
         _ = other.run()
         let textBefore = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
@@ -77,8 +69,6 @@ extension SelfTest {
         let textAfter = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
         check(textAfter == textBefore.replacingOccurrences(of: "\"candidateLayout\" : \"horizontal\"", with: "\"candidateLayout\" : \"vertical\""),
               "only that key's text changed in the config file")
-        // Settings with the file as it was before that change (the window not yet told): a switch saved there writes that
-        // key alone, never the stale rest over what sync wrote.
         let staleText = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
         try? Data(textBefore.utf8).write(to: configURL)
         let staleModel = SettingsModel(configURL: configURL)
@@ -90,7 +80,6 @@ extension SelfTest {
               "a Settings save writes only the keys it changed: what sync wrote meanwhile stays")
         staleModel.config.voiceInput.toggle()
         staleModel.save()
-        // A change here goes there.
         edit(configURL) { $0.typeOutVaries = true }
         syncNow()
         let back = other.run()
@@ -100,7 +89,6 @@ extension SelfTest {
         check(!shared.contains("extensionFolders") && !shared.contains("iCloudSync") && !shared.contains("jargonFile") && shared.contains("\"by\""),
               "settings.json holds stamped keys, never extension folders, file paths or the sync setting")
 
-        // The learned words: Rime's own sync, into the shared folder's rime/ (the self-test's Rime folder, not the user's).
         if let user = RimeService.shared.userDataDir, user.path.hasPrefix(snapshotDirectory.path) {
             check(RimeService.shared.waitUntilReady(timeout: 60), "Rime ready after the sync")
             let yaml = (try? String(contentsOf: user.appendingPathComponent("installation.yaml"), encoding: .utf8)) ?? ""
@@ -112,7 +100,6 @@ extension SelfTest {
             check(false, "Rime runs in the self-test's own folder")
         }
 
-        // A settings.json not downloaded yet: waiting, nothing written over it.
         let file = folder.url.appendingPathComponent(ICloudSync.settingsFile)
         try? fm.removeItem(at: file)
         try? Data().write(to: folder.url.appendingPathComponent(ICloudSyncFolder.placeholderName(of: ICloudSync.settingsFile)))
@@ -120,7 +107,6 @@ extension SelfTest {
         syncNow()
         check(sync.status == .waiting && !fm.fileExists(atPath: file.path), "a placeholder of settings.json: \"Waiting for iCloud…\", nothing written over it")
         try? fm.removeItem(at: folder.url.appendingPathComponent(ICloudSyncFolder.placeholderName(of: ICloudSync.settingsFile)))
-        // A corrupt one: set aside, a new one written.
         try? Data("{ not json".utf8).write(to: file)
         syncNow()
         let files = (try? fm.contentsOfDirectory(atPath: folder.url.path)) ?? []
@@ -128,7 +114,6 @@ extension SelfTest {
         check(sync.status.isSynced && files.contains { $0.hasPrefix("settings (unreadable ") } && rewritten?.entries["typeOutMistakes"]?.value == .bool(true),
               "a corrupt settings.json is set aside (\(files.filter { $0.hasPrefix("settings (") }.joined())) and a new one written")
 
-        // Settings → Assistant's checks and Settings → General.
         let facts = sync.facts
         check(facts.enabled && facts.available && facts.lastSync != nil && facts.lastError == nil, "the checks: on, iCloud Drive there, synced just now")
         let rows = Doctor.findings({ var all = Doctor.Facts(); all.iCloudSync = facts; return all }(), chinese: false).filter { $0.area == .iCloudSync }
@@ -142,7 +127,6 @@ extension SelfTest {
             check(fm.fileExists(atPath: image.path), "Settings → More Settings → Interface and sync with sync on: \(image.lastPathComponent)")
         }
 
-        // Off: nothing more is synced, and the folder stays.
         edit(configURL) { $0.iCloudSync.enabled = false }
         syncNow()
         check(sync.status == .off && folder.exists, "turned off: not synced, the folder in iCloud Drive left as it is")
@@ -155,10 +139,6 @@ extension ICloudSyncController.Status {
 }
 
 extension SelfTest {
-    /// Settings' lists saved after sync through iCloud changed them in the file (ICloudSyncAppLevelCases.md, from the
-    /// re-check of 2026-10-17): the hidden words field saved by a window that missed the reload (S33), and the command
-    /// editor and the Delete dialog after another Mac deleted an earlier command (S34, D34b, D34c, D34e, S34-delete). Each
-    /// on a temporary config.json of its own, never ~/.config/allinoneime; what counts is the file after the save.
     static func testSettingsListsAfterSync(snapshotDirectory: URL) {
         section("Settings' lists saved after sync through iCloud changed them (hidden words, custom commands)")
         let fm = FileManager.default
@@ -169,7 +149,6 @@ extension SelfTest {
         let url = dir.appendingPathComponent("config.json")
         let realConfig = try? Data(contentsOf: Config.userURL)
 
-        /// config.json as `change` sets it, a minute old, and Settings' model on it, as the window holds it.
         func start(_ change: (inout Config) -> Void) -> SettingsModel {
             var config = Config.default
             change(&config)
@@ -178,7 +157,6 @@ extension SelfTest {
             try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: url.path)
             return SettingsModel(configURL: url)
         }
-        /// A sync run writes the file: only the keys it brought (`ICloudSync.writeConfig`), with a new modification time.
         func syncWrites(_ change: (inout Config) -> Void) {
             guard let old = try? Config.load(from: url) else { return check(false, "config.json readable before the sync writes it") }
             var new = old
@@ -188,20 +166,18 @@ extension SelfTest {
         }
         func file() -> Config { (try? Config.load(from: url)) ?? .default }
 
-        // S33: the words field saved by a window that missed the reload bringing another Mac's word.
         func words(_ field: String, reloads: Bool, by way: String) -> (file: [String], model: [String], shown: [String], rest: Bool) {
             let model = start { c in
                 c.redaction.enabled = true
                 c.redaction.customWords = ["Acme"]
                 c.iCloudSync.hiddenWords = true
             }
-            let shown = model.config.redaction.customWords  // the field reads "Acme"
+            let shown = model.config.redaction.customWords
             syncWrites { $0.redaction.customWords = ["Acme", "Project Phoenix"] }
             let synced = file()
             if reloads { model.reloadIfChanged() } else {
                 check(model.config.redaction.customWords == ["Acme"], "S33 (\(way)): the window missed the reload: it still shows [Acme]")
             }
-            // The field edited, then Return (onSubmit) or leaving the page (onDisappear): both save through this.
             let showing = model.saveWords(field: field, shown: shown)
             var rest = file()
             rest.redaction.customWords = synced.redaction.customWords
@@ -222,8 +198,6 @@ extension SelfTest {
         check(reloaded.file.sorted() == ["Acme", "Bolt", "Project Phoenix"] && reloaded.model.sorted() == reloaded.file.sorted() && reloaded.rest,
               "S33 (D33): with the reload, the same: \(reloaded.file)")
 
-        // S34 and its variants: the editor or the Delete dialog opened on the list as it showed, another Mac's delete of
-        // alpha synced in (the window reloads), then saved or confirmed.
         func command(_ name: String, _ prompt: String) -> CustomCommand { CustomCommand(name: name, type: .prompt, prompt: prompt) }
         func commands() -> SettingsModel {
             start { $0.customCommands = [command("alpha", "do alpha"), command("beta", "do beta"), command("gamma", "do gamma")] }
@@ -233,8 +207,6 @@ extension SelfTest {
             model.reloadIfChanged()
         }
         func describe(_ list: [CustomCommand]) -> String { list.map { "\($0.name) (\($0.prompt ?? ""))" }.joined(separator: ", ") }
-        /// The page's Edit on the command at `index`, the sync, the edit, and the sheet's Save: what the editor checked the
-        /// name against, whether it accepted the save, and the file after.
         func edit(_ index: Int, _ change: (inout CustomCommand) -> Void) -> (others: [String], accepted: Bool, file: [CustomCommand]) {
             let model = commands()
             let open = CommandEdit(index: index, command: model.config.customCommands[index])
@@ -259,8 +231,6 @@ extension SelfTest {
         check(d34e.accepted && d34e.others == ["beta"] && d34e.file == [command("beta", "do beta"), command("omega", "do gamma")],
               "D34e: the last command (gamma, index 2) renamed omega after its index was gone: no crash, checked against "
               + "\(d34e.others), renamed in place: [\(describe(d34e.file))]")
-        // A command of the name being added came in from another Mac while the editor was open: not saved (the editor
-        // stays open with "Another command has this name"), the other Mac's kept.
         let clash = commands()
         let added = command("delta", "mine")
         let checked = added.problem(among: clash.otherCommands(than: nil), plugins: clash.plugins.map(\.name)) == nil
@@ -269,10 +239,9 @@ extension SelfTest {
         let deltas = file().customCommands.filter { $0.name == "delta" }
         check(checked && !saved && deltas == [command("delta", "theirs")],
               "S34-clash: @delta added while another Mac's @delta came in: not saved (the editor stays open), file's delta \(describe(deltas))")
-        /// The page's Delete on the command at `index`, the sync, and the dialog's Delete.
         func delete(_ index: Int) -> (asked: String, file: [String]) {
             let model = commands()
-            let asked = model.config.customCommands[index].name  // the dialog shows @<name>
+            let asked = model.config.customCommands[index].name
             alphaDeletedElsewhere(model)
             model.deleteCommand(named: asked)
             return (asked, file().customCommands.map(\.name))

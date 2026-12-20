@@ -4,24 +4,9 @@ import ApplicationServices
 import Foundation
 import Testing
 
-// Follow-up of the front context review, 0.7.8 (owner decisions, 2026-12-15), item F2 (b), the Mac's part, written from
-// the finding's text by a separate agent (AGENTS.md rule 11). The Mac's read of a chat's conversation
-// (`ConversationWalk(tree:).source(above:)`) labels its messages "me: …" (on the right: the user's) and "them: …" (on the
-// left: the other side's), as a screenshot's transcript does (`ChatTranscript`), and only where both sides are there; a
-// latest message beginning "me: " is then the user's own (the core's part: FollowUpFront078FollowUpAcceptanceTests).
-// Played on fixture trees (`FixtureTree`, the dump's shape): a chat whose messages are a table's rows, as
-// ConversationWalkTests' "aNativeTablesRowsAreMessages", its list at (0,0,1000,800), a text in each row spanning the x
-// range given; the composer below. Read narrowly:
-//  S1. A bubble chat: the other side's texts spanning x 40…400, the user's x 500…960: "them: " and "me: " before each
-//      message's text, which is otherwise as it was (the same element's text, a row a message).
-//  S2. No labels at all ("them: " nor "me: " before any message): a Slack-like layout (every text starting at the left,
-//      x 60…300, long ones x 60…960); only one side there (all left, all right); frames not told.
-
 struct FollowUpFront078ConversationSidesTests {
     let en = InterfaceWords(language: "en")
 
-    /// A chat window 1000 wide whose messages are a table's rows (the list at (0,0,1000,800)), one text in each, spanning
-    /// `spans` (x from, x to); `frames` false: no element tells its frame. The texts are elements 7, 10, 13, … (one-based).
     static func chat(_ spans: [(Int, Int)], frames: Bool = true) -> String {
         var lines = ["AXWindow (0,0,1000,900) title=T8|nl=0", "  AXGroup (0,0,1000,900)", "    AXScrollArea (0,0,1000,800)",
                      "      AXTable (0,0,1000,800)"]
@@ -37,7 +22,6 @@ struct FollowUpFront078ConversationSidesTests {
             .joined(separator: "\n")
     }
 
-    /// The messages the walk reads above the composer of `dump`, a row a message.
     func messages(_ dump: String) throws -> [String] {
         let tree = FixtureTree(dump)
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
@@ -54,7 +38,6 @@ struct FollowUpFront078ConversationSidesTests {
         return messages
     }
 
-    /// The side a message is labelled with: "them", "me", or "none".
     static func side(_ message: String) -> String {
         message.hasPrefix("them: ") ? "them" : message.hasPrefix("me: ") ? "me" : "none"
     }

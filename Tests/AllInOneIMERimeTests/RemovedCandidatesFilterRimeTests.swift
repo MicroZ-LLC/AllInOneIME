@@ -4,13 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMERime
 
-/// AllInOneIME's filter of the candidates removed (Resources/rime/lua/allinoneime_removed.lua) on the real librime and
-/// rime-ice, set up as the app sets it up: the pack's `lua/` a link to the app's scripts, rime-ice's and this one
-/// (`LanguagePackStore.linkCode`), the patch the settings write (`FuzzyPinyin.apply`) with the filter last, and a full
-/// check when it changed (`RimeStartup`); level one's engine an `EnglishWordsEngine` on a session, given the list. A
-/// page with candidates removed stays full, the ones after them moved up, every page after it and back right; in
-/// Traditional characters too; the highlight on the removed one's row. In a process of its own each (`RimeWorker`):
-/// librime starts once per process, and these start it on shared data and a user folder of their own.
 struct RemovedCandidatesFilterRimeTests {
     let root = TestScratch.temporary("rime-removed-\(UUID().uuidString)")
     static var runs: Bool { RimeWorker.scenario == nil && (RimeWorker.dataAvailable || RimeWorker.required) }
@@ -34,8 +27,6 @@ struct RemovedCandidatesFilterRimeTests {
         try RimeWorker.run("removed-filter-traditional", root: root)
     }
 
-    /// The owner's case: an app without the filter deployed rime-ice in the user folder; the update's first start writes
-    /// the patch with it and deploys again; a later script is used as it is, with no deploy.
     @Test(.enabled(if: runs, "no rime-ice data in ThirdParty (make deps)"))
     func anUpdateBringsTheFilterToAnExistingUser() throws {
         defer { try? FileManager.default.removeItem(at: root) }
@@ -44,14 +35,8 @@ struct RemovedCandidatesFilterRimeTests {
         try RimeWorker.run("removed-filter-script-changed", root: root)
     }
 
-    // MARK: Set up as the app
-
     static let script = RimeFixture.root.appendingPathComponent("Resources/rime/lua/allinoneime_removed.lua")
 
-    /// The Chinese pack in `root` as 1.1.0 has it (rime-ice's data, linked; its `lua/`, rime-ice's scripts and lunar.db, a
-    /// real folder of its own), the app's own Lua in `code` (as the Makefile puts it in SharedSupport/rime-lua: the shape
-    /// codes' aux_code.lua, and `script`, the filter of the candidates removed, unless nil) linked into it file by file
-    /// (`LanguagePackStore.linkCode`).
     @discardableResult
     static func pack(_ root: URL, code name: String, script: String?) throws -> URL {
         let fm = FileManager.default
@@ -74,8 +59,6 @@ struct RemovedCandidatesFilterRimeTests {
         return pack
     }
 
-    /// librime started as the app starts it on `pack` (`RimeStartup`): the patch written for `characters`, a full check
-    /// when it changed. What the patch's writing came to.
     @discardableResult
     static func start(_ pack: URL, user: URL, characters: ChineseCharacters = .simplified) throws -> FuzzyPinyin.Outcome {
         let outcome = try FuzzyPinyin.apply([], characters: characters, schema: pack.appendingPathComponent("rime_ice.schema.yaml"),
@@ -87,17 +70,14 @@ struct RemovedCandidatesFilterRimeTests {
         return outcome
     }
 
-    /// Level one as a field's session has it: librime's session under English words, given the list.
     static func levelOne(_ removed: [String] = [], words: [String] = []) throws -> (Composer, EnglishWordsEngine) {
-        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))  // read off the main thread since 0.7.6
+        let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
         let engine = EnglishWordsEngine(base: try #require(RimeService.shared.makeSession()), dictionary: dictionary, words: words,
                                         removedCandidates: removed)
         return (Composer(engine: engine, actionKey: .enter), engine)
     }
 
     static let patchFilter = "  engine/filters/+:\n    - lua_filter@*allinoneime_removed\n"
-
-    // MARK: Scenarios
 
     static let scenarios: [String: @Sendable (URL) throws -> Void] = [
         "removed-filter-pages": { root in
@@ -107,7 +87,6 @@ struct RemovedCandidatesFilterRimeTests {
             let patch = try String(contentsOf: user.appendingPathComponent(FuzzyPinyin.fileName), encoding: .utf8)
             #expect(patch.hasPrefix(FuzzyPinyin.marker) && patch.hasSuffix(patchFilter), "\(patch)")
 
-            // niubi, the owner's case: two of its first page removed, the page shows five, laid out by librime.
             let pages = Paging.pages("niubi", try levelOne().0)
             try #require(pages.count >= 3 && pages[0].count == 5 && pages.dropLast().allSatisfy { $0.count == 5 }, "\(pages)")
             let all = Array(pages.joined())
@@ -122,7 +101,6 @@ struct RemovedCandidatesFilterRimeTests {
             #expect(engine.base.snapshot().candidates.map(\.text) == Array(left.prefix(5)), "librime's own page")
             let list = c.removedCandidates
             #expect(list == [all[1], all[2]])
-            // Every page on and back: each left once, none removed, none skipped.
             let after = Paging.onAndBack(c)
             #expect(Array(after.on.joined()) == left && after.on.dropLast().allSatisfy { $0.count == 5 }, "\(after.on)")
             #expect(after.back == after.on.reversed(), "\(after.back)")
@@ -130,14 +108,11 @@ struct RemovedCandidatesFilterRimeTests {
             Paging.type("niubi", c)
             #expect(Paging.onAndBack(c).on == after.on, "typed again")
             Paging.escape(c)
-            // A new session given the list (the app started again, librime deployed again).
             let (later, _) = try levelOne(list)
             Paging.type("niubi", later)
             #expect(Paging.onAndBack(later).on == after.on)
             Paging.escape(later)
 
-            // An engine that never gives librime the list (the property absent): librime leaves nothing out, and level
-            // one leaves them out of its pages as without the filter.
             let silent = Silent(try #require(RimeService.shared.makeSession()))
             let fallback = Composer(engine: silent, actionKey: .enter)
             fallback.removedCandidates = list
@@ -145,8 +120,6 @@ struct RemovedCandidatesFilterRimeTests {
             #expect(silent.base.snapshot().candidates.map(\.text) == pages[0], "librime's page as it was")
             #expect(Paging.rows(fallback) == pages[0].filter { !list.contains($0) }, "\(Paging.rows(fallback))")
             Paging.escape(fallback)
-            // A property that holds nothing removable (blank lines, a text no candidate has): nothing left out, nothing
-            // broken; texts it can't hold (a line break, a NUL) aren't given.
             let odd = try #require(RimeService.shared.makeSession())
             let oddComposer = Composer(engine: odd, actionKey: .enter)
             odd.setRemovedCandidates(["牛逼\n", "a\u{0}b", all[3]])
@@ -157,8 +130,6 @@ struct RemovedCandidatesFilterRimeTests {
             RimeService.shared.api.pointee.set_property(odd.id, RemovedCandidates.property, "\n\n \n\u{7F}\r\n")
             #expect(Paging.pages("niubi", oddComposer) == pages)
 
-            // An emoji (😄 for kaixin) and librime's own English word (hello: no user dictionary, so its delete lays
-            // nothing out anew): the page full at once.
             for (letters, isIt) in [("kaixin", { (s: String) in s.unicodeScalars.first!.properties.isEmojiPresentation }),
                                     ("hello", { (s: String) in s == "hello" })] {
                 let before = Array(Paging.pages(letters, try levelOne().0, count: 4).joined())
@@ -174,7 +145,6 @@ struct RemovedCandidatesFilterRimeTests {
                 Paging.escape(one)
             }
 
-            // One of the user's English words, removed by its letters, beside librime's: librime's page full.
             let (mixed, words) = try levelOne(words: ["Yinyue"])
             Paging.type("yinyue", mixed)
             let shown = Paging.rows(mixed)
@@ -193,7 +163,6 @@ struct RemovedCandidatesFilterRimeTests {
             #expect(!Paging.rows(mixed).contains { $0.lowercased() == "yinyue" } && Paging.rows(mixed).count == 5, "\(Paging.rows(mixed))")
             Paging.escape(mixed)
 
-            // A phrase removed that a longer one starts with: gone, the longer one still comes.
             let (phrase, _) = try levelOne()
             Paging.type("guzhang", phrase)
             let row = try #require(Paging.rows(phrase).firstIndex(of: "鼓掌"), "\(Paging.rows(phrase))")
@@ -203,8 +172,6 @@ struct RemovedCandidatesFilterRimeTests {
             #expect(longer.first?.first == "鼓掌欢迎" && !longer.joined().contains("鼓掌"), "\(longer.prefix(2))")
             #expect(!Paging.pages("guzhang", phrase).joined().contains("鼓掌"))
 
-            // On the last page: kaixin's last two, the first removed, the other moved up into its row; fangfa's only one
-            // on its last page: the page before, the highlight on its last row.
             let kaixin = Paging.pages("kaixin", try levelOne().0, count: 8)
             let (end, _) = try levelOne()
             Paging.type("kaixin", end)
@@ -232,8 +199,6 @@ struct RemovedCandidatesFilterRimeTests {
             try #require(niubi.count >= 3 && niubi[0].count == 5 && niubi[1].count == 5, "\(niubi)")
             let all = Array(niubi.joined())
 
-            /// niubi on `page`, ↓ `downs` times, ⌃⌦ (nothing removed before: a list of its own): the composer, the one
-            /// removed.
             func removingHighlighted(downs: Int, page: Int = 0) throws -> (Composer, String) {
                 let (c, _) = try levelOne()
                 Paging.type("niubi", c)
@@ -244,19 +209,15 @@ struct RemovedCandidatesFilterRimeTests {
                 #expect(response.handled && Paging.removals(response.effects) == [doomed], "\(response.effects)")
                 return (c, doomed)
             }
-            // In the middle of the first page: the one after moved up into the row.
             let (middle, a) = try removingHighlighted(downs: 2)
             #expect(a == all[2] && Paging.rows(middle) == [all[0], all[1], all[3], all[4], all[5]], "\(Paging.rows(middle))")
             #expect(middle.engineState.highlighted == 2 && Paging.highlighted(middle) == all[3])
             Paging.escape(middle)
-            // At the end of the first page: the second page's first moved up into it.
             let (end, b) = try removingHighlighted(downs: 4)
             #expect(b == all[4] && Paging.rows(end) == [all[0], all[1], all[2], all[3], all[5]], "\(Paging.rows(end))")
             #expect(end.engineState.pageNumber == 0 && end.engineState.highlighted == 4 && Paging.highlighted(end) == all[5])
             Paging.escape(end)
-            // At the end of the second page: the third page's first. librime deleted the one on that page.
             let recorder = Recorder(try #require(RimeService.shared.makeSession()))
-            // The English dictionary is read off the main thread since 0.7.6.
             let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
             let second = Composer(engine: EnglishWordsEngine(base: recorder, dictionary: dictionary), actionKey: .enter)
             Paging.type("niubi", second)
@@ -267,19 +228,16 @@ struct RemovedCandidatesFilterRimeTests {
             #expect(second.engineState.pageNumber == 1 && Paging.rows(second) == [all[5], all[6], all[7], all[8], all[10]],
                     "\(Paging.rows(second))")
             #expect(second.engineState.highlighted == 4 && Paging.highlighted(second) == all[10])
-            // A right-click on its first row then: that one deleted, the highlight on the one it was on.
             #expect(Paging.removals(second.deleteCandidate(index: 0)) == [all[5]] && recorder.deleted == [all[9], all[5]])
             #expect(Paging.rows(second) == [all[6], all[7], all[8], all[10], all[11]] && Paging.highlighted(second) == all[10],
                     "\(Paging.rows(second))")
             Paging.escape(second)
-            // At the end of the list: nothing moved up, on the one before.
             let lastPage = niubi.count - 1, lastRows = niubi[lastPage]
             try #require(lastRows.count >= 2, "\(lastRows)")
             let (last, d) = try removingHighlighted(downs: lastRows.count - 1, page: lastPage)
             #expect(d == lastRows.last && last.engineState.pageNumber == lastPage && Paging.rows(last) == Array(lastRows.dropLast()),
                     "\(Paging.rows(last))")
             #expect(Paging.highlighted(last) == lastRows[lastRows.count - 2])
-            // Space puts in the one highlighted (last: what is put in is learned).
             let picked = Paging.putIn(last.handleKeyDown(KeyEvent(keyCode: VirtualKey.space, characters: " ")).effects).first
                 ?? last.engineState.preedit
             #expect(picked.hasPrefix(lastRows[lastRows.count - 2]), "\(picked)")
@@ -305,13 +263,11 @@ struct RemovedCandidatesFilterRimeTests {
             let left = all.filter { $0 != "👍" && $0 != "紐幣" }
             #expect(Paging.rows(c) == Array(left.prefix(5)) && engine.base.snapshot().candidates.map(\.text) == Array(left.prefix(5)),
                     "\(Paging.rows(c))")
-            // Kept by the text shown: Traditional's.
             #expect(c.removedCandidates == ["👍", "紐幣"])
             let after = Paging.onAndBack(c)
             #expect(Array(after.on.joined()) == left && after.on.dropLast().allSatisfy { $0.count == 5 }, "\(after.on)")
             #expect(after.back == after.on.reversed())
             Paging.escape(c)
-            // On the second page: 軟體's spelling's, removed there.
             let ruanjian = Paging.pages("ruanjian", try levelOne().0)
             let (r, _) = try levelOne()
             Paging.type("ruanjian", r)
@@ -322,14 +278,12 @@ struct RemovedCandidatesFilterRimeTests {
             #expect(r.engineState.pageNumber == 1 && Paging.rows(r) == Array(rLeft[5..<10]), "\(Paging.rows(r))")
             Paging.escape(r)
 
-            // Without the filter's list (the property never given), level one leaves out the same ones: by the same text.
             let silent = Silent(try #require(RimeService.shared.makeSession()))
             let fallback = Composer(engine: silent, actionKey: .enter)
             fallback.removedCandidates = ["👍", "紐幣"]
             Paging.type("niubi", fallback)
             #expect(Paging.rows(fallback) == pages[0].filter { $0 != "👍" && $0 != "紐幣" }, "\(Paging.rows(fallback))")
             Paging.escape(fallback)
-            // A Simplified text on the list isn't what is shown: neither leaves 紐幣 out.
             let (simplified, _) = try levelOne(["纽币"])
             Paging.type("niubi", simplified)
             #expect(Paging.rows(simplified) == pages[0], "\(Paging.rows(simplified))")
@@ -340,7 +294,6 @@ struct RemovedCandidatesFilterRimeTests {
             Paging.escape(fallback)
         },
 
-        // An app without the filter: no patch, rime-ice deployed as it is; level one leaves them out of librime's pages.
         "removed-filter-before-update": { root in
             let pack = try pack(root, code: "rime-lua-old", script: nil)
             let user = root.appendingPathComponent("Rime")
@@ -354,7 +307,6 @@ struct RemovedCandidatesFilterRimeTests {
             Paging.escape(c)
             try Data(pages[0].joined(separator: "\n").utf8).write(to: root.appendingPathComponent("first-page.txt"))
         },
-        // The update: the app's Lua has the script now; its first start writes the patch and deploys again.
         "removed-filter-after-update": { root in
             let pack = try pack(root, code: "rime-lua-new", script: String(contentsOf: script, encoding: .utf8))
             let user = root.appendingPathComponent("Rime")
@@ -370,7 +322,6 @@ struct RemovedCandidatesFilterRimeTests {
             #expect(Paging.rows(c) == left && engine.base.snapshot().candidates.map(\.text) == left, "\(Paging.rows(c))")
             Paging.escape(c)
         },
-        // A later script, the patch the same: no deploy, the script as it is now used (librime loads it as it starts).
         "removed-filter-script-changed": { root in
             let changed = try String(contentsOf: script, encoding: .utf8)
                 .replacingOccurrences(of: "if not set[cand.text] then", with: "if not set[cand.text] and cand.text ~= \"牛逼\" then")
@@ -386,8 +337,6 @@ struct RemovedCandidatesFilterRimeTests {
     ]
 }
 
-/// librime's session wrapped as an engine that never gives it the list (`setRemovedCandidates` not passed on): what
-/// level one does where librime has no list.
 private final class Silent: PinyinEngine {
     let base: RimeSession
     init(_ base: RimeSession) { self.base = base }
@@ -402,7 +351,6 @@ private final class Silent: PinyinEngine {
     func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
 }
 
-/// librime's session as level one has it, the text of each candidate it deleted recorded (the one on its page then).
 private final class Recorder: PinyinEngine {
     let base: RimeSession
     private(set) var deleted: [String] = []
@@ -423,7 +371,6 @@ private final class Recorder: PinyinEngine {
     func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
 }
 
-/// Typing and turning the pages of a composer.
 enum Paging {
     static let pageDown = KeyEvent(keyCode: VirtualKey.pageDown, characters: "\u{F72D}")
     static let pageUp = KeyEvent(keyCode: VirtualKey.pageUp, characters: "\u{F72C}")
@@ -448,7 +395,6 @@ enum Paging {
         effects.compactMap { if case let .commit(text) = $0 { return text } else { return nil } }
     }
 
-    /// The pages for `letters` (`count` at most), the composition then cleared.
     static func pages(_ letters: String, _ c: Composer, count: Int = 8) -> [[String]] {
         type(letters, c)
         let pages = onAndBack(c, count: count).on
@@ -456,7 +402,6 @@ enum Paging {
         return pages
     }
 
-    /// The pages from the one shown on (Page Down, `count` at most), then back from there to the first (Page Up).
     static func onAndBack(_ c: Composer, count: Int = 8) -> (on: [[String]], back: [[String]]) {
         var on = [rows(c)]
         while on.count < count, !c.engineState.isLastPage {

@@ -1,13 +1,9 @@
 import Foundation
 import Testing
 
-/// `@agent` finds a CLI where the question sessions do (`ClaudeSessionMac.program`, read from the input method's sources:
-/// the executable target can't be linked into a test): one lookup, so a CLI that only came with a desktop app (the
-/// Claude app's Claude Code, the ChatGPT app's codex) counts as installed for `@agent` too, and runs from there.
 struct AgentProgramLookupTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The Swift source at `path` without comments.
     func code(_ path: String) throws -> String {
         try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -15,7 +11,6 @@ struct AgentProgramLookupTests {
             .joined(separator: "\n")
     }
 
-    /// `code` from `start` on, `length` characters.
     func part(_ code: String, _ start: String, _ length: Int = 600) throws -> String {
         let begin = try #require(code.range(of: start))
         return String(code[begin.lowerBound...].prefix(length))
@@ -48,7 +43,6 @@ struct AgentProgramLookupTests {
                 "\(launch)")
     }
 
-    /// No lookup of its own left: `TerminalLauncher.claudePath` only where the sessions' lookup starts.
     @Test func noOtherLookupIsLeft() throws {
         let folder = Self.root.appendingPathComponent("Sources/AllInOneIME")
         for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name.hasSuffix(".swift") {

@@ -2,16 +2,6 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// Reproduces item 26: `ContactBook.loadNow` waits on an unbounded `DispatchSemaphore` while asking for
-/// Contacts authorization (`CNContactStore.requestAccess`), blocking a worker thread forever if the prompt
-/// is never answered.
-///
-/// Seam: `ContactBook` lives in the `AllInOneIME` executable target (`Sources/AllInOneIME/MessageSending.swift`),
-/// so this test compiles it into an isolated child via `SourceCompiler` and swizzles `CNContactStore` in the
-/// child process so `authorizationStatus(for:)` reports `.notDetermined` and `requestAccess(for:completionHandler:)`
-/// never invokes its completion handler (offline, no TCC prompt). Because `ContactBook` currently has no timeout
-/// parameter, a production timeout can honor an optional positive `TimeInterval` override in
-/// `ALLINONEIME_CONTACTS_AUTH_TIMEOUT` (set to `"0.3"` here) so this test stays fast.
 @Suite(.serialized)
 struct ContactsAuthorizationTimeoutAcceptanceTests {
     @Test func unansweredPermissionRequestDoesNotHoldAWorkerForever() throws {

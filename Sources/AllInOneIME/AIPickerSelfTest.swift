@@ -3,16 +3,11 @@ import AppKit
 import SwiftUI
 
 extension SelfTest {
-    /// Settings → AI's own checks: each key's row says whether it is set; the other AIs show only while choosing (#174).
     static func testAIPage(snapshotDirectory: URL) {
         testKeyStatus(snapshotDirectory: snapshotDirectory)
         testAIPageChoosing(snapshotDirectory: snapshotDirectory)
     }
 
-    /// Settings → AI (#174, 0.7.4's design): collapsed as the page shows, the AI in use with Change ▾ and no other AI's
-    /// card; Change ▾ shows every card with Cancel, which collapses it again; the settings search's "kiro" lands with the
-    /// choices open, Kiro CLI's card scrolled to, and the start pointing at the AI in use leaves the page collapsed. The
-    /// page is drawn in a window of its own, on a config of its own, and its buttons found the way VoiceOver finds them.
     static func testAIPageChoosing(snapshotDirectory: URL) {
         let groups = AIChoice.groups(hosted: true, apple: .available, keeping: .provider(.openai))
         var picker = AIPickerState(chosen: .provider(.openai), groups: groups)
@@ -33,7 +28,6 @@ extension SelfTest {
         SettingsModel.looksUpKeys = false
         defer { SettingsModel.looksUpKeys = looksUp }
         let model = SettingsModel(configURL: url)
-        // As the window is pointed: by the search (what was typed), by the start or the Doctor (a card).
         let kiro = SettingsSpot.search("kiro", trigger: "@", config: .default).first
         model.point(at: .provider, search: "kiro")
         let searched = model.aiCards.choosing && model.spotIDs.last == AnyHashable(AIChoice.cli(.kiro))
@@ -44,14 +38,11 @@ extension SelfTest {
               "pointed at the AI in use, the page stays collapsed (\(model.spotIDs))")
         model.point(at: nil)
 
-        // The page as drawn, as VoiceOver sees it (`AXEnhancedUserInterface`, as Settings' other checks set it): Change the
-        // AI, and no card of another AI; pressed, Kiro CLI's card and Cancel show; Cancel pressed, they're gone.
         func enhanced(_ on: Bool) {
             _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
         }
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
-        /// The element `prefix` names: a button first.
         func named(_ prefix: String, in window: NSWindow) -> NSObject? {
             let found = nodes(window).filter { node in
                 [ax(node, "accessibilityLabel"), ax(node, "accessibilityTitle")].contains { ($0 as? String)?.hasPrefix(prefix) == true }

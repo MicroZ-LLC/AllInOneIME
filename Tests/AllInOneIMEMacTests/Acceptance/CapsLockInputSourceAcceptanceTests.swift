@@ -1,8 +1,6 @@
 import Foundation
 import Testing
 
-/// Caps Lock changes the language inside this one input source. macOS still lists it under English,
-/// and the system's own input-source shortcut still switches between ABC and AllInOneIME.
 struct CapsLockInputSourceAcceptanceTests {
     private let group = InputSourceGroupTests()
 

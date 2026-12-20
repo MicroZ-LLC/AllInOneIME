@@ -1,18 +1,11 @@
 import Darwin
 import Foundation
 
-/// The main thread's stack as its frame pointers chain it, read from another thread (`MainThreadWatchdog`'s) without
-/// stopping it: no thread_suspend, as a watchdog that stopped the main thread while it held a lock the watchdog then
-/// needed (malloc's, dyld's) would freeze it for good. So it is best effort: read while the main thread waits (a
-/// stall), the chain holds still and reads as `sample` shows it; read while it runs, frames may be stale or cut short.
-/// Each step is checked against the main thread's stack, and memory is read with vm_read_overwrite, which fails
-/// instead of faulting. A leaf function's caller (its return address still in a register) isn't in it.
 public struct MainThreadStack: Sendable {
     private let port: mach_port_t
     private let top: UInt
     private let bottom: UInt
 
-    /// The stack of the thread this is made on: the main thread.
     @MainActor
     public init() {
         let main = pthread_self()
@@ -21,14 +14,10 @@ public struct MainThreadStack: Sendable {
         bottom = top - UInt(pthread_get_stacksize_np(main))
     }
 
-    /// Up to `limit` return addresses, the innermost first: the program counter, then each frame's. Empty where the
-    /// registers can't be read. Any thread.
     public func addresses(limit: Int = 64) -> [UInt] {
         Self.addresses(of: port, limit: limit) { _ in bottom...top }
     }
 
-    /// Up to `limit` return addresses of `port`'s thread, the innermost first, each frame record within the stack
-    /// `stack` tells for the frame pointer the registers have (`ThreadTops`, which doesn't know another thread's stack).
     static func addresses(of port: mach_port_t, limit: Int, stack: (UInt) -> ClosedRange<UInt>) -> [UInt] {
         guard limit > 0, let (pc, fp) = registers(of: port) else { return [] }
         let bounds = stack(fp)
@@ -38,13 +27,12 @@ public struct MainThreadStack: Sendable {
               let (next, back) = record(at: frame) {
             guard back != 0 else { break }
             found.append(strip(back))
-            guard next > frame else { break }  // the chain only goes up the stack
+            guard next > frame else { break }
             frame = next
         }
         return found
     }
 
-    /// The program counter and frame pointer of `port`'s thread (thread_get_state holds it only for the read).
     private static func registers(of port: mach_port_t) -> (pc: UInt, fp: UInt)? {
         #if arch(arm64)
         var state = arm_thread_state64_t()
@@ -66,7 +54,6 @@ public struct MainThreadStack: Sendable {
         } == KERN_SUCCESS
     }
 
-    /// The frame record at `address`: the caller's frame pointer and the return address.
     private static func record(at address: UInt) -> (UInt, UInt)? {
         var record: (UInt, UInt) = (0, 0)
         var size: vm_size_t = 0
@@ -77,11 +64,8 @@ public struct MainThreadStack: Sendable {
         return result == KERN_SUCCESS && size == MemoryLayout<(UInt, UInt)>.size ? record : nil
     }
 
-    /// `address` without the pointer authentication code arm64e's frames sign their return addresses with (user
-    /// addresses fit in 47 bits).
     private static func strip(_ address: UInt) -> UInt { address & 0x0000_7FFF_FFFF_FFFF }
 
-    /// `addresses` as `sample` names them: "image symbol + offset", or "image + offset" where no symbol is told.
     public static func symbols(_ addresses: [UInt]) -> [String] {
         addresses.map { address in
             var info = Dl_info()

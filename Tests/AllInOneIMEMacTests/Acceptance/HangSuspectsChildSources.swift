@@ -1,6 +1,3 @@
-// The child's own files (HangSuspectsAcceptanceChild compiles them with Sources/AllInOneIME): the harness and the
-// legend way here, the other ways in HangSuspectsChildPanel.swift, HangSuspectsChildSettings.swift and
-// HangSuspectsChildPublish.swift. Written from SPEC.md (0.7.8 hang suspects), not from the implementation.
 enum HangSuspectsChildSources {
     static var files: [(String, String)] {
         [("HangSuspectsHarness.swift", harness), ("HangSuspectsLegendWay.swift", legend),
@@ -135,7 +132,6 @@ enum HangSuspectsChildSources {
         }
         """#
 
-    /// R3: a key's legend as a shape (`KeyLegend.outline`).
     static let legend = #"""
         import AppKit
         import SwiftUI

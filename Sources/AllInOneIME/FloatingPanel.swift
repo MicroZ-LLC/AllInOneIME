@@ -5,26 +5,20 @@ import Carbon
 import EventKit
 import SwiftUI
 
-/// Whether the panel may read the reminders: macOS's answer, never a question to the user.
 enum ReminderAccess: Equatable {
     case allowed, notDetermined, denied
 
-    /// As macOS has it now. EventKit: off the main thread.
     static var current: ReminderAccess {
         switch EKEventStore.authorizationStatus(for: .reminder) {
         case .fullAccess: return .allowed
         case .notDetermined: return .notDetermined
-        default: return .denied  // denied, restricted, or write-only (which only events have)
+        default: return .denied
         }
     }
 
-    /// System Settings → Privacy & Security → Reminders.
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")!
 }
 
-/// Whether this process may send Notes Apple events without asking the user (allowed before, in
-/// System Settings → Privacy & Security → Automation). Asked of the system without a prompt; Notes
-/// must be running. Off the main thread: it waits for the system's answer.
 enum NotesAccess {
     static func allowedWithoutAsking() -> Bool {
         let notes = NSAppleEventDescriptor(bundleIdentifier: "com.apple.Notes")
@@ -36,86 +30,49 @@ enum NotesAccess {
     }
 }
 
-/// What Notes says of the AllInOneIME folder, for the panel (`DashboardSources.listNotes`).
 enum NotesListing: Equatable {
-    /// Asking would need the user's permission first (the panel never asks on its own).
     case notAllowed
-    /// Notes has no such folder in its default account (the user switched the default account, or
-    /// renamed the folder): that says nothing of the notes saved.
     case noFolder
-    /// The folder's notes changed last, newest first (none: the folder is empty).
     case folder([NotesBridge.Note])
 
-    /// What `NotesBridge.recent` listed: nil when there's no such folder, which says nothing of the notes
-    /// saved (none is dropped when the user switched Notes' default account); an empty list is an empty
-    /// folder, so the saved notes it no longer has are dropped.
     init(recent notes: [NotesBridge.Note]?) {
         self = notes.map { .folder($0) } ?? .noFolder
     }
 }
 
-/// Where the panel's rows come from and what its clicks do. `live`: Notes, Reminders and Claude Code;
-/// the self-test passes stand-ins, so nothing real is read, changed or opened. Everything is called
-/// on the main thread; what would block it (Apple events, EventKit, processes, files) runs elsewhere.
 struct DashboardSources {
-    /// Whether Notes runs now: only then is it asked about the notes (an Apple event would launch it).
     var notesRunning: @MainActor () -> Bool
-    /// The notes in the AllInOneIME folder (`NotesBridge.recent`), unless that would need the user's
-    /// permission first (the panel never asks on its own) or there's no such folder.
     var listNotes: @MainActor (_ limit: Int) async throws -> NotesListing
     var showNote: @MainActor (_ id: String) async throws -> Void
-    /// Opens a saved file (in Obsidian, or its default app) or a Notion page, as `NoteDestinations.openURL` checked it.
     var openURL: @MainActor (_ url: URL) -> Void
-    /// Whether a saved file is gone: its folder is there and the file isn't. A folder that isn't there (a volume not
-    /// mounted now) says nothing of its files: they stay listed. Off the main thread (a network volume can be slow).
     var fileIsGone: @Sendable (_ url: URL) -> Bool
-    /// The folder notes are saved to (`Config.notes.folder`): only files in it are opened.
     var notesFolder: @MainActor () -> URL?
     var reminderAccess: @MainActor () async -> ReminderAccess
-    /// The reminders not done (`RemindersBridge.incomplete`), the soonest first. Asks the user when
-    /// access isn't decided yet: only called then from the panel's button.
     var reminders: @MainActor (_ now: Date) async throws -> [RemindersBridge.Reminder]
     var completeReminder: @MainActor (_ id: String) async throws -> Void
     var openReminders: @MainActor () -> Void
     var openReminderSettings: @MainActor () -> Void
-    /// The background sessions `claude agents --json --all` lists; nil when Claude Code isn't installed.
     var listAgents: @MainActor () async throws -> [AgentSession]?
-    /// The last replies of the sessions whose transcript is new or changed since `known`, read from
-    /// the transcripts' ends (`AgentReplyCache.readChanged`): session id → what was read.
     var lastReplies: @MainActor (_ sessions: [AgentSession], _ known: [String: AgentReplyCache.Read]) async
         -> [String: AgentReplyCache.Read]
-    /// Whether AgentMonitor looks at the tasks every few seconds now (its looks reach the panel).
     var monitorWatching: @MainActor () -> Bool
-    /// The prompt @agent started a task with (short id), for one Claude Code hasn't named yet.
     var prompt: @MainActor (_ id: String) -> String?
     var openAgent: @MainActor (_ id: String) -> Void
-    /// What the panel remembers between launches (the notes @note saved, the rows dismissed): the platform's store
-    /// (`Platform.defaults`, UserDefaults on the Mac); memory in the self-test, which leaves the user's alone.
     var defaults: any KeyValueStore
     var now: @MainActor () -> Date
-    /// Autocomplete's switch (`AutocompleteSwitch`): whether it's on (and can run: `AutocompleteSwitch.shown`, as Settings
-    /// → Common and the input menu have it), turning it on or off (what it is then), and what was counted of it (nil:
-    /// nothing yet).
     var autocompleteOn: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).on }
     var setAutocomplete: @MainActor (_ on: Bool) -> Bool = { on in
         AutocompleteSwitch.set(on, notify: AllInOneIMEInputController.activeController)
         return AutocompleteSwitch.isOn
     }
     var autocompleteSummary: @MainActor () -> String? = { AutocompleteSwitch.store.metrics.summary(language: UIText.language) }
-    /// The model it asks, and where the text goes, on or off: turning it on is the choice to send it there; with a CLI
-    /// chosen as the AI, its fast fallback's. No model: it can't run (a CLI and no faster AI), the line says why
-    /// (`AutocompleteSwitch.shown`).
     var autocompleteModel: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).model }
-    /// Whether it can be turned on (`AutocompleteSwitch.Shown.available`): not while a fast fallback just chosen is looked at.
     var autocompleteAvailable: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).available }
     var autocompleteDestination: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).line }
-    /// The command trigger the settings have (`Config.commandTrigger`): what its text names commands with.
     var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandTrigger }
-    /// This week's stats' row at the top ("本周 132 次指令 ↑18%"; nil before the first command is counted).
     var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
         WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
     }
-    /// Where a click on it goes: Settings → This Week.
     var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week, activating: true) }
 
     @MainActor static var live: DashboardSources {
@@ -138,8 +95,6 @@ struct DashboardSources {
             openReminderSettings: { NSWorkspace.shared.open(ReminderAccess.settingsURL) },
             listAgents: {
                 try await Task.detached(priority: .utility) { () -> [AgentSession]? in
-                    // Where the question session finds it (`ClaudeSessionMac.claudeURL`: where Terminal finds it, the
-                    // login shell's PATH, the Claude app's copy), looked up here, off the main thread.
                     guard let claude = ClaudeSessionMac.claudeURL else { return nil }
                     let output = try await AgentMonitor.run(claude.path, ClaudeAgents.listArguments)
                     return ClaudeAgents.sessions(from: Data(output.utf8))
@@ -156,40 +111,22 @@ struct DashboardSources {
     }
 }
 
-/// The panel dropped down from the menu bar icon (`MenuBarIcon`): what AllInOneIME started, the notes
-/// saved with @note, the reminders added with @reminder, @agent's background tasks. It never takes
-/// focus from the app being typed in (but for its tasks' search field), and closes on a click elsewhere.
-///
-/// The notes @note saves are recorded from launch, shown or not (`recordSavedNotes`).
-/// While it's shown it listens for @reminder (AppEvents), for EventKit's changes and for AgentMonitor's
-/// looks at the tasks and the tasks @agent starts, and reads the reminders again every 60 s. It
-/// asks Claude Code itself when it's opened or refreshed and when @agent starts a task, and every
-/// 15 s only while it's expanded, a task it lists isn't done and AgentMonitor isn't looking anyway.
-/// Notes is asked (for edited titles and deleted notes) only when it's running already. Off,
-/// nothing else of it runs: no timers, no other observers, no window.
 @MainActor
 final class FloatingPanel: ObservableObject {
     static let shared = OffMainPublishLog.watched(FloatingPanel(sources: .live))
 
-    /// The widgets' width (`FloatingPanelView`), and the most it's ever as tall: the cards sit side by side, so more
-    /// shows at once than in a list; past that, they scroll.
     static let width = FloatingPanelView.width
     static let maxHeight: CGFloat = 600
     static let notesShown = 5
     static let remindersShown = 8
-    /// Read in full for the header's count (EventKit reads the whole list anyway); 8 are shown.
     static let reminderReadLimit = 100
-    /// Asked of Notes when it runs (the script reads the whole folder anyway).
     static let noteListLimit = 200
 
 
     enum RemindersState: Equatable {
         case loading
-        /// macOS hasn't asked the user yet: a button asks.
         case notDetermined
-        /// Not allowed: a button opens System Settings.
         case denied
-        /// Not done, the soonest first (all of them, up to `reminderReadLimit`; the first 8 are shown).
         case list([RemindersBridge.Reminder])
         case failed(String)
     }
@@ -202,86 +139,56 @@ final class FloatingPanel: ObservableObject {
     }
 
     let sources: DashboardSources
-    /// How often the reminders are read and Claude Code is asked (the self-test makes them shorter).
     var reminderInterval: TimeInterval = 60
     var agentInterval: TimeInterval = 15
-    /// Called with the window once it's made (the self-test makes it invisible and click-through).
     var prepareWindow: (NSPanel) -> Void = { _ in }
-    /// The screens' visible frames (under the menu bar, beside the Dock): where it's placed, and what caps its height
-    /// (a test passes a short screen's).
     var visibleFrames: @MainActor () -> [CGRect] = { NSScreen.screens.map(\.visibleFrame) }
-    /// Looks are skipped while the window can't be seen (screen locked, display asleep). The
-    /// self-test's invisible window never can, so it turns this off.
     var checksOcclusion = true
 
-    /// Shown under the menu bar icon; it closes on a click elsewhere.
     @Published private(set) var droppedDown = false
 
-    /// What keeps its lists up to date.
     var isShowing: Bool { droppedDown }
     @Published private(set) var notes: [SavedNotes.Note] = []
     @Published private(set) var reminders: RemindersState = .loading
-    /// Reminders being ticked off (their box is checked until they're gone from the list).
     @Published private(set) var completing: Set<String> = []
     @Published private(set) var tasks: TasksState = .loading
-    /// The script extensions running in the background, and those done lately (`ScriptTasks.background`).
     @Published private(set) var scriptRuns: [ScriptTasks.Run] = []
-    /// What's typed in the tasks' search field (shown once there are more than `AgentTaskList.shown`).
     @Published var taskQuery = ""
-    /// The row swiped to the left (`swipeOffset`: how far; its 「移除」 button shows in the gap).
     @Published private(set) var swipedRow: PanelRow?
     @Published private(set) var swipeOffset: CGFloat = 0
-    /// What went wrong with a click, for a few seconds.
     @Published private(set) var message: String?
-    /// The time the rows are shown for ("10 分钟前", "明天 15:00").
     @Published private(set) var now: Date
-    /// The interface language it was drawn in: it redraws when that changes.
     @Published private(set) var language = UIText.language
-    /// The command trigger its text names commands with ("用 @note 存的笔记…"), as the settings had it when it opened or
-    /// was refreshed.
     @Published private(set) var commandTrigger = "@"
-    /// This week's stats' row (`DashboardSources.weekStats`), as when the panel was last refreshed.
     @Published private(set) var weekStats: WeekStatsMenuBar.Row?
-    /// Autocomplete's switch as it is, and what was counted of it, read as it drops down.
     @Published private(set) var autocomplete = false
     @Published private(set) var autocompleteSummary: String?
     @Published private(set) var autocompleteModel: String?
     @Published private(set) var autocompleteAvailable = false
     @Published private(set) var autocompleteDestination: String?
-    /// The widgets' height, measured by the view (`measured(height:)`): the window is as tall as they need, up to
-    /// `heightCap`.
     @Published var listHeight: CGFloat = 0 {
         didSet { if listHeight != oldValue { resize() } }
     }
-    /// The height the view measured last, not taken yet (`measured(height:)`); nil: none waiting.
     var pendingHeight: CGFloat?
-    /// The most it may be tall on the screen it dropped down on (`maxPanelHeight`), from when it opened.
     @Published private(set) var heightCap = FloatingPanel.maxHeight
 
     private(set) var window: DashboardWindow?
     private var observers: [NSObjectProtocol] = []
-    /// Put back on screen as the candidate panel is (GitHub #61), while it's dropped down.
     private var screenEvents: ScreenEvents?
-    /// Records the notes @note saves, on or off (`recordSavedNotes`).
     private var noteRecorder: NSObjectProtocol?
     private var reminderTimer: Timer?
     private var agentTimer: Timer?
     private var changeTimer: Timer?
     private var messageTimer: Timer?
-    /// Counts the times it was turned on: what an earlier time started is dropped when it arrives.
     private var generation = 0
     private var readingReminders = false, readRemindersAgain = false
     private var askingAgents = false, readingReplies = false, readRepliesAgain = false, askingNotes = false
-    /// What the last look at the tasks listed (AgentMonitor's or its own).
     private var sessions: [AgentSession]?
     private var replies = AgentReplyCache()
-    /// The window was hidden from view (looks skipped meanwhile): caught up once it's seen again.
     private var unseen = false
-    /// Two-finger swipes on the trackpad, over a row (`swallows`).
     private var scrollMonitor: Any?
     private var hoveredRow: PanelRow?
     private var tracking: Swipe?
-    /// A row was swiped and let go: the scroll's momentum after it moves nothing.
     private var swallowingMomentum = false
 
     init(sources: DashboardSources) {
@@ -289,10 +196,6 @@ final class FloatingPanel: ObservableObject {
         now = sources.now()
     }
 
-    // MARK: - On and off
-
-    /// At launch (runServer), before `start`: from now on the notes @note saves are recorded whether
-    /// the panel is on or not. It's off by default, and lists them once it's turned on.
     func recordSavedNotes() {
         guard noteRecorder == nil else { return }
         let center = NotificationCenter.default
@@ -301,35 +204,27 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    /// No longer records them (the self-test's panel, when its test is over).
     func stopRecordingSavedNotes() {
         noteRecorder.map(NotificationCenter.default.removeObserver)
         noteRecorder = nil
     }
 
-    /// Whether anything of it still runs but the record of saved notes (the self-test checks that closed
-    /// means closed).
     var isIdle: Bool {
         observers.isEmpty && screenEvents == nil && reminderTimer == nil && agentTimer == nil && changeTimer == nil && messageTimer == nil
             && window == nil && outsideClicks.isEmpty && scrollMonitor == nil
     }
 
-    // MARK: - Dropped down from the menu bar
-
     private var outsideClicks: [Any] = []
 
-    /// The menu bar icon was clicked: drops the panel down under it, or closes it when it's down.
     func toggleDropDown(below anchor: CGRect) {
         if droppedDown { closeDropDown() } else { show(below: anchor) }
     }
 
-    /// Shown right under `anchor` (the icon's frame on the screen), until a click elsewhere.
     func show(below anchor: CGRect) {
         guard !droppedDown else { return }
         droppedDown = true
         generation += 1
         open(below: anchor)
-        // A click anywhere but in the panel closes it, like a menu; the icon's own click toggles it.
         let close: (NSEvent) -> Void = { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self, self.droppedDown, event.window !== self.window, !MenuBarIcon.shared.owns(event) else { return }
@@ -348,7 +243,6 @@ final class FloatingPanel: ObservableObject {
         log.notice("panel dropped down from the menu bar")
     }
 
-    /// Closed: nothing of it runs any more but the record of saved notes.
     func closeDropDown() {
         guard droppedDown else { return }
         outsideClicks.forEach(NSEvent.removeMonitor)
@@ -375,7 +269,7 @@ final class FloatingPanel: ObservableObject {
         let screens = visibleFrames()
         heightCap = Self.screen(below: anchor, in: screens).map { Self.maxPanelHeight(screenVisibleHeight: $0.height) } ?? Self.maxHeight
         let window = makeWindow()
-        placeMeasured(window, below: anchor, visible: screens)  // laid out before it's shown: it shows at its height at once
+        placeMeasured(window, below: anchor, visible: screens)
         CandidatePanel.unhideAppIfHidden()
         window.orderFrontRegardless()
         observe(window)
@@ -398,8 +292,6 @@ final class FloatingPanel: ObservableObject {
         (readingReplies, readRepliesAgain) = (false, false)
     }
 
-    // MARK: - Listening and looking
-
     private func observe(_ window: NSWindow) {
         let center = NotificationCenter.default
         func on(_ name: Notification.Name, _ object: AnyObject? = nil, _ handle: @escaping (FloatingPanel, Notification) -> Void) {
@@ -411,26 +303,19 @@ final class FloatingPanel: ObservableObject {
             })
         }
         on(.allInOneIMEReminderAdded) { panel, _ in panel.refreshReminders() }
-        // Reminders changed anywhere (the Reminders app, another Mac); they come in bursts.
         on(.EKEventStoreChanged) { panel, _ in panel.remindersChanged() }
-        // Collapsed too: the header counts them.
         on(.allInOneIMEAgentsPolled) { panel, note in
             if let sessions = note.userInfo?["sessions"] as? [AgentSession] { panel.show(sessions) }
         }
-        // It doesn't look by itself while none runs: a look at once shows the new one.
         on(.allInOneIMEAgentStarted) { panel, _ in panel.lookAtTasks(force: true) }
         on(.allInOneIMEScriptRunsChanged) { panel, _ in panel.scriptRuns = ScriptTasks.shared.background }
-        // Displays changed (one unplugged, the resolution): closed, like a menu; the icon opens it again.
         on(NSApplication.didChangeScreenParametersNotification) { panel, _ in panel.closeDropDown() }
         on(.allInOneIMEInterfaceLanguageChanged) { panel, _ in panel.language = UIText.language }
-        // The Mac or its displays woke, another Space, the app hidden: ordered in again, the app shown again first if it
-        // was hidden, never activated (displays changed close it, above).
         screenEvents = ScreenEvents { [weak self] in
             guard let self, self.isShowing, let window = self.window else { return }
             CandidatePanel.unhideAppIfHidden()
             window.orderFrontRegardless()
         }
-        // Seen again after a while unseen (the screen unlocked, the display awake): what changed meanwhile.
         on(NSWindow.didChangeOcclusionStateNotification, window) { panel, _ in
             guard panel.isOnScreen else {
                 panel.unseen = true
@@ -451,8 +336,6 @@ final class FloatingPanel: ObservableObject {
         return timer
     }
 
-    /// Every 60 s: the reminders (also when collapsed: the header counts them), the times shown, and
-    /// the notes' titles when Notes runs.
     private func tick() {
         guard isOnScreen else { return }
         now = sources.now()
@@ -460,21 +343,16 @@ final class FloatingPanel: ObservableObject {
         refreshNoteTitles()
     }
 
-    /// Its own looks at the tasks, every 15 s while it's expanded and a task it lists isn't done
-    /// (skipped while AgentMonitor looks). Finished tasks don't change: `claude agents` isn't run
-    /// for them. Started as it opens (`shut` stops it).
     private func scheduleAgents() {
         agentTimer = repeating(agentInterval) { panel in
             if panel.isOnScreen, panel.tasksUnfinished { panel.lookAtTasks(force: false) }
         }
     }
 
-    /// Whether a task the last look listed (among those shown) is running or waiting for the user.
     private var tasksUnfinished: Bool {
         sessions.map { AgentTaskList.newest($0).contains { $0.progress != .done } } ?? false
     }
 
-    /// The refresh button: everything, now.
     func refresh() {
         now = sources.now()
         commandTrigger = sources.commandTrigger()
@@ -486,9 +364,6 @@ final class FloatingPanel: ObservableObject {
         dropMissingFiles()
     }
 
-    // MARK: - Notes
-
-    /// @note saved a note (heard on or off): recorded, and listed at once when it's on.
     private func noteSaved(_ info: [AnyHashable: Any]?) {
         guard let id = info?["id"] as? String, !id.isEmpty else { return }
         var saved = SavedNotesStore.load(sources.defaults)
@@ -500,8 +375,6 @@ final class FloatingPanel: ObservableObject {
         notes = saved.newest(Self.notesShown)
     }
 
-    /// Titles edited in Notes, notes deleted there: asked only while it's on, when Notes runs already,
-    /// and only with its permission given before; only when a note in Notes is listed.
     private func refreshNoteTitles() {
         guard isShowing, !askingNotes, SavedNotesStore.load(sources.defaults).notes.contains(where: { SavedNotes.isInNotes($0.id) }),
               sources.notesRunning() else { return }
@@ -520,7 +393,7 @@ final class FloatingPanel: ObservableObject {
             let listed: [NotesBridge.Note]?
             switch listing {
             case .notAllowed: return
-            case .noFolder: listed = nil  // nothing changes
+            case .noFolder: listed = nil
             case let .folder(notes): listed = notes
             }
             var saved = SavedNotesStore.load(self.sources.defaults)
@@ -532,8 +405,6 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    /// The saved files that are gone (deleted, moved, their folder renamed) are no longer listed: looked at off the main
-    /// thread when the panel opens or is refreshed. Notion is never asked.
     private func dropMissingFiles() {
         let files = SavedNotesStore.load(sources.defaults).files
         guard !files.isEmpty else { return }
@@ -542,7 +413,6 @@ final class FloatingPanel: ObservableObject {
             let there = await Task.detached(priority: .utility) { Set(files.filter { !gone($0) }) }.value
             guard let self, generation == self.generation else { return }
             var saved = SavedNotesStore.load(self.sources.defaults)
-            // Only those looked at: a file saved meanwhile stays.
             guard saved.dropMissingFiles(exists: { !files.contains($0) || there.contains($0) }) else { return }
             SavedNotesStore.save(saved, to: self.sources.defaults)
             log.notice("menu bar panel: \(saved.notes.count) notes after looking at the files")
@@ -550,17 +420,11 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    /// Autocomplete turned on or off here (`on`; nothing asks first: the switch says where the text goes), then its switch
-    /// read again; nil: only read again, as the panel drops down and as a look at what it asks (with a CLI chosen) finds
-    /// another answer (`AutocompleteSwitch.lookUp`).
     func setAutocomplete(_ on: Bool?) {
         if let on { _ = sources.setAutocomplete(on) }
         (autocomplete, autocompleteSummary, autocompleteModel, autocompleteDestination, autocompleteAvailable) = (sources.autocompleteOn(), sources.autocompleteSummary(), sources.autocompleteModel(), sources.autocompleteDestination(), sources.autocompleteAvailable())
     }
 
-    /// Opens the note where it was saved, by its id's scheme: a note in Notes there (one that's gone is dropped once
-    /// Notes, running now, lists the folder), a file in Obsidian or its default app, a Notion page in the browser (or
-    /// Notion's app). A file that's gone is dropped. Turned off meanwhile, it's left at that.
     func open(_ note: SavedNotes.Note) {
         if !SavedNotes.isInNotes(note.id) { return openElsewhere(note.id) }
         let generation = self.generation
@@ -581,9 +445,6 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    /// A file or a Notion page: looked at off the main thread (the file, its folder's vault: a network volume can be
-    /// slow), then opened only as `NoteDestinations.openURL` allows (a Markdown file in the notes folder, a Notion page).
-    /// A file that's gone is dropped; one whose folder isn't there now (a volume not mounted) stays.
     private func openElsewhere(_ id: String) {
         let (gone, folder, generation) = (sources.fileIsGone, sources.notesFolder(), self.generation)
         Task { [weak self] in
@@ -598,7 +459,6 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    /// Whether a saved file is gone: its folder is there, it isn't (`DashboardSources.fileIsGone`).
     nonisolated static func isGone(_ file: URL) -> Bool {
         var isDirectory: ObjCBool = false
         let fm = FileManager.default
@@ -607,8 +467,6 @@ final class FloatingPanel: ObservableObject {
         }
         return !fm.fileExists(atPath: file.path)
     }
-
-    // MARK: - Reminders
 
     private func remindersChanged() {
         changeTimer?.invalidate()
@@ -620,7 +478,6 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    /// Reads them if allowed (never asks: when macOS hasn't asked the user yet, a button does).
     private func refreshReminders() {
         guard !readingReminders else {
             readRemindersAgain = true
@@ -656,7 +513,6 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    /// The button 「允许读取提醒事项」: macOS asks the user now.
     func requestReminderAccess() {
         let generation = self.generation
         Task { [weak self] in
@@ -674,7 +530,6 @@ final class FloatingPanel: ObservableObject {
 
     func openReminders() { sources.openReminders() }
 
-    /// The checkbox: ticks it off in Reminders; its box stays checked until it's gone from the list.
     func complete(_ reminder: RemindersBridge.Reminder) {
         guard !completing.contains(reminder.id) else { return }
         completing.insert(reminder.id)
@@ -693,10 +548,6 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    // MARK: - Claude Code
-
-    /// Asks Claude Code for the tasks, unless AgentMonitor looks every few seconds anyway (`force`:
-    /// asks all the same: when it's opened or refreshed, when @agent starts a task).
     private func lookAtTasks(force: Bool) {
         if !force, sources.monitorWatching(), let sessions {
             readReplies(of: AgentTaskList.newest(sessions))
@@ -713,21 +564,17 @@ final class FloatingPanel: ObservableObject {
             self.askingAgents = false
             switch result {
             case .success(nil):
-                self.sessions = nil  // nothing to look at again
+                self.sessions = nil
                 self.tasks = .notInstalled
             case let .success(sessions?):
                 self.show(sessions)
             case let .failure(error):
-                // Not the error's text: Claude Code's message may quote a task.
                 log.error("menu bar panel: could not list the background tasks")
-                // A list shown before stays up: the next look may work again.
                 if case .list = self.tasks {} else { self.tasks = .failed(UIText.describe(error)) }
             }
         }
     }
 
-    /// A look at the tasks (its own or AgentMonitor's, collapsed or not): the newest 6, with the replies
-    /// read so far; while it's expanded, the transcripts that changed are read again.
     private func show(_ sessions: [AgentSession]) {
         self.sessions = sessions
         let newest = AgentTaskList.newest(sessions)
@@ -766,13 +613,10 @@ final class FloatingPanel: ObservableObject {
 
     func open(_ task: AgentTaskRow) { sources.openAgent(task.id) }
 
-    /// The rows of the newest tasks, but those swiped away.
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)
         return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt).filter { !dismissed.contains($0.id) }
     }
-
-    // MARK: - Swiping rows away
 
     static let dismissedRemindersKey = "dismissedReminders"
     static let dismissedTasksKey = "dismissedTasks"
@@ -781,8 +625,6 @@ final class FloatingPanel: ObservableObject {
         sources.defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(DismissedRows.self, from: $0) } ?? DismissedRows()
     }
 
-    /// The 「移除」 button, a full swipe, the right-click menu: no longer listed. The note stays in Notes,
-    /// the reminder in Reminders, the task in Claude Code.
     func dismiss(_ row: PanelRow) {
         withAnimation(.easeOut(duration: 0.2)) {
             (swipedRow, swipeOffset) = (nil, 0)
@@ -799,7 +641,7 @@ final class FloatingPanel: ObservableObject {
                 remember(id, under: Self.dismissedTasksKey)
                 if case let .list(rows) = tasks { tasks = .list(rows.filter { $0.id != id }) }
             case let .scriptRun(id):
-                ScriptTasks.shared.remove(id)  // stopped if it still runs
+                ScriptTasks.shared.remove(id)
                 scriptRuns = ScriptTasks.shared.background
             }
         }
@@ -812,12 +654,10 @@ final class FloatingPanel: ObservableObject {
         if let data = try? JSONEncoder().encode(rows) { sources.defaults.set(data, forKey: key) }
     }
 
-    /// The pointer is over a row (or left it): a swipe there moves it.
     func hover(_ row: PanelRow, _ inside: Bool) {
         if inside { hoveredRow = row } else if hoveredRow == row { hoveredRow = nil }
     }
 
-    /// A click on a row: with a row swiped open, it only closes that one.
     func click(_ action: () -> Void) {
         guard swipedRow == nil else {
             closeSwipe()
@@ -826,7 +666,6 @@ final class FloatingPanel: ObservableObject {
         action()
     }
 
-    /// `row` swiped open, its 「移除」 button showing (`--showcase`'s image).
     func showSwiped(_ row: PanelRow) { (swipedRow, swipeOffset) = (row, -RowSwipe.buttonWidth) }
 
     func closeSwipe() {
@@ -836,7 +675,6 @@ final class FloatingPanel: ObservableObject {
 
     private struct Swipe {
         let row: PanelRow
-        /// Where the row was when the fingers touched (open already, or not).
         let start: CGFloat
         var dx: CGFloat = 0, dy: CGFloat = 0
         var sideways: Bool?
@@ -844,8 +682,6 @@ final class FloatingPanel: ObservableObject {
         var time: TimeInterval
     }
 
-    /// A scroll in its window: two fingers moving sideways over a row move that row (and nothing
-    /// scrolls); up and down, the list scrolls as before. A mouse wheel only scrolls.
     private func swallows(_ event: NSEvent) -> Bool {
         guard event.window === window else { return false }
         if !event.momentumPhase.isEmpty {
@@ -859,7 +695,6 @@ final class FloatingPanel: ObservableObject {
             tracking = hoveredRow.map { Swipe(row: $0, start: swipedRow == $0 ? swipeOffset : 0, time: event.timestamp) }
         }
         guard var swipe = tracking else { return false }
-        // The fingers' way, leftwards negative, whichever way scrolling is set to go.
         let dx = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
         swipe.dx += dx
         swipe.dy += abs(event.scrollingDeltaY)
@@ -892,7 +727,6 @@ final class FloatingPanel: ObservableObject {
         return true
     }
 
-    /// What went wrong with a click, for 6 s (only while it's on: off, nothing of it runs).
     private func say(_ text: String) {
         guard isShowing else { return }
         message = text
@@ -906,20 +740,17 @@ final class FloatingPanel: ObservableObject {
     }
 }
 
-// MARK: - The window
-
 extension FloatingPanel {
     private func makeWindow() -> DashboardWindow {
         let window = DashboardWindow()
         let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
-        host.sizingOptions = []  // sized here, keeping its top edge in place
+        host.sizingOptions = []
         window.contentView = host
         prepareWindow(window)
         self.window = window
         return window
     }
 
-    /// To the height the lists need, its top edge in place (moved up if it would leave the screen).
     private func resize() {
         guard let window else { return }
         let frame = CGRect(x: window.frame.minX, y: window.frame.maxY - height, width: Self.width, height: height)
@@ -935,14 +766,11 @@ extension FloatingPanel {
     }
 }
 
-/// The panel's window, under the menu bar icon: it never takes focus from the app being typed in (key
-/// only for the tasks' search field, never main, and clicking it doesn't activate the input method),
-/// and shows on every Space and over full-screen apps.
 final class DashboardWindow: NSPanel {
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: FloatingPanel.width, height: FloatingPanel.maxHeight),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        title = "AllInOneIME"  // for VoiceOver; a borderless window shows none
+        title = "AllInOneIME"
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
@@ -955,18 +783,14 @@ final class DashboardWindow: NSPanel {
         isReleasedWhenClosed = false
     }
 
-    /// Only to type in the tasks' search field (`becomesKeyOnlyIfNeeded`): a click anywhere else in it
-    /// leaves the keyboard with the app being typed in.
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }
 
-/// Clicks reach the buttons at once, in a window that's never key.
 final class DashboardHostingView: NSHostingView<FloatingPanelView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// A row of the panel, to swipe away.
 enum PanelRow: Hashable {
     case note(String), reminder(String), task(String), scriptRun(Int)
 }

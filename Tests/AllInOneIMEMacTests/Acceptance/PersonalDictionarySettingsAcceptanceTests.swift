@@ -1,8 +1,6 @@
 import Foundation
 import Testing
 
-/// Independent acceptance of the production Settings model, with real local dictionary persistence.
-/// No file dialog, installed IME, live configuration, or implementation-author tests are used.
 @Suite(.serialized)
 struct PersonalDictionarySettingsAcceptanceTests {
     @Test func mutationsRunInBackgroundRefreshAndAutomaticallyRedeploy() throws {
@@ -296,8 +294,6 @@ struct Fixture {
 }
 """#
 
-    // Deterministically pause the real source-file open in a detached import. If the model ever
-    // performs it on the main thread, record the failure without deadlocking the test process.
     static let readGateSource = #"""
 #include <fcntl.h>
 #include <stdarg.h>

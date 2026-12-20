@@ -4,16 +4,6 @@ import AppKit
 import SwiftUI
 
 extension SelfTest {
-    /// Suggestions on by default (0.6.7.2, owner 2026-10-25) in Settings, with config files, an extensions folder, a
-    /// sources folder and a plugins folder of its own (never the user's): an extension of the user's own shows its
-    /// suggestions' switch on as it loads, nothing approved; turned off, the choice is saved (`completionSourcesOff`) and
-    /// kept as the extensions are read again and in a new window (a restart); turned on again, it is off the list. A
-    /// source added (Settings' Enable, then `--add-source` from a local bare repository) has its suggestions on, pinned to
-    /// its repository as it is then. A plugin found in the plugins folder for the first time has its source on, approved
-    /// as it is; turned off, it stays off as the folder is read again, in a new window, and once removed in Settings and
-    /// put in the folder again. Under each, Show in the @ list: on by default; off, saved (`hiddenFromCommandList`), the
-    /// command out of the list a text field gets, its suggestions' switch as it was; on again, back. Drawn
-    /// (settings-extension-completion-on.png).
     static func testSuggestionsOnByDefault(snapshotDirectory: URL) {
         section("suggestions: on by default, turned off kept")
         let fm = FileManager.default
@@ -36,7 +26,6 @@ extension SelfTest {
             try? Data(text.utf8).write(to: url)
             if executable { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
         }
-        /// A bundle `name` whose one command `name` declares suggestions after "NB-", in `folder`.
         func notes(_ name: String, in folder: URL) {
             write(folder.appendingPathComponent("extension.json"), #"""
                 {"schemaVersion": 1, "name": "\#(name)", "title": "Notes",
@@ -46,8 +35,6 @@ extension SelfTest {
             write(folder.appendingPathComponent("notes.sh"), "#!/bin/sh\necho '{\"items\": []}'\n", executable: true)
         }
 
-        // The switches as VoiceOver finds them, in order (the suggestions', then Show in the @ list): how each stands, nil
-        // for one that can't be pressed.
         func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
         func switches<V: View>(_ view: V) -> [NSControl.StateValue?] {
             let window = NSWindow(contentViewController: NSHostingController(rootView: Form { view }.formStyle(.grouped)))
@@ -57,18 +44,14 @@ extension SelfTest {
             _ = pump(timeout: 0.5) { false }
             return (window.contentView.map(appKitSwitches) ?? []).map { $0.isEnabled ? $0.state : nil }
         }
-        /// The first switch of `view`, which has `count` (an extension's suggestions: 1; a plugin's one source and Show in
-        /// the @ list after it: 2).
         func shown<V: View>(_ view: V, of count: Int = 1) -> NSControl.StateValue? {
             let states = switches(view)
             return states.count == count ? states[0] : nil
         }
-        /// A plugin's Show in the @ list, after its one source's switch.
         func listed<V: View>(_ view: V) -> NSControl.StateValue? {
             let states = switches(view)
             return states.count == 2 ? states[1] : nil
         }
-        /// Whether a text field's command list (`Command.catalog` with the saved config's `hiddenFromCommandList`) has `name`.
         func offered(_ name: String, plugins: [InstalledPlugin] = []) -> Bool {
             guard let config = saved() else { return false }
             let index = LiveExtensions.load(config)
@@ -76,7 +59,6 @@ extension SelfTest {
                                    hidden: config.hiddenFromCommandList).contains { $0.name == name }
         }
 
-        // An extension of the user's own.
         let own = dir.appendingPathComponent("extensions", isDirectory: true)
         notes("selftestownnotes", in: own.appendingPathComponent("notes", isDirectory: true))
         let configURL = dir.appendingPathComponent("config.json")
@@ -109,7 +91,6 @@ extension SelfTest {
         check(row() == .off, "…and in a new window (a restart)")
         model.setCompletionSource(declared, of: command, enabled: true)
         check(saved()?.completionSourcesOff.isEmpty == true && row() == .on, "turned on again: off the list, its switch on")
-        // Show in the @ list, under its suggestions' switch: on by default; off, out of the @ list, its suggestions on.
         func listedRow() -> NSControl.StateValue? { shown(CommandListSwitch(model: model, id: command.id, name: command.name)) }
         check(listedRow() == .on && offered("selftestownnotes") && saved()?.hiddenFromCommandList.isEmpty == true,
               "Show in the @ list: on by default, the command in the list")
@@ -120,7 +101,6 @@ extension SelfTest {
         model.setShownInCommandList(command.id, true)
         check(saved()?.hiddenFromCommandList.isEmpty == true && listedRow() == .on && offered("selftestownnotes"), "…on again: back in the list")
 
-        // A source added in Settings (its updates not trusted): its suggestions on, its repository read off the main thread.
         let source = ExtensionSource(url: "https://git.example.com/team/notes.git", path: "ext")
         notes("selftestsourcenotes", in: ExtensionSources.bundleFolder(for: source, root: sources.root))
         write(ExtensionSources.cloneFolder(for: source.url, root: sources.root).appendingPathComponent("README.md"), "Notes.\n")
@@ -144,7 +124,6 @@ extension SelfTest {
               && shown(ScriptCompletionView(model: model, command: added)) == .on,
               "added in Settings: its suggestions on, pinned to its repository as it is then")
 
-        // From the command line: --add-source of a local bare repository whose bundle declares suggestions.
         let bare = dir.appendingPathComponent("remote.git"), work = dir.appendingPathComponent("work")
         func git(_ arguments: [String], in folder: URL = work) -> Bool {
             let process = Process()
@@ -177,7 +156,6 @@ extension SelfTest {
             check(false, "made a local bare repository (git with the command line tools)")
         }
 
-        // A plugin found in the plugins folder for the first time.
         let plugins = dir.appendingPathComponent("plugins", isDirectory: true)
         let pluginFolder = plugins.appendingPathComponent("selftestnotes", isDirectory: true)
         func writePlugin() {
@@ -217,8 +195,6 @@ extension SelfTest {
         model.refreshPlugins()
         check(pluginRow() == .off && saved()?.completionSources.contains(where: { $0.plugin == "selftestnotes" }) == false,
               "…and in a new window (a restart)")
-        // Removed in Settings (its folder to a Trash of the self-test's own, not the user's), then put in the plugins
-        // folder again: found anew, but what the user turned off stays off.
         var platform = Platform.current
         platform.files = FolderTrashFileOps(trash: dir.appendingPathComponent("Trash", isDirectory: true))
         Platform.$override.withValue(platform) { model.uninstall(plugin) }

@@ -3,10 +3,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Required test seam: `ClipboardHistoryStore.init(url:readFile:)` accepts a `@Sendable (URL) -> Data?` reader,
-/// used for the history JSON instead of `Data(contentsOf:)`. The store exposes `isLoading` while that reader runs
-/// and `waitForLoad() async` to await the merged, usable list. The reader must run off the caller's main thread.
-/// These seams make the start-up race deterministic without a large file, timing threshold, or on-screen run.
 @Suite(.serialized)
 struct Release076ClipboardLoadingTests {
     static let oldFile = Data(#"{"items":[{"text":"older","copiedAt":1800000000},{"text":"oldest","copiedAt":1799999999}]}"#.utf8)
@@ -36,7 +32,7 @@ struct Release076ClipboardLoadingTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let gate = DispatchSemaphore(value: 0)
         let store = ClipboardHistoryStore(url: url, readFile: { file in
-            _ = gate.wait(timeout: .now() + 3) // Test worker thread only; bounded if loading regresses.
+            _ = gate.wait(timeout: .now() + 3)
             return try? Data(contentsOf: file)
         })
         #expect(store.isLoading, "the store reports its loading state before the read finishes")
@@ -51,7 +47,7 @@ struct Release076ClipboardLoadingTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let gate = DispatchSemaphore(value: 0)
         let store = ClipboardHistoryStore(url: url, readFile: { file in
-            _ = gate.wait(timeout: .now() + 3) // Test worker thread only; bounded if loading regresses.
+            _ = gate.wait(timeout: .now() + 3)
             return try? Data(contentsOf: file)
         })
         #expect(store.isLoading)

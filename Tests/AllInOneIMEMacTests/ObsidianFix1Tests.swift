@@ -2,32 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The review of PR #225 (Obsidian's kept draft and untold selection, 0.7.6), each test one finding:
-// 1. Slack's empty message box tells "\n" selected: a command there goes in as before, in its place, never after it.
-// 2. A tree woken a while ago that tells no element costs no wait on each "@" (the keys after it are parked meanwhile);
-//    an app that tells no field (WeChat, among the Chromium apps) is never woken nor waited for, nor its keys marked
-//    after an untold selection.
-// 3. A result typed out (`typeOut`) on an untold selection starts after it, never in its place.
-// 4. The system-wide focused element stands in for the app's only where it is that app's: as the focus moves from one
-//    app to another it may be the app's before.
-// 5. In a Chromium or Electron app, only "no element told at all" (Obsidian's tree asleep), then and now, brings a kept
-//    draft back with no field told: an element told that is no text field (a page's web area), or whose subrole wasn't
-//    read, drops it, as before 0.7.6.
-// Round 2: a command whose ⏎ was parked for the selection read after its trigger, results typed out, in an Electron
-// field whose inserts go in a moment later: read with a selection, its result typed from where the selection was,
-// never after the range the field still tells for a moment; read with none, after the selection no one read.
-//
-// The child is the Obsidian acceptance tests' (Acceptance/ObsidianAcceptanceHarness.swift's C stand-ins for
-// Accessibility, Acceptance/ObsidianAcceptanceChild.swift's controller, field and helpers), used as it is, with these
-// ways in place of its dispatch: nothing under Acceptance/ is changed. Nothing is typed into another app.
-
 @Suite(.serialized)
 struct ObsidianFix1Tests {
     static func run(_ way: String) throws -> ObsidianChild.Report { try ObsidianFix1Child.run(way) }
 
-    /// Finding 1: "~bold" in Slack's empty message box ("\n", all of it selected: no selection, `Selection.isNone`):
-    /// nothing marked after the "\n", the result in its place as before 0.7.6 (no line break before it), and ⏎ kept from
-    /// the page.
     @Test func aCommandInSlacksEmptyMessageBoxGoesInAsBefore() throws {
         let report = try Self.run("slack-empty")
         #expect(report["document"] == "****", "a line break left before the result: \(report)")
@@ -36,8 +14,6 @@ struct ObsidianFix1Tests {
         #expect(report["returnReachedPage"] == "false", "\(report)")
     }
 
-    /// Finding 2: the tree woken as the field took the focus tells no element (no field focused there): the "@" read
-    /// after it asks once and doesn't wait half a second for one (0.5 s before the fix, every "@").
     @Test func anAwakeTreeThatTellsNoElementIsNotWaitedFor() throws {
         let report = try Self.run("awake-no-element")
         let settled = Double(report["settled"] ?? "") ?? 9
@@ -45,9 +21,6 @@ struct ObsidianFix1Tests {
         #expect(report["manualSets"] == "1", "\(report)")
     }
 
-    /// Finding 2: WeChat, told as a Chromium app, tells no field: its tree is never woken nor waited for (the password
-    /// field, the selection, the kept draft's reads), and a key of a command there marks nothing after an untold
-    /// selection; Obsidian's are.
     @Test func weChatIsNeitherWokenNorMarkedAfterAnUntoldSelection() throws {
         let report = try Self.run("awake-no-element")
         #expect(report["wakesElectron"] == "true" && report["wakesWeChat"] == "false", "\(report)")
@@ -55,9 +28,6 @@ struct ObsidianFix1Tests {
         #expect(report["untoldEndElectron"] == "{5, 0}" && report["untoldEndWeChat"] == "nil", "\(report)")
     }
 
-    /// Finding 3: `hello` selected, no selection read (Obsidian's tree asleep, IMK telling none), results typed out, the
-    /// keys handed over by the key tap (which marks nothing: the selection stays selected): the snippet is typed after
-    /// `hello`, its first character with an empty range there, never in its place.
     @Test func aResultTypedOutOnAnUntoldSelectionKeepsIt() throws {
         let report = try Self.run("typeout")
         #expect(report["beforeReturn"] == "hello|{0, 5}", "the test missed its moment (the selection not there): \(report)")
@@ -66,9 +36,6 @@ struct ObsidianFix1Tests {
         #expect(report["logInsertedAtTheCaret"] == "true", "\(report)")
     }
 
-    /// Finding 4: Obsidian's tree asleep, the system-wide element still another app's text field (pid 1) with text
-    /// selected: that text is never read as Obsidian's selection, and `hello` stays; the same element of Obsidian's own
-    /// process is read.
     @Test func anotherAppsSystemWideElementIsNotReadAsTheSelection() throws {
         let other = try Self.run("other-app-sys")
         #expect(other["selectionRead"] == "" && other["logSelectionReadAX"] == "false", "\(other)")
@@ -77,18 +44,12 @@ struct ObsidianFix1Tests {
         #expect(own["selectionRead"] == "hello" && own["document"] == "**hello**", "\(own)")
     }
 
-    /// Finding 4: Obsidian's tree asleep, the system-wide element another app's text field at the draft's start and
-    /// another one of that app on return: neither is taken for Obsidian's field (no element told, either time), and the
-    /// kept draft comes back (it was dropped as "another element has the focus").
     @Test func anotherAppsSystemWideElementIsNotTheKeptDraftsField() throws {
         let report = try Self.run("kept-other-app-sys")
         #expect(report["keptOnLeave"] == "true", "\(report)")
         #expect(report["restored"] == "true", "\(report)")
     }
 
-    /// Finding 5: the app's focused element is the page's web area (no text field), at the draft's start and on return:
-    /// the draft goes, as before 0.7.6; an element told whose field can't be told (its subrole not read) too; no element
-    /// at all, either time, brings it back.
     @Test(arguments: [("kept-web-area", false), ("kept-element-no-field", false), ("kept-no-element", true)])
     func onlyNoElementToldBringsAChromiumDraftBack(_ way: String, _ back: Bool) throws {
         let report = try Self.run(way)
@@ -100,10 +61,6 @@ struct ObsidianFix1Tests {
         }
     }
 
-    /// Round 2: "~bold" ⏎ typed before the selection read after "~" is answered (⏎ parked for it), results typed out, in
-    /// an Electron field whose inserts go in a moment later (`LateField`). Accessibility then tells `hello` selected: the
-    /// result goes in its place, typed from where it was, never after the range the field still tells for a moment
-    /// (`{5, 0}`, five units past the caret once `hello` is out: `**hello**` inside " world").
     @Test func aParkedCommandOnASelectionReadLateTypesItsResultInItsPlace() throws {
         let report = try Self.run("parked-told")
         #expect(report["parked"] == "true", "the test missed its moment (⏎ not parked for the read): \(report)")
@@ -114,8 +71,6 @@ struct ObsidianFix1Tests {
         #expect(report["logInsertedAtTheCaret"] == "false", "\(report)")
     }
 
-    /// Round 2, as before it: the same with no selection read (Obsidian's element tells no field): the read settles with
-    /// none, and the result typed out goes after `hello`, which the field still selects, never in its place.
     @Test func aParkedCommandWithNoSelectionReadKeepsTheUntoldSelection() throws {
         let report = try Self.run("parked-untold")
         #expect(report["parked"] == "true", "the test missed its moment (⏎ not parked for the read): \(report)")
@@ -129,7 +84,6 @@ struct ObsidianFix1Tests {
 enum ObsidianFix1Child {
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: what it said.
     static func run(_ way: String) throws -> ObsidianChild.Report {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -171,7 +125,6 @@ enum ObsidianFix1Child {
         return ObsidianChild.Report(values: values)
     }
 
-    /// Sources/AllInOneIME with the acceptance child's Swift, its dispatch replaced by `ways`, and its C stand-ins.
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("obsidian-fix1-child-\(UUID().uuidString)", isDirectory: true)
@@ -207,7 +160,6 @@ enum ObsidianFix1Child {
         return executable
     }
 
-    /// The ways, in the acceptance child's `Obs` (its `make`, `selectionField`, `bold`, `startDraft`, `leaveAndReturn`).
     static let ways = #"""
 /// An Electron app's field as its IMK client is (`ObsField`, wrapped): what is put in goes in a moment later, once the
 /// call has returned (Electron hands it to its page), so right after an insert the field still tells what it had.

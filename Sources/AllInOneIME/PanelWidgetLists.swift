@@ -2,11 +2,6 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-// The panel's cards that list things (`FloatingPanelView`): the reminders, the notes, the Claude tasks and the background
-// commands, each row clicked to open, swiped or right-clicked away, and each card's loading, permission, failed and
-// empty states.
-
-/// The reminders as a to-do card: how many at the top right, a round check circle on each.
 struct RemindersWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -16,7 +11,7 @@ struct RemindersWidget: View {
             if case let .list(items) = panel.reminders, !items.isEmpty {
                 Text(verbatim: items.count >= FloatingPanel.reminderReadLimit ? "\(items.count)+" : "\(items.count)")
                     .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
-                    .accessibilityHidden(true)  // the header's counts say it
+                    .accessibilityHidden(true)
             }
         } content: {
             VStack(alignment: .leading, spacing: 7) { rows }
@@ -84,7 +79,6 @@ struct RemindersWidget: View {
     }
 }
 
-/// A to-do's round check circle; filled with a check while it's being ticked off.
 struct CheckCircle: View {
     let done: Bool
 
@@ -103,8 +97,6 @@ struct CheckCircle: View {
     }
 }
 
-/// The notes on a yellow sticky note inside the card, a title on up to two lines: dark ink on the paper in light and
-/// dark mode alike.
 struct NotesWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -141,7 +133,6 @@ struct NotesWidget: View {
         .swipeable(.note(note.id), in: panel, scheme: .light)
     }
 
-    /// Yellow paper with a darker strip where it sticks, a little dimmer in dark mode.
     private var paper: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let dim = scheme == .dark ? 0.86 : 1.0
@@ -157,7 +148,6 @@ struct NotesWidget: View {
     }
 }
 
-/// The Claude tasks, each with its status ring; a search field once there are more than fit.
 struct TasksWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -180,7 +170,6 @@ struct TasksWidget: View {
         case let .list(rows) where rows.isEmpty:
             WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
         case let .list(rows):
-            // A few at a time: the rest scroll into view, or a search finds them.
             let shown = AgentTaskList.matching(rows, panel.taskQuery)
             if rows.count > AgentTaskList.shown { search }
             if shown.isEmpty {
@@ -227,7 +216,6 @@ struct TasksWidget: View {
     }
 }
 
-/// The script extensions in the background, as the tasks: running, done or failed; a click opens what they printed.
 struct ScriptRunsWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -260,7 +248,6 @@ struct ScriptRunsWidget: View {
     }
 }
 
-/// A task's row: its status ring, its title and when, and the line it last said.
 struct StatusRow: View {
     let title: String
     let progress: AgentSession.Progress
@@ -283,8 +270,6 @@ struct StatusRow: View {
     }
 }
 
-/// Running: an open ring in the status's color; done: a filled circle with a check; waiting for the user: filled, with
-/// an exclamation mark. The colors are the status icons' (`IconToken.progress`).
 struct StatusRing: View {
     let progress: AgentSession.Progress
 
@@ -310,7 +295,6 @@ struct StatusRing: View {
     }
 }
 
-/// A gray line in a card: loading, an empty list, a permission to give.
 struct WidgetLine: View {
     let text: String
 
@@ -319,10 +303,7 @@ struct WidgetLine: View {
     }
 }
 
-// MARK: - What the header and the rows say
-
 extension FloatingPanel {
-    /// 「3 个提醒 · 1 个任务进行中 · 1 个等你」 (nothing when there's nothing).
     var counts: String {
         var reminderCount = 0, more = false
         if case let .list(items) = reminders {
@@ -338,21 +319,17 @@ extension FloatingPanel {
                                     language: UIText.language)
     }
 
-    /// When a reminder is due, as @reminder says it (nil without a date).
     func due(_ reminder: RemindersBridge.Reminder) -> String? {
         guard reminder.due != nil else { return nil }
         return UIText.when(ReminderDraft(title: reminder.title, due: reminder.due, hasTime: reminder.hasTime), now: now)
     }
 
-    /// The checkbox's VoiceOver label: 「完成「交房租」」 / "Complete “Pay the rent”".
     static func completeLabel(_ title: String) -> String {
         tr("完成「\(title)」", "Complete \u{201C}\(title)\u{201D}")
     }
 
-    /// A list of the panel's with nothing in it yet.
     enum EmptyList { case notes, reminders, tasks }
 
-    /// What an empty list says: the command that fills it, named with the command trigger (`trigger`).
     static func emptyLine(_ list: EmptyList, trigger: String) -> String {
         switch list {
         case .notes:

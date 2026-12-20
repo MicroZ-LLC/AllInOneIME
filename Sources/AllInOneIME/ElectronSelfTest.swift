@@ -3,22 +3,11 @@ import AllInOneIMEMac
 import AppKit
 import InputMethodKit
 
-/// A web page's text field as Chromium's view answers the input method (Slack's composer, every Electron app's): its
-/// marked text in its text, where a replacement range puts it; inserted text in place of the range given, else of the
-/// marked text, else at the caret; the caret after what went in, or where marked text puts it. Each call that puts text in
-/// is kept, with whether it came during the key being answered (`duringKey`, which the self-test sets): what the
-/// harness's probe plays into its page (`answer`). The keys the input method lets go by, the app types (`typed`). With
-/// `tellsMarkedElsewhere`, it says its marked text is somewhere else than where it put it, as Chromium's view did during a
-/// key in the owner's Slack (0.6.7.2: "99 UTF-16 units, elsewhere", where it had marked them as asked). Text selected
-/// (`start`) is what goes in takes the place of, as a page's selection; with `tellsNoCaret`, it tells no caret and reads
-/// nothing back.
 final class PageFieldClient: FakeTextClient {
     struct Call: Equatable {
         var duringKey: Bool
         var marks: Bool
-        /// The replacement range (UTF-16); nil: none (NSNotFound).
         var range: Range<Int>?
-        /// Marked text's caret, into it.
         var selection = 0
         var text: String
     }
@@ -30,24 +19,20 @@ final class PageFieldClient: FakeTextClient {
     var tellsNoCaret = false
     private var marking: NSRange?
     private var caretAt = 0
-    /// How much is selected from the caret on (UTF-16).
     private var selected = 0
 
     var hasMarked: Bool { marking != nil }
 
     private static func plain(_ value: Any?) -> String { (value as? NSAttributedString)?.string ?? value as? String ?? "" }
 
-    /// `text` in the field, the caret at `caret` (UTF-16) and `selected` units after it selected, before anything is typed.
     func start(_ text: String, caret: Int, selected: Int = 0) { (self.text, caretAt, self.selected) = (text, caret, selected) }
 
-    /// The app types `characters` at the caret, in place of the selection: a key the input method let go by.
     func typed(_ characters: String) {
         text = (text as NSString).replacingCharacters(in: NSRange(location: caretAt, length: selected), with: characters)
         caretAt += (characters as NSString).length
         selected = 0
     }
 
-    /// `string` in place of `given`, else of the marked text, else of the selection (at the caret): where it went.
     private func put(_ string: String, replacing given: NSRange) -> NSRange {
         let range = given.location != NSNotFound ? given : marking ?? NSRange(location: caretAt, length: selected)
         text = (text as NSString).replacingCharacters(in: range, with: string)
@@ -86,10 +71,8 @@ final class PageFieldClient: FakeTextClient {
     }
     override func length() -> Int { (text as NSString).length }
 
-    /// The answers to several keys, one after another (HARNESS_ANSWER, separated by ";").
     static func answer(eachOf keys: [[Call]]) -> String { keys.map(answer).joined(separator: ";") }
 
-    /// `calls` as the harness's probe plays them (HARNESS_ANSWER, `standIn` in probe.m).
     static func answer(_ calls: [Call]) -> String {
         calls.map { call in
             let range = call.range.map { "\($0.lowerBound):\($0.count)" } ?? "none:0"
@@ -98,30 +81,15 @@ final class PageFieldClient: FakeTextClient {
         }.joined(separator: ",")
     }
 
-    /// `call` as the probe records it played ("answer …" without "REC <at> answer").
     static func recorded(_ call: Call) -> String {
         let range = call.range.map { "\($0.lowerBound) \($0.count)" } ?? "none 0"
         return "\(call.duringKey ? "key" : "after") \(call.marks ? "mark" : "insert") \(range) \(call.selection) \(call.text.utf16.count)"
     }
 }
 
-/// The long press of Shift as an Electron app gives it to the input method (Slack, VS Code; Chrome too): every modifier
-/// change twice. AppKit hands a modifier change to the input method in `-[NSApplication sendEvent:]`
-/// (`TSMProcessRawKeyEvent`); Chromium sends a key event the page didn't handle through `-[NSApplication sendEvent:]`
-/// again once the page has let it go by (`-[CommandDispatcher redispatchKeyEvent:]`, its window key), and the input
-/// method gets the same Shift down (or up) a second time, 5–20 ms later, the same key, flags and time; with the page
-/// busy (Slack's often is, for 100 ms and more), after the next change: a tap comes as down, up, down, up. Option too.
-///
-/// The Electron harness (Scripts/electron-harness/: Slack's composer, a contenteditable, and a textarea in a pinned
-/// Electron; its probe drives it with key events posted to its own window and logs what reaches the input method)
-/// recorded what follows; the self-test plays it into the fake field, the app being Slack. With the harness installed
-/// (`make electron-harness`, which downloads Electron) and `ALLINONEIME_ELECTRON_HARNESS` naming its folder, it runs the
-/// harness and plays what it records now, for both fields.
 extension SelfTest {
-    /// One thing that reached the input method, `at` seconds into the recording.
     struct Reached: Equatable {
         enum Kind: Equatable {
-            /// `rawKeyDown`: a key down through TSMProcessRawKeyEvent, not the text input context (only recorded).
             case flagsChanged, keyDown, rawKeyDown, activate, deactivate
             case appActivated(String?)
         }
@@ -130,14 +98,10 @@ extension SelfTest {
         var kind: Kind
         var keyCode: UInt16 = 0
         var flags: UInt = 0
-        /// The event's time, seconds into the recording: a modifier change handed over again has the first one's.
         var timestamp: TimeInterval = 0
         var characters = ""
     }
 
-    /// The probe's lines ("REC <at> flagsChanged <keyCode> <flags, hex> <timestamp>", "REC <at> keyDown … <characters,
-    /// percent-encoded>", "REC <at> rawKeyDown …" the same, "REC <at> activate", "REC <at> appActivated <bundle id>"); the
-    /// others ("posted", "script", "end") say what the probe did, not what the input method got.
     static func reached(in recording: String) -> [Reached] {
         recording.split(whereSeparator: \.isNewline).compactMap { line in
             let parts = line.split(separator: " ").map(String.init)
@@ -161,8 +125,6 @@ extension SelfTest {
         }
     }
 
-    /// Plays `events` into the fake field at their times, as the input method gets them (Shift held, for the timers'
-    /// look at it, as the last modifier change left it), then lets `after` seconds go by; `watch` looks on meanwhile.
     static func replay(_ events: [Reached], _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                        after: TimeInterval, watch: () -> Void = {}) {
         let start = ProcessInfo.processInfo.systemUptime
@@ -186,8 +148,6 @@ extension SelfTest {
         _ = pump(timeout: after) { watch(); return false }
     }
 
-    /// Recorded by the Electron harness (Electron 44.9.0, Slack's composer): Shift held 1.28 s, tapped, and held with
-    /// a capital typed, each change reaching the input method twice.
     static let electronShiftHold = """
         REC 0.0000 script shift-hold com.github.Electron
         REC 0.0001 posted flagsChanged 56 0x20102
@@ -208,7 +168,6 @@ extension SelfTest {
         REC 0.1101 flagsChanged 56 0x100 0.1039
         REC 0.6055 end
         """
-    /// The page busy 250 ms with each key down (`HARNESS_BUSY`): the tap's down and up come again after its release.
     static let electronShiftTapBusy = """
         REC 0.0000 script shift-tap com.github.Electron
         REC 0.0003 posted flagsChanged 56 0x20102
@@ -219,7 +178,6 @@ extension SelfTest {
         REC 0.2580 flagsChanged 56 0x100 0.1076
         REC 0.6318 end
         """
-    /// Left Option tapped: each change twice too.
     static let electronOptionTap = """
         REC 0.0001 script option-tap com.github.Electron
         REC 0.0007 posted flagsChanged 58 0x80120
@@ -243,8 +201,6 @@ extension SelfTest {
         REC 1.2911 flagsChanged 56 0x100 1.2844
         REC 1.7928 end
         """
-    /// Made by hand from those: a tap with the page busy, then Shift held for the long press, the tap's copies (and the
-    /// press's own down again) coming while it is held.
     static let electronTapThenHoldBusy = """
         REC 0.0000 script shift-tap-then-hold (by hand)
         REC 0.0044 flagsChanged 56 0x20102 0.0002
@@ -258,12 +214,6 @@ extension SelfTest {
         REC 1.7000 end
         """
 
-    /// Translate as You Type's long press in Slack (an Electron app: every modifier change twice): a long press turns it
-    /// on and, again, off, as in 0.6.6 (no chooser); a tap switches the input language once and toggles nothing, with the
-    /// page busy too (the tap's copies after its release); Shift held with a capital, or with the pointer used (a
-    /// Shift-click), toggles nothing. A tap of ⌥, the action key, acts once. The controller drops a copy before the
-    /// composer and the long press see it, in any text field (`checkCopiesDroppedFirst`). Then the live harness, when there
-    /// is one.
     static func testShiftHoldInElectron(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         section("Translate as You Type's long press of Shift in an Electron app (Slack)", needs: .composing)
         let saved = (settings: settings, pointer: TranslateModeShared.pointer, stickyKeys: TranslateModeShared.stickyKeys,
@@ -272,9 +222,7 @@ extension SelfTest {
         let suite = "com.allinoneime.selftest.translatemode.electron"
         UserDefaults.standard.removePersistentDomain(forName: suite)
         TranslateModeShared.defaults = UserDefaults(suiteName: suite) ?? .standard
-        // The recorded presses' Shift down as the system has it while the timers run.
         (TranslateModeShared.pointer, TranslateModeShared.stickyKeys, TranslateModeShared.shiftHeld) = ({ .zero }, { false }, { true })
-        // Everything as it was found: off, no press timed, no notice, the self-test's own app again.
         defer {
             TranslateModeShared.state = TranslateMode.State()
             controller.perform(controller.composer.setTranslateMode(nil), client: client)
@@ -304,7 +252,6 @@ extension SelfTest {
         testElectronHarness(controller, client)
     }
 
-    /// The checks on one set of recordings (`from`: where they come from).
     static func checkElectronRecordings(hold: [Reached], tap: [Reached], busyTap: [Reached], letter: [Reached],
                                         optionTap: [Reached], from: String,
                                         _ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
@@ -312,7 +259,6 @@ extension SelfTest {
         check(shifts.count == 4 && shifts[0].timestamp == shifts[1].timestamp && shifts[0].flags == shifts[1].flags,
               "\(from): Shift down and up each reach the input method twice, the same event (\(shifts.map { String(format: "%.3f", $0.at) }))")
         let onHint = tr("继续按住 → 边打边译", "Keep holding → Translate as You Type")
-        // Held: the hint at 0.5 s, then on at 1.0 s, the hint seen while it's held; no chooser, no rows.
         var (hinted, rows) = (false, false)
         replay(hold, controller, client, after: 0.2) {
             hinted = hinted || controller.notice == onHint
@@ -325,12 +271,10 @@ extension SelfTest {
         check(!TranslateModeShared.state.isOn && controller.composer.translateMode == nil,
               "\(from): …and a long press again turns it off (\(controller.notice ?? "-"))")
         if let notice = controller.notice { controller.endNotice(notice) }
-        // A tap: the input language switched once, nothing toggled.
         replay(tap, controller, client, after: 1.0)
         check(controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
               "\(from): a tap of Shift switches the input language once (\(controller.composer.inputLanguage)) and toggles nothing")
         tapShift(controller, client)
-        // The page busy: the tap's down and up come again after its release, and still switch nothing.
         let busy = busyTap.filter { $0.kind == .flagsChanged }
         check(busy.count == 4 && busy[2].timestamp == busy[0].timestamp && busy[2].flags == busy[0].flags
               && busy[3].timestamp == busy[1].timestamp && busy[2].at > busy[1].at,
@@ -339,26 +283,23 @@ extension SelfTest {
         check(controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
               "\(from), the page busy: a tap of Shift switches the input language once (\(controller.composer.inputLanguage)), not back")
         if controller.composer.inputLanguage == .english { tapShift(controller, client) }
-        // Shift held with a capital typed: nothing turns on.
         replay(letter, controller, client, after: 0.3)
         check(!TranslateModeShared.state.isOn, "\(from): Shift held with a capital typed toggles nothing")
         controller.commitComposition(client)
         controller.composer.setInputMode(.chinese)
         client.inserted.removeAll()
-        // A Shift-click (the pointer used while Shift is held): nothing turns on.
         controller.services.pointerUsedWithin = { _ in true }
         replay(hold, controller, client, after: 0.2)
         controller.services.pointerUsedWithin = { _ in false }
         check(!TranslateModeShared.state.isOn, "\(from): a Shift-click held as long toggles nothing")
         if let notice = controller.notice { controller.endNotice(notice) }
-        // A tap of ⌥, the action key, with "@i" typed: it takes the command offered ("@improve "), once.
         let options = optionTap.filter { $0.kind == .flagsChanged }
         check(options.count == 4 && options[0].timestamp == options[1].timestamp && options[0].flags == options[1].flags,
               "\(from): ⌥ down and up each reach the input method twice, the same event (\(options.map { String(format: "%.3f", $0.at) }))")
         let actionKey = settings.actionKey
         settings.actionKey = .optionTap
         controller.applySettings()
-        press(controller, client, "@", code: 0x13, flags: .shift)  // ⇧2
+        press(controller, client, "@", code: 0x13, flags: .shift)
         type("i", controller, client)
         replay(optionTap, controller, client, after: 0.2)
         check(controller.composer.draft == "@improve " && controller.preedit == "improve › ",
@@ -370,19 +311,12 @@ extension SelfTest {
         client.inserted.removeAll()
     }
 
-    /// The controller drops a copy before anything sees it (`handleFlagsChanged`): before the composer and its long
-    /// press, in any text field. A tap with the page busy, then a long press with the tap's copies coming while Shift is
-    /// held: one switch, and Translate as You Type on (the copy of the tap's release, reaching the long press, would end
-    /// the press; reaching the composer, the two copies would switch back). Then Shift+Tab with the page busy:
-    /// the focus in the next field before Shift's copies come; there the copy of Shift's down and the release would be a
-    /// tap, but the copy is known in every field (the composer of each field its own). Back in the field it left, Shift's
-    /// down the last change seen there: the first long press turns it on all the same (taken for no copy of it).
     static func checkCopiesDroppedFirst(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         replay(reached(in: electronTapThenHoldBusy), controller, client, after: 0.2)
         check(TranslateModeShared.state.isOn && controller.composer.inputLanguage == .english,
               "a tap with the page busy, then a long press with its copies coming while Shift is held: the input language "
               + "switched once (\(controller.composer.inputLanguage)) and Translate as You Type on (\(controller.notice ?? "-"))")
-        if TranslateModeShared.state.isOn { controller.toggleTranslateMode() }  // off again
+        if TranslateModeShared.state.isOn { controller.toggleTranslateMode() }
         if let notice = controller.notice { controller.endNotice(notice) }
         if controller.composer.inputLanguage == .english { tapShift(controller, client) }
 
@@ -398,7 +332,6 @@ extension SelfTest {
         (other.recordApp, other.services.takeRenameNotice) = ({ _ in }, { _ in nil })
         (other.warmsUpVision, other.selectionByAccessibility) = (false, false)
         (other.services.pointerUsedWithin, other.services.buttonUsedWithin) = ({ _ in false }, { _ in false })
-        /// Shift's change into `field`, at `time`.
         func shift(_ field: AllInOneIMEInputController, _ fieldClient: FakeTextClient, down: Bool, at time: TimeInterval) {
             guard let event = NSEvent.keyEvent(
                 with: .flagsChanged, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: down ? 0x20102 : 0x100),
@@ -414,7 +347,7 @@ extension SelfTest {
         controller.deactivateServer(client)
         other.activateServer(otherClient)
         other.composer.setInputMode(.chinese)
-        shift(other, otherClient, down: true, at: pressed)  // the page let Shift's down go by: its copy
+        shift(other, otherClient, down: true, at: pressed)
         _ = pump(timeout: released - ProcessInfo.processInfo.systemUptime + 0.01) { false }
         shift(other, otherClient, down: false, at: released)
         shift(other, otherClient, down: false, at: released)
@@ -426,16 +359,11 @@ extension SelfTest {
         controller.activateServer(client)
         replay(reached(in: electronShiftHold), controller, client, after: 0.2)
         let reopened = TranslateModeShared.state.isOn
-        if reopened { controller.toggleTranslateMode() }  // off again
+        if reopened { controller.toggleTranslateMode() }
         if let notice = controller.notice { controller.endNotice(notice) }
         check(reopened, "back in the field Shift+Tab left, Shift's release gone to the next one: the first long press turns it on")
     }
 
-    /// The Electron harness itself, when `ALLINONEIME_ELECTRON_HARNESS` names its folder (`make electron-harness`: its
-    /// Electron, downloaded by npm, and its probe): each script run in its window, Slack's composer then the textarea
-    /// (about 2 s each, the window shown without taking the focus; the tap of Shift a second time with the page busy),
-    /// and what reached the input method played into the fake field; "#17" typed, the page idle and busy, for how often
-    /// each key down reaches the input method (`checkKeyDowns`, about 4 s each). Skipped, and said so, without it.
     static func testElectronHarness(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         guard let folder = ProcessInfo.processInfo.environment["ALLINONEIME_ELECTRON_HARNESS"], !folder.isEmpty else {
             print("  the Electron harness: make electron-harness, then make selftest ELECTRON_HARNESS=build/electron-harness")
@@ -446,8 +374,6 @@ extension SelfTest {
               FileManager.default.fileExists(atPath: harness.appendingPathComponent("libprobe.dylib").path) else {
             return check(false, "the Electron harness in \(folder) (Electron and libprobe.dylib: make electron-harness)")
         }
-        // Electron's data (its caches, the page's storage) in a temporary folder, not under the user's Library; AppKit's
-        // defaults of Electron's app (com.github.Electron) still go to ~/Library/Preferences.
         let userData = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-electron-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: userData, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: userData) }
@@ -469,14 +395,6 @@ extension SelfTest {
               + "\(kept.sorted().prefix(3).joined(separator: ", "))…), removed after")
     }
 
-    /// What the harness's "#17" (its hash-digits script: ⇧3, 1, 7) shows of key downs, `from` where it ran: each of the
-    /// three reaching the input method, and how many times (a key down handed over again has the first one's time), and
-    /// what the controller's guard (`KeyEchoes`, on the recording's clock) leaves of them: "#17", each key once. Passes
-    /// either way; what it says is the finding. Expected, not yet seen busy: each key down once, the page busy or not, in
-    /// both fields, none through TSMProcessRawKeyEvent. Chromium sends a key event the page let go by through
-    /// -[NSApplication sendEvent:] again, and the input method gets a modifier change twice because sendEvent: itself
-    /// hands it over; a key down reaches the input method only from the view (interpretKeyEvents:), which Chromium's
-    /// window keeps an event sent again from. The recorded capital, the page idle (`electronShiftLetter`), came once.
     static func checkKeyDowns(_ recording: [Reached], from: String) {
         let downs = recording.filter { $0.kind == .keyDown }
         var times: [String: Int] = [:]
@@ -484,7 +402,6 @@ extension SelfTest {
         var echoes = KeyEchoes()
         var taken = ""
         for down in downs {
-            // A second on, the recording's times are the clock's (one of 0 would be none).
             let key = KeyEchoes.Key(keyCode: down.keyCode, characters: down.characters, modifiers: down.flags, timestamp: down.timestamp + 1)
             guard echoes.copy(of: key, now: down.at + 1) == nil else { continue }
             echoes.answered(key, now: down.at + 1, handled: false)
@@ -497,20 +414,10 @@ extension SelfTest {
                   + " (\(each)), \(raw) through TSMProcessRawKeyEvent; the controller takes \"\(taken)\"")
     }
 
-    /// The harness's Electron, as npm installs it.
     static func electronBinary(in harness: URL) -> URL {
         harness.appendingPathComponent("node_modules/electron/dist/Electron.app/Contents/MacOS/Electron")
     }
 
-    /// One run of the harness (its folder, `harness`): what its probe printed (nil: it didn't finish in time). Its key
-    /// events go to its own window only, in its own process: the window is said to be key (`HARNESS_FAKE_KEY`; as it
-    /// is while someone types in it) without taking the focus from the app in front. `busy`: milliseconds its page
-    /// takes over each key down (`HARNESS_BUSY`). `userData`: the folder Electron keeps its data in
-    /// (`HARNESS_USER_DATA`). `typed`, `keys` and `answer`: what the type-keys script types, the keys it presses then, and
-    /// the probe's answer to each of them (`HARNESS_TYPE`, `HARNESS_KEYS`, `HARNESS_ANSWER`: the probe stands in for the
-    /// input method, and the system's gets none of its keys); `after`, the page's text after the caret before
-    /// (`HARNESS_AFTER`); `start`, its text before, the caret where "|" is, what is between two "|" selected
-    /// (`HARNESS_START`).
     static func runElectronHarness(_ harness: URL, script: String, field: String, busy: Int? = nil, userData: URL,
                                    typed: String? = nil, keys: String? = nil, answer: String? = nil, after: String? = nil,
                                    start: String? = nil) -> String? {
@@ -524,8 +431,6 @@ extension SelfTest {
         let process = Process()
         process.executableURL = electronBinary(in: harness)
         process.arguments = [harness.path]
-        // Of the self-test's environment (AWS keys, say), only what Electron needs to start: its home and temporary
-        // folders, the user; a plain PATH. Its data in `userData`.
         var environment = ProcessInfo.processInfo.environment.filter { ["HOME", "TMPDIR", "USER", "LOGNAME"].contains($0.key) }
         environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
         environment["DYLD_INSERT_LIBRARIES"] = harness.appendingPathComponent("libprobe.dylib").path
@@ -549,20 +454,7 @@ extension SelfTest {
     }
 }
 
-/// The keys suggestion rows take in Slack's composer, a web page's field in Chromium's view: Chromium gives the page a key
-/// the input method took as the input method's ("Process", 229) only while there is marked text, or when more than one
-/// character goes in during the key with no range; for a replacement (inserted with its range), a single character or
-/// nothing, the page gets the key itself. 0.6.7.1's Markdown link went in AND Slack sent the message; 0.6.7.2 took the link
-/// it had marked out again during the key (Chromium told its marked text elsewhere) and put it in with its range, and
-/// Slack sent it again; its ↓ and ↑ on the rows moved Slack's caret, or the focus. The Electron harness's page sends as
-/// Slack's does (a key down of Enter, 13, not composing) and acts on ↑ ↓ → ← and Esc as it does (said, and the key goes
-/// on: an arrow moves the caret); its probe plays the input method's answer to each key.
 extension SelfTest {
-    /// What the harness's page did with the keys the probe answered (index.html's "PAGE …" lines, the type-keys script)
-    /// and how the probe answered them ("REC … answer …", `PageFieldClient.recorded`): their key downs as the page got
-    /// them (the keyCode, "composing" if so), what it sent and what it acted on, its text in the end, where its caret was
-    /// after the last key ([start, end], UTF-16; nil: none in the field) and whether it still had the focus, whether
-    /// marked text was left in the field.
     struct PageOutcome {
         var keys: [String] = []
         var sent: [String] = []
@@ -574,7 +466,6 @@ extension SelfTest {
         var answered: [String] = []
     }
 
-    /// The keys the probe answers, as the page names them (⌃V's: "v").
     static let answeredKeys: Set<String> = ["Enter", "Tab", "ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "Escape", "v"]
 
     static func pageOutcome(in recording: String) -> PageOutcome {
@@ -604,14 +495,6 @@ extension SelfTest {
         return outcome
     }
 
-    // Recorded by the Electron harness (Electron 44.9.0, Slack's composer, the probe standing in for the input method),
-    // "#17" typed (" tail" after it for the arrows and Esc), then the key answered: Return and Tab in 0.6.7.1's way (the
-    // Markdown link inserted with the token's range during the key), Return in 0.6.7.2's (marked, taken out again during
-    // the key, inserted with its range), Return and Tab in 0.6.7.3's (marked in the token's place during the key,
-    // committed on the run loop's next turn); one character (ID only, "#123": the "4" of #1234) and a row that adds nothing
-    // (its last character marked again); ↓ ↑ → Esc in 0.6.7.2's way (taken, nothing done) and in 0.6.7.3's (the token's
-    // last character marked again during the key, committed after). Only the lines from the key's on (and the text before
-    // it): `pageOutcome` reads them.
     static let electronLinkInserted = """
         REC 0.0000 script type-keys com.github.Electron
         PAGE text "#17"
@@ -802,17 +685,6 @@ extension SelfTest {
         REC 2.4053 end
         """
 
-    /// The keys suggestion rows take, in Slack's composer (a web page's field in Chromium's view; the GitHub plugin's
-    /// issues, a stand-in for api.github.com) and in other fields. In an app built on Chromium or Electron
-    /// (`AllInOneIMEInputController.chromiumApp`) what such a key puts in during it goes in as marked text, committed once
-    /// it's done (`markRow`): the Markdown link in place of "#17" by Return and by Tab, one character ("#123" → "#1234", ID
-    /// only), the token's last character again for a row that adds nothing and for ↓ ↑ → Esc (the text and its caret as
-    /// they were); where Chromium says its marked text is elsewhere (the owner's Slack) all the same, nothing taken out
-    /// during the key; the next key, the field left or the app wanting everything in before the run loop turns commit it
-    /// first. As before: a longer insertion, a terminal, a click on a row. Anywhere else (Messages' kind of field, an
-    /// NSTextView) what 0.6.7.1 put in, during the key, and nothing for ↓ ↑ → Esc; a snippet's caret lands either way.
-    /// Then the controller's calls played into the Electron harness's page when it's there (`ALLINONEIME_ELECTRON_HARNESS`),
-    /// 0.6.7.1's and 0.6.7.2's ways for contrast, or what it recorded; then how such apps are told (`checkChromiumApps`).
     static func testRowKeysInChromium(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("Suggestions: the rows' keys in Slack's composer put rows in and reach nothing of Slack's (Chromium's keys)", needs: .composing)
         typealias Call = PageFieldClient.Call
@@ -828,10 +700,8 @@ extension SelfTest {
             if let notice = controller.notice { controller.endNotice(notice) }
         }
         guard let approval = useGitHubPlugin(controller, in: folder) else { return }
-        controller.passwordField = { false }  // these fields are no password fields, whatever has the focus
+        controller.passwordField = { false }
         let slack = "com.tinyspeck.slackmacgap"
-        // Slack is an Electron app wherever the self-test runs, installed or not (its keys marked, its tree woken as
-        // Slack's is); the other fakes are no Chromium pages.
         (controller.chromiumApp, controller.electronApp) = ({ $0 == slack }, { $0 == slack })
         func insert(_ choice: SuggestionsInsert) {
             controller.services.suggestions.settings = { SuggestionsSettings(enabled: [approval], insert: choice) }
@@ -841,9 +711,6 @@ extension SelfTest {
         let arrows = [("↓", ("", VirtualKey.down), true), ("↑", ("", VirtualKey.up), true), ("→", ("", VirtualKey.right), false),
                       ("Esc", ("\u{1B}", VirtualKey.escape), false)]
 
-        /// Into `field`, focused in English: `typed`, the app typing what the controller lets go by (`appTypes`); then the
-        /// rows, the first's text starting with `first`; then ↓ `moves` times, each done (what it marked committed). Whether
-        /// the rows showed.
         func typeInto(_ field: IMKTextInput, _ typed: String, first: String, moves: Int = 0, appTypes: (String) -> Void) -> Bool {
             controller.activateServer(field)
             controller.composer.setInputMode(.english)
@@ -859,10 +726,6 @@ extension SelfTest {
             }
             return shown
         }
-        /// A Slack composer (another app's field: `app`) with `typed` in it (`after` after the caret), ↓ `moves` times, then
-        /// `keys`, and `then` before the run loop turns after the last: the calls made during the keys and after, whether
-        /// the field had marked text right after the last key, the field, and whether the rows still showed. `elsewhere`:
-        /// the field says its marked text is elsewhere (`PageFieldClient.tellsMarkedElsewhere`).
         func inPage(_ typed: String, first: String, moves: Int = 0, keys: [(String, UInt16)] = [("\r", VirtualKey.returnKey)],
                     app: String? = nil, elsewhere: Bool = false, after: String = "", then: (PageFieldClient) -> Void = { _ in })
             -> (handled: Bool, calls: [Call], markedDuring: Bool, page: PageFieldClient, rows: Bool) {
@@ -879,7 +742,7 @@ extension SelfTest {
                 page.duringKey = false
                 markedDuring = page.hasMarked
                 if index == keys.count - 1 { then(page) }
-                _ = pump(timeout: 0.2) { false }  // the run loop's next turns: what goes in once the key is done
+                _ = pump(timeout: 0.2) { false }
             }
             let rows = !controller.session.panelModel().rows.isEmpty
             controller.deactivateServer(page)
@@ -887,7 +750,6 @@ extension SelfTest {
         }
         let said = { (calls: [Call]) in calls.map(PageFieldClient.recorded).joined(separator: "; ") }
 
-        // The Markdown link: marked in place of "#17" during Return, committed after; Tab the same.
         insert(.markdownLink)
         let linkCalls = [Call(duringKey: true, marks: true, range: 0..<3, selection: link.utf16.count, text: link),
                          Call(duringKey: false, marks: false, range: nil, text: link)]
@@ -898,14 +760,11 @@ extension SelfTest {
               + "(\(said(viaReturn.calls))): \(viaReturn.page.text)")
         let viaTab = inPage("#17", first: "#17", keys: [tab])
         check(viaTab.handled && viaTab.calls == linkCalls && viaTab.page.text == link, "…Tab the same (\(said(viaTab.calls)))")
-        // Chromium saying its marked text is elsewhere during the key, where it marked it as asked (the owner's Slack:
-        // 0.6.7.2 took it out again then, put the link in with its range, and Slack sent the message): nothing asked of it.
         let toldElsewhere = inPage("#17", first: "#17", elsewhere: true)
         check(toldElsewhere.handled && toldElsewhere.markedDuring && toldElsewhere.calls == linkCalls && toldElsewhere.page.text == link
               && !toldElsewhere.page.hasMarked,
               "…where Chromium says its marked text is elsewhere during the key: marked and committed all the same, nothing "
               + "taken out (\(said(toldElsewhere.calls))): \(toldElsewhere.page.text)")
-        // Before the run loop turns, each commits it first: the next key, the field left, the app wanting everything in.
         let next = inPage("#17", first: "#17") { page in
             if !controller.handle(event("a", code: keyCodes["a"] ?? 0), client: page) { page.typed("a") }
         }
@@ -916,8 +775,6 @@ extension SelfTest {
               "…committed first by the next key (\(next.page.text)), the field left (\(left.page.text)), the app wanting "
               + "everything in (\(wanted.page.text)); nothing left marked")
 
-        // One character (ID only: the "4" of #1234), and a row that adds nothing ("#17" typed in full, ↓ to its row): the
-        // character marked at the caret, or the last one marked again in its place, then committed.
         insert(.id)
         let one = inPage("#123", first: "#1234")
         let oneCalls = [Call(duringKey: true, marks: true, range: nil, selection: 1, text: "4"), Call(duringKey: false, marks: false, range: nil, text: "4")]
@@ -929,9 +786,6 @@ extension SelfTest {
               "…a row that adds nothing: its last character marked again during the key, committed after (\(said(nothing.calls))): "
               + nothing.page.text)
 
-        // ↓ ↑ → Esc on the rows: the token's last character marked again in its place during the key, committed as it was
-        // after, the text and its caret as they were; ↓ and ↑ move the choice (the rows stay), → and Esc hide the rows
-        // (the token as typed). The owner's ↓ ↓ ↑ ↑ the same, key by key.
         insert(.markdownLink)
         var arrowCalls: [String: [Call]] = [:]
         for (name, key, stay) in arrows {
@@ -948,8 +802,6 @@ extension SelfTest {
               && owners.page.selectedRange() == NSRange(location: 3, length: 0) && owners.rows,
               "…↓ ↓ ↑ ↑ (the owner's): each key so (\(owners.calls.count) calls), the text and the caret as they were")
 
-        // A field of an app not built on Chromium (Messages' kind): what 0.6.7.1 put in, during the key; nothing for ↓ ↑ →
-        // Esc (such a field never acts on a key the input method took).
         let messages = "com.apple.MobileSMS"
         let nativeLink = inPage("#17", first: "#17", app: messages)
         check(nativeLink.handled && nativeLink.calls == [Call(duringKey: true, marks: false, range: 0..<3, text: link)]
@@ -966,7 +818,6 @@ extension SelfTest {
               "…one character inserted during the key (\(said(nativeOne.calls))); ↓ ↑ → Esc taken, nothing put in "
               + "(\(nativeKeys.map { "\($0.0) \($0.1 ? "✓" : "✗")" }.joined(separator: ", ")))")
 
-        // As before: a longer insertion and a terminal's during the key, a click with its range.
         insert(.titleAndLink)
         let rest = " Return sends the message https://github.com/\(GitHubStandIn.repository)/issues/17"
         let long = inPage("#17", first: "#17")
@@ -982,7 +833,7 @@ extension SelfTest {
         let shown = typeInto(clicked, "#17", first: "#17", appTypes: clicked.typed)
         let count = clicked.calls.count
         let override = controller.clientOverride
-        controller.clientOverride = clicked  // the field being typed in, where what a click answers goes
+        controller.clientOverride = clicked
         if shown { controller.received(.pick(0)) }
         _ = pump(timeout: 0.2) { false }
         controller.clientOverride = override
@@ -990,8 +841,6 @@ extension SelfTest {
         check(Array(clicked.calls.dropFirst(count)) == [Call(duringKey: false, marks: false, range: 0..<3, text: link)] && clicked.text == link,
               "…a click on the row puts the link in with its range, as before (\(said(Array(clicked.calls.dropFirst(count)))))")
 
-        // An NSTextView, iMessage's kind of field: the text as 0.6.7.1's way left it, the caret after it, nothing marked,
-        // and one Undo leaving what it left (what was typed: the row one change, the typing before it another).
         func inTextView(_ typed: String, first: String, put: (TextViewClient) -> Void) -> (text: String, caret: Int, marked: Bool, undone: String) {
             let view = TextViewClient()
             view.textView.allowsUndo = true
@@ -1004,14 +853,13 @@ extension SelfTest {
                 _ = pump(timeout: 0.02) { false }
             }
             guard shown else { return ("rows didn't show", 0, false, "") }
-            view.textView.breakUndoCoalescing()  // a pause in typing, as before a row is picked
+            view.textView.breakUndoCoalescing()
             put(view)
             _ = pump(timeout: 0.2) { false }
             let (text, caret, marked) = (view.text, view.caret.location, view.textView.hasMarkedText())
             view.textView.undoManager?.undo()
             return (text, caret, marked, view.text)
         }
-        // Nothing marked during the key: no Chromium page.
         var markedByKey: String?
         let pressReturn = { (view: TextViewClient) in
             _ = controller.handle(event("\r", code: VirtualKey.returnKey), client: view)
@@ -1031,8 +879,6 @@ extension SelfTest {
         check(oneNow.text == "#1234" && oneNow == oneBefore && markedByKey == nil,
               "…one character the same, \(markedByKey.map { "\"\($0)\" marked" } ?? "nothing marked") during the key (\(oneNow.text), caret "
               + "\(oneNow.caret) as 0.6.7.1's \(oneBefore.caret)); one Undo leaves \"\(oneNow.undone)\" (0.6.7.1's: \"\(oneBefore.undone)\")")
-        // A snippet's caret in one character so put in (")" with the caret before it): moved at once here; in a Chromium
-        // page (the NSTextView taken for one) once what was marked is committed.
         for chromium in [false, true] {
             controller.chromiumApp = { chromium || $0 == slack }
             let view = TextViewClient()
@@ -1049,8 +895,6 @@ extension SelfTest {
         }
         controller.chromiumApp = { $0 == slack }
 
-        // In the Electron harness's page: the controller's calls as the input method's answer to each key, 0.6.7.1's and
-        // 0.6.7.2's ways for contrast; without the harness, what it recorded (the controller's calls the recorded ones).
         var harness: URL?
         if let path = ProcessInfo.processInfo.environment["ALLINONEIME_ELECTRON_HARNESS"], !path.isEmpty {
             harness = URL(fileURLWithPath: path)
@@ -1122,8 +966,6 @@ extension SelfTest {
         checkChromiumApps(harness: harness)
     }
 
-    /// The Electron harness's own Electron told as one by its bundle (`ChromiumApps`), where the harness is; then the
-    /// Chromium and Electron apps in /Applications, said. (Bundles made up, and bundle ids: ChromiumAppsTests.)
     static func checkChromiumApps(harness: URL?) {
         if let harness {
             let electron = electronBinary(in: harness).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

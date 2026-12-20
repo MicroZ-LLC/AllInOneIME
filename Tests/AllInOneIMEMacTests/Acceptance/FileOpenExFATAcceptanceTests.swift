@@ -2,12 +2,6 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// Spec: `@open` on a document opens it, also on a volume that has no real permissions (exFAT, FAT, SMB), where every
-/// file shows the execute bit (`-rwx------`). On a normal volume (APFS) an executable document (`run.txt`, mode 755)
-/// is still shown in Finder, and a script (`.sh`) is shown in Finder everywhere. Uses a throwaway exFAT disk image made
-/// with hdiutil (needs no network or credentials); the test records an issue and stops if it cannot be attached.
-/// A pure unit test would need a seam: a filesystem-type query injected into `FileOpenPolicy.action`, e.g. a
-/// `volumeHonoursExecuteBit: (URL) -> Bool` parameter, which does not exist today.
 @Suite(.serialized) struct FileOpenExFATAcceptanceTests {
     private final class Volume {
         let image: URL

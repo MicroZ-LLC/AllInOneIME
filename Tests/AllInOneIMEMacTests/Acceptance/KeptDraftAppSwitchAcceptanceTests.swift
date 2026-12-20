@@ -2,30 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// Issue #200: a draft kept for the field that lost the focus without a click (#180, PR #188) never survives a switch
-// to another app. The app switched to (⌘-Tab, or `osascript -e 'tell application "Calculator" to activate'`; also
-// Finder, Activity Monitor: apps with no text field) activates its own controller, and that controller's
-// `activateServer` (`takeFocus`) drops the kept draft at once ("another field took the focus"), though no other field
-// took it. As the issue asks: another controller merely activated, where Accessibility tells no text field has the
-// focus, leaves the draft kept, and it shows again when its own field (the same controller, the same element) takes
-// the focus back, nothing of it typed anywhere. It goes when another field really takes the focus: Accessibility
-// tells (after the settle) a different text field has it, or a key is typed or a draft started in the other field. It
-// never shows in the other field. The other ways it goes are KeptDraftControllerTests'.
-//
-// The ways run in a child of their own: Sources/AllInOneIME compiled with main.swift's dispatch replaced, as
-// ControllerOffMainTests does it, with that suite's harness and KeptDraftControllerTests' (their fields, their
-// controllers, the Mac's answers replaced: `DraftKeeper.shared.readers`) and this one's ways. Each app is a controller
-// and a field of the child's own; nothing is typed into another app, the panel is drawn invisible. What the child's
-// log says of each kept draft dropped (`dropKeptDraft`'s reason) is reported with it (`drops`), read from the child's
-// own log store, for the failure to tell why.
-
 @Suite(.serialized)
 struct KeptDraftAppSwitchAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try KeptDraftAppSwitchChild.run(way) }
 
-    /// 1. ⌘-Tab to an app with no text field (Calculator: Accessibility tells no text field has the focus): its
-    /// controller activated keeps nothing of the draft from its field, and the draft stays kept, hidden, through the
-    /// settle; back in the field it was typed in (the same controller, the same element), it shows again as it was.
     @Test func anotherAppWithNoTextFieldLeavesTheDraftKept() throws {
         let report = try Self.run("switch-no-field")
         #expect(report["keptOnLeave"] == "true", "the draft wasn't kept as its field lost the focus: \(report)")
@@ -40,8 +20,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
         #expect(report["typed"] == "", "the draft went into its field: \(report)")
     }
 
-    /// 2. Another app whose field Accessibility tells, after the settle, is a different text field: that field took the
-    /// focus, and the draft goes (nothing of it there, nor in its own field), and doesn't show when its field is back.
     @Test func anotherTextFieldTakingTheFocusDropsTheDraft() throws {
         let report = try Self.run("switch-text-field")
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -53,9 +31,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
         #expect(report["restored"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// 3. Another app's field typed in while the draft is kept (where Accessibility told no text field: a page whose
-    /// app doesn't tell its fields): a key typed there, or a draft started there, drops the kept one. The key types as
-    /// any, the new draft is its own; nothing of the kept draft shows or goes in there, and it doesn't come back.
     @Test(arguments: ["key", "draft"]) func typingInAnotherAppsFieldDropsTheDraft(_ way: String) throws {
         let report = try Self.run("switch-" + way)
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -65,7 +40,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
             #expect(report["otherTyped"] == "s", "the other field holds \(report["otherTyped"] ?? "?"): \(report)")
             #expect(report["otherComposing"] == "false" && report["panel"] == "false", "\(report)")
         } else {
-            // "@w" as the panel shows it while typed ("＠w" until its commands are listed, as any draft's first is).
             #expect(report["otherInput"]?.hasSuffix("w") == true && report["otherInput"]?.contains("q") == false,
                     "the other field's draft is \(report["otherInput"] ?? "?"): \(report)")
             #expect(report["otherTyped"] == "", "\(report)")
@@ -73,9 +47,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
         #expect(report["restored"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// 4. Away a while, in apps with no text field one after another (Calculator, Finder, Activity Monitor), switched
-    /// to by `osascript … activate` (no key) or by ⌘-Tab (⌘ let go in the app switched to, as the Mac hands it over):
-    /// back in the field it was typed in, the draft shows again, none of it typed into that field or any app's.
     @Test(arguments: ["activate", "command-tab"]) func backFromAppsWithNoTextFieldTheDraftShowsAgain(_ way: String) throws {
         let report = try Self.run("switch-back-" + way)
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -89,8 +60,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
         #expect(report["typed"] == "", "the draft went into its field: \(report)")
     }
 
-    /// After KeptDraftControllerTests' harness, before ControllerOffMainTests' (whose dispatch, after this one's, is
-    /// never reached): the ways named "switch-…".
     static let harness = #"""
 
     import OSLog
@@ -239,7 +208,6 @@ struct KeptDraftAppSwitchAcceptanceTests {
     """#
 }
 
-/// The child this suite's ways run in: compiled once, run once for each.
 enum KeptDraftAppSwitchChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
@@ -247,7 +215,6 @@ enum KeptDraftAppSwitchChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: its "REPORT key=value" lines.
     static func run(_ way: String) throws -> [String: String] {
         let result = try launch([way])
         guard result.status == 0 else { throw Failure(description: "the child (\(way)) failed (\(result.status)):\n\(result.output)") }
@@ -292,8 +259,6 @@ enum KeptDraftAppSwitchChild {
         return (process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus, output)
     }
 
-    /// main.swift up to its dispatch, then KeptDraftControllerTests' harness, this suite's (with its dispatch) and
-    /// ControllerOffMainTests' (the fields and the controller's set-up they share).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("appswitch-child-\(UUID().uuidString)", isDirectory: true)

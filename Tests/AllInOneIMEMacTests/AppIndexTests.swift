@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-/// The app index over a folder of stand-in bundles (Info.plist and localized names only).
 struct AppIndexTests {
     let root: URL
 
@@ -25,7 +24,6 @@ struct AppIndexTests {
     }
 
     func makeApps() throws {
-        // Newer system apps: the names in Info.plist (English), the others in InfoPlist.loctable.
         try plist(["CFBundleDisplayName": "Calculator", "CFBundleName": "Calculator"], at: "Calculator.app/Contents/Info.plist")
         try plist(["zh_CN": ["CFBundleDisplayName": "计算器", "CFBundleName": "计算器"], "zh_TW": ["CFBundleDisplayName": "計算機"],
                    "de": ["CFBundleDisplayName": "Rechner"], "LocProvenance": ["zh_CN": 1]],
@@ -33,21 +31,17 @@ struct AppIndexTests {
         try plist(["CFBundleDisplayName": "FindMy"], at: "FindMy.app/Contents/Info.plist")
         try plist(["en": ["CFBundleDisplayName": "Find My"], "zh_CN": ["CFBundleDisplayName": "查找"]],
                   at: "FindMy.app/Contents/Resources/InfoPlist.loctable")
-        // Other apps: <language>.lproj/InfoPlist.strings, UTF-16 or UTF-8.
         try plist(["CFBundleDisplayName": "WeChat", "CFBundleName": "WeChat"], at: "WeChat.app/Contents/Info.plist")
         try strings("\"CFBundleDisplayName\" = \"微信\";\n\"NSCameraUsageDescription\" = \"…\";\n",
                     at: "WeChat.app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings", encoding: .utf16)
         try strings("/* Localized */\n\"CFBundleName\" = \"微信\";\n", at: "WeChat.app/Contents/Resources/zh-Hant.lproj/InfoPlist.strings")
-        // In a folder inside: found; two levels down: not.
         try plist(["CFBundleName": "Terminal"], at: "Utilities/Terminal.app/Contents/Info.plist")
         try plist(["zh_CN": ["CFBundleName": "终端"]], at: "Utilities/Terminal.app/Contents/Resources/InfoPlist.loctable")
         try plist(["CFBundleName": "Deep"], at: "Games/More/Deep.app/Contents/Info.plist")
-        // An iPhone app installed on the Mac: its bundle is wrapped, Chinese is its own language.
         try plist(["CFBundleDisplayName": "小红书", "CFBundleName": "discover"], at: "rednote.app/Wrapper/discover.app/Info.plist")
         try strings("\"CFBundleDisplayName\" = \"rednote\";", at: "rednote.app/Wrapper/discover.app/en.lproj/InfoPlist.strings")
         try FileManager.default.createSymbolicLink(atPath: root.appendingPathComponent("rednote.app/WrappedBundle").path,
                                                    withDestinationPath: "Wrapper/discover.app")
-        // No Info.plist at all, a hidden app, a file: the first by its file name, the others not at all.
         try FileManager.default.createDirectory(at: root.appendingPathComponent("Plain.app/Contents"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: root.appendingPathComponent(".Hidden.app/Contents"), withIntermediateDirectories: true)
         try strings("not an app", at: "notes.app.txt")
@@ -60,7 +54,6 @@ struct AppIndexTests {
     @Test func knowsEveryNameOfEachApp() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try makeApps()
-        // The folder inside listed as a folder of its own too, and one that doesn't exist: each app once.
         let index = AppIndex(folders: [root.path, root.appendingPathComponent("Utilities").path, root.path + "/Missing"],
                              apps: [], home: nil)
         let all = index.apps(now: Date())
@@ -76,7 +69,6 @@ struct AppIndexTests {
                                                     names: ["rednote", "小红书", "discover"]))
         #expect(apps["Plain.app"] == AppIndex.App(path: root.path + "/Plain.app", names: ["Plain"]))
         #expect(all.allSatisfy { !$0.isPlace })
-        // What @open makes of them.
         let found = all.map { FileSearchRanking.Found(path: $0.path, names: $0.names) }
         func open(_ query: String) -> [String] {
             FileSearchRanking.search(query, limit: 8, history: OpenHistory(), apps: found, isCandidate: { _ in true },
@@ -94,18 +86,14 @@ struct AppIndexTests {
         let index = AppIndex(folders: [root.path], apps: [], home: nil, recheckInterval: 30)
         let start = Date()
         #expect(apps(index, now: start)["WeChat.app"]?.chinese == "微信")
-        // Inside a bundle: the folders keep their dates, the index stays as it is.
         try strings("\"CFBundleDisplayName\" = \"微信 2\";", at: "WeChat.app/Contents/Resources/zh-Hans.lproj/InfoPlist.strings")
         #expect(apps(index, now: start.addingTimeInterval(31))["WeChat.app"]?.chinese == "微信")
-        // A new app: not looked for within 30 seconds of the last look, then found (and the rest read again).
         try plist(["CFBundleName": "Notes"], at: "Notes.app/Contents/Info.plist")
         #expect(apps(index, now: start.addingTimeInterval(40))["Notes.app"] == nil)
         let rebuilt = apps(index, now: start.addingTimeInterval(62))
         #expect(rebuilt["Notes.app"] != nil && rebuilt["WeChat.app"]?.chinese == "微信 2")
-        // In a folder inside too.
         try plist(["CFBundleName": "Console"], at: "Utilities/Console.app/Contents/Info.plist")
         #expect(apps(index, now: start.addingTimeInterval(93))["Console.app"] != nil)
-        // Removed.
         try FileManager.default.removeItem(at: root.appendingPathComponent("Notes.app"))
         #expect(apps(index, now: start.addingTimeInterval(124))["Notes.app"] == nil)
     }
@@ -122,14 +110,12 @@ struct AppIndexTests {
 
     @Test func findsFinderOutsideTheAppFolders() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        // Finder is in /System/Library/CoreServices, where @open doesn't look; its Chinese name is 访达.
         #expect(AppIndex.standardApps == ["/System/Library/CoreServices/Finder.app"])
         try plist(["CFBundleName": "Finder"], at: "CoreServices/Finder.app/Contents/Info.plist")
         try plist(["zh_CN": ["CFBundleDisplayName": "访达"], "zh_TW": ["CFBundleName": "Finder"]],
                   at: "CoreServices/Finder.app/Contents/Resources/InfoPlist.loctable")
         try plist(["CFBundleName": "Notes"], at: "Applications/Notes.app/Contents/Info.plist")
         let finder = root.path + "/CoreServices/Finder.app"
-        // Listed once, also when a folder has it already; one that isn't there is left out.
         let index = AppIndex(folders: [root.path + "/Applications"],
                              apps: [finder, root.path + "/Applications/Notes.app", root.path + "/Gone.app"], home: nil)
         let all = index.apps(now: Date())
@@ -137,7 +123,6 @@ struct AppIndexTests {
         #expect(all.last == AppIndex.App(path: finder, chinese: "访达", names: ["Finder", "访达"]))
         let found = all.map { FileSearchRanking.Found(path: $0.path, names: $0.names) }
         for query in ["访达", "finder", "FIND"] {
-            // Not a path @open would search (/Library/): the index's apps are listed as they are.
             let listed = FileSearchRanking.search(query, limit: 8, history: OpenHistory(), apps: found,
                                                   isCandidate: { !$0.contains("/CoreServices/") },
                                                   byName: { _ in [] }, byContent: { _ in [] })
@@ -145,7 +130,6 @@ struct AppIndexTests {
         }
     }
 
-    /// What Finder calls the standard folders, as macOS's localizations have it (a few of them).
     static let finderNames: [String: [String: String]] = [
         "en": ["Home": "Home", "Desktop": "Desktop", "Downloads": "Downloads", "Applications": "Applications"],
         "zh_CN": ["Home": "个人", "Desktop": "桌面", "Downloads": "下载", "Applications": "应用程序"],
@@ -161,24 +145,18 @@ struct AppIndexTests {
         }
         try strings("not a folder", at: "me/Pictures")
         let places = AppIndex.places(home: home) { Self.finderNames[$0] ?? [:] }
-        // The home folder, those of its folders that are there (Pictures is a file here), and /Applications.
         let byName = Dictionary(places.map { (($0.path as NSString).lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
         #expect(places.map(\.path) == [home, home + "/Desktop", home + "/Documents", home + "/Downloads", home + "/Music", "/Applications"])
         #expect(places.allSatisfy { $0.isPlace })
         #expect(byName["Downloads"] == AppIndex.App(path: home + "/Downloads", chinese: "下载", names: ["Downloads", "下载", "下載項目"],
                                                      isPlace: true))
         #expect(byName["Applications"]?.chinese == "应用程序" && byName["Applications"]?.names == ["Applications", "应用程序", "應用程式"])
-        // Not in the localizations given: Finder's Chinese names from the table, English ones as the folders are named.
         #expect(byName["Documents"]?.chinese == "文稿" && byName["Documents"]?.names == ["Documents", "文稿"])
         #expect(byName["Music"]?.names == ["Music", "音乐"])
-        // The home folder shows as itself (the user's short name, as in Finder's sidebar); Home and 个人 find it.
         #expect(byName["me"] == AppIndex.App(path: home, names: ["me", "Home", "个人", "個人專屬"], isPlace: true))
-        // Nothing readable at all: the table.
         let fallback = AppIndex.places(home: home) { _ in [:] }
         #expect(fallback.first { $0.path.hasSuffix("/Downloads") }?.names == ["Downloads", "下载"])
         #expect(fallback.first?.names == ["me", "Home", "个人"] && fallback.first?.chinese == nil)
-        // In the index, after the apps; what @open makes of them: ranked like apps, so a full-text search
-        // doesn't list the files that mention 下载.
         let index = AppIndex(folders: [], apps: [], home: home, finderNames: { Self.finderNames[$0] ?? [:] })
         let found = index.apps(now: Date()).map { FileSearchRanking.Found(path: $0.path, names: $0.names, isPlace: $0.isPlace) }
         var contentSearches = 0
@@ -193,11 +171,10 @@ struct AppIndexTests {
                                                                        lastUsed: Date())]) == [home + "/Downloads", home + "/Downloads/downloads.txt"])
         #expect(open("桌面") == [home + "/Desktop"] && open("个人") == [home] && open("应用程序") == ["/Applications"])
         #expect(contentSearches == 0)
-        #expect(open("音乐会") == [home + "/mentions it.md"] && contentSearches == 1)  // not a place: the content then
+        #expect(open("音乐会") == [home + "/mentions it.md"] && contentSearches == 1)
     }
 
     @Test func readsFinderNamesFromMacOS() {
-        // The names this Mac's Finder shows (macOS keeps them in every language it supports).
         let simplified = AppIndex.systemFinderNames("zh_CN"), english = AppIndex.systemFinderNames("en")
         #expect(simplified["Downloads"] == "下载" && simplified["Documents"] == "文稿" && simplified["Applications"] == "应用程序")
         #expect(simplified["Home"] == "个人" && english["Home"] == "Home" && english["Desktop"] == "Desktop")

@@ -2,25 +2,7 @@ import Foundation
 import Testing
 @testable import AllInOneIMECore
 
-// Independent acceptance tests for "extension sources" (spec v2, 0.6.4), written from the spec: install and update a
-// script-extension bundle from a Git link. They use only the public API named for the feature (`ExtensionSources`,
-// `ExtensionSourceManager`, `ExtensionSourceReview`, `ProcessGitRunner`) and the app binary's command-line flags.
-//
-// Never the network, never the user's data: repositories are local bare ones in temporary folders, reached through
-// file:// addresses; clones go to a temporary sources folder; configs are temporary files. The command-line tests run
-// the built binary (.build/debug/AllInOneIME, or $ALLINONEIME_TEST_BINARY) with `--config` and `--sources-dir`, with
-// SHELL=/usr/bin/false so the user's shell startup files aren't run, and check that the user's real config and
-// sources folder are byte for byte / name for name what they were. When no binary is built they're skipped.
-//
-// Spec clauses are cited as §N; "CHANGE A" is the coordinator's change of 2026-10-16 after the security review (no ssh
-// BatchMode: the user's ssh command passes through untouched, prompts are prevented by a session without a terminal,
-// SSH_ASKPASS_REQUIRE=never and the rest; GIT_ALLOW_PROTOCOL, --end-of-options, ref checks; a re-clone after a force
-// push is reviewed again).
-
-// MARK: - Fixtures
-
 enum ExtSrcAcc {
-    /// A new temporary folder, its real path (/private/var/…: git prints real paths).
     static func temporaryFolder(_ label: String = "extsrc-acc") throws -> URL {
         let made = FileManager.default.temporaryDirectory.appendingPathComponent("\(label)-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: made, withIntermediateDirectories: true)
@@ -29,7 +11,6 @@ enum ExtSrcAcc {
         return URL(fileURLWithPath: String(cString: real), isDirectory: true)
     }
 
-    /// The environment the fixtures' own git runs in: no user or system config.
     static var isolatedEnvironment: [String: String] {
         var env = ProcessInfo.processInfo.environment
         env["GIT_CONFIG_GLOBAL"] = "/dev/null"
@@ -38,7 +19,6 @@ enum ExtSrcAcc {
         return env
     }
 
-    /// The real git as the feature runs it (its own environment builder), but with no user config.
     static func realGit() -> ProcessGitRunner {
         ProcessGitRunner(environment: ExtensionSources.gitEnvironment(base: isolatedEnvironment))
     }
@@ -49,9 +29,6 @@ enum ExtSrcAcc {
         var errors: String
     }
 
-    /// Runs `executable` with `arguments`; stdin from /dev/null, its output through files, stopped after `timeout`.
-    /// posix_spawn and waitpid, not Process and pipes: with many tests at once, nothing here waits on a dispatch
-    /// thread that the blocked test threads could starve.
     static func run(_ executable: String, _ arguments: [String], in folder: URL? = nil, environment: [String: String]? = nil,
                     timeout: TimeInterval = 120) throws -> Ran {
         let io = FileManager.default.temporaryDirectory.appendingPathComponent("extsrc-acc-io-\(UUID().uuidString)", isDirectory: true)
@@ -91,13 +68,11 @@ enum ExtSrcAcc {
             }
             usleep(5_000)
         }
-        // Exited normally: its exit status; killed by a signal: 128 + the signal.
         let code: Int32 = (status & 0x7f) == 0 ? (status >> 8) & 0xff : 128 + (status & 0x7f)
         let read = { (path: String) in (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
         return Ran(status: code, output: read(outFile), errors: read(errFile))
     }
 
-    /// git for the fixtures (the test's own commits): no user config, no signing.
     @discardableResult
     static func git(_ arguments: [String], in folder: URL, environment extra: [String: String] = [:]) throws -> String {
         var env = isolatedEnvironment
@@ -117,7 +92,6 @@ enum ExtSrcAcc {
         try FileManager.default.setAttributes([.posixPermissions: executable ? 0o755 : 0o644], ofItemAtPath: file.path)
     }
 
-    /// An `extension.json` (docs/extensions.md §6) with `commands`, each run by `<name>.sh` unless given a script.
     static func manifest(bundle: String, commands: [(name: String, title: String, description: String, output: String)],
                          preferences: String = #"[{ "name": "greeting", "type": "textfield", "title": "Greeting", "default": "hi" }]"#)
         -> String {
@@ -134,7 +108,6 @@ enum ExtSrcAcc {
             """
     }
 
-    /// A bundle in `folder`: the manifest and an executable script for each command.
     static func makeBundle(in folder: URL, bundle: String = "xsrcgreet",
                            commands: [(name: String, title: String, description: String, output: String)]) throws {
         try write(manifest(bundle: bundle, commands: commands), to: folder.appendingPathComponent("extension.json"))
@@ -143,12 +116,10 @@ enum ExtSrcAcc {
         }
     }
 
-    /// The commands the extension loader would offer for `config` (no Spotlight folders).
     static func loadedNames(_ config: Config) -> Set<String> {
         Set(ExtensionStore.load(ExtensionStore.folders(config, found: []), cache: ExtensionCache()).commands.map(\.name))
     }
 
-    /// A config that loads nothing of the user's: no default extensions folder, no Spotlight folders.
     static func emptyConfig() -> Config {
         var config = Config.default
         config.extensionFolders = []
@@ -159,12 +130,10 @@ enum ExtSrcAcc {
     static let hookNames = ["post-checkout", "post-merge", "post-rewrite", "reference-transaction", "pre-auto-gc"]
 }
 
-/// A bare repository on this Mac, and a working copy that pushes to it.
 final class ExtSrcAccRepo: @unchecked Sendable {
     let root: URL
     let bare: URL
     let work: URL
-    /// Where the clones go (the manager's `root`).
     let sources: URL
 
     init() throws {
@@ -192,7 +161,6 @@ final class ExtSrcAccRepo: @unchecked Sendable {
         try ExtSrcAcc.makeBundle(in: path.isEmpty ? work : work.appendingPathComponent(path), bundle: bundle, commands: commands)
     }
 
-    /// Commits everything as `author` at `date` and pushes; returns the commit.
     @discardableResult
     func commit(_ subject: String, author: String = "Fixture <fixture@example.com>", date: String = "2026-10-01T09:30:00-07:00",
                 amend: Bool = false, force: Bool = false) throws -> String {
@@ -209,13 +177,11 @@ final class ExtSrcAccRepo: @unchecked Sendable {
         try ExtSrcAcc.git(["push", "-q", "origin", name], in: work)
     }
 
-    /// The bare repository's default branch (its HEAD) made `name`, at main's commit: what clone follows.
     func setDefaultBranch(_ name: String) throws {
         try ExtSrcAcc.git(["update-ref", "refs/heads/" + name, "refs/heads/main"], in: bare)
         try ExtSrcAcc.git(["symbolic-ref", "HEAD", "refs/heads/" + name], in: bare)
     }
 
-    /// A program that leaves `marker` behind if anything runs it, and the option that would run it as git's upload-pack.
     var marker: URL { root.appendingPathComponent("PWNED") }
     func evilOption() throws -> String {
         let evil = root.appendingPathComponent("evil.sh")
@@ -223,7 +189,6 @@ final class ExtSrcAccRepo: @unchecked Sendable {
         return "--upload-pack=" + evil.path
     }
 
-    /// The commit the clone of `url` under `sources` is at.
     func cloneHead(root: URL? = nil) throws -> String {
         try ExtSrcAcc.git(["rev-parse", "HEAD"], in: ExtensionSources.cloneFolder(for: url, root: root ?? sources))
     }
@@ -233,7 +198,6 @@ final class ExtSrcAccRepo: @unchecked Sendable {
                                trashItem: trash ?? { try FileManager.default.removeItem(at: $0) })
     }
 
-    /// Added the way Settings or `--add-source` adds it: cloned, then trusted and enabled.
     func addTrusted(_ source: ExtensionSource, config: inout Config) async throws -> ExtensionSourceStatus {
         let clone = try await manager().clone(source)
         var status = clone.status
@@ -243,7 +207,6 @@ final class ExtSrcAccRepo: @unchecked Sendable {
     }
 }
 
-/// A git that records every call, then answers from `answer` (or passes it on to `inner`).
 final class ExtSrcAccRecordingGit: GitRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [(arguments: [String], directory: URL?)] = []
@@ -269,7 +232,6 @@ final class ExtSrcAccRecordingGit: GitRunning, @unchecked Sendable {
     }
 }
 
-/// The URLs an injected trash was given.
 final class ExtSrcAccTrash: @unchecked Sendable {
     private let lock = NSLock()
     private var items: [URL] = []
@@ -277,12 +239,9 @@ final class ExtSrcAccTrash: @unchecked Sendable {
     var closure: @Sendable (URL) throws -> Void { { [self] url in lock.withLock { items.append(url) } } }
 }
 
-/// Whether `arguments` turn hooks off (`-c core.hooksPath=/dev/null`), before the git command.
 func extSrcAccNoHooks(_ arguments: [String]) -> Bool {
     zip(arguments, arguments.dropFirst()).contains { $0 == "-c" && $1 == "core.hooksPath=/dev/null" }
 }
-
-// MARK: - §1/§2 Addresses
 
 @Suite("ExtensionSourcesAcceptance: addresses")
 struct ExtensionSourcesAcceptanceURLTests {
@@ -321,8 +280,6 @@ struct ExtensionSourcesAcceptanceURLTests {
         #expect(ExtensionSources.bundleFolders(in: root).isEmpty)
     }
 }
-
-// MARK: - §2 Where the clone goes
 
 @Suite("ExtensionSourcesAcceptance: the clone's folder")
 struct ExtensionSourcesAcceptanceCloneFolderTests {
@@ -386,7 +343,6 @@ struct ExtensionSourcesAcceptanceCloneFolderTests {
         let git = ExtSrcAccRecordingGit { arguments, _ in
             guard arguments.contains("clone"), let target = arguments.last else { return GitResult(status: 0) }
             seen.destinationExisted = FileManager.default.fileExists(atPath: destination.path)
-            // Half a tree: the manifest arrived, the script didn't.
             let folder = URL(fileURLWithPath: target)
             try ExtSrcAcc.makeBundle(in: folder, commands: [("xsrchalf", "Half", "Half-fetched.", "show")])
             try? FileManager.default.removeItem(at: folder.appendingPathComponent("xsrchalf.sh"))
@@ -413,8 +369,6 @@ struct ExtensionSourcesAcceptanceCloneFolderTests {
         #expect(ExtSrcAcc.loadedNames(config).contains("xsrchello"), "the enabled bundle still loads")
     }
 }
-
-// MARK: - §1 Finding the bundle
 
 @Suite("ExtensionSourcesAcceptance: finding the bundle path")
 struct ExtensionSourcesAcceptancePathTests {
@@ -475,8 +429,6 @@ struct ExtensionSourcesAcceptancePathTests {
     }
 }
 
-// MARK: - §2 Git's environment and calls
-
 @Suite("ExtensionSourcesAcceptance: how git runs")
 struct ExtensionSourcesAcceptanceGitEnvironmentTests {
     @Test("no prompts, no askpass, only ssh/https/file, the login PATH, the SSH agent and HOME (§2, CHANGE A)")
@@ -508,7 +460,6 @@ struct ExtensionSourcesAcceptanceGitEnvironmentTests {
         #expect(ExtensionSources.gitEnvironment(base: ["PATH": "/usr/bin", "GIT_SSH_COMMAND": own])["GIT_SSH_COMMAND"] == own)
         #expect(ExtensionSources.gitEnvironment(base: ["PATH": "/usr/bin"], login: ["GIT_SSH_COMMAND": own])["GIT_SSH_COMMAND"] == own,
                 "the login shell's own value, as it is")
-        // core.sshCommand is git's own setting (with the user's includeIf and per-repo config): the IME doesn't copy it out.
         #expect(ExtensionSources.gitEnvironment(base: ["PATH": "/usr/bin"], sshCommand: own)["GIT_SSH_COMMAND"] == nil)
         let program = ExtensionSources.gitEnvironment(base: ["PATH": "/usr/bin", "GIT_SSH": "/usr/local/bin/my-ssh"])
         #expect(program["GIT_SSH"] == "/usr/local/bin/my-ssh")
@@ -569,7 +520,6 @@ struct ExtensionSourcesAcceptanceGitEnvironmentTests {
         _ = try await manager.reclone(source, status)
         #expect(!recording.calls.isEmpty)
         for call in recording.calls { #expect(extSrcAccNoHooks(call), "hooks not off: git \(call.joined(separator: " "))") }
-        // CHANGE A: a ref git could read as an option comes after --end-of-options.
         for call in recording.calls where ["fetch", "log", "reset", "checkout", "merge-base"].contains(where: { call.contains($0) }) {
             #expect(call.contains("--end-of-options"), "git \(call.joined(separator: " "))")
         }
@@ -614,8 +564,6 @@ struct ExtensionSourcesAcceptanceGitEnvironmentTests {
         #expect(!lines.contains { $0.hasPrefix("GIT_SSH_COMMAND=") }, "no ssh command of the IME's")
     }
 
-    /// The child can't open /dev/tty and has no terminal. When the test process itself has no terminal this part
-    /// holds anyway; the session check below (its own process group, as a session leader has) doesn't depend on that.
     @Test("git runs in a session of its own, without a controlling terminal (CHANGE A)")
     func noControllingTerminal() async throws {
         let folder = try ExtSrcAcc.temporaryFolder()
@@ -670,8 +618,6 @@ struct ExtensionSourcesAcceptanceGitEnvironmentTests {
     }
 }
 
-// MARK: - §2 Failures
-
 @Suite("ExtensionSourcesAcceptance: git's errors")
 struct ExtensionSourcesAcceptanceErrorTests {
     @Test("git's own error lines are shown as they are (§2)")
@@ -692,9 +638,6 @@ struct ExtensionSourcesAcceptanceErrorTests {
         }
     }
 
-    /// The case the spec was written for: a company host refuses the key. The line that says why is ssh's (or the
-    /// server's) and comes before git's generic closing lines; it must reach the user (§2: "show git's error text as
-    /// it is (its last meaningful lines)").
     @Test("an ssh or server refusal line is kept, not cut off by git's closing boilerplate (§2)")
     func authenticationLineKept() {
         let stderr = """
@@ -730,7 +673,6 @@ struct ExtensionSourcesAcceptanceErrorTests {
         let root = try ExtSrcAcc.temporaryFolder()
         defer { try? FileManager.default.removeItem(at: root) }
         let url = "file://" + root.appendingPathComponent("no-such-repo.git").path
-        // What git itself says for this address.
         let own = try ExtSrcAcc.run("/usr/bin/git", ["clone", "--depth", "1", url, root.appendingPathComponent("probe").path], in: root)
         let fatal = own.errors.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.hasPrefix("fatal:") }
         try #require(!fatal.isEmpty, "git printed: \(own.errors)")
@@ -754,15 +696,12 @@ struct ExtensionSourcesAcceptanceErrorTests {
     }
 }
 
-// MARK: - §3 The review
-
 @Suite("ExtensionSourcesAcceptance: the review before enabling")
 struct ExtensionSourcesAcceptanceReviewTests {
     static let url = "git@github.com:you/my-extensions.git"
     static let sha = "0123456789abcdef0123456789abcdef01234567"
     static let date = ISO8601DateFormatter().date(from: "2026-10-01T16:30:00Z")!
 
-    /// A bundle with a shell script, a Python script that isn't executable, and two preferences.
     static func bundle() throws -> URL {
         let folder = try ExtSrcAcc.temporaryFolder()
         try ExtSrcAcc.write("""
@@ -880,7 +819,6 @@ struct ExtensionSourcesAcceptanceReviewTests {
         #expect(config.extensionSources.map(\.url) == [repo.url])
         #expect(ExtSrcAcc.loadedNames(config).contains("xsrchello"), "loaded once enabled")
 
-        // Cancel, for a second source: its clone is deleted.
         let other = try ExtSrcAccRepo()
         try other.bundle(bundle: "xsrcother", commands: [("xsrcother", "Other", "d", "show")])
         try other.commit("Other")
@@ -892,8 +830,6 @@ struct ExtensionSourcesAcceptanceReviewTests {
         #expect(!FileManager.default.fileExists(atPath: otherClone.folder.path))
     }
 }
-
-// MARK: - §3 Trust
 
 @Suite("ExtensionSourcesAcceptance: trust")
 struct ExtensionSourcesAcceptanceTrustTests {
@@ -941,8 +877,6 @@ struct ExtensionSourcesAcceptanceTrustTests {
         #expect(ExtensionSourceStatus.load(from: file)[status.url] == status)
     }
 }
-
-// MARK: - §4 Updates
 
 @Suite("ExtensionSourcesAcceptance: updates")
 struct ExtensionSourcesAcceptanceUpdateTests {
@@ -1034,7 +968,6 @@ struct ExtensionSourcesAcceptanceUpdateTests {
             try ExtSrcAcc.write("#!/bin/sh\ntouch '\(markers.path)/\(hook)'\nexit 0\n",
                                 to: clone.appendingPathComponent(".git/hooks/\(hook)"), executable: true)
         }
-        // Control: the hooks are live for a plain git.
         try ExtSrcAcc.git(["checkout", "-q", "--detach", "HEAD"], in: clone)
         #expect(FileManager.default.fileExists(atPath: markers.appendingPathComponent("post-checkout").path), "control: the hook would run")
         for name in try FileManager.default.contentsOfDirectory(atPath: markers.path) {
@@ -1115,14 +1048,12 @@ struct ExtensionSourcesAcceptanceUpdateTests {
         try repo.write("four.txt", "4\n")
         let c4 = try repo.commit("Four")
 
-        // Added pinned to a tag.
         let pinned = ExtensionSource(url: repo.url, pin: "v1")
         let clone = try await repo.manager().clone(pinned)
         #expect(try repo.cloneHead() == c1)
         #expect(clone.status.commit == c1)
         #expect(!FileManager.default.fileExists(atPath: clone.folder.appendingPathComponent("two.txt").path))
 
-        // Following the branch, then pinned to an older commit (not in the shallow clone), then to the tag.
         repo.manager().discard(pinned)
         let following = ExtensionSource(url: repo.url)
         var status = try await repo.manager().clone(following).status
@@ -1136,8 +1067,6 @@ struct ExtensionSourcesAcceptanceUpdateTests {
         #expect(try repo.cloneHead() == c3)
     }
 }
-
-// MARK: - §5 Removing
 
 @Suite("ExtensionSourcesAcceptance: removing")
 struct ExtensionSourcesAcceptanceRemoveTests {
@@ -1165,13 +1094,10 @@ struct ExtensionSourcesAcceptanceRemoveTests {
         #expect(!ExtensionSources.isEnabled(source, in: config, root: repo.sources))
         #expect(config.extensionPreferences["xsrcgreet"] == ["greeting": "hello there"], "kept for a reinstall")
 
-        // Adding it back finds them.
         ExtensionSources.enable(source, in: &config, root: repo.sources)
         #expect(config.extensionPreferences["xsrcgreet"] == ["greeting": "hello there"])
     }
 }
-
-// MARK: - §1 The config file
 
 @Suite("ExtensionSourcesAcceptance: the config file")
 struct ExtensionSourcesAcceptanceConfigTests {
@@ -1224,12 +1150,8 @@ struct ExtensionSourcesAcceptanceConfigTests {
     }
 }
 
-// MARK: - CHANGE A: refs, addresses and paths an attacker controls
-
 @Suite("ExtensionSourcesAcceptance: security (CHANGE A)")
 struct ExtensionSourcesAcceptanceSecurityTests {
-    /// The repository's owner names its default branch like an option. git clones it happily; passed on to a later
-    /// `git fetch origin <branch>` it would run a program of the owner's choosing. It must be refused, and run nothing.
     @Test("a default branch named like an option (--upload-pack=…) is refused and runs nothing")
     func optionLikeDefaultBranch() async throws {
         let repo = try ExtSrcAccRepo()
@@ -1238,7 +1160,6 @@ struct ExtensionSourcesAcceptanceSecurityTests {
         let payload = try repo.evilOption()
         try repo.setDefaultBranch(payload)
 
-        // Control: the payload is live. A plain clone gets the branch, and a naive fetch of it runs the program.
         let probe = repo.root.appendingPathComponent("probe")
         try ExtSrcAcc.git(["clone", "-q", "--depth", "1", "--single-branch", "--", repo.url, probe.path], in: repo.root)
         #expect(try ExtSrcAcc.git(["rev-parse", "--abbrev-ref", "HEAD"], in: probe) == payload)
@@ -1246,7 +1167,6 @@ struct ExtensionSourcesAcceptanceSecurityTests {
         try #require(FileManager.default.fileExists(atPath: repo.marker.path), "control: a naive fetch runs it")
         try FileManager.default.removeItem(at: repo.marker)
 
-        // Adding it: refused, nothing staged or in place, nothing run.
         let manager = repo.manager()
         let source = ExtensionSource(url: repo.url)
         do {
@@ -1258,7 +1178,6 @@ struct ExtensionSourcesAcceptanceSecurityTests {
         #expect(ExtensionSources.bundleFolders(in: repo.sources).isEmpty, "no clone of it left anywhere under Sources")
         #expect(!FileManager.default.fileExists(atPath: repo.marker.path), "the payload ran")
 
-        // A clone of its main branch, with that name recorded as the branch it follows: a check refuses it too.
         let following = ExtensionSource(url: repo.url, branch: "main")
         var status = try await manager.clone(following).status
         status.trusted = true
@@ -1280,7 +1199,6 @@ struct ExtensionSourcesAcceptanceSecurityTests {
             await #expect(throws: (any Error).self, "\(source)") { _ = try await repo.manager(git: recording).stage(source) }
             #expect(!recording.calls.contains { $0.contains("clone") || $0.contains("fetch") }, "git cloned or fetched: \(recording.calls)")
         }
-        // Changing the pin of a clone in place to one.
         let source = ExtensionSource(url: repo.url)
         let status = try await repo.manager().clone(source).status
         await #expect(throws: (any Error).self) { _ = try await repo.manager().pin(source, to: payload, status) }
@@ -1344,8 +1262,6 @@ struct ExtensionSourcesAcceptanceSecurityTests {
     }
 }
 
-// MARK: - CHANGE A: after a force push, a re-clone is reviewed again
-
 @Suite("ExtensionSourcesAcceptance: re-clone is reviewed again (CHANGE A)")
 struct ExtensionSourcesAcceptanceRecloneReviewTests {
     @Test("the new history is staged for a review; the clone in place and the config stay until Enable")
@@ -1369,7 +1285,6 @@ struct ExtensionSourcesAcceptanceRecloneReviewTests {
         #expect(try repo.cloneHead() == first, "nothing replaced before Enable")
         #expect(config == enabled)
         #expect(!ExtSrcAcc.loadedNames(config).contains("xsrcsneaky"), "the new history isn't loaded before its review")
-        // As the app reviews a replacement: next to everything else loaded, without the clone it replaces.
         var others = config
         others.extensionFolders.removeAll { ExtensionSources.comparable($0) == ExtensionSources.comparable(ExtensionSources.bundleFolder(for: source, root: repo.sources).path) }
         let review = ExtensionSourceReview.make(bundleFolder: staged.folder, path: "", url: source.url, commit: staged.status.commit,
@@ -1401,9 +1316,6 @@ struct ExtensionSourcesAcceptanceRecloneReviewTests {
     }
 }
 
-// MARK: - §6 The command line
-
-/// The app binary, run with a temporary config and sources folder.
 enum ExtSrcAccCLI {
     static let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -1418,20 +1330,15 @@ enum ExtSrcAccCLI {
 
     static var available: Bool { binary != nil }
 
-    /// `AllInOneIME <arguments> --config <config> --sources-dir <sources>`.
     static func run(_ arguments: [String], config: URL, sources: URL) throws -> ExtSrcAcc.Ran {
         var env = ExtSrcAcc.isolatedEnvironment
-        // No DYLD_LIBRARY_PATH: the binary finds librime by its own rpath (the debug build's, to the folder it linked,
-        // $ALLINONEIME_THIRDPARTY's or ThirdParty here; a bundled app's, @executable_path/../Frameworks), so nothing
-        // here has to know where ThirdParty is. An inherited one is dropped: dyld would search it first.
         env.removeValue(forKey: "DYLD_LIBRARY_PATH")
-        env["SHELL"] = "/usr/bin/false"  // the login shell isn't read: the user's startup files aren't run
+        env["SHELL"] = "/usr/bin/false"
         guard let binary else { throw ExtensionSourceError.git("test harness: no app binary built") }
         return try ExtSrcAcc.run(binary, arguments + ["--config", config.path, "--sources-dir", sources.path],
                                  environment: env, timeout: 180)
     }
 
-    /// What of the user's own state these tests must never change.
     struct UserState: Equatable {
         var config: Data?
         var sources: [String]?
@@ -1581,7 +1488,6 @@ struct ExtensionSourcesAcceptanceCLITests {
         #expect(ExtSrcAcc.loadedNames(try Config.load(from: configFile)).contains("xsrchello"), "the old clone still loads")
     }
 
-    /// A team hands out a config entry with its sign-in hint; the user runs `--add-source` for it, and the clone fails.
     @Test("--add-source failing for a source already in the config shows its authHint (§2)")
     func addFailureAuthHint() throws {
         let user = ExtSrcAccCLI.UserState.now()
@@ -1714,7 +1620,7 @@ struct ExtensionSourcesAcceptanceCLITests {
         try repo.bundle()
         try repo.commit("First")
         var config = ExtSrcAcc.emptyConfig()
-        config.extensionSources = [ExtensionSource(url: repo.url)]  // written by hand: never reviewed
+        config.extensionSources = [ExtensionSource(url: repo.url)]
         let configFile = repo.root.appendingPathComponent("config.json")
         try ExtSrcAccCLI.writeConfig(config, to: configFile)
         let before = try Data(contentsOf: configFile)
@@ -1723,8 +1629,6 @@ struct ExtensionSourcesAcceptanceCLITests {
         #expect(try Data(contentsOf: configFile) == before, "not enabled behind the user's back")
     }
 }
-
-// MARK: - Integration: the whole life of a source with the real git
 
 @Suite("ExtensionSourcesAcceptance: integration")
 struct ExtensionSourcesAcceptanceIntegrationTests {
@@ -1739,7 +1643,6 @@ struct ExtensionSourcesAcceptanceIntegrationTests {
         let manager = repo.manager(trash: trash.closure)
         var config = ExtSrcAcc.emptyConfig()
 
-        // Add: auto-detected path, review, nothing loaded until Enable.
         var source = ExtensionSource(url: try ExtensionSources.validate(repo.url))
         let clone = try await manager.clone(source)
         source.path = try ExtensionSources.resolveBundlePath(nil, in: clone.folder)
@@ -1754,7 +1657,6 @@ struct ExtensionSourcesAcceptanceIntegrationTests {
         status.trusted = true
         #expect(ExtSrcAcc.loadedNames(config).contains("xsrchello"))
 
-        // A new commit upstream: check, then update.
         try repo.bundle(at: "extensions/team", commands: [("xsrchello", "Say Hello Again", "Prints a greeting.", "show")])
         let c2 = try repo.commit("Retitle hello", author: "Dana Example <dana@example.com>", date: "2026-10-05T08:00:00-07:00")
         #expect(ExtensionSources.shouldCheck(source, status: status, automatic: true))
@@ -1767,7 +1669,6 @@ struct ExtensionSourcesAcceptanceIntegrationTests {
         let titles = ExtensionStore.load(ExtensionStore.folders(config, found: []), cache: ExtensionCache()).commands.map(\.title)
         #expect(titles.contains("Say Hello Again"), "the loader reads the updated files: \(titles)")
 
-        // A force push: not a fast-forward; re-clone.
         try repo.write("extensions/team/extra.txt", "x\n")
         let rewritten = try repo.commit("Retitle hello (rewritten)", amend: true, force: true)
         status = try await manager.check(source, status)
@@ -1777,13 +1678,11 @@ struct ExtensionSourcesAcceptanceIntegrationTests {
         #expect(try repo.cloneHead() == rewritten)
         #expect(status.trusted)
 
-        // Pin to the tag: no longer checked.
         source.pin = "v1"
         status = try await manager.pin(source, to: "v1", status)
         #expect(try repo.cloneHead() == c1)
         #expect(!ExtensionSources.shouldCheck(source, status: status, automatic: false))
 
-        // Remove: trashed, out of the config, preferences kept.
         config.extensionPreferences["xsrcgreet"] = ["greeting": "hey"]
         try manager.trash(source)
         ExtensionSources.remove(source, from: &config, root: repo.sources)

@@ -2,10 +2,6 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// The jargon list's file was `lstat`ed on every key on the main thread, and read there when it changed (`LiveJargon`,
-/// H6); the file is the user's choice, maybe on a network volume or in iCloud. `FileFollower` looks at a file's date at
-/// most every `interval` (at once for another file) and reads it when it changed, off the main thread; the main thread
-/// gets the value as last read, at once (nil before the first read is in).
 @MainActor
 struct AuditCFileFollowerTests {
     static func folder() throws -> URL {
@@ -14,7 +10,6 @@ struct AuditCFileFollowerTests {
         return folder
     }
 
-    /// `text` written to `url`, modified at `date`.
     static func write(_ text: String, to url: URL, modified date: Date) throws {
         try Data(text.utf8).write(to: url)
         try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
@@ -22,8 +17,6 @@ struct AuditCFileFollowerTests {
 
     static let modified = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// A read that waits (a file on a network volume) holds nothing: nil at once, and again while it is read; the value
-    /// once it is in. Never read on the main thread.
     @Test func aReadThatWaitsNeverHoldsTheMainThread() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -49,8 +42,6 @@ struct AuditCFileFollowerTests {
         #expect(runs.onMainThread == 0, "read on the main thread")
     }
 
-    /// A file changed later (its modification date) is read again once `interval` has passed; one unchanged isn't read
-    /// again, however often asked.
     @Test func aChangedFileIsReadAgainAfterTheInterval() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -76,8 +67,6 @@ struct AuditCFileFollowerTests {
         #expect(runs.onMainThread == 0, "read on the main thread")
     }
 
-    /// Another file (the jargon list chosen anew) is read at once, off the main thread, not after the interval; its value
-    /// is its own (nil until read), never the other file's.
     @Test func anotherFileIsReadAtOnce() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -97,8 +86,6 @@ struct AuditCFileFollowerTests {
         #expect(runs.onMainThread == 0, "read on the main thread")
     }
 
-    /// A read made elsewhere (at launch, off the main thread) is the value, not read again, unless the file changed since
-    /// it was made: then it is never given, and the file is read anew.
     @Test func aReadMadeElsewhereIsKeptUnlessTheFileChangedSince() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -129,7 +116,6 @@ struct AuditCFileFollowerTests {
         #expect(!seen.contains("stale"), "a read of a file that changed since was kept")
     }
 
-    /// A missing file is read too (its reader gives its empty value); made later, it's read.
     @Test func aMissingFileReadsAsItsEmptyValue() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -142,8 +128,6 @@ struct AuditCFileFollowerTests {
         #expect(await AuditCWait.eventually { follower.value(missing) == "made" }, "the file made since never read")
     }
 
-    /// From the input method's sources (its executable target can't be linked into a test): the jargon list follows its
-    /// file with `FileFollower`; a key neither looks at the file's date nor reads it on the main thread.
     @Test func theJargonListFollowsItsFileOffTheMainThread() throws {
         let live = try AuditCSource.code("Sources/AllInOneIME/LiveSettings.swift")
         let jargon = try AuditCSource.block(live, "enum LiveJargon")
@@ -155,7 +139,6 @@ struct AuditCFileFollowerTests {
     }
 }
 
-/// The file's text; empty where there is none (a missing file's value, as the jargon list's is no entries).
 private func auditCText(_ url: URL) -> String {
     (try? String(contentsOf: url, encoding: .utf8)) ?? ""
 }

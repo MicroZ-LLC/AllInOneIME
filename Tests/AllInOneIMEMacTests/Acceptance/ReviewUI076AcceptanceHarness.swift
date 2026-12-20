@@ -1,10 +1,5 @@
 import Foundation
 
-// Compiled-source test children for ReviewUI076AcceptanceTests, following StartWindowMacTests and Settings161MacTests:
-// Sources/AllInOneIME and Sources/AllInOneIMEInstaller are executable targets and cannot be imported by the test target,
-// so each is compiled once with SourceCompiler (its main.swift dispatch replaced by a harness) and run in an isolated
-// temporary home with an in-memory keychain and stubbed Apple on-device model.
-
 enum ReviewUI076AppChild {
     struct Failure: Error, CustomStringConvertible { let description: String }
 

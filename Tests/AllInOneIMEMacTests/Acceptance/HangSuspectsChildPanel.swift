@@ -1,9 +1,4 @@
 extension HangSuspectsChildSources {
-    /// R1: the menu bar panel's height, reported by its view through `FloatingPanel.measured(height:)`. The real
-    /// `FloatingPanel` on the self-test's stand-ins (16 reminders, the tasks), in an invisible, click-through window that
-    /// counts as seen (`checksOcclusion` off); the reminders and the tasks held (`HangGate`) while its opening is
-    /// watched, so that nothing but the measuring changes its height then. Every frame set on its window while it's on
-    /// screen is recorded (NSWindow's `setFrame` swizzled): its height, and whether SwiftUI's update was on the stack.
     static let panel = #"""
         import AllInOneIMECore
         import AllInOneIMEMac

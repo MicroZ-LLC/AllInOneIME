@@ -2,16 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The child of ExceptionLogAcceptanceTests and HangLogAcceptanceTests: a small program compiled from the Mac library
-// (`ExceptionLog`, `MainThreadWatchdog`), the input method's own HangLog.swift, and a few lines of Objective-C that
-// raise an exception and catch it at once, as the system's frameworks swallowed the one in the hang. `ExceptionLog` is
-// installed once a process and counts each exception name for the whole run, so each case (`way`) runs in a process of
-// its own, started fresh. An uncaught exception is handed to the uncaught exception handler as the runtime does with
-// one, without ending the process (no crash report). HangLog's log is a subsystem of the test's own, read back from
-// the child's own unified log (OSLogStore, this process only). Nothing leaves the Mac; nothing a user typed is used (a
-// made-up marker stands for it).
 enum HangDiagnosticsAcceptanceChild {
-    // Exception names and thread names, one set per case, so no case sees another's.
     static let onThread = "AIOAcceptanceSwallowedOnThread"
     static let onMain = "AIOAcceptanceSwallowedOnMain"
     static let threadName = "aio-acceptance-raiser"
@@ -23,12 +14,10 @@ enum HangDiagnosticsAcceptanceChild {
     static let uncaught = "AIOAcceptanceUncaught"
     static let hangException = "AIOAcceptanceHangLogException"
     static let hangThread = "aio-acceptance-hang-raiser"
-    /// The Objective-C function that raises and catches: its symbol is in the stack of every exception it raises.
     static let raiser = "aio_acceptance_raise_and_catch"
 
     struct Failure: Error, CustomStringConvertible { var description: String }
 
-    /// What a run of the child saw.
     struct Outcome: Decodable {
         struct Record: Decodable {
             var name: String
@@ -39,18 +28,13 @@ enum HangDiagnosticsAcceptanceChild {
             var uncaught: Bool
         }
 
-        /// A line HangLog logged: when (`at`: seconds after the main thread was held; below 0, before), and whether
-        /// before the main thread was held, while it was, or after it was let go.
         struct Entry: Decodable {
             var phase: String
             var message: String
             var at: Double
         }
 
-        /// What the exception log reported, in order.
         var records: [Record]
-        /// "reported <name>" when the report came, "caught" when the Objective-C catch ran, "earlier handler <name>"
-        /// when the uncaught exception handler set before the log was called.
         var events: [String]
         var values: [String: String]
         var logs: [Entry]
@@ -63,7 +47,6 @@ enum HangDiagnosticsAcceptanceChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`, given at most `timeout` seconds.
     static func run(_ way: String, timeout: TimeInterval = 120) async throws -> Outcome {
         let (status, said) = try await invoke(way, timeout: timeout)
         guard let line = said.split(separator: "\n").last(where: { $0.hasPrefix("RESULT ") }) else {
@@ -78,7 +61,6 @@ enum HangDiagnosticsAcceptanceChild {
         defer { try? FileManager.default.removeItem(at: home) }
         let executable = try compiled.get()
         let output = TestScratch.temporary("hang-diagnostics-\(way)-\(UUID().uuidString).log")
-        // A file, not a pipe: what the child prints can fill a pipe's buffer.
         FileManager.default.createFile(atPath: output.path, contents: nil)
         let handle = try FileHandle(forWritingTo: output)
         defer {
@@ -149,9 +131,6 @@ enum HangDiagnosticsAcceptanceChild {
         return (process.terminationStatus, (try? String(contentsOf: log, encoding: .utf8)) ?? "")
     }
 
-    /// Raises an Objective-C exception and catches it at once (`caught` called from the catch), as a framework that
-    /// swallows one does; and one nothing catches, as far as the program goes: handed to the uncaught exception handler,
-    /// as the runtime does before it ends the process (which this leaves out).
     static let raiseSource = #"""
     #import <AppKit/AppKit.h>
     \#(appKitSource)

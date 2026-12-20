@@ -4,10 +4,6 @@ import Testing
 @testable import AllInOneIMEMac
 import AllInOneIMETestSupport
 
-/// The keys the input method posts itself (`PostedKeys`): its ⌃V (a kept image's paste, ⌃V again) reaches the app at the
-/// key tap and as the app hands it over, where its mark is gone, and is never answered as the user's; the user's own ⌃V
-/// right after still opens clipboard history. The owner's terminal (0.7.0): ⏎ on a kept image opened the history again
-/// instead of pasting it, and so did every ⌃V again.
 @Suite(.serialized)
 struct PostedKeysTests {
     static let control = UInt64(CGEventFlags.maskControl.rawValue)
@@ -15,8 +11,6 @@ struct PostedKeysTests {
     static let now = Date(timeIntervalSince1970: 1_800_000_000)
     static let shot = ClipboardHistoryImage(id: "shot", width: 640, height: 480, bytes: 120_107, thumbnail: "/tmp/shot-thumb.png")
 
-    /// V down with `flags` at `time` (seconds of uptime), marked as the input method marks the keys it posts, or not (the
-    /// user's).
     static func v(_ flags: CGEventFlags = .maskControl, at time: TimeInterval, marked: Bool) -> CGEvent {
         let event = CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState), virtualKey: 0x09, keyDown: true)!
         event.flags = flags
@@ -25,14 +19,10 @@ struct PostedKeysTests {
         return event
     }
 
-    /// `event` as the app hands it to the input method, in another process: its data sent over, made an event again.
     static func handedOver(_ event: CGEvent) -> NSEvent {
         NSEvent(cgEvent: CGEvent(withDataAllocator: nil, data: event.data!)!)!
     }
 
-    /// A field's session with clipboard history (texts and a kept image) as the input method's shell has it, its keys as
-    /// the shell takes them: at the key tap, then handed over by the app, a key posted here never answered (`PostedKeys`),
-    /// any other the session's.
     final class Shell {
         let host: FakeHost
         var keys = PostedKeys()
@@ -50,27 +40,22 @@ struct PostedKeysTests {
             host.clipboardHistory = [ClipboardHistoryItem(image: PostedKeysTests.shot, copiedAt: PostedKeysTests.now - 60),
                                      ClipboardHistoryItem(text: "gamma", copiedAt: PostedKeysTests.now - 300)]
             host.clipboardImages = [PostedKeysTests.shot.id: Data([0x89, 0x50, 0x4E, 0x47])]
-            host.clipboard = .none  // what the paste of ours leaves there: transient, nothing usable
+            host.clipboard = .none
             host.keepClipboardHistory()
             host.focus()
         }
 
-        /// The app's own paste key posted, as `TerminalPaste.postV` posts it: the key is remembered, then posted marked
-        /// (`at` the time the system gives it).
         func post(_ flags: CGEventFlags = .maskControl, now: TimeInterval) -> CGEvent {
             keys.posting(keyCode: 0x09, modifiers: UInt64(flags.rawValue), now: now)
             return PostedKeysTests.v(flags, at: now, marked: true)
         }
 
-        /// `event` at the key tap (`KeyGuard`): true, it goes on untouched (ours); else the session answers it
-        /// (`keyAtTap`), whether it took it.
         func atTap(_ event: CGEvent, now: TimeInterval) -> (ours: Bool, took: Bool) {
             let key = PostedKeys.Key(NSEvent(cgEvent: event)!)
             if keys.atTap(key, marked: PostedKeys.isMarked(event), now: now) { return (true, false) }
             return (false, host.press(FakeHost.controlV))
         }
 
-        /// `event` handed over by the app (IMK, `handleKeyDown`): true, ours, it goes on to the app; else the session's.
         func handedOver(_ event: CGEvent, now: TimeInterval) -> (ours: Bool, took: Bool) {
             let handed = PostedKeysTests.handedOver(event)
             let marked = handed.cgEvent.map(PostedKeys.isMarked) ?? false
@@ -78,19 +63,11 @@ struct PostedKeysTests {
             return (false, host.press(FakeHost.controlV))
         }
 
-        /// The clipboard reads ⌃V asked for (the panel opening).
         var historyReads: Int {
             host.outputs.filter { if case let .readClipboard(id) = $0 { id < 0 } else { false } }.count
         }
     }
 
-    // MARK: - Why
-
-    /// The mark stays with the event in this process (the key tap has it), and is gone once its data is sent to another
-    /// (as an app hands a key over to the input method), archived or sent as an event's data: its key, ⌃ and time stay.
-    /// So reading the mark alone, as 0.6.8.2 to 0.7.0 did, took every ⌃V of ours the app handed over for the user's.
-    // On the main thread: archiving an NSEvent reads its characters through the input source API (TIS), which aborts
-    // the process when another test calls it on another thread at the same time (`KeyboardLayoutTests`).
     @MainActor @Test func theMarkDoesNotLeaveTheProcess() throws {
         let posted = Self.v(at: 100, marked: true)
         #expect(PostedKeys.isMarked(posted) && PostedKeys.isMarked(NSEvent(cgEvent: posted)!.cgEvent!))
@@ -104,10 +81,6 @@ struct PostedKeysTests {
         }
     }
 
-    // MARK: - Ours passes
-
-    /// The ⌃V posted goes on at the key tap and again as the app hands it over, though its mark is gone there: the session
-    /// never has it, so no clipboard history opens on it.
     @Test func ourPostedControlVPasses() {
         let shell = Shell()
         let posted = shell.post(now: 100)
@@ -116,8 +89,6 @@ struct PostedKeysTests {
         #expect(shell.historyReads == 0 && shell.host.panel == nil, "\(shell.host.outputs)")
     }
 
-    /// The owner's terminal: ⌃V, ⏎ on the kept image pastes it with ⌃V; that ⌃V reaches the app (Claude Code takes the
-    /// image) and the history doesn't open again.
     @Test func aKeptImagePastedReachesTheApp() {
         let shell = Shell()
         #expect(shell.atTap(Self.v(at: 99, marked: false), now: 99).took && shell.host.panel != nil, "the user's ⌃V shows the history")
@@ -127,10 +98,6 @@ struct PostedKeysTests {
         #expect(shell.historyReads == 1 && shell.host.panel == nil, "opened once, by the user's ⌃V")
     }
 
-    // MARK: - The user's ⌃V
-
-    /// The user's ⌃V right after ours (50 ms) is the user's: at the tap it opens the history; handed over by the app (where
-    /// the tap didn't take it: marked text of the session's there) after ours was, it does too.
     @Test func aRealControlVRightAfterStillOpensHistory() {
         let shell = Shell()
         let posted = shell.post(now: 100)
@@ -146,8 +113,6 @@ struct PostedKeysTests {
         #expect(!handed.ours && handed.took && other.historyReads == 1, "handed over after ours: the user's")
     }
 
-    /// Ours, seen at the tap, handed over by the app with a time other than the tap saw: still ours, and its copy (the same
-    /// time again) too; the next ⌃V is the user's.
     @Test func oursHandedOverWithAnotherTimeIsStillOurs() {
         let shell = Shell()
         let ours = shell.post(now: 100)
@@ -159,16 +124,12 @@ struct PostedKeysTests {
         #expect(!real.ours && real.took && shell.historyReads == 1, "the next one: the user's")
     }
 
-    // MARK: - ⌃V again
-
-    /// ⌃V with the history showing: ⌃V again posts the app's own ⌃V, which passes once, a copy of it too (a page hands a
-    /// key over twice), without opening the history again; the user's next ⌃V opens it.
     @Test func controlVAgainPassesOnceAndDoesNotReopenHistory() {
         let shell = Shell()
         #expect(shell.atTap(Self.v(at: 99, marked: false), now: 99).took && shell.host.panel != nil)
         #expect(shell.atTap(Self.v(at: 99.5, marked: false), now: 99.5).took, "⌃V again, taken at the tap")
         #expect(shell.host.pasteKeysPassed == 1 && shell.host.panel == nil, "the app's own paste asked for")
-        let posted = shell.post(now: 99.7)  // once ⌃ is up
+        let posted = shell.post(now: 99.7)
         #expect(shell.atTap(posted, now: 99.701).ours)
         #expect(shell.handedOver(posted, now: 99.72).ours && shell.handedOver(posted, now: 99.75).ours, "it and its copy")
         #expect(shell.historyReads == 1 && shell.host.panel == nil, "the history didn't open again: \(shell.host.outputs)")
@@ -176,10 +137,6 @@ struct PostedKeysTests {
         #expect(!next.ours && next.took && shell.historyReads == 2 && shell.host.panel != nil, "the user's next ⌃V shows it")
     }
 
-    // MARK: - Without the tap
-
-    /// Where the tap didn't see it (off, or turned off by macOS a moment): the first ⌃V like it handed over after it was
-    /// posted is ours, once; the next is the user's, and so is one from before it was posted.
     @Test func withoutTheTapTheFirstLikeItOnce() {
         let shell = Shell()
         let posted = shell.post(now: 100)
@@ -197,13 +154,10 @@ struct PostedKeysTests {
         #expect(!second, "once")
     }
 
-    /// A key down ⌃V-like: `code`, `modifiers` (⌃ unless said), at `time`.
     static func key(_ code: UInt16 = 0x09, _ modifiers: UInt64 = control, at time: TimeInterval) -> PostedKeys.Key {
         PostedKeys.Key(keyCode: code, modifiers: modifiers, timestamp: time)
     }
 
-    /// A key like it that comes after `window` is the user's; a key not like it (⌘V for a ⌃V, V alone) never is ours;
-    /// Caps Lock or a side's bit don't make it another.
     @Test func onlyTheSameKeyWithinTheWindow() {
         var keys = PostedKeys()
         keys.posting(keyCode: 0x09, modifiers: Self.control, now: 100)
@@ -215,13 +169,11 @@ struct PostedKeysTests {
 
         var command = PostedKeys()
         command.posting(keyCode: 0x09, modifiers: Self.command, now: 100)
-        let capsLock = UInt64(CGEventFlags.maskAlphaShift.rawValue) | 0x10  // Caps Lock, the left ⌘'s own bit
+        let capsLock = UInt64(CGEventFlags.maskAlphaShift.rawValue) | 0x10
         let pasted = command.handedOver(Self.key(0x09, Self.command | capsLock, at: 100.01), marked: false, now: 100.01)
         #expect(pasted, "⌘V posted (text pasted, an app's own paste)")
     }
 
-    /// At the tap only the mark tells: a ⌃V not marked is the user's even right after one was posted (and leaves the post
-    /// for its own key), and a marked one is ours even with nothing posted (posted longer ago), then known handed over.
     @Test func atTheTapTheMarkTells() {
         var keys = PostedKeys()
         keys.posting(keyCode: 0x09, modifiers: Self.control, now: 100)

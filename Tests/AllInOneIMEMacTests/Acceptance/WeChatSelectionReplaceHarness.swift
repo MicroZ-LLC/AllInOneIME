@@ -1,6 +1,3 @@
-// The child of WeChatSelectionReplaceAcceptanceTests: what follows main.swift's `let arguments = …` (the input
-// controller, a field of the child's own, the keys pressed as on screen), and C stand-ins, linked in ahead of the
-// system's, that keep it from Accessibility, secure input, posting keys and making a key tap.
 enum WeChatReplaceHarness {
     static let stubs = #"""
 #include <stdint.h>

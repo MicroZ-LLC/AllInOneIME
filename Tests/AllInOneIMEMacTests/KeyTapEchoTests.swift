@@ -3,18 +3,8 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEMac
 
-/// A key down the key tap answered and left to the app comes back from the app, through IMK, as an event that isn't the
-/// tap's in every field (`KeyEchoes`): the owner's Slack (2026-12-02), "CR" typed, rows showing, then "-": the input
-/// method had "-" twice, its token "CR--" while the field held "CR-", and a row picked put nothing in. A keyboard's key
-/// down carries 0x100 (NX_NONCOALSESCEDMASK, `CGEventFlags.maskNonCoalesced`) in its flags, and so does the event the
-/// app hands over (IMK's recordings: 0x100 with nothing held), but `NSEvent(cgEvent:)`, which the tap makes its event
-/// with, drops that bit: the tap's `modifierFlags.rawValue` is 0, the app's 0x100. A key posted with
-/// `CGEvent(keyboardEventSource:…)` has 0x20000000 instead, which both keep: the same flags at the tap and handed over,
-/// so posted keys never showed it.
-/// On the main actor: AppKit's events made on two threads at once take the test process down.
 @MainActor @Suite(.serialized)
 struct KeyTapEchoTests {
-    /// "-" (0x1B) down as a keyboard makes it: nothing held but 0x100, at `time` (seconds of uptime).
     static func keyboardMinus(at time: TimeInterval) throws -> CGEvent {
         let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 0x1B, keyDown: true))
         event.flags = .maskNonCoalesced
@@ -24,17 +14,12 @@ struct KeyTapEchoTests {
         return event
     }
 
-    /// The same key as the app hands it over through IMK: its flags with 0x100, at `time`.
     static func handedOver(at time: TimeInterval) throws -> NSEvent {
         try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: 0x100),
                                       timestamp: time, windowNumber: 0, context: nil, characters: "-",
                                       charactersIgnoringModifiers: "-", isARepeat: false, keyCode: 0x1B))
     }
 
-    /// What differs: the tap's event has lost 0x100; the key, what it types, repeat and time are the same.
-    /// The flags are compared in a process of their own (an exit test) that has no `NSApplication`: `NSEvent(cgEvent:)`
-    /// keeps 0x100 in a process that has made `NSApplication.shared` (a window makes it too), and in a test run whether
-    /// one has depends on the tests that ran before this one (the Mac mini's "tap 256, app 256", alone it passed).
     @Test func theTapsEventLosesTheNonCoalescedBit() async throws {
         let flags = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
             let told = await MainActor.run { () -> String in
@@ -55,9 +40,6 @@ struct KeyTapEchoTests {
         #expect(abs(tapKey.timestamp - appKey.timestamp) < 1e-6)
     }
 
-    /// The controller's guard (`AllInOneIMEInputController.handleKeyDown`): "-" at the tap, left to the app; the app's
-    /// event of it, at the same time or a time of its own: a copy, answered as at the tap, never the session's again. A
-    /// second "-" after it, at the tap first, is a press of its own, and its event from the app a copy again.
     @Test(arguments: [0, 0.0003])
     func theAppsEventOfTheTapsKeyIsACopy(_ later: TimeInterval) throws {
         var echoes = KeyEchoes()

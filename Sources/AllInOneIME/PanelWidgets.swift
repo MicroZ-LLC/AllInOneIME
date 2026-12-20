@@ -3,25 +3,18 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// The widgets' height: the header's and the cards', added up (each measures itself: `measured`).
 private struct WidgetsHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
 }
 
 private extension View {
-    /// Its height, as a part of the widgets' (`WidgetsHeightKey`).
     func measured() -> some View {
         background(GeometryReader { proxy in Color.clear.preference(key: WidgetsHeightKey.self, value: proxy.size.height) })
     }
 }
 
-/// What the menu bar panel shows, as widgets on one wide pane of glass: the header with the counts and a refresh
-/// button, any notice, then the cards in rows (the reminders, the notes, this week; the Claude tasks and autocomplete;
-/// the background commands while there are any). Taller than the panel may be, the cards scroll under the header,
-/// which stays where it is. Follows light and dark mode and the interface language (`tr`).
 struct FloatingPanelView: View {
-    /// What VoiceOver says a note's row does, by where it was saved (its id's scheme).
     static func openHint(_ id: String) -> String {
         if SavedNotes.isInNotes(id) { return tr("在备忘录里打开", "Opens it in Notes") }
         if id.lowercased().hasPrefix("file:") { return tr("打开这个 Markdown 文件", "Opens the Markdown file") }
@@ -29,32 +22,25 @@ struct FloatingPanelView: View {
     }
 
     @ObservedObject var panel: FloatingPanel
-    /// A new version, as a strip at the top (`UpdateController`).
     @ObservedObject var updates: UpdateController = .shared
     @ObservedObject var extensionSources: ExtensionSourceController = .shared
     @Environment(\.colorScheme) private var scheme
 
-    /// Frosted glass (what's behind the window, blurred). Off for the self-test's images: an offscreen rendering has
-    /// nothing behind it, so they show the solid color instead.
     static var glass = true
-    /// What's behind the panel, blurred, for `--showcase`'s offscreen render (nothing is behind its window there): drawn
-    /// as its glass, `origin` being where the panel's top left corner is on the image.
     static var behind: (image: NSImage, origin: CGPoint)?
 
     static let cornerRadius: CGFloat = 26
     static let gap: CGFloat = 10
     static let padding: CGFloat = 12
-    /// The to-do card's width, and the narrow cards' (notes, this week, autocomplete): three columns.
     static let wideColumn: CGFloat = 236
     static let narrowColumn: CGFloat = 170
     static let gridWidth = wideColumn + 2 * narrowColumn + 2 * gap
     static let width = gridWidth + 2 * padding
 
-    /// Between the header and the cards, the part on the cards' side: room for their shadows when they scroll under it.
     private static let shadowRoom: CGFloat = 6
 
     var body: some View {
-        let _ = panel.language  // drawn again in the other language
+        let _ = panel.language
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         VStack(spacing: 0) {
             top
@@ -77,7 +63,6 @@ struct FloatingPanelView: View {
         }
     }
 
-    /// The header and any notice: they stay put while the cards scroll.
     private var top: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             header
@@ -85,9 +70,6 @@ struct FloatingPanelView: View {
         }
     }
 
-    /// Three columns: the to-do card, the sticky note, this week; the tasks under the first two, autocomplete under
-    /// this week; the background commands, while there are any, across. Cards side by side are as tall as the tallest:
-    /// the columns end together, no hole under a card.
     private var cards: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             row {
@@ -104,12 +86,9 @@ struct FloatingPanelView: View {
         .frame(width: Self.gridWidth)
     }
 
-    /// Cards side by side, as tall as the tallest.
     private func row<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         HStack(alignment: .top, spacing: Self.gap) { content() }.fixedSize(horizontal: false, vertical: true)
     }
-
-    // MARK: Header
 
     private var header: some View {
         HStack(spacing: 10) {
@@ -142,7 +121,6 @@ struct FloatingPanelView: View {
         .padding(.horizontal, 2)
     }
 
-    /// What went wrong with a click, a new version, an extension source's trouble: each a strip across.
     @ViewBuilder
     private var notices: some View {
         if let message = panel.message {
@@ -159,10 +137,6 @@ struct FloatingPanelView: View {
         ExtensionSourceNotice(sources: extensionSources) { panel.click { SettingsWindow.shared.show(page: .commands, activating: true) } }
     }
 
-    // MARK: Glass
-
-    /// The system's glass on screen; in an offscreen render, the backdrop blurred (`behind`) and tinted as the
-    /// system's would be.
     @ViewBuilder
     private var glass: some View {
         let dark = scheme == .dark
@@ -177,15 +151,12 @@ struct FloatingPanelView: View {
             } else {
                 Color(nsColor: CandidateView.background)
             }
-            // Light falling on the glass from above (Liquid Glass lights itself).
             if !GlassView.isLiquid || Self.behind != nil {
                 LinearGradient(colors: [.white.opacity(dark ? 0.07 : 0.28), .white.opacity(0)], startPoint: .top, endPoint: .center)
             }
         }
     }
 
-    /// A bright upper edge fading downwards, the edge of a glass pane, over a hairline that keeps it apart from a
-    /// background of the same color (Liquid Glass draws its own on screen).
     @ViewBuilder
     private func edge(_ shape: RoundedRectangle) -> some View {
         if !GlassView.isLiquid || !Self.glass || Self.behind != nil {
@@ -200,10 +171,8 @@ struct FloatingPanelView: View {
     }
 }
 
-/// The cards' look: frosted, a shade lighter than the glass, a big rounded corner and a soft shadow.
 enum WidgetCardStyle {
     static func fill(_ scheme: ColorScheme) -> Color {
-        // Dark enough in dark mode, light enough in light mode, for the gray text on them over any wallpaper.
         scheme == .dark ? Color(white: 0.16).opacity(0.55) : Color.white.opacity(0.6)
     }
 
@@ -221,8 +190,6 @@ extension View {
     }
 }
 
-/// A widget: a card with its icon and title at the top (and at the right what it counts, or its switch), then what it
-/// shows, filling the card.
 struct WidgetCard<Accessory: View, Content: View>: View {
     let title: String
     let icon: CandidateView.Icon

@@ -5,19 +5,10 @@ import AppKit
 import Foundation
 import Testing
 
-/// Clipboard history's larger picture of an image (`ImagePreviewLayout`, `ImagePreviewImages`; the input method's
-/// ImagePreview.swift shows it beside the panel): the row under the pointer when it's an image's, else the chosen one,
-/// else none, and none once the panel hides; up to 360 pt, never larger than the image, its shape kept; on the panel's
-/// right 8 pt from it with its top at the row's, smaller there to fit (160 pt at least), on its left only where even
-/// that doesn't fit, on the screen, never over the panel, none without room on either side. The image decoded off the
-/// main thread at the size drawn, a result no longer wanted never shown, a few kept, none once cleared. The kept image
-/// a row's thumbnail stands for (`ClipboardHistoryStore`).
 struct ImagePreviewTests {
     typealias Layout = ImagePreviewLayout
 
     static let screen = CGRect(x: 0, y: 0, width: 1440, height: 875)
-
-    // MARK: - Which row's image
 
     @Test func theRowUnderThePointerWinsThenTheChosenRowThenNone() {
         let images: Set<Int> = [0, 2, 3]
@@ -30,7 +21,6 @@ struct ImagePreviewTests {
         #expect(Layout.row(hovered: nil, chosen: nil, isImage: isImage) == nil)
     }
 
-    /// The panel with two image rows (0 and 2) and a text row (1) between them, its rows 40 pt high from its top.
     static func shown(hovered: Int?, chosen: Int?, showing: Bool = true) -> Layout.Shown? {
         let panel = CGRect(x: 300, y: 400, width: 320, height: 160)
         let state = showing ? Layout.Panel(frame: panel, hovered: hovered, chosen: chosen, visible: screen, scale: 2) : nil
@@ -52,34 +42,24 @@ struct ImagePreviewTests {
         #expect(Self.shown(hovered: 2, chosen: 0, showing: false) == nil, "the panel hidden: none")
     }
 
-    // MARK: - Size
-
     @Test func itsSizeIsAtMost360PointsNeverLargerThanTheImageItsShapeKept() {
-        // A 6K screenshot on a Retina screen.
         let screenshot = Layout.size(pixels: CGSize(width: 6016, height: 3384), scale: 2)
         #expect(screenshot == CGSize(width: 360, height: 203), "\(screenshot)")
-        // Small: its own size in points (a pixel to a screen pixel), never made larger.
         #expect(Layout.size(pixels: CGSize(width: 400, height: 200), scale: 2) == CGSize(width: 200, height: 100))
         #expect(Layout.size(pixels: CGSize(width: 120, height: 90), scale: 1) == CGSize(width: 120, height: 90))
-        // The same image on a screen of a point to a pixel: capped.
         #expect(Layout.size(pixels: CGSize(width: 400, height: 200), scale: 1) == CGSize(width: 360, height: 180))
-        // Tall: its height capped.
         #expect(Layout.size(pixels: CGSize(width: 900, height: 2400), scale: 2) == CGSize(width: 135, height: 360))
-        // Very thin: a point at least.
         #expect(Layout.size(pixels: CGSize(width: 8000, height: 2), scale: 2) == CGSize(width: 360, height: 1))
         #expect(Layout.size(pixels: .zero, scale: 2) == .zero)
         for (width, height, scale) in [(6016.0, 3384.0, 2.0), (1000, 3000, 1), (720, 720, 2), (5, 1999, 2), (333, 777, 3)] {
             let size = Layout.size(pixels: CGSize(width: width, height: height), scale: scale)
             #expect(max(size.width, size.height) <= Layout.maxSide)
             #expect(size.width <= max((width / scale).rounded(), 1) && size.height <= max((height / scale).rounded(), 1), "never upscaled")
-            // Its shape kept: each side the image's scaled by one factor, to the nearest point (a point at least).
             let factor = min(1, Layout.maxSide / max(width / scale, height / scale))
             #expect(abs(size.width - width / scale * factor) <= 0.5 || size.width == 1, "\(size) for \(width) × \(height)")
             #expect(abs(size.height - height / scale * factor) <= 0.5 || size.height == 1, "\(size) for \(width) × \(height)")
         }
     }
-
-    // MARK: - Place
 
     @Test func itGoesOnThePanelsRightItsTopAtTheRows() throws {
         let panel = CGRect(x: 200, y: 300, width: 320, height: 200)
@@ -88,29 +68,23 @@ struct ImagePreviewTests {
         #expect(placed.frame == CGRect(x: panel.maxX + 8, y: 480 - 160, width: 300, height: 160))
     }
 
-    /// Less room on the right than it takes: smaller there, its shape kept, its height rounded, the width the room's.
     @Test func smallerOnTheRightWhereItDoesntFitThere() throws {
-        let panel = CGRect(x: 900, y: 300, width: 320, height: 200)  // 212 pt from the gap to the screen's edge
+        let panel = CGRect(x: 900, y: 300, width: 320, height: 200)
         let placed = try #require(Layout.frame(image: CGSize(width: 360, height: 203), inset: 6, panel: panel, rowTop: 480, visible: Self.screen))
-        #expect(placed.image == CGSize(width: 200, height: 113), "\(placed.image)")  // 212 - 12 wide; 203 × 200 / 360 = 112.8
+        #expect(placed.image == CGSize(width: 200, height: 113), "\(placed.image)")
         #expect(placed.frame == CGRect(x: 1228, y: 480 - 125, width: 212, height: 125), "\(placed.frame)")
-        // Down to 160 pt on its longer side: on the right still.
         let narrow = try #require(Layout.frame(image: CGSize(width: 360, height: 203), inset: 6,
                                                panel: CGRect(x: 952, y: 300, width: 300, height: 200), rowTop: 480, visible: Self.screen))
         #expect(narrow.image == CGSize(width: 168, height: 95) && narrow.frame.minX == 1260, "\(narrow)")
-        // A tall one: as wide as the room, its longer side the height.
         let tall = try #require(Layout.frame(image: CGSize(width: 135, height: 360), inset: 6,
                                              panel: CGRect(x: 1000, y: 300, width: 320, height: 200), rowTop: 480, visible: Self.screen))
         #expect(tall.image == CGSize(width: 100, height: 267) && tall.frame.minX == 1328, "\(tall)")
     }
 
-    /// On the left only where it fits on the right at no size of 160 pt or more (the panel at the screen's right edge): at
-    /// its size there, or smaller to fit the room there the same way.
     @Test func onTheLeftOnlyWhereEven160PointsDontFitOnTheRight() throws {
-        let edge = CGRect(x: 1100, y: 300, width: 330, height: 200)  // 2 pt to the screen's edge
+        let edge = CGRect(x: 1100, y: 300, width: 330, height: 200)
         let left = try #require(Layout.frame(image: CGSize(width: 288, height: 148), inset: 6, panel: edge, rowTop: 480, visible: Self.screen))
         #expect(left.image == CGSize(width: 288, height: 148) && left.frame == CGRect(x: 1100 - 8 - 300, y: 320, width: 300, height: 160))
-        // 160 pt for the image on the right (1440 - 1260 - 8 - 2 × 6): there; 159: too small, so on the left.
         let square = CGSize(width: 360, height: 360)
         let at160 = try #require(Layout.frame(image: square, inset: 6, panel: CGRect(x: 1000, y: 300, width: 260, height: 200), rowTop: 480,
                                               visible: Self.screen))
@@ -118,7 +92,6 @@ struct ImagePreviewTests {
         let at159 = try #require(Layout.frame(image: square, inset: 6, panel: CGRect(x: 1000, y: 300, width: 261, height: 200), rowTop: 480,
                                               visible: Self.screen))
         #expect(at159.image == square && at159.frame.maxX == 1000 - 8, "\(at159)")
-        // Little room on the left too: smaller there.
         let wide = CGRect(x: 250, y: 300, width: 1188, height: 200)
         let squeezed = try #require(Layout.frame(image: CGSize(width: 360, height: 203), inset: 6, panel: wide, rowTop: 480, visible: Self.screen))
         #expect(squeezed.image == CGSize(width: 230, height: 130), "\(squeezed.image)")
@@ -126,9 +99,8 @@ struct ImagePreviewTests {
     }
 
     @Test func noneWithoutRoomOnEitherSide() {
-        let wide = CGRect(x: 100, y: 300, width: 1200, height: 200)  // 132 pt on the right, 92 on the left
+        let wide = CGRect(x: 100, y: 300, width: 1200, height: 200)
         #expect(Layout.frame(image: CGSize(width: 288, height: 148), inset: 6, panel: wide, rowTop: 480, visible: Self.screen) == nil)
-        // Small: never made larger, so it fits as it is or not at all (150 pt where 140 are free).
         #expect(Layout.frame(image: CGSize(width: 150, height: 100), panel: CGRect(x: 148, y: 0, width: 1144, height: 100), rowTop: 90,
                              visible: Self.screen) == nil)
         let small = CGRect(x: 0, y: 0, width: 600, height: 300)
@@ -138,20 +110,14 @@ struct ImagePreviewTests {
 
     @Test func movedOntoTheScreenUpOrDown() throws {
         let visible = CGRect(x: 0, y: 40, width: 1440, height: 835)
-        // A row near the bottom: up onto the screen.
         let low = try #require(Layout.frame(image: CGSize(width: 300, height: 200), panel: CGRect(x: 100, y: 40, width: 320, height: 120),
                                             rowTop: 150, visible: visible)).frame
         #expect(low.minY == visible.minY && low.minX == 428)
-        // A row reported above the screen's top (a panel partly off it): down onto it.
         let high = try #require(Layout.frame(image: CGSize(width: 300, height: 200), panel: CGRect(x: 100, y: 700, width: 320, height: 200),
                                              rowTop: 900, visible: visible)).frame
         #expect(high.maxY == visible.maxY)
     }
 
-    /// The owner's screen (1280 × 832 points, its menu bar 33) and a full-screen screenshot of it (2560 × 1664 pixels: 360 ×
-    /// 234 points at most): wherever the panel is, the preview is on its right, smaller where the room there is less, its
-    /// shape kept, its longer side 160 pt at least; on its left only where even that doesn't fit (the panel at the screen's
-    /// right edge). The image is decoded at the size drawn (`imageSize`).
     @Test func onTheOwnersScreenItStaysOnTheRightSmallerWhereItMust() throws {
         let visible = CGRect(x: 0, y: 0, width: 1280, height: 799)
         var (right, smaller, left) = (0, 0, 0)
@@ -179,9 +145,8 @@ struct ImagePreviewTests {
     }
 
     @Test func neverOverThePanelAndAlwaysOnTheScreen() {
-        let visible = CGRect(x: -1280, y: 25, width: 1280, height: 775)  // a screen left of the main one, under a menu bar
+        let visible = CGRect(x: -1280, y: 25, width: 1280, height: 775)
         let (size, inset) = (CGSize(width: 360, height: 200), CGFloat(6))
-        // The least the window takes beside the panel: the image at 160 pt on its longer side, its inset, the gap.
         let least = Layout.minSide + 2 * inset + Layout.gap
         var (placed, right, smaller) = (0, 0, 0)
         for x in stride(from: visible.minX, through: visible.maxX - 280, by: 37) {
@@ -190,7 +155,6 @@ struct ImagePreviewTests {
                     let panel = CGRect(x: x, y: y, width: width, height: 140)
                     let (roomRight, roomLeft) = (visible.maxX - panel.maxX, panel.minX - visible.minX)
                     guard let (image, frame) = Layout.frame(image: size, inset: inset, panel: panel, rowTop: panel.maxY - 6, visible: visible) else {
-                        // None only where it fits on neither side.
                         #expect(roomRight < least && roomLeft < least, "\(panel)")
                         continue
                     }
@@ -198,14 +162,12 @@ struct ImagePreviewTests {
                     #expect(!frame.intersects(panel), "over the panel: \(frame) \(panel)")
                     #expect(visible.contains(frame), "off the screen: \(frame)")
                     #expect(frame.size == CGSize(width: image.width + 2 * inset, height: image.height + 2 * inset))
-                    // On the right wherever it fits there at 160 pt; on the left only where it doesn't.
                     if roomRight >= least {
                         #expect(frame.minX == panel.maxX + 8, "\(frame) by \(panel)")
                         right += 1
                     } else {
                         #expect(frame.maxX == panel.minX - 8, "\(frame) by \(panel)")
                     }
-                    // Its size, or smaller to fit, its shape kept, 160 pt at least.
                     #expect(image == size || (max(image.width, image.height) >= Layout.minSide && abs(image.height - image.width * 200 / 360) <= 0.5),
                             "\(image)")
                     if image != size { smaller += 1 }
@@ -216,9 +178,6 @@ struct ImagePreviewTests {
         #expect(placed > 100 && right > 50 && smaller > 10, "\(placed) placed, \(right) on the right, \(smaller) smaller")
     }
 
-    // MARK: - Decoding
-
-    /// A PNG of `width` × `height` pixels in `folder`.
     static func png(_ width: Int, _ height: Int, in folder: URL, name: String = UUID().uuidString) throws -> URL {
         let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
                                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -235,7 +194,6 @@ struct ImagePreviewTests {
         return folder
     }
 
-    /// Waits on the main actor (its queue running meanwhile) until `condition`, 5 s at most.
     @MainActor static func wait(until condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(5)
         while !condition(), Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
@@ -261,7 +219,6 @@ struct ImagePreviewTests {
         #expect(threads.onMain == [false], "off the main thread")
         #expect(images.image(key) { _ in Issue.record("in already: handed back at once") }?.width == 720, "kept while the panel shows")
         #expect(threads.onMain.count == 1, "not decoded again")
-        // Never larger than the image itself.
         let smallFile = try Self.png(300, 200, in: folder)
         let small = ImagePreviewImages.thumbnail(ImagePreviewImages.Key(file: smallFile, pixels: 720))
         #expect(small?.width == 300 && small?.height == 200)
@@ -276,12 +233,12 @@ struct ImagePreviewTests {
         let threads = Threads()
         images.decode = { key in
             threads.add(Thread.isMainThread)
-            if key.file == first { gate.wait() }  // the first still being decoded as the row changes
+            if key.file == first { gate.wait() }
             return ImagePreviewImages.thumbnail(key)
         }
         let shown = Handed()
         _ = images.image(ImagePreviewImages.Key(file: first, pixels: 64)) { _ in shown.files.append(first) }
-        try await Self.wait { threads.onMain.count == 1 }  // the first being decoded
+        try await Self.wait { threads.onMain.count == 1 }
         _ = images.image(ImagePreviewImages.Key(file: second, pixels: 64)) { _ in shown.files.append(second) }
         gate.signal()
         try await Self.wait { !shown.files.isEmpty }
@@ -289,7 +246,6 @@ struct ImagePreviewTests {
         #expect(shown.files == [second], "only the row's image now: \(shown.files.map(\.lastPathComponent))")
         #expect(threads.onMain == [false, false], "each decoded once, off the main thread")
 
-        // Pointed at again: what was decoded meanwhile, at once.
         let kept = images.image(ImagePreviewImages.Key(file: first, pixels: 64)) { _ in shown.files.append(first) }
         #expect(kept?.width == 64 && shown.files == [second])
     }
@@ -306,7 +262,6 @@ struct ImagePreviewTests {
         }
         #expect(images.keys.map(\.file) == Array(files.suffix(ImagePreviewImages.kept)), "the last \(ImagePreviewImages.kept) used")
 
-        // Cleared (the panel hidden) while one is being decoded: it's neither handed over nor kept.
         let gate = DispatchSemaphore(value: 0)
         images.decode = { key in
             gate.wait()
@@ -321,8 +276,6 @@ struct ImagePreviewTests {
         try await Task.sleep(for: .milliseconds(100))
         #expect(late.files.isEmpty && images.keys.isEmpty, "a result from before the clear dropped")
     }
-
-    // MARK: - The kept image a row stands for
 
     @Test func aRowsThumbnailFindsItsKeptImage() throws {
         let folder = try Self.folder()
@@ -341,13 +294,11 @@ struct ImagePreviewTests {
     }
 }
 
-/// What was handed over, on the main thread.
 @MainActor private final class Handed {
     var images: [CGImage] = []
     var files: [URL] = []
 }
 
-/// Which threads decoded, told from any thread.
 private final class Threads: @unchecked Sendable {
     private let lock = NSLock()
     private var values: [Bool] = []

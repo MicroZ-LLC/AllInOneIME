@@ -3,9 +3,6 @@ import Testing
 @testable import AllInOneIMERime
 
 extension RimeEngineTests {
-    /// A suggestion source's prefix of letters and a dash typed in pinyin with real Rime (rime-ice): the "-" after the
-    /// letters ends the composition as typed, case kept, and the digits after it go through to the app, typed. Without
-    /// such a source, "-" is Rime's (no page before the first) and a digit picks a candidate, as before.
     @Test func aSuggestionPrefixFinishedInPinyinGoesInAsTypedWithRealRime() throws {
         let dash = KeyEvent(keyCode: 0x1B, characters: "-")
         let one = KeyEvent(keyCode: 0x12, characters: "1")

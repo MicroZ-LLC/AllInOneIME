@@ -3,14 +3,8 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// Whether a program is installed was looked up on the main thread (`ProgramAvailability.installed(_:lookUp:)`, H7: the
-/// PATH's folders, LaunchServices, a folder on a network volume), each time one wasn't known. `installed(_:lookUpOffMain:)`
-/// answers at once with what is known (never looked up: not installed) and looks the program up on a background queue,
-/// one lookup per program at a time; an answer that differs is told (`changed`, on the main thread) and answered from
-/// then on without a lookup. The synchronous method and its tests (ShellReadinessTests) stay as they were.
 @MainActor
 struct AuditCProgramAvailabilityTests {
-    /// How often `changed` was told, and how often off the main thread.
     final class Told {
         var count = 0
         var offMain = 0
@@ -23,8 +17,6 @@ struct AuditCProgramAvailabilityTests {
         }
     }
 
-    /// A lookup that waits (a folder on a network volume) holds nothing: the answer at once, not installed until the
-    /// lookup answers; asked again meanwhile, no second lookup; its answer told once, then answered without a lookup.
     @Test func aLookupThatWaitsNeverHoldsTheMainThread() async {
         let told = Told()
         let programs = Self.programs(told: told)
@@ -53,8 +45,6 @@ struct AuditCProgramAvailabilityTests {
         #expect(told.count == 1 && told.offMain == 0, "told \(told.count) times, \(told.offMain) off the main thread")
     }
 
-    /// Forgotten (the settings window opens): the answer known is given at once, the program looked up again; told only
-    /// where the new answer differs.
     @Test func forgottenTheOldAnswerIsGivenWhileItLooksAgain() async {
         let told = Told()
         let programs = Self.programs(told: told)
@@ -93,8 +83,6 @@ struct AuditCProgramAvailabilityTests {
         #expect(runs.onMainThread == 0, "looked up on the main thread")
     }
 
-    /// An answer found before the login shell answered (`ShellReadiness` not ready: the fallback PATH) isn't kept: the
-    /// program is looked up again once the shell has answered, and that answer is.
     @Test func anAnswerFoundBeforeTheShellAnsweredIsLookedUpAgain() async {
         let told = Told()
         let readiness = ShellReadiness()

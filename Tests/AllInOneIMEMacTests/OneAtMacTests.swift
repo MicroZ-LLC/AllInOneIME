@@ -4,9 +4,6 @@ import Testing
 @testable import AllInOneIMEMac
 import AllInOneIMETestSupport
 
-/// One @ on the Mac: what is known at once finds an app by a word's start of its name, and by the pinyin and initials of
-/// its Chinese name (`AppIndex.spellings`, `InstantFiles.ranked`); and how long the rows take on the key with this Mac's
-/// own app index and date reading (printed for the record).
 struct OneAtMacTests {
     let root: URL
 
@@ -49,8 +46,6 @@ struct OneAtMacTests {
         #expect(names("xt").contains("System Settings") && !names("tsz").contains("System Settings"), "the start of the pinyin only")
     }
 
-    /// The rows on the key that changed the text, with this Mac's app index (`InstantFiles.shared`) and dates read as
-    /// `@reminder` reads them, pinyin from the stand-in engine (its own engine aside, as the spec has it): printed.
     @Test func rowsOnTheKeyWithThisMacsSources() {
         do {
             InstantFiles.shared.make(history: OpenHistory())

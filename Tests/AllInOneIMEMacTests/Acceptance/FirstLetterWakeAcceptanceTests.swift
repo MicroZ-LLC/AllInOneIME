@@ -3,29 +3,9 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-// Spec (the owner, 2026-11-29): the input method wakes an app's accessibility tree (`AXManualAccessibility` set true
-// on its application element: `FocusedField.wake`, where the controller's `wakesTree` says so) only in an ELECTRON app:
-// one whose bundle has "Electron Framework.framework" in its Contents/Frameworks (Slack, Obsidian, VS Code). Never in a
-// Chromium browser (Chrome, Brave, Edge, Arc, Vivaldi, Opera …), told by its bundle id or by its own framework; never
-// in an app on the Chromium Embedded Framework; never in WeChat (it tells no field, woken or not). Slack and Obsidian
-// keep what they do. A Chromium app's keys are marked as before (`chromiumApp`): only the wake changes.
-//
-// The API the implementation is to have:
-//  - `ChromiumApps.hasElectron(bundle:)`: whether the bundle's Contents/Frameworks has "Electron Framework.framework".
-//  - `ChromiumApps.Known.isElectron(_:)`: no for a Chromium browser's bundle id (a web app of one too) and for WeChat's,
-//    whatever bundle would be found for it; else the bundle found (`hasElectron`); answers kept as `isChromium` keeps
-//    them (found: for good; not found: looked for again after `retry` seconds). The same initializer.
-//  - `AllInOneIMEInputController.electronApp` (a static `ChromiumApps.Known` as shipped); `wakesTree(app)` is
-//    `electronApp(app) && !FieldInfo(app: app).tellsNoField`, `chromiumApp` left for everything else.
-//
-// The bundles are made up in a temporary folder. The controller runs in the Obsidian acceptance tests' child
-// (ObsidianAcceptanceHarness.swift, ObsidianAcceptanceChild.swift: Accessibility the C stand-ins', no real app asked or
-// typed into); there, Obsidian's stand-in is an Electron app and Chrome's (the `chrome-` ways) is not.
-
 @Suite(.serialized)
 struct FirstLetterWakeAcceptanceTests {
     static let weChat = "com.tencent.xinWeChat"
-    /// Chromium browsers by bundle id: their beta, dev and canary builds, and a web app one of them installed.
     static let browsers = [
         "com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary", "org.chromium.Chromium",
         "com.microsoft.edgemac", "com.microsoft.edgemac.Dev", "com.brave.Browser", "company.thebrowser.Browser",
@@ -33,7 +13,6 @@ struct FirstLetterWakeAcceptanceTests {
         "com.google.Chrome.app.abcdefghijklmnop",
     ]
 
-    /// A bundle in `folder` with `frameworks` in its `Contents/Frameworks` (or another folder of its Contents).
     static func bundle(_ name: String, _ frameworks: [String], in folder: URL, under contents: String = "Frameworks") throws -> URL {
         let app = folder.appendingPathComponent(name + ".app", isDirectory: true)
         try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
@@ -50,11 +29,6 @@ struct FirstLetterWakeAcceptanceTests {
         return folder
     }
 
-    // MARK: Told by the bundle
-
-    /// Electron's framework in Contents/Frameworks makes an Electron app, and nothing else does: not a Chromium
-    /// browser's framework, not the Chromium Embedded Framework (under any name), not WeChat's Chromium parts, not a
-    /// look-alike name, not Electron's framework anywhere else in the bundle.
     @Test func onlyElectronsFrameworkMakesAnElectronApp() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -87,12 +61,6 @@ struct FirstLetterWakeAcceptanceTests {
         #expect(!ChromiumApps.hasElectron(bundle: folder.appendingPathComponent("Missing.app")), "no bundle there")
     }
 
-    // MARK: Told by the bundle id
-
-    /// A Chromium browser (any channel, a web app of one) and WeChat are never Electron apps, even where the bundle
-    /// found for them has Electron's framework: told by their id, no bundle looked for (as `isChromium` tells them).
-    /// Any other app by the bundle found, each looked for once: Electron's yes; a browser-like, a CEF or a native
-    /// bundle, none found, no app at all, no.
     @Test func browsersAndWeChatAreNeverElectronAppsWhateverTheirBundle() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -122,8 +90,6 @@ struct FirstLetterWakeAcceptanceTests {
                                "com.example.gone"], "each app looked for once: \(looked.ids)")
     }
 
-    /// An app not found is no for now, nothing kept: looked for again once 30 seconds have gone, not before; found then
-    /// (installed since), told by its bundle and kept for good. Each app not found waits on its own.
     @Test func anAppNotFoundIsLookedForAgainAfterAWhile() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -152,9 +118,6 @@ struct FirstLetterWakeAcceptanceTests {
         #expect(!known.isElectron("com.example.other") && world.looked == 3)
     }
 
-    /// One `Known` tells both, each its own answer whichever is asked first: a Chromium browser, a browser-like bundle,
-    /// a CEF app and WeChat are Chromium apps (their keys marked) and not Electron apps (their trees never woken); an
-    /// Electron app is both.
     @Test func oneKnownTellsChromiumAndElectronAppsApart() throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -165,20 +128,15 @@ struct FirstLetterWakeAcceptanceTests {
             "com.example.electron-first": try Self.bundle("Electron2", ["Electron Framework.framework"], in: folder),
         ]
         let known = ChromiumApps.Known(now: { 100 }) { bundles[$0] }
-        // Chromium asked first, then Electron.
         for id in ["com.example.chrome-like", "com.google.Chrome", Self.weChat] {
             #expect(known.isChromium(id), "\(id): not told as a Chromium app")
             #expect(!known.isElectron(id), "\(id): told as an Electron app after it was told as a Chromium one")
         }
         #expect(known.isChromium("com.example.electron") && known.isElectron("com.example.electron"))
-        // Electron asked first, then Chromium.
         #expect(!known.isElectron("com.example.cef") && known.isChromium("com.example.cef"), "a CEF app")
         #expect(known.isElectron("com.example.electron-first") && known.isChromium("com.example.electron-first"))
     }
 
-    /// The host scenarios' profiles (HostScenarios/ProfiledTextClient.swift), each app with a bundle as it ships: the
-    /// `.electron` profile's (Slack) is an Electron app, the `.chromium` profile's (Chrome) is not, though its keys are
-    /// marked as a Chromium app's; no other profile's app is one.
     @Test(arguments: HostProfile.allCases)
     func eachHostProfileIsToldAsItsApp(_ profile: HostProfile) throws {
         let folder = try Self.folder()
@@ -195,12 +153,6 @@ struct FirstLetterWakeAcceptanceTests {
         if profile.isChromium { #expect(known.isChromium(profile.app), "\(profile) (\(profile.app)): its keys not marked") }
     }
 
-    // MARK: The controller
-
-    /// The controller's `wakesTree`, and so the kept draft's `fieldApp`: as shipped, no Chromium browser's tree and not
-    /// WeChat's, their keys still marked (`chromiumApp`); by the bundle found for each app, every app told as a Chromium
-    /// one, only the Electron app's (a browser or WeChat found with Electron's framework never); an Electron app's even
-    /// where it isn't told as a Chromium one; WeChat's never, even told as an Electron app.
     @Test func theControllerWakesTheTreeOfAnElectronAppOnly() throws {
         let report = try ObsidianChild.run("wake:apps")
         #expect(report["shippedElectronBrowsers"] == "", "told as Electron apps as shipped: \(report)")
@@ -224,9 +176,6 @@ struct FirstLetterWakeAcceptanceTests {
                 "WeChat's tree woken where it is told as an Electron app: \(report)")
     }
 
-    /// Chrome (its keys marked as a Chromium app's, not an Electron app), a draft typed in its page field and left: its
-    /// tree is never woken (`AXManualAccessibility` never set, nothing else written to Accessibility), and the draft
-    /// comes back in the same field and goes for another, as before.
     @Test(arguments: ["chrome-same", "chrome-other"])
     func aChromiumBrowsersTreeIsNeverWokenItsDraftAsBefore(_ way: String) throws {
         let report = try ObsidianChild.run("kept:" + way)

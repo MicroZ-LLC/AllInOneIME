@@ -4,10 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEMac
 
-/// What `WeekStatsStore` keeps where: the salt in the keychain (here one in memory), never in usage.json, Forget All
-/// ordered with the counts around it (none lost, none left unwritten), a file of an earlier version read with every count
-/// (its salt in it until the keychain has it) and one that can't be read kept aside, and a keychain that won't read,
-/// keep or delete the salt.
 @Suite(.serialized)
 struct WeekStatsStoreKeepingTests {
     private static func calendar() -> Calendar {
@@ -29,8 +25,6 @@ struct WeekStatsStoreKeepingTests {
         WeekStatsStore(applicationSupportDirectory: root, now: { instant }, calendar: calendar(), keychain: keychain)
     }
 
-    /// A keychain in memory that refuses to read (`refusesReads`: the item is there, but can't be read), write
-    /// (`refusesWrites`) or delete (`refusesDeletes`) while told to.
     private final class Refusing: @unchecked Sendable {
         var refusesReads = false
         var refusesWrites = false
@@ -52,11 +46,9 @@ struct WeekStatsStoreKeepingTests {
             keychain.delete = { [unowned self] account in refusesDeletes ? .failed(-25244) : delete(account) }
         }
 
-        /// The salt the keychain has, whatever it refuses (nil: none).
         var salt: Data? { inside(WeekStatsStore.saltAccount).flatMap { Data(base64Encoded: $0) } }
     }
 
-    /// usage.json (or what would be written as it) as JSON.
     private static func object(_ data: Data) throws -> [String: Any] {
         try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
@@ -65,7 +57,6 @@ struct WeekStatsStoreKeepingTests {
         try object(Data(contentsOf: file))
     }
 
-    /// The hashes of the apps of 10 November in usage.json.
     private static func apps(_ file: URL) throws -> [String]? {
         try apps(object(file))
     }
@@ -74,8 +65,6 @@ struct WeekStatsStoreKeepingTests {
         (object["days"] as? [String: [String: Any]])?["2026-11-10"]?["apps"] as? [String]
     }
 
-    /// usage.json in `root` as 0.7.4's first builds wrote it (version 1: each command's source with its runs, the salt
-    /// in the file): 10 November, a command run 3 times in one app, hashed with `salt` (`app`).
     private static func firstBuildsFile(_ root: URL, salt: Data) throws -> (file: URL, app: [String]) {
         let probe = WeekStats(now: { instant }, calendar: calendar(), salt: salt)
         probe.recordCommand(id: "x", source: .builtIn, bundleID: "com.example.editor", usedAI: false)
@@ -89,7 +78,6 @@ struct WeekStatsStoreKeepingTests {
         return (file, app)
     }
 
-    /// The week stats' log lines `body` makes.
     private static func logged(_ body: () async throws -> Void) async rethrows -> [String] {
         let heard = Locked<[String]>(initialState: [])
         let stop = CoreLog.listen { message in
@@ -100,9 +88,6 @@ struct WeekStatsStoreKeepingTests {
         return heard.withLock { $0 }
     }
 
-    /// The salt goes to the keychain (its own item), the file has only the hashes; a store made again with the keychain
-    /// counts the same apps as before, one whose salt is gone starts the apps again and keeps the rest. Forget All deletes
-    /// the file and the salt.
     @Test func theSaltIsInTheKeychainNeverInTheFile() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -131,8 +116,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(!FileManager.default.fileExists(atPath: store.fileURL.path))
     }
 
-    /// Forget All while the store's queue is busy: it forgets at once, so a count made just after it (another field) is
-    /// kept, and written with the clearing's own write, without waiting for another count.
     @Test func aCountJustAfterForgetAllIsKeptAndWritten() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -141,7 +124,7 @@ struct WeekStatsStoreKeepingTests {
         store.stats.recordCommand(id: "before", source: .builtIn, bundleID: "com.example.a", usedAI: false)
         try await store.flush()
 
-        store.writes.suspend()  // a write under way
+        store.writes.suspend()
         let clearing = Task { try await store.clearHistory() }
         let deadline = Date().addingTimeInterval(5)
         while store.stats.snapshot(for: .current).commandCount > 0, Date() < deadline {
@@ -159,10 +142,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(Self.store(root, keychain).stats.snapshot(for: .current).distinctAppCount == 1)
     }
 
-    // MARK: Forget All at the click
-
-    /// Forget All forgets in memory before it returns (the click), and queues the file: a count between the click and
-    /// that work (the queue busy) is kept, and written by it under the new salt; the one before is gone.
     @Test func forgetAllForgetsAtTheClickAndACountBeforeItsFileIsKept() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -172,7 +151,7 @@ struct WeekStatsStoreKeepingTests {
         try await store.flush()
         let oldSalt = store.stats.salt
 
-        store.writes.suspend()  // a write under way
+        store.writes.suspend()
         store.forgetAll()
         #expect(store.stats.snapshot(for: .current).commandCount == 0, "forgotten at the click, nothing awaited")
         #expect(store.stats.salt != oldSalt)
@@ -188,11 +167,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(again.distinctAppCount == 1)
     }
 
-    // MARK: Files of other versions, and those that can't be read
-
-    /// usage.json of 0.7.4's first builds (each command's source with its runs, the salt in the file): every count is
-    /// read, the apps by its salt; written again soon in this version, the salt goes to the keychain and leaves the file,
-    /// and a store made again reads the same.
     @Test func aFileOfTheFirstBuildsKeepsItsCountsAndItsSaltMovesToTheKeychain() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -219,7 +193,7 @@ struct WeekStatsStoreKeepingTests {
         #expect(week.clipboardPasteCount == 2 && week.charactersTyped == 40)
         #expect(store.stats.salt == salt)
 
-        try await store.flush()  // written again, without waiting for a count
+        try await store.flush()
         let written = try String(contentsOf: file, encoding: .utf8)
         #expect(!written.contains("\"salt\"") && !written.contains(salt.base64EncodedString()))
         #expect(written.contains("\"version\":2"))
@@ -230,9 +204,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(again.stats.snapshot(for: .current).distinctAppCount == 1, "the same app")
     }
 
-    /// usage.json of the first builds, and the keychain refuses its salt: the file is written again in this version with
-    /// the salt still in it (as the first builds had it), so that a store made again, the keychain refusing still, has
-    /// every app counted; once the keychain takes it, the salt leaves the file, and the apps are read back by it.
     @Test func aFileOfTheFirstBuildsKeepsItsSaltInItUntilTheKeychainTakesIt() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -260,7 +231,7 @@ struct WeekStatsStoreKeepingTests {
 
         refusing.refusesWrites = false
         let taken = Self.store(root, refusing.keychain)
-        try await taken.flush()  // written again: the salt carried
+        try await taken.flush()
         #expect(refusing.salt == salt)
         #expect(try Self.object(file)["salt"] == nil, "out of the file once the keychain has it")
         #expect(try Self.apps(file) == app)
@@ -270,7 +241,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(again.stats.snapshot(for: .current).distinctAppCount == 1, "the same app")
     }
 
-    /// The same, the keychain refusing to read too: the file's salt counts its apps all the same, through restarts.
     @Test func aFileOfTheFirstBuildsKeepsItsAppsWhenTheKeychainCantBeReadNorWritten() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -298,8 +268,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(Self.store(root, refusing.keychain).stats.snapshot(for: .current).distinctAppCount == 1)
     }
 
-    /// usage.json that can't be read (broken, or a later version's) is moved aside as usage.json.unreadable-<day>, as it
-    /// was, and the log says so; counting starts again in a new usage.json, never over it. Forget All deletes those too.
     @Test func aFileThatCantBeReadIsKeptAsideNeverWrittenOver() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -335,12 +303,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(left.isEmpty, "\(left)")
     }
 
-    // MARK: A keychain that won't read, keep or delete the salt
-
-    /// The keychain has the salt but can't read it (locked, refused), where before it read it: the log says so, no salt
-    /// is made, the apps counted are kept as they are (shown, and written back with the same hashes and the same
-    /// `saltCheck`), none is counted this run, the salt there is neither written over nor deleted; a store made once the
-    /// keychain reads it again counts every app as before, and the commands counted meanwhile.
     @Test func aSaltTheKeychainCantReadLosesNoApp() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -369,7 +331,7 @@ struct WeekStatsStoreKeepingTests {
         #expect(try Self.apps(reading.fileURL) == apps)
         #expect(refusing.salt == salt, "neither written over nor deleted")
 
-        let restarted = Self.store(root, refusing.keychain)  // still refused: the same again
+        let restarted = Self.store(root, refusing.keychain)
         #expect(restarted.stats.snapshot(for: .current).distinctAppCount == 2)
         refusing.refusesReads = false
         let again = Self.store(root, refusing.keychain)
@@ -380,8 +342,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(again.stats.snapshot(for: .current).distinctAppCount == 2, "the same app, by the same salt")
     }
 
-    /// Forget All while the salt can't be read: the counts, the file and the salt there go all the same; a count after
-    /// it gives the keychain a new salt (no app counted this run).
     @Test func forgetAllForgetsASaltTheKeychainCantRead() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -402,9 +362,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(unread.stats.snapshot(for: .current).distinctAppCount == 0)
     }
 
-    /// The keychain refuses the salt: the log says so, the apps aren't counted for the rest of the run (no later run could
-    /// read their hashes), the commands are, and the file is written. The salt isn't taken as kept: the next write gives
-    /// it again, and once the keychain takes it, a store made again reads the apps counted before.
     @Test func aSaltTheKeychainRefusesCountsNoMoreAppsAndIsTriedAgain() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -433,8 +390,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(again.distinctAppCount == 1)
     }
 
-    /// Forget All, then a count before its file work, and the keychain refuses the new salt: the old one is deleted all
-    /// the same (it hashes nothing kept), and the log says so.
     @Test func forgetAllLeavesNoOldSaltWhenTheNewOneIsRefused() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -455,8 +410,6 @@ struct WeekStatsStoreKeepingTests {
         #expect(try String(contentsOf: store.fileURL, encoding: .utf8).contains("after"))
     }
 
-    /// The keychain won't delete the salt at Forget All: usage.json is deleted all the same, the log says so, and the
-    /// next Forget All deletes the salt once the keychain lets it.
     @Test func aSaltTheKeychainWontDeleteIsLoggedAndTheFileGoesAllTheSame() async throws {
         let root = try Self.tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }

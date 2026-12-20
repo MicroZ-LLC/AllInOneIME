@@ -1,8 +1,3 @@
-// ShellCoreRound079Child's harness: what follows main.swift's `let arguments = …` in the child (see the header of
-// ShellCoreRound079Child.swift). The input method's own controller, as shipped (its `apply` of the session's outputs,
-// `readPasswordField`, `readSelectionAfterKey`, `FocusedField`, `SelectedText`, `FrontContextReader` and
-// `AllInOneIMEInputController.chromiumApps` untouched), a field of the child's own, Accessibility answered by the C
-// stand-ins (every call recorded), and the app typed in made to run in the Dock's process.
 extension ShellCoreRound079Child {
 
     static let swift = #"""

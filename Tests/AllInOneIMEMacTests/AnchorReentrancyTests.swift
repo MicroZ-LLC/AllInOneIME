@@ -2,17 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The panel's rect asked of a field while a key comes in (0.7.5 crash, 2026-11-22): asking the field for its caret
-// (`markedRange`, `firstRect`) waits on the app over XPC and runs the run loop meanwhile, so the next key can be handled
-// inside that call; the key shows the panel, which places it (`anchor`), writing `panelAnchor`. The asking call held
-// `&panelAnchor` (and `&lastAnchorByApp`) open across the field's answer, and Swift stopped the input method for the
-// overlapping access (SIGABRT). Both ways in are tried: the panel placed for a key (`anchor`) and the field asked again
-// a moment later (`reasked`).
-//
-// The input method's code isn't a library: Sources/AllInOneIME is compiled into a child process with main.swift's
-// dispatch replaced, as Issue49Tests does it. The child's field answers the caret question by placing the panel again
-// for the same field, once, as the key arriving meanwhile would. A crash shows as the child dying of a signal.
-
 @Suite(.serialized)
 struct AnchorReentrancyTests {
     @Test(arguments: ["anchor", "reask"])
@@ -23,8 +12,6 @@ struct AnchorReentrancyTests {
         #expect(result.output.contains("REENTERED"), "the field wasn't asked while the panel was placed (\(way)):\n\(result.output)")
     }
 
-    /// The key that came in while the field was asked shows the newer panel; the older one, placed once the field
-    /// answers, doesn't cover it.
     @Test func thePanelShowsWhatTheLaterKeyShowed() throws {
         let result = try AnchorReentrancyChild.run("show")
         #expect(result.status == 0 && result.output.contains("REENTERED"), "exit \(result.status):\n\(result.output)")
@@ -32,14 +19,12 @@ struct AnchorReentrancyTests {
         #expect(shown.contains("newer") && !shown.contains("older"), "the panel shows \(shown):\n\(result.output)")
     }
 
-    /// The key that came in meanwhile hid the panel (Esc, a candidate picked): the older panel doesn't come back.
     @Test func aPanelTheLaterKeyHidStaysHidden() throws {
         let result = try AnchorReentrancyChild.run("hide")
         #expect(result.status == 0 && result.output.contains("REENTERED"), "exit \(result.status):\n\(result.output)")
         #expect(result.output.contains("SHOWING false"), "the older panel came back after the key hid it:\n\(result.output)")
     }
 
-    /// A key that came in meanwhile and changed nothing of the panel doesn't keep it from showing (a notice isn't lost).
     @Test func aKeyThatLeftThePanelAsItWasDoesntKeepItFromShowing() throws {
         let result = try AnchorReentrancyChild.run("idle")
         #expect(result.status == 0 && result.output.contains("REENTERED"), "exit \(result.status):\n\(result.output)")
@@ -99,7 +84,6 @@ enum AnchorReentrancyChild {
         return executable
     }
 
-    /// After main.swift's `let arguments = …`: a controller whose field, asked for its caret, places the panel again once.
     static let harness = #"""
 
     final class ReenteringField: NSObject, IMKTextInput {

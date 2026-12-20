@@ -1,15 +1,6 @@
 import AllInOneIMECore
 import AppKit
 
-/// An `@question` conversation drawn as a chat (`PanelModel.chat`, owner 0.7.8), in the panel's own friendly look: a
-/// light header, "你" and "AI" on small badges before what each said, the versions to insert as rows with their number
-/// (an earlier round's on one line, quieter, a dot for a number), each round's name above its question between two thin
-/// lines, the row ⇧⏎
-/// inserts marked faintly on its right, and the next question's line at the bottom in a field, ringed while it is
-/// selected. The panel is sized to the current round; the earlier rounds sit above it (`fitChat`), a fade at the top with
-/// the round above named on it and a thin scroll indicator saying so. The panel's own drawing parts (keycaps, hairlines,
-/// the selection, the line of input) do the rest. Set as the input method starts (`CandidateView.chatLook`): kept out of
-/// CandidatePanel.swift, which is over the size limit and which the panel's tests compile on their own.
 struct ChatPanelLook: CandidateChatLook {
     var labelColumn: CGFloat { CandidateView.chatLabelColumn }
     func header(_ view: CandidateView, _ chat: PanelModel.Chat) -> NSAttributedString { view.chatHeader(chat) }
@@ -34,35 +25,22 @@ struct ChatPanelLook: CandidateChatLook {
 
 extension CandidateView {
     enum ChatMetrics {
-        /// "你" and "AI": the badge before what each said, in the column of the versions' numbers.
         static let badgeWidth: CGFloat = 26
         static let badgeHeight: CGFloat = 18
         static let badgeRadius: CGFloat = 5
-        /// A round's name above its question: the room above and below it.
         static let roundInsetY: CGFloat = 4
-        /// An earlier round's version on one line: less room above and below it.
         static let compactInsetY: CGFloat = 3
-        /// The field of the line of input: the room around its text, above it, and its corners.
         static let fieldInsetY: CGFloat = 6
         static let fieldGap: CGFloat = 6
         static let fieldRadius: CGFloat = 9
-        /// The fade over the top of the rows while there is more above (the earlier round's end shows through it, above
-        /// the current round's start, with the hint over it), and the scroll indicator.
         static let fadeHeight: CGFloat = 30
         static let indicatorWidth: CGFloat = 3
         static let indicatorMinHeight: CGFloat = 18
-        /// How quiet an earlier round's badges and numbers are (its text is the secondary color).
         static let earlierAlpha: CGFloat = 0.62
     }
 
-    /// The column before a conversation's text: a badge's, or a version's number's.
     static var chatLabelColumn: CGFloat { max(ChatMetrics.badgeWidth, Metrics.keycapSize) + Metrics.labelGap }
 
-    // MARK: - Layout
-
-    /// Row `row` of a conversation laid out from `top`, its text at `inset`: a round's name one small line above its
-    /// question (`chatRoundBand`); what was said as it wraps, an earlier version on one line; room on the right of what can
-    /// be picked for ⇧⏎'s mark. The width it needs right of `inset`. Its text's size measured once (`chatSize`).
     func layoutChatRow(_ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (layout: RowLayout, width: CGFloat) {
         let p = Metrics.padding
         let band = chatRoundBand(row), y = top + band
@@ -92,9 +70,6 @@ extension CandidateView {
                           labelFrame: label, lineMidY: midY), size.width + trailing)
     }
 
-    /// What is before a conversation's row (`drawChatRow`): who said it on a badge ("你", "AI"), the digit that picks it on
-    /// a keycap (a version's, and an answer's where a digit picks it: review of 0.7.8, the panel shows every digit that
-    /// picks), or a dot (a version no digit picks).
     enum ChatMark: Equatable {
         case badge(String)
         case key(String)
@@ -106,7 +81,6 @@ extension CandidateView {
         }
     }
 
-    /// The mark before `row` (`ChatMark`).
     static func chatMark(_ row: PanelModel.Row) -> ChatMark {
         switch row.chatLine {
         case let .question(badge, _, _)?: return .badge(badge)
@@ -115,8 +89,6 @@ extension CandidateView {
         }
     }
 
-    /// What decides the size of a conversation's row's text (`chatSize`): what it says, its comment, whether it is all in
-    /// (its caret), on one line (`compact`), measured heavier (`heavy`: as drawn highlighted, where it can be picked).
     struct ChatMeasure: Hashable {
         var text: String
         var comment: String
@@ -125,16 +97,11 @@ extension CandidateView {
         var heavy: Bool
     }
 
-    /// The rows' text sizes measured (`chatSize`), a few thousand at most: laid out again with each key typed on the line
-    /// and each piece of an answer coming in, a long conversation's rows are measured once (review of 0.7.8), not each time.
     static var chatMeasured: [ChatMeasure: NSSize] = [:]
 
-    /// The size of `row`'s text as drawn (`chatText`), `lineHeight` at least: as it wraps, or one line for an earlier
-    /// round's version (as long as fits: `drawChatRow` cuts it with "…"). Kept in `chatMeasured` once all in.
     func chatSize(_ row: PanelModel.Row, lineHeight: CGFloat) -> NSSize {
         let key = ChatMeasure(text: row.said, comment: row.comment, complete: row.isComplete, compact: row.compact, heavy: row.pickable)
         if let size = Self.chatMeasured[key] { return size }
-        // Measured as drawn highlighted (heavier) where it can be, as any row: it wraps there either way.
         let text = chatText(row, selected: row.pickable)
         let size = row.compact ? NSSize(width: min(ceil(text.size().width), Metrics.maxTextWidth), height: lineHeight)
             : Self.measure(text, minHeight: lineHeight)
@@ -144,10 +111,6 @@ extension CandidateView {
         return size
     }
 
-    /// The line of input of a conversation laid out from `top`, at the bottom (under the rows and the status), in its
-    /// field: the y under the field and the width it needs right of `inset`. Nil: not a conversation, or no line. The
-    /// field is as wide as an answer's longest lines with ⇧⏎'s mark (`layoutChatRow`), from the first round on: the panel
-    /// is as wide while it waits as once the answer is in, and doesn't jump when it lands (owner, 0.7.8).
     func layoutChatInput(top: CGFloat, inset: CGFloat) -> (bottom: CGFloat, width: CGFloat)? {
         guard model.chat != nil, let line = chatInputString() else { return nil }
         let size = Self.measure(line, minHeight: 0)
@@ -158,23 +121,12 @@ extension CandidateView {
                 max(size.width + x + Metrics.rowInsetX - inset, answer))
     }
 
-    // MARK: - Scrolling
-
-    /// A conversation drawn as a chat (`PanelModel.chat`): the panel is as tall as its current round, from the chat's
-    /// `current` row on, up to `maxHeight` with what is above and below the rows; the rows are shown between `rowsTop`
-    /// and the status, moved up so that the current round's end is at the bottom (its start at the top when it fits),
-    /// the earlier rounds above, out of view. The highlighted row (an earlier version reached with ↑) is moved into view,
-    /// to the top when it is above; the wheel or a swipe moves them as far as it went (`scrolled`, until something is
-    /// typed or a new answer comes: `keepsScroll`). The status, the line of input, its candidates and the footer move up
-    /// with the bottom of the panel.
     func fitChat(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {
         (rowsShift, rowsClip, overflow) = (0, nil, 0)
         updateContinueToolTip(width: width)
         guard let chat = model.chat, rowsBottom > rowsTop else { return }
         let start = rowLayouts.indices.contains(chat.current) ? rowLayouts[chat.current].frame.minY : rowsTop
         let rows = rowsBottom - rowsTop
-        // The current round (and the earlier one's end through the fade, its hint over that), at most what the tallest
-        // panel leaves for rows (a few always show).
         let peek = start > rowsTop + 0.5 ? ChatMetrics.fadeHeight : 0
         let room = min(rowsBottom - start + peek, maxHeight.map { max($0 - (height - rows), 40) } ?? rows)
         overflow = max(rows - room, 0)
@@ -186,7 +138,7 @@ extension CandidateView {
         if let index = model.highlighted, rowLayouts.indices.contains(index) {
             let frame = rowLayouts[index].frame
             if frame.minY - rowsTop - peek < shift {
-                shift = max(frame.minY - rowsTop - peek, 0)  // under the fade, not in it
+                shift = max(frame.minY - rowsTop - peek, 0)
             } else if frame.maxY - rowsTop > shift + room {
                 shift = min(frame.maxY - rowsTop - room, overflow)
             }
@@ -208,10 +160,6 @@ extension CandidateView {
         footerY -= overflow
     }
 
-    // MARK: - Strings
-
-    /// The header of a conversation: who answers, a little heavier, and the round ("Claude · 第 2 轮"), room for its button
-    /// (`chatHeaderSpacer`), then the lines above the rows (a selection's, a screenshot's).
     func chatHeader(_ chat: PanelModel.Chat) -> NSAttributedString {
         let out = NSMutableAttributedString()
         let parts = chat.title.components(separatedBy: " · ")
@@ -228,16 +176,11 @@ extension CandidateView {
         return out
     }
 
-    /// The font of a row of a conversation: what was said and the latest versions as a list's text, an earlier round's
-    /// version a little smaller; the highlighted one a little heavier.
     private func chatFont(_ row: PanelModel.Row, selected: Bool) -> NSFont {
         if row.compact { return selected ? NSFont.systemFont(ofSize: 13, weight: .medium) : Fonts.status }
         return selected ? Fonts.selectedChinese : Fonts.chinese
     }
 
-    /// A row of a conversation as drawn: its text (what the user asked, and everything of an earlier round, in the
-    /// secondary color), `marked` of it (Characters) on the selection's color (`chatSelectionFill`), the caret while it's
-    /// coming in, and its comment, small, after it.
     private func chatText(_ row: PanelModel.Row, selected: Bool, marked: Range<Int>? = nil) -> NSAttributedString {
         let font = chatFont(row, selected: selected)
         let quiet: Bool
@@ -257,13 +200,10 @@ extension CandidateView {
         return text
     }
 
-    /// A round's name (`PanelModel.Row.roundName`), small and faint.
     private func chatRoundText(_ name: String) -> NSAttributedString {
         NSAttributedString(string: name, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.tertiaryLabelColor])
     }
 
-    /// The room above row `row` for the name of the round it starts (its question's, once there is more than one round):
-    /// none for another row. Measured once (`width`'s cache, as the words in keys are).
     private func chatRoundBand(_ row: PanelModel.Row) -> CGFloat {
         guard let name = row.roundName else { return 0 }
         if let band = Self.roundBands[name] { return band }
@@ -273,17 +213,11 @@ extension CandidateView {
         return band
     }
 
-    /// The room above a round's start, by its name (`chatRoundBand`).
     private static var roundBands: [String: CGFloat] = [:]
 
-    /// The line of input as drawn in its field: what is typed with its caret (`CandidateView.inputLine`), and while
-    /// nothing is, the placeholder after the caret, faint ("接着问…").
     private func chatInputString() -> NSAttributedString? {
         guard let input = model.input, let line = model.inputLine else { return nil }
         let out = NSMutableAttributedString(attributedString: Self.inputLine(line))
-        // Its selection, on the selection's color; the caret is drawn at one of its ends. At its start the caret is in it:
-        // after a full-width mark ("，") the text system puts the rest of the mark's width after the caret, which would
-        // otherwise stand as a gap between the caret and the selection.
         if let selection = input.selection, let caret = input.caret {
             let start = input.prompt.count + selection.lowerBound, length = selection.count + (selection.lowerBound == caret ? 1 : 0)
             if let range = Self.utf16Range(start..<start + length, in: line) {
@@ -296,14 +230,9 @@ extension CandidateView {
         return out
     }
 
-    // MARK: - Drawing
-
-    /// Row `row` of a conversation (`drawRow`): the round's name above it if it starts one, a badge or number before the
-    /// text, and ⇧⏎'s mark.
     func drawChatRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         let highlighted = index == model.highlighted, accent = NSColor.controlAccentColor
         if let name = row.roundName {
-            // Centered at the top of the row, between two thin lines.
             let text = chatRoundText(name), size = text.size()
             let frame = NSRect(x: (layout.frame.midX - ceil(size.width) / 2).rounded(), y: layout.frame.minY + ChatMetrics.roundInsetY,
                                width: ceil(size.width) + 1, height: ceil(size.height))
@@ -325,7 +254,6 @@ extension CandidateView {
             Self.drawKeycap(digit, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
                             textColor: highlighted ? .white : NSColor.secondaryLabelColor.withAlphaComponent(quiet))
         case (.dot, _):
-            // No number (an earlier round's version once the latest offered some): a dot in its place.
             let dot = NSRect(x: layout.labelFrame.midX - 2.5, y: layout.labelFrame.midY - 2.5, width: 5, height: 5)
             NSColor.tertiaryLabelColor.setFill()
             NSBezierPath(ovalIn: dot).fill()
@@ -334,7 +262,6 @@ extension CandidateView {
         let mark = index == model.chat?.inserts ? model.chat?.insertKey : nil
         let drawn = chatDrawn(row, index: index, layout: layout)
         drawn.text.draw(with: drawn.frame, options: [.usesLineFragmentOrigin, .usesFontLeading])
-        // ⇧⏎'s mark, faint: on the row it inserts.
         if let mark {
             let width = Self.smallKeycapWidth(mark)
             let key = NSRect(x: right - width, y: (layout.lineMidY - Metrics.smallKeycapHeight / 2).rounded(), width: width,
@@ -345,9 +272,6 @@ extension CandidateView {
         }
     }
 
-    /// Row `index`'s text as `drawChatRow` draws it, and the box it is drawn in: what was said with the part selected
-    /// marked (`chatSelectionRange`), an earlier round's version cut to fit its one line. A click or a drag on it is read
-    /// from the same (`chatOffset`), so it is where it is seen.
     func chatDrawn(_ row: PanelModel.Row, index: Int, layout: RowLayout) -> (text: NSAttributedString, frame: NSRect) {
         let text = chatText(row, selected: index == model.highlighted, marked: chatSelectionRange(index))
         guard row.compact else { return (text, layout.textFrame) }
@@ -358,7 +282,6 @@ extension CandidateView {
         return (Self.fitted(text, width: max(room, 1)), frame)
     }
 
-    /// A small rounded badge with `text` centered on it ("你", "AI").
     private func drawBadge(_ text: String, in frame: NSRect, fill: NSColor, ink: NSColor) {
         guard frame.width > 0 else { return }
         fill.setFill()
@@ -368,8 +291,6 @@ extension CandidateView {
         label.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
     }
 
-    /// The line of input in its field, across the panel under the rows: ringed in the accent while it is selected (no row
-    /// highlighted: what is typed goes there, ⏎ sends it), a quiet edge while a row is.
     func drawChatField(dark: Bool) {
         guard let inputFrame, let line = chatInputString() else { return }
         let p = Metrics.padding
@@ -395,15 +316,12 @@ extension CandidateView {
         line.draw(with: inputFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
     }
 
-    /// Before the rows are drawn: a layer of their own when earlier rounds are above the view, for the fade over their
-    /// top (`endChatFade`). Whether one was begun.
     func beginChatFade() -> Bool {
         guard model.chat != nil, rowsClip != nil, rowsShift > 0.5, let context = NSGraphicsContext.current?.cgContext else { return false }
         context.beginTransparencyLayer(auxiliaryInfo: nil)
         return true
     }
 
-    /// After the rows: their top faded out (`beginChatFade`), so that what is above shows it goes on.
     func endChatFade(_ begun: Bool) {
         guard begun, let clip = rowsClip, let context = NSGraphicsContext.current?.cgContext else { return }
         let height = min(ChatMetrics.fadeHeight, clip.height / 2)
@@ -414,9 +332,6 @@ extension CandidateView {
         context.endTransparencyLayer()
     }
 
-    /// Over the rows: a hairline under the header, the button at its right end; while earlier rounds are above the view,
-    /// the name of the round just above it on a pill at the top ("↑ 第 1 轮"), and a thin scroll indicator on the right
-    /// while the rows don't all fit.
     func drawChatMarks(dark: Bool) {
         guard let chat = model.chat else { return }
         drawContinueButton(dark: dark)
@@ -431,7 +346,6 @@ extension CandidateView {
                 let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.secondaryLabelColor])
                 let size = text.size()
                 let pill = NSRect(x: (bounds.width - ceil(size.width) - 18) / 2, y: clip.minY + 2, width: ceil(size.width) + 18, height: 17)
-                // On the panel's own background, over the faded rows: they don't show through it.
                 let shape = NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2)
                 CandidateView.background.setFill()
                 shape.fill()

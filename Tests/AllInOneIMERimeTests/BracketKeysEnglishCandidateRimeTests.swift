@@ -4,29 +4,18 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMERime
 
-/// "[" and "]" with librime's own candidate highlighted that isn't Chinese: rime-ice's English words (its melt_eng
-/// dictionary), which its `select_first_character` / `select_last_character` would cut to their first or last letter.
-/// As a word offered among the candidates: the candidate goes in whole, then the bracket as librime types it with
-/// nothing composed (【 】, or [ ] let through to the field with English punctuation), nothing left composed. On librime's
-/// own page and on one with a made-up word put in, with the real librime and rime-ice (`make deps`), the engines as the
-/// app stacks them; Xiaohe in a process of its own (`RimeWorker`), as its schema needs deploying.
 enum BracketKeysEnglishCandidateRime {
-    /// In rime-ice's English dictionary; no pinyin reads it.
     static let letters = "centimeter"
-    /// Made up, offered as a word the user taught: its letters begin with `letters`, so the page shows it too.
     static let offered = "Centimeterix"
     static let brackets: [Int32] = [0x5B, 0x5D]
     static let xiaohe = PinyinScheme.xiaohe.schema
 
     static func name(_ key: Int32) -> String { String(UnicodeScalar(UInt8(key))) }
 
-    /// What reaches the field: what went in, then the key where it was let through.
     static func document(_ committed: String?, taken: Bool, key: Int32) -> String {
         (committed ?? "") + (taken ? "" : name(key))
     }
 
-    /// For each of rime-ice's English candidates on the first page for `letters` (Latin text beginning with them), ↓ onto
-    /// it, then "[" and "]": the candidate, then the bracket as librime alone types it with nothing composed.
     static func check(_ session: RimeSession, schema: String, words: [String] = [], englishPunctuation: Bool = false) throws {
         let engine = TextReplacementsEngine(base: EnglishWordsEngine(base: session, dictionary: EnglishDictionary([]), words: words)) { [:] }
         _ = engine.selectSchema(schema)
@@ -65,7 +54,6 @@ enum BracketKeysEnglishCandidateRime {
         }
     }
 
-    /// librime deployed in `root` with full pinyin's and Xiaohe's schemas, and a session.
     static func session(_ root: URL) throws -> RimeSession {
         let user = root.appendingPathComponent("Rime")
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
@@ -79,8 +67,6 @@ enum BracketKeysEnglishCandidateRime {
     }
 }
 
-// MARK: - Full pinyin, in this process's librime
-
 extension RimeEngineTests {
     @Test func bracketKeysPutLibrimesEnglishCandidateInWholeInFullPinyin() throws {
         try BracketKeysEnglishCandidateRime.check(RimeFixture.session(), schema: PinyinScheme.fullSchema)
@@ -88,14 +74,10 @@ extension RimeEngineTests {
                                                   words: [BracketKeysEnglishCandidateRime.offered])
     }
 
-    /// With English punctuation (rime-ice's "中英标点"), where librime lets a bracket with nothing composed through to the
-    /// field: after the candidate, the bracket, never swallowed.
     @Test func bracketKeysPutLibrimesEnglishCandidateInWholeInEnglishPunctuation() throws {
         try BracketKeysEnglishCandidateRime.check(RimeFixture.session(), schema: PinyinScheme.fullSchema, englishPunctuation: true)
     }
 }
-
-// MARK: - Xiaohe, in a process of its own
 
 struct BracketKeysEnglishCandidateRimeTests {
     let root = TestScratch.temporary("rime-bracket-english-\(UUID().uuidString)")

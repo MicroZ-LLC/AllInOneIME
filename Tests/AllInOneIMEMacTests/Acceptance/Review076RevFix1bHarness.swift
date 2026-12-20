@@ -1,5 +1,3 @@
-// The child's extra ways of Review076RevFix1bReturnAcceptanceTests and Review076RevFix1bLateKeysAcceptanceTests, linked
-// in after Review076RevAHarnessB's (same field, same controller, same ⏎ report).
 enum Review076RevFix1bHarness {
     static let swift = #"""
 

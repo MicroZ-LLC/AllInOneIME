@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 
-/// Run the configured rule on small Swift files, with SwiftLint's Foundation regex options.
 struct AuditEBlockingCallTests {
     private func findings(_ source: String) throws -> [String] {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

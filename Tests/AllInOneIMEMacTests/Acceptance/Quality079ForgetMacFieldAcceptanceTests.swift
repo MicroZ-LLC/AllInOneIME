@@ -1,32 +1,11 @@
 import Foundation
 import Testing
 
-/// Quality review 0.7.9, privacy: "Remember recent questions" turned off while a text field is in the middle of an
-/// `@question` (the lead's decisions, 2026-12-17):
-/// - a field already composing, or a draft kept for its field, lists no question from before once the switch is off,
-///   nor shows a saved answer of one; a new composition neither;
-/// - a request on its way when the switch goes off doesn't keep its question afterwards, whatever the config file's
-///   cache (`LiveConfig`) says;
-/// - what the user typed and hasn't sent stays where it is.
-///
-/// Through the input method's controller in a child (`Quality079ForgetMacChild.today`), as the app wires it: the settings
-/// as the config file has them (`LiveConfig.current`, the app's `loadSettings`, SessionServices+Mac.swift:30), the
-/// questions kept by `QuestionHistoryStore` (SessionServices+Mac.swift:93-94), Settings' model on the same file; the
-/// fields and keys are KeptDraftControllerTests' and ControllerOffMainTests' (`OffMainField`, `KeptDrafts`), the answers
-/// the child's own (`ForgetHeldModel`, held until the way lets them come: nothing is timed).
 @Suite(.serialized)
 struct Quality079ForgetMacFieldAcceptanceTests {
     typealias Child = Quality079ForgetMacChild
     static func run(_ way: String) throws -> [String: String] { try Child.run(Child.today, way) }
 
-    /// "@question " is listing the questions in a field (`composing`), or that draft is kept for its field, left without
-    /// a click (`kept`, back in it after); Settings turns Remember off meanwhile. The list shows none of them, ↓ shows
-    /// none, and 1 shows no saved answer.
-    ///
-    /// Expected today: FAIL. The session gives the composer the questions and the switch only while nothing is composed
-    /// (core InputSession.swift:936-956: `remembersQuestions`, `questionHistory`); the composer keeps its own copy, so the
-    /// list (core Composer+RecentQuestions.swift:8-19) still shows the forgotten question, and 1 its answer
-    /// (`showSavedAnswer`). Nothing in `SettingsModel.forgetQuestions` (SettingsWindow.swift:101-107) tells the fields.
     @Test(arguments: ["composing", "kept"])
     func aFieldAlreadyComposingShowsNoForgottenQuestion(_ how: String) throws {
         let r = try Self.run("list-" + how)
@@ -37,24 +16,11 @@ struct Quality079ForgetMacFieldAcceptanceTests {
         #expect(r["answerShown"] == "false", "1 showed the forgotten question's saved answer: \(r)")
     }
 
-    /// Control: a composition started after the switch went off lists nothing.
     @Test func aNewCompositionAfterwardsListsNothing() throws {
         let r = try Self.run("list-new")
         #expect(r["listedAfter"] == "false", "\(r)")
     }
 
-    /// An `@question` asked before the switch went off is answered after it. Its question is not kept: not on disk, not
-    /// listed. `before-save`: the answer comes after the switch went off and before it is saved (the window saves in its
-    /// `.onChange`, SettingsWindow.swift:2413; the config file still says on); `broken-config`: after it was saved, the
-    /// config file is broken meanwhile (a stray comma in an editor) and reads as the defaults.
-    ///
-    /// Expected today: FAIL in both. The composer still remembers (it was composing) and asks to keep the question; the
-    /// session's check is `services.loadSettings().rememberQuestions` (core InputSession.swift:1277-1280), which the Mac
-    /// answers with `LiveConfig.current` (SessionServices+Mac.swift:30): the file as it is ("on", not saved yet) or
-    /// `.default` while it doesn't parse (LiveSettings.swift:109; `Config.rememberQuestions` defaults to true), and
-    /// `QuestionHistoryStore.record` (QuestionHistoryStore.swift:26) checks nothing: the question is written after the
-    /// clear, and listed from then on. (A changed config over 64 KiB, read off the main thread meanwhile, gives the old
-    /// "on" the same way, LiveSettings.swift:123-127: not reproduced here, it would be a race; the same check fails it.)
     @Test(arguments: ["before-save", "broken-config"])
     func anAnswerArrivingAfterRememberIsOffIsNotKept(_ when: String) throws {
         let r = try Self.run("late-" + when)
@@ -63,16 +29,12 @@ struct Quality079ForgetMacFieldAcceptanceTests {
         #expect(r["lateShown"] == "false", "the late question is listed: \(r)")
     }
 
-    /// Control: text typed after "@question " and not sent stays as typed when Remember goes off, in the field that is
-    /// composing (`composing`) and in a draft kept for its field (`kept`), nothing of it typed into the field.
     @Test(arguments: ["composing", "kept"])
     func typedUnsentTextIsKeptWhenRememberGoesOff(_ how: String) throws {
         let r = try Self.run("typed-" + how)
         #expect(r["draftKept"] == "true", "the unsent text is gone: \(r)")
         #expect(r["typedIntoField"] == "false", "\(r)")
     }
-
-    // MARK: The child's ways (after Quality079ForgetMacAcceptanceTests')
 
     static let ways = #"""
 

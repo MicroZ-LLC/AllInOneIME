@@ -1,16 +1,6 @@
 import Foundation
 import Testing
 
-/// Reproduction (AGENTS.md rule 20) of a suspicion from a code read: the candidate panel has no height limit (only an
-/// @question conversation is kept to half the screen and scrolls), so with long text its lower rows and its footer go off
-/// the bottom of the screen. `@improve` on a pasted paragraph: each of its seven rows (the paragraph, three versions, three
-/// rewrites) is shortened to 280 characters (`SessionText.preview`) but wraps onto as many lines as that takes.
-///
-/// The real panel (Sources/AllInOneIME/CandidatePanel.swift, compiled here with the core into a small program, as
-/// CandidatePanelLayoutTests does) shows the model the session makes for those results (`PanelPresenter`), at a caret
-/// near the top of the screen and one near its bottom, on this Mac's main screen; it must fit on that screen. On a screen
-/// tall enough for the whole panel nothing goes off, and this passes there: the Mac mini's (1280×720 points, 690 of them
-/// usable) isn't, where the panel was 921 points tall and its bottom 231 points below the screen (2026-11-15).
 @Suite(.serialized)
 struct CandidatePanelHeightTests {
     @Test func improveOnALongParagraphKeepsTheLastRowsAndTheFooterOnTheScreen() throws {
@@ -33,7 +23,6 @@ private enum PanelHeightChild {
         #expect(result.status == 0 && result.output.contains("HEIGHT PASS \(scenario)"), "\(result.output)")
     }
 
-    /// The panel's own sources and `program`, against the core as `swift build` built it (.build/debug).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = fm.temporaryDirectory.appendingPathComponent("panel-height-\(UUID().uuidString)")
@@ -65,7 +54,6 @@ private enum PanelHeightChild {
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: the compiler's diagnostics can fill a pipe's buffer.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("panel-height-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)

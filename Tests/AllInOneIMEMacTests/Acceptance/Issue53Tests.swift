@@ -2,32 +2,8 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// Issue #53: editing a command in Settings drops its icon, color and custom stdin. The command editor's Save writes the
-// command as the form has it, rebuilt from a fresh `CustomCommand(name:type:)` (CommandEditor's `draft`), and
-// `CustomCommand.saving` puts that in place of the whole entry: what config.json has that the form doesn't show is
-// erased. A hand-set `icon` and `color` (documented in CHANGELOG and docs/plugins.md, drawn in the command list) are
-// gone, and a `stdin` like "{input}\nquit\n" comes back as "{input}\n" (the form's switch only says whether the text
-// goes to standard input). The changed command then syncs to the other Macs. Expected: fields the form doesn't show are
-// kept; a `stdin` the switch can't show stays as it was unless the user changes the switch.
-//
-// The input method's own code can't be imported here (it is an executable target): as Issue51Tests does it, all of
-// Sources/AllInOneIME is compiled into a child process, with the Mac library, the core and librime, as the input method
-// is built. Only main.swift's dispatch (what follows `let arguments = …`) is replaced: the child shows the real Settings
-// window on the Commands page, presses the command's Edit, types a new description over the editor's Description field
-// as the field editor takes keystrokes, and presses Save, as the user does (the buttons pressed as VoiceOver presses
-// them: SwiftUI draws them without an NSButton). The test reads config.json after. The child's home is a folder of the
-// test's (the config file is never the user's), its keychain an in-memory one and the window looks up no keys
-// (`SettingsModel.looksUpKeys`): nothing asks the user's keychain or the network.
-//
-// 0.7.8 (AI commands, spec rules 5 and 6): a prompt command is an AI command, no longer on the Commands page but in
-// Settings → AI → AI commands, where its row opens its editor under it (Name, Description, Prompt, Save). The prompt
-// case edits it there (its row opened as the list first shows, `AICommandsList.openedForImage`), with the same promise.
-
 @Suite(.serialized)
 struct Issue53Tests {
-    /// A command config.json has with a hand-set icon and color (and, for `run`, a stdin the form's switch can't show):
-    /// only its description edited in Settings and saved, config.json still has the icon, the color and the stdin as
-    /// they were, and the new description.
     @Test(arguments: Issue53Child.Case.allCases)
     func editingOnlyTheDescriptionKeepsWhatTheFormDoesNotShow(_ edited: Issue53Child.Case) throws {
         let report = try Issue53Child.run(edited)
@@ -48,14 +24,10 @@ struct Issue53Tests {
 }
 
 enum Issue53Child {
-    /// The description the user types over the old one, without changing anything else.
     static let typed = "Edited description"
 
-    /// The command in config.json the user edits.
     enum Case: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// The issue's: a program run with a stdin of its own ("{input}\nquit\n"), a hand-set icon and color.
         case run
-        /// An instruction for the AI with a hand-set icon and color ("#RRGGBB").
         case prompt
         var testDescription: String { rawValue }
 
@@ -72,11 +44,8 @@ enum Issue53Child {
     }
 
     struct Report: CustomStringConvertible {
-        /// What the Description field showed once typed in (nil: the child never got there).
         var typed: String?
-        /// Whether the editor closed after Save (nil: Save never clicked).
         var closed: Bool?
-        /// The command of that name in config.json once the child has ended.
         var saved: CustomCommand?
         var status: Int32
         var output: String
@@ -106,7 +75,6 @@ enum Issue53Child {
     static func run(_ edited: Case) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
-        // The child's home: its config.json there, never the user's.
         let home = fm.temporaryDirectory.appendingPathComponent("issue53-home-\(UUID().uuidString)", isDirectory: true)
         let file = home.appendingPathComponent(".config/allinoneime/config.json")
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -134,7 +102,6 @@ enum Issue53Child {
         let scratch = fm.temporaryDirectory.appendingPathComponent("issue53-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -143,7 +110,6 @@ enum Issue53Child {
         try harness.write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue53")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             executable: executable,
@@ -154,7 +120,6 @@ enum Issue53Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue53-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -183,8 +148,6 @@ enum Issue53Child {
     }
 }
 
-/// What follows main.swift's `let arguments = …` in the child: the Settings window on the Commands page, the command's
-/// Edit clicked, a new description typed over the old one, Save clicked.
 private enum Issue53Harness {
     static let swift = #"""
 

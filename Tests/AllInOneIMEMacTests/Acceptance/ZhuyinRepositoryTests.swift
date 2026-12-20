@@ -4,8 +4,6 @@ import Testing
 @Suite("Zhuyin repository coverage")
 struct ZhuyinRepositoryTests {
     @Test func settingsSearchFindsAllFourNames() throws {
-        // SettingsSpot is in the macOS executable. Check its search-row
-        // keywords, which are exactly the words the window's SettingsSpot.search() queries.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(contentsOf: root.appendingPathComponent("Sources/AllInOneIME/SettingsSearch.swift"), encoding: .utf8)

@@ -1,17 +1,12 @@
 import AllInOneIMECore
 import SwiftUI
 
-/// Settings → Input → the Chinese chip → Removed Candidates (「删掉的候选词」, `RemovedCandidates`): the candidates the user
-/// removed with a right-click (or ⌃⌦ on the highlighted one) while typing pinyin, which never come up again
-/// (`Config.removedCandidates`), the newest first, each brought back with its ✕ (`SettingsModel.restoreCandidate`, on the
-/// list as the file has it then). Nothing is added here: a candidate is removed where it shows.
 struct RemovedCandidatesSection: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
         Section {
             let removed = Array(model.config.removedCandidates.reversed())
-            // The header names the card; the row only counts (cleanup 0.7.9, R6.3).
             Text(removed.isEmpty ? tr("还没有", "None yet") : tr("\(removed.count) 个，新的在前", "\(removed.count), the newest first"))
                 .foregroundStyle(.secondary)
             if !removed.isEmpty {
@@ -28,7 +23,7 @@ struct RemovedCandidatesSection: View {
             Text(tr("在候选词上点右键（或按 ⌃⌦ 删除高亮的那个），它就不会再出现，学到的也一并忘掉。点 ✕ 恢复。",
                     "Right-click a candidate (or press ⌃⌦ for the highlighted one) and it no longer comes up; what was learned of it is forgotten too. ✕ brings it back."))
                 .font(.caption).foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)  // under the card, from its left
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave)
     }

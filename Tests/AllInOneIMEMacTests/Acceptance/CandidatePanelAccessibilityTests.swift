@@ -2,11 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The executable's CandidateView is compiled with the core, then constructed offscreen. No window or input field is
-/// opened. The model is the same PanelModel that PanelPresenter gives the Mac panel. Expected implementation seams:
-/// CandidateView.Palette.footerColor is the color actually used to draw footer text, and
-/// CandidateView.announceAccessibility is an injectable (String) -> Void closure whose default posts the
-/// NSAccessibility announcement. The closure lets this test observe announcements without a window server.
 @Suite(.serialized)
 struct CandidatePanelAccessibilityTests {
     @Test func candidateRowsExposeLabelsAndOneSelection() throws {

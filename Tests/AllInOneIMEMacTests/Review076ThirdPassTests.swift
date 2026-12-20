@@ -1,8 +1,6 @@
 import Foundation
 import Testing
 
-/// What the third review of the 0.7.6 review's fixes found in the input method's own code, each test one finding
-/// (the child: Review076SecondPassChild.swift, with this suite's ways, Review076ThirdPassChild.swift).
 @Suite("0.7.6 review, third pass: keys changed after a failed listing, a fast fallback not looked at yet, Settings told", .serialized)
 struct Review076ThirdPassTests {
     @Test func aKeyRemovedOrSavedAfterACopyBackThatCouldNotListIsLeftAsItIs() throws {
@@ -13,7 +11,6 @@ struct Review076ThirdPassTests {
         #expect(report["savedKey"] == "sk-test-new-EXAMPLE", "the next run wrote over the key saved here: \(report)")
     }
 
-    /// The new fast fallback has no key: named at once (item 21's acceptance test), but never as able to run.
     @Test func aFastFallbackJustChosenWithoutAKeyIsNotShownAsAvailable() throws {
         let report = try Review076SecondPassChild.run("menu-no-key-yet")
         #expect(report["before"] == "openai true true", "the first fallback was not established: \(report)")
@@ -25,7 +22,6 @@ struct Review076ThirdPassTests {
         #expect(report["laterAvailable"] == (report["route"] == "none" ? "false" : "true"), "\(report)")
     }
 
-    /// The new fast fallback has a key: not to be turned on until the look says so, then on as the settings have it.
     @Test func aFastFallbackJustChosenIsAvailableOnceLookedAt() throws {
         let report = try Review076SecondPassChild.run("menu-key-not-looked-at")
         #expect(report["before"] == "openai true true", "the first fallback was not established: \(report)")
@@ -40,7 +36,6 @@ struct Review076ThirdPassTests {
         let report = try Review076SecondPassChild.run("settings-told")
         #expect(report["shown"] == "true" && report["reloaded0"] == "true" && report["reloaded1"] == "true",
                 "the changed config was not read again: \(report)")
-        // Told the config changed (0), and asked for a key's field (1).
         for step in 0..<2 {
             let from = try #require(report.opened.firstIndex(where: { $0.path == report["from\(step)"] }), "no mark before step \(step)")
             let end = try #require(report.opened.firstIndex(where: { $0.path == report["to\(step)"] }), "no mark after step \(step)")

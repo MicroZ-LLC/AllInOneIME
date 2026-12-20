@@ -2,25 +2,15 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// Settings → Commands → "Folders and sources…" (owner, 0.7.4: what a developer sets, folded): the folders the page gives
-/// it (`folders`: the plugins' folder, Raycast's switch, the extension folders), then Extension Sources: each Git source
-/// with its commit, what's new and its buttons, and "Add from Link…", which clones one and shows what it holds before
-/// anything of it loads (`ExtensionSourceSheet`). It opens by itself with a source, an update or an error
-/// (`opensByItself`), or the search pointing into it.
 struct ExtensionSourcesSection: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject var sources = ExtensionSourceController.shared
-    /// Open when it opens by itself (`opensByItself`) until clicked, then as clicked (the window's, so that it starts
-    /// over when the window is opened again).
     var disclosure: Binding<SettingsDisclosure> = .constant(SettingsDisclosure())
-    /// The rows before the sources.
     var folders = AnyView(EmptyView())
-    /// The add sheet (nil: closed), and the source whose sheet reviews it again (one in the config not trusted yet).
     @State private var adding: ExtensionSourceSheet.Start?
     @State private var removing: ExtensionSource?
     @State private var pinning: ExtensionSource?
     @State private var pinText = ""
-    /// What went wrong with the last Remove, Pin or Unpin, said under the sources.
     @State private var actionError: String?
 
     var body: some View {
@@ -58,7 +48,6 @@ struct ExtensionSourcesSection: View {
         .sheet(item: $adding) { start in
             ExtensionSourceSheet(model: model, start: start)
         }
-        // The search pointing into it opens it, even folded by a click before.
         .onChange(of: model.spot, initial: true) {
             if model.spot == .extensionSources || model.spot == .scriptExtensions { disclosure.wrappedValue.reset() }
         }
@@ -87,7 +76,6 @@ struct ExtensionSourcesSection: View {
             quarantine()
         }
         .onAppear { quarantine() }
-        // The command line (or the file) may have changed the load list: the extensions are read again.
         .onChange(of: model.config.extensionFolders) { model.refreshExtensions() }
     }
 
@@ -96,28 +84,21 @@ struct ExtensionSourcesSection: View {
                            error: model.pluginError != nil || model.extensionError != nil || actionError != nil, spot: model.spot)
     }
 
-    /// Open whatever was clicked: with a source (its updates and errors are on its row), an update, an error (`error`:
-    /// the plugins', the extensions', the last Remove, Pin or Unpin's), or the search pointing at what is in it (the
-    /// extension folders are what Script Extensions' words find).
     static func opensByItself(_ config: Config, updates: Int, error: Bool, spot: SettingsSpot?) -> Bool {
         !config.extensionSources.isEmpty || updates > 0 || error || spot == .extensionSources || spot == .scriptExtensions
     }
-
-    // MARK: A source
 
     @ViewBuilder private func row(_ source: ExtensionSource) -> some View {
         let status = sources.statuses[source.url]
         let trusted = ExtensionSources.isTrusted(source, status)
         let enabled = ExtensionSources.isEnabled(source, in: model.config, root: sources.root)
         let busy = sources.busy.contains(source.url)
-        // Its bundle's folder, links resolved, and the bundle loaded from there: what its title and what it loads go by.
         let folder = ExtensionSources.comparable(ExtensionSources.bundleFolder(for: source, root: sources.root).path)
         let bundle = model.extensionIndex.bundles.first { ExtensionSources.comparable($0.folder.path) == folder }
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
                 IconTile(icon: CommandIcons.scripts)
                 VStack(alignment: .leading, spacing: 2) {
-                    // The bundle's title when it's loaded, else the repository's name.
                     Text(bundle?.title ?? source.repositoryName)
                     Text(source.url).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     Text(detail(source, status, trusted: trusted, enabled: enabled)).font(.caption).foregroundStyle(.secondary)
@@ -130,7 +111,6 @@ struct ExtensionSourcesSection: View {
                     Button(tr("检查并启用…", "Review…", key: "extensionSource.reviewAndEnable")) { adding = ExtensionSourceSheet.Start(source: source, cloneNow: true) }
                         .disabled(busy)
                 } else if !enabled {
-                    // Taken out of the load list (Script Extensions → Remove): back in, without another review.
                     Button(tr("启用", "Enable")) {
                         ExtensionSources.enable(source, in: &model.config, root: sources.root)
                         model.save()
@@ -144,7 +124,6 @@ struct ExtensionSourcesSection: View {
                     if status.fastForward {
                         Button(tr("更新", "Update")) { Task { await sources.update(source); model.refreshExtensions() } }.disabled(busy)
                     } else {
-                        // A force push: the new history is reviewed like a new source before it replaces the clone.
                         Button(tr("重新克隆…", "Re-clone…")) { adding = ExtensionSourceSheet.Start(source: source, cloneNow: true) }.disabled(busy)
                     }
                 }
@@ -163,14 +142,10 @@ struct ExtensionSourcesSection: View {
         }
     }
 
-    /// The settings' images: the sample sources' commands, shown as loaded (their clones aren't on this Mac).
     static var shownLoaded: [String: [String]]?
 
-    /// What of the source actually loads now: its commands, or why none do. `folder`: its bundle's (`comparable`);
-    /// `bundle`: the name of the bundle loaded from there.
     private func loaded(_ source: ExtensionSource, folder: String, bundle: String?, trusted: Bool, enabled: Bool) -> String {
         if let shown = Self.shownLoaded?[source.url] { return tr("已加载：", "Loaded: ") + shown.joined(separator: " ") }
-        // Each as it is offered: under its alias where its name is taken, or said to be off or left out.
         func listed(_ name: String, offeredAs: String?, hidden: Bool, on: Bool) -> String {
             let trigger = model.config.commandTrigger
             if !on { return trigger + name + tr("（已关闭）", " (off)") }
@@ -191,8 +166,6 @@ struct ExtensionSourcesSection: View {
         if !names.isEmpty { return tr("已加载：", "Loaded: ") + names.joined(separator: " ") }
         if !trusted { return tr("没有加载：还没检查过", "Nothing loaded: not reviewed yet") }
         if !enabled { return tr("没有加载：不在加载列表里", "Nothing loaded: not in the load list") }
-        // A path that climbs out, or a folder that leads out of the clone (a link, maybe since an update): nothing of it
-        // loads (`ExtensionSources.loadFolders`).
         if ExtensionSources.leavesClone(source, root: sources.root) {
             return tr("没有加载：", "Nothing loaded: ") + ExtensionSourceText.describe(ExtensionSourceError.outsideClone(source.path ?? ""))
         }
@@ -203,14 +176,12 @@ struct ExtensionSourcesSection: View {
         return tr("没有加载：扩展包里没有能用的命令", "Nothing loaded: the bundle has no usable commands")
     }
 
-    /// Folders of the sources folder in the load list that aren't a reviewed source's bundle: taken out, and saved.
     private func quarantine() {
         guard model.canSave, !ExtensionSources.quarantine(&model.config, statuses: sources.statuses, root: sources.root).isEmpty else { return }
         model.save()
         model.refreshExtensions()
     }
 
-    /// "a1b2c3d · 2 hr ago · main · checked 5 min ago", or why it isn't loaded.
     private func detail(_ source: ExtensionSource, _ status: ExtensionSourceStatus?, trusted: Bool, enabled: Bool) -> String {
         guard trusted, let status else { return tr("还没有检查并启用：它的命令不会加载", "Not reviewed and enabled yet: its commands don't load") }
         var parts = [ExtensionSourceText.commit(status.commit, status.commitDate)]
@@ -231,9 +202,6 @@ struct ExtensionSourcesSection: View {
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// "Trust its updates" (off by default), with what it does under it: its bundle's suggestions keep running after its
-    /// updates (0.6.7.1 §2), and turning it on turns on those a change turned off or an update added (0.6.7.2); off, an
-    /// update that changes the bundle turns them off until they're turned on again.
     @ViewBuilder private func trustSwitch(_ source: ExtensionSource) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
@@ -249,7 +217,6 @@ struct ExtensionSourcesSection: View {
         .padding(.leading, 28)
     }
 
-    /// What's new: subject, author, date (the newest few).
     @ViewBuilder private func commitLog(_ status: ExtensionSourceStatus) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(status.updates.prefix(5), id: \.sha) { commit in
@@ -303,24 +270,18 @@ struct ExtensionSourcesSection: View {
         .accessibilityLabel(tr("更多", "More"))
     }
 
-    // MARK: Changes
-
     private func change(_ source: ExtensionSource, _ edit: (inout ExtensionSource) -> Void) {
         guard let index = model.config.extensionSources.firstIndex(where: { $0.url == source.url }) else { return }
         edit(&model.config.extensionSources[index])
         model.save()
     }
 
-    /// A new pin (nil: back to the branch's newest commit): the clone checked out first, and the pin saved only when
-    /// that worked.
     private func setPin(_ source: ExtensionSource, _ pin: String?) {
         let pin = pin.flatMap { $0.isEmpty ? nil : $0 }
         actionError = nil
         Task {
             let error = await sources.pin(source, to: pin)
             if pin == nil, case ExtensionSourceError.notFastForward? = error {
-                // The pinned commit isn't in the branch's recent history: the branch is cloned anew and reviewed; the pin
-                // is cleared in the config only when that's enabled.
                 var following = source
                 following.pin = nil
                 adding = ExtensionSourceSheet.Start(source: following, cloneNow: true)
@@ -346,12 +307,6 @@ struct ExtensionSourcesSection: View {
 }
 
 extension SettingsModel {
-    /// `source`'s "Trust its updates" switched `on`, and saved (`Config.setTrustUpdates`: turned on, its extensions'
-    /// suggestions turned off by a change are on again, approved as they are now, and those an update added are on too,
-    /// but one turned off by the user; turned off, what its extensions' suggestions are now stays approved, so only the
-    /// next change turns them off); the field being typed in takes it at once. Turned off, what it pins is read off the
-    /// main thread first (`Config.pinsWithoutTrust`: its repository), then saved, unless the switch was pressed again
-    /// meanwhile; the switch shows as it was until then. `root`: the sources folder.
     func setTrustUpdates(_ on: Bool, of source: ExtensionSource, root: URL) {
         let url = source.url
         guard config.extensionSources.contains(where: { $0.url == url }) else { return }
@@ -377,8 +332,6 @@ extension SettingsModel {
         }
     }
 
-    /// "Trust its updates" of the source `url` changed (`changed`): saved, the field being typed in told, and its
-    /// extensions read again for what their suggestions' switches show.
     private func savedTrust(_ changed: Bool, of url: String, root: URL) {
         guard changed else { return }
         let commands = extensionIndex.commands.filter {
@@ -387,11 +340,6 @@ extension SettingsModel {
         savedExtensionSwitch(commands)
     }
 
-    /// The source `source` just added (reviewed and enabled): the suggestions its extensions declare on, approved as they
-    /// are now (0.6.7.2, `Config.approveAddedSource`), but one turned off before; its repository read off the main thread
-    /// first (once: every command of it shares it; nothing read when its updates are trusted), then saved; the field
-    /// being typed in takes them at once. One that can't be pinned (too large, not all readable) stays off, its row saying
-    /// why. `root`: the sources folder.
     func approveAddedSource(_ source: ExtensionSource, root: URL) {
         let (url, read) = (source.url, extensionReader())
         extensionWork += 1
@@ -415,15 +363,10 @@ extension SettingsModel {
     }
 }
 
-/// "Add from Link…": the address (and, if wanted, the branch, the bundle's folder, a pin), the clone, the bundle to use
-/// when there are several, then the review: what the bundle is, its commands, the programs they run, its preferences,
-/// where it's from and at which commit, under the warning that it isn't signed. Enable is the only way in; Cancel
-/// deletes the clone.
 struct ExtensionSourceSheet: View {
     struct Start: Identifiable {
         let id = UUID()
         var source: ExtensionSource
-        /// A source from the config being reviewed: cloned at once.
         var cloneNow: Bool
     }
 
@@ -457,7 +400,6 @@ struct ExtensionSourceSheet: View {
         _step = State(initialValue: step)
     }
 
-    /// The source as the form has it.
     private var source: ExtensionSource {
         func value(_ text: String) -> String? {
             let text = text.trimmingCharacters(in: .whitespaces)
@@ -473,9 +415,6 @@ struct ExtensionSourceSheet: View {
 
     private var problem: String? { Self.problem(source, cloneNow: start.cloneNow, config: model.config) }
 
-    /// Why `source` can't be cloned (nil: it can, or nothing is typed yet): not an address git is used with here; one
-    /// added already (unless it is reviewed again, `cloneNow`); or one whose clone's folder another source of `config`
-    /// has (`ExtensionSources.sharingFolder`: one clone would replace the other).
     static func problem(_ source: ExtensionSource, cloneNow: Bool, config: Config) -> String? {
         guard !source.url.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         do {
@@ -575,10 +514,7 @@ struct ExtensionSourceSheet: View {
         .formStyle(.grouped)
     }
 
-    // MARK: Steps
-
     private func clone() async {
-        // Reviewed again from the config (`cloneNow`), the form's checks weren't made: not into another source's folder.
         if let problem {
             step = .failed(problem)
             return
@@ -587,7 +523,6 @@ struct ExtensionSourceSheet: View {
         let token = cancelled
         do {
             let staged = try await sources.stageForReview(source)
-            // Cancelled while git was at work: the result goes as soon as it's there.
             guard !token.value else {
                 sources.discard(staged)
                 return
@@ -612,7 +547,6 @@ struct ExtensionSourceSheet: View {
 
     private func review(_ staged: ExtensionSourceManager.Clone, path: String) {
         let folder = path.isEmpty ? staged.folder : staged.folder.appendingPathComponent(path, isDirectory: true)
-        // Next to what loads now, less this source's own folder (a re-clone replaces it).
         var others = model.config
         let own = ExtensionSources.comparable(ExtensionSources.bundleFolder(for: source, root: sources.root).path)
         others.extensionFolders.removeAll { ExtensionSources.comparable($0) == own }
@@ -622,7 +556,6 @@ struct ExtensionSourceSheet: View {
         step = .review(staged, review)
     }
 
-    /// Enable: the staged clone takes the source's place, trusted; the bundle's folder in the load list.
     private func enable(_ staged: ExtensionSourceManager.Clone, _ review: ExtensionSourceReview) {
         var enabled = source
         enabled.path = review.path.isEmpty ? nil : review.path
@@ -636,15 +569,12 @@ struct ExtensionSourceSheet: View {
         ExtensionSources.enable(enabled, in: &model.config, root: sources.root)
         model.save()
         model.refreshExtensions()
-        // Added: its extensions' suggestions on, as they are now (0.6.7.2).
         if let added = model.config.extensionSources.first(where: { $0.url == enabled.url }) {
             model.approveAddedSource(added, root: sources.root)
         }
         dismiss()
     }
 
-    /// Cancel: a staged clone is deleted (the one in place, if any, is left as it is); a clone still under way is
-    /// deleted when it's done.
     private func cancel() {
         cancelled.value = true
         switch step {
@@ -655,13 +585,10 @@ struct ExtensionSourceSheet: View {
     }
 }
 
-/// Set when the sheet is cancelled; a clone that finishes later reads it.
 final class CancelFlag {
     var value = false
 }
 
-/// The review itself: the warning, the bundle, its commands and what they run, its snippets (they run nothing), its
-/// preferences, where it's from.
 struct ExtensionSourceReviewView: View {
     let review: ExtensionSourceReview
 
@@ -769,11 +696,8 @@ struct ExtensionSourceReviewView: View {
     }
 }
 
-/// The menu bar panel's quiet line when extension sources have new commits ("Extension sources: 3 updates"), like the
-/// app's own update line; a click opens Settings → Custom Commands. Nothing when there are none.
 struct ExtensionSourceNotice: View {
     @ObservedObject var sources: ExtensionSourceController
-    /// The sources of the config as it is now (the self-test passes its own).
     var configured: () -> [ExtensionSource] = { LiveConfig.current.extensionSources }
     let open: () -> Void
 

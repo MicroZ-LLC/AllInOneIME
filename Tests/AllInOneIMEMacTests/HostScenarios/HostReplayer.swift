@@ -4,71 +4,41 @@ import AllInOneIMETestSupport
 import AppKit
 import InputMethodKit
 
-/// Replays a host scenario (`HostCase`) on one profile's field (`ProfiledTextClient`) through the input method's own
-/// reading and anchoring code, the Mac library's: a key's field context (`FieldReading`), the text autocomplete and the
-/// AI read (`FieldTextReading`), the panel's anchor (`FieldAnchor`), typing a result out (`TypingField`), the keys and
-/// modifier changes as AppKit hands them over and their copies (`MacKeyEvents`, `KeyEchoes`). The session is the core's
-/// (`InputSession`, a stand-in engine: `FakeEngine`). What the input method's controller does with the session's
-/// answers in the field (marked text, commits, replacements, the panel) is done here as it does it; its Chromium rows
-/// marked during a key (`markRow`), the terminal's paste and the windows themselves are not.
-///
-/// The host: a click, the field losing the focus, the input source switched and the app emptying the field do to the
-/// field what its profile says (`ProfiledTextClient`), and reach the input method as IMK hands them over:
-/// `commitComposition` on a click outside the marked text (NSTextView, a terminal, WeChat; Chromium finishes the
-/// composition itself first, then tells it), and when an AppKit field is emptied (a Chromium page tells it nothing),
-/// `deactivateServer` when the field or the window loses the focus or the input source changes, `activateServer` when it
-/// comes back; each click first of all as `SessionEvent.pointerDown` (the controller's global mouse-down monitor, which
-/// needs no Accessibility: contract v1.4). A key the input method leaves the app is typed by the app.
 @MainActor
 final class HostReplayer {
     let scenario: HostCase
     let profile: HostProfile
     let client: ProfiledTextClient
-    /// The client as the input method asks it: `client`, or a recorder's proxy of it (`IMKRecorder`).
     let field: IMKTextInput
     let session: InputSession
     private var events: HostEvents
-    /// The session's clock (`SessionServices.uptime`): the events' (`HostEvents.now`).
     private let clock: Locked<TimeInterval>
     private let inbox = Locked<[SessionEvent]>(initialState: [])
 
-    // The input method's own state, as its controller keeps it.
     private var keyEchoes = KeyEchoes()
     private var modifierEchoes = ModifierEchoes()
     private var capsLockCopies = CapsLockCopies()
     private var anchorMemory = PanelAnchor.Memory()
     private var lastAnchorByApp: [String: CGRect] = [:]
     private var fieldSession = 0
-    /// What runs on the run loop's next turn after a key (`DispatchQueue.main.async`): after Chromium's view caught up.
     private var nextTurn: [() -> Void] = []
     private var timers: [(id: TimerID, at: TimeInterval)] = []
     private var reasksAnchor = false
 
-    // The host's.
-    /// What the clipboard holds (⌘V in a command's draft reads it).
     var clipboard = ClipboardContent.none
-    /// AllInOneIME is the input source (`SWITCH abc`: ABC is, and the keys go to the app as they are).
     private var active = true
     private var capsLockOn = false
 
-    // What was seen.
     private(set) var panel: PanelModel?
     private(set) var anchor: FieldAnchor.Placed?
     private(set) var failures: [String] = []
     private(set) var trace: [String] = []
     private var language: Language
     private var switches = 0
-    /// Each key's calls through IMK since the last `EXPECT calls`.
     private var keyCalls: [[String: Int]] = []
-    /// Every key's, modifier change's and read after a pause's calls in the run (`what`: "key", "modifiers", "pause"),
-    /// and how long they took (`ProfiledTextClient.latency`).
     private(set) var everyTurn: [(what: String, calls: [String: Int], spent: TimeInterval)] = []
-    /// What the session committed since the field was last emptied, and how many of each character the field should have:
-    /// what it had, what the session committed, what the app typed or took out (`EXPECT nolost`).
     private var committed = ""
     private var expectedCounts: [Character: Int] = [:]
-    /// The marked text Chromium's page made plain text itself (a click, the focus lost), until the session commits: the
-    /// same text committed then is that text, in once (the page's insert dropped or not).
     private var pageFinished: String?
 
     init(_ scenario: HostCase, profile: HostProfile, recorder: IMKRecorder? = nil) {
@@ -81,10 +51,9 @@ final class HostReplayer {
         events = HostEvents(profile: profile, seed: scenario.source + "/" + scenario.name)
         let clock = Locked(initialState: events.now)
         self.clock = clock
-        // Chinese and English both (the default has English alone), the scenario's first: a tap of Shift goes between them.
         var config = Config.default
         for (key, value) in scenario.settings {
-            config = (try? HostScenarioSettings.applying(key, value, to: config)) ?? config  // the core's parser refuses a wrong one
+            config = (try? HostScenarioSettings.applying(key, value, to: config)) ?? config
         }
         config.uiLanguage = "en"
         config.setOrder(scenario.language == .chinese ? [Language.chinese, .english] : [Language.english, .chinese])
@@ -99,16 +68,11 @@ final class HostReplayer {
         expectedCounts = Self.counts(client.doc)
     }
 
-    /// The reading the controller does (`AllInOneIMEInputController.fieldReading`), with what only its process tells
-    /// answered as nothing here does: no secure input, no password field, no Accessibility, no terminal.
     var reading: FieldReading {
         FieldReading(isTerminal: { _ in false }, secureInputActive: { false }, blocksComposing: { _ in false },
                      passwordField: { false }, selectionMayBeUntold: nil, chromiumApp: { [profile] _ in profile.isChromium })
     }
 
-    // MARK: Running
-
-    /// Runs the scenario: the field focused in its starting language, then each step that applies to this profile.
     func run() {
         activate()
         if scenario.language != session.composer.inputLanguage { session.composer.setInputMode(scenario.language) }
@@ -144,8 +108,6 @@ final class HostReplayer {
             note("the app empties the field")
             let marked = client.markedText != nil
             client.clear()
-            // An AppKit text view tells the input method (a real NSTextField and NSTextView, 2026-11-15), and so do WebKit
-            // and Qt (`HostProfile.tellsWhenEmptied`); a Chromium page tells it nothing (#115).
             if marked, profile.tellsWhenEmptied, active { commitComposition() }
             (committed, expectedCounts, pageFinished) = ("", [:], nil)
         case let .wait(seconds):
@@ -154,8 +116,6 @@ final class HostReplayer {
             check(expectation, line: step.line)
         }
     }
-
-    // MARK: Keys
 
     private func type(_ character: Character) {
         let key = HostKeys.key(for: character)
@@ -190,14 +150,12 @@ final class HostReplayer {
                 let found = HostKeys.key(for: character)
                 let typed = flags.contains(.option) ? HostKeys.option[found.base] ?? String(character)
                     : flags.contains(.control) ? Self.control(found.base)
-                    // Shift with a letter types its capital, as the keyboard does ("shift+a" is "A").
                     : flags.contains(.shift) && character.isLetter ? String(character).uppercased() : String(character)
                 keyDown(code: found.code, characters: typed, ignoringModifiers: String(found.base), flags: flags)
             }
         }
     }
 
-    /// `body` with `modifiers` held: each pressed in turn, then released the other way round.
     private func withModifiers(_ modifiers: [String], _ body: (NSEvent.ModifierFlags) -> Void) {
         for name in modifiers {
             modifier(name, down: true)
@@ -210,7 +168,6 @@ final class HostReplayer {
         }
     }
 
-    /// The modifiers held now, with their sides' bits, and the lock.
     private var heldFlags: NSEvent.ModifierFlags {
         var flags: NSEvent.ModifierFlags = capsLockOn ? [.capsLock] : []
         for name in held {
@@ -234,8 +191,6 @@ final class HostReplayer {
         return String(UnicodeScalar(ascii & 0x1F))
     }
 
-    /// A key down from the keyboard: to the input method when it is the input source, then to the app if it left it. None
-    /// reaches a field that lost the focus (another field or app has the keys), as the core's runner has it.
     private func keyDown(code: UInt16, characters: String, ignoringModifiers: String, flags: NSEvent.ModifierFlags) {
         guard client.focused else { return }
         guard let event = events.keyDown(keyCode: code, characters: characters, ignoringModifiers: ignoringModifiers, flags: flags) else {
@@ -249,7 +204,7 @@ final class HostReplayer {
         let handled = handleKeyDown(event)
         if !handled {
             appHandles(event)
-            events.sendsCopy(of: event)  // Chromium hands an unhandled key over again
+            events.sendsCopy(of: event)
         }
     }
 
@@ -259,8 +214,6 @@ final class HostReplayer {
         events.sendsCopy(of: event)
     }
 
-    /// The controller's `handleKeyDown`: a copy of a key answered as the first was; a new one read, handed to the session,
-    /// its answer done in the field; the run loop's next turn after it.
     @discardableResult
     private func handleKeyDown(_ event: NSEvent) -> Bool {
         let key = MacKeyEvents.echoKey(event)
@@ -280,7 +233,6 @@ final class HostReplayer {
         return response.handled
     }
 
-    /// The controller's `handleFlagsChanged`: a copy dropped (`MacKeyEvents.copy`); else read and handed to the session.
     private func handleFlagsChanged(_ event: NSEvent) {
         if let copy = MacKeyEvents.copy(event, now: events.now, echoes: &modifierEchoes, capsLock: &capsLockCopies,
                                         lockOn: { [capsLockOn] in capsLockOn }) {
@@ -296,8 +248,6 @@ final class HostReplayer {
         endTurn()
     }
 
-    /// A key the input method left the app, done by the app: it types what the key types, takes a character out (⌫),
-    /// moves the caret (← →), undoes (⌘Z).
     private func appHandles(_ event: NSEvent) {
         let flags = event.modifierFlags
         let before = client.doc
@@ -315,15 +265,11 @@ final class HostReplayer {
         }
     }
 
-    // MARK: The host
-
     private func click(_ offset: Int?) {
         mouseDown()
         if let offset {
             note("a click at \(offset)")
             if profile.clickCommitsMarkedText {
-                // The page commits the marked text, then tells the input method (IMK's commitComposition: a real Brave; Qt's
-                // `discardMarkedText`, taken as cancelComposition).
                 let marked = client.markedText != nil
                 pageFinishes { client.finishComposingText() }
                 if marked, profile == .qt { cancelComposition() } else if marked { commitComposition() }
@@ -355,8 +301,6 @@ final class HostReplayer {
     private func switchSource(toABC abc: Bool) {
         note(abc ? "the input source switched to ABC" : "back to AllInOneIME")
         if abc, active {
-            // Leaving for another input source isn't the field losing the focus: what is typed goes (the system has
-            // the input method commit first, as the core's runner has it; the controller drops a kept draft then).
             commitComposition()
             deactivate()
             active = false
@@ -366,22 +310,18 @@ final class HostReplayer {
         }
     }
 
-    /// A mouse down outside the input method's windows, told by its global monitor (`watchPointerDowns`).
     private func mouseDown() {
         guard active else { return }
         apply(session.handle(.pointerDown).outputs)
         settle()
     }
 
-    /// The field loses the focus (`HostProfile`: Chromium's page commits the marked text, and drops what comes after);
-    /// then the input method lets it go.
     private func loseFocus() {
         pageFinishes { client.resign() }
         if active { deactivate() }
         client.deactivated()
     }
 
-    /// `activateServer`: a field of its own (marked text, field session), the session told.
     private func activate() {
         fieldSession += 1
         apply(session.handle(.focus(FieldInfo(app: client.bundleIdentifier(), terminal: false))).outputs)
@@ -389,7 +329,6 @@ final class HostReplayer {
         settle()
     }
 
-    /// `deactivateServer`: the session told the field is left (it commits), into the field still the client.
     private func deactivate() {
         apply(session.handle(.blur).outputs)
         fieldSession += 1
@@ -397,33 +336,27 @@ final class HostReplayer {
         settle()
     }
 
-    /// `commitComposition`: the app wants everything in now (a click elsewhere in it).
     private func commitComposition() {
         apply(session.handle(.commit).outputs)
         settle()
     }
 
-    /// `cancelComposition`: the app ended the composition itself (the controller's: `.cancel`).
     private func cancelComposition() {
         apply(session.handle(.cancel).outputs)
         settle()
     }
-
-    // MARK: Turns and time
 
     private func beginTurn() {
         client.beginTurn()
         client.resetCalls()
     }
 
-    /// The key is done: its calls counted, Chromium's view caught up, then what waits for the run loop's next turn.
     private func endTurn() {
         keyCalls.append(client.calls)
         client.endTurn()
         settle()
     }
 
-    /// The run loop's next turn: what waited for it, the anchor asked again, the session's work's answers.
     private func settle() {
         while !nextTurn.isEmpty {
             let work = nextTurn
@@ -439,7 +372,6 @@ final class HostReplayer {
         noteLanguage()
     }
 
-    /// The clock `seconds` on: each copy the host sends and each timer due on the way, in time order.
     private func advance(by seconds: TimeInterval) {
         let target = events.now + seconds
         while true {
@@ -486,10 +418,7 @@ final class HostReplayer {
     }
 }
 
-// MARK: - The session's answers, done in the field
-
 extension HostReplayer {
-    /// The controller's `apply`, for what reaches the field and the panel.
     private func apply(_ outputs: [SessionOutput]) {
         var check: ReplacementCheck?
         for output in outputs {
@@ -545,12 +474,10 @@ extension HostReplayer {
         }
     }
 
-    /// Text in, in place of the marked text (or `range`, or the selection): what the session committed, and what it took
-    /// out of the field's text (a selection typed over), for `EXPECT nolost`.
     private func insert(_ text: String, replacing range: NSRange? = nil) {
         committed += text
         if pageFinished == text {
-            pageFinished = nil  // in already: the page made the marked text plain text, and this is that text
+            pageFinished = nil
         } else {
             for character in text { expectedCounts[character, default: 0] += 1 }
         }
@@ -559,9 +486,6 @@ extension HostReplayer {
         note("committed \(text.debugDescription)")
     }
 
-
-    /// What of the field's own text an insertion takes out: `range` (where the field has it), else the selection; none
-    /// in place of marked text (it isn't the field's text) or where the field drops what comes (it lost the focus).
     private func replacedText(by range: NSRange?) -> String {
         let state = client.state, length = (state.text as NSString).length
         guard client.focused else { return "" }
@@ -577,8 +501,6 @@ extension HostReplayer {
         return (state.text as NSString).substring(with: target)
     }
 
-    /// The controller's `showPanel` and `anchor`: shown under the rect the field tells (`FieldAnchor.place`), its window
-    /// learned once, no Accessibility; asked again on the next turn where that wasn't one to trust.
     private func showPanel(_ model: PanelModel?) {
         guard let model else {
             (panel, anchor, reasksAnchor) = (nil, nil, false)
@@ -601,8 +523,6 @@ extension HostReplayer {
         if let found { anchor = FieldAnchor.Placed(told: found, placement: PanelAnchor.Placement(rect: found, source: .field)) }
     }
 
-    /// The controller's `typeOut`, at once: `TypeOut.Typist` into the field (`TypingField`), no typos, a turn for a field
-    /// that tells its caret late.
     private func typeOut(_ text: String) {
         let typing = TypingField(field, pastesControls: false)
         let plan = TypeOut.plan(for: text, rate: session.typeOutRate, varies: false, mistakes: false)
@@ -617,8 +537,6 @@ extension HostReplayer {
         note("typed out \(text.debugDescription)")
     }
 
-    /// `body` has Chromium's page make the marked text plain text itself (`finishComposingText`): in the field now, as
-    /// the app's own (`EXPECT nolost`), and the text the session commits next if it is the same.
     private func pageFinishes(_ body: () -> Void) {
         let marked = client.markedText
         let before = client.doc
@@ -628,7 +546,6 @@ extension HostReplayer {
         pageFinished = marked
     }
 
-    /// The app changed the field on its own (`appHandles`): what it typed or took out counts for `EXPECT nolost`.
     private func appChanged(from before: String) {
         let (old, new) = (Self.counts(before), Self.counts(client.doc))
         for character in Set(old.keys).union(new.keys) {
@@ -640,7 +557,6 @@ extension HostReplayer {
         text.reduce(into: [:]) { $0[$1, default: 0] += 1 }
     }
 
-    /// `text` without its syllable splits: the spaces between two Latin letters.
     static func unsplit(_ text: String) -> String {
         let characters = Array(text)
         var kept = ""
@@ -654,14 +570,11 @@ extension HostReplayer {
     }
 }
 
-// MARK: - Expectations
-
 extension HostReplayer {
     private func check(_ expectation: HostCase.Expectation, line: Int) {
         func fail(_ message: String) { failures.append("line \(line): \(message)") }
         switch expectation {
         case let .doc(expected):
-            // `|` and `[…]` in it are the caret and the selection, checked too (contract v1.3, as the core's runner does).
             let markup = (try? HostText(markup: expected)) ?? HostText()
             if client.doc != markup.text {
                 fail("doc is \(client.doc.debugDescription), expected \(markup.text.debugDescription)")
@@ -676,7 +589,6 @@ extension HostReplayer {
         case let .preedit(expected, caret):
             let input = panel?.input
             let line = input.map { $0.prompt + $0.text }.flatMap { $0.isEmpty ? nil : $0 }
-            // A syllable split isn't compared (the core's runner does the same): librime shows "ni hao", the fake "nihao".
             if line.map(Self.unsplit) != expected.map(Self.unsplit) {
                 fail("preedit is \(line?.debugDescription ?? "none"), expected \(expected?.debugDescription ?? "none")")
             } else if let caret, let expected, let line, let input {
@@ -691,7 +603,6 @@ extension HostReplayer {
             let now = session.composer.inputLanguage
             if now != expected { fail("language is \(now.rawValue), expected \(expected.rawValue)") }
         case let .contextBefore(expected):
-            // What a pause reads (autocomplete's `SessionOutput.readField`), as the field tells it now.
             let read = reading.contextAfterPause(in: client, id: 1).text?.before
             if read != expected {
                 fail("context before is \(read?.debugDescription ?? "unreadable"), expected \(expected?.debugDescription ?? "unreadable")")
@@ -717,7 +628,6 @@ extension HostReplayer {
         }
     }
 
-    /// Shown: the session has a panel up, and the Mac put it on the screen (`FieldAnchor`).
     private func checkPanel(shown: Bool, fail: (String) -> Void) {
         guard shown else {
             if panel != nil { fail("the panel is shown, expected hidden") }

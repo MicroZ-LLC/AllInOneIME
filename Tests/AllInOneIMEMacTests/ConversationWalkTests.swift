@@ -4,8 +4,6 @@ import ApplicationServices
 import Foundation
 import Testing
 
-/// What the walk above a chat's composer takes (`ConversationWalk`) and what the reader makes of it (0.7.7, revision 7):
-/// only the field's pane; a list's rows are messages, a row each; where nothing tells rows, lines.
 struct ConversationWalkTests {
     let en = InterfaceWords(language: "en")
 
@@ -16,13 +14,10 @@ struct ConversationWalkTests {
         return (tree, try #require(source))
     }
 
-    /// The elements (by number) whose text `source` holds.
     func elements(_ source: FrontContext.Source) -> Set<Int> {
         FixtureTree.elements(in: FrontContext(app: "Chat", source: source).text(limit: ReplyContext.Limits.message))
     }
 
-    /// A web chat with no list: its pane's static texts above the composer as lines (nothing tells where a message ends),
-    /// never the navigation beside the pane nor the pane's header bar.
     @Test func aPageWithNoListGivesThePanesLines() throws {
         let (tree, source) = try read("""
         AXWindow (0,0,800,600) title=T5|nl=0
@@ -43,8 +38,6 @@ struct ConversationWalkTests {
         #expect(elements(source).isSubset(of: tree.numbers(in: 7)))
     }
 
-    /// A native chat (Messages' shape) whose messages are no list's rows: the transcript's texts as lines, nothing of the
-    /// list of conversations past the splitter.
     @Test func aNativeTranscriptWithNoRowsGivesLines() throws {
         let (tree, source) = try read("""
         AXWindow (0,0,800,600) title=T8|nl=0
@@ -67,8 +60,6 @@ struct ConversationWalkTests {
         #expect(elements(source).count == 3)
     }
 
-    /// A native chat whose messages are a table's rows: a message a row, its sender and its text on one line; never the
-    /// table's column.
     @Test func aNativeTablesRowsAreMessages() throws {
         let (_, source) = try read("""
         AXWindow (0,0,800,600) title=T8|nl=0
@@ -95,8 +86,6 @@ struct ConversationWalkTests {
         #expect(messages.map { FixtureTree.elements(in: $0).sorted() } == [[7, 8], [11, 12], [15, 16]])
     }
 
-    /// What the reader read before the rule stays: a page's texts above the composer as far as the characters allow, the
-    /// nearest kept.
     @Test func thePageIsReadNearestFirstAsFarAsTheCharactersGo() throws {
         let (_, source) = try read("""
         AXWindow (0,0,800,600)
@@ -111,12 +100,10 @@ struct ConversationWalkTests {
     }
 }
 
-/// How a list's rows become messages (`ConversationRows`).
 struct ConversationRowsTests {
     typealias Piece = ConversationRows.Piece
 
     @Test func aMessageIsItsRowItsSenderAndItsTextOnce() {
-        // As the walk reads them: the last row first, each from its end.
         let pieces = [
             Piece(text: "👍 1", row: 1, label: true),
             Piece(text: "see https://example.com", row: 1),
@@ -134,8 +121,8 @@ struct ConversationRowsTests {
     @Test func aMessagesIDEndsInItsTime() {
         #expect(ConversationRows.isMessageID("message-list_1700000100.000100"))
         #expect(ConversationRows.isMessageID("1700000100.000100"))
-        #expect(!ConversationRows.isMessageID("message-list_0000000000.000001"))  // the foreword
-        #expect(!ConversationRows.isMessageID("message-list_1700000000000.D00EXAMPLE0"))  // a day's pinned date
+        #expect(!ConversationRows.isMessageID("message-list_0000000000.000001"))
+        #expect(!ConversationRows.isMessageID("message-list_1700000000000.D00EXAMPLE0"))
         #expect(!ConversationRows.isMessageID("message-list_1700000000000divider"))
         #expect(!ConversationRows.isMessageID("message-list_bottomSpacer"))
         #expect(!ConversationRows.isMessageID("message-list_12.5"))

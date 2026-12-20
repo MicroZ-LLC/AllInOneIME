@@ -57,22 +57,15 @@ func printError(_ message: String) {
     FileHandle.standardError.write(Data((message + "\n").utf8))
 }
 
-/// The value after `name` in a developer command's `arguments` (`--key BASE64`); nil when there is none.
 func option(_ name: String, in arguments: [String]) -> String? {
     arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
 }
 
-// Where level one keeps its data (`RimeDirectories`): RimeDirectories.swift.
-// Fuzzy pinyin's patch and the schema list (`RimeFuzzy`): RimeFuzzy.swift.
-
-/// Opens the settings window when the input method is "opened" again (the AllInOneIME Settings app does
-/// that). The text input system never sends reopen events, so typing is unaffected.
 final class IMEAppDelegate: NSObject, NSApplicationDelegate {
     static let shared = IMEAppDelegate()
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         MainActor.assumeIsolated {
-            // The Settings app's reopen after it asked for the start (`StartWindow.showNotification`): not Settings over it.
             if let shown = StartWindow.shownAt, Date().timeIntervalSince(shown) < 5 { return }
             UpdateController.shared.settingsReopened()
         }
@@ -81,15 +74,12 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         finishQuit {
-            // AppKit runs a modal loop while it waits for this reply.
             RunLoop.main.perform(inModes: [.common, .modalPanel]) { NSApp.reply(toApplicationShouldTerminate: true) }
         }
         return .terminateLater
     }
 }
 
-/// Quitting: what runs is stopped and what is being written finished, within the watchdog's 2 seconds (`QuitCleanup`);
-/// the recent questions' writes too, which their store registers (`QuestionHistoryStore.drain`, `QuitCleanup.waitFor`).
 private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
     guard QuitCleanup.begin() else { return }
     QuitCleanup.run([
@@ -110,8 +100,6 @@ private let terminationSignal: DispatchSourceSignal = {
 }()
 
 func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
-    // An Objective-C exception AppKit catches crashes the input method with a report, never runs on with a lock taken
-    // (`ExceptionLog.crashOnExceptions`): before the application, which reads it as it is made.
     ExceptionLog.crashOnExceptions()
     let app = NSApplication.shared
     app.delegate = IMEAppDelegate.shared
@@ -124,67 +112,35 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     log.info("IMKServer started: \(name, privacy: .public)")
     terminationSignal.resume()
-    // Quitting (an update, Quit, logging out: `exit`) waits a second at most for librime's deployment or the learned
-    // words' sync, then ends without them (`RimeService.exitWaitLimit`).
     RimeService.exitWaitLimit = 1
-    // What every field's panel shares, wired once (`SessionServices.wireUI`), before the first field's session.
     MainActor.assumeIsolated { SessionServices.wireUI() }
-    // The login shell's PATH, read once in the background: a script extension's first run doesn't wait for it, and the
-    // main thread never does (the fallback PATH until then: `ShellEnvironment.path`).
     ShellEnvironment.warmUp()
-    // A custom command a built-in now has the name of (a custom @reply): renamed in the config, said once in the next
-    // text field (`BuiltinRenames`).
     BuiltinRenames.apply()
-    // What 0.6.6 and earlier learned outside the one local store of what is learned (Settings v2 §3.2), moved into it.
     MainActor.assumeIsolated { LearnedShared.moveInWhatWasLearnedBefore() }
-    // Older versions kept their sentence mode switch here (first as aiEnabled); nothing reads it now.
     for key in ["sentenceMode", "aiEnabled"] { UserDefaults.standard.removeObject(forKey: key) }
-    // Background @agent tasks: notifications, and tasks from before a restart watched again.
-    // And which of this app's own windows is key, for never reading this process through Accessibility (`FocusedField`).
     MainActor.assumeIsolated { AgentMonitor.shared.setUp(); FocusedField.trackOwnKeyWindow() }
-    // Chrome's page tree turned on by an earlier run that didn't turn it off (a crash, a reinstall): off again.
     PageContextReader.releaseLeftOver()
-    // The menu bar icon (on by default) and its panel, once the server and Rime are up. The notes @note
-    // saves are recorded whether the panel is shown or not, so that it lists them when it drops down.
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
             FloatingPanel.shared.recordSavedNotes()
             MenuBarIcon.shared.apply(LiveConfig.current.menuBarIcon)
         }
     }
-    // The window the AllInOneIME Settings app asked for: the start a fresh install opens (once), or Settings.
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
-    // librime on the Chinese pack if it's installed; an upgraded user who had Chinese gets it downloaded.
     MainActor.assumeIsolated { LanguagePackManager.shared.launch() }
-    // Whether the input source is enabled (the user adds a new one in System Settings): About shows the step until it is.
     MainActor.assumeIsolated { InputSourceStatus.shared.start() }
-    // What the last update did, and a look for the next one if a day has passed (in the background).
     MainActor.assumeIsolated { UpdateController.shared.start() }
-    // What the move to this system identity left (`IdentityFinish`): the login keychain's keys handed over imported, the
-    // move's cleanup record finished; in the background, by the installed input method only.
     if UpdateLocations.runningIsInstalled {
         IdentityFinish.system(say: { line in log.notice("\(line, privacy: .public)") }).start()
     }
-    // Extension sources: checked about 30 s from now, then once a day, if they check by themselves (only ever noted).
     MainActor.assumeIsolated { ExtensionSourceController.shared.start() }
-    // A plugin found for the first time (installed, put in the plugins folder, or there before 0.6.7.2): its completion
-    // sources on, as each scan of the plugins folder finds it.
     LivePlugins.found = { plugins in MainActor.assumeIsolated { SuggestionsShared.pluginsFound(plugins) } }
-    // The extensions and plugins found in the background now, not at the first field's focus: the first "@" has them; a
-    // rebuild that lands while an "@" list is open shows them there at once.
     LiveExtensions.changed = { MainActor.assumeIsolated { AllInOneIMEInputController.activeController?.commandsChanged() } }
     LivePlugins.changed = { MainActor.assumeIsolated { AllInOneIMEInputController.activeController?.commandsChanged() } }
     LiveExtensions.prepare(LiveConfig.current)
     LivePlugins.prepare()
-    // The script extensions' status lines kept from the last launch, read off the main thread now, not on the key that
-    // first shows one.
     MainActor.assumeIsolated { ScriptStatus.shared.prepare() }
-    // English words learned (candidates removed) while the config file didn't parse (or couldn't be written): written
-    // once it parses again.
     LiveConfig.parsedAnew = { SessionServices.englishWordsWriter.retry() }
-    // This week's stats: the user's own commands deleted or renamed keep no name there, now and each time the config
-    // file is read anew (`WeekStatsShared.keepOwnCommands`).
-    // The questions' sessions follow it too: another backend picked in the file, the old one's process ends.
     let retryEnglishWords = LiveConfig.parsedAnew
     LiveConfig.parsedAnew = {
         retryEnglishWords()
@@ -192,32 +148,20 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
         sharedConverter.questionSessionsFollow(LiveConfig.current)
     }
     WeekStatsShared.keepOwnCommands()
-    // Translate as You Type goes off when another app becomes active, a text field in it or not.
     MainActor.assumeIsolated { TranslateModeShared.watchApps() }
-    // A forget of the recent questions an earlier launch left under way (a quit, a crash, a failed delete) finished first,
-    // before the sync or a text field reads them (`QuestionHistoryStore.finishForgetAtLaunch`). Then sync through iCloud,
-    // if it is on: a first run in a moment, then as files change.
     MainActor.assumeIsolated { QuestionHistoryStore.finishForgetAtLaunch(); ICloudSyncController.shared.start() }
-    // Clipboard history: a look at the clipboard's change count each second (⌃V lists what was copied).
     MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }) }
-    // Without librime (no Chinese pack), what the first key and panel would wait for is made ready a moment after launch;
-    // with it, once it is ready (`RimeReadinessLogger`).
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
         MainActor.assumeIsolated { if !RimeService.shared.isStarted { LaunchWarmUp.run() } }
     }
-    // The system's languages changed (System Settings → General → Language & Region): with no characters picked, the
-    // candidates follow them as the rest does (a text field focused checks too).
     let localeChanged = NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil,
                                                                queue: .main) { _ in
         MainActor.assumeIsolated { RimeFuzzy.follow(LiveConfig.currentIfValid) }
     }
-    // A stall of the main thread and the Objective-C exceptions logged, with their threads and stacks (`HangLog`).
     withExtendedLifetime((server, localeChanged, HangLog.start())) { app.run() }
     exit(0)
 }
 
-/// Deploys the Chinese pack into the user's directory now, so the first keystroke after installing
-/// doesn't wait for it. Without the pack there is nothing to deploy: English needs no dictionaries.
 func prepareDictionaries() {
     guard RimeDirectories.shared != nil else {
         print("dictionaries: no Chinese pack (English only; Chinese is added in Settings → Input with +)")
@@ -250,13 +194,8 @@ func register() -> Int32 {
         printError("registered, but input source \(InputSourceRegistrar.sourceID) did not appear")
         return 1
     }
-    // Registered only, never enabled or selected: macOS doesn't let a program enable a third-party input method (asked,
-    // it changes nothing and opens System Settings → Keyboard by itself); the user adds it there once. Enabled already
-    // (added by the user; an update of one they have), it stays so, and selected if it was: Text Input Sources keeps both.
     let enabled = InputSourceRegistrar.waitUntilEnabled(timeout: 2)
     if enabled {
-        // Enabled by a program (an earlier version's install), it isn't in the user's input sources, which
-        // Ctrl+Space goes by: keep it there as well (see InputSourceList).
         switch InputSourceRegistrar.updateUserList({ InputSourceList.adding(InputSourceRegistrar.bundleID, to: $0) }) {
         case .written: print("input list:  added to your input sources (Ctrl+Space reaches it now)")
         case .failed: printError("could not add it to your input sources (\(InputSourceList.domain))")
@@ -266,7 +205,6 @@ func register() -> Int32 {
     prepareDictionaries()
     _ = printStatus()
     if !enabled {
-        // In the interface language (the setting, else the system's): the menu names are the system's.
         UIText.choice = (try? Config.load())?.uiLanguage
         print(tr("""
 
@@ -318,9 +256,8 @@ func printStatus() -> Int32 {
             print("apple model: \(AppleModel.system.availability.rawValue)")
         } else if config.provider != .bedrock {
             let source = APIKeys.source(config.provider).sent(by: config.provider, in: config)
-            print("api key:     \(source == .none ? "✗ none" : "found")")  // not read: no keychain prompt
+            print("api key:     \(source == .none ? "✗ none" : "found")")
         } else {
-            // Read from the files and the SSO sign-in only: no program run, nothing fetched.
             let status = AWSCredentialResolver.shared.status(profile: config.awsProfile)
             let region = config.region ?? status.region ?? "us-east-1"
             print("aws:         " + (status.isReady ? "profile \(config.awsProfile), region \(region), " : "✗ ") + status.line(chinese: false))
@@ -355,8 +292,6 @@ func printStatus() -> Int32 {
     return 0
 }
 
-/// `--install-pack ID [--library URL] [--key BASE64] [--packs-dir DIR]`: the settings' download, from a
-/// terminal (and against a test library: another key, plain http to this Mac).
 func installPack(_ arguments: [String]) -> Int32 {
     guard let id = arguments.first, let pack = LanguagePack.catalog.first(where: { $0.id == id }) else {
         printError("usage: --install-pack \(LanguagePack.catalog.map(\.id).joined(separator: "|")) [--library URL] [--key BASE64] [--packs-dir DIR]")
@@ -394,9 +329,6 @@ func installPack(_ arguments: [String]) -> Int32 {
     }
 }
 
-/// `--adopt-pack DATA [VERSION]`: the Chinese pack from a Rime data folder, without downloading (the
-/// developer's ThirdParty/rime-data, or what an older app bundled: `make install` does that). Its `lua/` (rime-ice's
-/// scripts, as `make pack` puts them in the pack: `make install-pack`) is kept, and checked as a download's is.
 func adoptPack(_ arguments: [String]) -> Int32 {
     guard let path = arguments.first else {
         printError("usage: --adopt-pack DATA [VERSION]")
@@ -413,37 +345,28 @@ func adoptPack(_ arguments: [String]) -> Int32 {
     }
 }
 
-// A command's program that exits before reading all it is sent (`@py`, a custom run command) closes its
-// pipe: writing to it must fail, not end the input method (and the text being typed) with SIGPIPE.
 signal(SIGPIPE, SIG_IGN)
 
-// What the core needs of the Mac (programs with the login shell's environment, the keychain, JavaScriptCore …),
-// before anything uses it: the plugin and `@js` processes below too.
 Platform.current = .mac
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 
-// A script plugin's own process (started by the input method): nothing else runs, nothing else is printed.
 if arguments.first == "--run-plugin" {
     guard let invocation = PluginHost.invocation(Array(arguments.dropFirst())) else { exit(2) }
-    // A completion script's load or query (suggestions), its ctx on standard input.
     if let function = PluginHost.completionFunction(Array(arguments.dropFirst())) {
         exit(PluginHost.runCompletion(directory: invocation.directory, function: function))
     }
     exit(PluginHost.run(directory: invocation.directory, language: invocation.language, preferences: invocation.preferences))
 }
-// The same for `@js` code (`InlineCode`): the code on standard input, what it prints on standard output.
 if arguments.first == InlineCode.javaScriptHostOption {
     exit(InlineCode.runJavaScriptHost())
 }
 
-// The bundle's version, and nothing else: the updater checks with it that a new input method starts.
 if arguments.first == "--version" {
     print(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? AppVersion.string)
     exit(0)
 }
 
-// Hidden: the two-Mac check of key sync, on the self-test's own synced items only (`KeychainProbe`).
 if arguments.first == "--keychain-probe" {
     exit(KeychainProbe.run(Array(arguments.dropFirst())))
 }
@@ -460,8 +383,7 @@ case "--selftest":
         RimeDirectories.override = URL(fileURLWithPath: arguments[index + 1])
     }
     let directory = URL(fileURLWithPath: arguments.count > 1 && !arguments[1].hasPrefix("--") ? arguments[1] : "/tmp/allinoneime-selftest")
-    _ = ShellEnvironment.current  // the login shell's answer, as the input method has it once it has warmed up
-    // As at launch: the app, then the panels' shared wiring (`SessionServices.wireUI`).
+    _ = ShellEnvironment.current
     _ = NSApplication.shared
     MainActor.assumeIsolated { SessionServices.wireUI() }
     exit(MainActor.assumeIsolated {
@@ -474,21 +396,16 @@ case "--showcase":
     MainActor.assumeIsolated { PanelShowcase.run(output: directory, dark: arguments.contains("dark"), chinese: arguments.contains("zh"), options: arguments) }
 case "--settings-image":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-settings")
-    _ = ShellEnvironment.current  // the agents installed as the window shows them once the login shell has answered
-    // `zh`, `dark`, and options of the form `name=value` (`SettingsPageImages.run(output:options:)`).
+    _ = ShellEnvironment.current
     MainActor.assumeIsolated { SettingsPageImages.run(output: directory, options: Array(arguments.dropFirst())) }
 case "--week-stats-images":
-    // This week's stats as the design shows them, with its sample week (`WeekStatsImages`).
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-week-stats")
     MainActor.assumeIsolated { WeekStatsImages.run(output: directory) }
 case "--page-context":
-    // `--page-context [request]`: what `@agent` would take along from the Chrome page in front, printed (nothing is
-    // sent). Needs Accessibility for the process that runs it.
     guard let chrome = NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").first else {
         print("Google Chrome isn't running"); exit(1)
     }
     guard AXIsProcessTrusted() else { print("Accessibility isn't allowed for this process"); exit(1) }
-    // As when `@agent` starts being written: the page tree is asked for (and given back after).
     PageContextReader.wake(pid: chrome.processIdentifier)
     let mouse = NSEvent.mouseLocation, height = NSScreen.screens.first?.frame.height ?? 0
     let started = Date()
@@ -515,13 +432,10 @@ case "--update-sources":
 case "--list-extensions":
     exit(ExtensionSourceCommands.list(Array(arguments.dropFirst())))
 case "--apply-update":
-    // The updater's helper (`UpdateHelper`), started by the input method on an update it staged.
     exit(UpdateHelper.run(Array(arguments.dropFirst())))
 case "--settings":
-    // Started by the AllInOneIME Settings app: serve as the input method and show the settings window.
     runServer(showSettings: true)
 case "--start":
-    // Started by the AllInOneIME Settings app after a fresh install: the start (#122), once; else Settings.
     runServer(showStart: true)
 case "-h", "--help":
     print(usage)
@@ -530,6 +444,5 @@ case let flag? where flag.hasPrefix("--"):
     printError("unknown option \(flag)\n\n\(usage)")
     exit(2)
 default:
-    // Launched by the system (possibly with -psn_… or other AppKit arguments).
     runServer()
 }

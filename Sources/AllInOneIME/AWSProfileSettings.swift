@@ -2,20 +2,14 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// Settings → AI Provider (Bedrock): every AWS profile with its kind, and the chosen one's status line (its kind, when
-/// its credentials expire, what's wrong and the command that fixes it). Read off the main thread (the files, the login
-/// shell's variables, the SSO sign-in's end); nothing is run or fetched here: Test Connection does that.
 @MainActor
 final class AWSProfileModel: ObservableObject {
     @Published private(set) var summaries: [AWSProfileSummary] = []
     @Published private(set) var status: AWSProfileStatus?
-    /// The profiles a request may name, with their kinds, for the AI's status (`AIFacts.awsProfiles`); nil: not read yet.
     @Published private(set) var requestProfiles: [AWSProfileSummary]?
-    /// The input method's; the README images give a sample one.
     var resolver = AWSCredentialResolver.shared
     private var generation = 0
 
-    /// Reads them again in the background (the window opening, another profile picked, Test Connection done).
     func refresh(profile: String) {
         generation += 1
         let resolver = resolver, current = generation
@@ -30,7 +24,6 @@ final class AWSProfileModel: ObservableObject {
         }
     }
 
-    /// Reads them again and waits for that (the status row's loop).
     func reread(profile: String) async {
         generation += 1
         let resolver = resolver, current = generation
@@ -43,7 +36,6 @@ final class AWSProfileModel: ObservableObject {
         self.requestProfiles = requestProfiles
     }
 
-    /// Reads them now (the self-test, the README images).
     func load(profile: String) {
         generation += 1
         summaries = resolver.profiles()
@@ -51,35 +43,29 @@ final class AWSProfileModel: ObservableObject {
         requestProfiles = resolver.requestProfiles()
     }
 
-    /// The status read for `profile` (nil: not read yet, or for another).
     func status(for profile: String) -> AWSProfileStatus? {
         let name = profile.trimmingCharacters(in: .whitespaces)
         guard let status, status.profile == (name.isEmpty ? "default" : name) else { return nil }
         return status
     }
 
-    /// "dev — Role via base".
     func label(_ name: String, shownAs: String? = nil) -> String {
         guard let kind = summaries.first(where: { $0.name == name })?.kind else { return shownAs ?? name }
         return (shownAs ?? name) + "  —  " + kind.label(language: UIText.language)
     }
 
-    /// The status line, in the window's language.
     func line(profile: String) -> String {
         guard let status = status(for: profile) else { return tr("正在读取 profile…", "Reading the profile…") }
         return status.line(language: UIText.language)
     }
 }
 
-/// The AWS Profile picker: every profile, its kind next to its name.
 struct AWSProfilePicker: View {
     @Binding var selection: String
     let names: [String]
-    /// Screenshots: the name shown for the selected one.
     let shownAs: String?
     @ObservedObject var aws: AWSProfileModel
 
-    /// The profiles as the resolver lists them once read (the files the environment names), the chosen one always.
     private var shownNames: [String] {
         var list = aws.summaries.isEmpty ? names : aws.summaries.map(\.name)
         if !list.contains(selection) { list.insert(selection, at: 0) }
@@ -95,14 +81,10 @@ struct AWSProfilePicker: View {
     }
 }
 
-/// Under the region: the profile's status line, and for an SSO sign-in to renew, its command with Copy Command and Open
-/// in Terminal.
 struct AWSProfileStatusRow: View {
     let profile: String
     @ObservedObject var aws: AWSProfileModel
-    /// Screenshots: the name shown in place of the profile's own.
     var shownAs: String?
-    /// Bedrock's model ID as it is sent, where it isn't the one set (`SettingsModel.bedrockModelSent`).
     var modelSent: String?
 
     var body: some View {
@@ -127,8 +109,6 @@ struct AWSProfileStatusRow: View {
             }
             if let modelSent { Text(modelSent).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         }
-        // Read when shown and again at each boundary (credentials expiring, a sign-in ending, at least every minute), so the
-        // line never goes stale while the window stays open; coming back to the window reads it too (`didBecomeKey`).
         .task(id: profile) {
             while !Task.isCancelled {
                 await aws.reread(profile: profile)
@@ -143,8 +123,6 @@ struct AWSProfileStatusRow: View {
         return text.replacingOccurrences(of: profile, with: shownAs)
     }
 
-    /// The command in a new Terminal window, as `@agent` opens one (`TerminalLauncher`): its words as they are, never
-    /// through a shell.
     static func openInTerminal(_ command: String) {
         guard let arguments = try? AWSCredentialProcess.arguments(command) else { return }
         do {
@@ -156,13 +134,9 @@ struct AWSProfileStatusRow: View {
 }
 
 extension SettingsModel {
-    /// Under Bedrock's settings, the model ID sent to the region (the field's, else the profile's) where it isn't the one
-    /// set: "Sent as eu.anthropic.… in eu-west-1" (`UIText.bedrockModelSent`). Nil where it is.
     var bedrockModelSent: String? { UIText.bedrockModelSent(config, profileRegion: profileRegion) }
 }
 
-/// Sample AWS profiles for the settings' images (`--settings-image`): made-up names, keys and sign-ins in a folder of
-/// their own, never the user's ~/.aws; STS and the SSO portal are answered here (nothing goes online, nothing runs).
 @MainActor
 enum AWSProfileSamples {
     static let config = """
@@ -212,8 +186,6 @@ enum AWSProfileSamples {
         aws_secret_access_key = je7MtGbClwBF/2Zp9Utk/h3yCo8nvbEXAMPLEKEY
         """
 
-    /// The samples written into `folder` (its `.aws`, its SSO sign-ins: my-sso for 3 more hours, old-sso expired), and a
-    /// resolver over them whose STS and SSO answers are canned.
     static func resolver(in folder: URL, now: Date = Date()) -> AWSCredentialResolver {
         let files = AWSFileLocations(environment: ["HOME": folder.path])
         try? FileManager.default.createDirectory(at: files.ssoCache, withIntermediateDirectories: true)
@@ -238,11 +210,8 @@ enum AWSProfileSamples {
             environment: ["HOME": folder.path], runProcess: { _ in throw AWSProcessError.notFound("my-creds") }, send: send))
     }
 
-    /// Where `use` put them (`render` deletes it).
     private static var folder: URL?
 
-    /// The window's AWS profiles from the samples (in a temporary folder): "default" chosen (static keys), dev and
-    /// sso-dev already fetched.
     static func use(in model: SettingsModel) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AllInOneIME-aws-samples-\(UUID().uuidString)")
         Self.folder = folder
@@ -260,12 +229,10 @@ enum AWSProfileSamples {
         model.aws.load(profile: "default")
     }
 
-    /// Settings → AI Provider with a role, an SSO profile and an SSO sign-in that expired (with its command):
-    /// `settings-provider-aws-<role|sso|sso-expired>.png`.
     static func render(_ model: SettingsModel, to output: URL, appearance: NSAppearance.Name) {
         let (ai, provider, profile, shownAs) = (model.config.ai, model.config.provider, model.config.awsProfile, model.profileShownAs)
         model.config.ai = .provider(.bedrock)
-        model.profileShownAs = nil  // sample names
+        model.profileShownAs = nil
         for (name, file) in [("dev", "aws-role"), ("sso-dev", "aws-sso"), ("sso-old", "aws-sso-expired")] {
             model.config.awsProfile = name
             model.aws.load(profile: name)
