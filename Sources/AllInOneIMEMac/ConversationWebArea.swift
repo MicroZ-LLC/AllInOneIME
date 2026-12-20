@@ -2,14 +2,15 @@ import AllInOneIMECore
 import ApplicationServices
 import Foundation
 
-struct ConversationWebArea<Tree: AccessibilityTree> {
-    static var role: String { "AXWebArea" }
+public let webAreaRole = "AXWebArea"
 
+struct ConversationWebArea<Tree: AccessibilityTree> {
     let tree: Tree
     let characters: Int, elements: Int
     private var lines: [String] = []
     private var count = 0, visited = 0
-    private var holdsPanes = false
+    private(set) var holdsPanes = false
+    private(set) var cutShort = false
 
     init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
@@ -24,14 +25,21 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
     }
 
+    private mutating func told<Value>(_ answer: AccessibilityAnswer<Value>) -> Value? {
+        guard case let .told(value) = answer else {
+            cutShort = true
+            return nil
+        }
+        return value
+    }
+
     private mutating func collect(_ element: Tree.Element, depth: Int) {
         guard !full, depth < Self.depthLimit else { return }
         visited += 1
-        guard case let .told(told) = tree.answer(element, kAXRoleAttribute), let role = told,
-              !Self.skippedRoles.contains(role),
-              case let .told(subrole) = tree.answer(element, kAXSubroleAttribute),
+        guard let role = told(tree.answer(element, kAXRoleAttribute)) ?? nil, !webAreaSkippedRoles.contains(role),
+              let subrole = told(tree.answer(element, kAXSubroleAttribute)),
               subrole != kAXSecureTextFieldSubrole as String else { return }
-        if subrole.map(conversationPaneSubroles.contains) == true {
+        if subrole.map(conversationBesideSubroles.contains) == true {
             holdsPanes = true
             return
         }
@@ -42,7 +50,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             }
             return
         }
-        guard case let .told(children) = tree.answer(childrenOf: element) else { return }
+        guard let children = told(tree.answer(childrenOf: element)) else { return }
         for child in children.reversed() {
             collect(child, depth: depth + 1)
             if full { return }
@@ -50,9 +58,9 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     }
 
     private static var depthLimit: Int { 40 }
-
-    private static var skippedRoles: Set<String> {
-        [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole,
-         "AXSecureTextField"]
-    }
 }
+
+private let webAreaSkippedRoles: Set<String> = [
+    kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole,
+    "AXSecureTextField",
+]

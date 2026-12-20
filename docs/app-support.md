@@ -52,8 +52,8 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 - A browser gives the page. An Electron app gives its page. Finder gives the selected files. Any other app gives the
   window's title and visible text.
 - Electron apps (Slack, Discord) build their Accessibility tree only when asked. The input method asks for it.
-  Chromium browsers, and apps built on Microsoft's Chromium web view (Teams), are woken for the read and let go after
-  it.
+  Chromium browsers, apps built on Microsoft's Chromium web view (Teams), and apps built like Chrome under a name of
+  their own (Lark), are woken for the read and let go after it.
 
 | App | State | Notes |
 |---|---|---|

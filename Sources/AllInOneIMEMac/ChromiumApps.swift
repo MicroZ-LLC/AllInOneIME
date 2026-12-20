@@ -95,9 +95,11 @@ public enum ChromiumApps {
 
         public func isWebViewHost(_ bundleID: String?) -> Bool { kind(of: bundleID).webView }
 
+        public func isBrandedChromium(_ bundleID: String?) -> Bool { kind(of: bundleID).branded }
+
         public func wakesWithEnhancedUserInterface(_ bundleID: String?) -> Bool {
             guard let bundleID, !bundleID.isEmpty else { return false }
-            return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID) || kind(of: bundleID).branded
+            return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID) || isBrandedChromium(bundleID)
         }
 
         private func kind(of bundleID: String?) -> Kind {
@@ -114,10 +116,11 @@ public enum ChromiumApps {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
                 let names = listFrameworks(bundle) ?? []
-                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
+                let branded = ChromiumApps.hasBrandedChromium(bundle: bundle, frameworks: names)
+                found = Kind(chromium: ChromiumApps.hasChromium(frameworks: names) || branded,
                              electron: names.contains(ChromiumApps.electronFramework),
                              webView: ChromiumApps.hasWebView(frameworks: names),
-                             branded: ChromiumApps.hasBrandedChromium(bundle: bundle, frameworks: names))
+                             branded: branded)
             } else {
                 lock.withLock { missing[bundleID] = time }
                 return .neither

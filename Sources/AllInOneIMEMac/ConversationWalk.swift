@@ -20,6 +20,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public private(set) var name: String?
     public private(set) var refusal: ConversationShape.Refusal?
     public private(set) var cutShort = false
+    public private(set) var besidePane = false
     public var inPage: Bool { shape.inPage }
     public var inToolbar: Bool { shape.inToolbar }
     public var noConversation: Bool { shape.fieldRefusal != nil }
@@ -100,8 +101,9 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
-        if tree.string(field, kAXRoleAttribute) == ConversationWebArea<Tree>.role {
+        if tree.string(field, kAXRoleAttribute) == webAreaRole {
             var web = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+            defer { (besidePane, cutShort) = (web.holdsPanes, web.cutShort) }
             return web.source(in: field)
         }
         guard let text = messages(above: field) else { return nil }
@@ -309,9 +311,9 @@ private let conversationTextRoles: Set<String> = [kAXStaticTextRole, kAXCellRole
 private let conversationSkippedRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole,
                                                      kAXMenuBarRole, kAXMenuRole, kAXScrollBarRole]
 private let conversationPageSkippedRoles: Set<String> = [kAXToolbarRole, kAXTabGroupRole, kAXMenuBarRole, kAXMenuRole]
-let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
+private let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
                                                      "AXLandmarkNavigation", "AXTabPanel"]
-private let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
+let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
 private let conversationThreadFieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole]
 private let conversationNestedPaneSubroles = conversationBesideSubroles.subtracting(["AXTabPanel"])
 private let conversationListRoles: Set<String> = [kAXListRole, kAXTableRole, kAXOutlineRole, kAXGridRole]

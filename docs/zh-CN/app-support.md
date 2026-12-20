@@ -46,7 +46,7 @@
 
 - 聊天 App：读你打字的那个对话里的消息。那个对话读不到时，什么都不读。窗口的其他部分（别的聊天）从不拿来代替。
 - 浏览器读网页。Electron App 读它的页面。访达读选中的文件。其他 App 读窗口的标题和看得见的文字。
-- Electron App（Slack、Discord）只在有人要时才建立「辅助功能」的树，输入法会去要。Chromium 浏览器，以及用微软 Chromium 网页视图做的 App（Teams），读之前叫醒，读完放开。
+- Electron App（Slack、Discord）只在有人要时才建立「辅助功能」的树，输入法会去要。Chromium 浏览器、用微软 Chromium 网页视图做的 App（Teams），以及像 Chrome 一样构建、只是换了名字的 App（Lark），读之前叫醒，读完放开。
 
 | App | 状态 | 说明 |
 |---|---|---|
