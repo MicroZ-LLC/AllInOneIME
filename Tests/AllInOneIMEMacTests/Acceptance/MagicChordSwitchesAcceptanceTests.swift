@@ -115,6 +115,34 @@ struct MagicChordSwitchesAcceptanceTests {
         #expect(store.records.isEmpty, "the record is dropped")
     }
 
+    static let physicalKeyKept: [KeyShortcut] = [
+        KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: .command, name: "⌘ Space"),
+        KeyShortcut(keyCode: 0x0A, usage: 0x2C, modifiers: .command, name: "⌘Space"),
+        KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: [.command, .capsLock], name: "⌘Space"),
+        KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: [.command, .leftCommand], name: "⌘Space"),
+    ]
+
+    @Test(arguments: physicalKeyKept)
+    func theSamePhysicalKeyUnderAnotherNameRestoresNothing(kept: KeyShortcut) throws {
+        let (switches, writer, store, _) = try Self.spotlightRig()
+        _ = try switches.turnOff(ids: [64], for: KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: .command, name: "⌘Space"),
+                                 parameters: { _ in nil })
+        let (writes, activations) = (writer.writes.count, writer.activations)
+        #expect(switches.restore(keeping: kept).isEmpty, "\(kept)")
+        #expect(writer.writes.count == writes && writer.activations == activations && store.records.count == 1)
+    }
+
+    @Test(arguments: [KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: .option, name: "⌥Space"),
+                      KeyShortcut(keyCode: 0x26, usage: 0x0D, modifiers: .command, name: "⌘J"),
+                      KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: [.command, .shift], name: "⇧⌘Space")])
+    func aDifferentKeyOrModifierKindRestores(kept: KeyShortcut) throws {
+        let (switches, writer, store, before) = try Self.spotlightRig()
+        _ = try switches.turnOff(ids: [64], for: KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: .command, name: "⌘Space"),
+                                 parameters: { _ in nil })
+        #expect(switches.restore(keeping: kept) == [64], "\(kept)")
+        #expect(writer.entries[64] == before && store.records.isEmpty)
+    }
+
     @Test func aFailedWriteRemembersNothing() throws {
         let (switches, writer, store, before) = try Self.spotlightRig()
         writer.failsOnWrite = true
