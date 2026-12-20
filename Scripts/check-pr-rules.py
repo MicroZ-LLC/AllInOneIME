@@ -95,6 +95,7 @@ class Pr:
     base: str = ""
     head_sha: str = ""
     state: str = "open"
+    merged: bool = False
     label_events: List[Tuple[str, str]] = field(default_factory=list)
 
 
@@ -480,6 +481,7 @@ def pr_from_json(data) -> Pr:
         base=data.get("base") or "",
         head_sha=data.get("head_sha") or "",
         state=data.get("state") or "open",
+        merged=data.get("merged") is True,
         label_events=events_from_json(data.get("label_events")),
     )
 
@@ -500,6 +502,7 @@ def pr_from_gh(data) -> Pr:
         base=(data.get("base") or {}).get("ref") or "",
         head_sha=(data.get("head") or {}).get("sha") or "",
         state=data.get("state") or "open",
+        merged=data.get("merged") is True,
     )
 
 
@@ -533,6 +536,12 @@ def walk_chain(reader, repo: str, number: Optional[int], first: Optional[Ref]) -
         if linked is None:
             errors.append(
                 f"{shown} isn't a pull request: fix the 'Follow-up of:' line to name the PR whose fix this one follows."
+            )
+            break
+        if not linked.merged:
+            errors.append(
+                f"{shown} isn't merged: a follow-up follows a merged PR. Fix the 'Follow-up of:' line, "
+                "or wait until that PR is merged."
             )
             break
         seen.add(target)
@@ -575,10 +584,15 @@ def manual_verification_errors(reader, repo: str, first: Optional[Ref]) -> List[
     try:
         linked = reader.read(target[0], target[1])
     except ReadError:
-        return []
-    if linked is None or not has_label(linked.labels, NEEDS_LABEL):
-        return []
+        linked = None
     shown = label_of(target[0], target[1], repo)
+    if linked is None:
+        return [
+            f"Couldn't read {shown} to see if it needs the owner's hands-on check, so the check can't pass: "
+            "run the job again."
+        ]
+    if not has_label(linked.labels, NEEDS_LABEL):
+        return []
     if not has_label(linked.labels, VERIFIED_LABEL):
         return [
             f"{shown} needs the owner's hands-on check first: it is labelled {NEEDS_LABEL}. Ask the owner to try it "
@@ -751,6 +765,34 @@ def ends_with(types: List[str], tail: List[str]) -> bool:
     return len(types) >= len(tail) and types[len(types) - len(tail):] == tail
 
 
+class Spec(NamedTuple):
+    parts: List[str]
+    module: Optional[str]
+    signature: Optional[str]
+
+
+def entry_spec(name: str) -> Spec:
+    pieces = name.split("/")
+    first = pieces[0].split(".")
+    module = first[0] if len(first) > 1 else None
+    signature = None
+    found = re.search(r"\([^)]*\)$", pieces[-1])
+    if found:
+        signature = found.group(0)
+    return Spec(entry_parts(name), module, signature)
+
+
+def spec_matches(case: Case, spec: Spec) -> bool:
+    if not case_matches(case, spec.parts):
+        return False
+    if spec.module is not None and case.classname.split(".")[0] != spec.module:
+        return False
+    if spec.signature is not None:
+        written = case.name[len(case.base):]
+        return written == spec.signature or (written == "" and spec.signature == "()")
+    return True
+
+
 def case_matches(case: Case, parts: List[str]) -> bool:
     if len(parts) == 1:
         return case.base == parts[0] or parts[0] in case.types
@@ -829,21 +871,48 @@ def check_declared(names: List[str], types: Set[str], funcs: Set[str]) -> None:
             raise Failure(f"'{name}' isn't a test the PR adds or changes.")
 
 
+WORKTREE_MARKER = "check-pr-rules-made"
+
+
 def registered_worktrees() -> List[str]:
     out = git_ok(["worktree", "list", "--porcelain"], "git worktree list")
     return [os.path.realpath(line[9:]) for line in out.splitlines() if line.startswith("worktree ")]
 
 
+def worktree_marker(path: str) -> str:
+    out = git(["-C", path, "rev-parse", "--absolute-git-dir"])
+    if out.returncode != 0:
+        return ""
+    return os.path.join(out.stdout.strip(), WORKTREE_MARKER)
+
+
+def is_own_worktree(path: str) -> bool:
+    real = os.path.realpath(path)
+    listed = registered_worktrees()
+    if real not in listed[1:]:
+        return False
+    marker = worktree_marker(path)
+    return bool(marker) and os.path.isfile(marker)
+
+
 def prepare_worktree(path: str, base: str, head: str) -> None:
     if os.path.lexists(path):
-        if os.path.realpath(path) not in registered_worktrees():
-            raise Failure("The worktree path exists and isn't a worktree of this repository: refusing to touch it.")
+        if not is_own_worktree(path):
+            raise Failure(
+                "The worktree path exists and this tool didn't make it: refusing to touch it. "
+                "Give a path that doesn't exist, or none."
+            )
         git_ok(["-C", path, "checkout", "-f", "--detach", base], "git checkout in the worktree")
         git_ok(["-C", path, "clean", "-ffdx"], "git clean in the worktree")
     else:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         git(["worktree", "prune"])
         git_ok(["worktree", "add", "--detach", path, base], "git worktree add")
+        marker = worktree_marker(path)
+        if not marker:
+            raise Failure("git worktree add made a path that isn't a worktree.")
+        with open(marker, "w", encoding="utf-8") as handle:
+            handle.write("made by check-pr-rules.py\n")
     git_ok(["-C", path, "restore", f"--source={head}", "--worktree", "--", "Tests"], "git restore of the PR's Tests")
 
 
@@ -930,9 +999,9 @@ def merge_cases(cases: List[Case]) -> Dict[Tuple[str, str], Case]:
     return merged
 
 
-def entry_status(parts: List[str], cases: Dict[Tuple[str, str], Case], failed_twice: Set[Tuple[str, str]],
+def entry_status(spec: Spec, cases: Dict[Tuple[str, str], Case], failed_twice: Set[Tuple[str, str]],
                  failed_once: Set[Tuple[str, str]]) -> str:
-    matched = [case for case in cases.values() if case_matches(case, parts)]
+    matched = [case for case in cases.values() if spec_matches(case, spec)]
     if any(case.key in failed_twice for case in matched):
         return "failed"
     if any(case.key in failed_once for case in matched):
@@ -944,7 +1013,7 @@ def entry_status(parts: List[str], cases: Dict[Tuple[str, str], Case], failed_tw
 
 
 def entry_report(names: List[str], cases, failed_twice, failed_once) -> List[str]:
-    return [f"{name}: {entry_status(entry_parts(name), cases, failed_twice, failed_once)}" for name in names]
+    return [f"{name}: {entry_status(entry_spec(name), cases, failed_twice, failed_once)}" for name in names]
 
 
 def exact_filter(failed: List[Case]) -> str:
@@ -1072,7 +1141,7 @@ def reproduce_on_base(run: Run, names: List[str], found: Declared) -> List[Case]
     declared = declared_in(found)
     ran = merge_cases(run_named(run, names))
     cases = {key: case for key, case in ran.items() if in_changed_files(case, *declared)}
-    named = [case for case in cases.values() if any(case_matches(case, entry_parts(name)) for name in names)]
+    named = [case for case in cases.values() if any(spec_matches(case, entry_spec(name)) for name in names)]
     failed = [case for case in named if case.status == "failed"]
     twice = confirm(run, failed) if failed else []
     if not twice:
