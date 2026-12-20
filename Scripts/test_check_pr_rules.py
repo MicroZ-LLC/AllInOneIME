@@ -456,11 +456,6 @@ class Chains(FollowUpCase):
         self.fixture("acme/core", 5, body="Fixes the thing.\n\nNo template here.", merged=True)
         self.assertPasses(self.check_pr(10))
 
-    def test_a_linked_pr_with_an_invalid_follow_up_ends_the_chain(self):
-        self.fixture("acme/core", 10, body=fields(follow="#5"))
-        self.fixture("acme/core", 5, body="Bug fix: maybe\nFollow-up of: whatever\n", merged=True)
-        self.assertPasses(self.check_pr(10))
-
     def test_a_linked_pr_with_follow_up_none_ends_the_chain(self):
         self.fixture("acme/core", 10, body=fields(follow="#5"))
         self.fixture("acme/core", 5, body=fields(), merged=True)
@@ -892,7 +887,8 @@ args = sys.argv[1:]
 control = json.load(open(os.path.join(here, "control.json")))
 keys = ["GH_TOKEN", "GITHUB_TOKEN", "OPENAI_API_KEY", "SOME_API_KEY", "AWS_CONFIG_FILE",
         "AWS_SHARED_CREDENTIALS_FILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
-        "AWS_PROFILE", "ALLINONEIME_CLAUDE_LIVE", "SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES"]
+        "AWS_PROFILE", "ALLINONEIME_CLAUDE_LIVE", "SWIFT_DEBUG_CONCURRENCY_ENABLE_COOPERATIVE_QUEUES",
+        "ALLINONEIME_TEST_BINARY"]
 
 
 def value(flag):
@@ -913,6 +909,10 @@ def mtime(path):
     except OSError:
         return None
 
+
+if "--show-bin-path" in args:
+    print((value("--scratch-path") or ".") + "/arm64-apple-macosx/debug")
+    sys.exit(0)
 
 package = value("--package-path")
 snapshot = {}
@@ -1622,9 +1622,16 @@ class ReproQualifiedNames(Repro):
         ran = self.repro("XTests.BugTests/reproduces()", runs=runs)
         self.assertFails(ran, "None of the reproduction tests fails")
 
-    def test_the_qualified_name_of_the_failing_module_is_credited(self):
+    def test_the_qualified_name_of_an_unchanged_module_is_not_credited(self):
         runs = self.other_module("reproduces()", "fail")
-        self.assertReproduced(self.repro("OtherTests.BugTests/reproduces()", runs=runs))
+        ran = self.repro("OtherTests.BugTests/reproduces()", runs=runs)
+        self.assertFails(ran, "None of the reproduction tests fails")
+
+    def test_an_unqualified_name_is_not_credited_with_an_unchanged_modules_failure(self):
+        runs = [{"results": [["OtherTests.BugTests", "reproduces()", "fail"]]},
+                {"results": [["OtherTests.BugTests", "reproduces()", "fail"]]}]
+        ran = self.repro("BugTests/reproduces", runs=runs)
+        self.assertFails(ran, "None of the reproduction tests fails")
 
     def test_a_name_with_other_argument_labels_is_not_credited(self):
         runs = [{"results": [case("BugTests", "parameterized(value:)", "fail")]},
@@ -1642,6 +1649,143 @@ class ReproQualifiedNames(Repro):
         runs = [{"results": [case("BugTests", "parameterized(value:)", "fail")]},
                 {"results": [case("BugTests", "parameterized(value:)", "fail")]}]
         self.assertReproduced(self.repro("BugTests/parameterized", runs=runs))
+
+
+QUALITY_YML = os.path.join(HERE, "..", ".github", "workflows", "quality.yml")
+
+
+def workflow_text():
+    with open(QUALITY_YML) as handle:
+        return handle.read()
+
+
+def pull_request_types(text):
+    block = re.search(r"^  pull_request:\n((?:    .*\n|\n)+)", text, re.M)
+    types = re.search(r"^    types:\s*\[([^\]]*)\]", block.group(1), re.M) if block else None
+    if types is None:
+        return ["opened", "synchronize", "reopened"]
+    return [name.strip() for name in types.group(1).split(",")]
+
+
+def job_block(text, name):
+    found = re.search(r"^  %s:\n((?:    .*\n|\n)+)" % re.escape(name), text, re.M)
+    return found.group(1) if found else ""
+
+
+class QualityWorkflowRerun(unittest.TestCase):
+    def test_the_pull_request_trigger_includes_body_and_label_edits(self):
+        types = pull_request_types(workflow_text())
+        for name in ("edited", "labeled", "unlabeled"):
+            self.assertIn(name, types, "pull_request types: %s" % types)
+
+    def test_the_default_types_are_still_there(self):
+        types = pull_request_types(workflow_text())
+        for name in ("opened", "synchronize", "reopened"):
+            self.assertIn(name, types)
+
+    def test_the_checks_of_the_fields_do_not_skip_those_events(self):
+        text = workflow_text()
+        for job in ("follow-up-check", "repro-check", "gate"):
+            block = job_block(text, job)
+            self.assertTrue(block, job)
+            condition = re.search(r"^    if: (.*)$", block, re.M)
+            self.assertNotIn("github.event.action", condition.group(1) if condition else "", job)
+
+    def test_a_label_or_body_edit_reads_the_pull_request_afresh(self):
+        block = job_block(workflow_text(), "follow-up-check")
+        self.assertIn("--pr", block)
+        self.assertNotIn("github.event.pull_request.body", block)
+        self.assertNotIn("github.event.pull_request.labels", block)
+
+
+class FollowUpMalformedLinks(FollowUpCase):
+    def linked(self, value):
+        self.fixture("acme/core", 10, body=fields(follow="#5"))
+        self.fixture("acme/core", 5, body="Bug fix: yes\nFollow-up of: %s\n" % value, merged=True, state="closed")
+        return self.check_pr(10)
+
+    def test_a_linked_pr_with_a_hash_and_letters_fails_with_a_clear_message(self):
+        self.assertFails(self.linked("#abc"), "#5", "Follow-up of")
+
+    def test_a_linked_pr_with_the_words_pr_and_a_number_fails(self):
+        self.assertFails(self.linked("PR 12"), "#5", "Follow-up of")
+
+    def test_a_linked_pr_with_a_url_that_is_not_a_pull_request_fails(self):
+        self.assertFails(self.linked("https://github.com/acme/app/issues/3"), "#5", "Follow-up of")
+
+    def test_a_linked_pr_with_two_follow_up_lines_fails(self):
+        self.fixture("acme/core", 10, body=fields(follow="#5"))
+        self.fixture("acme/core", 5, body="Bug fix: yes\nFollow-up of: #4\nFollow-up of: #3\n", merged=True)
+        self.assertFails(self.check_pr(10), "#5", "Follow-up of")
+
+    def test_a_linked_old_pr_without_the_line_still_ends_the_chain(self):
+        self.fixture("acme/core", 10, body=fields(follow="#5"))
+        self.fixture("acme/core", 5, body="Bug fix: yes\nReproduction test: none\n", merged=True)
+        self.assertPasses(self.check_pr(10))
+
+
+class FieldMarkdownCleanup(FollowUpCase):
+    def names_of(self, line):
+        ran = self.check_body("Bug fix: yes\n%s\nFollow-up of: none\n" % line)
+        self.assertPasses(ran)
+        return ran.out.get("tests")
+
+    def test_double_underscores_inside_a_name_stay(self):
+        self.assertEqual(self.names_of("Reproduction test: BugTests/reproduce__focus"), "BugTests/reproduce__focus")
+
+    def test_a_name_with_single_underscores_stays(self):
+        self.assertEqual(self.names_of("Reproduction test: BugTests/s2_aKeyHeld_stays"), "BugTests/s2_aKeyHeld_stays")
+
+    def test_a_backticked_name_with_double_underscores_stays(self):
+        self.assertEqual(self.names_of("Reproduction test: `BugTests/reproduce__focus`"), "BugTests/reproduce__focus")
+
+    def test_a_name_starting_with_double_underscores_stays(self):
+        self.assertEqual(self.names_of("Reproduction test: BugTests/__lead"), "BugTests/__lead")
+
+    def test_bold_markers_around_the_label_are_still_dropped(self):
+        self.assertEqual(self.names_of("__Reproduction test:__ BugTests/reproduces"), "BugTests/reproduces")
+        self.assertEqual(self.names_of("**Reproduction test:** BugTests/reproduces"), "BugTests/reproduces")
+
+
+def builds_the_input_method():
+    try:
+        with open(os.path.join(HERE, "..", "Makefile")) as handle:
+            return "APP_NAME" in handle.read()
+    except OSError:
+        return False
+
+
+@unittest.skipUnless(builds_the_input_method(), "only the macOS shell builds the input method")
+class ReproBuiltInputMethod(Repro):
+    def test_the_product_is_built_in_the_scratch_directory_on_both_revisions(self):
+        self.assertReproduced(self.repro("BugTests/reproduces"))
+        scratch = None
+        products = []
+        for call in self.runs_of("build"):
+            argv = call["argv"]
+            scratch = argv[argv.index("--scratch-path") + 1]
+            if "--product" in argv:
+                products.append((call["phase"], argv[argv.index("--product") + 1]))
+        self.assertEqual(sorted(products), [("base", "AllInOneIME"), ("head", "AllInOneIME")], self.calls())
+
+    def test_the_test_runs_get_the_built_input_method_in_the_scratch_directory(self):
+        self.assertReproduced(self.repro("BugTests/reproduces"))
+        runs = self.runs_of("test")
+        self.assertTrue(runs)
+        for call in runs:
+            argv = call["argv"]
+            scratch = argv[argv.index("--scratch-path") + 1]
+            binary = call["env"]["ALLINONEIME_TEST_BINARY"]
+            self.assertIsNotNone(binary, "ALLINONEIME_TEST_BINARY is not set for %s" % argv)
+            self.assertTrue(binary.startswith(scratch + os.sep), binary)
+            self.assertEqual(os.path.basename(binary), "AllInOneIME")
+            self.assertTrue(os.path.isabs(binary))
+
+    def test_a_binary_path_from_the_callers_environment_is_not_passed_on(self):
+        ran = self.repro("BugTests/reproduces", env={"ALLINONEIME_TEST_BINARY": "/somewhere/else/AllInOneIME"})
+        self.assertReproduced(ran)
+        for call in self.runs_of("test"):
+            self.assertNotEqual(call["env"]["ALLINONEIME_TEST_BINARY"], "/somewhere/else/AllInOneIME")
 
 
 def test_ids():
