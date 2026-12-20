@@ -7,7 +7,9 @@ final class ProbeThreads: @unchecked Sendable {
     private let lock = NSLock()
     private var mains: [Bool] = []
 
-    func record() { lock.withLock { mains.append(Thread.isMainThread) } }
+    static func onMainThread() -> Bool { pthread_main_np() != 0 }
+
+    func record() { lock.withLock { mains.append(ProbeThreads.onMainThread()) } }
     var count: Int { lock.withLock { mains.count } }
     var onMain: Bool { lock.withLock { mains.contains(true) } }
 }
@@ -26,7 +28,7 @@ struct LarkChromiumProbeAcceptanceTests {
                 return ChromiumApps.frameworkNames(in: bundle)
             }
         ) { $0 == id ? lark : nil }
-        #expect(Thread.isMainThread, "premise: this test runs on the main thread")
+        #expect(ProbeThreads.onMainThread(), "premise: this test runs on the main thread")
         #expect(!known.isChromium(id), "an app not yet probed was told as Chromium on the main thread")
         let deadline = Date().addingTimeInterval(10)
         while !known.isChromium(id), Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
