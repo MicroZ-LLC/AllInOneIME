@@ -37,7 +37,7 @@ public struct SystemSymbolicHotkeyWriter: SymbolicHotkeyWriter {
         let finished = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in finished.signal() }
         try process.run()
-        // swiftlint:disable:next blocking_call - the magic chord's queue, never the main thread
+        // swiftlint:disable:next blocking_call - the magic chord's queue in the input method, or the main thread of the --disable command-line run
         guard finished.wait(timeout: .now() + Self.timeout) == .success else {
             process.terminate()
             throw ActivationFailed()
