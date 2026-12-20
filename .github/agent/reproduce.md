@@ -8,8 +8,9 @@ $issue
 ## What to do
 
 - Put the tests in `Tests/AllInOneIMEMacTests/Acceptance/Issue${number}Tests.swift` (they reach the core's code from
-  there too: the package depends on it), or in `Tests/AllInOneIMERimeTests/Acceptance/` if they need Rime, in Swift
-  Testing like the files beside them.
+  there too: the package depends on it), or in `Tests/AllInOneIMERimeTests/Acceptance/Issue${number}Tests.swift` if
+  they need Rime, in Swift Testing like the files beside them, in a suite named `Issue${number}Tests` (the PR names
+  it as its reproduction test, and CI's repro-check runs it on the base's code, where it must fail).
 - Test the behaviour the issue describes through the entry points a user's actions go through (Composer for
   keystrokes, Command for `@` commands, Config for settings), not through internals a fix may change.
 - Change nothing outside `Tests/`: the pipeline drops it. Don't fix the bug.
