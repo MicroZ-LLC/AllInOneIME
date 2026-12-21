@@ -24,6 +24,7 @@ struct MagicKeyPopover: View {
                 tryAnotherCharacter
             }
             .disabled(dialog.stage == .recording)
+            .compositingGroup()
             .opacity(dialog.stage == .recording ? MagicKeyLayout.dimmedOpacity : 1)
             VStack(alignment: .leading, spacing: 10) {
                 caption(MagicKeyPopoverText.combination).padding(.top, 2)
@@ -35,6 +36,7 @@ struct MagicKeyPopover: View {
                 verdictButtons
             }
             .disabled(dialog.stage == .recordingCharacter)
+            .compositingGroup()
             .opacity(dialog.stage == .recordingCharacter ? MagicKeyLayout.dimmedOpacity : 1)
         }
         .padding([.top, .horizontal], MagicKeyLayout.popoverPadding)

@@ -12,7 +12,10 @@ struct MagicChordRecorderField: View {
     var body: some View {
         HStack(spacing: 6) {
             Button { dialog.startRecording() } label: {
-                content.contentShape(Rectangle())
+                content
+                    .padding(.leading, 10).padding(.trailing, removable ? 0 : 10)
+                    .frame(height: MagicKeyLayout.recorderHeight)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(MagicKeyPopoverText.combination)
@@ -27,9 +30,9 @@ struct MagicChordRecorderField: View {
                 .buttonStyle(.plain)
                 .help(MagicKeyPopoverText.remove)
                 .accessibilityLabel(MagicKeyPopoverText.remove)
+                .padding(.trailing, 10)
             }
         }
-        .padding(.horizontal, 10)
         .fixedSize(horizontal: true, vertical: false)
         .frame(height: MagicKeyLayout.recorderHeight)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))

@@ -20,6 +20,7 @@ enum MagicKeyImages {
     static let controlA = KeyShortcut(keyCode: 0x00, modifiers: .control, name: "⌃A")
     static let commandJ = KeyShortcut(keyCode: 0x26, modifiers: .command, name: "⌘J")
     static let optionE = KeyShortcut(keyCode: 0x0E, modifiers: .option, name: "⌥E")
+    static let inputSourceChord = KeyShortcut(keyCode: 0x31, modifiers: .control, name: "⌃Space")
     static let commandSpace = KeyShortcut(keyCode: 0x31, modifiers: .command, name: "⌘Space")
 
     static func run(output: URL, chinese: Bool, dark: Bool, language chosen: String? = nil) -> Never {
@@ -40,6 +41,7 @@ enum MagicKeyImages {
         let notASymbol = Config.CommandTriggerProblem.notASymbol.message(typed: "a", language: language)
         let outlook = MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: "Microsoft Outlook (Work Profile)")
         let contoso = MagicChordTaker(kind: .app(bundleID: "com.contoso.remotedesktop"), name: "Contoso Remote Desktop Connection Manager Enterprise")
+        let inputSource = MagicChordTaker(kind: .systemHotkey(ids: [60]), name: SymbolicHotkeys.displayName(id: 60, language: language))
         func refused(_ problem: MagicChordProblem, _ chord: KeyShortcut, takers: [MagicChordTaker] = []) -> Shot {
             let text = problem.message(chord, language: language)
             return verdictShot(refusedName(problem, chord, takers), chord: chord, text: text, check: .refused(problem), takers: takers)
@@ -50,7 +52,7 @@ enum MagicKeyImages {
             }
             return verdictShot(name, chord: chord, text: text, check: .taken([taker]), takers: MagicChord.isRecommended(chord) ? [taker] : [])
         }
-        let cards = cardShots(raycast: raycast, outlook: outlook, contoso: contoso)
+        let cards = cardShots(raycast: raycast, outlook: outlook, contoso: contoso, inputSource: inputSource)
         let states = stateShots(raycast: raycast, notASymbol: notASymbol)
         let verdicts = [
             taken("popover-taken", spotlight, commandSpace),
@@ -67,7 +69,8 @@ enum MagicKeyImages {
         return cards + states + verdicts
     }
 
-    private static func cardShots(raycast: MagicChordTaker, outlook: MagicChordTaker, contoso: MagicChordTaker) -> [Shot] {
+    private static func cardShots(raycast: MagicChordTaker, outlook: MagicChordTaker, contoso: MagicChordTaker,
+                                  inputSource: MagicChordTaker) -> [Shot] {
         [
             Shot(name: "card-character", chord: nil, card: true),
             Shot(name: "card-chord", chord: MagicChord.recommended, card: true),
@@ -77,6 +80,7 @@ enum MagicKeyImages {
             Shot(name: "card-none-taken", chord: MagicChord.recommended, status: .taken([raycast]), characterOff: true, card: true),
             Shot(name: "card-chord-taken-long-name", chord: MagicChord.recommended, status: .taken([outlook]), card: true),
             Shot(name: "card-none-taken-long-name", chord: MagicChord.recommended, status: .taken([outlook]), characterOff: true, card: true),
+            Shot(name: "card-chord-taken-input-source", chord: inputSourceChord, status: .taken([inputSource]), card: true),
             Shot(name: "card-chord-taken-longer-name", chord: MagicChord.recommended, status: .taken([contoso]), card: true),
             Shot(name: "card-none-taken-longer-name", chord: MagicChord.recommended, status: .taken([contoso]), characterOff: true, card: true),
         ]

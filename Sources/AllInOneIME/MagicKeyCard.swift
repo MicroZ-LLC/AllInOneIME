@@ -134,12 +134,16 @@ struct MagicKeyCard: View {
         let next = MagicKeyText.cardTakenNext(trigger: trigger, language: language)
         let restText = MagicKeyText.sentences(["", next], language: language)
         let rest = ChordInlineText.text(restText, fontSize: size).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-        let line = ChordInlineText.fitting(name, width: MagicKeyLayout.cardLineWidth, fontSize: size) {
-            let renamed = MagicChordTaker.renamingPrimary(of: takers, to: $0)
-            guard characterOn else { return MagicKeyText.cardTakenOff(chord: chord, takers: renamed, language: language) }
-            return MagicKeyText.sentences([MagicKeyText.cardTaken(chord: chord, takers: renamed, language: language), next], language: language)
+        let head: String
+        if characterOn {
+            head = ChordInlineText.fittingHead(name, before: restText, width: MagicKeyLayout.cardLineWidth, fontSize: size) {
+                MagicKeyText.cardTaken(chord: chord, takers: MagicChordTaker.renamingPrimary(of: takers, to: $0), language: language)
+            }
+        } else {
+            head = ChordInlineText.fitting(name, width: MagicKeyLayout.cardLineWidth, fontSize: size) {
+                MagicKeyText.cardTakenOff(chord: chord, takers: MagicChordTaker.renamingPrimary(of: takers, to: $0), language: language)
+            }
         }
-        let head = characterOn && line.hasSuffix(restText) ? String(line.dropLast(restText.count)) : line
         let primary = ChordInlineText.text(head, fontSize: size).foregroundStyle(.primary)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.magicKey(MagicKeyPalette.warning)).accessibilityHidden(true)
