@@ -108,4 +108,34 @@ struct MagicKeyDialogStateWiringAcceptanceTests {
         #expect(Self.find(#"(!\s*(self\.)?open\b|\bopen\s*==\s*false)[^}]*dialog\.stopListening\(\)"#, in: set) != nil,
                 "dismissing with the popover closed does not call dialog.stopListening(): \(set)")
     }
+
+    @Test func aFreeCombinationIsSavedAndLeavesTheStageIdle() throws {
+        let checked = try Self.body("func checked(", in: "MagicKeyDialog.swift")
+        let save = try #require(checked.range(of: "saveChord(chord)"), "checked never saves a free combination: \(checked)")
+        let finished = try #require(Self.find(#"finished\s*=\s*true"#, in: checked), "checked never sets finished to true: \(checked)")
+        #expect(save.lowerBound < finished.lowerBound, "checked finishes before it saves the chord")
+        let free = Self.innermostBlock(around: finished.lowerBound, in: checked)
+        #expect(Self.find(#"stage\s*=\s*(Stage)?\.idle"#, in: String(free)) != nil,
+                "a free combination leaves the stage at .checking, so it cannot be removed after reopening: \(free)")
+    }
+
+    @Test func noFunctionFinishesWhileTheStageCanStillBeChecking() throws {
+        let dialog = try Self.source("MagicKeyDialog.swift")
+        let idle = #"stage\s*=\s*(Stage)?\.idle"#
+        let helper = MagicChordWiringAcceptanceTests.braced(after: "func stopRecorders()", in: dialog).map(String.init) ?? ""
+        let helperClearsChecking = helper.contains(".checking") && Self.find(idle, in: helper) != nil
+        var from = dialog.startIndex
+        var sites = 0
+        while let finished = dialog.range(of: #"finished\s*=\s*true"#, options: .regularExpression, range: from..<dialog.endIndex) {
+            from = finished.upperBound
+            sites += 1
+            let start = try #require(dialog.range(of: "func ", options: .backwards, range: dialog.startIndex..<finished.lowerBound))
+            let name = String(dialog[start.upperBound...].prefix { $0 != "(" })
+            let block = String(Self.innermostBlock(around: finished.lowerBound, in: dialog))
+            let before = String(dialog[start.lowerBound..<finished.lowerBound])
+            let cleared = Self.find(idle, in: block) != nil || (helperClearsChecking && before.contains("stopRecorders()"))
+            #expect(cleared, "\(name) sets finished to true and can leave the stage at .checking")
+        }
+        #expect(sites > 0, "nothing sets finished to true")
+    }
 }
