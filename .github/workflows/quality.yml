@@ -153,7 +153,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           CI_REPO: ${{ github.repository }}
-          BASE: ${{ github.base_ref }}
+          BASE: ${{ github.base_ref || inputs.base }}
           PUSHED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -162,7 +162,8 @@ jobs:
             [[ $BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
           fi
           if [ "$EVENT" = pull_request ]; then
-            sha=$(gh api "repos/$CI_REPO/commits/$BASE" --jq .sha)
+            # The branch only: a tag of the same name must not win (commits/<name> prefers the tag).
+            sha=$(gh api "repos/$CI_REPO/git/ref/heads/$BASE" --jq .object.sha)
           else
             sha=$PUSHED_SHA
           fi
