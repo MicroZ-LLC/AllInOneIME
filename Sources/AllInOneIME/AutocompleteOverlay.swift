@@ -163,6 +163,10 @@ enum AutocompleteSwitch {
 
     @discardableResult
     static func set(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
+        if on, lacksModel(LiveConfig.current) {
+            field?.showNotice(noFasterAI, client: nil, long: true)
+            return false
+        }
         do {
             let saved = try Config.change { $0.autocomplete = on }
             store.switched(on: on)
@@ -189,6 +193,11 @@ enum AutocompleteSwitch {
     static func shown(_ config: Config) -> Shown {
         guard let (fast, looked) = route(config) else { return Shown(on: false, model: nil, line: noFasterAI, fast: nil, available: false) }
         return Shown(on: looked && config.autocomplete, model: modelName(fast), line: destination(fast), fast: fast, available: looked)
+    }
+
+    static func lacksModel(_ config: Config, ask: () -> AppleModelAvailability = { AppleModel.system.availability }) -> Bool {
+        guard case .cli = config.ai, let provider = fastConfig(config)?.provider else { return false }
+        return provider == .apple && ask() != .available
     }
 
     static var noFasterAI: String {
@@ -238,7 +247,8 @@ enum AutocompleteSwitch {
     }
 
     static func mayAsk(_ config: Config) -> Bool {
-        config.autocomplete && config.allowsAI(in: AllInOneIMEInputController.activeController?.activeApp)
+        let app = AllInOneIMEInputController.activeController?.activeApp
+        return Autocomplete.isOn(in: app, config: config, stopped: false) && config.allowsAI(in: app)
     }
 
     static func availability(_ config: Config) -> AppleModelAvailability {
