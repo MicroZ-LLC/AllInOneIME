@@ -29,13 +29,18 @@ struct LarkWebAreaTimeAcceptanceTests {
         var refusal: String?
     }
 
+    static func reason<Tree: AccessibilityTree>(of walk: ConversationWalk<Tree>) -> String? {
+        let refusal = Mirror(reflecting: walk).descendant("webAreaRefusal", "some")
+        return (refusal as? any RawRepresentable)?.rawValue as? String
+    }
+
     static func read(_ tree: LarkWatchedTree) -> Outcome {
         var walk = ConversationWalk(tree: tree, characters: LarkPane.characters, elements: 6000)
         let source = walk.source(above: tree.focused)
-        guard case let .conversation(_, rows, _)? = source else { return Outcome(lines: [], source: source, refusal: walk.webAreaRefusal?.rawValue) }
+        guard case let .conversation(_, rows, _)? = source else { return Outcome(lines: [], source: source, refusal: Self.reason(of: walk)) }
         let lines = rows.flatMap { $0.split(separator: "\n").map(String.init) }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return Outcome(lines: lines, source: source, refusal: walk.webAreaRefusal?.rawValue)
+        return Outcome(lines: lines, source: source, refusal: Self.reason(of: walk))
     }
 
     @Test(arguments: Page.allCases)
