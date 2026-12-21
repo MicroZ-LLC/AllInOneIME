@@ -130,16 +130,19 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   - **repro-check** (only with `Bug fix: yes`): the tests named in `Reproduction test:` are built on the base's code
     with the pull request's `Tests/` and run there: one of them must fail, twice; then the same tests run on the pull
     request's code in the same job and must pass. In the core it runs on GitHub's macOS machine; here on the
-    maintainer's Mac, after mac-test, in a temporary folder (nothing kept between runs), and never on a draft: like
-    mac-test, it waits until the draft is marked ready.
+    maintainer's Mac, as steps of the mac-test job (one checkout for both, made by `Scripts/ci-checkout.sh`, which runs no
+    git submodule call: actions/checkout's took about 90 s each), after `make test-mac`, in a temporary folder (nothing
+    kept between runs), and never on a draft: like mac-test, it waits until the draft is marked ready.
 
   Both read the body and labels when they run: after editing them, re-run the job "Quality gate: follow-up-check"
   (GitHub runs repro-check and the gate again after it). The label `owner-design-ok` (description "The owner looked at
   the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
   it to a pull request.
-- **review** (`.github/workflows/review.yml`): an independent review of the diff against AGENTS.md by another model
-  (Codex CLI, else Claude Code), as one comment on the pull request. It fails only for a high-confidence correctness
-  or privacy problem.
+- **review** (inside the mac-test job of `.github/workflows/quality.yml`, in the background while the tests run; for a
+  pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a draft
+  or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code), as one
+  comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
+  problem. `.github/workflows/review.yml` runs it again by hand for one pull request.
 
 `make lint` holds the code that predates it to baselines: `.swiftlint.baseline.json` (the SwiftLint violations then)
 and `Scripts/oversized-files.txt` (the files over 400 lines of code, which may not grow). New code meets the rules, and

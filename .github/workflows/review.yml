@@ -1,15 +1,15 @@
-# An independent review of every PR into mainline or a release branch, on the Mac mini: Codex CLI (else Claude Code)
-# reads the diff against AGENTS.md with the fixed prompt in .github/review/prompt.md, then .github/review/review.py
-# posts one comment on the PR and sets the commit status `review` (failure only for a high-confidence correctness or
-# privacy finding; error when no reviewer could run: run this again). Never for a PR from a fork: the runner and its
-# sign-ins aren't for code nobody here has read. Nor for a draft (the agent pipeline opens its PRs as drafts): it runs
-# when one is marked ready for review. The reviewer runs read-only and without the GitHub token; nothing here pushes.
+# A manual rerun of the independent review of one PR into mainline or a release branch, on the Mac mini (Actions, Run
+# workflow, the PR's number). The review itself runs on its own for every PR that was opened, pushed to, reopened or
+# marked ready for review, inside the quality gate's mac-test job (quality.yml), in parallel with the tests: Codex CLI
+# (else Claude Code) reads the diff against AGENTS.md with the fixed prompt in .github/review/prompt.md, then
+# .github/review/review.py posts one comment on the PR and sets the commit status `review` (failure only for a
+# high-confidence correctness or privacy finding; error when no reviewer could run: run this). Never for a PR from a
+# fork: the runner and its sign-ins aren't for code nobody here has read. Nor for a draft (the agent pipeline opens its
+# PRs as drafts): it runs when one is marked ready for review. The reviewer runs read-only and without the GitHub token;
+# nothing here pushes. The checkout is Scripts/ci-checkout.sh, not actions/checkout (see quality.yml).
 name: Review
 
 on:
-  pull_request:
-    branches: [mainline, "release-*"]
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       pr:
@@ -17,7 +17,7 @@ on:
         required: true
 
 concurrency:
-  group: review-${{ github.event.pull_request.number || inputs.pr }}
+  group: review-${{ inputs.pr }}
   cancel-in-progress: true
 
 permissions:
@@ -29,25 +29,31 @@ jobs:
   review:
     # Not `review`: that's the status this sets, and a check run of the same name would stand beside it.
     name: Independent review
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
+    if: ${{ github.event_name == 'workflow_dispatch' && !github.event.pull_request.draft }}
     runs-on: [self-hosted, macmini-ci]
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-        with:
-          clean: false            # keeps the quality gate's .build
-          fetch-depth: 0          # the base and the PR's head
-          persist-credentials: false
+      - name: Check out the PR's merge commit
+        # The script is read through the API from the commit being checked out (the workspace's copy may be older or
+        # missing). .build stays. Every branch is fetched: the PR's base is looked up below.
+        env:
+          CI_REPO: ${{ github.repository }}
+          CI_REF: refs/pull/${{ inputs.pr }}/merge
+          CI_TOKEN: ${{ github.token }}
+          CI_FETCH_ALL: "1"
+        run: |
+          path=Scripts/ci-checkout.sh
+          script=$RUNNER_TEMP/ci-checkout.sh
+          GH_TOKEN=$CI_TOKEN gh api -H 'Accept: application/vnd.github.raw' \
+            "repos/$CI_REPO/contents/$path?ref=$CI_REF" > "$script" 2>/dev/null || cp "$path" "$script"
+          bash "$script"
       - name: The reviewers' CLIs
         # Codex and Claude Code install into ~/.local/bin, which the runner's service doesn't have on its PATH.
         run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: git clean -ffdx -e .build/
       - name: Review
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number || inputs.pr }}
+          PR: ${{ inputs.pr }}
         run: |
           case $PR in ''|*[!0-9]*) echo "::error::not a PR number: $PR"; exit 1 ;; esac
           # The base branch's script, as its prompt: a PR can't change how it is reviewed.
