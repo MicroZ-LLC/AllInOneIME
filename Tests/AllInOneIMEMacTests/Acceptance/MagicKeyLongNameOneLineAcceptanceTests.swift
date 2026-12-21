@@ -83,8 +83,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
             #expect(Lines.width(onLine, fontSize: on.fontSize) <= on.limit, "\(onLine)")
             let off = cases[3]
             let offLine = ChordInlineText.fitting(Self.name, width: off.limit, fontSize: off.fontSize, sentence: off.sentence)
-            #expect(offLine.hasPrefix("Microsoft Outlook uses ⌥␣, so the magic key doesn't work"), "\(offLine)")
-            #expect(offLine.hasSuffix("…") && !offLine.contains("Change") && !offLine.contains("(Work"), "\(offLine)")
+            #expect(offLine == "Microsoft Outlook uses ⌥␣, so the magic key doesn't work…", "\(offLine)")
             #expect(Lines.width(offLine, fontSize: off.fontSize) <= off.limit, "\(offLine)")
         }
     }

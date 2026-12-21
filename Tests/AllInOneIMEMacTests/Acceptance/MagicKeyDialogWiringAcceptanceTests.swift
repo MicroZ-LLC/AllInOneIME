@@ -178,6 +178,7 @@ struct MagicKeyImagesWiringAcceptanceTests {
         "popover-chord-other-taken", "popover-nothing-arrived", "popover-turn-off-failed", "card-chord-other",
         "popover-taken-long-name", "card-chord-taken-long-name", "card-none-taken-long-name",
         "popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name", "card-none-taken-longer-name",
+        "card-chord-taken-input-source",
     ]
 
     @Test func theRenderToolShootsEveryStateOfTheSpec() throws {

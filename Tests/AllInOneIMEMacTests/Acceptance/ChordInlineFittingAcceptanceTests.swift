@@ -98,8 +98,7 @@ struct ChordInlineFittingAcceptanceTests {
 
     @Test func theFourthStepShortensTheRestOfTheSentenceWhenTheLongestSixteenCharacterNameDoesNotFit() {
         let line = ChordInlineText.fitting(Self.outlook, width: 392, fontSize: 12, sentence: Self.offSentence)
-        #expect(line.hasPrefix("Microsoft Outlook uses ⌥␣, so the magic key doesn't work"), "\(line)")
-        #expect(line.hasSuffix("…") && !line.contains("Change") && !line.contains("(Work"), "\(line)")
+        #expect(line == "Microsoft Outlook uses ⌥␣, so the magic key doesn't work…", "\(line)")
         #expect(line == ChordInlineText.tailTruncated(Self.offSentence("Microsoft Outlook"), width: 392, fontSize: 12), "\(line)")
         #expect(Self.width(line) <= 392, "\(line)")
         let name = Self.contoso
@@ -115,6 +114,30 @@ struct ChordInlineFittingAcceptanceTests {
         let line = ChordInlineText.fitting(Self.contoso, width: 150, fontSize: 12, sentence: Self.sentence)
         #expect(line.hasPrefix(ChordInlineText.middleTruncated(Self.contoso, keeping: ChordInlineText.minimumNameLength)), "\(line)")
         #expect(Self.width(line) <= 150, "\(line)")
+    }
+
+    @Test func theMiddleCutLeavesNoSpaceNextToTheEllipsis() {
+        #expect(ChordInlineText.middleTruncated(Self.contoso, keeping: 16) == "Contoso…terprise")
+        #expect(ChordInlineText.middleTruncated(Self.outlook, keeping: 10) == "Micro…file)")
+        #expect(ChordInlineText.middleTruncated("ab cd ef gh", keeping: 6) == "ab…gh")
+        for count in 2..<Self.contoso.count {
+            let cut = ChordInlineText.middleTruncated(Self.contoso, keeping: count)
+            #expect(!cut.contains(" …") && !cut.contains("… "), "keeping \(count): \(cut)")
+        }
+    }
+
+    @Test func theHeadIsFittedIntoTheRoomTheTailLeavesAndTheTailIsNeverShortened() {
+        let tail = " At line start, ~ still works."
+        for name in [Self.outlook, Self.contoso, "Raycast"] {
+            for limit in [392, 300, 220] as [CGFloat] {
+                let head = ChordInlineText.fittingHead(name, before: tail, width: limit, fontSize: 12, sentence: Self.sentence)
+                let room = limit - Self.width(tail)
+                #expect(head == ChordInlineText.fitting(name, width: room, fontSize: 12, sentence: Self.sentence), "\(name) at \(limit): \(head)")
+                #expect(Self.width(head) <= room, "\(head) is wider than \(room)")
+            }
+        }
+        let whole = ChordInlineText.fittingHead("Raycast", before: " tail", width: 412, fontSize: 12, sentence: Self.sentence)
+        #expect(whole == Self.sentence("Raycast"), "\(whole)")
     }
 
     @Test func theLayoutHasTheLineWidths() {

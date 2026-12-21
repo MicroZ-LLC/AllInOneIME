@@ -58,6 +58,22 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
                 "the combination group is not dimmed: \(group.afterModifierLine)")
     }
 
+    @Test func eachDimmedGroupDimsAsOnePiece() throws {
+        let popover = try Self.source("MagicKeyPopover.swift")
+        let pieces = Self.matches(#"\.compositingGroup\(\)\s*\n\s*\.opacity\([^\n]*MagicKeyLayout\.dimmedOpacity"#, in: popover)
+        #expect(pieces.count == 2, "\(pieces.count) dimmed groups with .compositingGroup() directly before .opacity(")
+    }
+
+    @Test func theWholeFieldIsTheRecordButtonExceptTheRemoveButton() throws {
+        let field = try Self.source("MagicChordRecorderField.swift")
+        let button = try Self.window(field, around: "dialog.startRecording()", after: 420)
+        #expect(button.contains(".padding(.leading, 10)") && button.contains(".padding(.trailing, removable ? 0 : 10)"), "\(button)")
+        #expect(button.contains(".frame(height: MagicKeyLayout.recorderHeight)") && button.contains(".contentShape(Rectangle())"), "\(button)")
+        let remove = try Self.window(field, around: "dialog.removeChord()", after: 420)
+        #expect(remove.contains(".padding(.trailing, 10)"), "\(remove)")
+        #expect(field.contains(".fixedSize(horizontal: true, vertical: false)"))
+    }
+
     @Test func nothingElseIsDimmedAndTheOpacityComesFromTheLayoutAlone() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
         #expect(Self.matches(#"\.disabled\("#, in: popover).count == 2, "\(Self.matches(#"\.disabled\("#, in: popover).count) uses of .disabled(")
@@ -70,9 +86,11 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
         let uses = Self.matches(#"MagicKeyLayout\.slotHeight"#, in: popover)
         let helper = Self.matches(#"(?m)^\s*(private )?(@ViewBuilder )?(private )?func slot\b"#, in: popover)
         #expect(uses.count >= 2 || (!helper.isEmpty && Self.matches(#"\bslot\s*[({]"#, in: popover).count >= 3), "slotHeight is not used for both slots: \(uses.count)")
-        #expect(popover.contains(".frame(height: MagicKeyLayout.slotHeight") || popover.contains("minHeight: MagicKeyLayout.slotHeight")
-                || popover.contains("height: MagicKeyLayout.slotHeight"), "no frame of the slot height")
-        #expect(popover.contains(".lineLimit(1)"))
+        let slot = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func slot", in: popover), "no func slot"))
+        let exact = slot.contains("minHeight: MagicKeyLayout.slotHeight") && slot.contains("maxHeight: MagicKeyLayout.slotHeight")
+            || slot.range(of: #"(?<![A-Za-z])height: MagicKeyLayout\.slotHeight"#, options: .regularExpression) != nil
+        #expect(exact, "the slot is not exactly slotHeight tall (min and max, or height): \(slot)")
+        #expect(slot.contains(".lineLimit(1)"), "the slot is not one line: \(slot)")
     }
 
     @Test func escToCancelShowsInTheSlotOfTheGroupThatRecordsAndNowhereElse() throws {
@@ -148,7 +166,8 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
         }
         #expect(field.contains(".fixedSize("), "the field is not sized to its content")
         #expect(field.contains("MagicKeyLayout.recorderHeight"))
-        #expect(field.contains("HStack(spacing: 6)") && field.contains(".padding(.horizontal, 10)"))
+        #expect(field.contains("HStack(spacing: 6)"))
+        #expect(!field.contains(".padding(.horizontal, 10)"), "an outer horizontal padding is left: the click on it records nothing")
         let text = try Self.window(field, around: "MagicKeyPopoverText.pressRecording", after: 360)
         #expect(text.contains(".lineLimit(1)") && text.contains(".fixedSize()"), "the placeholder is not one line at its natural width: \(text)")
     }
@@ -223,6 +242,9 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
             #expect(images.contains("\"\(shot)\""), "no shot \(shot)")
         }
         #expect(images.contains("Contoso Remote Desktop Connection Manager Enterprise") && images.contains("com.contoso.remotedesktop"))
+        #expect(images.contains("\"card-chord-taken-input-source\""), "no shot card-chord-taken-input-source")
+        #expect(images.contains(".systemHotkey(ids: [60])") && images.contains("SymbolicHotkeys.displayName(id: 60"), "the input source shot is not taken by macOS's shortcut 60")
+        #expect(images.contains(".control"), "the input source shot has no ⌃ chord")
         for shot in MagicKeyImagesWiringAcceptanceTests.states { #expect(images.contains("\"\(shot)\""), "the shot \(shot) is gone") }
     }
 

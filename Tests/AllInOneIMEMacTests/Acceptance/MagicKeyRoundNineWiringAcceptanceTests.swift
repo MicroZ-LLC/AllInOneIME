@@ -58,6 +58,8 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
         #expect(card.contains("ChordInlineText.fitting("), "the card never fits a name")
         let fitted = try Self.window(card, around: "ChordInlineText.fitting(", before: 80, after: 320)
         #expect(fitted.contains("MagicKeyLayout.cardLineWidth"), "\(fitted)")
+        let head = try Self.window(card, around: "ChordInlineText.fittingHead(", before: 80, after: 360)
+        #expect(head.contains("MagicKeyLayout.cardLineWidth"), "\(head)")
         for call in ["MagicKeyText.cardTakenOff(", "MagicKeyText.cardTaken(", "MagicKeyText.cardTakenNext("] {
             #expect(card.contains(call), "the card lost \(call)")
         }
