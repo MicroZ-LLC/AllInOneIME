@@ -1022,7 +1022,7 @@ extension CandidateView {
     override func accessibilityChildren() -> [Any]? {
         let footer = NSRect(x: 0, y: footerY, width: bounds.width, height: max(bounds.height - footerY, 0))
         return accessibility.children(model, rowFrame: { [self] in rowFrame($0).flatMap { rowsClip?.intersects($0) ?? true ? $0 : nil } },
-                                      statusFrame: statusFrame, footerFrame: footer)
+                                      headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer)
     }
 
     private func fitRows(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {
