@@ -9,7 +9,7 @@ import Testing
 struct OpenBoxGlyphGeometryAcceptanceTests {
     typealias Case = (size: CGFloat, weight: NSFont.Weight)
 
-    nonisolated static let cases: [Case] = [(11, .regular), (12, .regular), (13, .regular), (13.2, .regular), (15.6, .regular), (31.2, .light)]
+    nonisolated static let cases: [Case] = [(11, .regular), (12, .regular), (13, .regular), (13.2, .regular), (15.6, .regular), (31.2, .light), (31.2, .regular)]
 
     struct Option {
         var path: CGPath
@@ -41,9 +41,13 @@ struct OpenBoxGlyphGeometryAcceptanceTests {
 
     @Test func theConstantsAreTheSpecs() {
         #expect(OpenBoxGlyph.heightRatio == 0.45)
-        #expect(abs(OpenBoxGlyph.minimumStroke(size: 13) - 1.5) <= 1e-9, "\(OpenBoxGlyph.minimumStroke(size: 13))")
-        #expect(abs(OpenBoxGlyph.minimumStroke(size: 12) - 1.5 * 12 / 13) <= 1e-9)
-        #expect(abs(OpenBoxGlyph.minimumStroke(size: 31.2) - 3.6) <= 1e-9)
+        #expect(OpenBoxGlyph.minimumStroke == 1.5, "\(OpenBoxGlyph.minimumStroke)")
+        #expect(OpenBoxGlyph.keycapWidthFactor == 1.5, "\(OpenBoxGlyph.keycapWidthFactor)")
+    }
+
+    @Test func theFloorIsAFixedNumberOfPointsAndNoFunctionOfTheSize() throws {
+        let source = try String(contentsOf: StringCatalogTests.root.appendingPathComponent("Sources/AllInOneIMEMac/OpenBoxGlyph.swift"), encoding: .utf8)
+        #expect(!source.contains("minimumStroke(size:"), "OpenBoxGlyph.swift still has minimumStroke(size:")
     }
 
     @Test(arguments: OpenBoxGlyphGeometryAcceptanceTests.cases.indices)
@@ -69,13 +73,23 @@ struct OpenBoxGlyphGeometryAcceptanceTests {
         let what = "at \(size) pt, weight \(weight.rawValue)"
         #expect(abs(stem - measured) <= 0.05, "optionStem \(stem), measured from ⌥'s outline \(measured) \(what)")
         let stroke = OpenBoxGlyph.metrics(size: size, weight: weight).stroke
-        let wanted = max(measured, 1.5 * size / 13)
-        #expect(abs(stroke - wanted) <= 0.01, "stroke \(stroke), wanted max(\(measured), \(1.5 * size / 13)) = \(wanted) \(what)")
+        let wanted = max(measured, 1.5)
+        #expect(abs(stroke - wanted) <= 0.01, "stroke \(stroke), wanted max(\(measured), 1.5) = \(wanted) \(what)")
     }
 
-    @Test func theStrokeIsAtLeastOneAndAHalfPointsAtThirteenPoints() {
-        let stroke = OpenBoxGlyph.metrics(size: 13, weight: .regular).stroke
-        #expect(stroke >= 1.5 - 0.01, "stroke \(stroke) at 13 pt")
+    @Test func theStrokeIsOneAndAHalfPointsInTextAndOptionsOwnStemOnTheBigKeycap() {
+        for size in [11, 12, 13] as [CGFloat] {
+            let stroke = OpenBoxGlyph.metrics(size: size, weight: .regular).stroke
+            #expect(abs(stroke - 1.5) <= 0.01, "stroke \(stroke) at \(size) pt")
+        }
+        let stroke = OpenBoxGlyph.metrics(size: 15.6, weight: .regular).stroke
+        #expect(abs(stroke - 1.5) <= 0.01, "stroke \(stroke) at 15.6 pt")
+        let stem = OpenBoxGlyph.optionStem(size: 31.2, weight: .light)
+        let light = OpenBoxGlyph.metrics(size: 31.2, weight: .light).stroke
+        #expect(abs(light - stem) <= 0.05, "stroke \(light) at 31.2 pt light, ⌥'s stem \(stem)")
+        #expect(light < 2.2, "stroke \(light) at 31.2 pt light is not the old 3.6")
+        let regular = OpenBoxGlyph.metrics(size: 31.2, weight: .regular).stroke
+        #expect(abs(regular - 2.48) <= 0.05, "stroke \(regular) at 31.2 pt regular")
     }
 
     @Test func theStemMatchesTheSpecsMeasurements() {

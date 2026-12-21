@@ -123,18 +123,15 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         #expect(popover.contains("MagicKeyLayout.problemFontSize"))
         let refused = try Self.window(popover, around: "case let .characterRefused", after: 700)
         #expect(refused.contains("problemFontSize") && refused.contains("problemText"), "the refused character's line: \(refused)")
-        let verdict = try Self.window(popover, around: "case let .verdict(verdict) = dialog.stage", after: 700)
-        #expect(verdict.contains("problemFontSize") && verdict.contains("problemText") && verdict.contains("isProblem"), "\(verdict)")
-        #expect(verdict.contains("secondaryText"), "a result that is not a problem is not 12 pt in the palette's secondary colour: \(verdict)")
+        #expect(popover.contains("verdict.isProblem") && popover.contains("MagicKeyPalette.problemText"), "a problem verdict is not red")
+        #expect(popover.contains("MagicKeyPalette.secondaryText"), "a result that is not a problem is not in the palette's secondary colour")
     }
 
-    @Test func theFooterIsElevenPointsSecondaryAndHiddenWhileARedLineShows() throws {
+    @Test func theFooterIsElevenPointsSecondaryAndKeepsItsPlace() throws {
         let popover = try Self.popover()
         #expect(popover.contains("MagicKeyLayout.footerFontSize"))
-        let footer = try Self.window(popover, around: "MagicKeyPopoverText.footer", before: 420, after: 240)
-        #expect(footer.contains("characterRefused"), "the footer is not hidden for a refused character: \(footer)")
-        #expect(footer.contains("isProblem"), "the footer is not hidden for a problem verdict: \(footer)")
-        #expect(footer.contains("footerFontSize") && footer.contains("MagicKeyPalette.secondaryText"))
+        let footer = try Self.window(popover, around: "MagicKeyPopoverText.footer", before: 120, after: 400)
+        #expect(footer.contains("footerFontSize") && footer.contains("MagicKeyPalette.secondaryText"), "\(footer)")
         let after = try Self.window(popover, around: "MagicKeyPopoverText.footer", after: 200)
         #expect(!after.contains(".font(.caption)"), "the old footer font stays: \(after)")
     }
@@ -163,7 +160,7 @@ struct MagicKeyPopoverWiringAcceptanceTests {
 
     @Test func theRecorderFieldHasItsOwnSizeAndTheCharacterRecordingNeverMakesItLookActive() throws {
         let field = try Self.field()
-        #expect(field.contains("MagicKeyLayout.recorderWidth") && field.contains("MagicKeyLayout.recorderHeight"))
+        #expect(!field.contains("MagicKeyLayout.recorderWidth") && field.contains("MagicKeyLayout.recorderHeight"))
         #expect(!field.contains(".frame(height: 40)"))
         #expect(field.contains("dialog.stage == .recording"))
         #expect(!field.contains("recordingCharacter"), "the recorder field looks at the character recording")

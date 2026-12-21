@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct KeyCapOpenBoxVectorAcceptanceTests {
-    @Test func theKeycapLegendIsTheVectorBoxAsWideAsOptionAndSitsOnItsBottom() throws {
+    @Test func theKeycapLegendIsTheVectorBoxOneAndAHalfTimesAsWideAsOptionAndSitsOnItsBottom() throws {
         _ = try KeyCapSpaceLegendAcceptanceTests.run(Self.geometryProgram, pass: "GEOMETRY PASS")
     }
 
@@ -25,7 +25,7 @@ struct KeyCapOpenBoxVectorAcceptanceTests {
     static let cases = #"""
     import AllInOneIMEMac
 
-    let cases: [(CGFloat, NSFont.Weight)] = [(11, .regular), (12, .regular), (13, .regular), (13.2, .regular), (15.6, .regular), (31.2, .light)]
+    let cases: [(CGFloat, NSFont.Weight)] = [(11, .regular), (12, .regular), (13, .regular), (13.2, .regular), (15.6, .regular), (31.2, .light), (31.2, .regular)]
 
     """#
 
@@ -38,11 +38,11 @@ struct KeyCapOpenBoxVectorAcceptanceTests {
             let box = KeyLegend.outline("\u{2423}", size: size, weight: weight).boundingRect
             let metrics = OpenBoxGlyph.metrics(size: size, weight: weight)
             expect(option.width > 0 && option.height > 0, "no ⌥ outline \(what)")
-            expect(abs(box.width - option.width) <= 0.1, "the box is \(box.width) wide, ⌥ \(option.width) \(what)")
+            expect(abs(box.width - 1.5 * option.width) <= 0.1, "the box is \(box.width) wide, 1.5 × ⌥'s \(option.width) \(what)")
             expect(abs(box.height - 0.45 * option.height) <= 0.1, "the box is \(box.height) high, 0.45 of ⌥'s \(option.height) \(what)")
             expect(abs(box.maxY - option.maxY) <= 0.05, "the box's bottom is \(box.maxY), ⌥'s \(option.maxY) \(what)")
             expect(abs(box.midX) <= 0.05, "the box is not centred in x: \(box.midX) \(what)")
-            expect(abs(box.width - metrics.width) <= 0.01 && abs(box.height - metrics.height) <= 0.01, "the box \(box.size) is not OpenBoxGlyph's \(metrics.width) × \(metrics.height) \(what)")
+            expect(abs(box.width - OpenBoxGlyph.keycapWidthFactor * metrics.width) <= 0.01 && abs(box.height - metrics.height) <= 0.01, "the box \(box.size) is not OpenBoxGlyph's \(OpenBoxGlyph.keycapWidthFactor * metrics.width) × \(metrics.height) \(what)")
         }
     }
     print(failures == 0 ? "GEOMETRY PASS" : "GEOMETRY FAIL \(failures)")
@@ -64,6 +64,15 @@ struct KeyCapOpenBoxVectorAcceptanceTests {
             expect(!path.contains(CGPoint(x: box.midX, y: box.maxY - stroke - (box.height - stroke) / 2)), "the open middle is filled \(what)")
             expect(!path.contains(CGPoint(x: box.midX, y: box.minY + 0.05)), "the top of the open middle is filled \(what)")
             expect(!path.contains(CGPoint(x: box.midX, y: box.minY - 0.5)), "something is above the box \(what)")
+            var left = 0.0, right = 0.0
+            var step = 0.0025
+            while step < box.width, path.contains(CGPoint(x: box.minX + step, y: box.midY)) { step += 0.005 }
+            left = step - 0.0025
+            step = 0.0025
+            while step < box.width, path.contains(CGPoint(x: box.maxX - step, y: box.midY)) { step += 0.005 }
+            right = step - 0.0025
+            expect(abs(left - stroke) <= 0.05, "the left side is \(left) thick at half height, the stroke \(stroke) \(what)")
+            expect(abs(right - stroke) <= 0.05, "the right side is \(right) thick at half height, the stroke \(stroke) \(what)")
         }
     }
     print(failures == 0 ? "FILL PASS" : "FILL FAIL \(failures)")

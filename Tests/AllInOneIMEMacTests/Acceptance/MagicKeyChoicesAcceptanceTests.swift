@@ -34,6 +34,7 @@ struct MagicKeyChoicesAcceptanceTests {
         ("None", "无"),
         ("Don't open the commands with a character", "不用字符打开命令"),
         ("Click, then type the new character", "点一下，再按新的字符"),
+        ("Click to record", "点按以录制"),
         ("Press up to two keys…", "按下组合键（最多两个键）…"),
         ("Recommended", "推荐"),
         ("A key combination works anywhere.", "组合键在哪里都能用。"),

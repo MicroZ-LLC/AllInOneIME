@@ -12,6 +12,8 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
     typealias Lines = MagicKeyOneLineAcceptanceTests
 
     static let name = "Microsoft Outlook (Work Profile)"
+    static let strippedName = "Microsoft Outlook"
+    static let longerName = "Contoso Remote Desktop Connection Manager Enterprise"
     static let callout = NSFont.preferredFont(forTextStyle: .callout).pointSize
 
     static func taker(_ name: String) -> MagicChordTaker { MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: name) }
@@ -24,12 +26,12 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
     }
 
     static func cases(language: String) -> [Case] {
-        let popover = MagicKeyLayout.popoverLineWidth, card = MagicKeyLayout.cardLineWidth
+        let popover = MagicKeyLayout.popoverLineWidth, warning = MagicKeyLayout.popoverWarningLineWidth, card = MagicKeyLayout.cardLineWidth
         return [
             Case(label: "popover taken line", limit: popover, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.takenReason(chord: Lines.optionSpace, takers: [taker($0)], language: language)
             },
-            Case(label: "turn-off-failed line", limit: popover, fontSize: MagicKeyLayout.problemFontSize) {
+            Case(label: "turn-off-failed line", limit: warning, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.turnOffFailed(chord: Lines.commandSpace, names: $0, language: language)
             },
             Case(label: "card taken text, character on", limit: card, fontSize: callout) {
@@ -42,31 +44,67 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
         ]
     }
 
+    static func occurrences(of part: String, in text: String) -> Int { text.components(separatedBy: part).count - 1 }
+
     @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
-    func aLongAppNameKeepsEveryTakenLineOnOneLineAndStartsWithTheStartOfTheName(_ language: String) {
+    func aLongAppNameWithAParentheticalKeepsEveryTakenLineOnOneLineAndNamesTheAppOnce(_ language: String) {
         MagicKeyCoreCatalogSupport.withCatalog {
             for entry in Self.cases(language: language) {
                 let line = ChordInlineText.fitting(Self.name, width: entry.limit, fontSize: entry.fontSize, sentence: entry.sentence)
                 let width = Lines.width(line, fontSize: entry.fontSize)
                 #expect(width <= entry.limit, "\(language) \(entry.label): \(width) pt wide, limit \(entry.limit): \(line)")
+                #expect(Self.occurrences(of: "Microsoft", in: line) == 1, "\(language) \(entry.label): the app is not named exactly once: \(line)")
                 let whole = entry.sentence(Self.name)
-                guard Lines.width(whole, fontSize: entry.fontSize) > entry.limit else {
+                if ChordInlineText.width(whole, fontSize: entry.fontSize) <= entry.limit {
                     #expect(line == whole, "\(language) \(entry.label): a line that fits was changed: \(line)")
-                    continue
+                } else {
+                    #expect(!line.contains("(Work"), "\(language) \(entry.label): the parenthetical is still there: \(line)")
                 }
-                #expect(line.contains("…"), "\(language) \(entry.label): no … in \(line)")
-                let kept = (2..<Self.name.count).first { entry.sentence(ChordInlineText.middleTruncated(Self.name, keeping: $0)) == line }
-                #expect(kept != nil, "\(language) \(entry.label): the line is not the sentence with the name shortened in the middle: \(line)")
-                if let kept { #expect(line.contains(String(Self.name.prefix((kept + 1) / 2)) + "…"), "\(language) \(entry.label): \(line)") }
             }
         }
     }
 
-    @Test func inEnglishEveryLongNameLineWouldNotFitWhole() {
+    @Test func inEnglishThePopoverLineDropsTheParentheticalAndNothingElse() {
         MagicKeyCoreCatalogSupport.withCatalog {
-            for entry in Self.cases(language: "en") where entry.label.hasPrefix("popover taken") || entry.label.hasSuffix("character off") {
-                let width = Lines.width(entry.sentence(Self.name), fontSize: entry.fontSize)
-                #expect(width > entry.limit, "en \(entry.label): the whole line is only \(width) pt, limit \(entry.limit): the test would not shorten anything")
+            let entry = Self.cases(language: "en")[0]
+            #expect(ChordInlineText.width(entry.sentence(Self.name), fontSize: entry.fontSize) > entry.limit, "the whole line would fit: the test shortens nothing")
+            let line = ChordInlineText.fitting(Self.name, width: entry.limit, fontSize: entry.fontSize, sentence: entry.sentence)
+            #expect(line == "Microsoft Outlook uses ⌥␣. Change it there, or pick another.", "\(line)")
+            #expect(!line.contains("…"))
+        }
+    }
+
+    @Test func inEnglishTheCardTextsKeepTheNameAndTheOffTextShortensTheRestOfTheSentence() {
+        MagicKeyCoreCatalogSupport.withCatalog {
+            let cases = Self.cases(language: "en")
+            let on = cases[2]
+            let onLine = ChordInlineText.fitting(Self.name, width: on.limit, fontSize: on.fontSize, sentence: on.sentence)
+            #expect(onLine.hasPrefix("Microsoft Outlook") && onLine.hasSuffix("At line start, ~ still works."), "\(onLine)")
+            #expect(Lines.width(onLine, fontSize: on.fontSize) <= on.limit, "\(onLine)")
+            let off = cases[3]
+            let offLine = ChordInlineText.fitting(Self.name, width: off.limit, fontSize: off.fontSize, sentence: off.sentence)
+            #expect(offLine.hasPrefix("Microsoft Outlook uses ⌥␣, so the magic key doesn't work"), "\(offLine)")
+            #expect(offLine.hasSuffix("…") && !offLine.contains("Change") && !offLine.contains("(Work"), "\(offLine)")
+            #expect(Lines.width(offLine, fontSize: off.fontSize) <= off.limit, "\(offLine)")
+        }
+    }
+
+    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
+    func aLongNameWithoutAParentheticalIsShortenedInTheMiddleAndKeepsAtLeastSixteenCharacters(_ language: String) {
+        MagicKeyCoreCatalogSupport.withCatalog {
+            let name = Self.longerName
+            for entry in Self.cases(language: language) {
+                let line = ChordInlineText.fitting(name, width: entry.limit, fontSize: entry.fontSize, sentence: entry.sentence)
+                let width = Lines.width(line, fontSize: entry.fontSize)
+                #expect(width <= entry.limit, "\(language) \(entry.label): \(width) pt wide, limit \(entry.limit): \(line)")
+                #expect(!line.contains(name), "\(language) \(entry.label): the whole name is still there: \(line)")
+                #expect(line.contains("…"), "\(language) \(entry.label): no … in \(line)")
+                let kept = (ChordInlineText.minimumNameLength..<name.count).first { line.contains(ChordInlineText.middleTruncated(name, keeping: $0)) }
+                #expect(kept != nil, "\(language) \(entry.label): the name is not shortened in the middle with at least 16 characters kept: \(line)")
+                let sixteen = entry.sentence(ChordInlineText.middleTruncated(name, keeping: ChordInlineText.minimumNameLength))
+                if ChordInlineText.width(sixteen, fontSize: entry.fontSize) <= entry.limit {
+                    #expect(Self.occurrences(of: "…", in: line) == 1, "\(language) \(entry.label): more than one … though the 16-character name fits: \(line)")
+                }
             }
         }
     }
@@ -76,7 +114,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
             let line = ChordInlineText.fitting("Raycast", width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.takenReason(chord: Lines.optionSpace, takers: [Self.taker($0)], language: "en")
             }
-            #expect(line == "Raycast uses ⌥␣. Change it in Raycast, or pick another.", "\(line)")
+            #expect(line == "Raycast uses ⌥␣. Change it there, or pick another.", "\(line)")
         }
     }
 

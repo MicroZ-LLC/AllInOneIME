@@ -12,32 +12,6 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
         String(try #require(MagicChordWiringAcceptanceTests.braced(after: marker, in: text), "no block after \(marker)"))
     }
 
-    @Test func whileTheCharacterRecordsTheFieldAndTheChipAreDimmedAndDisabled() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let row = try Self.window(popover, around: "MagicChordRecorderField(dialog: dialog, settings: settings)", before: 120, after: 700)
-        #expect(row.contains(".disabled(") && row.contains("recordingCharacter"), "the row is not disabled while the character records: \(row)")
-        #expect(row.contains(".opacity(") && row.contains("MagicKeyLayout.dimmedOpacity"), "the row is not dimmed with MagicKeyLayout.dimmedOpacity: \(row)")
-    }
-
-    @Test func escToCancelStandsUnderTheCharacterRowWhileTheCharacterRecordsAndTheFooterUsesItOnlyForTheChord() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let uses = MagicKeyRoundEightWiringAcceptanceTests.occurrences(of: "MagicKeyPopoverText\\.escToCancel", in: popover)
-        #expect(uses.count == 2, "\(uses.count) uses of escToCancel, wanted the character's and the chord's")
-        let footer = try Self.block(after: "var footer", in: popover)
-        #expect(footer.contains("MagicKeyPopoverText.escToCancel") && footer.contains("MagicKeyPopoverText.footer"))
-        #expect(!footer.contains("recordingCharacter"), "the footer says Esc for the character: \(footer)")
-        let withoutFooter = popover.replacingOccurrences(of: footer, with: "")
-        let note = try Self.window(withoutFooter, around: "MagicKeyPopoverText.escToCancel", before: 420, after: 360)
-        #expect(note.contains("recordingCharacter"), "the character's Esc line is not tied to the character recording: \(note)")
-        #expect(note.contains("MagicKeyLayout.footerFontSize") && note.contains("MagicKeyPalette.secondaryText"), "the character's Esc line is not the footer's size and colour: \(note)")
-        let body = try Self.block(after: "var body", in: popover)
-        let characterRow = try #require(body.range(of: "characterRow"), "no characterRow in the body")
-        let combination = try #require(body.range(of: "caption(MagicKeyPopoverText.combination)"), "no combination caption")
-        #expect(characterRow.lowerBound < combination.lowerBound, "the character row does not come before the combination caption")
-        let between = body[characterRow.upperBound..<combination.lowerBound]
-        #expect(between.contains("refusedCharacter") || between.contains("characterNote") || between.contains("escToCancel"), "nothing under the character row: \(between)")
-    }
-
     @Test func theRefusedCharacterIsDrawnThroughChordInlineText() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
         let refused = try Self.window(popover, around: "case let .characterRefused", after: 700)

@@ -48,7 +48,7 @@ struct MagicKeyCapsWiringAcceptanceTests {
         #expect(body.contains("MagicChord.keys("))
     }
 
-    @Test func theKeyCapsViewMakesTheLastSpaceKeyTwiceAsWide() throws {
+    @Test func theKeyCapsViewMakesTheLastSpaceKeyThreeTimesAsWide() throws {
         let card = try Self.source("MagicKeyCard.swift")
         let body = try #require(MagicChordWiringAcceptanceTests.braced(after: "struct MagicKeyCaps", in: card))
         #expect(body.contains("MagicKeyLayout.keyWidth(height: height, isSpace:"))

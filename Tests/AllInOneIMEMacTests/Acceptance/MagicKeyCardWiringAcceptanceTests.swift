@@ -74,10 +74,10 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(!card.contains(".accessibilityValue(chord.map { MagicChord.name("))
     }
 
-    @Test func theCardRowIsCentredSoATwoLineCardSitsMiddleOfTheKeyFrame() throws {
+    @Test func theCardRowIsTopAlignedSoTheTitleSitsAtOneFixedPlace() throws {
         let card = try Self.card()
-        #expect(card.contains("HStack(alignment: .center, spacing: 16)"))
-        #expect(!card.contains("HStack(alignment: .top, spacing: 16)"))
+        #expect(card.contains("HStack(alignment: .top, spacing: 16)"))
+        #expect(!card.contains("HStack(alignment: .center, spacing: 16)"))
         #expect(card.contains(".frame(width: MagicKeyLayout.cardKeyArea)"))
     }
 }

@@ -55,9 +55,13 @@ struct MagicKeyOneLineAcceptanceTests {
         lines.append(MagicKeyText.nothingArrived(language: language))
         let characters: [(Config.CommandTriggerProblem, String)] = [(.notASymbol, "a"), (.typingSymbol("-"), "-"), (.notOffered("|"), "|")]
         for (problem, typed) in characters { lines.append(problem.message(typed: typed, language: language)) }
-        let names = language.hasPrefix("zh") ? "聚焦" : "Spotlight"
-        lines.append(MagicKeyText.turnOffFailed(chord: commandSpace, names: names, language: language))
         return lines
+    }
+
+    static func warningLines(language: String) -> [String] {
+        let names = language.hasPrefix("zh") ? "聚焦" : "Spotlight"
+        return [MagicKeyText.turnOffFailed(chord: commandSpace, names: names, language: language),
+                MagicKeyText.turnOffFailed(chord: commandSpace, names: "Spotlight", language: language)]
     }
 
     static func cardWarnings(language: String) -> [String] {
@@ -74,10 +78,34 @@ struct MagicKeyOneLineAcceptanceTests {
     @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
     func everyRedLineOfThePopoverFitsOneLine(_ language: String) {
         let lines = MagicKeyCoreCatalogSupport.withCatalog { Self.redLines(language: language) }
-        #expect(lines.count == 13 + 5 + 1 + 3 + 1, "\(lines.count) lines")
+        #expect(lines.count == 13 + 5 + 1 + 3, "\(lines.count) lines")
         for line in lines {
             let width = Self.width(line, fontSize: MagicKeyLayout.problemFontSize)
             #expect(width <= Self.popoverLimit, "\(language): \(width) pt wide, limit \(Self.popoverLimit): \(line)")
+        }
+    }
+
+    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
+    func theTurnOffFailedLineFitsTheWarningLineBesideItsTriangle(_ language: String) {
+        let lines = MagicKeyCoreCatalogSupport.withCatalog { Self.warningLines(language: language) }
+        #expect(lines.count == 2)
+        #expect(MagicKeyLayout.popoverWarningLineWidth == 392)
+        for line in lines {
+            let width = Self.width(line, fontSize: MagicKeyLayout.problemFontSize)
+            #expect(width <= MagicKeyLayout.popoverWarningLineWidth, "\(language): \(width) pt wide, limit \(MagicKeyLayout.popoverWarningLineWidth): \(line)")
+        }
+    }
+
+    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
+    func theNothingArrivedLineAndTheAppTakenLineFitTheFullLine(_ language: String) {
+        let lines = MagicKeyCoreCatalogSupport.withCatalog { () -> [String] in
+            [MagicKeyText.nothingArrived(language: language),
+             MagicChordTaker(kind: .app(bundleID: "com.raycast.macos"), name: "Raycast").reason(Self.optionSpace, language: language),
+             MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: "Microsoft Outlook").reason(Self.optionSpace, language: language)]
+        }
+        for line in lines {
+            let width = Self.width(line, fontSize: MagicKeyLayout.problemFontSize)
+            #expect(width <= MagicKeyLayout.popoverLineWidth, "\(language): \(width) pt wide, limit \(MagicKeyLayout.popoverLineWidth): \(line)")
         }
     }
 
@@ -134,12 +162,12 @@ struct MagicKeyOneLineAcceptanceTests {
     @Test func theCoreCatalogIsFoundAndHoldsEveryLanguage() {
         #expect(MagicKeyCoreCatalogSupport.url != nil, "no core catalog next to the app package")
         for language in Self.languages where language != "en" && language != "zh-Hans" {
-            #expect(MagicKeyCoreCatalogSupport.tables[language]?["That key combination didn't arrive. Another app may be using it."] != nil, "\(language) is not in the catalog")
+            #expect(MagicKeyCoreCatalogSupport.tables[language]?["That key combination didn't arrive. macOS or another app may use it."] != nil, "\(language) is not in the catalog")
         }
     }
 
     static let appTexts: [(key: String, size: CGFloat, limit: CGFloat)] = [
-        ("Press up to two keys…", 12, 218), ("Press a key combination…", 12, 218),
+        ("Press up to two keys…", 12, 218), ("Click to record", 12, 218),
         ("Press Esc to cancel.", 11, 412), ("A key combination works anywhere.", 11, 412),
     ]
 

@@ -38,6 +38,16 @@ struct MagicKeyNonTextContrastAcceptanceTests {
     }
 
     @Test(arguments: [false, true])
+    func theWarningTriangleOfThePopoverIsAtLeastThreeToOneOnThePopoverBackgrounds(_ dark: Bool) throws {
+        let popovers = try Contrast.backgrounds(dark: dark).filter { $0.group == "popover" }
+        #expect(popovers.count == 2, "\(popovers.count) popover backgrounds")
+        let expected = Self.hex(dark ? 0x323232 : 0xECECEC)
+        #expect(popovers.contains { $0.color == expected }, "no \(dark ? "#323232" : "#ECECEC") in the popover backgrounds")
+        let found = Self.failures("warning triangle", MagicKeyPalette.warning(dark: dark), on: popovers, minimum: 3, dark: dark)
+        #expect(found.isEmpty, "\(found.joined(separator: "; "))")
+    }
+
+    @Test(arguments: [false, true])
     func theBorderIsAtLeastThreeToOneOnEveryPopoverAndFieldBackground(_ dark: Bool) throws {
         let all = try Contrast.backgrounds(dark: dark).filter { $0.group == "popover" || $0.group == "field" }
         #expect(all.count == 4, "\(all.count) backgrounds")

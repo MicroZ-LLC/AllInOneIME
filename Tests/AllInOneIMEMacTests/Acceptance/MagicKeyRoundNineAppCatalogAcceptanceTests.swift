@@ -12,13 +12,13 @@ struct MagicKeyRoundNineAppCatalogAcceptanceTests {
         "en": "None", "zh-Hant": "無", "de": "Keine", "es": "Ninguna", "fr": "Aucune", "ja": "なし", "ko": "없음", "pt-BR": "Nenhuma",
     ]
 
-    @Test func theIdleFieldTextHasTheEllipsisInChineseAndKeepsItsEnglishKey() throws {
+    @Test func theRecordingFieldTextHasTheEllipsisInChineseAndKeepsItsEnglishKey() throws {
         let saved = UIText.choice
         defer { UIText.choice = saved }
         UIText.choice = "zh"
-        #expect(MagicKeyPopoverText.press == "按下组合键（最多两个键）…", "\(MagicKeyPopoverText.press)")
+        #expect(MagicKeyPopoverText.pressRecording == "按下组合键（最多两个键）…", "\(MagicKeyPopoverText.pressRecording)")
         UIText.choice = "en"
-        #expect(MagicKeyPopoverText.press == "Press up to two keys…", "\(MagicKeyPopoverText.press)")
+        #expect(MagicKeyPopoverText.pressRecording == "Press up to two keys…", "\(MagicKeyPopoverText.pressRecording)")
         let entry = try #require(try MagicKeyRoundSevenCatalog.liveEntry("Press up to two keys…"))
         #expect(entry["comment"] as? String == "按下组合键（最多两个键）…", "\(entry["comment"] ?? "none")")
         #expect(MagicKeyRoundSevenCatalog.translations(entry)["zh-Hant"] == "按下組合鍵（最多兩個鍵）…")

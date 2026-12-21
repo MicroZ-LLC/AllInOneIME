@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 struct MagicKeyCapWidthAcceptanceTests {
-    @Test func aWideSpaceKeyDrawsTheOpenBoxCentredAndAsWideAsTheOptionSign() throws {
+    @Test func aWideSpaceKeyDrawsTheOpenBoxCentredAndOneAndAHalfTimesAsWideAsTheOptionSign() throws {
         _ = try KeyCapSpaceLegendAcceptanceTests.run(Self.spaceProgram, pass: "WIDE SPACE PASS")
     }
 
@@ -66,7 +66,7 @@ struct MagicKeyCapWidthAcceptanceTests {
         return true
     }
 
-    let wideKeys: [(height: CGFloat, width: CGFloat)] = [(52, 104), (22, 44), (26, 52), (20, 40)]
+    let wideKeys: [(height: CGFloat, width: CGFloat)] = [(52, 156), (22, 66), (26, 78), (20, 60)]
 
     """#
 
@@ -83,14 +83,14 @@ struct MagicKeyCapWidthAcceptanceTests {
             expect(abs(space.midX - width / 2) <= 1, "the open box is centred at \(space.midX), not \(width / 2) \(what)")
             expect(option.width > 0 && space.width > 0, "no width \(what)")
             let ratio = space.width / option.width
-            expect(ratio >= 0.85 && ratio <= 1.15, "the open box is \(space.width) wide, the option sign \(option.width) \(what)")
+            expect(ratio >= 1.4 && ratio <= 1.6, "the open box is \(space.width) wide, the option sign \(option.width): ratio \(ratio), wanted 1.5 \(what)")
         }
-        guard let big = inkOf("\u{2423}", height: 52, width: 104) else {
+        guard let big = inkOf("\u{2423}", height: 52, width: 156) else {
             expect(false, "no ink for the big key")
             print("WIDE SPACE FAIL")
             exit(1)
         }
-        expect(abs(big.midX - 52) <= 1, "the big key's open box is centred at x = \(big.midX), wanted 52")
+        expect(abs(big.midX - 78) <= 1, "the big key's open box is centred at x = \(big.midX), wanted 78")
     }
     print(failures == 0 ? "WIDE SPACE PASS" : "WIDE SPACE FAIL \(failures)")
     exit(failures == 0 ? 0 : 1)

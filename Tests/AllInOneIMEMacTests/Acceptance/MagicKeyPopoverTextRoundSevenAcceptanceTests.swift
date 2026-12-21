@@ -8,7 +8,8 @@ import Testing
 struct MagicKeyPopoverTextRoundSevenAcceptanceTests {
     static let texts: [(english: String, chinese: String, text: @Sendable () -> String)] = [
         ("Type a symbol…", "输入一个符号…", { MagicKeyPopoverText.pressCharacter }),
-        ("Press up to two keys…", "按下组合键（最多两个键）…", { MagicKeyPopoverText.press }),
+        ("Click to record", "点按以录制", { MagicKeyPopoverText.press }),
+        ("Press up to two keys…", "按下组合键（最多两个键）…", { MagicKeyPopoverText.pressRecording }),
         ("Recommended", "推荐", { MagicKeyPopoverText.recommended }),
         ("A key combination works anywhere.", "组合键在哪里都能用。", { MagicKeyPopoverText.footer }),
         ("Pick another", "换一个", { MagicKeyPopoverText.tryAnother }),

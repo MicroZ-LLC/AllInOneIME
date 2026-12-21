@@ -27,7 +27,7 @@ struct MagicKeyRoundNineDocsAcceptanceTests {
 
     @Test func theEnglishPageNamesTheNewTexts() throws {
         let text = try Self.squashed("docs/settings.md")
-        for part in ["That key combination didn't arrive. Another app may be using it.", "Saved. Turn off Spotlight's ⌘␣ in System Settings.",
+        for part in ["That key combination didn't arrive. macOS or another app may use it.", "Saved. Spotlight still uses ⌘␣; turn it off in System Settings.",
                      "Press Esc to cancel."] {
             #expect(text.contains(part.components(separatedBy: .whitespaces).joined()), "docs/settings.md does not say \"\(part)\"")
         }
@@ -39,11 +39,11 @@ struct MagicKeyRoundNineDocsAcceptanceTests {
 
     @Test func theChinesePageNamesTheNewTexts() throws {
         let text = try Self.squashed("docs/zh-CN/settings.md")
-        let parts = ["没有收到这个组合键。可能被别的 App 占用了。", "按下组合键（最多两个键）…", "也可在行首输入 ~", "仍可在行首输入 ~。", "按 Esc 取消。"]
+        let parts = ["没有收到这个组合键。可能被 macOS 或别的 App 占用了。", "按下组合键（最多两个键）…", "也可在行首输入 ~", "仍可在行首输入 ~。", "按 Esc 取消。"]
         for part in parts {
             #expect(text.contains(part.components(separatedBy: .whitespaces).joined()), "docs/zh-CN/settings.md does not say \"\(part)\"")
         }
-        #expect(text.contains("已保存。请在系统设置里关掉") && text.contains("的⌘␣。"), "the turn-off-failed text is not named")
+        #expect(text.contains("已保存。聚焦仍在用⌘␣，请在系统设置里关掉它。"), "the turn-off-failed text is not named")
         #expect(text.contains("中间"), "the shortened long name is not described")
     }
 

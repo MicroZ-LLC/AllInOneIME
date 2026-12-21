@@ -34,7 +34,7 @@ struct ChordInlineRunsRoundNineAcceptanceTests {
     }
 
     @Test func theRunsKeepEveryCharacterOfTheNewSentences() {
-        let sentences = ["使います。⌥␣ を", "聚焦占用了 ⌘␣，魔法键现在不能用。", "Saved. Turn off Spotlight's ⌘␣ in System Settings.", "已保存。请在系统设置里关掉聚焦的 ⌘␣。"]
+        let sentences = ["使います。⌥␣ を", "聚焦占用了 ⌘␣，魔法键现在不能用。", "Saved. Spotlight still uses ⌘␣; turn it off in System Settings.", "已保存。聚焦仍在用 ⌘␣，请在系统设置里关掉它。"]
         for sentence in sentences {
             let rebuilt = ChordInlineText.runs(sentence).map { run -> String in
                 switch run {

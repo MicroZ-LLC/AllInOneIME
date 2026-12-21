@@ -110,7 +110,7 @@ struct MagicKeyDialogWiringAcceptanceTests {
         let dialog = try Self.dialog()
         #expect(dialog.range(of: #"var saved(: Bool)? = false"#, options: .regularExpression) != nil, "MagicKeyVerdict.saved is missing")
         let turned = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func turnedOff(", in: dialog)))
-        #expect(turned.contains("saved: true"), "the turn-off-failed verdict is not saved: \(turned)")
+        #expect(turned.contains("saved: true") && turned.contains("warning: true"), "the turn-off-failed verdict is not a saved warning: \(turned)")
         #expect(turned.contains("opens: .keyboardShortcuts") && turned.contains("buttons: []"), "\(turned)")
         let allows = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var allowsRemove", in: dialog)))
         #expect(allows.contains("saved") && allows.contains(".verdict"), "allowsRemove does not read the verdict's saved: \(allows)")
@@ -137,10 +137,10 @@ struct MagicKeyDialogWiringAcceptanceTests {
 
     @Test func theTakenAndTurnOffFailedLinesAreFittedToThePopoverLine() throws {
         let dialog = try Self.dialog()
-        for call in ["MagicKeyText.takenReason(", "MagicKeyText.turnOffFailed("] {
+        for (call, width) in [("MagicKeyText.takenReason(", "MagicKeyLayout.popoverLineWidth"), ("MagicKeyText.turnOffFailed(", "MagicKeyLayout.popoverWarningLineWidth")] {
             let near = try MagicKeyPopoverWiringAcceptanceTests.window(dialog, around: call, before: 350, after: 350)
             #expect(near.contains("ChordInlineText.fitting("), "\(call) is not fitted: \(near)")
-            #expect(near.contains("MagicKeyLayout.popoverLineWidth") && near.contains("MagicKeyLayout.problemFontSize"), "\(near)")
+            #expect(near.contains(width) && near.contains("MagicKeyLayout.problemFontSize"), "\(call) is not fitted to \(width): \(near)")
         }
     }
 
@@ -177,6 +177,7 @@ struct MagicKeyImagesWiringAcceptanceTests {
         "popover-command-letter", "popover-option-letter", "popover-control-letter", "popover-refused-no-hint",
         "popover-chord-other-taken", "popover-nothing-arrived", "popover-turn-off-failed", "card-chord-other",
         "popover-taken-long-name", "card-chord-taken-long-name", "card-none-taken-long-name",
+        "popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name", "card-none-taken-longer-name",
     ]
 
     @Test func theRenderToolShootsEveryStateOfTheSpec() throws {
