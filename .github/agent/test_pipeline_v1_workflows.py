@@ -424,7 +424,7 @@ class Policy(unittest.TestCase):
         self.assertNotIn("secrets.", repr(mac.get("env")))
         self.assertIn("github.token", repr(checkout.get("env")))
         text = "\n".join(s.get("run") or "" for s in others) + repr(others)
-        self.assertIn("HEAD:Makefile", text)
+        self.assertIn('"$HEAD_SHA:Makefile"', text)
         self.assertIn("repro-thirdparty", text)
         self.assertRegex(repro["run"], r"for name in [^;]*\bGH_TOKEN GITHUB_TOKEN; do\s+unset \"\$name\"")
 
@@ -459,11 +459,19 @@ class Policy(unittest.TestCase):
         for name in ("follow-up-check", "mac-test"):
             with self.subTest(job=name):
                 text = "\n".join(s.get("run") or "" for s in steps(self.quality[name]))
-                self.assertIn('git show "origin/', text)
-                self.assertIn('git rev-parse --verify --quiet "origin/', text)
                 self.assertNotIn("cat-file", text)
                 if name == "follow-up-check":
+                    self.assertIn('git show "origin/', text)
+                    self.assertIn('git rev-parse --verify --quiet "origin/', text)
                     self.assertIn('origin/${BASE:-mainline}', text)
+                else:
+                    # After the PR's own tests ran in the checkout: commits, no ref, and no copy of the PR's.
+                    self.assertIn('git show "$BASE_SHA:Scripts/check-pr-rules.py"', text)
+                    self.assertNotIn("origin/", text)
+                    self.assertNotIn("cp Scripts/check-pr-rules.py", text)
+                    repro, = [s for s in steps(self.quality[name]) if s.get("id") == "repro"]
+                    self.assertEqual({k: expression(repro["env"][k]) for k in ("BASE_SHA", "HEAD_SHA")},
+                                     {"BASE_SHA": "steps.trusted.outputs.sha", "HEAD_SHA": "github.sha"})
                 self.assertIn("check-pr-rules.py", text)
 
 
