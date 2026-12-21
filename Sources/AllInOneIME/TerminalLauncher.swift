@@ -54,7 +54,7 @@ enum TerminalLauncher {
                 : > \(shellQuote(marker.path))
                 rm -f -- "$0"
                 export PATH=\(shellQuote(path))
-                unset -m 'CLAUDE_CODE_*' CLAUDECODE
+                unset -m 'CLAUDE_CODE_*' CLAUDECODE CLAUDE_PID CLAUDE_EFFORT AI_AGENT CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT CLAUDE_PLUGIN_DATA 'CLAUDE_BG_*' 'CLAUDE_BRIDGE_*'
                 \(changeDirectory)
                 \(readPrompt)exec \(argv.map(shellQuote).joined(separator: " "))\(promptFile == nil ? "" : " \"$prompt\"")
 
