@@ -340,6 +340,42 @@ class FieldParsing(FollowUpCase):
         body = "Why the last fix didn't hold:\nBug fix: no\nReproduction test: none\nFollow-up of: #5\n"
         self.assertFails(self.check_body(body), "Why the last fix")
 
+    def test_an_empty_why_before_the_manual_verification_line_stays_empty(self):
+        self.two_deep()
+        for line in ("Needs manual verification: no", "needs MANUAL verification: yes/no (on-screen-only behaviour)",
+                     "- **Needs manual verification:** yes", "__Needs manual verification__: maybe",
+                     "Needs manual verification:"):
+            with self.subTest(line=line):
+                body = fields(follow="#5") + "Why the last fix didn't hold:\n%s\n" % line
+                self.assertFails(self.check_body(body), "Why the last fix")
+
+    def test_an_empty_why_before_a_heading_stays_empty(self):
+        self.two_deep()
+        for heading in ("# Notes", "## For CI", "###### Small", "##"):
+            with self.subTest(heading=heading):
+                body = fields(follow="#5") + "Why the last fix didn't hold:\n%s\nMore text.\n" % heading
+                self.assertFails(self.check_body(body), "Why the last fix")
+
+    def test_a_why_keeps_only_its_own_text_before_a_field_or_a_heading(self):
+        module = load_script()
+        for line in ("Needs manual verification: no", "**Needs manual verification:** yes", "## Notes", "###"):
+            with self.subTest(line=line):
+                body = fields(follow="#5") + "Why the last fix didn't hold: it missed Tab\nand arrows\n%s\n" % line
+                self.assertEqual(module.parse_fields(body).why, "it missed Tab\nand arrows")
+
+    def test_a_why_line_that_only_looks_like_a_heading_is_text(self):
+        self.two_deep()
+        for line in ("#27 missed it", "####### seven marks", "##no space"):
+            with self.subTest(line=line):
+                body = fields(follow="#5") + "Why the last fix didn't hold:\n%s\n" % line
+                self.assertPasses(self.check_body(body))
+
+    def test_the_manual_verification_line_is_never_an_error(self):
+        for extra in ("Needs manual verification: whatever\n",
+                      "Needs manual verification: yes\nNeeds manual verification: no\n"):
+            with self.subTest(extra=extra):
+                self.assertPasses(self.check_body(fields() + extra))
+
     def test_a_why_in_a_code_block_does_not_count(self):
         self.two_deep()
         body = fields(follow="#5") + "```\nWhy the last fix didn't hold: it missed the Tab key\n```\n"
