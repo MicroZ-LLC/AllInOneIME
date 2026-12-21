@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from pathlib import Path
 
@@ -290,6 +291,33 @@ class HolderTests(LockCase):
                     else:
                         self.assert_gave_up(proc)
                         self.assertTrue(self.lock.is_dir())
+
+    def test_a_lock_that_vanishes_during_a_try_is_no_error(self):
+        churn = """
+import os, sys, time
+lock, ready = sys.argv[1:]
+open(ready, "w").close()
+end = time.monotonic() + 120
+while time.monotonic() < end:
+    try:
+        os.mkdir(lock)
+        os.rmdir(lock)
+    except OSError:
+        pass
+"""
+        ready = self.tmp / "ready"
+        churner = self.start([sys.executable, "-c", churn, str(self.lock), str(ready)])
+        self.until(ready.exists, "the churner to start")
+        env = self.env(MAC_BUILD_LOCK_POLL="0.01")
+
+        def run(_):
+            return subprocess.run([str(SCRIPT), "true"], env=env, capture_output=True, text=True, timeout=90)
+
+        with ThreadPoolExecutor(4) as pool:
+            runs = list(pool.map(run, range(40)))
+        self.assertIsNone(churner.poll(), churner.err.read_text())
+        self.stop(churner)
+        self.assertEqual([(r.returncode, r.stderr) for r in runs if r.returncode], [])
 
     def waiters(self, prepare, rounds, number=12):
         sentinel = self.lock.parent / "other.lock"
