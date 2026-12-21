@@ -25,6 +25,10 @@ extension CandidateView {
         model.highlighted == nil ? nil : CGFloat(focus.position(at: Self.magnifyClock()))
     }
 
+    var shownHighlight: Int? {
+        magnifyFocus.map { min(max(Int($0.rounded()), 0), max(model.rows.count - 1, 0)) }
+    }
+
     func magnifyScale(_ index: Int) -> CGFloat {
         guard let focus = magnifyFocus, rowLayouts.indices.contains(index), rowLayouts[index].parts != nil else { return 1 }
         return CGFloat(RowMagnification.scale(distance: Double(index) - Double(focus)))
@@ -94,15 +98,15 @@ extension CandidateView {
         let layout = rowLayouts[index], row = model.rows[index]
         let action = actionArea(layout, row)
         guard let parts = layout.parts else {
-            let first = Self.line(of: primaryText(row, header: layout.header, selected: index == model.highlighted),
-                                  font: Fonts.text(for: row.kind, selected: index == model.highlighted))
+            let first = Self.line(of: primaryText(row, header: layout.header, selected: index == shownHighlight),
+                                  font: Fonts.text(for: row.kind, selected: index == shownHighlight))
             let plain = MagnifiedParts(scale: 1, primary: layout.textFrame, baseline: layout.textFrame.minY + first.baseline,
                                        keycap: layout.labelFrame.isEmpty ? nil : layout.labelFrame, description: nil, descriptionText: nil,
                                        action: action)
             return PlacedRow(parts: plain, anchor: layout.textFrame.origin)
         }
         let scale = magnifyScale(index)
-        let width = scale * (index == model.highlighted ? parts.selectedWidth : parts.regularWidth)
+        let width = scale * (index == shownHighlight ? parts.selectedWidth : parts.regularWidth)
         let top = layout.textFrame.minY, baseline = top + parts.line.baseline
         var primary = NSRect(x: layout.textFrame.minX, y: baseline - scale * parts.line.baseline, width: width, height: scale * parts.line.height)
         var anchor = NSPoint(x: primary.minX, y: baseline), shownBaseline = baseline

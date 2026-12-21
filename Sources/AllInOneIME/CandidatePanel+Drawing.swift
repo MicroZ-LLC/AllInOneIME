@@ -26,7 +26,7 @@ extension CandidateView {
 
     func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         if let chatLook, row.chatLine != nil { return chatLook.drawRow(self, row, index: index, layout: layout, dark: dark) }
-        let highlighted = index == model.highlighted
+        let highlighted = index == shownHighlight
         let placed = placedRow(index)
         drawLabel(row, layout: layout, highlighted: highlighted, scale: placed?.parts.scale ?? 1, dark: dark)
         if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: dark) }
