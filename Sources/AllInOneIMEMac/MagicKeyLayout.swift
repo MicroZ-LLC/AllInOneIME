@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 public enum MagicKeyLayout {
     public static let cardKeyArea: CGFloat = 180
@@ -23,6 +24,14 @@ public enum MagicKeyLayout {
     public static let footerFontSize: CGFloat = 11
     public static let caretWidth: CGFloat = 1.5
     public static let caretHeight: CGFloat = 16
+
+    public static let caretBlink: TimeInterval = 0.53
+
+    public static func caretVisible(elapsed: TimeInterval) -> Bool {
+        guard elapsed >= caretBlink else { return true }
+        let ticks = Int((elapsed / caretBlink + 1e-6).rounded(.down))
+        return ticks % 2 == 0
+    }
 
     public static func keyWidth(height: CGFloat, isSpace: Bool) -> CGFloat { isSpace ? 2 * height : height }
 }

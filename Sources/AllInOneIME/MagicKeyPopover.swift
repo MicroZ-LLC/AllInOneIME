@@ -190,8 +190,6 @@ private struct BlinkingCaret: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
 
-    private static let tick = 0.53
-
     private var bar: some View {
         RoundedRectangle(cornerRadius: MagicKeyLayout.caretWidth / 2)
             .fill(Color.accentColor)
@@ -203,9 +201,8 @@ private struct BlinkingCaret: View {
             if reduceMotion {
                 bar
             } else {
-                TimelineView(.periodic(from: start, by: Self.tick)) { context in
-                    let ticks = Int((context.date.timeIntervalSince(start) / Self.tick + 0.001).rounded(.down))
-                    bar.opacity(ticks % 2 == 0 ? 1 : 0)
+                TimelineView(.periodic(from: start, by: MagicKeyLayout.caretBlink)) { context in
+                    bar.opacity(MagicKeyLayout.caretVisible(elapsed: context.date.timeIntervalSince(start)) ? 1 : 0)
                 }
             }
         }
