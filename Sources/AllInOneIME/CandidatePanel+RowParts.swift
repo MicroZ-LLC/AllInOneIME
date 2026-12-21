@@ -16,12 +16,13 @@ struct RowParts {
     var descriptionLine: RowLine
     var secondWidth: CGFloat
     var secondHeight: CGFloat
+    var secondOffset: CGFloat
     var centred: Bool
 
     var textWidth: CGFloat {
         max(reserved + (description == nil ? 0 : CandidateView.Metrics.descriptionGap + ceil(descriptionWidth)), secondWidth)
     }
-    var textHeight: CGFloat { ceil(line.height + secondHeight) }
+    var textHeight: CGFloat { ceil(secondOffset + secondHeight) }
 }
 
 struct PartsKey: Hashable {
@@ -63,13 +64,15 @@ extension CandidateView {
         return text
     }
 
-    func commentText(_ comment: String) -> NSAttributedString {
-        NSAttributedString(string: comment, attributes: [.font: Fonts.comment, .foregroundColor: palette.rowComment])
+    func commentText(_ comment: String, selected: Bool = false) -> NSAttributedString {
+        NSAttributedString(string: comment, attributes: [.font: Fonts.comment, .foregroundColor: commentInk(selected: selected)])
     }
 
-    func secondText(_ row: PanelModel.Row, header: Bool) -> NSAttributedString? {
+    func commentInk(selected: Bool) -> NSColor { selected ? palette.selectedComment : palette.rowComment }
+
+    func secondText(_ row: PanelModel.Row, header: Bool, selected: Bool = false) -> NSAttributedString? {
         guard let second = row.secondLine, !second.isEmpty, !header else { return nil }
-        return NSAttributedString(string: second, attributes: [.font: Fonts.secondLine, .foregroundColor: palette.rowComment])
+        return NSAttributedString(string: second, attributes: [.font: Fonts.secondLine, .foregroundColor: commentInk(selected: selected)])
     }
 
     func rowText(_ row: PanelModel.Row, header: Bool, selected: Bool) -> NSAttributedString {
@@ -77,9 +80,9 @@ extension CandidateView {
         let comment = shownComment(row, header: header)
         if !comment.isEmpty {
             let glued = "\u{00A0}\u{00A0}" + comment.map(String.init).joined(separator: "\u{2060}")
-            text.append(NSAttributedString(string: glued, attributes: [.font: Fonts.comment, .foregroundColor: palette.rowComment]))
+            text.append(NSAttributedString(string: glued, attributes: [.font: Fonts.comment, .foregroundColor: commentInk(selected: selected)]))
         }
-        if let second = secondText(row, header: header) {
+        if let second = secondText(row, header: header, selected: selected) {
             text.append(NSAttributedString(string: "\n"))
             text.append(second)
         }
@@ -141,11 +144,13 @@ extension CandidateView {
         let font = row.lead != nil ? Fonts.value : Fonts.text(for: row.kind, selected: true)
         let second = secondText(row, header: header)
         let secondSize = second.map { Self.measure($0, minHeight: 0) } ?? .zero
+        let line = Self.line(of: selected, font: font)
+        let lift = second == nil ? 0 : ceil(CGFloat(RowMagnification.peak - 1) * (line.height - line.baseline)) + Metrics.secondLineGap
         var parts = RowParts(
             regularWidth: primaryText(row, header: header, selected: false).size().width, selectedWidth: selectedWidth,
-            line: Self.line(of: selected, font: font), reserved: reserved,
+            line: line, reserved: reserved,
             description: nil, descriptionWidth: 0, descriptionLine: RowLine(baseline: 0, height: 0),
-            secondWidth: secondSize.width, secondHeight: secondSize.height, centred: centred)
+            secondWidth: secondSize.width, secondHeight: secondSize.height, secondOffset: line.height + lift, centred: centred)
         guard !comment.isEmpty, let description = shownDescription(comment, room: limit - parts.reserved - Metrics.descriptionGap,
                                                                    truncating: truncating) else { return parts }
         parts.description = description.string
@@ -202,4 +207,8 @@ extension CandidateView {
                                parts: parts)
         return (layout, size.width + indent + (trailing > 0 ? Metrics.trailingGap + trailing : 0))
     }
+}
+
+extension CandidateView.Metrics {
+    static let secondLineGap: CGFloat = 2
 }

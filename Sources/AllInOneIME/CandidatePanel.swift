@@ -421,7 +421,7 @@ final class CandidateView: NSView {
         static let cellLabelGap: CGFloat = 6
         static let cellSpacing: CGFloat = 4
         static let cellLineSpacing: CGFloat = 2
-        static let ruleClearance: CGFloat = 4
+        static let ruleClearance: CGFloat = 5
         static let readableContrast: CGFloat = 5
         static let descriptionGap: CGFloat = 6
         static let maxRowWidth: CGFloat = 600
@@ -484,60 +484,7 @@ final class CandidateView: NSView {
             ? NSColor(white: 0.16, alpha: 0.98) : NSColor(white: 0.995, alpha: 0.98)
     }
 
-    struct Palette {
-        var rowComment: NSColor
-        var pillNumber: NSColor
-        var footerColor: NSColor
-        var selectedFill: NSColor
-        var selectedBorder: NSColor?
-        var selectedBorderWidth: CGFloat
-        var selectedInk: NSColor
-    }
-
-    static func palette(appearance: NSAppearance, increaseContrast: Bool) -> Palette {
-        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        var accent = NSColor.controlAccentColor, panel = background, ink = accent
-        appearance.performAsCurrentDrawingAppearance {
-            accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-            panel = background.usingColorSpace(.sRGB) ?? .white
-            ink = accentInk(dark: dark)
-        }
-        let tint = selectionTint(accent: accent, background: panel, dark: dark)
-        guard increaseContrast else {
-            let highlight = panel.withAlphaComponent(1).blended(withFraction: tint.alpha, of: tint.color) ?? panel
-            ink = readableInk(ink, over: highlight, accent: accent, dark: dark)
-            return Palette(rowComment: .secondaryLabelColor, pillNumber: .secondaryLabelColor, footerColor: .secondaryLabelColor,
-                           selectedFill: tint.color.withAlphaComponent(tint.alpha), selectedBorder: nil, selectedBorderWidth: 0,
-                           selectedInk: ink)
-        }
-        let solid = panel.withAlphaComponent(1).blended(withFraction: min(tint.alpha + 0.15, 0.7), of: tint.color) ?? tint.color
-        return Palette(rowComment: .labelColor, pillNumber: .labelColor, footerColor: .labelColor, selectedFill: solid, selectedBorder: .controlAccentColor,
-                       selectedBorderWidth: 1, selectedInk: .labelColor)
-    }
-
     static var increasesContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
-
-    private static func selectionTint(accent: NSColor, background: NSColor, dark: Bool) -> (color: NSColor, alpha: CGFloat) {
-        let key = tintKey(accent, dark: dark)
-        if let tint = tints[key] { return tint }
-        var tint = (color: accent, alpha: CGFloat(0.5))
-        search: for shade in stride(from: CGFloat(0), through: 0.9, by: 0.1) {
-            let color = shade == 0 ? accent : accent.blended(withFraction: shade, of: dark ? .white : .black) ?? accent
-            for alpha in stride(from: dark ? CGFloat(0.28) : 0.14, through: 0.5, by: 0.01)
-            where color.withAlphaComponent(alpha).contrastRatio(over: background) >= 1.6 {
-                tint = (color, alpha)
-                break search
-            }
-        }
-        tints[key] = tint
-        return tint
-    }
-
-    struct TintKey: Hashable {
-        var accent: [CGFloat]
-        var dark: Bool
-    }
-    private static var tints: [TintKey: (color: NSColor, alpha: CGFloat)] = [:]
 
     struct RowLayout {
         var frame: NSRect
@@ -628,9 +575,9 @@ final class CandidateView: NSView {
     var skeletons: [(frame: NSRect, keycap: NSRect?, bar: NSRect)] = []
     private var shimmer: ShimmerView?
     var footerY: CGFloat = 0
-    var focus = FocusAnimation(at: 0)
+    var rowMotion = MagnifyFocus()
+    var pillMotion = MagnifyFocus()
     var focusLink: CADisplayLink?
-    var focusShown: CGFloat?
 
     static var itemIcon: (String) -> NSImage? = { _ in nil }
     static let itemIconsLoaded = Notification.Name("AllInOneIMEItemIconsLoaded")
@@ -813,22 +760,6 @@ final class CandidateView: NSView {
         return (y + Metrics.rowInsetY, width)
     }
 
-    private func layoutPills(_ candidates: String) -> (pills: [(frame: NSRect, label: String, text: String)], width: CGFloat) {
-        let hint = model.candidatesHint.map { Metrics.trailingGap + Self.hintWidth($0) } ?? 0
-        var x: CGFloat = 0
-        var out: [(frame: NSRect, label: String, text: String)] = []
-        for item in candidates.components(separatedBy: "   ") where !item.isEmpty {
-            let parts = item.split(separator: " ", maxSplits: 1)
-            let (label, text) = parts.count == 2 ? (String(parts[0]), String(parts[1])) : ("", item)
-            let width = Metrics.pillInsetX * 2 + ceil(Self.pillWidth(label: label, text: text))
-            let start = out.isEmpty ? 0 : x + Metrics.pillGap
-            guard out.isEmpty || start + width + hint <= Metrics.maxTextWidth else { break }
-            out.append((NSRect(x: start, y: 0, width: width, height: Metrics.pillHeight), label, text))
-            x = start + width
-        }
-        return (out, x + hint)
-    }
-
     var overflow: CGFloat = 0
 
     static func measure(_ text: NSAttributedString, minHeight: CGFloat) -> NSSize {
@@ -852,16 +783,6 @@ final class CandidateView: NSView {
         var font: ObjectIdentifier
     }
     private static var measured: [MeasuredText: CGFloat] = [:]
-
-    static func pillText(label: String, text: String, labelColor: NSColor) -> NSAttributedString {
-        let out = NSMutableAttributedString()
-        if !label.isEmpty {
-            out.append(NSAttributedString(string: label, attributes: [.font: Fonts.pillLabel, .foregroundColor: labelColor]))
-            out.append(NSAttributedString(string: " ", attributes: [.font: Fonts.pillLabel, .kern: 1.5]))
-        }
-        out.append(NSAttributedString(string: text, attributes: [.font: Fonts.pill, .foregroundColor: NSColor.labelColor]))
-        return out
-    }
 
     static func pillWidth(label: String, text: String) -> CGFloat {
         let key = MeasuredText(text: label + "\u{1}" + text, font: ObjectIdentifier(Fonts.pill))

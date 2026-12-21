@@ -10,6 +10,7 @@ struct MagnifiedParts: Equatable {
     var description: NSRect?
     var descriptionText: String?
     var action: NSRect?
+    var secondLine: NSRect? = nil
 }
 
 struct PlacedRow {
@@ -17,35 +18,64 @@ struct PlacedRow {
     var anchor: NSPoint
 }
 
+struct MagnifyFocus {
+    var animation = FocusAnimation(at: 0)
+    var shown: CGFloat?
+
+    func position(at time: CFTimeInterval) -> CGFloat { CGFloat(animation.position(at: time)) }
+
+    func isMoving(at time: CFTimeInterval) -> Bool { animation.isMoving(at: time) }
+
+    mutating func retarget(to target: Int, from previous: Int?, sameList: Bool, animated: Bool, at time: CFTimeInterval) -> Bool {
+        if sameList, previous == target { return false }
+        shown = position(at: time)
+        guard sameList, previous != nil, animated else {
+            animation.jump(to: Double(target))
+            return false
+        }
+        animation.move(to: Double(target), at: time)
+        return true
+    }
+
+    mutating func advance(at time: CFTimeInterval) -> (before: CGFloat, now: CGFloat) {
+        let now = position(at: time)
+        defer { shown = now }
+        return (shown ?? now, now)
+    }
+
+    static func affected(_ frames: [NSRect], _ span: (before: CGFloat, now: CGFloat)) -> NSRect {
+        let reach = CGFloat(RowMagnification.reach)
+        var area = NSRect.null
+        for (index, frame) in frames.enumerated() where abs(CGFloat(index) - span.before) < reach || abs(CGFloat(index) - span.now) < reach {
+            area = area.union(frame)
+        }
+        return area
+    }
+}
+
 extension CandidateView {
     static var magnifyClock: () -> CFTimeInterval = { CACurrentMediaTime() }
     static var magnifyReducesMotion: () -> Bool = { CandidateView.reducesMotion }
 
     var magnifyFocus: CGFloat? {
-        model.highlighted == nil ? nil : CGFloat(focus.position(at: Self.magnifyClock()))
+        model.highlighted == nil ? nil : rowMotion.position(at: Self.magnifyClock())
     }
 
-    var shownHighlight: Int? {
-        magnifyFocus.map { min(max(Int($0.rounded()), 0), max(model.rows.count - 1, 0)) }
+    static func magnification(of index: Int, at focus: CGFloat?) -> CGFloat {
+        guard let focus else { return 1 }
+        return CGFloat(RowMagnification.scale(distance: Double(index) - Double(focus)))
     }
 
     func magnifyScale(_ index: Int) -> CGFloat {
-        guard let focus = magnifyFocus, rowLayouts.indices.contains(index), rowLayouts[index].parts != nil else { return 1 }
-        return CGFloat(RowMagnification.scale(distance: Double(index) - Double(focus)))
+        guard rowLayouts.indices.contains(index), rowLayouts[index].parts != nil else { return 1 }
+        return Self.magnification(of: index, at: magnifyFocus)
     }
 
     func magnifiedParts(_ index: Int) -> MagnifiedParts? { placedRow(index)?.parts }
 
-    var selectionFrame: NSRect? { magnifyFocus.flatMap(selectionFrame(at:)) }
-
-    func selectionFrame(at focus: CGFloat) -> NSRect? {
+    var selectionFrame: NSRect? {
         guard let highlighted = model.highlighted, rowLayouts.indices.contains(highlighted) else { return nil }
-        let clamped = min(max(focus, 0), CGFloat(rowLayouts.count - 1))
-        let lower = Int(clamped.rounded(.down)), upper = min(lower + 1, rowLayouts.count - 1)
-        let from = rowLayouts[lower].frame, to = rowLayouts[upper].frame
-        let along = clamped - CGFloat(lower)
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * along }
-        return NSRect(x: mix(from.minX, to.minX), y: mix(from.minY, to.minY), width: mix(from.width, to.width), height: mix(from.height, to.height))
+        return rowLayouts[highlighted].frame
     }
 
     private var showsMotion: Bool {
@@ -53,17 +83,18 @@ extension CandidateView {
     }
 
     func retargetFocus(from old: PanelModel) {
-        guard let target = model.highlighted else { return }
-        let sameList = old.rows == model.rows && old.horizontal == model.horizontal
-        if sameList, old.highlighted == target { return }
-        let now = Self.magnifyClock()
-        focusShown = CGFloat(focus.position(at: now))
-        if sameList, old.highlighted != nil, showsMotion {
-            focus.move(to: Double(target), at: now)
-            startFocusLink()
-        } else {
-            focus.jump(to: Double(target))
+        let time = Self.magnifyClock(), animated = showsMotion
+        var moving = false
+        if let target = model.highlighted {
+            let sameList = old.rows == model.rows && old.horizontal == model.horizontal
+            moving = rowMotion.retarget(to: target, from: old.highlighted, sameList: sameList, animated: animated, at: time)
         }
+        if model.candidates != nil {
+            let previous = old.candidates == nil ? nil : old.candidatesHighlighted
+            moving = pillMotion.retarget(to: model.candidatesHighlighted, from: previous, sameList: old.candidates == model.candidates,
+                                         animated: animated, at: time) || moving
+        }
+        if moving { startFocusLink() }
     }
 
     private func startFocusLink() {
@@ -74,56 +105,47 @@ extension CandidateView {
     }
 
     @objc private func focusStep(_ link: CADisplayLink) {
-        invalidateMagnified()
-        guard !focus.isMoving(at: Self.magnifyClock()) else { return }
+        let time = Self.magnifyClock()
+        var area = NSRect.null
+        if model.highlighted != nil { area = area.union(MagnifyFocus.affected(rowLayouts.map(\.frame), rowMotion.advance(at: time))) }
+        if model.candidates != nil { area = area.union(MagnifyFocus.affected(pills.map(\.frame), pillMotion.advance(at: time))) }
+        if !area.isNull { setNeedsDisplay(area.insetBy(dx: -2, dy: -4)) }
+        guard !rowMotion.isMoving(at: time), !pillMotion.isMoving(at: time) else { return }
         link.invalidate()
         focusLink = nil
     }
 
-    private func invalidateMagnified() {
-        guard let now = magnifyFocus else { return }
-        let before = focusShown ?? now
-        focusShown = now
-        var area = NSRect.null
-        for index in rowLayouts.indices where abs(CGFloat(index) - before) < CGFloat(RowMagnification.reach)
-            || abs(CGFloat(index) - now) < CGFloat(RowMagnification.reach) {
-            area = area.union(rowLayouts[index].frame)
-        }
-        for focus in [before, now] { area = selectionFrame(at: focus).map(area.union) ?? area }
-        setNeedsDisplay(area.isNull ? bounds : area.insetBy(dx: -2, dy: -4))
-    }
-
     func placedRow(_ index: Int) -> PlacedRow? {
         guard rowLayouts.indices.contains(index), model.rows.indices.contains(index) else { return nil }
-        let layout = rowLayouts[index], row = model.rows[index]
+        let layout = rowLayouts[index], row = model.rows[index], selected = index == model.highlighted
         let action = actionArea(layout, row)
         guard let parts = layout.parts else {
-            let first = Self.line(of: primaryText(row, header: layout.header, selected: index == shownHighlight),
-                                  font: Fonts.text(for: row.kind, selected: index == shownHighlight))
+            let first = Self.line(of: primaryText(row, header: layout.header, selected: selected), font: Fonts.text(for: row.kind, selected: selected))
             let plain = MagnifiedParts(scale: 1, primary: layout.textFrame, baseline: layout.textFrame.minY + first.baseline,
                                        keycap: layout.labelFrame.isEmpty ? nil : layout.labelFrame, description: nil, descriptionText: nil,
                                        action: action)
             return PlacedRow(parts: plain, anchor: layout.textFrame.origin)
         }
         let scale = magnifyScale(index)
-        let width = scale * (index == shownHighlight ? parts.selectedWidth : parts.regularWidth)
+        let unscaled = NSSize(width: selected ? parts.selectedWidth : parts.regularWidth, height: parts.line.height)
         let top = layout.textFrame.minY, baseline = top + parts.line.baseline
-        var primary = NSRect(x: layout.textFrame.minX, y: baseline - scale * parts.line.baseline, width: width, height: scale * parts.line.height)
-        var anchor = NSPoint(x: primary.minX, y: baseline), shownBaseline = baseline
-        var descriptionX = primary.maxX + Metrics.descriptionGap
+        var primary = NSRect(x: layout.textFrame.minX, y: baseline - scale * parts.line.baseline, width: scale * unscaled.width,
+                             height: scale * unscaled.height)
+        var anchor = NSPoint(x: primary.minX, y: baseline)
         if parts.centred {
-            let centre = layout.textFrame.minX + parts.reserved / 2, middle = top + parts.line.height / 2
-            anchor = NSPoint(x: centre, y: middle)
-            primary = NSRect(x: centre - width / 2, y: middle - scale * parts.line.height / 2, width: width, height: scale * parts.line.height)
-            shownBaseline = middle + scale * (parts.line.baseline - parts.line.height / 2)
-            descriptionX = layout.textFrame.minX + parts.reserved + Metrics.descriptionGap
+            let slot = NSRect(x: layout.textFrame.minX, y: top, width: parts.reserved, height: parts.line.height)
+            primary = Self.scaled(Self.centred(unscaled, in: slot), by: scale)
+            anchor = NSPoint(x: slot.midX, y: slot.midY)
         }
+        let descriptionX = layout.textFrame.minX + parts.reserved + Metrics.descriptionGap
         let description = parts.description.map { _ in
             NSRect(x: descriptionX, y: baseline - parts.descriptionLine.baseline, width: parts.descriptionWidth, height: parts.descriptionLine.height)
         }
+        let second = parts.secondHeight > 0
+            ? NSRect(x: layout.textFrame.minX, y: top + parts.secondOffset, width: parts.secondWidth, height: parts.secondHeight) : nil
         let keycap = layout.labelFrame.isEmpty || layout.header ? nil : Self.scaled(layout.labelFrame, by: scale)
-        let shown = MagnifiedParts(scale: scale, primary: primary, baseline: shownBaseline, keycap: keycap, description: description,
-                                   descriptionText: parts.description, action: action)
+        let shown = MagnifiedParts(scale: scale, primary: primary, baseline: primary.minY + scale * parts.line.baseline, keycap: keycap,
+                                   description: description, descriptionText: parts.description, action: action, secondLine: second)
         return PlacedRow(parts: shown, anchor: anchor)
     }
 
@@ -132,6 +154,10 @@ extension CandidateView {
         guard !model.horizontal, width > 0 else { return nil }
         let height = row.tag != nil && !layout.header ? Metrics.tagHeight : Metrics.smallKeycapHeight
         return NSRect(x: layout.frame.maxX - Metrics.rowInsetX - width, y: (layout.lineMidY - height / 2).rounded(), width: width, height: height)
+    }
+
+    static func centred(_ size: NSSize, in slot: NSRect) -> NSRect {
+        NSRect(x: slot.midX - size.width / 2, y: slot.midY - size.height / 2, width: size.width, height: size.height)
     }
 
     static func scaled(_ frame: NSRect, by scale: CGFloat) -> NSRect {
