@@ -28,7 +28,7 @@ struct LarkListContentAcceptanceTests {
         case "the composer": parts.composerFrame = nil
         case "the box around it": parts.boxFrame = nil
         case "the list": parts.listFrame = nil
-        default: parts.besideBox = [LarkConversation.group(at: 0)]
+        default: parts.besideList = [LarkConversation.group(at: 0)]
         }
         LarkPane.expectNothing(LarkPane.outcome(parts), "\(which) without a frame", because: LarkReason.framesUnknown)
     }

@@ -24,6 +24,7 @@ enum LarkReason {
     static let framesUnknown = "the page did not tell where its text is on screen"
     static let unanswered = "a read in the page was not answered yet"
     static let noText = "a message has no text yet"
+    static let changed = "the page changed while it was read"
 }
 
 enum LarkPane {
@@ -86,6 +87,7 @@ struct LarkWatchedTree: AccessibilityTree {
     var unansweredFocus: Set<Int> = []
     var unansweredValues: Set<Int> = []
     var focusLostAfterValueReads = false
+    var reparent: [Int: Int] = [:]
     var timeUpAfter: Int?
     let calls = LarkCalls()
 
@@ -126,7 +128,7 @@ struct LarkWatchedTree: AccessibilityTree {
 
     func parent(of element: Int) -> Int? {
         calls.count += 1
-        return base.parent(of: element)
+        return reparent[element] ?? base.parent(of: element)
     }
 
     func children(of element: Int) -> [Int] {

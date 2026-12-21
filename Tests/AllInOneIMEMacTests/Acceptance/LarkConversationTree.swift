@@ -22,6 +22,7 @@ enum LarkConversation {
     static let earlier = ["Earlier: the plan from yesterday", "Earlier still: the agenda of the week"]
     static let messages = ["Lunch at noon?", "Sounds good, which place?", "The noodle shop on Elm Street.", "See you there at 12:15."]
     static let transcript = earlier + messages
+    static let presentEmpty = "\u{1}"
     static let header = "Header: Dana Example"
     static let hint = "Hint: press Enter to send"
     static let draft = "Draft: remind me about the invoice"
@@ -141,7 +142,7 @@ struct LarkTree: AccessibilityTree {
         switch name {
         case kAXRoleAttribute: text = node.role
         case kAXSubroleAttribute: text = node.subrole
-        case kAXValueAttribute: text = node.value
+        case kAXValueAttribute: text = node.value == LarkConversation.presentEmpty ? "" : node.value
         default: text = ""
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -149,7 +150,8 @@ struct LarkTree: AccessibilityTree {
     }
 
     func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> {
-        if name == kAXValueAttribute, !nodes[element].value.isEmpty, string(element, name) == nil { return .told("") }
+        let value = nodes[element].value
+        if name == kAXValueAttribute, !value.isEmpty, value != LarkConversation.presentEmpty, string(element, name) == nil { return .told("") }
         return .told(string(element, name))
     }
     func answer(childrenOf element: Int) -> AccessibilityAnswer<[Int]> { .told(kids[element]) }

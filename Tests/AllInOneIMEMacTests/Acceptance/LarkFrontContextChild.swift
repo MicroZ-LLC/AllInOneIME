@@ -95,7 +95,7 @@ extension WV {
             wvPutPid(name, pid)
             wvPutString(name, "AXRole", node.role)
             if !node.subrole.isEmpty { wvPutString(name, "AXSubrole", node.subrole) }
-            if !node.value.isEmpty { wvPutString(name, "AXValue", node.value) }
+            if node.value == "\u{1}" { wvPutString(name, "AXValue", "") } else if !node.value.isEmpty { wvPutString(name, "AXValue", node.value) }
             wvPutString(name, "AXParent", parents[index].map { "lark-\($0)" } ?? appElement)
             wvPutList(name, "AXChildren", kids[index].map { "lark-\($0)" }.joined(separator: "\n"))
             if node.axFocused { wvPutBool(name, "AXFocused", 1) }
