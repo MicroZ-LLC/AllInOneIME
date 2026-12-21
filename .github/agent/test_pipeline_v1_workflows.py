@@ -469,6 +469,7 @@ class Policy(unittest.TestCase):
                     self.assertIn('git show "$BASE_SHA:Scripts/check-pr-rules.py"', text)
                     self.assertNotIn("origin/", text)
                     self.assertNotIn("cp Scripts/check-pr-rules.py", text)
+                    self.assertIn("GIT_NO_REPLACE_OBJECTS=1", text)
                     repro, = [s for s in steps(self.quality[name]) if s.get("id") == "repro"]
                     self.assertEqual({k: expression(repro["env"][k]) for k in ("BASE_SHA", "HEAD_SHA")},
                                      {"BASE_SHA": "steps.trusted.outputs.sha", "HEAD_SHA": "github.sha"})

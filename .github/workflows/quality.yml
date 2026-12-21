@@ -311,7 +311,7 @@ jobs:
           script=$RUNNER_TEMP/check-pr-rules.py
           # Commits, not refs: the steps before ran the PR's own code in this checkout, which can move a ref but not what a
           # SHA names. No hook of this checkout runs, and no copy of the PR's stands in for the base's checker.
-          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null GIT_NO_REPLACE_OBJECTS=1
           git show "$BASE_SHA:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
             || { echo "::error::Scripts/check-pr-rules.py could not be read at $BASE_SHA"; exit 1; }
           python3 -I -B "$script" repro --base "$BASE_SHA" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
