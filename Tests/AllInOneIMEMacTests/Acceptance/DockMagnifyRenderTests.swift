@@ -34,12 +34,21 @@ struct DockMagnifyRenderTests {
     @Test func theDrawnKeycapScalesAboutItsCentreInThePixels() throws {
         try DockMagnifyRenderChild.child.run("inkKeycap")
     }
+
+    @Test func theActionLabelAndTheAccentKeycapMoveWithTheHighlightNotAheadOfIt() throws {
+        try DockMagnifyRenderChild.child.run("decorations")
+    }
+
+    @Test func withReduceMotionTheActionLabelAndTheAccentKeycapAreOnTheNewRowAtOnce() throws {
+        try DockMagnifyRenderChild.child.run("decorationsStill")
+    }
 }
 
 private enum DockMagnifyRenderChild {
     static let child = DockMagnifyChild(name: "render", scenarios: [
         ("bandsTwo", "Render.bands(2)"), ("bandsThree", "Render.bands(3)"), ("newlines", "Render.newlines()"),
         ("commentLines", "Render.commentLines()"), ("scripts", "Render.scripts()"), ("noRows", "Render.noRows()"),
+        ("decorations", "Render.decorations(reduceMotion: false)"), ("decorationsStill", "Render.decorations(reduceMotion: true)"),
         ("inkText", "Render.ink(keycap: false)"), ("inkKeycap", "Render.ink(keycap: true)")], body: body)
 
     static let body = #"""
@@ -179,6 +188,54 @@ private enum DockMagnifyRenderChild {
                 }
                 guard maxX >= 0 else { return nil }
                 return NSRect(x: CGFloat(minX) / s, y: CGFloat(minY) / s, width: CGFloat(maxX + 1 - minX) / s, height: CGFloat(maxY + 1 - minY) / s)
+            }
+
+            static func actionInk(_ shot: Snapshot, _ view: CandidateView, _ index: Int) -> Int {
+                guard let action = view.magnifiedParts(index)?.action else { return -1 }
+                let background = shot.pixel(atPoint: NSPoint(x: action.minX - 3, y: action.midY))
+                let s = shot.scale
+                var count = 0
+                for y in Int(action.minY * s)..<Int(action.maxY * s) {
+                    for x in Int(action.minX * s)..<Int(action.maxX * s) where (0..<3).contains(where: { abs(shot.channel(x, y, $0) - background[$0]) > 40 }) {
+                        count += 1
+                    }
+                }
+                return count
+            }
+
+            static func keycapProbe(_ shot: Snapshot, _ view: CandidateView, _ index: Int) -> [Int] {
+                guard let cap = view.magnifiedParts(index)?.keycap else { return [-1, -1, -1] }
+                return shot.pixel(atPoint: NSPoint(x: cap.minX + 3, y: cap.midY))
+            }
+
+            static func differs(_ a: [Int], _ b: [Int]) -> Bool {
+                (0..<3).contains { abs(a[$0] - b[$0]) > 40 }
+            }
+
+            static func decorations(reduceMotion: Bool) {
+                let model = Fixtures.commandPanel()
+                let panel = Rig.shown(model, selected: 0, reduceMotion: reduceMotion)
+                let view = panel.view
+                view.appearance = NSAppearance(named: .aqua)
+                func snap() -> Snapshot? { Snapshot(view, view.bounds) }
+                guard let first = snap() else {
+                    Check.expect(false, "no snapshot")
+                    return
+                }
+                Rig.select(panel, model, 1)
+                guard let key = snap() else { return }
+                fakeNow += 0.2
+                guard let settled = snap() else { return }
+                let plain0 = keycapProbe(settled, view, 0), plain1 = keycapProbe(first, view, 1)
+                let rows: [(String, Snapshot, Bool)] = [("at rest on row 0", first, true), ("at the key", key, !reduceMotion), ("after 0.2 s", settled, false)]
+                for (name, shot, onRowZero) in rows {
+                    let ink0 = actionInk(shot, view, 0), ink1 = actionInk(shot, view, 1)
+                    let accent0 = differs(keycapProbe(shot, view, 0), plain0), accent1 = differs(keycapProbe(shot, view, 1), plain1)
+                    Check.expect((ink0 > 3) == onRowZero, "\(name): action label ink on row 0 expected \(onRowZero), saw \(ink0) px")
+                    Check.expect((ink1 > 3) == !onRowZero, "\(name): action label ink on row 1 expected \(!onRowZero), saw \(ink1) px")
+                    Check.expect(accent0 == onRowZero, "\(name): accent keycap on row 0 expected \(onRowZero), saw \(accent0)")
+                    Check.expect(accent1 == !onRowZero, "\(name): accent keycap on row 1 expected \(!onRowZero), saw \(accent1)")
+                }
             }
 
             static func ink(keycap: Bool) {
