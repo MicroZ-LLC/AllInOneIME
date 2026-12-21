@@ -19,6 +19,10 @@ struct DockMagnifyCellsTests {
         try DockMagnifyCellsChild.child.run("animated")
     }
 
+    @Test func theHorizontalHighlightIsOnTheNewItemAtOnceAndNothingLeavesItsSlot() throws {
+        try DockMagnifyCellsChild.child.run("atOnce")
+    }
+
     @Test func aTwoLineRowScalesOnlyItsFirstLineAndKeepsItsHeight() throws {
         try DockMagnifyCellsChild.child.run("twoLine")
     }
@@ -27,7 +31,7 @@ struct DockMagnifyCellsTests {
 private enum DockMagnifyCellsChild {
     static let child = DockMagnifyChild(name: "cells", scenarios: [
         ("slots", "Cells.slots()"), ("centre", "Cells.centre()"), ("keycap", "Cells.keycap()"),
-        ("animated", "Cells.animated()"), ("twoLine", "Cells.twoLine()")], body: body)
+        ("animated", "Cells.animated()"), ("atOnce", "Cells.atOnce()"), ("twoLine", "Cells.twoLine()")], body: body)
 
     static let body = #"""
         @MainActor enum Cells {
@@ -106,6 +110,21 @@ private enum DockMagnifyCellsChild {
                         let parts = Rig.parts(view, index)
                         Check.near(parts.primary.midX, centres[index], "step \(step) item \(index) text midX")
                         if let slot = view.rowFrame(index) { Check.inside(parts.primary, slot, "step \(step) item \(index) text inside slot") }
+                    }
+                }
+            }
+
+            static func atOnce() {
+                let count = model.rows.count
+                for (from, to) in [(0, 1), (0, count - 1), (count - 1, 2)] {
+                    Rig.each(model, from: from, to: to, steps: 16) { view, step in
+                        Check.same(view.selectionFrame ?? .zero, view.rowFrame(to) ?? .zero, "\(from)->\(to) step \(step) selectionFrame vs slot \(to)")
+                        for index in 0..<count {
+                            guard let slot = view.rowFrame(index) else { continue }
+                            let parts = Rig.parts(view, index)
+                            Check.inside(parts.primary, slot, "\(from)->\(to) step \(step) item \(index) text inside its slot")
+                            if let keycap = parts.keycap { Check.inside(keycap, slot, "\(from)->\(to) step \(step) item \(index) keycap inside its slot") }
+                        }
                     }
                 }
             }

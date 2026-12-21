@@ -42,7 +42,7 @@ public enum SourceCompiler {
     static func withCompanions(_ sources: [String]) -> [String] {
         guard let panel = sources.first(where: { $0.hasSuffix("/Sources/AllInOneIME/CandidatePanel.swift") }) else { return sources }
         let folder = URL(fileURLWithPath: panel).deletingLastPathComponent()
-        let companions = ["CandidatePanel+Magnify.swift", "CandidatePanel+RowParts.swift", "CandidatePanel+Drawing.swift"]
+        let companions = ["CandidatePanel+Magnify.swift", "CandidatePanel+RowParts.swift", "CandidatePanel+Drawing.swift", "CandidatePanel+Pills.swift"]
             .map { folder.appendingPathComponent($0).path }
             .filter { FileManager.default.fileExists(atPath: $0) && !sources.contains($0) }
         return sources + companions

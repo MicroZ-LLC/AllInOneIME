@@ -3,7 +3,7 @@ import Testing
 
 @Suite(.serialized)
 struct DockMagnifyClearanceTests {
-    @Test func theFirstRowsHighlightKeepsFourPointsFromTheInputLinesSeparator() throws {
+    @Test func theFirstRowsHighlightKeepsFivePointsFromTheInputLinesSeparator() throws {
         try DockMagnifyClearanceChild.child.run("top")
     }
 
@@ -37,7 +37,7 @@ private enum DockMagnifyClearanceChild {
                     Check.expect(false, "\(label): no input line separator or no first row")
                     return
                 }
-                Check.expect(row.minY - rule >= 4, "\(label): first row highlight must be at least 4 pt below the separator, saw \(row.minY - rule)")
+                Check.expect(row.minY - rule >= 5, "\(label): first row highlight must be at least 5 pt below the separator, saw \(row.minY - rule)")
             }
 
             static func below(_ label: String, _ model: PanelModel) {
@@ -54,6 +54,10 @@ private enum DockMagnifyClearanceChild {
                 above("candidate panel", Fixtures.candidatePanel())
                 above("command panel", Fixtures.commandPanel())
                 above("long command panel", Fixtures.longCommandPanel())
+                var twoLine = Fixtures.twoLinePanel()
+                twoLine.input = PanelModel.Input(text: "hello", caret: 5)
+                above("two-line panel", twoLine)
+                above("icon command panel", Fixtures.iconPanel())
             }
 
             static func bottom() {

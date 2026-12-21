@@ -35,12 +35,24 @@ struct DockMagnifyRenderTests {
         try DockMagnifyRenderChild.child.run("inkKeycap")
     }
 
-    @Test func theActionLabelAndTheAccentKeycapMoveWithTheHighlightNotAheadOfIt() throws {
+    @Test func theActionLabelAndTheAccentKeycapAreOnTheNewRowFromTheInstantOfTheKey() throws {
         try DockMagnifyRenderChild.child.run("decorations")
     }
 
     @Test func withReduceMotionTheActionLabelAndTheAccentKeycapAreOnTheNewRowAtOnce() throws {
         try DockMagnifyRenderChild.child.run("decorationsStill")
+    }
+
+    @Test func atTheInstantOfTheKeyTheHighlightFillIsOnTheNewRowNotOnTheOldOneOrBetween() throws {
+        try DockMagnifyRenderChild.child.run("fill")
+    }
+
+    @Test func withReduceMotionTheHighlightFillIsOnTheNewRowAtOnce() throws {
+        try DockMagnifyRenderChild.child.run("fillStill")
+    }
+
+    @Test func theSelectedRowsIconTileLooksTheSameAsOnAnUnselectedRowInLightMode() throws {
+        try DockMagnifyRenderChild.child.run("iconTile")
     }
 }
 
@@ -49,33 +61,11 @@ private enum DockMagnifyRenderChild {
         ("bandsTwo", "Render.bands(2)"), ("bandsThree", "Render.bands(3)"), ("newlines", "Render.newlines()"),
         ("commentLines", "Render.commentLines()"), ("scripts", "Render.scripts()"), ("noRows", "Render.noRows()"),
         ("decorations", "Render.decorations(reduceMotion: false)"), ("decorationsStill", "Render.decorations(reduceMotion: true)"),
-        ("inkText", "Render.ink(keycap: false)"), ("inkKeycap", "Render.ink(keycap: true)")], body: body)
+        ("inkText", "Render.ink(keycap: false)"), ("inkKeycap", "Render.ink(keycap: true)"),
+        ("fill", "Render.fill(reduceMotion: false)"), ("fillStill", "Render.fill(reduceMotion: true)"), ("iconTile", "Render.iconTile()")],
+        body: DockMagnifyChild.pixels + body)
 
     static let body = #"""
-        @MainActor struct Snapshot {
-            let rep: NSBitmapImageRep
-            let scale: CGFloat
-            let origin: NSPoint
-
-            init?(_ view: CandidateView, _ rect: NSRect) {
-                guard let rep = view.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
-                view.cacheDisplay(in: rect, to: rep)
-                self.rep = rep
-                scale = CGFloat(rep.pixelsWide) / rect.width
-                origin = rect.origin
-            }
-
-            func channel(_ x: Int, _ y: Int, _ index: Int) -> Int {
-                guard let data = rep.bitmapData else { return 0 }
-                return Int(data[y * rep.bytesPerRow + x * (rep.bitsPerPixel / 8) + index])
-            }
-
-            func pixel(atPoint point: NSPoint) -> [Int] {
-                let x = Int((point.x - origin.x) * scale), y = Int((point.y - origin.y) * scale)
-                return (0..<3).map { channel(x, y, $0) }
-            }
-        }
-
         @MainActor enum Render {
             static func prepared(_ model: PanelModel) -> CandidateView {
                 let view = Rig.rest(model)
@@ -224,10 +214,13 @@ private enum DockMagnifyRenderChild {
                 }
                 Rig.select(panel, model, 1)
                 guard let key = snap() else { return }
+                fakeNow += 0.055
+                guard let middle = snap() else { return }
                 fakeNow += 0.2
                 guard let settled = snap() else { return }
                 let plain0 = keycapProbe(settled, view, 0), plain1 = keycapProbe(first, view, 1)
-                let rows: [(String, Snapshot, Bool)] = [("at rest on row 0", first, true), ("at the key", key, !reduceMotion), ("after 0.2 s", settled, false)]
+                let rows: [(String, Snapshot, Bool)] = [("at rest on row 0", first, true), ("at the key", key, false),
+                                                        ("55 ms after the key", middle, false), ("after 0.2 s", settled, false)]
                 for (name, shot, onRowZero) in rows {
                     let ink0 = actionInk(shot, view, 0), ink1 = actionInk(shot, view, 1)
                     let accent0 = differs(keycapProbe(shot, view, 0), plain0), accent1 = differs(keycapProbe(shot, view, 1), plain1)
@@ -235,6 +228,62 @@ private enum DockMagnifyRenderChild {
                     Check.expect((ink1 > 3) == !onRowZero, "\(name): action label ink on row 1 expected \(!onRowZero), saw \(ink1) px")
                     Check.expect(accent0 == onRowZero, "\(name): accent keycap on row 0 expected \(onRowZero), saw \(accent0)")
                     Check.expect(accent1 == !onRowZero, "\(name): accent keycap on row 1 expected \(!onRowZero), saw \(accent1)")
+                }
+            }
+
+            static func fill(reduceMotion: Bool) {
+                let model = Fixtures.commandPanel()
+                let panel = Rig.shown(model, selected: 0, reduceMotion: reduceMotion)
+                let view = panel.view
+                view.appearance = NSAppearance(named: .aqua)
+                guard let a = view.rowFrame(0), let b = view.rowFrame(1) else { return }
+                func probe(_ shot: Snapshot, _ frame: NSRect, _ dy: CGFloat = 0) -> [Int] {
+                    shot.pixel(atPoint: NSPoint(x: frame.minX + 4, y: frame.midY + dy))
+                }
+                Rig.select(panel, model, 1)
+                guard let key = Snapshot(view, view.bounds) else { return }
+                fakeNow += 0.055
+                guard let middle = Snapshot(view, view.bounds) else { return }
+                fakeNow += 0.2
+                guard let settled = Snapshot(view, view.bounds) else { return }
+                let highlight = probe(settled, b), plain = probe(settled, a)
+                Check.expect(!Colors.close(highlight, plain, tolerance: 12), "fixture: the highlight \(highlight) must differ from the plain row \(plain)")
+                for (name, shot) in [("at the key", key), ("55 ms after the key", middle), ("after 0.2 s", settled)] {
+                    Check.expect(Colors.close(probe(shot, b), highlight, tolerance: 6), "\(name): new row 1 expected the highlight fill \(highlight), saw \(probe(shot, b))")
+                    Check.expect(Colors.close(probe(shot, a), plain, tolerance: 6), "\(name): old row 0 expected no highlight \(plain), saw \(probe(shot, a))")
+                    Check.expect(Colors.close(probe(shot, b, b.height / 2 - 6), highlight, tolerance: 6),
+                                 "\(name): the lower edge of new row 1 expected the highlight fill \(highlight), saw \(probe(shot, b, b.height / 2 - 6))")
+                    Check.expect(Colors.close(probe(shot, a, a.height / 2 - 6), plain, tolerance: 6),
+                                 "\(name): the lower edge of old row 0 expected no highlight \(plain), saw \(probe(shot, a, a.height / 2 - 6))")
+                }
+            }
+
+            static func iconTile() {
+                let model = Fixtures.iconPanel()
+                for index in 0..<model.rows.count {
+                    var shots: [(String, [[Int]])] = []
+                    for selected in [Optional(index), nil] {
+                        let view = prepared(model)
+                        view.model.highlighted = selected
+                        guard let shot = Snapshot(view, view.bounds), view.rowLayouts.indices.contains(index),
+                              let tile = view.rowLayouts[index].iconFrame else {
+                            Check.expect(false, "row \(index): no snapshot or no icon frame")
+                            return
+                        }
+                        let inset: CGFloat = 2.5
+                        let points = [NSPoint(x: tile.minX + inset, y: tile.minY + inset), NSPoint(x: tile.maxX - inset, y: tile.minY + inset),
+                                      NSPoint(x: tile.minX + inset, y: tile.maxY - inset), NSPoint(x: tile.maxX - inset, y: tile.maxY - inset)]
+                        shots.append((selected == nil ? "unselected" : "selected", points.map { shot.pixel(atPoint: $0) }))
+                        if selected == nil {
+                            let outside = shot.pixel(atPoint: NSPoint(x: tile.minX - 3, y: tile.midY))
+                            Check.expect(!Colors.close(points.map { shot.pixel(atPoint: $0) }[0], outside, tolerance: 8),
+                                         "fixture: row \(index) tile corner must be visible against the panel, tile \(shot.pixel(atPoint: points[0])) panel \(outside)")
+                        }
+                    }
+                    for corner in 0..<4 {
+                        Check.expect(Colors.close(shots[0].1[corner], shots[1].1[corner], tolerance: 6),
+                                     "row \(index) tile corner \(corner): selected row shows \(shots[0].1[corner]), the same tile unselected shows \(shots[1].1[corner])")
+                    }
                 }
             }
 

@@ -42,6 +42,26 @@ struct DockMagnifyLayoutTests {
     @Test func whatTheFirstLineShowsIsTheSameWhicheverRowIsSelected() throws {
         try DockMagnifyLayoutChild.child.run("sameText")
     }
+
+    @Test func theDescriptionStartsAtTheEndOfThePrimaryTextAtPeakAndNeverMoves() throws {
+        try DockMagnifyLayoutChild.child.run("descriptionStart")
+    }
+
+    @Test func theNewRowIsDrawnInMediumWeightFromTheInstantOfTheKeyAndTheOldRowInRegular() throws {
+        try DockMagnifyLayoutChild.child.run("weights")
+    }
+
+    @Test func everyRowsTextAndKeycapStayInsideItsOwnRowAtEveryStepOfEveryMove() throws {
+        try DockMagnifyLayoutChild.child.run("insideOwnRow")
+    }
+
+    @Test func aOneLineRowWithANumberKeycapIsThirtyPointsTall() throws {
+        try DockMagnifyLayoutChild.child.run("rowHeight")
+    }
+
+    @Test func aLongLatinPrimaryTextFitsAtPeakInMediumWeightWithTheRoomBeforeTheActionArea() throws {
+        try DockMagnifyLayoutChild.child.run("latin")
+    }
 }
 
 private enum DockMagnifyLayoutChild {
@@ -49,7 +69,8 @@ private enum DockMagnifyLayoutChild {
         ("reserved", "Layout.reserved()"), ("steady", "Layout.steady()"), ("leftEdge", "Layout.leftEdge()"),
         ("anchored", "Layout.anchored()"), ("keycap", "Layout.keycap()"), ("unscaled", "Layout.unscaled()"),
         ("highlight", "Layout.highlight()"), ("heights", "Layout.heights()"), ("truncation", "Layout.truncation()"),
-        ("sameText", "Layout.sameText()")], body: body)
+        ("sameText", "Layout.sameText()"), ("descriptionStart", "Layout.descriptionStart()"), ("weights", "Layout.weights()"),
+        ("insideOwnRow", "Layout.insideOwnRow()"), ("rowHeight", "Layout.rowHeight()"), ("latin", "Layout.latin()")], body: body)
 
     static let body = #"""
         @MainActor enum Layout {
@@ -198,7 +219,6 @@ private enum DockMagnifyLayoutChild {
                         if let before = resting.description, let after = peak.description {
                             Check.near(after.width, before.width, "\(label) description width")
                             Check.near(after.height, before.height, "\(label) description height")
-                            Check.near(before.minX - resting.primary.maxX, after.minX - peak.primary.maxX, "\(label) gap after the primary text")
                         } else {
                             Check.expect((resting.description == nil) == (peak.description == nil), "\(label) description present only at some selections")
                         }
@@ -227,13 +247,11 @@ private enum DockMagnifyLayoutChild {
                 Check.same(still.view.selectionFrame ?? .zero, still.view.rowFrame(5) ?? .zero, "selectionFrame at once with Reduce Motion")
                 for (from, to) in [(0, 1), (0, 5), (5, 2)] {
                     Rig.each(model, from: from, to: to, steps: 16) { view, step in
-                        guard let selection = view.selectionFrame, let a = view.rowFrame(from), let b = view.rowFrame(to) else {
+                        guard let selection = view.selectionFrame, let target = view.rowFrame(to) else {
                             Check.expect(false, "step \(step): no selectionFrame")
                             return
                         }
-                        Check.near(selection.width, a.width, "\(from)->\(to) step \(step) selection width")
-                        Check.expect(selection.height <= max(a.height, b.height) + 0.5, "\(from)->\(to) step \(step) selection height \(selection.height) grew past \(max(a.height, b.height))")
-                        Check.inside(selection, a.union(b), "\(from)->\(to) step \(step) selection within the two rows")
+                        Check.same(selection, target, "\(from)->\(to) step \(step) selectionFrame vs rowFrame(\(to)) (the highlight moves at once)")
                     }
                 }
             }
@@ -300,6 +318,126 @@ private enum DockMagnifyLayoutChild {
                     for index in 0..<7 {
                         Check.expect(Rig.parts(view, index).descriptionText == model.rows[index].comment,
                                      "row \(index) with row \(selected) selected: expected \(model.rows[index].comment), saw \(String(describing: Rig.parts(view, index).descriptionText))")
+                    }
+                }
+            }
+
+            static func descriptionStart() {
+                for (name, model) in panels {
+                    let count = model.rows.count
+                    func check(_ view: CandidateView, _ label: String) {
+                        for index in 0..<count {
+                            let parts = Rig.parts(view, index)
+                            guard let description = parts.description else { continue }
+                            let expected = parts.primary.minX + ceil(1.12 * Fixtures.width(model.rows[index], selected: true)) + 6
+                            Check.near(description.minX, expected, "\(name) row \(index) description minX \(label)", tolerance: 1)
+                        }
+                    }
+                    let view = Rig.rest(model)
+                    check(view, "with nothing highlighted")
+                    for selected in 0..<count {
+                        view.model.highlighted = selected
+                        check(view, "with row \(selected) selected")
+                    }
+                    for (from, to) in [(0, 1), (0, count - 1), (count - 1, 1)] {
+                        Rig.each(model, from: from, to: to, steps: 16) { moving, step in check(moving, "at step \(step) of \(from)->\(to)") }
+                    }
+                }
+            }
+
+            static func weights() {
+                let model = Fixtures.commandPanel()
+                func check(_ view: CandidateView, _ highlighted: Int?, _ label: String) {
+                    for index in 0..<7 {
+                        let medium = index == highlighted
+                        let expected = view.magnifyScale(index) * Fixtures.width(model.rows[index], selected: medium)
+                        Check.near(Rig.parts(view, index).primary.width, expected,
+                                   "\(label) row \(index) primary width (\(medium ? "medium" : "regular") weight at scale \(view.magnifyScale(index)))", tolerance: 0.5)
+                    }
+                }
+                let keyed = Rig.shown(model, selected: 0)
+                Rig.select(keyed, model, 1)
+                Check.near(keyed.view.magnifyScale(1), 1.06, "row 1 scale at the instant of the key", tolerance: 1e-3)
+                check(keyed.view, 1, "at the instant of the key")
+                for (from, to) in [(0, 1), (0, 5), (5, 2)] {
+                    Rig.each(model, from: from, to: to, steps: 16) { view, step in check(view, to, "\(from)->\(to) step \(step)") }
+                }
+                let view = Rig.rest(model)
+                check(view, nil, "with nothing highlighted")
+                for selected in 0..<7 {
+                    view.model.highlighted = selected
+                    check(view, selected, "at rest with row \(selected) selected")
+                }
+            }
+
+            static func insideOwnRow() {
+                for (name, model) in panels + [("horizontal", Fixtures.horizontalPanel())] {
+                    let last = model.rows.count - 1
+                    for (from, to) in [(0, 1), (0, last), (last, 1)] {
+                        Rig.each(model, from: from, to: to, steps: 16) { view, step in
+                            for index in 0...last {
+                                guard let frame = view.rowFrame(index) else { continue }
+                                let parts = Rig.parts(view, index)
+                                Check.inside(parts.primary, frame, "\(name) \(from)->\(to) step \(step) row \(index) primary")
+                                if let keycap = parts.keycap { Check.inside(keycap, frame, "\(name) \(from)->\(to) step \(step) row \(index) keycap") }
+                            }
+                            guard let selection = view.selectionFrame, let target = view.rowFrame(to) else {
+                                Check.expect(false, "\(name) step \(step): no selectionFrame")
+                                return
+                            }
+                            Check.same(selection, target, "\(name) \(from)->\(to) step \(step) selectionFrame vs rowFrame(\(to))")
+                        }
+                    }
+                }
+            }
+
+            static func rowHeight() {
+                for (name, model) in [("command", Fixtures.commandPanel()), ("candidate", Fixtures.candidatePanel())] {
+                    let view = Rig.rest(model)
+                    for selected in [nil] + Array(0..<model.rows.count).map { Optional($0) } {
+                        view.model.highlighted = selected
+                        for index in 0..<model.rows.count {
+                            Check.near(view.rowFrame(index)?.height ?? -1, 30, "\(name) row \(index) height with \(String(describing: selected)) selected", tolerance: 0.5)
+                        }
+                    }
+                }
+            }
+
+            static func latin() {
+                let words = ["Reorganize", "the", "quarterly", "planning", "documents", "before", "reviewing", "everything"]
+                var text = ""
+                var next = 0
+                while NSAttributedString(string: text, attributes: [.font: CandidateView.Fonts.text(for: .candidate)]).size().width < 340 {
+                    text += (text.isEmpty ? "" : " ") + words[next % words.count]
+                    next += 1
+                }
+                for withAction in [false, true] {
+                    let action: String? = withAction ? "Run" : nil
+                    let rows = [PanelModel.Row(label: "1", text: text, kind: .candidate, action: action),
+                                PanelModel.Row(label: "2", text: "ok", kind: .candidate, action: action)]
+                    let label = withAction ? "with an action area" : "without an action area"
+                    Check.expect(Fixtures.width(rows[0], selected: true) > Fixtures.width(rows[0], selected: false) + 2,
+                                 "fixture: the medium weight must be visibly wider than the regular one")
+                    let view = Rig.rest(PanelModel(rows: rows))
+                    var sizes: [NSSize] = []
+                    for selected in [nil, 0, 1] {
+                        view.model.highlighted = selected
+                        sizes.append(view.contentSize)
+                    }
+                    for size in sizes { Check.expect(size == sizes[0], "\(label): contentSize must not change with the selection, saw \(sizes)") }
+                    view.model.highlighted = 0
+                    let parts = Rig.parts(view, 0)
+                    guard let frame = view.rowFrame(0) else { continue }
+                    Check.near(parts.scale, 1.12, "\(label): scale of the selected row")
+                    Check.expect(parts.primary.maxX <= frame.maxX - 8 + 0.5,
+                                 "\(label): primary.maxX expected at most \(frame.maxX - 8) (row inset 8), saw \(parts.primary.maxX)")
+                    if withAction {
+                        if let action = parts.action {
+                            Check.expect(action.minX - parts.primary.maxX >= 12 - 0.5,
+                                         "\(label): gap between the primary text and the action area expected at least 12, saw \(action.minX - parts.primary.maxX)")
+                        } else {
+                            Check.expect(false, "\(label): the selected row shows no action area")
+                        }
                     }
                 }
             }

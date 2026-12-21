@@ -160,6 +160,26 @@ struct DockMagnifyChild: Sendable {
                 return PanelModel(rows: rows, input: PanelModel.Input(text: "@", caret: 1), footer: "⏎ run · ↑↓ choose · Esc close")
             }
 
+            static func iconPanel() -> PanelModel {
+                let tokens: [IconToken] = [IconToken(.translate, color: .blue), IconToken(.improve, color: .purple),
+                                           IconToken(.reminder, color: .orange), IconToken(.note, color: .green)]
+                var rows = commandRows().prefix(4).map { $0 }
+                for index in rows.indices { rows[index].icon = tokens[index] }
+                return PanelModel(rows: rows, input: PanelModel.Input(text: "@", caret: 1), footer: "⏎ run · ↑↓ choose · Esc close")
+            }
+
+            static let strip = "1 你好   2 拟好   3 你号   4 尼好   5 泥好"
+
+            static func stripPanel(row: Int? = 0, pill: Int = 0, candidates: String? = strip) -> PanelModel {
+                var model = commandPanel(input: false)
+                model.input = PanelModel.Input(prompt: "@", text: "nihao", caret: 5)
+                model.candidates = candidates
+                model.candidatesHint = PanelModel.Hint("Tab", "more")
+                model.candidatesHighlighted = pill
+                model.highlighted = row
+                return model
+            }
+
             static func horizontalPanel() -> PanelModel {
                 let texts = ["你好", "拟好", "Hello world", "你", "泥巴"]
                 let rows = texts.indices.map { Row(label: "\($0 + 1)", text: texts[$0], kind: .candidate) }
@@ -225,7 +245,101 @@ struct DockMagnifyChild: Sendable {
                 return parts
             }
 
-            static func far(_ index: Int, _ count: Int) -> Int? { index >= 2 ? 0 : count - 1 - index >= 2 ? count - 1 : nil }
+            static func far(_ index: Int, _ count: Int) -> Int? { [0, count - 1].first { abs($0 - index) >= 3 } }
+        }
+
+        """#
+
+    static let pixels = #"""
+        @MainActor struct Snapshot {
+            let rep: NSBitmapImageRep
+            let scale: CGFloat
+            let origin: NSPoint
+
+            init?(_ view: CandidateView, _ rect: NSRect, factor: Int? = nil) {
+                if let factor {
+                    let size = NSSize(width: ceil(rect.width), height: ceil(rect.height))
+                    guard let made = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * factor, pixelsHigh: Int(size.height) * factor,
+                                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+                    made.size = size
+                    rep = made
+                    scale = CGFloat(factor)
+                } else {
+                    guard let made = view.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
+                    rep = made
+                    scale = CGFloat(made.pixelsWide) / rect.width
+                }
+                view.cacheDisplay(in: rect, to: rep)
+                origin = rect.origin
+            }
+
+            func channel(_ x: Int, _ y: Int, _ index: Int) -> Int {
+                guard let data = rep.bitmapData else { return 0 }
+                return Int(data[y * rep.bytesPerRow + x * (rep.bitsPerPixel / 8) + index])
+            }
+
+            func pixel(atPoint point: NSPoint) -> [Int] {
+                let x = Int((point.x - origin.x) * scale), y = Int((point.y - origin.y) * scale)
+                return (0..<3).map { channel(x, y, $0) }
+            }
+        }
+
+        @MainActor enum Colors {
+            static func components(_ color: NSColor) -> [Double] {
+                let rgb = color.usingColorSpace(.deviceRGB)!
+                return [Double(rgb.redComponent), Double(rgb.greenComponent), Double(rgb.blueComponent), Double(rgb.alphaComponent)]
+            }
+
+            static func luminance(_ rgb: [Double]) -> Double {
+                func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+                return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2])
+            }
+
+            static func mixed(_ foreground: NSColor, over background: [Double]) -> [Double] {
+                let f = components(foreground)
+                return (0..<3).map { f[$0] * f[3] + background[$0] * (1 - f[3]) }
+            }
+
+            static func ratio(_ a: [Double], _ b: [Double]) -> Double {
+                let x = luminance(a), y = luminance(b)
+                return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+            }
+
+            static func unit(_ pixel: [Int]) -> [Double] { pixel.map { Double($0) / 255 } }
+
+            static func close(_ a: [Int], _ b: [Int], tolerance: Int) -> Bool {
+                (0..<3).allSatisfy { abs(a[$0] - b[$0]) <= tolerance }
+            }
+        }
+
+        """#
+
+    static let strip = #"""
+        @MainActor enum Strip {
+            static let items: [(label: String, text: String)] = Fixtures.strip.components(separatedBy: "   ").map { item in
+                let parts = item.split(separator: " ", maxSplits: 1)
+                return (String(parts[0]), String(parts[1]))
+            }
+            static var count: Int { items.count }
+
+            static func width(_ index: Int) -> CGFloat { CandidateView.pillWidth(label: items[index].label, text: items[index].text) }
+
+            static func shown(row: Int? = 0, pill: Int = 0, reduceMotion: Bool = false) -> CandidatePanel {
+                Rig.shown(Fixtures.stripPanel(row: row, pill: pill), selected: row, reduceMotion: reduceMotion)
+            }
+
+            static func move(_ panel: CandidatePanel, row: Int? = 0, pill: Int) {
+                Rig.select(panel, Fixtures.stripPanel(row: row, pill: pill), row)
+            }
+
+            static func slot(_ view: CandidateView, _ index: Int) -> NSRect {
+                guard view.pills.indices.contains(index) else {
+                    Check.expect(false, "no pill \(index): the strip has \(view.pills.count) pills")
+                    return .zero
+                }
+                return view.pills[index].frame
+            }
         }
 
         """#

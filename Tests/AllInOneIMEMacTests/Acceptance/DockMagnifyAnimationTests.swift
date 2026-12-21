@@ -11,8 +11,12 @@ struct DockMagnifyAnimationTests {
         try DockMagnifyAnimationChild.child.run("scales")
     }
 
-    @Test func theHighlightMovesWithTheSameMotionAsTheFocus() throws {
+    @Test func theHighlightMovesToTheNewRowAtOnceWhileOnlyTheScaleEases() throws {
         try DockMagnifyAnimationChild.child.run("highlight")
+    }
+
+    @Test func theNewRowGrowsFromItsPreMoveScaleToThePeakAndTheOldRowShrinksWithoutOvershoot() throws {
+        try DockMagnifyAnimationChild.child.run("growth")
     }
 
     @Test func aKeyDuringTheAnimationRetargetsFromTheCurrentValue() throws {
@@ -46,7 +50,7 @@ struct DockMagnifyAnimationTests {
 
 private enum DockMagnifyAnimationChild {
     static let child = DockMagnifyChild(name: "animation", scenarios: [
-        ("ease", "Motion.ease()"), ("scales", "Motion.scales()"), ("highlight", "Motion.highlight()"),
+        ("ease", "Motion.ease()"), ("scales", "Motion.scales()"), ("highlight", "Motion.highlight()"), ("growth", "Motion.growth()"),
         ("retarget", "Motion.retarget()"), ("fast", "Motion.fast()"), ("listChange", "Motion.listChange()"),
         ("reduceMotion", "Motion.reduceMotion()"), ("hidden", "Motion.hidden()"), ("clock", "Motion.clock()"),
         ("none", "Motion.none()")], body: body)
@@ -88,7 +92,9 @@ private enum DockMagnifyAnimationChild {
                 let panel = begin(to: 1)
                 let view = panel.view
                 Check.near(view.magnifyScale(0), 1.12, "row 0 scale at the start", tolerance: 1e-3)
-                Check.near(view.magnifyScale(1), 1.04, "row 1 scale at the start", tolerance: 1e-3)
+                Check.near(view.magnifyScale(1), 1.06, "row 1 scale at the start", tolerance: 1e-3)
+                Check.near(view.magnifyScale(2), 1.02, "row 2 scale at the start", tolerance: 1e-3)
+                Check.near(view.magnifyScale(3), 1, "row 3 scale at the start", tolerance: 1e-9)
                 for step in 0...14 {
                     fakeNow = 1000 + Double(step) * 0.01
                     let focus = Double(view.magnifyFocus ?? -99)
@@ -99,30 +105,55 @@ private enum DockMagnifyAnimationChild {
                 }
                 fakeNow = 1000.055
                 Check.expect(view.magnifyScale(0) < 1.12 - 1e-4, "row 0 scale should have decreased at half time, saw \(view.magnifyScale(0))")
-                Check.expect(view.magnifyScale(1) > 1.04 + 1e-4, "row 1 scale should have increased at half time, saw \(view.magnifyScale(1))")
+                Check.expect(view.magnifyScale(1) > 1.06 + 1e-4, "row 1 scale should have increased at half time, saw \(view.magnifyScale(1))")
                 fakeNow = 1000.2
                 Check.near(view.magnifyScale(1), 1.12, "row 1 scale at rest", tolerance: 1e-3)
-                Check.near(view.magnifyScale(0), 1.04, "row 0 scale at rest", tolerance: 1e-3)
-                Check.near(view.magnifyScale(2), 1.04, "row 2 scale at rest", tolerance: 1e-3)
-                Check.near(view.magnifyScale(3), 1, "row 3 scale at rest", tolerance: 1e-9)
+                Check.near(view.magnifyScale(0), 1.06, "row 0 scale at rest", tolerance: 1e-3)
+                Check.near(view.magnifyScale(2), 1.06, "row 2 scale at rest", tolerance: 1e-3)
+                Check.near(view.magnifyScale(3), 1.02, "row 3 scale at rest", tolerance: 1e-3)
+                Check.near(view.magnifyScale(4), 1, "row 4 scale at rest", tolerance: 1e-9)
                 Check.near(view.magnifyScale(6), 1, "row 6 scale at rest", tolerance: 1e-9)
             }
 
             static func highlight() {
                 let panel = begin(to: 1)
                 let view = panel.view
-                guard let first = view.rowFrame(0), let second = view.rowFrame(1) else { return }
+                guard let second = view.rowFrame(1) else { return }
                 for step in 0...14 {
                     fakeNow = 1000 + Double(step) * 0.01
                     guard let selection = view.selectionFrame else {
                         Check.expect(false, "step \(step): no selectionFrame")
                         continue
                     }
-                    let fraction = (selection.minY - first.minY) / (second.minY - first.minY)
-                    Check.near(fraction, CGFloat(focus(panel)), "step \(step) highlight position vs focus", tolerance: 0.05)
+                    Check.same(selection, second, "step \(step) selectionFrame vs rowFrame(1) (at once, never between rows)")
+                }
+                let far = Rig.shown(model, selected: 0)
+                Rig.select(far, model, 5)
+                for step in 0...14 {
+                    fakeNow = 1000 + Double(step) * 0.01
+                    Check.same(far.view.selectionFrame ?? .zero, far.view.rowFrame(5) ?? .zero, "0->5 step \(step) selectionFrame vs rowFrame(5)")
+                }
+            }
+
+            static func growth() {
+                let panel = begin(to: 1)
+                let view = panel.view
+                Check.near(view.magnifyScale(1), 1.06, "row 1 scale at the instant of the key", tolerance: 1e-3)
+                Check.near(view.magnifyScale(0), 1.12, "row 0 scale at the instant of the key", tolerance: 1e-3)
+                var growing = view.magnifyScale(1), shrinking = view.magnifyScale(0)
+                for step in 1...30 {
+                    fakeNow = 1000 + Double(step) * 0.005
+                    let up = view.magnifyScale(1), down = view.magnifyScale(0)
+                    Check.expect(up >= growing - 1e-6, "row 1 scale went down from \(growing) to \(up) at \(Double(step) * 0.005) s")
+                    Check.expect(up <= 1.12 + 1e-6, "row 1 scale \(up) overshot 1.12 at \(Double(step) * 0.005) s")
+                    Check.expect(down <= shrinking + 1e-6, "row 0 scale went up from \(shrinking) to \(down) at \(Double(step) * 0.005) s")
+                    Check.expect(down >= 1.06 - 1e-6, "row 0 scale \(down) undershot 1.06 at \(Double(step) * 0.005) s")
+                    growing = up
+                    shrinking = down
                 }
                 fakeNow = 1000.11
-                Check.same(view.selectionFrame ?? .zero, second, "selectionFrame at the end")
+                Check.near(view.magnifyScale(1), 1.12, "row 1 scale at 0.11 s", tolerance: 1e-6)
+                Check.near(view.magnifyScale(0), 1.06, "row 0 scale at 0.11 s", tolerance: 1e-6)
             }
 
             static func retarget() {
@@ -188,7 +219,7 @@ private enum DockMagnifyAnimationChild {
                 Rig.select(panel, model, 1)
                 let view = panel.view
                 Check.near(CGFloat(focus(panel)), 1, "focus at once with Reduce Motion", tolerance: 1e-9)
-                let expected: [CGFloat] = [1.04, 1.12, 1.04, 1, 1, 1, 1]
+                let expected: [CGFloat] = [1.06, 1.12, 1.06, 1.02, 1, 1, 1]
                 for index in 0..<7 {
                     Check.near(view.magnifyScale(index), expected[index], "row \(index) static scale", tolerance: 1e-3)
                 }
