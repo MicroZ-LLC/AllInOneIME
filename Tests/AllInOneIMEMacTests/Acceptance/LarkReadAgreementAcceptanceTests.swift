@@ -41,7 +41,7 @@ struct LarkReadAgreementAcceptanceTests {
         #expect(report["front"] != "read" || (report["frontText"] ?? "").contains(Self.chatB[5]), "the read gave \(report["frontText"] ?? "")")
     }
 
-    @Test func aComposerReparentedUnderAnInnerPageWhoseRoleReadFailsOnceIsNotTakenAtThatMoment() throws {
+    @Test func aComposerReparentedUnderAnInnerPageWhoseRoleReadFailsOnceIsNeverGivenAConversation() throws {
         var body = LarkConversation.page(at: 11, LarkParts.bare())
         body.append(LarkNode(depth: 11, role: "AXWebArea", frame: LarkReal.web))
         let nodes = LarkConversation.window(around: body)
@@ -55,8 +55,8 @@ struct LarkReadAgreementAcceptanceTests {
         let control = try LarkRun.run(nodes, script: [focusing])
         LarkRun.expectRead(control, LarkConversation.transcript, without: LarkConversation.outside, "control: nothing is reparented")
         let report = try LarkRun.run(nodes, script: [focusing, change])
-        let reads = LarkRun.reads(report, of: newest, "AXValue")
-        #expect(reads > LarkRun.reads(control, of: newest, "AXValue"), "the second read was used though the page changed under it: \(reads) value reads")
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "the page changed under the second read")
+        #expect(report["front"] != "read", "a conversation was given though the page changed under the second read: \(report["frontText"] ?? "")")
     }
 
     @Test func aPageThatStaysWithoutTextIsNotReadMoreOftenThanEveryThirdOfASecond() throws {
