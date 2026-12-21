@@ -22,6 +22,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public private(set) var refusal: ConversationShape.Refusal?
     public private(set) var cutShort = false
     public private(set) var webAreaRefusal: ConversationWebAreaRefusal?
+    public private(set) var messageNodes = 0
+    public private(set) var webArea: Tree.Element?
     public var inPage: Bool { shape.inPage }
     public var inToolbar: Bool { shape.inToolbar }
     public var noConversation: Bool { shape.fieldRefusal != nil }
@@ -102,14 +104,28 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
-        if readsWebArea, tree.string(field, kAXRoleAttribute) == webAreaRole {
-            var web = ConversationWebArea(tree: tree, characters: characters, elements: elements)
-            defer { (cutShort, webAreaRefusal) = (web.cutShort, web.refusal) }
-            return web.source(in: field)
-        }
+        if readsWebArea, inComposerWalk(field) { return source(composer: field) }
         guard let text = messages(above: field) else { return nil }
         if let rows { return .conversation(name: name, messages: rows) }
         return .conversation(name: name, messages: text.components(separatedBy: "\n"), rows: false)
+    }
+
+    public mutating func source(composer: Tree.Element) -> FrontContext.Source? {
+        var page = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+        defer { (cutShort, webAreaRefusal, messageNodes, webArea) = (page.cutShort, page.refusal, page.messageNodes, page.web) }
+        return page.source(composer: composer)
+    }
+
+    private func inComposerWalk(_ field: Tree.Element) -> Bool {
+        guard tree.string(field, kAXRoleAttribute) == kAXTextAreaRole as String else { return false }
+        if case .told(false) = tree.answer(focusOf: field) { return false }
+        var current = field
+        for _ in 0..<Self.levels {
+            guard let parent = tree.parent(of: current) else { return false }
+            if tree.string(parent, kAXRoleAttribute) == webAreaRole { return true }
+            current = parent
+        }
+        return false
     }
 
     private static var levels: Int { 48 }

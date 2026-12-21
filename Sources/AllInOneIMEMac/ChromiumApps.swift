@@ -66,6 +66,10 @@ public enum ChromiumApps {
         !names.contains(electronFramework) && names.contains(where: webViewFrameworks.contains)
     }
 
+    static func mayBeBranded(frameworks names: [String]) -> Bool {
+        names.contains { $0.hasSuffix(" Framework.framework") && $0.count > " Framework.framework".count }
+    }
+
     public final class Known: @unchecked Sendable {
         public static let retry: TimeInterval = 30
         private struct Kind {
@@ -73,11 +77,13 @@ public enum ChromiumApps {
             var electron: Bool
             var webView = false
             var branded = false
+            var unprobed: (bundle: URL, names: [String])?
             static let neither = Kind(chromium: false, electron: false)
         }
         private let lock = NSLock()
         private var apps: [String: Kind] = [:]
         private var missing: [String: TimeInterval] = [:]
+        private var probing: Set<String> = []
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
         private let retry: TimeInterval
@@ -102,6 +108,11 @@ public enum ChromiumApps {
             return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID) || isBrandedChromium(bundleID)
         }
 
+        public func warm(_ bundleID: String?) {
+            guard let bundleID, !bundleID.isEmpty else { return }
+            DispatchQueue.global(qos: .utility).async { [self] in _ = kind(of: bundleID) }
+        }
+
         private func kind(of bundleID: String?) -> Kind {
             guard let bundleID, !bundleID.isEmpty else { return .neither }
             let time = now()
@@ -110,23 +121,43 @@ public enum ChromiumApps {
                 if let looked = missing[bundleID], time - looked < retry { return .neither }
                 return nil
             }
-            if let known { return known }
+            if let known { return known.unprobed == nil || Thread.isMainThread ? known : probed(bundleID, known) }
             let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
-                let names = listFrameworks(bundle) ?? []
-                let branded = ChromiumApps.hasBrandedChromium(bundle: bundle, frameworks: names)
-                found = Kind(chromium: ChromiumApps.hasChromium(frameworks: names) || branded,
-                             electron: names.contains(ChromiumApps.electronFramework),
-                             webView: ChromiumApps.hasWebView(frameworks: names),
-                             branded: branded)
+                found = cheapKind(bundle: bundle, names: listFrameworks(bundle) ?? [])
             } else {
                 lock.withLock { missing[bundleID] = time }
                 return .neither
             }
             lock.withLock { (apps[bundleID], missing[bundleID]) = (found, nil) }
+            guard found.unprobed != nil else { return found }
+            if !Thread.isMainThread { return probed(bundleID, found) }
+            probeInBackground(bundleID, found)
             return found
+        }
+
+        private func cheapKind(bundle: URL, names: [String]) -> Kind {
+            var kind = Kind(chromium: ChromiumApps.hasChromium(frameworks: names),
+                            electron: names.contains(ChromiumApps.electronFramework),
+                            webView: ChromiumApps.hasWebView(frameworks: names))
+            if !kind.chromium, !kind.webView, ChromiumApps.mayBeBranded(frameworks: names) { kind.unprobed = (bundle, names) }
+            return kind
+        }
+
+        private func probed(_ bundleID: String, _ cheap: Kind) -> Kind {
+            guard let pending = cheap.unprobed else { return cheap }
+            var found = cheap
+            found.branded = ChromiumApps.hasBrandedChromium(bundle: pending.bundle, frameworks: pending.names)
+            (found.chromium, found.unprobed) = (found.branded, nil)
+            lock.withLock { apps[bundleID] = found }
+            return found
+        }
+
+        private func probeInBackground(_ bundleID: String, _ cheap: Kind) {
+            guard lock.withLock({ probing.insert(bundleID).inserted }) else { return }
+            DispatchQueue.global(qos: .utility).async { [self] in _ = probed(bundleID, cheap) }
         }
     }
 }

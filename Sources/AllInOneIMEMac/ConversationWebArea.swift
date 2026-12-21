@@ -3,179 +3,151 @@ import ApplicationServices
 import CoreGraphics
 import Foundation
 
-public let webAreaRole = "AXWebArea"
-
-public enum ConversationWebAreaRefusal: String, Sendable {
-    case paneBeside = "a pane beside the chat in the page"
-    case notWhole = "the page could not be checked whole"
-    case boxes = "more than one message box in the page"
-    case framesUnknown = "the page did not tell where its text is on screen"
-    case noBox = "no message box yet"
-    case noMessages = "no messages yet"
-    case boxWithoutFocus = "the message box does not have the focus"
-    case unanswered = "a read in the page was not answered yet"
-
-    public var isIncomplete: Bool { self == .noBox || self == .noMessages || self == .unanswered }
-}
-
 struct ConversationWebArea<Tree: AccessibilityTree> {
-    private struct Placed {
+    struct Text {
         let element: Tree.Element
-        let frame: CGRect?
-        var leftOut = false
+        let frame: CGRect
+    }
+
+    struct List {
+        var texts: [Text] = []
+        var visited = 0
     }
 
     let tree: Tree
     let characters: Int, elements: Int
-    private var visited = 0
-    private var texts: [Placed] = []
-    private var boxes: [Placed] = []
     private(set) var refusal: ConversationWebAreaRefusal?
     private(set) var cutShort = false
+    private(set) var web: Tree.Element?
+    private(set) var messageNodes = 0
 
     init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
     }
 
-    mutating func source(in web: Tree.Element) -> FrontContext.Source? {
-        survey(web, depth: 0, leftOut: false)
-        if refusal == nil, tree.timeUp { refusal = .notWhole }
-        guard refusal == nil else { return nil }
-        guard let box = singleBox() else { return refuse(boxes.isEmpty ? .noBox : .boxes) }
-        guard let boxFrame = box.frame, !boxFrame.isEmptyArea, !texts.contains(where: { $0.frame == nil }) else {
-            return refuse(tree.timeUp ? .notWhole : .framesUnknown)
-        }
-        guard boxHoldsFocus(box.element) else { return nil }
-        let above = Self.onScreenOrder(texts.filter { !$0.leftOut && Self.stands(above: boxFrame, $0.frame) })
-        let lines = newest(in: above)
-        if tree.timeUp { refusal = .notWhole }
-        guard refusal == nil else { return nil }
-        guard !lines.isEmpty else { return refuse(.noMessages) }
-        let text = String(lines.reversed().joined(separator: "\n").suffix(characters))
+    mutating func source(composer: Tree.Element) -> FrontContext.Source? {
+        guard !tree.timeUp else { return stop(.notWhole) }
+        guard allows(composer), let chain = ancestors(of: composer), let page = chain.last else { return nil }
+        web = page
+        guard surveyed(page), let list = list(above: composer, chain: chain) else { return nil }
+        guard let lines = newest(in: list.texts), holdsFocus(composer) else { return nil }
+        guard !tree.timeUp else { return stop(.notWhole) }
+        messageNodes = list.visited
+        let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
     }
 
-    private mutating func boxHoldsFocus(_ box: Tree.Element) -> Bool {
-        var focus = WebAreaBoxFocus(tree: tree, elements: elements)
-        switch focus.check(box) {
-        case .held: return true
-        case .notHeld: refusal = .boxWithoutFocus
-        case .unanswered:
-            cutShort = true
-            refusal = tree.timeUp ? .notWhole : .unanswered
-        case .notWhole: refusal = .notWhole
-        }
-        return false
-    }
-
-    private mutating func refuse(_ reason: ConversationWebAreaRefusal) -> FrontContext.Source? {
-        refusal = reason
+    mutating func stop<Value>(_ reason: ConversationWebAreaRefusal) -> Value? {
+        refusal = tree.timeUp ? .notWhole : reason
         return nil
     }
 
-    private mutating func attribute(_ element: Tree.Element, _ name: String) -> String?? {
-        guard case let .told(value) = tree.answer(element, name) else {
+    mutating func halt(_ reason: ConversationWebAreaRefusal) -> Bool {
+        refusal = tree.timeUp ? .notWhole : reason
+        return false
+    }
+
+    mutating func unanswered<Value>() -> Value? {
+        cutShort = true
+        return stop(.unanswered)
+    }
+
+    mutating func read(_ element: Tree.Element, _ name: String) -> String?? {
+        switch tree.answer(element, name) {
+        case let .told(value): return .some(value)
+        case .unanswered: return unanswered()
+        case .timeUp: return stop(.notWhole)
+        }
+    }
+
+    mutating func children(of element: Tree.Element) -> [Tree.Element]? {
+        switch tree.answer(childrenOf: element) {
+        case let .told(children): return children
+        case .unanswered: return unanswered()
+        case .timeUp: return stop(.notWhole)
+        }
+    }
+
+    mutating func framed(_ element: Tree.Element) -> CGRect? {
+        guard let frame = tree.frame(of: element) else { return stop(.framesUnknown) }
+        return frame
+    }
+
+    private mutating func allows(_ composer: Tree.Element) -> Bool {
+        guard let role = read(composer, kAXRoleAttribute), let subrole = read(composer, kAXSubroleAttribute) else { return false }
+        guard role == kAXTextAreaRole as String, subrole.map(webAreaLeftOutSubroles.contains) != true else { return halt(.leftOut) }
+        return holdsFocus(composer)
+    }
+
+    private mutating func holdsFocus(_ composer: Tree.Element) -> Bool {
+        switch tree.answer(focusOf: composer) {
+        case .told(true): return true
+        case .told(false): return halt(.noFocus)
+        case .unanswered:
             cutShort = true
-            refusal = .notWhole
-            return nil
+            return halt(.unanswered)
+        case .timeUp: return halt(.notWhole)
         }
-        return .some(value)
     }
 
-    private mutating func survey(_ element: Tree.Element, depth: Int, leftOut: Bool) {
-        guard refusal == nil else { return }
-        guard visited < elements, !tree.timeUp else {
-            refusal = .notWhole
-            return
+    private mutating func ancestors(of composer: Tree.Element) -> [Tree.Element]? {
+        var chain: [Tree.Element] = []
+        var current = composer
+        for _ in 0..<Self.levels {
+            guard !tree.timeUp else { return stop(.notWhole) }
+            guard let parent = tree.parent(of: current) else { break }
+            chain.append(parent)
+            guard let role = read(parent, kAXRoleAttribute) else { return nil }
+            if role == webAreaRole { return chain }
+            guard let subrole = read(parent, kAXSubroleAttribute) else { return nil }
+            if subrole.map(webAreaLeftOutSubroles.contains) == true { return stop(.leftOut) }
+            current = parent
         }
-        guard let role = attribute(element, kAXRoleAttribute) else { return }
-        let skipped = role.map(webAreaSkippedRoles.contains) == true
-        let readsSubrole = !skipped || role == kAXTextAreaRole as String
-        let subrole = readsSubrole ? attribute(element, kAXSubroleAttribute) : .some(nil)
-        guard let subrole else { return }
-        visited += 1
-        if skipped {
-            if role == kAXTextAreaRole as String, !leftOut, subrole.map(webAreaNotBoxSubroles.contains) != true {
-                boxes.append(Placed(element: element, frame: tree.frame(of: element)))
-            }
-            return
-        }
-        if subrole.map(webAreaRefusedSubroles.contains) == true {
-            refusal = .paneBeside
-            return
-        }
-        if role == kAXStaticTextRole as String {
-            texts.append(Placed(element: element, frame: tree.frame(of: element), leftOut: leftOut))
-            return
-        }
-        surveyChildren(of: element, depth: depth, leftOut: leftOut || subrole.map(webAreaLeftOutSubroles.contains) == true)
+        return stop(.notInPage)
     }
 
-    private mutating func surveyChildren(of element: Tree.Element, depth: Int, leftOut: Bool) {
-        guard case let .told(children) = tree.answer(childrenOf: element) else {
-            cutShort = true
-            refusal = .notWhole
-            return
-        }
-        guard depth < Self.depthLimit || children.isEmpty else {
-            refusal = .notWhole
-            return
-        }
-        for child in children { survey(child, depth: depth + 1, leftOut: leftOut) }
+    private mutating func surveyed(_ page: Tree.Element) -> Bool {
+        var seen = 0
+        return survey(page, depth: 0, seen: &seen)
     }
 
-    private func singleBox() -> Placed? { boxes.count == 1 ? boxes[0] : nil }
+    private mutating func survey(_ element: Tree.Element, depth: Int, seen: inout Int) -> Bool {
+        guard seen < elements, !tree.timeUp else { return halt(.notWhole) }
+        seen += 1
+        guard let role = read(element, kAXRoleAttribute) else { return false }
+        if role.map(webAreaInputRoles.contains) == true || role == kAXStaticTextRole as String { return true }
+        guard let subrole = read(element, kAXSubroleAttribute) else { return false }
+        if subrole.map(webAreaDialogSubroles.contains) == true { return halt(.dialog) }
+        guard let kids = children(of: element) else { return false }
+        guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }
+        for child in kids where !survey(child, depth: depth + 1, seen: &seen) { return false }
+        return true
+    }
 
-    private mutating func newest(in candidates: [Placed]) -> [String] {
+    private mutating func newest(in texts: [Text]) -> [String]? {
         var lines: [String] = [], count = 0
-        for text in candidates.reversed() {
+        for text in Self.onScreen(texts).reversed() {
             guard count < characters else { break }
             switch tree.answer(text.element, kAXValueAttribute) {
             case let .told(value):
-                guard let value, !value.isEmpty else { continue }
+                guard let value, !value.isEmpty else { return stop(.noText) }
                 lines.append(value)
                 count += value.count
-            case .unanswered:
-                cutShort = true
-                refusal = .unanswered
-                return []
-            case .timeUp:
-                refusal = .notWhole
-                return []
+            case .unanswered: return unanswered()
+            case .timeUp: return stop(.notWhole)
             }
         }
-        if tree.timeUp { refusal = .notWhole }
-        return lines
+        return lines.reversed()
     }
 
-    private static func onScreenOrder(_ placed: [Placed]) -> [Placed] {
-        placed.enumerated().sorted { left, right in
-            let (leftTop, rightTop) = (left.element.frame?.minY ?? 0, right.element.frame?.minY ?? 0)
-            return leftTop != rightTop ? leftTop < rightTop : left.offset < right.offset
+    private static func onScreen(_ texts: [Text]) -> [Text] {
+        texts.enumerated().sorted { left, right in
+            let (one, other) = (left.element.frame, right.element.frame)
+            if one.minY != other.minY { return one.minY < other.minY }
+            return one.minX != other.minX ? one.minX < other.minX : left.offset < right.offset
         }.map(\.element)
     }
 
-    private static func stands(above box: CGRect, _ frame: CGRect?) -> Bool {
-        guard let frame, !frame.isEmptyArea else { return false }
-        return frame.maxY <= box.minY && frame.minX < box.maxX && frame.maxX > box.minX
-    }
-
-    private static var depthLimit: Int { 40 }
-}
-
-private let webAreaSkippedRoles: Set<String> = [
-    kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole,
-    "AXSecureTextField",
-]
-
-private let webAreaNotBoxSubroles: Set<String> = ["AXSecureTextField", "AXSearchField"]
-
-private let webAreaRefusedSubroles = conversationBesideSubroles.union(["AXApplicationAlertDialog"])
-
-private let webAreaLeftOutSubroles: Set<String> = [
-    "AXApplicationAlert", "AXApplicationStatus", "AXUserInterfaceTooltip", "AXLandmarkBanner", "AXLandmarkSearch",
-]
-
-private extension CGRect {
-    var isEmptyArea: Bool { width <= 0 || height <= 0 }
+    static var levels: Int { 48 }
+    static var depthLimit: Int { 40 }
 }

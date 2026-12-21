@@ -36,8 +36,8 @@ enum FrontContextReader {
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
         var settled: FrontContext.Source?
-        let chat = AppClass(app: app) == .chat ? app : nil
-        let focused = pageTree ? builtFocus(application, by: deadline, chatOf: chat, taking: { settled = $0 })
+        let composer = composerApp(app, pageTree: pageTree) ? app : nil
+        let focused = pageTree ? builtFocus(application, by: deadline, composerOf: composer, taking: { settled = $0 })
             : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
         switch passwordState(focused, by: deadline) {
@@ -47,7 +47,7 @@ enum FrontContextReader {
         }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
-            source = settled ?? conversation(above: focused, app: app, deadline: deadline)
+            source = composer == nil ? conversation(above: focused, app: app, deadline: deadline) : settled
         } else if pageTree || app == safari || electron {
             source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
@@ -90,106 +90,51 @@ enum FrontContextReader {
     }
 
     static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
-        var walk = conversationWalk(app: app, deadline: deadline, inWebArea: false)
+        var walk = conversationWalk(app: app, deadline: deadline)
         let source = walk.source(above: focused)
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
         if walk.cutShort { logCutShort() }
         return source
     }
 
-    private static func conversationWalk(app: String, deadline: TimeInterval, inWebArea: Bool) -> ConversationWalk<AXTree> {
+    static func conversationWalk(app: String, deadline: TimeInterval) -> ConversationWalk<AXTree> {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
         walk.tellsSides = ConversationRows.isBubbleChat(app)
-        walk.readsWebArea = inWebArea
+        walk.readsWebArea = false
         return walk
     }
 
-    private static func logCutShort() {
+    static func logCutShort() {
         log.notice("front context: a read not answered in time cut the conversation's read short")
     }
 
-    static let webAreaSettle: TimeInterval = 1
-    static let refusedPageGrace: TimeInterval = 2
-
-    private struct WebAreaWait {
-        var web: AXUIElement?
-        var since: TimeInterval?
-        var refusedAt: TimeInterval?
-        var logged: Set<String> = []
-
-        mutating func follow(_ element: AXUIElement) {
-            if let web, CFEqual(web, element) { return }
-            self = WebAreaWait(web: element)
-        }
-
-        mutating func log(_ reason: String) -> Bool { logged.insert(reason).inserted }
-    }
-
-    private enum WebAreaStep {
-        case taken, waiting, refused
-    }
-
-    static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval, chatOf app: String? = nil,
+    static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval, composerOf app: String? = nil,
                            taking take: ((FrontContext.Source) -> Void)? = nil) -> AXUIElement? {
-        var wait = WebAreaWait()
+        var wait = ComposerWait()
         while true {
             guard !SecureInput.isOn else { return nil }
             if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
                let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25) {
                 let subrole = ConversationReader.string(focused, kAXSubroleAttribute, by: deadline, perCall: 0.25)
-                if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) {
-                    return focused
-                }
-                if let app, let take, role == webAreaRole {
+                if let app, let take, role == kAXTextAreaRole as String {
                     switch takeSettled(focused, in: application, app: app, wait: &wait, by: deadline, taking: take) {
                     case .taken: return focused
                     case .refused: return nil
                     case .waiting: break
                     }
+                } else if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) {
+                    return focused
                 } else {
-                    wait = WebAreaWait()
+                    wait = ComposerWait()
                 }
             } else {
-                wait = WebAreaWait()
+                wait = ComposerWait()
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
             Thread.sleep(forTimeInterval: 0.1)
         }
-    }
-
-    private static func takeSettled(_ web: AXUIElement, in application: AXUIElement, app: String, wait: inout WebAreaWait,
-                                    by deadline: TimeInterval, taking take: (FrontContext.Source) -> Void) -> WebAreaStep {
-        wait.follow(web)
-        if let refusedAt = wait.refusedAt {
-            return ProcessInfo.processInfo.systemUptime - refusedAt >= refusedPageGrace ? .refused : .waiting
-        }
-        guard let source = settledConversation(web, app: app, wait: &wait, by: deadline) else { return .waiting }
-        guard let again = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-              CFEqual(again, web) else {
-            wait = WebAreaWait()
-            return .waiting
-        }
-        take(source)
-        return .taken
-    }
-
-    private static func settledConversation(_ web: AXUIElement, app: String, wait: inout WebAreaWait,
-                                            by deadline: TimeInterval) -> FrontContext.Source? {
-        guard !ConversationReader.children(web, by: deadline).isEmpty else { return nil }
-        let now = ProcessInfo.processInfo.systemUptime
-        let since = wait.since ?? now
-        wait.since = since
-        guard now - since >= webAreaSettle else { return nil }
-        var walk = conversationWalk(app: app, deadline: deadline, inWebArea: true)
-        let source = walk.source(above: web)
-        if let reason = walk.webAreaRefusal {
-            if !reason.isIncomplete { wait.refusedAt = ProcessInfo.processInfo.systemUptime }
-            if wait.log(reason.rawValue) { log.notice("front context: no conversation taken (\(reason.rawValue, privacy: .public))") }
-        }
-        if walk.cutShort, wait.log("cut short") { logCutShort() }
-        return source
     }
 
     static func isEdited(_ element: AXUIElement, by deadline: TimeInterval) -> Bool {
