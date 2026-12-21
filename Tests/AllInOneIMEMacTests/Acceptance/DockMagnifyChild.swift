@@ -225,7 +225,7 @@ struct DockMagnifyChild: Sendable {
                 return parts
             }
 
-            static func far(_ index: Int, _ count: Int) -> Int { index >= 2 ? 0 : count - 1 }
+            static func far(_ index: Int, _ count: Int) -> Int? { index >= 2 ? 0 : count - 1 - index >= 2 ? count - 1 : nil }
         }
 
         """#

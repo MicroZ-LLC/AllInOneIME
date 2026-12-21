@@ -174,7 +174,7 @@ private enum DockMagnifyAnimationChild {
                 Rig.select(panel, other, 3)
                 fakeNow += 0.02
                 var third = other
-                third.rows[3].text = "你"
+                third.rows[3].text = "您"
                 Rig.select(panel, third, 1)
                 Check.near(CGFloat(focus(panel)), 1, "focus at once after another change while moving", tolerance: 1e-9)
                 var horizontal = third

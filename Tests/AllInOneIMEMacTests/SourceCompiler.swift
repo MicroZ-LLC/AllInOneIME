@@ -39,7 +39,7 @@ public enum SourceCompiler {
         return try run(arguments, repository: repository, timeout: timeout, waited: Date().timeIntervalSince(asked))
     }
 
-    private static func withCompanions(_ sources: [String]) -> [String] {
+    static func withCompanions(_ sources: [String]) -> [String] {
         guard let panel = sources.first(where: { $0.hasSuffix("/Sources/AllInOneIME/CandidatePanel.swift") }) else { return sources }
         let folder = URL(fileURLWithPath: panel).deletingLastPathComponent()
         let companions = ["CandidatePanel+Magnify.swift", "CandidatePanel+RowParts.swift", "CandidatePanel+Drawing.swift"]
