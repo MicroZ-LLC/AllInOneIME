@@ -31,9 +31,15 @@ public struct ConversationListSnapshot<Element> {
     public let parentChildren: [Element]
     public let listChildren: [Element]
     public let frame: CGRect
+    public let newest: Element
+    public let newestValue: String
 }
 
 public enum ConversationComposerRules {
+    public static func refuses(role: String, subrole: String?) -> Bool {
+        webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String || subrole.map(webAreaLeftOutSubroles.contains) == true
+    }
+
     public static func allows(role: String?, subrole: String?) -> Bool {
         role == kAXTextAreaRole as String && subrole.map(webAreaLeftOutSubroles.contains) != true
     }

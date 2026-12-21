@@ -36,14 +36,16 @@ enum FrontContextReader {
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
         var settled: FrontContext.Source?
+        var passwordTold = false
         let composer = composerApp(app, pageTree: pageTree) ? app : nil
-        let focused = pageTree ? builtFocus(application, by: deadline, composerOf: composer, taking: { settled = $0 })
+        let focused = pageTree ? builtFocus(application, by: deadline, composerOf: composer, taking: { settled = $0 }, password: { passwordTold = true })
             : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
+        if passwordTold { throw FrontContextRefusal.passwordField }
         if settled == nil { try checkPassword(focused, by: deadline) }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
-            source = composer == nil ? conversation(above: focused, app: app, deadline: deadline) : settled
+            source = composer == nil ? oldPathConversation(above: focused, app: app, deadline: deadline) : settled
         } else if pageTree || app == safari || electron {
             source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
@@ -93,6 +95,10 @@ enum FrontContextReader {
         passwordState(element, by: deadline) == false
     }
 
+    static func oldPathConversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
+        AllInOneIMEInputController.chromiumApps.isUnsettled(app) ? nil : conversation(above: focused, app: app, deadline: deadline)
+    }
+
     static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
         var walk = conversationWalk(app: app, deadline: deadline)
         let source = walk.source(above: focused)
@@ -114,18 +120,21 @@ enum FrontContextReader {
     }
 
     static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval, composerOf app: String? = nil,
-                           taking take: ((FrontContext.Source) -> Void)? = nil) -> AXUIElement? {
+                           taking take: ((FrontContext.Source) -> Void)? = nil, password: (() -> Void)? = nil) -> AXUIElement? {
         var wait = ComposerWait()
         while true {
             guard !SecureInput.isOn else { return nil }
             switch focusPoll(application, by: deadline) {
-            case .unanswered: break
+            case .unanswered: if wait.graceOver { return nil }
             case .nothing: wait = ComposerWait()
             case let .focused(focused, role):
                 let subrole = ConversationReader.string(focused, kAXSubroleAttribute, by: deadline, perCall: 0.25)
                 if let app, let take, role == kAXTextAreaRole as String {
                     switch takeSettled(focused, in: application, app: app, wait: &wait, by: deadline, taking: take) {
-                    case .taken, .password: return focused
+                    case .taken: return focused
+                    case .password:
+                        password?()
+                        return focused
                     case .refused: return nil
                     case .waiting: break
                     }

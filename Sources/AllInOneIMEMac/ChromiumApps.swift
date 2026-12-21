@@ -16,7 +16,10 @@ public enum ChromiumApps {
     static let otherApps: Set<String> = ["com.tencent.xinWeChat"]
 
     public static func frameworkNames(in bundle: URL) -> [String]? {
-        try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
+        let path = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return [] }
+        return try? FileManager.default.contentsOfDirectory(atPath: path)
     }
 
     public static func hasChromium(bundle: URL) -> Bool {
@@ -85,6 +88,7 @@ public enum ChromiumApps {
         private var apps: [String: Kind] = [:]
         private var missing: [String: TimeInterval] = [:]
         private var probing: Set<String> = []
+        private var unlisted: Set<String> = []
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
         private let retry: TimeInterval
@@ -113,6 +117,12 @@ public enum ChromiumApps {
             return ChromiumApps.isBrowser(bundleID) || kind.webView || kind.branded
         }
 
+        public func isUnsettled(_ bundleID: String?) -> Bool {
+            guard let bundleID, !bundleID.isEmpty else { return false }
+            let kind = kind(of: bundleID)
+            return kind.unprobed != nil || lock.withLock { unlisted.contains(bundleID) }
+        }
+
         public func warm(_ bundleID: String?) {
             guard let bundleID, !bundleID.isEmpty else { return }
             DispatchQueue.global(qos: .utility).async { [self] in _ = kind(of: bundleID) }
@@ -130,7 +140,14 @@ public enum ChromiumApps {
             let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
-            } else if let bundle = locate(bundleID), let names = listFrameworks(bundle) {
+            } else if let bundle = locate(bundleID) {
+                guard let names = listFrameworks(bundle) else {
+                    lock.withLock {
+                        missing[bundleID] = time
+                        unlisted.insert(bundleID)
+                    }
+                    return .neither
+                }
                 found = cheapKind(bundle: bundle, names: names)
             } else {
                 lock.withLock { missing[bundleID] = time }
@@ -138,6 +155,7 @@ public enum ChromiumApps {
             }
             let stored = lock.withLock { () -> Kind in
                 missing[bundleID] = nil
+                unlisted.remove(bundleID)
                 if let existing = apps[bundleID] { return existing }
                 apps[bundleID] = found
                 return found

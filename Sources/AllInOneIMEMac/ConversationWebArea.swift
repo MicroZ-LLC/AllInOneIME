@@ -32,6 +32,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     private(set) var web: Tree.Element?
     private(set) var messageNodes = 0
     private(set) var snapshot: ConversationListSnapshot<Tree.Element>?
+    private var newestRead: (element: Tree.Element, value: String)?
 
     init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
@@ -41,13 +42,14 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         guard !tree.timeUp else { return stop(.notWhole) }
         guard allows(composer), let chain = ancestors(of: composer), let page = chain.last?.element else { return nil }
         web = page
-        guard surveyed(page, children: chain.last?.children ?? []), let list = list(above: composer, chain: chain) else { return nil }
+        guard surveyed(page, chain: chain), let list = list(above: composer, chain: chain) else { return nil }
         guard let lines = newest(in: list.texts), holdsFocus(composer) else { return nil }
         guard !tree.timeUp else { return stop(.notWhole) }
         messageNodes = list.visited
-        if let parent = list.parent {
+        if let parent = list.parent, let newest = newestRead {
             snapshot = ConversationListSnapshot(list: list.root, parent: parent, parentChildren: list.parentChildren,
-                                                listChildren: list.rootChildren, frame: list.frame)
+                                                listChildren: list.rootChildren, frame: list.frame,
+                                                newest: newest.element, newestValue: newest.value)
         }
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
@@ -119,7 +121,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             guard !tree.timeUp else { return stop(.notWhole) }
             guard let parent = tree.parent(of: current), let role = roleOf(parent) else { break }
             if role != webAreaRole {
-                if webAreaInputRoles.contains(role) { return stop(.leftOut) }
+                if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return stop(.leftOut) }
                 guard let subrole = read(parent, kAXSubroleAttribute) else { return nil }
                 if subrole.map(webAreaLeftOutSubroles.contains) == true { return stop(.leftOut) }
             }
@@ -132,20 +134,20 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         return refusal == nil ? stop(.notInPage) : nil
     }
 
-    private mutating func surveyed(_ page: Tree.Element, children known: [Tree.Element]) -> Bool {
+    private mutating func surveyed(_ page: Tree.Element, chain: [Link]) -> Bool {
         var seen = 0
-        return survey(page, depth: 0, seen: &seen, children: known)
+        return survey(page, depth: 0, seen: &seen, chain: chain)
     }
 
-    private mutating func survey(_ element: Tree.Element, depth: Int, seen: inout Int, children known: [Tree.Element]? = nil) -> Bool {
+    private mutating func survey(_ element: Tree.Element, depth: Int, seen: inout Int, chain: [Link]) -> Bool {
         guard seen < elements, !tree.timeUp else { return halt(.notWhole) }
         seen += 1
         guard let role = roleOf(element), let subrole = read(element, kAXSubroleAttribute) else { return false }
         if subrole.map(webAreaDialogSubroles.contains) == true { return halt(.dialog) }
         if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return true }
-        guard let kids = known ?? children(of: element) else { return false }
+        guard let kids = chain.first(where: { tree.same($0.element, element) })?.children ?? children(of: element) else { return false }
         guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }
-        for child in kids where !survey(child, depth: depth + 1, seen: &seen) { return false }
+        for child in kids where !survey(child, depth: depth + 1, seen: &seen, chain: chain) { return false }
         return true
     }
 
@@ -157,6 +159,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             case let .told(value):
                 guard let value else { return stop(.noText) }
                 if value.isEmpty { continue }
+                if newestRead == nil { newestRead = (text.element, value) }
                 lines.append(value)
                 count += value.count
             case .unanswered: return unanswered()
