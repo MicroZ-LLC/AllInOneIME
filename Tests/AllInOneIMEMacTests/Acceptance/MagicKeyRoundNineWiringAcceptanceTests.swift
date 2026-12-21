@@ -82,7 +82,7 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
 
     @Test func theCandidatePanelFooterKeycapAndTheWeekCardFootnoteDrawTheOpenBox() throws {
         let panel = try Self.source("CandidatePanel.swift")
-        let draw = try Self.block(after: "static func drawKeycap(", in: panel)
+        let draw = try Self.block(after: "static func drawKeycap(", in: Self.source("CandidatePanel+Drawing.swift"))
         #expect(draw.contains("ChordInlineText.attributed(key"), "drawKeycap does not draw the label with ChordInlineText.attributed: \(draw)")
         let width = try Self.block(after: "static func smallKeycapWidth(", in: panel)
         #expect(width.contains("ChordInlineText.attributed("), "smallKeycapWidth does not measure the same attributed string: \(width)")
