@@ -24,6 +24,7 @@ FIELD_LINE = re.compile(
     r"^(bug fix|reproduction tests?|follow-up of|why the last fix (?:didn't|did not) hold)\s*:\s*(.*)$",
     re.IGNORECASE,
 )
+WHY_END = re.compile(r"^(#{1,6}(\s|$)|needs manual verification\s*:)", re.IGNORECASE)
 FOLLOW_UP_FORMS = [
     re.compile(r"^#([0-9]{1,9})$"),
     re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([0-9]{1,9})$"),
@@ -256,7 +257,7 @@ def collect_field_lines(lines: List[Optional[str]]) -> List[Tuple[str, str, List
 def continuation(lines: List[Optional[str]], start: int) -> List[str]:
     more: List[str] = []
     for text in lines[start:]:
-        if not text or FIELD_LINE.match(text):
+        if not text or FIELD_LINE.match(text) or WHY_END.match(text):
             break
         more.append(text)
     return more
