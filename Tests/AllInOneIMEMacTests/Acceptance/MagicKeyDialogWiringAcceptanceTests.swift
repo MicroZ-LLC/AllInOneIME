@@ -29,8 +29,10 @@ struct MagicKeyDialogWiringAcceptanceTests {
         let begin = try #require(MagicChordWiringAcceptanceTests.braced(after: "func begin(", in: dialog))
         let queued = Self.blocks(after: "MagicChordStatus.queue.async", in: String(begin))
         #expect(!queued.isEmpty)
-        #expect(queued.contains { $0.contains("MacChordTakers.system.takers(of: MagicChord.recommended)") },
-                "the takers of ⌥␣ are not looked up inside MagicChordStatus.queue.async")
+        #expect(queued.contains { $0.contains("RememberedChordTakers(") && $0.contains("takers(of: MagicChord.recommended)") },
+                "the takers of ⌥␣ are not looked up with RememberedChordTakers inside MagicChordStatus.queue.async")
+        #expect(!begin.contains("MacChordTakers.system.takers(of: MagicChord.recommended)"), "⌥␣'s takers come from the live source alone")
+        #expect(begin.contains("current: settings.config.magicChord") || begin.contains("current: current"))
         #expect(queued.contains { $0.contains("MagicChord.suggestion(actionKey:") } || begin.contains("MagicChord.suggestion(actionKey:"))
         #expect(begin.contains("suggesting:"))
         #expect(begin.contains(".checking(chord)"))

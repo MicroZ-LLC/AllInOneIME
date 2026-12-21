@@ -30,13 +30,48 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         #expect(!popover.contains("size: 34"))
     }
 
-    @Test func theCharacterTileHasOneFixedWidthForBothOfItsLabels() throws {
+    @Test func theCharacterTileSizesItselfFromBothLabelsAndNoMeasuredWidthRemains() throws {
         let popover = try Self.popover()
-        #expect(popover.contains("MagicKeyLayout.characterTileWidth(labels:"))
-        let labels = try Self.window(popover, around: "characterTileWidth(labels:", after: 200)
-        #expect(labels.contains("MagicKeyPopoverText.atLineStart") && labels.contains("MagicKeyPopoverText.pressCharacter"), "\(labels)")
-        #expect(popover.contains(".caption2"))
-        #expect(popover.contains("MagicKeyLayout.tileSidePadding"))
+        #expect(!popover.contains("characterTileWidth"))
+        let layout = try InputMenuWritesTests.source("../AllInOneIMEMac/MagicKeyLayout.swift")
+        #expect(!layout.contains("characterTileWidth"))
+        let tile = try #require(MagicChordWiringAcceptanceTests.braced(after: "private var tile", in: popover))
+        let label = try #require(MagicChordWiringAcceptanceTests.braced(after: "func tileLabel(", in: popover))
+        let both = String(tile) + String(label)
+        #expect(both.contains("ZStack"), "the label area is not a ZStack")
+        #expect(Self.count("MagicKeyPopoverText.atLineStart", in: both) >= 1 && Self.count("MagicKeyPopoverText.pressCharacter", in: both) >= 1)
+        #expect(Self.count(".font(.caption2)", in: both) >= 2, "both labels use .caption2")
+        #expect(Self.count(".lineLimit(1)", in: both) >= 2)
+        #expect(Self.count(".fixedSize()", in: both) >= 2)
+        #expect(both.contains(".hidden()"))
+        #expect(both.contains(".accessibilityHidden(true)"))
+        #expect(both.contains("minWidth: MagicKeyLayout.noneTileMinWidth"))
+        #expect(both.contains("MagicKeyLayout.tileSidePadding"))
+        #expect(!both.contains(".frame(width: width)"))
+    }
+
+    static func count(_ needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
+
+    @Test func noSourceFileUsesTheMeasuredTileWidth() throws {
+        for (name, text) in try MagicKeyCapsWiringAcceptanceTests.sources() {
+            #expect(!text.contains("characterTileWidth"), "\(name) still says characterTileWidth")
+        }
+    }
+
+    @Test func theCharacterTileSpeaksTheCharacterAndIsSelectedWhileItIsOnAndNotRecording() throws {
+        let popover = try Self.popover()
+        let tile = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "private var tile", in: popover)))
+        #expect(tile.contains(".accessibilityValue(MagicKeyNames.spoken(trigger))"))
+        #expect(tile.range(of: #"MagicKeyPopoverText\.none\b"#, options: .regularExpression) == nil, "the tile says None to VoiceOver")
+        #expect(tile.contains(".accessibilityAddTraits(") && tile.contains(".isSelected"))
+    }
+
+    @Test func theNoneTileUsesTheHelpTextDirectly() throws {
+        let popover = try Self.popover()
+        let body = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var noneChoice", in: popover)))
+        #expect(body.contains(".help(MagicKeyPopoverText.noneHelp)"))
+        #expect(body.contains(".accessibilityHint(MagicKeyPopoverText.noneHelp)"))
+        #expect(!popover.contains("accessibilityNoneHelp"))
     }
 
     @Test func theCharacterTileShowsTheStoredCharacterNeverDimmedAndEmptyWhileRecording() throws {
@@ -44,7 +79,7 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         #expect(!popover.contains("dimmed:"), "the character tile is still dimmed by the character being off")
         #expect(popover.range(of: #"KeyCap\(symbol:[^\n]*"""#, options: .regularExpression) != nil, "the keycap is not empty while the character records")
         #expect(popover.range(of: #"KeyCap\(symbol:[^\n]*trigger"#, options: .regularExpression) != nil, "the tile no longer shows the stored character")
-        for line in popover.components(separatedBy: "\n") where line.contains("MagicKeyPopoverText.none") && !line.contains("noneChoice") {
+        for line in popover.components(separatedBy: "\n") where line.range(of: #"MagicKeyPopoverText\.none\b"#, options: .regularExpression) != nil {
             #expect(line.contains("accessibility"), "the label says None while the character is off: \(line)")
         }
         #expect(popover.contains("Color.secondary.opacity(0.4)"))

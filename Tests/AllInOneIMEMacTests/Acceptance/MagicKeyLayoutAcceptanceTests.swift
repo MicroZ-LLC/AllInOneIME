@@ -44,45 +44,4 @@ struct MagicKeyLayoutAcceptanceTests {
         #expect(MagicKeyLayout.keyWidth(height: MagicKeyLayout.recorderKeyHeight, isSpace: true) == 52)
         #expect(MagicKeyLayout.keyWidth(height: MagicKeyLayout.recommendedKeyHeight, isSpace: true) == 40)
     }
-
-    static func measured(_ text: String) -> CGFloat {
-        (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 10)]).width
-    }
-
-    static func labels(_ language: String) throws -> [String] {
-        try ["at line start", "Type a symbol…"].map { try MagicKeyRoundSevenCatalog.text($0, in: language) }
-    }
-
-    @Test(arguments: MagicKeyRoundSevenCatalog.languages)
-    func theCharacterTileFitsTheWidestLabelOfEveryLanguage(_ language: String) throws {
-        let labels = try Self.labels(language)
-        let width = MagicKeyLayout.characterTileWidth(labels: labels)
-        for label in labels {
-            #expect(width >= Self.measured(label) + 2 * MagicKeyLayout.tileSidePadding, "\(language): \(label) in \(width)")
-        }
-        #expect(width >= MagicKeyLayout.noneTileMinWidth, "\(language): \(width)")
-        #expect(width <= (labels.map(Self.measured).max() ?? 0) + 2 * MagicKeyLayout.tileSidePadding + 2 || width == MagicKeyLayout.noneTileMinWidth,
-                "\(language): \(width) is wider than its widest label needs")
-        #expect(width == width.rounded(), "\(language): \(width) is not whole")
-    }
-
-    @Test func theCharacterTileWidthIsTheWidestLabelPlusItsPaddingAtLeastTheNoneTile() {
-        #expect(MagicKeyLayout.characterTileWidth(labels: []) == MagicKeyLayout.noneTileMinWidth)
-        #expect(MagicKeyLayout.characterTileWidth(labels: ["a"]) == MagicKeyLayout.noneTileMinWidth)
-        let long = "a much longer label than any tile needs, for sure"
-        let width = MagicKeyLayout.characterTileWidth(labels: ["a", long])
-        #expect(width == (Self.measured(long)).rounded(.up) + 2 * MagicKeyLayout.tileSidePadding, "\(width)")
-        #expect(MagicKeyLayout.characterTileWidth(labels: [long, "a"]) == width)
-        #expect(MagicKeyLayout.characterTileWidth(labels: [long]) == width)
-        #expect(MagicKeyLayout.characterTileWidth(labels: [long + " and more"]) > width)
-    }
-
-    @Test func theCharacterTileKeepsOneWidthForBothOfItsLabels() throws {
-        for language in MagicKeyRoundSevenCatalog.languages {
-            let labels = try Self.labels(language)
-            let both = MagicKeyLayout.characterTileWidth(labels: labels)
-            #expect(both >= MagicKeyLayout.characterTileWidth(labels: [labels[0]]), "\(language)")
-            #expect(both >= MagicKeyLayout.characterTileWidth(labels: [labels[1]]), "\(language)")
-        }
-    }
 }
