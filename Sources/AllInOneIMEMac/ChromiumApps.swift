@@ -91,13 +91,16 @@ public enum ChromiumApps {
         private var unlisted: Set<String> = []
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
+        private let onInternalVolume: (URL) -> Bool
         private let retry: TimeInterval
         private let now: () -> TimeInterval
 
         public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
                     listFrameworks: @escaping (_ bundle: URL) -> [String]? = ChromiumApps.frameworkNames(in:),
+                    onInternalVolume: @escaping (_ bundle: URL) -> Bool = { _ in true },
                     locate: @escaping (String) -> URL?) {
             (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
+            self.onInternalVolume = onInternalVolume
         }
 
         public func isChromium(_ bundleID: String?) -> Bool {
