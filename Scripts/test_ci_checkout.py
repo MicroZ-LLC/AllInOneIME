@@ -5,7 +5,8 @@
 # basic-auth value, is in its environment, whether CI_TOKEN is, and whether hooks are disabled
 # (core.hooksPath=/dev/null). The token is in the environment of `git fetch` alone, CI_TOKEN in none, every call
 # disables hooks, hooks and config left by an earlier run neither run nor stay, and the token is nowhere in
-# .git, the output or a command line. Offline; synthetic credentials; no GitHub.
+# .git, the output or a command line. Nor does the script trust what an earlier run left in the workspace's .git
+# (commondir, replace refs) or the user's and the system's git config; CI_FRESH=1 starts from an empty .git. Offline; synthetic credentials; no GitHub.
 #
 #   python3 -B Scripts/test_ci_checkout.py
 
@@ -142,7 +143,11 @@ class CheckoutTests(unittest.TestCase):
         for name in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX", "CI_FETCH_BASE",
                      "CI_FETCH_ALL", "GITHUB_TOKEN", "GH_TOKEN"):
             env.pop(name, None)
-        env.update(extra)
+        for name, value in extra.items():  # None: not in the script's environment
+            if value is None:
+                env.pop(name, None)
+            else:
+                env[name] = value
         return subprocess.run([str(SCRIPT)], cwd=self.work, env=env, capture_output=True, text=True, timeout=60)
 
     def head(self):
@@ -341,6 +346,108 @@ class CheckoutTests(unittest.TestCase):
         for call in self.calls():
             self.assertFalse(call.token or call.ci_token, call.args)
             self.assertNotIn("extraheader", call.facts["keys"])
+
+    def spy(self, name):
+        """An fsmonitor hook that logs that it ran, and its environment."""
+        log = self.root / f"{self.work.name}.{name}.spy-log"
+        script = self.root / f"{self.work.name}.{name}.spy.sh"
+        script.write_text(f'#!/bin/sh\n{{ echo "ran $*"; env; }} >> "{log}"\nexit 0\n')
+        script.chmod(0o755)
+        return script, log
+
+    def assert_spy_silent(self, log):
+        self.assertFalse(log.exists(), "a planted spy ran" + (": " + log.read_text()[:60] if log.exists() else ""))
+
+    def test_a_commondir_left_by_an_earlier_run_is_not_followed(self):
+        self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
+        script, log = self.spy("commondir")
+        evil = self.work.parent / (self.work.name + ".evil-common")
+        shutil.copytree(self.work / ".git", evil)
+        with open(evil / "config", "a") as config:
+            config.write(f"[core]\n\tfsmonitor = {script}\n")
+        (self.work / ".git" / "commondir").write_text(f"{evil}\n")
+        control = subprocess.run([REAL_GIT, "status"], cwd=self.work, capture_output=True, text=True,
+                                 env={**os.environ, **GIT_ENV, "HOME": str(self.root)})
+        self.assertTrue(log.exists(), "the planted commondir does not make git run the spy: " + control.stderr)
+        log.unlink()
+        result = self.run_script("refs/heads/release-x", CI_FETCH_ALL="1", CI_FETCH_BASE="main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.head(), self.sha3)
+        self.assert_spy_silent(log)
+        self.assertFalse((self.work / ".git" / "commondir").exists())
+
+    def test_a_replace_ref_left_by_an_earlier_run_changes_nothing(self):
+        self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
+        blob = subprocess.run(
+            [REAL_GIT, "hash-object", "-w", "--stdin"], cwd=self.work, input="evil\n", text=True, capture_output=True,
+            check=True, env={**os.environ, **GIT_ENV}).stdout.strip()
+        tree = subprocess.run([REAL_GIT, "mktree"], cwd=self.work, input=f"100644 blob {blob}\ta.txt\n", text=True,
+                              capture_output=True, check=True, env={**os.environ, **GIT_ENV}).stdout.strip()
+        evil = git(self.work, "commit-tree", tree, "-m", "evil")
+        (self.work / ".git" / "refs" / "replace").mkdir(parents=True, exist_ok=True)
+        (self.work / ".git" / "refs" / "replace" / self.sha2).write_text(evil + "\n")
+        with open(self.work / ".git" / "packed-refs", "a") as packed:
+            packed.write(f"# pack-refs with: peeled fully-peeled sorted \n{evil} refs/replace/{self.sha2}\n")
+        self.assertEqual(git(self.work, "show", f"{self.sha2}:a.txt"), "evil")  # the plant works
+        result = self.run_script("refs/heads/main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.work / "a.txt").read_text(), "two\n")
+        self.assertEqual(git(self.work, "show", f"{self.sha2}:a.txt"), "two")
+        self.assertEqual(git(self.work, "for-each-ref", "refs/replace"), "")
+        self.assertEqual(git(self.work, "status", "--porcelain"), "")
+
+    def test_the_users_and_the_systems_git_config_is_ignored(self):
+        home = Path(tempfile.mkdtemp(prefix="home.", dir=self.root))
+        xdg = Path(tempfile.mkdtemp(prefix="xdg.", dir=self.root))
+        script, log = self.spy("user")
+        included = home / "included.cfg"
+        included.write_text(f"[core]\n\tfsmonitor = {script}\n[http]\n\textraheader = X-Evil: 1\n")
+        (home / ".gitconfig").write_text(f"[core]\n\tfsmonitor = {script}\n[include]\n\tpath = {included}\n")
+        (xdg / "git").mkdir()
+        (xdg / "git" / "config").write_text(f"[core]\n\tfsmonitor = {script}\n[include]\n\tpath = {included}\n")
+        control = subprocess.run([REAL_GIT, "init", "-q", str(self.work)], capture_output=True, text=True,
+                                 env={**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(xdg),
+                                      "GIT_CONFIG_NOSYSTEM": "1"})
+        self.assertEqual(control.returncode, 0, control.stderr)
+        subprocess.run([REAL_GIT, "status"], cwd=self.work, capture_output=True, text=True,
+                       env={**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(xdg), "GIT_CONFIG_NOSYSTEM": "1"})
+        self.assertTrue(log.exists(), "the planted user config does not make git run the spy")
+        log.unlink()
+        shutil.rmtree(self.work / ".git")
+        for ref in ("refs/heads/main", "refs/heads/release-x"):
+            result = self.run_script(ref, HOME=str(home), XDG_CONFIG_HOME=str(xdg), GIT_CONFIG_GLOBAL=None,
+                                     CI_FETCH_ALL="1")
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.head(), self.sha3)
+        self.assert_spy_silent(log)
+        for call in self.calls():
+            self.assertNotIn("extraheader", call.facts["keys"].replace("http.https://github.com/.extraheader", ""))
+
+    def test_a_fresh_run_starts_from_an_empty_git_folder(self):
+        self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
+        (self.work / ".build").mkdir()
+        (self.work / ".build" / "keep").write_text("kept")
+        (self.work / ".git" / "refs" / "heads" / "planted").write_text(self.sha1 + "\n")
+        (self.work / ".git" / "planted").write_text("x")
+        (self.work / ".git" / "objects" / "info").mkdir(parents=True, exist_ok=True)
+        result = self.run_script("refs/heads/release-x", CI_FRESH="1", CI_FETCH_BASE="main")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.head(), self.sha3)
+        self.assertFalse((self.work / ".git" / "planted").exists())
+        self.assertFalse((self.work / ".git" / "refs" / "heads" / "planted").exists())
+        self.assertEqual(git(self.work, "for-each-ref", "refs/heads"), "")
+        self.assertEqual((self.work / ".build" / "keep").read_text(), "kept")
+        self.assertEqual(git(self.work, "rev-parse", "origin/main"), self.sha2)
+        for secret in (TOKEN, AUTH):
+            self.assertNotIn(secret, result.stdout + result.stderr)
+        self.assertTrue(all(c.hooks_off and not c.ci_token for c in self.calls()))
+
+    def test_without_fresh_the_old_objects_are_reused(self):
+        self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
+        (self.work / ".git" / "planted").write_text("x")
+        self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
+        self.assertEqual(self.head(), self.sha2)
+        self.assertEqual(git(self.work, "cat-file", "-t", self.sha1), "commit")  # the first run's objects stay
 
     def test_a_failed_fetch_exits_non_zero(self):
         result = self.run_script("refs/heads/does-not-exist")

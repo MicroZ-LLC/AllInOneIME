@@ -443,6 +443,25 @@ class ReviewTests(unittest.TestCase):
                 self.assertNotRegex(step, r"(?m)^\s+shell:\s*(?!bash\b)")
                 self.assertNotRegex(step, r"contents/[^\n]*\|\s*(true|:)\s*$")
 
+    # The checkout starts from an empty .git; a manual run reviews the PR's head (a PR with conflicts has no merge
+    # ref); the review gets the validated base.
+    def test_the_checkout_starts_fresh_and_a_manual_run_takes_the_prs_head_ref(self):
+        env = step_env(next(x for x in self.raw_steps if CHECKOUT in x))
+        self.assertEqual(env.get("CI_FRESH"), "1")
+        ref = env["CI_REF"]
+        self.assertIn("github.sha", ref)
+        self.assertIn("pull_request", ref)
+        self.assertRegex(ref, r"refs/pull/\{0\}/head")
+        self.assertIn("inputs.pr", ref)
+        self.assertNotIn("/merge", ref)
+
+    def test_the_review_step_passes_the_validated_base_to_review_py(self):
+        review = next(x for x in self.raw_steps if "review.py" in x and "python3" in x)
+        value = step_env(review).get("REVIEW_BASE", "")
+        self.assertIn("github.base_ref", value)
+        self.assertIn("steps.validate.outputs.base", value)
+        self.assertIn("||", value)
+
     # R3: a dispatch is validated first.
     def validate_step(self):
         found = [i for i, x in enumerate(self.steps) if "gh api" in x]
