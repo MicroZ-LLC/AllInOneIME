@@ -544,5 +544,25 @@ class Guards(unittest.TestCase):
         self.assertIn("!github.event.pull_request.draft", read_yaml(WORKFLOWS / "review.yml")["jobs"]["review"]["if"])
 
 
+class RealYaml(unittest.TestCase):
+    """GitHub refuses a workflow that isn't YAML and runs nothing; this folder's own reader is more lenient."""
+
+    def broken(self, text: str) -> str:
+        ruby = shutil.which("ruby")
+        if not ruby:
+            self.skipTest("no ruby here to read YAML with")
+        return subprocess.run([ruby, "-ryaml", "-e", "YAML.parse(STDIN.read)"], input=text, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
+
+    def test_every_workflow_is_yaml(self):
+        for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
+            with self.subTest(path.name):
+                self.assertEqual(self.broken(path.read_text()), "")
+
+    def test_a_colon_in_an_unquoted_name_is_found(self):
+        self.assertIn("SyntaxError", self.broken("steps:\n  - name: Check out (bootstrap: none)\n"))
+        self.assertEqual(self.broken('steps:\n  - name: "Check out (bootstrap: none)"\n'), "")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -135,7 +135,7 @@ jobs:
           mkdir -p "$dir" && cd "$dir"
           bash "$RUNNER_TEMP/ci-checkout.sh"
           echo "REVIEW_DIR=$dir" >> "$GITHUB_ENV"
-      - name: Check out the PR (bootstrap: the base has no checkout script)
+      - name: "Check out the PR (bootstrap: the base has no checkout script)"
         id: bootstrap
         if: ${{ steps.trusted.outputs.script == 'absent' }}
         # What the self-hosted jobs did before the script: actions/checkout, with the whole history and no token left in

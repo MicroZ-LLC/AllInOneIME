@@ -195,7 +195,7 @@ jobs:
           CI_FETCH_BASE: ${{ github.base_ref || inputs.base }}
           CI_FETCH_ALL: "1"
         run: bash "$RUNNER_TEMP/ci-checkout.sh"
-      - name: Check out (bootstrap: the trusted ref has no checkout script)
+      - name: "Check out (bootstrap: the trusted ref has no checkout script)"
         id: bootstrap
         if: ${{ steps.trusted.outputs.script == 'absent' }}
         # What this job did before the script: actions/checkout with the whole history, no token left in .git, and
