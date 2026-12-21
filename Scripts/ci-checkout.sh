@@ -21,8 +21,8 @@
 # before git reads it; only what this script sets stays.
 #
 # The user's and the system's git config are not read (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM), nor replace refs
-# (GIT_NO_REPLACE_OBJECTS), and what is left in .git of an earlier run that git would follow (commondir, replace refs,
-# alternates) is removed; CI_FRESH=1 removes the whole of .git. This closes the git-level ways the workspace's
+# (GIT_NO_REPLACE_OBJECTS), and what is left in .git of an earlier run that git would follow (commondir, replace
+# refs, alternates, shallow, and the index, with its skip-worktree bits: the checkout rebuilds it) is removed; CI_FRESH=1 removes the whole of .git. This closes the git-level ways the workspace's
 # earlier contents could make git run code or read other objects, as far as they are known. It does not defend against
 # code that runs as the runner's user (a job's tests, a tool in PATH, a file in the home folder): both runners are
 # one macOS user's, an accepted risk, and anything such code did to the workspace or the home folder is out of its
@@ -53,7 +53,7 @@ elif [ -e .git ]; then
   # Nothing git would read is trusted: not the config, the hooks, the attributes, the alternates, the grafts, another
   # repository (commondir), the replace refs (loose, or packed: their line and the peeled line after it).
   rm -rf .git/hooks .git/config .git/config.worktree .git/info/attributes .git/info/grafts .git/objects/info/alternates \
-    .git/commondir .git/refs/replace
+    .git/commondir .git/refs/replace .git/index .git/shallow
   if [ -f .git/packed-refs ]; then
     awk '/^#/ { print; next } /^\^/ { if (!skip) print; next } { skip = ($2 ~ /^refs\/replace\//); if (!skip) print }' \
       .git/packed-refs > .git/packed-refs.new
