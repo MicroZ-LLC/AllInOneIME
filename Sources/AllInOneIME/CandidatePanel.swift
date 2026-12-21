@@ -372,22 +372,6 @@ final class CandidatePanel: NSPanel {
         let y = min(max(side == .below ? below : above, visible.minY), visible.maxY - size.height)
         return (NSPoint(x: x, y: y), side)
     }
-
-    static func onTheSameLine(_ a: NSRect, _ b: NSRect) -> Bool {
-        let (a, b) = (usable(a), usable(b))
-        return b.midY >= a.minY - 1 && b.midY <= a.maxY + 1
-    }
-
-    static func usable(_ anchor: NSRect) -> NSRect {
-        guard anchor.origin == .zero || !anchor.origin.x.isFinite || !anchor.origin.y.isFinite else { return anchor }
-        let mouse = NSEvent.mouseLocation
-        return NSRect(x: mouse.x, y: mouse.y - 18, width: 0, height: 18)
-    }
-
-    static func screen(for anchor: NSRect) -> NSScreen? {
-        let anchor = usable(anchor)
-        return NSScreen.screens.first { $0.frame.contains(anchor.origin) } ?? NSScreen.main
-    }
 }
 
 final class CandidateView: NSView {
@@ -1471,7 +1455,8 @@ extension CandidateView {
         }
         let (source, arrow, target) = chipStrings(chip)
         for (text, frame) in [(source, frames.source), (arrow, frames.arrow), (target, frames.target)] {
-            text.draw(at: NSPoint(x: frame.midX - text.size().width / 2, y: frame.midY - text.size().height / 2))
+            let size = text.size()
+            text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
         }
     }
 

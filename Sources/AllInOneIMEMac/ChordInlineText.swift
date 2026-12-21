@@ -175,7 +175,7 @@ public enum ChordInlineText {
 
         func image(color: NSColor?) -> NSImage {
             let (metrics, strip) = (self.metrics, self.strip)
-            nonisolated(unsafe) let fill = color ?? NSColor.black
+            let fill = color ?? NSColor.black
             let image = NSImage(size: CGSize(width: strip + metrics.width, height: metrics.height), flipped: false) { _ in
                 guard let context = NSGraphicsContext.current?.cgContext else { return false }
                 var move = CGAffineTransform(translationX: strip, y: 0)
