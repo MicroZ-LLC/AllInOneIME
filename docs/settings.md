@@ -6,20 +6,20 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
 
 - **Common**: the settings most people need. First, a field to say what to change ("translate into English and
   Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). Then the magic key: a card
-  with the key drawn large (a character, or the keys of a key combination, Space a small square key like the others, keeping the word Space), what it does and an example (`@translate`; in its hint line and example, and in the popover's field and recommended chip, the small Space keycap shows ␣ when its word would be too small),
+  with the key drawn large in a fixed place (a character, or the keys of a key combination; Space is always drawn as ␣, a wide key), one line saying what it does ("Type ~ at line start to open the command panel." for a character, "Press ⌥␣ anywhere to open the command panel." for a combination, with the real character or keys) and, for a combination, an example line (`e.g.` ⌥␣ `translate`, and "~ at line start works too" while the character is on),
   and **Change** next to the title (a click on the key opens a small popover with CHARACTER: one tile with the character
-  you use and "at line start"; click it and type another (`~ ! @ # $ % ^ & * +`; Esc or a click elsewhere cancels, another
-  symbol is refused with the reason and **Try another**); beside it **None**, only while a key combination is set, turns the
-  character off so that only the combination opens the commands; and KEY COMBINATION: click the field and press one
-  modifier (⌘ ⌥ ⌃ ⇧) and one key, or click ⌥ Space (recommended); ⊗ in the field removes it, and the character comes back
+  you use and "at line start"; click it and type another (`~ ! @ # $ % ^ & * +`; the tile says "Type a symbol…" while it waits; Esc or a click elsewhere cancels, another
+  symbol is refused with the reason and **Pick another**); beside it **None**, only while a key combination is set, turns the
+  character off so that only the combination opens the commands (the character tile then stays, not selected; click it to turn the character back on); and KEY COMBINATION: click the field ("Press up to two keys…") and press one
+  modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** (⌥␣; it is hidden once ⌥␣ is the saved combination); ⊗ in the field removes it, and the character comes back
   on if it was None; Esc closes the popover). Some combinations are always refused, whatever this Mac has,
-  each with its reason: Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with a letter that moves or edits text in text fields (⌃A ⌃B ⌃D ⌃E ⌃F ⌃H ⌃K ⌃N ⌃O ⌃P ⌃T ⌃Y), ⌃V, ⌘Tab
+  each with a short reason, and "Try ⌥␣." only when ⌥␣ is free (not your action key, not taken): Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with any letter (⌃ with a letter edits text in text fields or is a control key in terminals; ⌃V keeps its clipboard history reason), ⌘Tab
   (it switches apps), ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts), and ⌥ with a letter, digit or symbol (it
-  types characters, such as accents). ⌥Space, ⌘Space and ⌘ or ⌥ with an
-  F-key are allowed and checked live. One that macOS, Raycast or Alfred takes is named, with **Try another** and **Use it anyway**. **Use it
+  types characters, such as accents). ⌥␣, ⌘␣ and ⌘ or ⌥ with an
+  F-key are allowed and checked live. One that macOS, Raycast or Alfred takes is named ("Raycast uses ⌥␣."), with **Pick another** and **Use anyway**. **Use
   anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
   would, and turns it back on when you choose another magic key, remove the combination or uninstall
-  AllInOneIME. A saved combination that is taken now shows a warning on the card; the
+  AllInOneIME. A saved combination that is taken now shows on the card instead of the lines above ("Raycast uses ⌥␣." and what to do next); the
   character keeps working unless it is None. **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
@@ -144,7 +144,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `actionKey` | Action key: `"enter"` (⏎), `"optionTap"` (Tap ⌥), `"optionSpace"` (⌥Space), `"space"` (Space), or a key recorded in Settings, as an object: `{"keyCode": 36, "usage": 40, "modifiers": 2, "name": "⌃⏎"}` | `"enter"` |
 | `commandTrigger` | The magic key, the symbol that opens commands at the start of a line: one of `"~"`, `"!"`, `"@"`, `"#"`, `"$"`, `"%"`, `"^"`, `"&"`, `"*"`, `"+"`, or `"\|"` (offered before 0.7.7); any other value is `"@"` | `"@"` |
 | `commandTriggerOn` | `false`: the character doesn't open the commands (Settings → Common → Magic key → None); only while a key combination is set, and removing the key combination turns it back on; not synced through iCloud | `true` |
-| `magicChord` | The magic key as a key combination, one of ⌘ ⌥ ⌃ ⇧ plus one key, set in Settings (it records the key, checks that nothing on this Mac takes it first, and refuses the ones that would block typing: ⌘ with a letter, digit or symbol is refused as the apps' menu shortcut, ⌥ with a letter, digit or symbol is refused because it types characters, ⌃ with a letter that moves or edits text (⌃A, ⌃E …) is refused as an editing key, ⌘Tab switches apps, ⌘Space and ⌘ with an F-key are checked live); pressed anywhere, it opens the commands; not synced through iCloud | none |
+| `magicChord` | The magic key as a key combination, one of ⌘ ⌥ ⌃ ⇧ plus one key, set in Settings (it records the key, checks that nothing on this Mac takes it first, and refuses the ones that would block typing: ⌘ with a letter, digit or symbol is refused as the apps' menu shortcut, ⌥ with a letter, digit or symbol is refused because it types characters, ⌃ with any letter (⌃A, ⌃E …) is refused (it edits text in text fields or is a control key in terminals; ⌃V keeps its clipboard history reason), ⌘Tab switches apps, ⌘␣ and ⌘ with an F-key are checked live); pressed anywhere, it opens the commands; not synced through iCloud | none |
 | `uiLanguage` | Interface language (settings window, candidate panel hints, menu): `"zh"` (Simplified Chinese), `"en"`, or the code of another language the app ships: `"zh-Hant"`, `"ja"`, `"ko"`, `"de"`, `"fr"`, `"es"`, `"pt-BR"` | `null` (follow the system) |
 | `presetCommands` | What of the preset AI commands differs from their defaults, by id, each field optional: `{"improve": {"name": "polish", "summary": "…", "prompt": "…", "deleted": true}, "translate": {…}}`; no entry is the default (Restore Default removes it) | `{}` |
 | `jargonFile` | Your own jargon list file | `null` (i.e. `~/.config/allinoneime/jargon.txt`) |

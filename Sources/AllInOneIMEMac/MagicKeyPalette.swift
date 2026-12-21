@@ -1,0 +1,33 @@
+import Foundation
+
+public enum MagicKeyPalette {
+    public struct RGB: Equatable, Sendable {
+        public var red: Double
+        public var green: Double
+        public var blue: Double
+
+        public init(red: Double, green: Double, blue: Double) {
+            self.red = red
+            self.green = green
+            self.blue = blue
+        }
+
+        init(hex: Int) {
+            self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+        }
+
+        var luminance: Double {
+            func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        }
+    }
+
+    public static func problemText(dark: Bool) -> RGB { RGB(hex: dark ? 0xFF8A80 : 0xB3261E) }
+
+    public static func recommendedText(dark: Bool) -> RGB { RGB(hex: dark ? 0x6CB4FF : 0x0050C0) }
+
+    public static func contrast(_ first: RGB, _ second: RGB) -> Double {
+        let (light, dark) = (max(first.luminance, second.luminance), min(first.luminance, second.luminance))
+        return (light + 0.05) / (dark + 0.05)
+    }
+}

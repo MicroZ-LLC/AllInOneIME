@@ -137,6 +137,14 @@ final class MagicKeyDialog: ObservableObject {
         finished = true
     }
 
+    func chooseCharacter() {
+        guard settings.config.magicChord != nil, !settings.config.commandTriggerOn else { return }
+        characterListener.stop()
+        settings.config.commandTriggerOn = true
+        settings.save()
+        finished = true
+    }
+
     private func heardCharacter(_ state: MagicCharacterRecorder.State) {
         switch state {
         case let .recorded(character):
@@ -145,7 +153,7 @@ final class MagicKeyDialog: ObservableObject {
             settings.config.chooseCommandTrigger(character)
             settings.save()
             finished = true
-        case let .refused(_, problem): stage = .characterRefused(problem.message(language: language))
+        case let .refused(typed, problem): stage = .characterRefused(problem.message(typed: typed, language: language))
         case .cancelled: stage = .idle
         case .idle, .recording: break
         }
@@ -240,13 +248,20 @@ final class MagicKeyDialog: ObservableObject {
     }
 
     private func begin(_ chord: KeyShortcut, unseen: Bool) {
-        if let problem = MagicChord.problem(chord, actionKey: settings.config.actionKey) {
-            stage = .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language), isProblem: true,
-                                             buttons: MagicKeyFlow.buttons(for: .refused(problem)), opens: nil))
+        let actionKey = settings.config.actionKey, language = self.language
+        stage = .checking(chord)
+        if let problem = MagicChord.problem(chord, actionKey: actionKey) {
+            MagicChordStatus.queue.async {
+                let recommended = MacChordTakers.system.takers(of: MagicChord.recommended)
+                let hint = MagicChord.suggestion(actionKey: actionKey, takers: recommended)
+                Task { @MainActor in
+                    guard self.stage == .checking(chord) else { return }
+                    self.stage = .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language, suggesting: hint),
+                                                          isProblem: true, buttons: MagicKeyFlow.buttons(for: .refused(problem)), opens: nil))
+                }
+            }
             return
         }
-        stage = .checking(chord)
-        let actionKey = settings.config.actionKey
         MagicChordStatus.queue.async {
             var found = MacChordTakers.system.takers(of: chord)
             if unseen && found.isEmpty { found = [MagicChordTaker(kind: .unknownApp, name: "")] }
@@ -264,7 +279,7 @@ final class MagicKeyDialog: ObservableObject {
         }
         self.takers = takers
         let reasons = takers.map { $0.reason(chord, modifier: modifier, language: language) }
-        stage = .verdict(MagicKeyVerdict(chord: chord, text: reasons.joined(separator: " "), isProblem: true,
+        stage = .verdict(MagicKeyVerdict(chord: chord, text: MagicKeyText.sentences(reasons, language: language), isProblem: true,
                                          buttons: MagicKeyFlow.buttons(for: result), opens: nil))
     }
 

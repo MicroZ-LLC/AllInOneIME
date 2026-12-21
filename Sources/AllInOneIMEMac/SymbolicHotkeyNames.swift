@@ -47,7 +47,7 @@ extension SymbolicHotkeys {
         case 59: return words.tr("打开或关闭 VoiceOver", "Turn VoiceOver on or off")
         case 60: return words.tr("选择上一个输入法", "Select the previous input source")
         case 61: return words.tr("选择“输入法”菜单中的下一个输入法", "Select next source in Input menu")
-        case 64: return words.tr("聚焦（Spotlight）", "Spotlight")
+        case 64: return words.tr("聚焦", "Spotlight")
         case 65: return words.tr("显示“访达”搜索窗口", "Show Finder search window")
         case 118...126: return words.tr("切换到桌面 \(id - 117)", "Switch to Desktop \(id - 117)")
         default: return nil

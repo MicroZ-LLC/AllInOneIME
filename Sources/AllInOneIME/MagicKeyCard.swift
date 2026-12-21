@@ -57,25 +57,27 @@ struct MagicKeyCard: View {
     }
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 16) {
-                bigKey
-                summary
-            }
+        HStack(alignment: .center, spacing: 16) {
+            bigKey.frame(width: MagicKeyLayout.cardKeyArea)
+            summary
         }
     }
 
     private var bigKey: some View {
         Button { open.toggle() } label: {
             Group {
-                if let chord { MagicKeyCaps(chord: chord, height: 52) } else { KeyCap(symbol: trigger, size: 60, alone: 1) }
+                if let chord {
+                    MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)
+                } else {
+                    KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)
+                }
             }
-            .keyboardFrame(padding: 7, keySize: 60)
+            .keyboardFrame(padding: 7, keySize: MagicKeyLayout.cardKeyHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tr("魔法键", "Magic key"))
-        .accessibilityValue(chord.map { MagicChord.name($0, language: UIText.language) } ?? MagicKeyNames.spoken(trigger))
+        .accessibilityValue(chord.map { MagicChord.spokenName($0, language: UIText.language) } ?? MagicKeyNames.spoken(trigger))
         .accessibilityHint(tr("打开它能换成的键", "Shows the keys it can be"))
     }
 
@@ -89,29 +91,27 @@ struct MagicKeyCard: View {
                     .transaction { $0.animation = nil }
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(MagicKeyText.cardNote(chord: chord, language: UIText.language)).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                effect
-                warning
+                if let chord, case let .taken(takers)? = status.check {
+                    taken(chord, takers)
+                } else {
+                    Text(MagicKeyText.cardLine(chord: chord, trigger: trigger, language: UIText.language))
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let chord { example(chord) }
+                }
             }
             .accessibilityElement(children: .combine)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var effect: some View {
+    private func example(_ chord: KeyShortcut) -> some View {
         HStack(alignment: .center, spacing: 5) {
-            hintKeys
-            Image(systemName: "arrow.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
-            Text(tr("命令面板", "command panel")).foregroundStyle(.secondary)
-            Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2).accessibilityHidden(true)
-            Text(tr("例如 ", "e.g. ")).foregroundStyle(.secondary)
-            if let chord {
-                MagicKeyCaps(chord: chord, height: 22)
-                Text("translate").monospaced().foregroundStyle(.primary)
-            } else {
-                Text(trigger + "translate").monospaced().foregroundStyle(.primary)
+            Text(MagicKeyText.cardExample(language: UIText.language)).foregroundStyle(.secondary)
+            MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardExampleKeyHeight)
+            Text("translate").monospaced().foregroundStyle(.primary)
+            if model.config.commandTriggerOn {
+                Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2).accessibilityHidden(true)
+                Text(MagicKeyText.cardAlsoCharacter(trigger: trigger, language: UIText.language)).foregroundStyle(.secondary)
             }
         }
         .font(.callout)
@@ -119,20 +119,17 @@ struct MagicKeyCard: View {
         .minimumScaleFactor(0.85)
     }
 
-    @ViewBuilder private var hintKeys: some View {
-        if let chord { MagicKeyCaps(chord: chord, height: 22) } else { KeyCap(symbol: trigger, size: 22, alone: 1) }
-    }
-
-    @ViewBuilder private var warning: some View {
-        if let chord, case let .taken(takers)? = status.check {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                Text(MagicKeyText.cardWarning(chord: chord, takers: takers, trigger: model.config.commandTriggerOn ? trigger : nil,
-                                              language: UIText.language))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, 2)
+    private func taken(_ chord: KeyShortcut, _ takers: [MagicChordTaker]) -> some View {
+        let language = UIText.language
+        let character = model.config.commandTriggerOn ? trigger : nil
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+            Text(MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)).foregroundStyle(.primary)
+                + Text(MagicKeyText.sentences(["", MagicKeyText.cardTakenNext(trigger: character, language: language)], language: language))
+                .foregroundStyle(.secondary)
         }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -141,19 +138,15 @@ struct MagicKeyCaps: View {
     let height: CGFloat
 
     var body: some View {
+        let keys = MagicChord.keys(chord, language: UIText.language)
         HStack(spacing: max(2, height * 8 / 52)) {
-            ForEach(Array(legends.enumerated()), id: \.offset) { _, key in
-                KeyCap(symbol: key, size: height, alone: 1)
+            ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
+                let isSpace = chord.usage == 0x2C && index == keys.count - 1
+                KeyCap(symbol: key, size: height, width: MagicKeyLayout.keyWidth(height: height, isSpace: isSpace), alone: 1)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(MagicChord.name(chord, language: UIText.language))
-    }
-
-    private var legends: [String] {
-        let keys = MagicChord.keys(chord, language: UIText.language)
-        guard chord.usage == 0x2C, let word = keys.last else { return keys }
-        return Array(keys.dropLast()) + [KeyCap.spaceLegend(word, keySize: height)]
+        .accessibilityLabel(MagicChord.spokenName(chord, language: UIText.language))
     }
 }
 

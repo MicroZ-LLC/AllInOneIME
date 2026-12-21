@@ -4631,6 +4631,7 @@
     },
     "A key combination opens the commands anywhere. ⌘Space belongs to Spotlight or Raycast and never reaches an input method." : {
       "comment" : "组合键在哪里都能打开命令。⌘空格归聚焦或 Raycast 所有，到不了输入法。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4672,6 +4673,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "組合鍵在哪裡都能打開命令。⌘空白鍵歸聚焦或 Raycast 所有，到不了輸入法。"
+          }
+        }
+      }
+    },
+    "A key combination works anywhere." : {
+      "comment" : "组合键在哪里都能用。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Tastenkombination funktioniert überall."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una combinación de teclas funciona en cualquier sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une combinaison de touches fonctionne partout."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーの組み合わせはどこでも使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키 조합은 어디서든 쓸 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma combinação de teclas funciona em qualquer lugar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "組合鍵在哪裡都能用。"
           }
         }
       }
@@ -13711,6 +13759,7 @@
     },
     "command panel" : {
       "comment" : "命令面板",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29840,6 +29889,53 @@
         }
       }
     },
+    "Pick another" : {
+      "comment" : "换一个",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En choisir une autre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のにする"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 것 선택"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher outra"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "換一個"
+          }
+        }
+      }
+    },
     "Pick one, and all the AI features use it" : {
       "comment" : "选一家，所有 AI 功能都用它",
       "extractionState" : "stale",
@@ -30838,6 +30934,7 @@
     },
     "Press a character…" : {
       "comment" : "按下一个字符…",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30885,6 +30982,7 @@
     },
     "Press a key combination…" : {
       "comment" : "按下组合键…",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31116,6 +31214,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框的行首打 @，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME Cloud（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
+          }
+        }
+      }
+    },
+    "Press up to two keys…" : {
+      "comment" : "按下组合键（最多两个键）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu zwei Tasten drücken …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa hasta dos teclas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur deux touches au plus…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを2つまで押してください…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키를 두 개까지 누르세요…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione até duas teclas…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按下組合鍵（最多兩個鍵）"
           }
         }
       }
@@ -31924,6 +32069,7 @@
     },
     "recommended" : {
       "comment" : "推荐",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31959,6 +32105,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "recomendada"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推薦"
+          }
+        }
+      }
+    },
+    "Recommended" : {
+      "comment" : "推荐",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfohlen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommandée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おすすめ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추천"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendada"
           }
         },
         "zh-Hant" : {
@@ -37744,7 +37937,7 @@
       }
     },
     "Spotlight" : {
-      "comment" : "聚焦（Spotlight）",
+      "comment" : "聚焦",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37785,7 +37978,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "聚焦（Spotlight）"
+            "value" : "聚焦"
           }
         }
       }
@@ -43086,6 +43279,7 @@
     },
     "Try another" : {
       "comment" : "换一个",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43551,6 +43745,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打幾個字母，以它們開頭的英文詞就會出現在拼音的候選裡，例如 bedr → Bedrock。除了你的，行話詞庫裡的英文詞和 %@ 個常用的產品與技術詞（Bedrock、SageMaker…）也會出現；rime-ice 內建的英文詞照舊。"
+          }
+        }
+      }
+    },
+    "Type a symbol…" : {
+      "comment" : "输入一个符号…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol tippen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un símbolo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez un symbole…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記号を入力…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기호를 입력하세요…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite um símbolo…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輸入一個符號…"
           }
         }
       }
@@ -44930,8 +45171,56 @@
         }
       }
     },
+    "Use anyway" : {
+      "comment" : "仍然使用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar igualmente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser quand même"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このまま使う"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그래도 사용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar mesmo assim"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然使用"
+          }
+        }
+      }
+    },
     "Use it anyway" : {
       "comment" : "仍然使用",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

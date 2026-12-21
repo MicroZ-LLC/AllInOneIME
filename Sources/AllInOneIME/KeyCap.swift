@@ -4,6 +4,7 @@ import SwiftUI
 struct KeyCap: View, Animatable {
     let symbol: String
     var size: CGFloat
+    var width: CGFloat?
     var alone: CGFloat = 0
     var pressed = false
     var hovering = false
@@ -46,6 +47,8 @@ struct KeyCap: View, Animatable {
 
     static func hairline(displayScale: CGFloat) -> CGFloat { displayScale >= 1 ? 1 / displayScale : 1 }
 
+    private var keyWidth: CGFloat { width ?? size }
+
     private var mark: CGFloat { chosen ? min(1, max(0, 1 - alone) / 0.45) : 0 }
 
     var body: some View {
@@ -59,7 +62,7 @@ struct KeyCap: View, Animatable {
             face(shape)
             shape.inset(by: -hairline / 2).stroke(Color.black.opacity(dark ? 0.8 : 0.18), lineWidth: hairline)
         }
-        .frame(width: size, height: size)
+        .frame(width: keyWidth, height: size)
         .shadow(color: .black.opacity((dark ? 0.5 : 0.18) * standing), radius: 1.5, y: 2)
         .overlay {
             if chosen {
@@ -82,14 +85,14 @@ struct KeyCap: View, Animatable {
                 shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0)], startPoint: .top,
                                                   endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 0.75)
             }
-            KeyLegends(symbol: symbol, keySize: size, alone: alone, ink: ink, accent: mark, weight: weight)
+            KeyLegends(symbol: symbol, keySize: size, width: keyWidth, alone: alone, ink: ink, accent: mark, weight: weight)
                 .opacity(dimmed ? 0.35 : 1)
                 .id(symbol)
                 .transition(reduceMotion ? .opacity
                                          : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
                                                        removal: .offset(y: size * 0.4).combined(with: .opacity)))
         }
-        .frame(width: size, height: size)
+        .frame(width: keyWidth, height: size)
         .clipShape(shape)
     }
 
@@ -115,6 +118,7 @@ struct KeyCap: View, Animatable {
 private struct KeyLegends: View {
     let symbol: String
     let keySize: CGFloat
+    let width: CGFloat
     let alone: CGFloat
     let ink: Color
     let accent: CGFloat
@@ -123,7 +127,7 @@ private struct KeyLegends: View {
     var body: some View {
         if symbol.count > 1 {
             Text(symbol).font(.system(size: KeyCap.legendPointSize(symbol, keySize: keySize))).foregroundStyle(ink)
-                .lineLimit(1).fixedSize().frame(width: keySize, height: keySize)
+                .lineLimit(1).fixedSize().frame(width: width, height: keySize)
         } else {
             outlined
         }
@@ -148,12 +152,12 @@ private struct KeyLegends: View {
             }
             legend(upper, size: from.size + (to.size - from.size) * moved, y: from.y + (to.y - from.y) * moved)
         }
-        .frame(width: keySize, height: keySize)
+        .frame(width: width, height: keySize)
     }
 
     private func legend(_ text: String, size: CGFloat, y: CGFloat) -> some View {
         let shape = KeyLegend.outline(text, size: size, weight: weight, onLine: MagicKeyNames.onLine(text))
-            .offsetBy(dx: keySize / 2, dy: y)
+            .offsetBy(dx: width / 2, dy: y)
         return ZStack {
             if accent < 1 { shape.fill(ink) }
             if accent > 0 {
@@ -175,7 +179,7 @@ enum KeyLegend {
         let box = path.boundingBoxOfPath
         let centred = Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
         guard text == KeyCap.spaceSymbol, !onLine else { return centred }
-        return openBox(centred, optionWidth: outline("\u{2325}", size: size, weight: weight).boundingRect.width)
+        return KeyLegend.openBox(centred, optionWidth: outline("\u{2325}", size: size, weight: weight).boundingRect.width)
     }
 
     static func openBox(_ centred: Path, optionWidth: CGFloat) -> Path {

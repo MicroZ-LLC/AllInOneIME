@@ -16,7 +16,7 @@ struct MagicChordRecorderField: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(MagicKeyPopoverText.combination)
-            .accessibilityValue(settings.config.magicChord.map { MagicChord.name($0, language: UIText.language) }
+            .accessibilityValue(settings.config.magicChord.map { MagicChord.spokenName($0, language: UIText.language) }
                                 ?? MagicKeyPopoverText.none)
             .accessibilityHint(MagicKeyPopoverText.fieldHint)
             .help(MagicKeyPopoverText.fieldHint)
@@ -30,7 +30,7 @@ struct MagicChordRecorderField: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: 40)
+        .frame(width: MagicKeyLayout.recorderWidth, height: MagicKeyLayout.recorderHeight)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -40,7 +40,7 @@ struct MagicChordRecorderField: View {
 
     @ViewBuilder private var content: some View {
         if !recording, let chord = dialog.shownChord {
-            MagicKeyCaps(chord: chord, height: 26)
+            MagicKeyCaps(chord: chord, height: MagicKeyLayout.recorderKeyHeight)
         } else {
             Text(MagicKeyPopoverText.press).font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
