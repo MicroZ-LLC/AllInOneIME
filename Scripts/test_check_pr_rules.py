@@ -641,6 +641,93 @@ class ManualVerification(FollowUpCase):
         self.assertPasses(self.check_body(fields() + "Needs manual verification: no (on-screen-only behaviour)\n"))
 
 
+class ManualVerificationChain(FollowUpCase):
+    def link(self, number, follow="none", labels=(), verifier=None, repo="acme/core"):
+        events = [{"event": "labeled", "label": VERIFIED_LABEL, "actor": verifier}] if verifier else []
+        self.fixture(repo, number, body=fields(follow=follow), merged=True, state="closed",
+                     labels=list(labels) + ([VERIFIED_LABEL] if verifier else []), label_events=events)
+
+    def check(self, follow="#4", labels=()):
+        self.fixture("acme/core", 9, body=fields(follow=follow, why="the first fix missed it"), labels=list(labels))
+        return self.check_pr(9)
+
+    def assertNeedsCheck(self, ran, *names):
+        self.assertFails(ran)
+        found = [line.split("::error::")[1].split(" needs the owner's hands-on check first")[0]
+                 for line in ran.lines if " needs the owner's hands-on check first" in line]
+        self.assertEqual(sorted(found), sorted(names), ran.text)
+
+    def test_an_unverified_pr_deeper_in_the_chain_fails(self):
+        self.link(4, follow="#3")
+        self.link(3, labels=[NEEDS_LABEL])
+        ran = self.check()
+        self.assertNeedsCheck(ran, "#3")
+        self.assertFails(ran, "labelled needs-manual-verification")
+
+    def test_every_unverified_pr_in_the_chain_is_named_once(self):
+        self.link(4, follow="#3", labels=[NEEDS_LABEL])
+        self.link(3, labels=[NEEDS_LABEL])
+        self.assertNeedsCheck(self.check(), "#4", "#3")
+
+    def test_a_verified_later_pr_does_not_excuse_an_earlier_one(self):
+        self.roles("acme/core", {"boss": "admin"})
+        self.link(4, follow="#3", labels=[NEEDS_LABEL], verifier="boss")
+        self.link(3, labels=[NEEDS_LABEL])
+        self.assertNeedsCheck(self.check(), "#3")
+
+    def test_a_chain_verified_by_an_admin_passes(self):
+        self.roles("acme/core", {"boss": "admin"})
+        self.link(4, follow="#3", labels=[NEEDS_LABEL], verifier="boss")
+        self.link(3, labels=[NEEDS_LABEL], verifier="boss")
+        self.assertPasses(self.check())
+
+    def test_the_admin_is_one_of_the_earlier_prs_own_repository(self):
+        self.link(4, follow="#3", repo="acme/other")
+        self.link(3, labels=[NEEDS_LABEL], verifier="boss", repo="acme/other")
+        self.roles("acme/core", {"boss": "admin"})
+        self.roles("acme/other", {"boss": "write"})
+        ran = self.check(follow="acme/other#4")
+        self.assertNeedsCheck(ran, "acme/other#3")
+        self.assertFails(ran, "boss", "not an admin")
+        self.roles("acme/core", {"boss": "write"})
+        self.roles("acme/other", {"boss": "admin"})
+        self.assertPasses(self.check(follow="acme/other#4"))
+
+    def test_the_pr_under_check_is_not_looked_at(self):
+        self.link(4)
+        self.assertPasses(self.check(labels=[NEEDS_LABEL]))
+
+    def test_a_missing_pr_does_not_hide_the_ones_before_it(self):
+        self.link(4, follow="#3")
+        self.link(3, follow="#2", labels=[NEEDS_LABEL])
+        ran = self.check()
+        self.assertNeedsCheck(ran, "#3")
+        self.assertFails(ran, "#2 isn't a pull request")
+
+    def test_an_unreadable_pr_does_not_hide_the_ones_before_it(self):
+        self.link(4, follow="#3")
+        self.link(3, follow="#2", labels=[NEEDS_LABEL])
+        with open(os.path.join(self.fixtures, "acme", "core", "2.json"), "w") as handle:
+            handle.write("not json")
+        ran = self.check()
+        self.assertNeedsCheck(ran, "#3")
+        self.assertFails(ran, "couldn't read acme/core#2")
+
+    def test_a_loop_still_reports_each_unverified_pr_once(self):
+        self.link(4, follow="#3", labels=[NEEDS_LABEL])
+        self.link(3, follow="#4", labels=[NEEDS_LABEL])
+        ran = self.check()
+        self.assertNeedsCheck(ran, "#4", "#3")
+        self.assertFails(ran, "loops back to #4")
+
+    def test_a_chain_past_the_limit_still_reports_the_prs_it_read(self):
+        for number in range(50, 80):
+            self.link(number, follow="#%d" % (number - 1), labels=[NEEDS_LABEL] if number == 60 else [])
+        ran = self.check(follow="#79", labels=[OWNER_LABEL])
+        self.assertNeedsCheck(ran, "#60")
+        self.assertFails(ran, "longer than 20 links")
+
+
 class TeamsChain(FollowUpCase):
     def teams(self, why33=None, why35=None, labels35=(), old=False):
         if old:
@@ -1621,6 +1708,7 @@ def load_script():
     import importlib.util
     spec = importlib.util.spec_from_file_location("check_pr_rules_under_test", SCRIPT)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
