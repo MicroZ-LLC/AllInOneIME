@@ -472,7 +472,7 @@ class Policy(unittest.TestCase):
                     self.assertIn("GIT_NO_REPLACE_OBJECTS=1", text)
                     repro, = [s for s in steps(self.quality[name]) if s.get("id") == "repro"]
                     self.assertEqual({k: expression(repro["env"][k]) for k in ("BASE_SHA", "HEAD_SHA")},
-                                     {"BASE_SHA": "steps.trusted.outputs.base", "HEAD_SHA": "github.sha"})
+                                     {"BASE_SHA": "steps.trusted.outputs.sha", "HEAD_SHA": "github.sha"})
                 self.assertIn("check-pr-rules.py", text)
 
     def test_the_reproduction_compares_with_the_pull_requests_base_in_every_event(self):
@@ -480,12 +480,12 @@ class Policy(unittest.TestCase):
         step, = [s for s in steps(self.quality["mac-test"]) if s.get("id") == "trusted"]
         self.assertEqual(expression(step["env"]["PR_BASE"]), "needs.follow-up-check.outputs.base")
         head, base = "a" * 40, "b" * 40
-        for event, branch, pr_base, sha, compared in (
-                ("pull_request", "release-0.7.9", "release-0.7.9", base, base),
-                ("workflow_dispatch", "", "release-0.7.9", head, base),
-                ("workflow_dispatch", "release-0.7.9", "release-0.7.9", head, base),
-                ("workflow_dispatch", "", "", head, head), ("push", "", "", head, head),
-                ("workflow_dispatch", "", "0.7.9/other", head, None)):
+        for event, branch, pr_base, sha in (
+                ("pull_request", "release-0.7.9", "release-0.7.9", base),
+                ("workflow_dispatch", "", "release-0.7.9", base),
+                ("workflow_dispatch", "release-0.7.9", "release-0.7.9", base),
+                ("workflow_dispatch", "", "", head), ("push", "", "", head),
+                ("workflow_dispatch", "", "0.7.9/other", None)):
             with self.subTest(event=event, pr_base=pr_base), tempfile.TemporaryDirectory() as folder:
                 gh, output = Path(folder, "gh"), Path(folder, "output")
                 gh.write_text(f"""#!/bin/sh
@@ -497,8 +497,7 @@ case "$*" in *git/ref/heads/release-0.7.9*) echo {base} ;; *contents/Scripts?ref
                     "PATH": f"{folder}:/usr/bin:/bin", "EVENT": event, "CI_REPO": "o/r", "BASE": branch, "PR_BASE": pr_base,
                     "PUSHED_SHA": head, "RUNNER_TEMP": folder, "GITHUB_OUTPUT": str(output)})
                 values = dict(line.split("=", 1) for line in output.read_text().splitlines())
-                self.assertEqual(run.returncode == 0, compared is not None, run.stdout + run.stderr)
-                self.assertEqual(values.get("base"), compared)
+                self.assertEqual(run.returncode == 0, sha is not None, run.stdout + run.stderr)
                 self.assertEqual(values.get("sha"), sha)
 
 
