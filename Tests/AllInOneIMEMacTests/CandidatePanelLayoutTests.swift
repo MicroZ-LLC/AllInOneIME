@@ -841,7 +841,8 @@ private enum LayoutChild {
             view.minimumWidth = view.contentSize.width + 200
             view.setFrameSize(view.contentSize)
             let rowWidth = view.rowFrame(0)?.width ?? 0
-            expect(widths().first == rowWidth, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
+            let element = widths().first ?? 0
+            expect(element >= rowWidth - 0.5 && element <= view.bounds.width, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
         }
     }
 

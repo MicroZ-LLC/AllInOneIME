@@ -7,11 +7,11 @@ struct DockMagnifyCellsTests {
         try DockMagnifyCellsChild.child.run("slots")
     }
 
-    @Test func horizontalItemTextScalesAboutItsCentreInsideItsSlotAndClearOfTheKeycap() throws {
+    @Test func horizontalItemTextScalesAboutItsSlotsCentreInsideItsSlotAndClearOfTheKeycap() throws {
         try DockMagnifyCellsChild.child.run("centre")
     }
 
-    @Test func horizontalItemKeycapsScaleAboutTheirOwnCentre() throws {
+    @Test func horizontalItemKeycapsScaleAboutTheirSlotsCentre() throws {
         try DockMagnifyCellsChild.child.run("keycap")
     }
 
@@ -23,7 +23,7 @@ struct DockMagnifyCellsTests {
         try DockMagnifyCellsChild.child.run("atOnce")
     }
 
-    @Test func aTwoLineRowScalesOnlyItsFirstLineAndKeepsItsHeight() throws {
+    @Test func aTwoLineRowGrowsBothLinesAndKeepsItsRestingFrame() throws {
         try DockMagnifyCellsChild.child.run("twoLine")
     }
 }
@@ -63,7 +63,7 @@ private enum DockMagnifyCellsChild {
                     let peak = Rig.parts(view, index)
                     guard let slot = view.rowFrame(index) else { continue }
                     Check.near(peak.scale, 1.12, "item \(index) scale when selected")
-                    Check.near(peak.primary.midX, resting.primary.midX, "item \(index) text midX")
+                    Check.near(peak.primary.midX - slot.midX, 1.12 * (resting.primary.midX - slot.midX), "item \(index) text from its slot's centre")
                     Check.inside(peak.primary, slot, "item \(index) text at peak inside its slot")
                     if let keycap = peak.keycap {
                         Check.expect(peak.primary.minX >= keycap.maxX, "item \(index) text at peak (minX \(peak.primary.minX)) overlaps its keycap (maxX \(keycap.maxX))")
@@ -73,7 +73,9 @@ private enum DockMagnifyCellsChild {
                         view.model.highlighted = Rig.far(other, count)
                         let alone = Rig.parts(view, other)
                         view.model.highlighted = index
-                        Check.near(neighbour.primary.midX, alone.primary.midX, "item \(other) text midX while item \(index) is selected")
+                        let middle = view.rowFrame(other)?.midX ?? 0
+                        Check.near(neighbour.primary.midX - middle, neighbour.scale * (alone.primary.midX - middle),
+                                   "item \(other) text from its slot's centre while item \(index) is selected")
                     }
                 }
             }
@@ -90,8 +92,9 @@ private enum DockMagnifyCellsChild {
                         Check.expect(false, "item \(index) has no keycap")
                         continue
                     }
-                    Check.near(after.midX, before.midX, "item \(index) keycap midX")
-                    Check.near(after.midY, before.midY, "item \(index) keycap midY")
+                    let slot = view.rowFrame(index) ?? .zero
+                    Check.near(after.midX - slot.midX, 1.12 * (before.midX - slot.midX), "item \(index) keycap x from its slot's centre")
+                    Check.near(after.midY - slot.midY, 1.12 * (before.midY - slot.midY), "item \(index) keycap y from its slot's centre")
                     Check.near(after.width, 1.12 * before.width, "item \(index) keycap width")
                     Check.near(after.height, 1.12 * before.height, "item \(index) keycap height")
                 }
@@ -101,14 +104,14 @@ private enum DockMagnifyCellsChild {
                 let plain = (0..<model.rows.count).map { Rig.rest(model).rowFrame($0) ?? .zero }
                 let base = Rig.rest(model)
                 base.model.highlighted = model.rows.count - 1
-                let centres = (0..<2).map { Rig.parts(base, $0).primary.midX }
+                let centres = (0..<2).map { Rig.parts(base, $0).primary.midX - plain[$0].midX }
                 Rig.each(model, from: 0, to: 1) { view, step in
                     for index in plain.indices {
                         Check.same(view.rowFrame(index) ?? .zero, plain[index], "step \(step) slot \(index)")
                     }
                     for index in 0..<2 {
                         let parts = Rig.parts(view, index)
-                        Check.near(parts.primary.midX, centres[index], "step \(step) item \(index) text midX")
+                        Check.near(parts.primary.midX - plain[index].midX, parts.scale * centres[index], "step \(step) item \(index) text from its slot's centre")
                         if let slot = view.rowFrame(index) { Check.inside(parts.primary, slot, "step \(step) item \(index) text inside slot") }
                     }
                 }
@@ -118,7 +121,7 @@ private enum DockMagnifyCellsChild {
                 let count = model.rows.count
                 for (from, to) in [(0, 1), (0, count - 1), (count - 1, 2)] {
                     Rig.each(model, from: from, to: to, steps: 16) { view, step in
-                        Check.same(view.selectionFrame ?? .zero, view.rowFrame(to) ?? .zero, "\(from)->\(to) step \(step) selectionFrame vs slot \(to)")
+                        Check.cell(view.selectionFrame, view.rowFrame(to), view.magnifyScale(to), "\(from)->\(to) step \(step) selectionFrame on slot \(to)")
                         for index in 0..<count {
                             guard let slot = view.rowFrame(index) else { continue }
                             let parts = Rig.parts(view, index)
@@ -143,10 +146,11 @@ private enum DockMagnifyCellsChild {
                     Check.near(peak.scale, 1.12, "row \(index) first-line scale")
                     Check.near(peak.primary.width, 1.12 * Fixtures.width(panel.rows[index], selected: true), "row \(index) first-line width at peak", tolerance: 1)
                     Check.near(resting.primary.width, Fixtures.width(panel.rows[index], selected: false), "row \(index) first-line width at scale 1", tolerance: 1)
-                    Check.near(peak.primary.minX, resting.primary.minX, "row \(index) first-line minX")
-                    Check.near(peak.baseline, resting.baseline, "row \(index) first-line baseline")
+                    Check.near(peak.baseline - plain[index].midY, 1.12 * (resting.baseline - plain[index].midY), "row \(index) baseline from the row's middle")
+                    Check.near(peak.secondLine?.height ?? 0, 1.12 * (resting.secondLine?.height ?? 0), "row \(index) second line height at peak")
+                    Check.near(peak.secondLine?.width ?? 0, 1.12 * (resting.secondLine?.width ?? 0), "row \(index) second line width at peak", tolerance: 1)
                     Check.expect(peak.primary.height < plain[index].height, "row \(index) first line (\(peak.primary.height)) must be shorter than the two-line row (\(plain[index].height))")
-                    if let frame = view.rowFrame(index) { Check.inside(peak.primary, frame, "row \(index) first line at peak") }
+                    if let frame = view.rowFrame(index) { Check.inside(peak.primary, Check.band(frame, 1.12, in: view.bounds), "row \(index) first line at peak") }
                 }
             }
         }

@@ -118,20 +118,15 @@ private enum DockMagnifyAnimationChild {
             static func highlight() {
                 let panel = begin(to: 1)
                 let view = panel.view
-                guard let second = view.rowFrame(1) else { return }
                 for step in 0...14 {
                     fakeNow = 1000 + Double(step) * 0.01
-                    guard let selection = view.selectionFrame else {
-                        Check.expect(false, "step \(step): no selectionFrame")
-                        continue
-                    }
-                    Check.same(selection, second, "step \(step) selectionFrame vs rowFrame(1) (at once, never between rows)")
+                    Check.grown(view.selectionFrame, view.rowFrame(1), view.magnifyScale(1), "step \(step) on row 1 (at once, never between rows)")
                 }
                 let far = Rig.shown(model, selected: 0)
                 Rig.select(far, model, 5)
                 for step in 0...14 {
                     fakeNow = 1000 + Double(step) * 0.01
-                    Check.same(far.view.selectionFrame ?? .zero, far.view.rowFrame(5) ?? .zero, "0->5 step \(step) selectionFrame vs rowFrame(5)")
+                    Check.grown(far.view.selectionFrame, far.view.rowFrame(5), far.view.magnifyScale(5), "0->5 step \(step) on row 5")
                 }
             }
 
@@ -201,7 +196,7 @@ private enum DockMagnifyAnimationChild {
                 Rig.select(panel, other, 0)
                 Check.near(CGFloat(focus(panel)), 0, "focus at once after the candidates changed", tolerance: 1e-9)
                 Check.near(panel.view.magnifyScale(0), 1.12, "row 0 scale at once", tolerance: 1e-3)
-                Check.same(panel.view.selectionFrame ?? .zero, panel.view.rowFrame(0) ?? .zero, "selectionFrame at once")
+                Check.grown(panel.view.selectionFrame, panel.view.rowFrame(0), 1.12, "selectionFrame at once")
                 Rig.select(panel, other, 3)
                 fakeNow += 0.02
                 var third = other
@@ -223,7 +218,7 @@ private enum DockMagnifyAnimationChild {
                 for index in 0..<7 {
                     Check.near(view.magnifyScale(index), expected[index], "row \(index) static scale", tolerance: 1e-3)
                 }
-                Check.same(view.selectionFrame ?? .zero, view.rowFrame(1) ?? .zero, "selectionFrame at once")
+                Check.grown(view.selectionFrame, view.rowFrame(1), 1.12, "selectionFrame at once")
                 Rig.select(panel, model, 5)
                 fakeNow += 0.001
                 Check.near(CGFloat(focus(panel)), 5, "focus at once for a long move", tolerance: 1e-9)

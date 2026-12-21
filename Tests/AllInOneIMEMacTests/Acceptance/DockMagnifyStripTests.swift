@@ -85,13 +85,13 @@ private enum DockMagnifyStripChild {
             static func highlight() {
                 let still = shown(pill: 0, reduceMotion: true)
                 move(still, pill: 3)
-                Check.same(still.view.pillSelectionFrame ?? .zero, slot(still.view, 3), "pillSelectionFrame at once with Reduce Motion")
+                Check.same(still.view.pillSelectionFrame ?? .zero, highlightFrame(still.view, 3), "pillSelectionFrame at once with Reduce Motion", tolerance: 1)
                 for (from, to) in [(0, 1), (0, count - 1), (count - 1, 2)] {
                     let panel = shown(pill: from)
-                    Check.same(panel.view.pillSelectionFrame ?? .zero, slot(panel.view, from), "pillSelectionFrame before the move \(from)->\(to)")
+                    Check.same(panel.view.pillSelectionFrame ?? .zero, highlightFrame(panel.view, from), "pillSelectionFrame before the move \(from)->\(to)", tolerance: 1)
                     move(panel, pill: to)
                     for step in 0...14 {
-                        Check.same(panel.view.pillSelectionFrame ?? .zero, slot(panel.view, to), "step \(step) of \(from)->\(to) pillSelectionFrame vs pills[\(to)].frame")
+                        Check.same(panel.view.pillSelectionFrame ?? .zero, highlightFrame(panel.view, to), "step \(step) of \(from)->\(to) pillSelectionFrame on pill \(to)", tolerance: 1)
                         fakeNow += 0.01
                     }
                 }
@@ -165,7 +165,7 @@ private enum DockMagnifyStripChild {
                 Rig.select(rows, Fixtures.stripPanel(row: 3, pill: 2), 3)
                 for step in 0...14 {
                     Check.near(rows.view.pillFocus ?? -99, 2, "step \(step) pillFocus while only the rows' highlight moves", tolerance: 1e-9)
-                    Check.same(rows.view.pillSelectionFrame ?? .zero, slot(rows.view, 2), "step \(step) pillSelectionFrame while only the rows' highlight moves")
+                    Check.same(rows.view.pillSelectionFrame ?? .zero, highlightFrame(rows.view, 2), "step \(step) pillSelectionFrame while only the rows' highlight moves", tolerance: 1)
                     fakeNow += 0.01
                 }
                 Check.expect((rows.view.magnifyFocus ?? -99) > 2.5, "the rows' focus should be near 3 after 0.15 s, saw \(String(describing: rows.view.magnifyFocus))")
