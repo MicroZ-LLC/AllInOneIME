@@ -100,7 +100,7 @@ struct MagicChordLiveCheckAcceptanceTests {
     }
 
     @Test func systemHotkeyNamesInChinese() {
-        #expect(SymbolicHotkeys.name(id: 64, language: "zh-Hans") == "聚焦（Spotlight）")
+        #expect(SymbolicHotkeys.name(id: 64, language: "zh-Hans") == "聚焦")
         #expect(SymbolicHotkeys.name(id: 60, language: "zh-Hans") == "选择上一个输入法")
         #expect(SymbolicHotkeys.name(id: 64, language: "en") == "Spotlight")
         #expect(SymbolicHotkeys.name(id: 60, language: "en") == "Select the previous input source")

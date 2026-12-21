@@ -10,11 +10,11 @@ struct MagicKeyChoicesAcceptanceTests {
 
     static let characterTexts: [(english: String, chinese: String, text: @Sendable () -> String)] = [
         ("at line start", "行首", { MagicKeyPopoverText.atLineStart }),
-        ("Press a character…", "按下一个字符…", { MagicKeyPopoverText.pressCharacter }),
+        ("Type a symbol…", "输入一个符号…", { MagicKeyPopoverText.pressCharacter }),
         ("None", "无", { MagicKeyPopoverText.noneChoice }),
         ("Don't open the commands with a character", "不用字符打开命令", { MagicKeyPopoverText.noneHelp }),
         ("Click, then type the new character", "点一下，再按新的字符", { MagicKeyPopoverText.characterHint }),
-        ("none", "无", { MagicKeyPopoverText.none }),
+        ("None", "无", { MagicKeyPopoverText.none }),
     ]
 
     @Test func theCharacterGroupsTextsAreExactInEnglishAndChinese() {
@@ -30,18 +30,17 @@ struct MagicKeyChoicesAcceptanceTests {
         ("Character", "字符"),
         ("Key combination", "组合键"),
         ("at line start", "行首"),
-        ("Press a character…", "按下一个字符…"),
+        ("Type a symbol…", "输入一个符号…"),
         ("None", "无"),
         ("Don't open the commands with a character", "不用字符打开命令"),
         ("Click, then type the new character", "点一下，再按新的字符"),
-        ("Press a key combination…", "按下组合键…"),
-        ("recommended", "推荐"),
-        ("A key combination opens the commands anywhere. ⌘Space belongs to Spotlight or Raycast and never reaches an input method.",
-         "组合键在哪里都能打开命令。⌘空格归聚焦或 Raycast 所有，到不了输入法。"),
-        ("Try another", "换一个"),
-        ("Use it anyway", "仍然使用"),
+        ("Press up to two keys…", "按下组合键（最多两个键）"),
+        ("Recommended", "推荐"),
+        ("A key combination works anywhere.", "组合键在哪里都能用。"),
+        ("Pick another", "换一个"),
+        ("Use anyway", "仍然使用"),
         ("Remove the key combination", "去掉组合键"),
-        ("none", "无"),
+        ("None", "无"),
         ("Click, then press the new key combination", "点一下，再按新的组合键"),
         ("Turn off %@ for %@?", "关闭「%@」的 %@？"),
         ("%@'s %@ will be turned off, as in System Settings → Keyboard → Keyboard Shortcuts, and %@ opens the commands instead. Choosing another magic key turns it back on.",
@@ -58,7 +57,7 @@ struct MagicKeyChoicesAcceptanceTests {
     }
 
     static let hotkeyNames: [(english: String, chinese: String)] = [
-        ("Spotlight", "聚焦（Spotlight）"),
+        ("Spotlight", "聚焦"),
         ("Select the previous input source", "选择上一个输入法"),
         ("Select next source in Input menu", "选择“输入法”菜单中的下一个输入法"),
         ("Show Finder search window", "显示“访达”搜索窗口"),
