@@ -54,7 +54,11 @@ struct MagicKeyCard: View {
     }
 
     private var confirming: Binding<Bool> {
-        Binding(get: { dialog.confirming != nil }, set: { if !$0 { dialog.confirming = nil } })
+        Binding(get: { dialog.confirming != nil }, set: { asking in
+            guard !asking else { return }
+            dialog.confirming = nil
+            if !open { dialog.stopListening() }
+        })
     }
 
     private var card: some View {
