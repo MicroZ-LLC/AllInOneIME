@@ -33,7 +33,7 @@ private enum PanelHeightChild {
         let modules = fm.fileExists(atPath: products.appendingPathComponent("Modules").path)
             ? products.appendingPathComponent("Modules") : products
         var objects: [String] = []
-        for module in ["AllInOneIMECore", "AllInOneIMEText", "AllInOneIMEScriptEngine", "Crypto"] {
+        for module in ["AllInOneIMEMac", "AllInOneIMECore", "AllInOneIMEText", "AllInOneIMEScriptEngine", "Crypto"] {
             let aggregate = products.appendingPathComponent(module + ".o")
             if fm.fileExists(atPath: aggregate.path) {
                 objects.append(aggregate.path)

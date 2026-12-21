@@ -1,9 +1,11 @@
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
 struct KeyCap: View, Animatable {
     let symbol: String
     var size: CGFloat
+    var width: CGFloat?
     var alone: CGFloat = 0
     var pressed = false
     var hovering = false
@@ -22,7 +24,45 @@ struct KeyCap: View, Animatable {
         set { alone = newValue }
     }
 
+    static func legendInset(keySize: CGFloat) -> CGFloat { max(1.5, keySize * 0.08) }
+
+    static func legendPointSize(_ legend: String, keySize: CGFloat) -> CGFloat {
+        let largest = keySize * 0.3
+        let room = keySize - 2 * legendInset(keySize: keySize)
+        func width(_ size: CGFloat) -> CGFloat {
+            (legend as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size)]).width
+        }
+        var size = max(largest, 1)
+        let full = width(size)
+        if full > room, full > 0 { size *= room / full }
+        while size > 0.5, width(size) > room { size *= 0.95 }
+        return max(size, 0.5)
+    }
+
+    static let wordLegendWeight = NSFont.Weight.medium
+
+    static func wordLegendPointSize(_ legend: String, keySize: CGFloat, width: CGFloat) -> CGFloat {
+        let room = width - 2 * legendInset(keySize: keySize)
+        func measured(_ size: CGFloat) -> CGFloat {
+            (legend as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: wordLegendWeight)]).width
+        }
+        var size = max(11, keySize * 0.3)
+        let full = measured(size)
+        if full > room, full > 0 { size *= room / full }
+        while size > 0.5, measured(size) > room { size *= 0.95 }
+        return max(size, 0.5)
+    }
+
+    static let spaceSymbol = "␣"
+    static let smallestWordSize: CGFloat = 8
+
+    static func spaceLegend(_ word: String, keySize: CGFloat) -> String {
+        legendPointSize(word, keySize: keySize) >= smallestWordSize ? word : spaceSymbol
+    }
+
     static func hairline(displayScale: CGFloat) -> CGFloat { displayScale >= 1 ? 1 / displayScale : 1 }
+
+    private var keyWidth: CGFloat { width ?? size }
 
     private var mark: CGFloat { chosen ? min(1, max(0, 1 - alone) / 0.45) : 0 }
 
@@ -37,7 +77,7 @@ struct KeyCap: View, Animatable {
             face(shape)
             shape.inset(by: -hairline / 2).stroke(Color.black.opacity(dark ? 0.8 : 0.18), lineWidth: hairline)
         }
-        .frame(width: size, height: size)
+        .frame(width: keyWidth, height: size)
         .shadow(color: .black.opacity((dark ? 0.5 : 0.18) * standing), radius: 1.5, y: 2)
         .overlay {
             if chosen {
@@ -60,14 +100,14 @@ struct KeyCap: View, Animatable {
                 shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0)], startPoint: .top,
                                                   endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 0.75)
             }
-            KeyLegends(symbol: symbol, keySize: size, alone: alone, ink: ink, accent: mark, weight: weight)
+            KeyLegends(symbol: symbol, keySize: size, width: keyWidth, alone: alone, ink: ink, accent: mark, weight: weight)
                 .opacity(dimmed ? 0.35 : 1)
                 .id(symbol)
                 .transition(reduceMotion ? .opacity
                                          : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
                                                        removal: .offset(y: size * 0.4).combined(with: .opacity)))
         }
-        .frame(width: size, height: size)
+        .frame(width: keyWidth, height: size)
         .clipShape(shape)
     }
 
@@ -75,8 +115,9 @@ struct KeyCap: View, Animatable {
 
     private var faceColors: [Color] {
         let lift = hovering ? (dark ? 0.035 : 0.02) : 0
-        let (top, bottom, blue) = dark ? (0x28 / 255.0, 0x1F / 255.0, 3 / 255.0) : (1, 0xF4 / 255.0, 1 / 255.0)
-        return [top, bottom].map { Color(red: min(1, $0 + lift), green: min(1, $0 + lift), blue: min(1, $0 + blue + lift)) }
+        return MagicKeyPalette.keyFaces(dark: dark).map {
+            Color(red: min(1, $0.red + lift), green: min(1, $0.green + lift), blue: min(1, $0.blue + lift))
+        }
     }
 
     private var sideColor: Color {
@@ -93,12 +134,25 @@ struct KeyCap: View, Animatable {
 private struct KeyLegends: View {
     let symbol: String
     let keySize: CGFloat
+    let width: CGFloat
     let alone: CGFloat
     let ink: Color
     let accent: CGFloat
     let weight: NSFont.Weight
 
     var body: some View {
+        if symbol.count > 1 {
+            KeyLegend.outline(symbol, size: KeyCap.wordLegendPointSize(symbol, keySize: keySize, width: width),
+                              weight: KeyCap.wordLegendWeight, onLine: false)
+                .offsetBy(dx: width / 2, dy: keySize / 2)
+                .fill(ink)
+                .frame(width: width, height: keySize)
+        } else {
+            outlined
+        }
+    }
+
+    @ViewBuilder private var outlined: some View {
         let (upper, lower) = MagicKeyNames.legends(symbol)
         let way = min(max(alone, 0), 1)
         let (wiped, moved) = (min(1, way / 0.55), max(0, way - 0.15) / 0.85)
@@ -117,12 +171,12 @@ private struct KeyLegends: View {
             }
             legend(upper, size: from.size + (to.size - from.size) * moved, y: from.y + (to.y - from.y) * moved)
         }
-        .frame(width: keySize, height: keySize)
+        .frame(width: width, height: keySize)
     }
 
     private func legend(_ text: String, size: CGFloat, y: CGFloat) -> some View {
         let shape = KeyLegend.outline(text, size: size, weight: weight, onLine: MagicKeyNames.onLine(text))
-            .offsetBy(dx: keySize / 2, dy: y)
+            .offsetBy(dx: width / 2, dy: y)
         return ZStack {
             if accent < 1 { shape.fill(ink) }
             if accent > 0 {
@@ -139,10 +193,25 @@ private struct KeyLegends: View {
 
 enum KeyLegend {
     static func outline(_ text: String, size: CGFloat, weight: NSFont.Weight, onLine: Bool = false) -> Path {
-        let font = NSFont.systemFont(ofSize: size, weight: weight) as CTFont
+        if text == KeyCap.spaceSymbol, !onLine, let vector = vectorBox(size: size, weight: weight) { return vector }
+        let font = drawingFont(for: text, size: size, weight: weight)
+        guard let path = glyphPath(text, font: font) else { return Path() }
+        let box = path.boundingBoxOfPath
+        return Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
+    }
+
+    private static func vectorBox(size: CGFloat, weight: NSFont.Weight) -> Path? {
+        var metrics = OpenBoxGlyph.metrics(size: size, weight: weight)
+        guard metrics.width > 0, metrics.height > 0 else { return nil }
+        metrics.width *= OpenBoxGlyph.keycapWidthFactor
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -metrics.width / 2, ty: metrics.optionHeight / 2)
+        return OpenBoxGlyph.path(metrics).copy(using: &flip).map { Path($0) }
+    }
+
+    private static func glyphPath(_ text: String, font: CTFont) -> CGPath? {
         let characters = Array(text.utf16)
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
-        guard CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) else { return Path() }
+        guard CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) else { return nil }
         var advances = [CGSize](repeating: .zero, count: glyphs.count)
         CTFontGetAdvancesForGlyphs(font, .horizontal, glyphs, &advances, glyphs.count)
         let path = CGMutablePath()
@@ -154,8 +223,16 @@ enum KeyLegend {
             x += advance.width
         }
         let box = path.boundingBoxOfPath
-        guard !box.isNull, [box.minX, box.minY, box.width, box.height].allSatisfy(\.isFinite) else { return Path() }
-        return Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
+        guard !box.isNull, [box.minX, box.minY, box.width, box.height].allSatisfy(\.isFinite) else { return nil }
+        return path
+    }
+
+    private static func drawingFont(for text: String, size: CGFloat, weight: NSFont.Weight) -> CTFont {
+        let font = NSFont.systemFont(ofSize: size, weight: weight) as CTFont
+        let characters = Array(text.utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+        if CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) { return font }
+        return CTFontCreateForString(font, text as CFString, CFRange(location: 0, length: characters.count))
     }
 }
 

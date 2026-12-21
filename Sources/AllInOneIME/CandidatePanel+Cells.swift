@@ -22,3 +22,21 @@ extension CandidateView {
 
     static let glassBase = NSColor(white: 0.16, alpha: 0.75)
 }
+
+extension CandidatePanel {
+    static func onTheSameLine(_ a: NSRect, _ b: NSRect) -> Bool {
+        let (a, b) = (usable(a), usable(b))
+        return b.midY >= a.minY - 1 && b.midY <= a.maxY + 1
+    }
+
+    static func usable(_ anchor: NSRect) -> NSRect {
+        guard anchor.origin == .zero || !anchor.origin.x.isFinite || !anchor.origin.y.isFinite else { return anchor }
+        let mouse = NSEvent.mouseLocation
+        return NSRect(x: mouse.x, y: mouse.y - 18, width: 0, height: 18)
+    }
+
+    static func screen(for anchor: NSRect) -> NSScreen? {
+        let anchor = usable(anchor)
+        return NSScreen.screens.first { $0.frame.contains(anchor.origin) } ?? NSScreen.main
+    }
+}

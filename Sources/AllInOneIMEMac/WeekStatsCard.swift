@@ -183,7 +183,7 @@ public struct WeekStatsCard: @unchecked Sendable {
     private var footnote: String { text.otherCommands ?? text.commandHint ?? "" }
 
     private func footnoteHeight(_ width: CGFloat) -> CGFloat {
-        let size = attributed(footnote, Fonts.small, .black).boundingRect(
+        let size = ChordInlineText.attributed(footnote, font: Fonts.small, color: .black).boundingRect(
             with: CGSize(width: width, height: 200), options: [.usesLineFragmentOrigin]).size
         return max(16, ceil(size.height))
     }
@@ -214,7 +214,7 @@ public struct WeekStatsCard: @unchecked Sendable {
             y += 26 + 8
         }
         if !commands.isEmpty { y += 10 - 8 }
-        attributed(footnote, Fonts.small, palette.secondary)
+        ChordInlineText.attributed(footnote, font: Fonts.small, color: palette.secondary)
             .draw(with: CGRect(x: rect.minX, y: y, width: rect.width, height: footnoteHeight(rect.width)), options: [.usesLineFragmentOrigin])
     }
 

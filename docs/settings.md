@@ -6,8 +6,21 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
 
 - **Common**: the settings most people need. First, a field to say what to change ("translate into English and
   Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). Then the magic key: a card
-  with the key drawn large, what it does and an example (`@translate`), and **Change** next to the title (a click on the
-  key opens a row of keys to pick from; Esc closes it). **Typing**: the input languages
+  with the key drawn large in a fixed place (a character, or the keys of a key combination; Space is always drawn as ␣, a wide key), one line saying what it does ("Type ~ at line start to open the command panel." for a character, "Press ⌥␣ anywhere to open the command panel." for a combination, with the real character or keys) and, for a combination, an example line (`e.g.` ⌥␣ `translate`, and "~ at line start works too" while the character is on),
+  and **Change** next to the title (a click on the key opens a small popover with CHARACTER: one tile with the character
+  you use and "at line start"; click it and type another (`~ ! @ # $ % ^ & * +`; the tile says "Type a symbol…" while it waits; Esc or a click elsewhere cancels, another
+  symbol is refused with the reason and **Pick another**); beside it **None**, only while a key combination is set, turns the
+  character off so that only the combination opens the commands (the character tile then stays, not selected; click it to turn the character back on); and KEY COMBINATION: click the field (it says "Click to record" when it is empty and "Press up to two keys…" while it listens, and it is as wide as what it shows, with **Recommended** right beside it; while it listens, the whole CHARACTER group is dimmed and cannot be clicked, and "Press Esc to cancel." shows under the combination; while the character waits for a symbol, its tile shows a text cursor, the whole KEY COMBINATION group is dimmed and cannot be clicked, and "Press Esc to cancel." shows under the character) and press one
+  modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** (⌥␣; shown only when ⌥␣ is free: not your action key, not taken by an app or macOS, not already your combination or the one in the field); ⊗ in the field removes it, and the character comes back
+  on if it was None; Esc closes the popover). Some combinations are always refused, whatever this Mac has,
+  each with a short reason: Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with any letter (⌃ with a letter says "⌃A edits text and controls terminals."; ⌃V keeps its clipboard history reason), ⌘Tab
+  (it switches apps), ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts), and ⌥ with a letter, digit or symbol (it
+  types characters, such as accents). ⌥␣, ⌘␣ and ⌘ or ⌥ with an
+  F-key are allowed and checked live. One that Raycast or Alfred takes is named ("Raycast uses ⌥␣. Change it there, or pick another."), with only **Pick another** (you change it in that app); one that macOS takes is named too ("Spotlight uses ⌘␣. “Use anyway” turns that shortcut off."), with **Pick another** and **Use anyway**; a combination macOS reserves outright (not a keyboard shortcut you can turn off) offers only **Pick another**, and when several take it the line names the one you must change. **Use
+  anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
+  would, and turns it back on when you choose another magic key, remove the combination or uninstall
+  AllInOneIME. If the combination does not arrive at all, the popover says "That key combination didn't arrive. macOS or another app may use it." with **Pick another** (and no **Recommended**: it is not known whether ⌥␣ itself was the problem). If turning a macOS shortcut off fails, the combination is still saved and the popover says "Saved. Spotlight still uses ⌘␣; turn it off in System Settings." with **Open Keyboard Shortcuts**, shown with a warning triangle instead of in red, and ⊗ removes the combination. A long app or shortcut name keeps these lines on one line: a trailing part in parentheses is dropped first, then the name is shortened in the middle with … (at least 16 characters stay), and only then the rest of the line is shortened with … (VoiceOver reads the whole sentence). In text, also in the candidate panel's footer and the weekly tip, ␣ is drawn as an open box as wide as ⌥; the Space key is drawn three keys wide, and the ␣ on it is 1.5× as wide as ⌥. A saved combination that is taken now shows on the card instead of the lines above ("Raycast uses ⌥␣. At line start, ~ still works." or, with the character None, "Raycast uses ⌥␣, so the magic key doesn't work. Click Change."); the
+  character keeps working unless it is None. Under the combination the popover says "A key combination works anywhere." unless the combination has a line of its own. **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
   an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. Then
@@ -70,7 +83,7 @@ had (one you changed since is left as it is, and named).
 <img src="en/settings-search.png" width="520" alt="Settings: a sentence typed in the search, and Change's preview at the top of the page, a row each, old → new, with Apply">
 
 - **What it can change:** the translation and input languages (and the default one), the candidate
-  layout, the magic key ("use ~ as the magic key": one of `~` `!` `@` `#` `$` `%` `^` `&` `*` `+`, as Settings offers them;
+  layout, the magic key ("use ~ as the magic key": one of `~` `!` `@` `#` `$` `%` `^` `&` `*` `+`; a key combination, or None, is set in Settings only;
   anything else, `|` too, is refused with the ones that work), typing results out (on/off, speed, speeding up and slowing down, typos), Autocomplete (on/off: "turn on
   autocomplete"; the row says where its text goes), using the selection, remembering
   questions, hiding sensitive information (on/off, what is hidden, words to add), checking for updates, syncing through
@@ -129,7 +142,9 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `outputLanguages` | What `@translate` translates into, in order: `["es", "fr", "de"]`, … | A new install: your Mac's first preferred language that isn't English (`["en"]` if none); a file without the key: `["en", "zh"]` |
 | `improveTranslates` | `@improve` also translates (as `@translate @improve`) | `false` |
 | `actionKey` | Action key: `"enter"` (⏎), `"optionTap"` (Tap ⌥), `"optionSpace"` (⌥Space), `"space"` (Space), or a key recorded in Settings, as an object: `{"keyCode": 36, "usage": 40, "modifiers": 2, "name": "⌃⏎"}` | `"enter"` |
-| `commandTrigger` | The magic key, the symbol that starts commands: one of `"~"`, `"!"`, `"@"`, `"#"`, `"$"`, `"%"`, `"^"`, `"&"`, `"*"`, `"+"`, or `"\|"` (offered before 0.7.7); any other value is `"@"` | `"@"` |
+| `commandTrigger` | The magic key, the symbol that opens commands at the start of a line: one of `"~"`, `"!"`, `"@"`, `"#"`, `"$"`, `"%"`, `"^"`, `"&"`, `"*"`, `"+"`, or `"\|"` (offered before 0.7.7); any other value is `"@"` | `"@"` |
+| `commandTriggerOn` | `false`: the character doesn't open the commands (Settings → Common → Magic key → None); only while a key combination is set, and removing the key combination turns it back on; not synced through iCloud | `true` |
+| `magicChord` | The magic key as a key combination, one of ⌘ ⌥ ⌃ ⇧ plus one key, set in Settings (it records the key, checks that nothing on this Mac takes it first, and refuses the ones that would block typing: ⌘ with a letter, digit or symbol is refused as the apps' menu shortcut, ⌥ with a letter, digit or symbol is refused because it types characters, ⌃ with any letter (⌃A, ⌃E …) is refused (it edits text in text fields or is a control key in terminals; ⌃V keeps its clipboard history reason), ⌘Tab switches apps, ⌘␣ and ⌘ with an F-key are checked live); pressed anywhere, it opens the commands; not synced through iCloud | none |
 | `uiLanguage` | Interface language (settings window, candidate panel hints, menu): `"zh"` (Simplified Chinese), `"en"`, or the code of another language the app ships: `"zh-Hant"`, `"ja"`, `"ko"`, `"de"`, `"fr"`, `"es"`, `"pt-BR"` | `null` (follow the system) |
 | `presetCommands` | What of the preset AI commands differs from their defaults, by id, each field optional: `{"improve": {"name": "polish", "summary": "…", "prompt": "…", "deleted": true}, "translate": {…}}`; no entry is the default (Restore Default removes it) | `{}` |
 | `jargonFile` | Your own jargon list file | `null` (i.e. `~/.config/allinoneime/jargon.txt`) |
@@ -220,7 +235,7 @@ one switch under it: Hidden words and recent questions. Learned words sync with 
 
 | What | What syncs | Default |
 | --- | --- | --- |
-| Settings | the settings in `config.json`: languages, the AI commands' presets (`presetCommands`), the action key, the magic key, typing out, per-app settings, hiding sensitive information (its switches), the AI provider and model (never a key) … | on |
+| Settings | the settings in `config.json`: languages, the AI commands' presets (`presetCommands`), the action key, the magic key's character (a key combination, and the character being None, stay on each Mac), typing out, per-app settings, hiding sensitive information (its switches), the AI provider and model (never a key) … | on |
 | Jargon and custom commands | your jargon list and `customCommands` | on |
 | Learned words | what pinyin learned from your choices (Rime's user dictionary, through librime's user-dictionary sync), words picked from a personal dictionary too, and your English words, added or learned (`englishWords`), and the candidates you removed (`removedCandidates`); your own Rime files, such as custom phrases, and the personal dictionaries themselves stay on the Mac | on |
 | Hidden words and recent questions (one switch) | the words you hide from the AI, and `@question`'s recent questions and answers (while "Remember recent questions" is on); iCloud Drive is end-to-end encrypted only with Advanced Data Protection | off |
