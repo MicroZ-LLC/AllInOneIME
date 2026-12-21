@@ -4,7 +4,9 @@
 # from the PR); mac-test and the reproduction check share one job and one checkout, mac-test's token only reads, the
 # review is its own workflow again (pull_request and a validated workflow_dispatch, one concurrency group per PR),
 # the repro steps need the checkout's success, the scope step and the gate fail on a missing or unknown scope, and the
-# gate still needs what it needs. Offline; no PyYAML.
+# gate still needs what it needs. The `trusted` step of both workflows (base allow-list, base SHA pinned through the API,
+# the script read at that SHA, the bootstrap path when the base has no checkout script) runs here with a stub `gh`.
+# Offline; no PyYAML.
 #
 #   python3 -B Scripts/test_ci_workflows.py
 
@@ -82,6 +84,36 @@ def step_env(step):
     return found
 
 
+def step_uses(step):
+    match = re.search(r"(?m)^(?:      - |        )uses: *(\S+)", step)
+    return match.group(1) if match else None
+
+
+def step_with(step):
+    """The step's `with:` map: name to the value as written."""
+    match = re.search(r"(?m)^        with:\n((?:          .*\n)+)", step + "\n")
+    found = {}
+    for line in (match.group(1) if match else "").splitlines():
+        item = re.match(r"          ([A-Za-z_][\w-]*): *(.*)$", line)
+        if item:
+            found[item.group(1)] = item.group(2).strip().strip("\"'")
+    return found
+
+
+def condition(step):
+    """The step's `if`, without the `${{ }}` wrapper."""
+    text = step_if(step)
+    match = re.fullmatch(r"\$\{\{(.*)\}\}", text)
+    return (match.group(1) if match else text).strip()
+
+
+def by_id(step_list, ident):
+    found = [x for x in step_list if step_id(x) == ident]
+    if len(found) != 1:
+        raise AssertionError(f"expected one step with id {ident!r}, found {len(found)} (ids: {[step_id(x) for x in step_list]})")
+    return found[0]
+
+
 def job_permissions(job):
     match = re.search(r"(?m)^    permissions:(.*)\n((?:      .*\n)*)", job.split("\n    steps:\n", 1)[0] + "\n")
     if not match:
@@ -111,7 +143,178 @@ def ref_variable(step_text):
     return match.group(1) if match else None
 
 
-class QualityTests(unittest.TestCase):
+SHA = "0123456789abcdef0123456789abcdef01234567"
+PUSHED = "fedcba9876543210fedcba9876543210fedcba98"
+GOOD_BASES = ("mainline", "release-0.7.9", "release-1", "release-12.3")
+BAD_BASES = ("release-preview", "release-preview/topic", "release-0.7.9/x", "release-", "-x", "release-1..2",
+             "release-a", "mainline/x", "mainline2", "feature-x", "release-1.", "release-.1", "Release-1")
+STUB_SCRIPT = "echo the-checkout-script-ran\n"
+
+# A `gh` that logs its arguments and answers like the API: the commit of a branch (STUB_SHA), the listing of
+# Scripts/ (STUB_LISTING, one name per line), the raw checkout script (STUB_SCRIPT). STUB_FAIL: fail every call whose
+# arguments contain it.
+STUB_GH = """#!/bin/sh
+printf '%s\\n' "$*" >> "$STUB_CALLS"
+[ "$1" = api ] || exit 98
+if [ "$STUB_FAIL" = NOT-CONTENTS ]; then
+  case "$*" in *contents/*) ;; *) echo "gh: HTTP 500" >&2; exit 1 ;; esac
+elif [ -n "$STUB_FAIL" ]; then
+  case "$*" in *"$STUB_FAIL"*) echo "gh: HTTP 500" >&2; exit 1 ;; esac
+fi
+case "$*" in
+  *contents/Scripts/ci-checkout.sh*) printf '%s' "$STUB_SCRIPT" ;;
+  *contents/Scripts\\?*|*contents/Scripts) printf '%s\\n' "$STUB_LISTING" ;;
+  *) printf '%s\\n' "$STUB_SHA" ;;
+esac
+"""
+
+
+class TrustedMixin:
+    """The `trusted` step, run with a stub gh. The class provides trusted_step(), events() and pins_to_base(event)."""
+
+    def run_trusted(self, event="pull_request", base="mainline", sha=SHA, listing="Makefile\nci-checkout.sh\ntest-scope.sh",
+                    script=STUB_SCRIPT, fail="", pushed=PUSHED):
+        tmp = Path(tempfile.mkdtemp(prefix="ci-trusted."))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        bin_dir = tmp / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "gh").write_text(STUB_GH)
+        (bin_dir / "gh").chmod(0o755)
+        (tmp / "calls").write_text("")
+        (tmp / "out").write_text("")
+        (tmp / "runner").mkdir()
+        env = dict(EVENT=event, CI_REPO="owner/name", BASE=base, PUSHED_SHA=pushed, GH_TOKEN="synthetic-token",
+                   GITHUB_REPOSITORY="owner/name", GITHUB_EVENT_NAME=event, GITHUB_OUTPUT=str(tmp / "out"),
+                   RUNNER_TEMP=str(tmp / "runner"), STUB_CALLS=str(tmp / "calls"), STUB_SHA=sha, STUB_LISTING=listing,
+                   STUB_SCRIPT=script, STUB_FAIL=fail)
+        ran = bash(run_script(self.trusted_step()), env, cwd=tmp, path=str(bin_dir))
+        self.out = dict(line.split("=", 1) for line in (tmp / "out").read_text().splitlines() if "=" in line)
+        self.script_path = tmp / "runner" / "ci-checkout.sh"
+        return ran, (tmp / "calls").read_text().splitlines()
+
+    def assert_no_branch_ref(self, calls, base):
+        for call in calls:
+            self.assertNotRegex(call, r"ref=" + re.escape(base) + r"(\s|&|$)", call)
+            self.assertNotRegex(call, r"ref=refs/heads/" + re.escape(base) + r"(\s|&|$)", call)
+
+    def test_the_trusted_step_reads_its_input_by_env_and_stops_on_errors(self):
+        step = self.trusted_step()
+        env = step_env(step)
+        for name in ("EVENT", "CI_REPO", "BASE", "GH_TOKEN"):
+            self.assertIn(name, env)
+        self.assertIn("github.token", env["GH_TOKEN"])
+        self.assertIn("github.event_name", env["EVENT"])
+        self.assertIn("github.base_ref", env["BASE"])
+        script = run_script(step)
+        self.assertRegex(script, r"(?m)^set -euo pipefail$")
+        self.assertNotIn("${{", script)
+        self.assertNotRegex(step, r"continue-on-error: *true")
+
+    def test_a_base_outside_the_allow_list_fails_before_any_gh_call(self):
+        for event in self.events():
+            for base in BAD_BASES:
+                with self.subTest(event=event, base=base):
+                    ran, calls = self.run_trusted(event=event, base=base)
+                    self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                    self.assertIn("::error::", ran.stdout + ran.stderr)
+                    self.assertEqual(calls, [])
+                    self.assertNotIn("script", self.out)
+
+    def test_an_empty_base_of_a_pull_request_fails_before_any_gh_call(self):
+        for event in self.events():
+            with self.subTest(event=event):
+                ran, calls = self.run_trusted(event=event, base="")
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertEqual(calls, [])
+
+    def test_a_base_with_shell_or_glob_characters_fails_before_any_gh_call(self):
+        for base in ("mainline; echo x", "release-1 mainline", "release-*", "mainline\nrelease-1", "$(id)", "main*"):
+            with self.subTest(base=base):
+                ran, calls = self.run_trusted(base=base)
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertEqual(calls, [])
+
+    def test_a_base_in_the_allow_list_pins_its_sha_and_reads_the_script_at_that_sha(self):
+        for event in self.events():
+            for base in GOOD_BASES:
+                with self.subTest(event=event, base=base):
+                    ran, calls = self.run_trusted(event=event, base=base)
+                    self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                    self.assertEqual(self.out.get("sha"), SHA)
+                    self.assertEqual(self.out.get("script"), "present")
+                    self.assertTrue([c for c in calls if f"commits/{base}" in c or f"/{base}" in c],
+                                    f"the base was not resolved through the API: {calls}")
+                    reads = [c for c in calls if "contents/" in c]
+                    self.assertEqual(len(reads), 2, calls)  # the listing, then the script
+                    for call in reads:
+                        self.assertIn(f"ref={SHA}", call)
+                    self.assert_no_branch_ref(calls, base)
+                    self.assertEqual(self.script_path.read_text(), STUB_SCRIPT)
+                    self.assertIn("ci-checkout.sh", ran.stdout)
+
+    def test_the_sha_comes_before_any_read_of_a_file(self):
+        ran, calls = self.run_trusted()
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertNotIn("contents/", calls[0])
+        self.assertIn("mainline", calls[0])
+
+    def test_an_answer_that_is_not_a_40_hex_sha_fails_and_reads_no_file(self):
+        answers = {"short": "abc123", "39 chars": "a" * 39, "41 chars": "a" * 41, "uppercase": "A" * 40,
+                   "not hex": "g" * 40, "empty": "", "null": "null", "a branch name": "mainline",
+                   "two lines": SHA + "\n" + SHA, "text after it": SHA + " extra", "a message": "Not Found"}
+        for label, answer in answers.items():
+            with self.subTest(label):
+                ran, calls = self.run_trusted(sha=answer)
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertEqual([c for c in calls if "contents/" in c], [])
+                self.assertNotIn("script", self.out)
+
+    def test_a_failing_gh_call_fails_the_step_and_is_not_read_as_absent(self):
+        for label, fail in (("the base's commit", "NOT-CONTENTS"), ("the listing", "contents/Scripts?"),
+                            ("the script", "contents/Scripts/ci-checkout.sh")):
+            for event in self.events():
+                with self.subTest(label, event=event):
+                    ran, calls = self.run_trusted(event=event, fail=fail)
+                    self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                    self.assertNotEqual(self.out.get("script"), "absent")
+                    self.assertNotIn("script", self.out)
+
+    def test_a_script_without_ci_checkout_sh_in_the_listing_is_absent_and_logs_the_bootstrap(self):
+        for listing in ("Makefile\ntest-scope.sh", "ci-checkout.py\nMakefile", ""):
+            for event in self.events():
+                with self.subTest(listing=listing, event=event):
+                    ran, calls = self.run_trusted(event=event, listing=listing)
+                    self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                    self.assertEqual(self.out.get("script"), "absent")
+                    self.assertEqual(self.out.get("sha"), SHA)
+                    self.assertIn("bootstrap", ran.stdout + ran.stderr)
+                    self.assertEqual([c for c in calls if "contents/Scripts/ci-checkout.sh" in c], [])
+                    self.assertFalse(self.script_path.exists())
+
+    def test_an_empty_script_fails_the_step(self):
+        ran, calls = self.run_trusted(script="")
+        self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertNotEqual(self.out.get("script"), "present")
+
+    def test_the_token_is_not_printed(self):
+        ran, calls = self.run_trusted()
+        self.assertNotIn("synthetic-token", ran.stdout + ran.stderr)
+        for call in calls:
+            self.assertNotIn("synthetic-token", call)
+
+    def test_the_script_is_read_at_a_variable_that_is_not_the_branch_name(self):
+        step = code(self.trusted_step())
+        variables = re.findall(r"contents/[^\s\"']*\?ref=\$\{?([A-Za-z_]\w*)", step)
+        self.assertTrue(variables, "the script and the listing are not read at a ref")
+        for variable in variables:
+            self.assertNotIn(variable, ("BASE", "BASE_REF", "CI_REF", "SCRIPT_REF"))
+        self.assertNotRegex(step, r"ref=\$\{?BASE\b")
+        self.assertNotRegex(step, r"ref=(refs/heads/)?\$\{?BASE")
+        self.assertNotIn("2>/dev/null ||", step)
+        self.assertNotRegex(step, r"\|\|\s*(true|:)\b")
+
+
+class QualityTests(TrustedMixin, unittest.TestCase):
     def setUp(self):
         self.text = read("quality.yml")
         self.jobs = jobs(self.text)
@@ -120,18 +323,98 @@ class QualityTests(unittest.TestCase):
     def self_hosted(self):
         return {name: body for name, body in self.jobs.items() if "self-hosted" in body}
 
-    def test_self_hosted_jobs_do_not_use_actions_checkout(self):
+    def mac_steps(self):
+        return steps(self.raw_jobs["mac-test"])
+
+    def trusted_step(self):
+        return by_id(self.mac_steps(), "trusted")
+
+    def events(self):
+        return ["pull_request"]
+
+    def test_self_hosted_jobs_use_actions_checkout_only_to_bootstrap(self):
         hosted = self.self_hosted()
         self.assertTrue(hosted)
         for name, body in hosted.items():
-            self.assertNotIn("actions/checkout", body, name)
+            self.assertEqual(len(re.findall(r"uses: *actions/checkout", body)), 1, name)
+            self.assertEqual(step_uses(by_id(steps(self.raw_jobs[name]), "bootstrap")), "actions/checkout@v5", name)
             self.assertIn(CHECKOUT, body, name)
 
-    def test_one_self_hosted_job_with_one_checkout(self):
+    def test_one_self_hosted_job_with_one_checkout_path_and_one_bootstrap(self):
         hosted = self.self_hosted()
         self.assertEqual(list(hosted), ["mac-test"])
-        self.assertEqual(len([x for x in steps(hosted["mac-test"]) if CHECKOUT in x]), 1)
+        ids = [step_id(x) for x in self.mac_steps()]
+        for ident in ("trusted", "checkout", "bootstrap", "bootstrap-clean"):
+            self.assertEqual(ids.count(ident), 1, ident)
+        self.assertEqual(ids.index("trusted") + 1, ids.index("checkout"))
+        self.assertLess(ids.index("checkout"), ids.index("bootstrap"))
+        self.assertLess(ids.index("bootstrap"), ids.index("bootstrap-clean"))
+        self.assertEqual(len([x for x in self.mac_steps() if re.search(r"(?m)^\s*bash +\"?\$\{?(script|RUNNER_TEMP)", run_script(x))]), 1)
         self.assertNotIn("repro-check", self.jobs)
+
+    def test_the_checkout_runs_when_the_script_is_present_and_the_bootstrap_when_it_is_absent(self):
+        self.assertEqual(condition(by_id(self.mac_steps(), "checkout")), "steps.trusted.outputs.script == 'present'")
+        bootstrap = by_id(self.mac_steps(), "bootstrap")
+        self.assertEqual(condition(bootstrap), "steps.trusted.outputs.script == 'absent'")
+        self.assertEqual(step_uses(bootstrap), "actions/checkout@v5")
+        with_ = step_with(bootstrap)
+        self.assertEqual(with_.get("persist-credentials"), "false")
+        self.assertEqual(with_.get("clean"), "false")
+        self.assertEqual(with_.get("fetch-depth"), "0")
+        self.assertNotIn("token", with_)
+        self.assertNotIn("github.token", "".join(with_.values()))
+
+    def test_bootstrap_clean_follows_a_successful_bootstrap_and_cleans_but_keeps_build(self):
+        step = by_id(self.mac_steps(), "bootstrap-clean")
+        self.assertEqual(condition(step), "steps.bootstrap.outcome == 'success'")
+        self.assertIn("git clean -ffdx -e .build/", run_script(step))
+        self.assertIsNone(step_uses(step))
+        self.assertNotIn("TOKEN", step)
+
+    def test_bootstrap_clean_removes_untracked_files_except_build(self):
+        tmp = Path(tempfile.mkdtemp(prefix="ci-clean."))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        run = lambda *a: subprocess.run(a, cwd=tmp, env=dict(os.environ, **GIT_ENV), check=True, capture_output=True)
+        run("git", "init", "-q")
+        (tmp / ".build").mkdir()
+        (tmp / ".build" / "keep").write_text("k")
+        (tmp / "stray").write_text("s")
+        (tmp / "dir").mkdir()
+        (tmp / "dir" / "stray").write_text("s")
+        ran = bash(run_script(by_id(self.mac_steps(), "bootstrap-clean")), {}, cwd=tmp)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertTrue((tmp / ".build" / "keep").exists())
+        self.assertFalse((tmp / "stray").exists())
+        self.assertFalse((tmp / "dir").exists())
+
+    def test_trusted_for_a_push_pins_the_pushed_sha_and_asks_the_api_about_no_branch(self):
+        step = self.trusted_step()
+        self.assertIn("github.sha", step_env(step).get("PUSHED_SHA", ""))
+        for event in ("push", "workflow_dispatch"):
+            for base in ("", "mainline"):
+                with self.subTest(event=event, base=base):
+                    ran, calls = self.run_trusted(event=event, base=base)
+                    if event == "push" and base == "":
+                        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                        self.assertEqual(self.out.get("sha"), PUSHED)
+                        self.assertEqual(self.out.get("script"), "present")
+                        reads = [c for c in calls if "contents/" in c]
+                        self.assertEqual(len(reads), 2, calls)
+                        for call in reads:
+                            self.assertIn(f"ref={PUSHED}", call)
+                        self.assertEqual([c for c in calls if "contents/" not in c], [])
+                        self.assertEqual(self.script_path.read_text(), STUB_SCRIPT)
+                    if ran.returncode == 0:
+                        self.assertRegex(self.out.get("sha", ""), r"^[0-9a-f]{40}$")
+                        for call in calls:
+                            self.assertNotRegex(call, r"ref=(mainline|release-)")
+
+    def test_trusted_for_a_push_without_the_script_is_absent(self):
+        ran, calls = self.run_trusted(event="push", base="", listing="Makefile")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertEqual(self.out.get("script"), "absent")
+        self.assertEqual(self.out.get("sha"), PUSHED)
+        self.assertIn("bootstrap", ran.stdout + ran.stderr)
 
     def test_github_hosted_jobs_keep_actions_checkout(self):
         for name in ("lint", "changes", "follow-up-check"):
@@ -139,10 +422,12 @@ class QualityTests(unittest.TestCase):
 
     def test_checkout_gets_the_token_ref_and_base_by_env_and_never_persists_it(self):
         mac = self.jobs["mac-test"]
-        checkout = next(s for s in steps(mac) if CHECKOUT in s)
+        checkout = by_id(steps(mac), "checkout")
         for name in ("CI_REPO", "CI_REF", "CI_TOKEN"):
             self.assertIn(name, checkout)
         self.assertNotIn("git config", checkout)
+        self.assertRegex(checkout, r"bash \"\$RUNNER_TEMP/ci-checkout\.sh\"")
+        self.assertNotIn("gh api", checkout)
         self.assertNotIn("x-access-token", mac)
         self.assertNotIn("git submodule", mac)
 
@@ -211,25 +496,22 @@ class QualityTests(unittest.TestCase):
         self.assertNotRegex(self.jobs["mac-test"], r"(?m)^\s+(statuses|pull-requests):\s*write")
 
     # R4, R2: the checkout script is read from a ref the PR doesn't control, and nothing falls back to the workspace.
-    def test_checkout_script_comes_from_the_base_for_prs_and_the_pushed_ref_for_pushes(self):
-        mac = self.jobs["mac-test"]
-        checkout = next(x for x in steps(self.raw_jobs["mac-test"]) if CHECKOUT in x)
-        variable = ref_variable(code(checkout))
-        self.assertIsNotNone(variable, "the script is not read through the contents API at a ref")
-        self.assertNotEqual(variable, "CI_REF")  # CI_REF is the PR's merge commit: what is tested, not what runs
-        env = step_env(checkout)
-        self.assertIn(variable, env)
-        value = env[variable]
-        self.assertIn("github.base_ref", value)
-        self.assertRegex(value, r"github\.(sha|ref)\b")
-        self.assertIn("pull_request", value)
-        for forbidden in ("pull_request.head", "refs/pull", "/merge", "head.sha", "head.ref"):
-            self.assertNotIn(forbidden, value)
+    def test_trusted_resolves_the_base_for_prs_and_pins_the_pushed_ref_for_pushes(self):
+        step = self.trusted_step()
+        env = step_env(step)
+        self.assertIn("pull_request", run_script(step))
+        for name in ("EVENT", "CI_REPO", "BASE", "PUSHED_SHA", "GH_TOKEN"):
+            self.assertIn(name, env)
+        for name, value in env.items():
+            for forbidden in ("pull_request.head", "refs/pull", "/merge", "head.sha", "head.ref"):
+                self.assertNotIn(forbidden, value, name)
+        self.assertNotIn("CI_REF", env)
 
     def test_no_workspace_fallback_for_the_checkout_script(self):
         for name, text in (("quality.yml", self.text), ("review.yml", read("review.yml"))):
-            for step in steps(jobs(text).get("mac-test") or jobs(text).get("review") or ""):
-                if CHECKOUT not in step:
+            job = jobs(text).get("mac-test") or jobs(text).get("review") or ""
+            for step in steps(job):
+                if CHECKOUT not in step and step_id(step) != "checkout":
                     continue
                 self.assertNotRegex(step, r"\|\|\s*cp\b", name)
                 self.assertNotRegex(step, r"\bcp\s+\S*Scripts/", name)
@@ -237,14 +519,14 @@ class QualityTests(unittest.TestCase):
                 self.assertNotRegex(step, r"(?m)\b(bash|sh|source)\s+\"?(\./)?Scripts/", name)
                 self.assertNotRegex(step, r"(?m)^\s*\.?/?\.?/?Scripts/ci-checkout\.sh", name)
                 self.assertNotRegex(step, r"(?m)^\s*\. +\"?(\./)?Scripts/", name)
-                self.assertRegex(step, r"(?m)bash \"?\$\{?(script|RUNNER_TEMP)", name)  # the downloaded copy runs
+            running = by_id(steps(jobs(raw(name))[next(k for k in jobs(raw(name)) if k in ("mac-test", "review"))]), "checkout")
+            self.assertRegex(code(running), r"(?m)bash \"?\$\{?(script|RUNNER_TEMP)", name)  # the downloaded copy runs
 
     # R7: the repro steps need the checkout to have succeeded.
     def test_the_checkout_step_has_an_id_and_the_repro_steps_need_its_success(self):
         mac = self.raw_jobs["mac-test"]
-        checkout = next(x for x in steps(mac) if CHECKOUT in x)
+        checkout = by_id(steps(mac), "checkout")
         ident = step_id(checkout)
-        self.assertIsNotNone(ident, "the checkout step has no id")
         self.assertNotEqual(ident, "repro")
         repro = [x for x in steps(mac) if "follow-up-check.outputs.repro" in step_if(x)]
         self.assertEqual(len(repro), 2, "the deps-location step and the repro test step")
@@ -252,12 +534,16 @@ class QualityTests(unittest.TestCase):
         for step in repro:
             condition = step_if(step)
             self.assertIn(f"steps.{ident}.outcome == 'success'", condition, step.split("\n", 1)[0])
+            self.assertIn("steps.bootstrap-clean.outcome == 'success'", condition, step.split("\n", 1)[0])
+            self.assertRegex(condition, r"\(\s*steps\.checkout\.outcome == 'success'\s*\|\|\s*steps\.bootstrap-clean\.outcome == 'success'\s*\)")
+            self.assertNotIn("steps.bootstrap.outcome", condition)  # a bootstrap that left the tree dirty is not enough
             self.assertIn("!cancelled()", condition)  # still after a failed make test-mac
             self.assertNotRegex(condition, r"(?<![\w.])success\(\)")
             self.assertNotRegex(condition, r"(?<![\w.!])always\(\)")
             self.assertIn("needs.follow-up-check.outputs.repro == 'true'", condition)
             self.assertIn("draft", condition)
             self.assertLess(mac.index(CHECKOUT), mac.index(step))
+            self.assertLess(mac.index("id: bootstrap-clean"), mac.index(step))
         self.assertNotIn("steps.repro.outcome", "".join(step_if(x) for x in repro))
 
     # R6: the scope step and the gate.
@@ -340,8 +626,7 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(len(steps(self.jobs["gate"])), 1)
         script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
         self.assertTrue(script)
-        for given in ({}, {"NEEDS_UPDATE": "true"}, {"MAC": "skipped", "NEEDS_MAC": "false"},
-                      {"MAC": "skipped", "NEEDS_MAC": "false", "NEEDS_UPDATE": "true"}):
+        for given in ({}, {"NEEDS_UPDATE": "true"}, {"MAC": "skipped", "NEEDS_MAC": "false"}):
             with self.subTest(good=given):
                 ran = bash(script, self.gate_env(**given))
                 self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
@@ -356,17 +641,80 @@ class QualityTests(unittest.TestCase):
             with self.subTest(bad=given):
                 self.assertNotEqual(bash(script, self.gate_env(**given)).returncode, 0)
 
-    def test_no_actions_checkout_for_the_review_either(self):
-        self.assertNotIn("actions/checkout", read("review.yml"))
+    def test_the_gate_fails_for_no_mac_tests_with_the_updaters_test_needed(self):
+        """N3: the updater's test is a step of mac-test, which a change with mac=false skips: that scope is
+        inconsistent, so the gate fails whatever the jobs' results say."""
+        script = run_script(next(x for x in steps(self.raw_jobs["gate"])))
+        for mac in ("skipped", "success"):
+            with self.subTest(mac=mac):
+                ran = bash(script, self.gate_env(MAC=mac, NEEDS_MAC="false", NEEDS_UPDATE="true"))
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertIn("::error::", ran.stdout + ran.stderr)
+        # the other combinations are as before
+        for needs, update in (("true", "true"), ("true", "false"), ("false", "false")):
+            with self.subTest(needs=needs, update=update):
+                mac = "skipped" if needs == "false" else "success"
+                ran = bash(script, self.gate_env(MAC=mac, NEEDS_MAC=needs, NEEDS_UPDATE=update))
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
 
 
-class ReviewTests(unittest.TestCase):
+class ReviewTests(TrustedMixin, unittest.TestCase):
     def setUp(self):
         self.text = read("review.yml")
         self.raw = raw("review.yml")
         self.job = jobs(self.text)["review"]
         self.steps = steps(self.job)
         self.raw_steps = steps(jobs(self.raw)["review"])
+
+    def trusted_step(self):
+        return by_id(self.raw_steps, "trusted")
+
+    def events(self):
+        return ["pull_request", "workflow_dispatch"]
+
+    def test_the_trusted_step_follows_the_validation_and_precedes_the_checkout(self):
+        ids = [step_id(x) for x in self.raw_steps]
+        self.assertEqual(ids[:2], ["validate", "trusted"])
+        for ident in ("checkout", "bootstrap", "bootstrap-clean"):
+            self.assertEqual(ids.count(ident), 1, ident)
+        self.assertLess(ids.index("trusted"), ids.index("checkout"))
+        self.assertLess(ids.index("checkout"), ids.index("bootstrap"))
+        self.assertLess(ids.index("bootstrap"), ids.index("bootstrap-clean"))
+        review = [i for i, x in enumerate(self.raw_steps) if "review.py" in x and "python3" in x]
+        self.assertEqual(len(review), 1)
+        self.assertLess(ids.index("bootstrap-clean"), review[0])
+        self.assertEqual(step_if(self.trusted_step()), "")  # for both events
+
+    def test_trusted_takes_the_base_of_a_manual_run_from_the_validation(self):
+        base = step_env(self.trusted_step())["BASE"]
+        self.assertIn("github.base_ref", base)
+        self.assertIn("steps.validate.outputs.base", base)
+
+    def test_the_checkout_runs_when_the_script_is_present_and_the_bootstrap_when_it_is_absent(self):
+        self.assertEqual(condition(by_id(self.raw_steps, "checkout")), "steps.trusted.outputs.script == 'present'")
+        bootstrap = by_id(self.raw_steps, "bootstrap")
+        self.assertEqual(condition(bootstrap), "steps.trusted.outputs.script == 'absent'")
+        self.assertEqual(step_uses(bootstrap), "actions/checkout@v5")
+        with_ = step_with(bootstrap)
+        self.assertEqual(with_.get("persist-credentials"), "false")
+        self.assertEqual(with_.get("clean"), "false")
+        self.assertEqual(with_.get("fetch-depth"), "0")
+        self.assertNotIn("token", with_)
+        # a manual run reviews the PR's head, as the checkout script does
+        ref = with_.get("ref", "")
+        self.assertRegex(ref, r"refs/pull/\{0\}/head")
+        self.assertIn("inputs.pr", ref)
+        self.assertNotIn("/merge", ref)
+
+    def test_bootstrap_clean_follows_a_successful_bootstrap_and_keeps_build(self):
+        step = by_id(self.raw_steps, "bootstrap-clean")
+        self.assertEqual(condition(step), "steps.bootstrap.outcome == 'success'")
+        self.assertIn("git clean -ffdx -e .build/", run_script(step))
+        self.assertIsNone(step_uses(step))
+
+    def test_actions_checkout_is_only_the_bootstrap(self):
+        self.assertEqual([step_id(x) for x in self.raw_steps if re.search(r"uses: *actions/checkout", code(x))], ["bootstrap"])
+        self.assertEqual(len(re.findall(r"uses: *actions/checkout", self.text)), 1)
 
     # R1: its own workflow, on the PR events and by hand, one concurrency group per PR.
     def test_triggers_are_the_pr_events_and_a_manual_dispatch(self):
@@ -393,12 +741,12 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("||", group)
         self.assertRegex(self.text, r"(?m)^  cancel-in-progress: true")
 
-    def test_runs_on_the_mac_mini_and_never_uses_actions_checkout(self):
+    def test_runs_on_the_mac_mini_and_uses_actions_checkout_only_to_bootstrap(self):
         self.assertIn("self-hosted", self.job)
         self.assertIn("macmini-ci", self.job)
-        self.assertNotIn("actions/checkout", self.text)
         self.assertNotIn("git submodule", self.text)
-        self.assertEqual(len([x for x in self.steps if CHECKOUT in x]), 1)
+        self.assertEqual(len([x for x in self.steps if CHECKOUT in x]), 1)  # the trusted step reads it
+        self.assertEqual(len([x for x in self.steps if re.search(r"(?m)^\s*bash +\"?\$\{?(script|RUNNER_TEMP)", run_script(x))]), 1)
 
     def test_the_job_keeps_the_same_repo_and_draft_rules_for_prs(self):
         condition = re.search(r"(?m)^    if: *(.*)$", self.job).group(1)
@@ -406,19 +754,14 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", condition)
         self.assertIn("workflow_dispatch", condition)  # a dispatch has no PR in its event: step one validates it
 
-    # R2: the scripts that run come from the base branch.
-    def test_the_checkout_script_is_read_from_the_base_branch(self):
-        checkout = next(x for x in self.steps if CHECKOUT in x)
-        variable = ref_variable(checkout)
-        raw_checkout = next(x for x in self.raw_steps if CHECKOUT in x)
-        self.assertIsNotNone(variable, "the script is not read through the contents API at a ref")
-        self.assertNotEqual(variable, "CI_REF")
-        self.assertRegex(variable.lower(), r"base")
-        value = step_env(raw_checkout).get(variable, "")
-        if value:
-            self.assertRegex(value, r"base")
-            for forbidden in ("github.sha", "refs/pull", "/merge", "head"):
-                self.assertNotIn(forbidden, value)
+    # R2: the scripts that run come from the base branch, pinned to the SHA the trusted step resolved.
+    def test_the_scripts_are_read_at_the_pinned_base_sha(self):
+        trusted = code(self.trusted_step())
+        self.assertRegex(trusted, r"contents/Scripts/ci-checkout\.sh\?ref=\$\{?\w+")
+        review = by_id(self.raw_steps, "checkout")
+        self.assertNotIn("contents/", code(review))  # the checkout step runs what trusted downloaded
+        env = step_env(review)
+        self.assertEqual(env["CI_REF"].count("github.sha"), 1)
 
     def test_no_pr_code_runs_and_nothing_falls_back_to_the_workspace(self):
         for step in self.steps:
@@ -429,10 +772,15 @@ class ReviewTests(unittest.TestCase):
             self.assertNotRegex(step, r"(?m)^\s*(\./)?(Scripts|\.github)/\S+")
             self.assertNotRegex(step, r"(?m)\bmake\b")
         review = next(x for x in self.steps if "review.py" in x)
-        self.assertRegex(review, r"origin/\$\{?\w*[Bb][Aa][Ss][Ee]\w*\}?:\.github/review/review\.py"
-                                 r"|contents/\.github/review/review\.py\?ref=\$\{?\w*[Bb][Aa][Ss][Ee]")
+        self.assertRegex(review, r"git [^\n]*show \"\$\{?BASE_SHA\}?:\.github/review/review\.py\"")
+        self.assertNotRegex(review, r"origin/\$")  # not the fetched branch, which can have moved
+        self.assertNotRegex(review, r"contents/\.github/review/review\.py\?ref=\$\{?\w*[Bb][Aa][Ss][Ee]\b(?!_SHA)")
         self.assertRegex(review, r"python3 (-\w+ )*\"?\$\{?(script|RUNNER_TEMP)")
         self.assertNotRegex(review, r"2>\s*/dev/null\s*\|\|")
+
+    def test_the_review_step_reads_the_pinned_sha_from_the_trusted_step(self):
+        env = step_env(next(x for x in self.raw_steps if "review.py" in x and "python3" in x))
+        self.assertIn("steps.trusted.outputs.sha", env.get("BASE_SHA", ""))
 
     def test_a_base_script_that_cannot_be_read_fails_the_step(self):
         """Fail closed: both scripts are fetched in a step that stops on an error (bash -e), with nothing after the read
@@ -443,10 +791,57 @@ class ReviewTests(unittest.TestCase):
                 self.assertNotRegex(step, r"(?m)^\s+shell:\s*(?!bash\b)")
                 self.assertNotRegex(step, r"contents/[^\n]*\|\s*(true|:)\s*$")
 
+    def run_review_step(self, sha_has_script=True):
+        """The Review step's script in a small repo whose origin/mainline and pinned commit hold different review.py."""
+        tmp = Path(tempfile.mkdtemp(prefix="ci-review-step."))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        repo = tmp / "repo"
+        repo.mkdir()
+        run = lambda *a: subprocess.run(a, cwd=repo, env=dict(os.environ, **GIT_ENV), check=True, capture_output=True,
+                                        text=True).stdout.strip()
+        run("git", "init", "-q", "-b", "work")
+        (repo / ".github/review").mkdir(parents=True)
+        (repo / ".github/review/review.py").write_text("PINNED-SCRIPT\n")
+        run("git", "add", "-A")
+        run("git", "commit", "-q", "-m", "pinned")
+        pinned = run("git", "rev-parse", "HEAD")
+        (repo / ".github/review/review.py").write_text("ORIGIN-SCRIPT\n")
+        run("git", "commit", "-q", "-am", "moved")
+        run("git", "update-ref", "refs/remotes/origin/mainline", "HEAD")
+        if not sha_has_script:
+            run("git", "rm", "-q", ".github/review/review.py")
+            run("git", "commit", "-q", "-m", "none")
+            pinned = run("git", "rev-parse", "HEAD")
+        bin_dir = tmp / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "python3").write_text('#!/bin/sh\ncat "$1"\necho "args: $*"\n')
+        (bin_dir / "python3").chmod(0o755)
+        (tmp / "runner").mkdir()
+        step = next(x for x in self.raw_steps if "review.py" in x and "python3" in x)
+        env = {"RUNNER_TEMP": str(tmp / "runner"), "GH_TOKEN": "synthetic-token", "PR": "7", "BASE": "mainline",
+               "REVIEW_BASE": "mainline", "BASE_SHA": pinned, "REVIEW_HEAD": SHA, "GITHUB_REPOSITORY": "owner/name"}
+        for name in step_env(step):
+            env.setdefault(name, "")
+        return bash(run_script(step), env, cwd=repo, path=str(bin_dir))
+
+    def test_the_review_step_runs_the_script_of_the_pinned_sha_not_the_fetched_branch(self):
+        ran = self.run_review_step()
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn("PINNED-SCRIPT", ran.stdout)
+        self.assertNotIn("ORIGIN-SCRIPT", ran.stdout)
+        self.assertIn("args:", ran.stdout)
+        self.assertIn(" 7", ran.stdout)
+
+    def test_a_pinned_sha_without_review_py_fails_the_review_step(self):
+        ran = self.run_review_step(sha_has_script=False)
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertNotIn("ORIGIN-SCRIPT", ran.stdout)
+        self.assertNotIn("args:", ran.stdout)
+
     # The checkout starts from an empty .git; a manual run reviews the PR's head (a PR with conflicts has no merge
     # ref); the review gets the validated base.
     def test_the_checkout_starts_fresh_and_a_manual_run_takes_the_prs_head_ref(self):
-        env = step_env(next(x for x in self.raw_steps if CHECKOUT in x))
+        env = step_env(by_id(self.raw_steps, "checkout"))
         self.assertEqual(env.get("CI_FRESH"), "1")
         ref = env["CI_REF"]
         self.assertIn("github.sha", ref)
@@ -462,6 +857,15 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("steps.validate.outputs.base", value)
         self.assertIn("||", value)
 
+    # N4: the head the event is about.
+    def test_the_review_step_passes_the_events_head_to_review_py(self):
+        review = next(x for x in self.raw_steps if "review.py" in x and "python3" in x)
+        value = step_env(review).get("REVIEW_HEAD", "")
+        self.assertIn("github.event.pull_request.head.sha", value)
+        self.assertIn("steps.validate.outputs.head", value)
+        self.assertIn("||", value)
+        self.assertLess(value.index("github.event.pull_request.head.sha"), value.index("steps.validate.outputs.head"))
+
     # R3: a dispatch is validated first.
     def validate_step(self):
         found = [i for i, x in enumerate(self.steps) if "gh api" in x]
@@ -475,6 +879,7 @@ class ReviewTests(unittest.TestCase):
         checkout = next(i for i, x in enumerate(self.steps) if CHECKOUT in x)
         self.assertLess(0, checkout)
         self.assertNotIn(CHECKOUT, step)
+        self.assertEqual(step_id(self.raw_steps[0]), "validate")
         condition = step_if(self.raw_steps[0])
         self.assertIn("workflow_dispatch", condition)
         for word in ("pulls/", "draft", "state", "full_name", "mainline", "release-"):
@@ -506,7 +911,8 @@ if [ -n "$jq_expr" ]; then printf '%s' "$STUB_JSON" | jq -r "$jq_expr"; else pri
         stub.chmod(0o755)
         return str(bin_dir)
 
-    def validate(self, pr, head="owner/name", draft=False, state="open", base="mainline", exit_code=0, event=None):
+    def validate(self, pr, head="owner/name", draft=False, state="open", base="mainline", exit_code=0, event=None,
+                 sha="0" * 40):
         tmp = Path(tempfile.mkdtemp(prefix="ci-validate."))
         self.addCleanup(shutil.rmtree, tmp, True)
         path = self.stub_gh(tmp)
@@ -514,7 +920,7 @@ if [ -n "$jq_expr" ]; then printf '%s' "$STUB_JSON" | jq -r "$jq_expr"; else pri
         self.assertNotIn(CHECKOUT, step, "the first step is not a validation")
         self.assertIn("gh api", step)
         pull = {"number": 123, "state": state, "draft": draft, "base": {"ref": base},
-                "head": {"ref": "topic", "sha": "0" * 40, "repo": None if head is None else {"full_name": head}}}
+                "head": {"ref": "topic", "sha": sha, "repo": None if head is None else {"full_name": head}}}
         import json
         env = {"GITHUB_REPOSITORY": "owner/name", "GITHUB_EVENT_NAME": event or "workflow_dispatch",
                "GITHUB_OUTPUT": str(tmp / "out"), "GITHUB_ENV": str(tmp / "envfile"), "RUNNER_TEMP": str(tmp),
@@ -533,6 +939,7 @@ if [ -n "$jq_expr" ]; then printf '%s' "$STUB_JSON" | jq -r "$jq_expr"; else pri
         for name in ("out", "envfile"):
             (tmp / name).write_text("")
         ran = bash(run_script(step), env, cwd=tmp, path=path)
+        self.validate_out = (tmp / "out").read_text()
         return ran, (tmp / "calls").read_text()
 
     def test_validation_passes_a_good_pr(self):
@@ -557,6 +964,20 @@ if [ -n "$jq_expr" ]; then printf '%s' "$STUB_JSON" | jq -r "$jq_expr"; else pri
             with self.subTest(label):
                 ran, _ = self.validate(**given)
                 self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+
+    def test_validation_outputs_the_head_sha_and_fails_on_a_malformed_one(self):
+        good = "0123456789abcdef" * 2 + "01234567"
+        ran, _ = self.validate("123", sha=good)
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertIn(f"head={good}", self.validate_out.splitlines())
+        self.assertIn("base=mainline", self.validate_out.splitlines())
+        bad = {"short": "abc123", "39": "a" * 39, "41": "a" * 41, "uppercase": "A" * 40, "not hex": "z" * 40,
+               "empty": "", "null": "null", "with a space": "a" * 20 + " " + "a" * 19}
+        for label, sha in bad.items():
+            with self.subTest(label):
+                ran, _ = self.validate("123", sha=sha)
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertNotRegex(self.validate_out, r"(?m)^head=")
 
     def test_a_non_numeric_input_never_reaches_gh(self):
         for pr in ("abc", "1; echo x", "-5", "x/../y"):

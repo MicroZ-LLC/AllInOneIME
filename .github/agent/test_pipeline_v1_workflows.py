@@ -323,10 +323,11 @@ class Policy(unittest.TestCase):
         self.assertEqual(follow_up["steps"][-1].get("id"), "check")
         repro_steps = [step for step in steps(mac) if step.get("id") == "repro" or "REPRO_TESTS" in repr(step.get("env"))]
         self.assertEqual(len(repro_steps), 1)
-        checkout_ids = [x.get("id") for x in steps(mac) if "ci-checkout.sh" in (x.get("run") or "")]
-        self.assertTrue(checkout_ids[0], "the checkout step has an id")
+        self.assertEqual([x.get("id") for x in steps(mac) if x.get("id") in ("checkout", "bootstrap-clean")],
+                         ["checkout", "bootstrap-clean"])
         self.assertEqual(set(expression(repro_steps[0].get("if")).split(" && ")), {
-            "!cancelled()", f"steps.{checkout_ids[0]}.outcome == 'success'",
+            "!cancelled()",
+            "(steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success')",
             "needs.follow-up-check.outputs.repro == 'true'", "!github.event.pull_request.draft",
             "needs.follow-up-check.outputs.draft != 'true'"})
         self.assertEqual(repro_steps[0].get("id"), "repro")
@@ -362,6 +363,8 @@ class Policy(unittest.TestCase):
                         NEEDS_REPRO="false")
             case.update(given)
             known = case["NEEDS_MAC"] in ("true", "false") and case["NEEDS_UPDATE"] in ("true", "false")
+            # The updater's test is a step of mac-test: no Mac tests with the updater's test needed is inconsistent.
+            known = known and not (case["NEEDS_MAC"] == "false" and case["NEEDS_UPDATE"] == "true")
             expected = known and case["FORK"] == "false" and case["CHANGES"] == case["LINT"] == "success" and \
                 passed(case["MAC"], case["NEEDS_MAC"]) and case["FOLLOW_UP"] == "success" and \
                 passed(case["REPRO"], case["NEEDS_REPRO"])
@@ -390,10 +393,21 @@ class Policy(unittest.TestCase):
 
     def mac_steps(self):
         mac = self.quality["mac-test"]
-        checkout = [s for s in steps(mac) if "ci-checkout.sh" in (s.get("run") or "")]
+        checkout = [s for s in steps(mac) if s.get("id") == "checkout"]
         self.assertEqual(len(checkout), 1)
-        self.assertEqual([s for s in steps(mac) if "review" in repr(s).lower()], [])  # the review is review.yml's
-        others = [s for s in steps(mac) if s is not checkout[0]]
+        self.assertEqual([s for s in steps(mac) if re.search(r"\breview\b|review\.py", repr(s).lower())], [])  # review.yml's
+        # The trusted step (reads the base's SHA and the script, with the token) and the bootstrap (actions/checkout)
+        # are the checkout's neighbours; the steps after them are "others".
+        trusted = [s for s in steps(mac) if s.get("id") == "trusted"]
+        self.assertEqual(len(trusted), 1)
+        self.assertEqual(sorted(k for k in as_map(trusted[0].get("env")) if "TOKEN" in k), ["GH_TOKEN"])
+        bootstrap = [s for s in steps(mac) if s.get("id") == "bootstrap"]
+        self.assertEqual([s.get("uses") for s in bootstrap], ["actions/checkout@v5"])
+        self.assertEqual(as_map(bootstrap[0].get("with")).get("persist-credentials"), "false")
+        self.assertEqual([s.get("uses") for s in steps(mac) if "actions/checkout" in (s.get("uses") or "")],
+                         ["actions/checkout@v5"])
+        neighbours = ("trusted", "checkout", "bootstrap", "bootstrap-clean")
+        others = [s for s in steps(mac) if s.get("id") not in neighbours]
         repro = [s for s in steps(mac) if s.get("id") == "repro"]
         self.assertEqual(len(repro), 1)
         return mac, checkout[0], others, repro[0]
