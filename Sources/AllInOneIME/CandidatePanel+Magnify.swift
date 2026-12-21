@@ -94,7 +94,9 @@ extension CandidateView {
         let layout = rowLayouts[index], row = model.rows[index]
         let action = actionArea(layout, row)
         guard let parts = layout.parts else {
-            let plain = MagnifiedParts(scale: 1, primary: layout.textFrame, baseline: layout.lineMidY,
+            let first = Self.line(of: primaryText(row, header: layout.header, selected: index == model.highlighted),
+                                  font: Fonts.text(for: row.kind, selected: index == model.highlighted))
+            let plain = MagnifiedParts(scale: 1, primary: layout.textFrame, baseline: layout.textFrame.minY + first.baseline,
                                        keycap: layout.labelFrame.isEmpty ? nil : layout.labelFrame, description: nil, descriptionText: nil,
                                        action: action)
             return PlacedRow(parts: plain, anchor: layout.textFrame.origin)

@@ -503,9 +503,9 @@ final class CandidateView: NSView {
             ink = accentInk(dark: dark)
         }
         let tint = selectionTint(accent: accent, background: panel, dark: dark)
-        let highlight = panel.withAlphaComponent(1).blended(withFraction: tint.alpha, of: tint.color) ?? panel
-        ink = readableInk(ink, over: highlight, dark: dark)
         guard increaseContrast else {
+            let highlight = panel.withAlphaComponent(1).blended(withFraction: tint.alpha, of: tint.color) ?? panel
+            ink = readableInk(ink, over: highlight, accent: accent, dark: dark)
             return Palette(rowComment: .secondaryLabelColor, pillNumber: .secondaryLabelColor, footerColor: .secondaryLabelColor,
                            selectedFill: tint.color.withAlphaComponent(tint.alpha), selectedBorder: nil, selectedBorderWidth: 0,
                            selectedInk: ink)
@@ -515,19 +515,10 @@ final class CandidateView: NSView {
                        selectedBorderWidth: 1, selectedInk: .labelColor)
     }
 
-    private static func readableInk(_ ink: NSColor, over highlight: NSColor, dark: Bool) -> NSColor {
-        let target: NSColor = dark ? .white : .black
-        for step in stride(from: CGFloat(0), through: 1, by: 0.05) {
-            let candidate = step == 0 ? ink : ink.blended(withFraction: step, of: target) ?? ink
-            if candidate.contrastRatio(over: highlight) >= Metrics.readableContrast { return candidate }
-        }
-        return target
-    }
-
     static var increasesContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
 
     private static func selectionTint(accent: NSColor, background: NSColor, dark: Bool) -> (color: NSColor, alpha: CGFloat) {
-        let key = TintKey(accent: [accent.redComponent, accent.greenComponent, accent.blueComponent], dark: dark)
+        let key = tintKey(accent, dark: dark)
         if let tint = tints[key] { return tint }
         var tint = (color: accent, alpha: CGFloat(0.5))
         search: for shade in stride(from: CGFloat(0), through: 0.9, by: 0.1) {
@@ -542,7 +533,7 @@ final class CandidateView: NSView {
         return tint
     }
 
-    private struct TintKey: Hashable {
+    struct TintKey: Hashable {
         var accent: [CGFloat]
         var dark: Bool
     }
@@ -723,7 +714,8 @@ final class CandidateView: NSView {
             headerFrame = NSRect(x: p + Metrics.rowInsetX, y: y + Metrics.rowInsetY, width: Metrics.maxTextWidth, height: size.height)
             y += size.height + 2 * Metrics.rowInsetY
         }
-        var cellsWidth: CGFloat = 0; y += topRuleY == y ? Metrics.ruleClearance : 0
+        var cellsWidth: CGFloat = 0
+        y += ruleClearance(at: y)
         if horizontal { (y, cellsWidth) = layoutCells(top: y) }
         let rowsTop = y
         textInset = horizontal ? rowLayouts.first?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
@@ -736,14 +728,7 @@ final class CandidateView: NSView {
             y = laidOut.layout.frame.maxY + (laidOut.layout.header ? Metrics.headerRowGap : 0)
         }
         skeletons = []
-        if !horizontal, !model.transcript, model.pending > 0 {
-            let font = Fonts.english
-            let height = max(ceil(font.ascender - font.descender + font.leading), labelColumn > 0 ? Metrics.keycapSize : 0) + 2 * Metrics.rowInsetY
-            for _ in 0..<min(model.pending, Metrics.skeletonBars.count) {
-                skeletons.append((NSRect(x: p, y: y, width: 0, height: height), nil, .zero))
-                y += height
-            }
-        }
+        if !horizontal, !model.transcript, model.pending > 0 { y = layoutSkeletons(top: y, labelColumn: labelColumn) }
         let rowsBottom = y
 
         statusFrame = nil
@@ -988,7 +973,7 @@ final class CandidateView: NSView {
             NSBezierPath(roundedRect: frame, xRadius: radius(frame), yRadius: radius(frame)).fill()
         }
         if let frame = selectionFrame { drawSelection(frame, radius: radius(frame)) }
-        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(layout.frame) {
+        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(drawnFrame(layout)) {
             drawRow(model.rows[index], index: index, layout: layout, dark: dark)
         }
         for skeleton in skeletons {

@@ -2,6 +2,28 @@ import AllInOneIMECore
 import AppKit
 
 extension CandidateView {
+    static var inks: [TintKey: NSColor] = [:]
+
+    static func readableInk(_ ink: NSColor, over highlight: NSColor, accent: NSColor, dark: Bool) -> NSColor {
+        let key = tintKey(accent, dark: dark)
+        if let made = inks[key] { return made }
+        let target: NSColor = dark ? .white : .black
+        var made = target
+        for step in stride(from: CGFloat(0), through: 1, by: 0.05) {
+            let candidate = step == 0 ? ink : ink.blended(withFraction: step, of: target) ?? ink
+            if candidate.contrastRatio(over: highlight) >= Metrics.readableContrast {
+                made = candidate
+                break
+            }
+        }
+        inks[key] = made
+        return made
+    }
+
+    static func tintKey(_ accent: NSColor, dark: Bool) -> TintKey {
+        TintKey(accent: [accent.redComponent, accent.greenComponent, accent.blueComponent], dark: dark)
+    }
+
     func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         if let chatLook, row.chatLine != nil { return chatLook.drawRow(self, row, index: index, layout: layout, dark: dark) }
         let highlighted = index == model.highlighted
@@ -15,6 +37,10 @@ extension CandidateView {
         }
         guard !model.horizontal else { return }
         drawTrailing(row, layout: layout, highlighted: highlighted, dark: dark)
+    }
+
+    func drawnFrame(_ layout: RowLayout) -> NSRect {
+        layout.header ? NSRect(x: layout.frame.minX, y: layout.frame.minY, width: layout.frame.width, height: layout.frame.height + Metrics.headerRowGap) : layout.frame
     }
 
     private func drawLabel(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, scale: CGFloat, dark: Bool) {
@@ -211,7 +237,6 @@ extension CandidateView {
         NSColor.separatorColor.setFill()
         NSRect(x: left, y: y, width: right - left, height: 0.5).fill()
     }
-
 
     private static func tagColors(_ tint: String, dark: Bool) -> (fill: NSColor, ink: NSColor) {
         if let colors = tagColorsMade[TagTint(tint: tint, dark: dark)] { return colors }

@@ -24,7 +24,28 @@ struct RowParts {
     var textHeight: CGFloat { ceil(line.height + secondHeight) }
 }
 
+struct PartsKey: Hashable {
+    var text: String
+    var comment: String
+    var second: String
+    var lead: String
+    var kind: String
+    var isComplete: Bool
+    var plain: Bool
+    var header: Bool
+    var limit: CGFloat
+    var truncating: Bool
+    var centred: Bool
+}
+
+struct MadeParts {
+    var parts: RowParts?
+}
+
 extension CandidateView {
+    static var linesMade: [NSAttributedString: RowLine] = [:]
+    static var partsMade: [PartsKey: MadeParts] = [:]
+
     func primaryText(_ row: PanelModel.Row, header: Bool, selected: Bool) -> NSAttributedString {
         let ink: NSColor = header || row.kind == .original ? .secondaryLabelColor : .labelColor
         let font = Fonts.text(for: row.kind, selected: selected)
@@ -78,6 +99,14 @@ extension CandidateView {
     }
 
     static func line(of text: NSAttributedString, font: NSFont) -> RowLine {
+        if let known = linesMade[text] { return known }
+        if linesMade.count > 400 { linesMade.removeAll(keepingCapacity: true) }
+        let made = measuredLine(of: text, font: font)
+        linesMade[text] = made
+        return made
+    }
+
+    private static func measuredLine(of text: NSAttributedString, font: NSFont) -> RowLine {
         let storage = NSTextStorage(attributedString: text)
         let layout = NSLayoutManager()
         let container = NSTextContainer(size: NSSize(width: 1_000_000, height: 1_000_000))
@@ -91,7 +120,20 @@ extension CandidateView {
     }
 
     func rowParts(_ row: PanelModel.Row, header: Bool, limit: CGFloat, truncating: Bool, centred: Bool = false) -> RowParts? {
-        guard row.chatLine == nil, !row.text.contains("\n") else { return nil }
+        let comment = shownComment(row, header: header)
+        let key = PartsKey(text: row.text, comment: comment, second: row.secondLine ?? "", lead: row.lead ?? "", kind: "\(row.kind)",
+                           isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating,
+                           centred: centred)
+        if let known = Self.partsMade[key] { return known.parts }
+        if Self.partsMade.count > 400 { Self.partsMade.removeAll(keepingCapacity: true) }
+        let made = makeRowParts(row, comment: comment, header: header, limit: limit, truncating: truncating, centred: centred)
+        Self.partsMade[key] = MadeParts(parts: made)
+        return made
+    }
+
+    private func makeRowParts(_ row: PanelModel.Row, comment: String, header: Bool, limit: CGFloat, truncating: Bool,
+                              centred: Bool) -> RowParts? {
+        guard row.chatLine == nil, !row.text.contains(where: \.isNewline), !comment.contains(where: \.isNewline) else { return nil }
         let selected = primaryText(row, header: header, selected: true)
         let selectedWidth = selected.size().width
         let reserved = ceil(selectedWidth * CGFloat(RowMagnification.peak))
@@ -104,7 +146,6 @@ extension CandidateView {
             line: Self.line(of: selected, font: font), reserved: reserved,
             description: nil, descriptionWidth: 0, descriptionLine: RowLine(baseline: 0, height: 0),
             secondWidth: secondSize.width, secondHeight: secondSize.height, centred: centred)
-        let comment = shownComment(row, header: header)
         guard !comment.isEmpty, let description = shownDescription(comment, room: limit - parts.reserved - Metrics.descriptionGap,
                                                                    truncating: truncating) else { return parts }
         parts.description = description.string
@@ -117,6 +158,22 @@ extension CandidateView {
         let text = commentText(comment)
         let shown = truncating ? Self.fitted(text, width: room) : text
         return ceil(shown.size().width) <= room ? shown : nil
+    }
+
+    func ruleClearance(at y: CGFloat) -> CGFloat {
+        let rowsFollow = !model.rows.isEmpty || (model.pending > 0 && !model.transcript)
+        return topRuleY == y && rowsFollow && chatLook == nil ? Metrics.ruleClearance : 0
+    }
+
+    func layoutSkeletons(top: CGFloat, labelColumn: CGFloat) -> CGFloat {
+        let font = Fonts.english
+        let height = max(ceil(font.ascender - font.descender + font.leading), labelColumn > 0 ? Metrics.keycapSize : 0) + 2 * Metrics.rowInsetY
+        var y = top
+        for _ in 0..<min(model.pending, Metrics.skeletonBars.count) {
+            skeletons.append((NSRect(x: Metrics.padding, y: y, width: 0, height: height), nil, .zero))
+            y += height
+        }
+        return y
     }
 
     func layoutRow(_ row: PanelModel.Row, index: Int, top y: CGFloat, inset: CGFloat, labelWidth: CGFloat,
