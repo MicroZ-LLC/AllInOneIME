@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# The independent review of one PR (quality.yml's mac-test job; .github/workflows/review.yml runs it again by hand): another model than the one that likely wrote the
+# The independent review of one PR (.github/workflows/review.yml runs it, on a PR event or by hand): another model than the one that likely wrote the
 # change reads its diff with the fixed prompt in .github/review/prompt.md (the base branch's copy, so a PR can't soften
 # its own review) and answers in JSON; this posts that as one comment on the PR (edited in place on later pushes) and
 # sets the commit status `review` on the PR's head: failure only for a high-confidence correctness or privacy finding

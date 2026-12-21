@@ -138,11 +138,13 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   (GitHub runs repro-check and the gate again after it). The label `owner-design-ok` (description "The owner looked at
   the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
   it to a pull request.
-- **review** (inside the mac-test job of `.github/workflows/quality.yml`, in the background while the tests run; for a
-  pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a draft
-  or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code), as one
-  comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
-  problem. `.github/workflows/review.yml` runs it again by hand for one pull request.
+- **review** (its own workflow, `.github/workflows/review.yml`, on the other Mac mini runner, in parallel with mac-test;
+  for a pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a
+  draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code),
+  as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
+  problem. The same workflow runs it again by hand for one pull request (Run workflow, the number; checked first: open,
+  from this repository, not a draft, into `mainline` or a release branch). Neither it nor mac-test runs a script of the
+  pull request: both read their checkout script (and the review its `review.py`) from the base branch.
 
 `make lint` holds the code that predates it to baselines: `.swiftlint.baseline.json` (the SwiftLint violations then)
 and `Scripts/oversized-files.txt` (the files over 400 lines of code, which may not grow). New code meets the rules, and

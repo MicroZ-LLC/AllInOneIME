@@ -18,12 +18,11 @@
 #
 # The Mac mini's job (mac-test) is one job with one checkout, made by Scripts/ci-checkout.sh instead of actions/checkout
 # (its submodule calls took about 90 s each, about 10 per job, in a repository with no submodules; the fetch itself
-# takes a second). In it, in this order: the checkout; the independent review (.github/review/review.py, as review.yml
-# used to run it) in the background, for a pull request that was opened, pushed to, reopened or marked ready (not for
-# an edit of its body or labels, a draft or a fork); `make test-mac`; the updater's test when needed; the pull
+# takes a second). In it, in this order: the checkout; `make test-mac`; the updater's test when needed; the pull
 # request's reproduction check (`Bug fix: yes`, as the former job repro-check; its result is this job's output `repro`,
-# which the gate reads); then the wait for the review. The review's own failure never fails this job: the status
-# `review` is what the branch protection reads. review.yml is only a manual rerun of it for one PR.
+# which the gate reads). Its token only reads (contents: read), and the checkout script is read from the base branch for
+# a pull request, from the pushed commit for a push: never from the change under test. The independent review is not
+# here: review.yml runs it, in parallel on the other Mac mini runner, and sets the status `review`.
 name: Quality
 
 on:
@@ -51,8 +50,6 @@ env:
   BASE: ${{ github.base_ref || inputs.base }}
   # A push's previous commit: the core's pin may not move back from it (make lint's core-pin; empty for a new branch).
   BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
-  # The pull request event's action (the review runs for some only; no job reads github.event.action itself).
-  EVENT_ACTION: ${{ github.event.action }}
 
 jobs:
   lint:
@@ -105,6 +102,7 @@ jobs:
           persist-credentials: false
       - id: scope
         run: |
+          set -o pipefail
           if [ "$GITHUB_EVENT_NAME" = push ] || [ -z "$BASE" ]; then
             # The updater's end-to-end test too on a release branch: what is released is updated with it.
             case $GITHUB_REF_NAME in release-*) update=true ;; *) update=false ;; esac
@@ -116,14 +114,20 @@ jobs:
           # How many, not the paths: a path may hold a workflow command (`::` first, `##[` anywhere in a line), which
           # the runner would act on in this log (a draft of the agent pipeline's runs this too).
           echo "$(wc -l < "$RUNNER_TEMP/changed" | tr -d ' ') paths changed since $BASE"
-          Scripts/test-scope.sh < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+          Scripts/test-scope.sh < "$RUNNER_TEMP/changed" | tee "$RUNNER_TEMP/scope"
+          # Exactly one `mac` and one `update`, each true or false: anything else fails here, not downstream.
+          for name in mac update; do
+            [ "$(grep -c "^$name=" "$RUNNER_TEMP/scope")" = 1 ] && grep -qx "$name=\(true\|false\)" "$RUNNER_TEMP/scope" \
+              || { echo "::error::test-scope.sh printed no valid $name=true|false"; exit 1; }
+          done
+          cat "$RUNNER_TEMP/scope" >> "$GITHUB_OUTPUT"
 
   mac-test:
     name: "Quality gate: mac-test"
     needs: [changes, follow-up-check]
     # Not for a draft (the Mac mini runs a PR's code only once the owner has read it), and not for a fork (the two jobs it
     # needs skip then). It runs for every other change, even when no Mac test is needed (the changes job's `mac`): the
-    # review and the reproduction check still do; the tests' steps skip then.
+    # reproduction check still does; the tests' steps skip then.
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.result == 'success' && needs.follow-up-check.result == 'success' }}
     # On the Mac mini: GitHub's macOS machines are too slow for the Mac tests' timings (78 failures there on 2026-11-14),
     # and for the core's in its Scripts/hosted-runner-skips.txt, which the Core repository's CI skips and `make test-mac`
@@ -132,53 +136,30 @@ jobs:
     timeout-minutes: 150
     permissions:
       contents: read
-      pull-requests: write    # the review's one comment
-      statuses: write         # the status `review`
     outputs:
       repro: ${{ steps.repro.outputs.result }}
     steps:
       - name: Check out (one fetch, no submodule calls)
-        # The script is read from the commit being checked out through the API, because the workspace holds the last
-        # run's (maybe none, maybe older); it falls back to the workspace's copy. .build stays: the packages' checkouts
-        # (the core's among them, at the pin) and builds, the core's tests' too (.build/core-tests). The token (contents:
-        # read) reaches git only in the environment of its fetch.
+        id: checkout
+        # The script is read through the API, because the workspace holds the last run's (maybe none, maybe older), and
+        # from a ref the change under test doesn't control: the base branch for a pull request, the pushed commit for a
+        # push or a manual run. It fails the step when it can't be read; nothing falls back to the workspace's copy.
+        # .build stays: the packages' checkouts (the core's among them, at the pin) and builds, the core's tests' too
+        # (.build/core-tests). The token (contents: read) reaches git only in the environment of its fetch.
         env:
           CI_REPO: ${{ github.repository }}
           CI_REF: ${{ github.sha }}
           CI_TOKEN: ${{ github.token }}
           CI_FETCH_BASE: ${{ github.base_ref || inputs.base }}
           CI_FETCH_ALL: "1"
+          SCRIPT_REF: ${{ github.event_name == 'pull_request' && github.base_ref || github.sha }}
         run: |
-          path=Scripts/ci-checkout.sh
+          set -euo pipefail
           script=$RUNNER_TEMP/ci-checkout.sh
           GH_TOKEN=$CI_TOKEN gh api -H 'Accept: application/vnd.github.raw' \
-            "repos/$CI_REPO/contents/$path?ref=$CI_REF" > "$script" 2>/dev/null || cp "$path" "$script"
+            "repos/$CI_REPO/contents/Scripts/ci-checkout.sh?ref=$SCRIPT_REF" > "$script"
+          [ -s "$script" ] || { echo "::error::Scripts/ci-checkout.sh could not be read at $SCRIPT_REF"; exit 1; }
           bash "$script"
-      - name: The review, in the background (while the tests run)
-        # The base branch's review.py, as its prompt: a PR can't change how it is reviewed. It runs in its own worktree
-        # (it checks the PR's head out there), without touching the tests' files; the reviewer's CLI gets no GitHub token
-        # (review.py hands it only the names it lists), review.py itself gets the token for the comment and the status.
-        if: ${{ github.event_name == 'pull_request' && contains(fromJSON('["opened","synchronize","reopened","ready_for_review"]'), env.EVENT_ACTION) && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          case $PR in ''|*[!0-9]*) echo "::error::not a PR number: $PR"; exit 1 ;; esac
-          # Codex and Claude Code install into ~/.local/bin, which the runner's service doesn't have on its PATH.
-          export PATH="$HOME/.local/bin:$PATH"
-          script=$RUNNER_TEMP/review.py
-          git show "origin/$BASE:.github/review/review.py" > "$script" 2>/dev/null || cp .github/review/review.py "$script"
-          tree=$RUNNER_TEMP/review-tree
-          git worktree prune
-          rm -rf "$tree" "$RUNNER_TEMP/review.rc" "$RUNNER_TEMP/review.log"
-          git worktree add -q --detach "$tree" HEAD
-          (
-            cd "$tree"
-            GITHUB_WORKSPACE=$tree python3 "$script" "$PR" > "$RUNNER_TEMP/review.log" 2>&1 < /dev/null
-            echo $? > "$RUNNER_TEMP/review.rc.tmp"
-            mv "$RUNNER_TEMP/review.rc.tmp" "$RUNNER_TEMP/review.rc"
-          ) > /dev/null 2>&1 &
-          echo "REVIEW_STARTED=true" >> "$GITHUB_ENV"
       - name: What earlier test runs left in TMPDIR, over 6 hours old
         # A run killed midway leaves its TMPDIR folder (Scripts/test-tmpdir.sh); older runs left one per test, and
         # 246,000 of them filled this disk (2026-11-16). Only names the tests make (Scripts/sweep-test-tmp.sh).
@@ -244,7 +225,7 @@ jobs:
           export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
           make update-test
       - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
-        if: ${{ !cancelled() && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
           PR_BASE: ${{ needs.follow-up-check.outputs.base }}
         run: |
@@ -260,7 +241,7 @@ jobs:
           fi
       - name: The PR's reproduction tests, on the base
         id: repro
-        if: ${{ !cancelled() && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
           PR_BASE: ${{ needs.follow-up-check.outputs.base }}
           REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
@@ -286,21 +267,6 @@ jobs:
             --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
             --prepare "$REPRO_PREPARE"
           echo "result=passed" >> "$GITHUB_OUTPUT"
-      - name: The review's result
-        # The review has had the tests' time; wait for what is left of it (the reviewers' limit is 25 minutes each). Its own
-        # failure never fails this job: the status `review` says how it went.
-        if: ${{ !cancelled() && env.REVIEW_STARTED == 'true' }}
-        continue-on-error: true
-        run: |
-          echo "The review: wait for it, at most 55 minutes."
-          for _ in $(seq 660); do
-            [ -f "$RUNNER_TEMP/review.rc" ] && break
-            sleep 5
-          done
-          cat "$RUNNER_TEMP/review.log" 2>/dev/null || true
-          rc=$(cat "$RUNNER_TEMP/review.rc" 2>/dev/null || echo unfinished)
-          git worktree remove --force "$RUNNER_TEMP/review-tree" 2>/dev/null || true
-          [ "$rc" = 0 ] || echo "::warning::The review ended with: $rc (the status review has the details; run the Review workflow again)"
       - name: Keep the flaky tests' names (the weekly health report counts them)
         if: ${{ !cancelled() && env.FLAKY_TESTS_FILE != '' }}
         uses: actions/upload-artifact@v4
@@ -399,6 +365,13 @@ jobs:
           echo "changes: $CHANGES (Mac tests needed: ${NEEDS_MAC:-?}, the updater's: ${NEEDS_UPDATE:-?})"
           echo "make lint: $LINT; mac-test (with the updater's test when needed): $MAC"
           echo "follow-up-check: $FOLLOW_UP; repro-check: $REPRO (needed: ${NEEDS_REPRO:-?})"
+          # The scope is known: exactly true or false, each. Anything else (the changes job failed, or printed none) fails.
+          for scope in "$NEEDS_MAC" "$NEEDS_UPDATE"; do
+            case $scope in
+              true|false) ;;
+              *) echo "::error::The change's test scope is unknown (mac: '$NEEDS_MAC', updater: '$NEEDS_UPDATE'): the changes job did not say."; exit 1 ;;
+            esac
+          done
           passed() {  # RESULT NEEDED
             [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = false ]; }
           }

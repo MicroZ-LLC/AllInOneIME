@@ -3,7 +3,7 @@
 # through a pull request whose required checks passed on its head as merged with its base's latest (strict), as
 # .github/agent/required-checks.json lists them for the repository: "Quality gate" (.github/workflows/quality.yml:
 # `make lint` and `make test`, the core's tests on GitHub's machines and the Mac's on the Mac mini) and "review"
-# (the status the review sets, from quality.yml's mac-test job), and nobody force-pushes to those branches or deletes them, admins included.
+# (the status the review sets, from review.yml), and nobody force-pushes to those branches or deletes them, admins included.
 # No approval is required: the owner merges (the agent pipeline's PRs too: it opens drafts and merges nothing), and the
 # review is the independent one. It also sets auto-merge, head branches deleted once merged (the pipeline deletes none),
 # and Actions neither creating nor approving PRs (the pipeline's GitHub App opens them). For the owner's integrator to
