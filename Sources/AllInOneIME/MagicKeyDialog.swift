@@ -10,6 +10,7 @@ struct MagicKeyVerdict: Equatable {
     var buttons: [MagicKeyFlow.Button]
     var opens: MagicKeyOpening?
     var saved = false
+    var warning = false
     var spoken: String?
 }
 
@@ -221,12 +222,12 @@ final class MagicKeyDialog: ObservableObject {
         if case let .taken(takers) = result { stillTurnable = takers.contains(where: \.canTurnOff) }
         if failed || stillTurnable {
             let joined = names.joined(separator: ", "), language = self.language
-            let text = ChordInlineText.fitting(joined, width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
+            let text = ChordInlineText.fitting(joined, width: MagicKeyLayout.popoverWarningLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.turnOffFailed(chord: chord, names: $0, language: language)
             }
             let spoken = MagicKeyText.turnOffFailed(chord: chord, names: joined, language: language)
             stage = .verdict(MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts,
-                                             saved: true, spoken: spoken))
+                                             saved: true, warning: true, spoken: spoken))
             MagicChordStatus.shared.check = result
         } else {
             finished = true

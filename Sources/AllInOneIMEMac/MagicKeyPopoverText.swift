@@ -8,8 +8,8 @@ public enum MagicKeyPopoverText {
     public static var noneChoice: String { tr("无", "None") }
     public static var noneHelp: String { tr("不用字符打开命令", "Don't open the commands with a character") }
     public static var characterHint: String { tr("点一下，再按新的字符", "Click, then type the new character") }
-    public static var press: String { tr("按下组合键（最多两个键）…", "Press up to two keys…") }
-    public static var pressRecording: String { tr("请按组合键…", "Press a key combination…") }
+    public static var press: String { tr("点按以录制", "Click to record") }
+    public static var pressRecording: String { tr("按下组合键（最多两个键）…", "Press up to two keys…") }
     public static var escToCancel: String { tr("按 Esc 取消。", "Press Esc to cancel.") }
     public static var recommended: String { tr("推荐", "Recommended") }
     public static var footer: String { tr("组合键在哪里都能用。", "A key combination works anywhere.") }

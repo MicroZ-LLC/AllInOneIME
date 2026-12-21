@@ -12,7 +12,7 @@ struct MagicChordRecorderField: View {
     var body: some View {
         HStack(spacing: 6) {
             Button { dialog.startRecording() } label: {
-                content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                content.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(MagicKeyPopoverText.combination)
@@ -30,7 +30,8 @@ struct MagicChordRecorderField: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(width: MagicKeyLayout.recorderWidth, height: MagicKeyLayout.recorderHeight)
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(height: MagicKeyLayout.recorderHeight)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -43,7 +44,7 @@ struct MagicChordRecorderField: View {
             MagicKeyCaps(chord: chord, height: MagicKeyLayout.recorderKeyHeight)
         } else {
             Text(recording ? MagicKeyPopoverText.pressRecording : MagicKeyPopoverText.press).font(.callout)
-                .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText)).lineLimit(1).fixedSize()
         }
     }
 }

@@ -17,18 +17,25 @@ struct MagicKeyPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            caption(MagicKeyPopoverText.character)
-            characterRow
-            refusedCharacter
-            caption(MagicKeyPopoverText.combination).padding(.top, 2)
-            HStack(spacing: 10) {
-                MagicChordRecorderField(dialog: dialog, settings: settings)
-                if dialog.suggestion != nil { chip }
+            VStack(alignment: .leading, spacing: 10) {
+                caption(MagicKeyPopoverText.character)
+                characterRow
+                characterSlot
+                tryAnotherCharacter
+            }
+            .disabled(dialog.stage == .recording)
+            .opacity(dialog.stage == .recording ? MagicKeyLayout.dimmedOpacity : 1)
+            VStack(alignment: .leading, spacing: 10) {
+                caption(MagicKeyPopoverText.combination).padding(.top, 2)
+                HStack(spacing: 10) {
+                    MagicChordRecorderField(dialog: dialog, settings: settings)
+                    if dialog.suggestion != nil { chip }
+                }
+                combinationSlot
+                verdictButtons
             }
             .disabled(dialog.stage == .recordingCharacter)
             .opacity(dialog.stage == .recordingCharacter ? MagicKeyLayout.dimmedOpacity : 1)
-            result
-            footer
         }
         .padding([.top, .horizontal], MagicKeyLayout.popoverPadding)
         .padding(.bottom, MagicKeyLayout.popoverBottomPadding)
@@ -120,21 +127,33 @@ struct MagicKeyPopover: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    @ViewBuilder private var refusedCharacter: some View {
-        if case let .characterRefused(message) = dialog.stage {
-            VStack(alignment: .leading, spacing: 8) {
+    private func slot<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: MagicKeyLayout.slotHeight, maxHeight: MagicKeyLayout.slotHeight, alignment: .leading)
+    }
+
+    private var characterSlot: some View {
+        slot {
+            switch dialog.stage {
+            case .recordingCharacter:
+                Text(MagicKeyPopoverText.escToCancel)
+                    .font(.system(size: MagicKeyLayout.footerFontSize))
+                    .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+            case let .characterRefused(message):
                 ChordInlineText.text(message, fontSize: MagicKeyLayout.problemFontSize)
                     .font(.system(size: MagicKeyLayout.problemFontSize))
                     .foregroundStyle(Color.magicKey(MagicKeyPalette.problemText))
-                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(ChordInlineText.spoken(message, language: UIText.language))
-                Button(MagicKeyPopoverText.tryAnother) { dialog.tryAnotherCharacter() }.buttonStyle(MagicKeyButtonStyle(prominent: true))
+            default:
+                Color.clear
             }
-        } else if dialog.stage == .recordingCharacter {
-            Text(MagicKeyPopoverText.escToCancel)
-                .font(.system(size: MagicKeyLayout.footerFontSize))
-                .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var tryAnotherCharacter: some View {
+        if case .characterRefused = dialog.stage {
+            Button(MagicKeyPopoverText.tryAnother) { dialog.tryAnotherCharacter() }.buttonStyle(MagicKeyButtonStyle(prominent: true))
         }
     }
 
@@ -155,43 +174,64 @@ struct MagicKeyPopover: View {
         .accessibilityAction { dialog.recordRecommended() }
     }
 
-    @ViewBuilder private var result: some View {
-        if case let .verdict(verdict) = dialog.stage {
-            VStack(alignment: .leading, spacing: 8) {
-                ChordInlineText.text(verdict.text, fontSize: MagicKeyLayout.problemFontSize)
-                    .font(.system(size: MagicKeyLayout.problemFontSize))
-                    .foregroundStyle(Color.magicKey(verdict.isProblem ? MagicKeyPalette.problemText : MagicKeyPalette.secondaryText))
-                    .fixedSize(horizontal: false, vertical: true)
+    private var combinationSlot: some View {
+        slot {
+            switch dialog.stage {
+            case .recording:
+                Text(MagicKeyPopoverText.escToCancel)
+                    .font(.system(size: MagicKeyLayout.footerFontSize))
+                    .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+            case let .verdict(verdict):
+                verdictLine(verdict)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(ChordInlineText.spoken(verdict.spoken ?? verdict.text, language: UIText.language))
-                HStack(spacing: MagicKeyLayout.buttonGap) {
-                    ForEach(verdict.buttons, id: \.self) { button in
-                        switch button {
-                        case .tryAnother:
-                            Button(MagicKeyPopoverText.tryAnother) { dialog.tryAnother() }.buttonStyle(MagicKeyButtonStyle(prominent: true))
-                        case .useAnyway:
-                            Button(MagicKeyPopoverText.useAnyway) { dialog.useAnyway() }.buttonStyle(MagicKeyButtonStyle(prominent: false))
-                        }
-                    }
-                    if let opens = verdict.opens { Button(opens.title) { opens.perform() }.buttonStyle(MagicKeyButtonStyle(prominent: false)) }
-                }
+            default:
+                footer
             }
         }
     }
 
-    private var showsProblem: Bool {
-        switch dialog.stage {
-        case .characterRefused: return true
-        case let .verdict(verdict): return verdict.isProblem
-        default: return false
+    @ViewBuilder private func verdictLine(_ verdict: MagicKeyVerdict) -> some View {
+        let text = ChordInlineText.text(verdict.text, fontSize: MagicKeyLayout.problemFontSize)
+        if verdict.warning {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Color.magicKey(MagicKeyPalette.warning))
+                    .accessibilityHidden(true)
+                text.foregroundStyle(.primary)
+            }
+            .font(.system(size: MagicKeyLayout.problemFontSize))
+        } else {
+            text
+                .font(.system(size: MagicKeyLayout.problemFontSize))
+                .foregroundStyle(Color.magicKey(verdict.isProblem ? MagicKeyPalette.problemText : MagicKeyPalette.secondaryText))
+        }
+    }
+
+    @ViewBuilder private var verdictButtons: some View {
+        if case let .verdict(verdict) = dialog.stage, !verdict.buttons.isEmpty || verdict.opens != nil {
+            HStack(spacing: MagicKeyLayout.buttonGap) {
+                ForEach(verdict.buttons, id: \.self) { button in
+                    switch button {
+                    case .tryAnother:
+                        Button(MagicKeyPopoverText.tryAnother) { dialog.tryAnother() }.buttonStyle(MagicKeyButtonStyle(prominent: true))
+                    case .useAnyway:
+                        Button(MagicKeyPopoverText.useAnyway) { dialog.useAnyway() }.buttonStyle(MagicKeyButtonStyle(prominent: false))
+                    }
+                }
+                if let opens = verdict.opens { Button(opens.title) { opens.perform() }.buttonStyle(MagicKeyButtonStyle(prominent: false)) }
+            }
         }
     }
 
     @ViewBuilder private var footer: some View {
-        if !showsProblem {
-            Text(dialog.stage == .recording ? MagicKeyPopoverText.escToCancel : MagicKeyPopoverText.footer)
-                .font(.system(size: MagicKeyLayout.footerFontSize))
-                .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-                .fixedSize(horizontal: false, vertical: true)
+        let line = Text(MagicKeyPopoverText.footer)
+            .font(.system(size: MagicKeyLayout.footerFontSize))
+            .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+        if dialog.stage == .recordingCharacter {
+            line.hidden().accessibilityHidden(true)
+        } else {
+            line
         }
     }
 }

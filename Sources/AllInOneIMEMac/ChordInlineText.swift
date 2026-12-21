@@ -16,6 +16,9 @@ public enum ChordInlineText {
     private static let openBox: Character = "\u{2423}"
     private static let openingQuote: Character = "\u{201C}"
     private static let modifierSymbols: Set<Character> = ["⌃", "⌥", "⇧", "⌘"]
+    private static let openingParentheses: Set<Character> = ["(", "（"]
+    private static let closingParentheses: Set<Character> = [")", "）"]
+    private static let tailTrimmed: Set<Character> = [" ", ".", ",", ";", ":", "!", "?", "。", "，", "、", "；", "：", "！", "？"]
     private static let clauseEnds: Set<Character> = ["。", "、", "，", "；", "：", "！", "？"]
 
     public static func runs(_ sentence: String) -> [Run] {
@@ -121,14 +124,44 @@ public enum ChordInlineText {
         return String(name.prefix((count + 1) / 2)) + "…" + String(name.suffix(count / 2))
     }
 
-    public static func fitting(_ name: String, width limit: CGFloat, fontSize: CGFloat, sentence: (String) -> String) -> String {
-        let whole = sentence(name)
-        guard width(whole, fontSize: fontSize) > limit, name.count > 2 else { return whole }
-        for count in stride(from: name.count - 1, through: 2, by: -1) {
-            let shortened = sentence(middleTruncated(name, keeping: count))
-            if width(shortened, fontSize: fontSize) <= limit { return shortened }
+    public static let minimumNameLength = 16
+
+    public static func withoutTrailingParenthetical(_ name: String) -> String {
+        guard let last = name.last, closingParentheses.contains(last),
+              let open = name.lastIndex(where: { openingParentheses.contains($0) }) else { return name }
+        let kept = name[..<open].trimmingCharacters(in: .whitespacesAndNewlines)
+        return kept.isEmpty ? name : kept
+    }
+
+    public static func tailTruncated(_ sentence: String, width limit: CGFloat, fontSize: CGFloat) -> String {
+        guard width(sentence, fontSize: fontSize) > limit else { return sentence }
+        func fits(_ prefix: Substring) -> String? {
+            let body = prefix.reversed().drop { tailTrimmed.contains($0) }.reversed()
+            guard !body.isEmpty else { return nil }
+            let candidate = String(body) + "…"
+            return width(candidate, fontSize: fontSize) <= limit ? candidate : nil
         }
-        return sentence(middleTruncated(name, keeping: 2))
+        for index in sentence.indices.reversed() where sentence[index] == " " {
+            if let candidate = fits(sentence[..<index]) { return candidate }
+        }
+        for count in stride(from: sentence.count - 1, through: 1, by: -1) {
+            if let candidate = fits(sentence.prefix(count)) { return candidate }
+        }
+        return String(sentence.prefix(1)) + "…"
+    }
+
+    public static func fitting(_ name: String, width limit: CGFloat, fontSize: CGFloat, sentence: (String) -> String) -> String {
+        func fits(_ line: String) -> Bool { width(line, fontSize: fontSize) <= limit }
+        let whole = sentence(name)
+        if fits(whole) { return whole }
+        let base = withoutTrailingParenthetical(name)
+        if base != name, case let stripped = sentence(base), fits(stripped) { return stripped }
+        for count in stride(from: base.count - 2, through: minimumNameLength, by: -1) {
+            let shortened = sentence(middleTruncated(base, keeping: count))
+            if fits(shortened) { return shortened }
+        }
+        let short = base.count >= minimumNameLength + 2 ? middleTruncated(base, keeping: minimumNameLength) : base
+        return tailTruncated(sentence(short), width: limit, fontSize: fontSize)
     }
 
     private static func kerned(_ string: String, fontSize: CGFloat) -> Text {

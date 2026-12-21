@@ -34,7 +34,8 @@ public enum OpenBoxGlyph {
 
     private static let remembered = Locked<[Request: Metrics]>(initialState: [:])
 
-    public static func minimumStroke(size: CGFloat) -> CGFloat { 1.5 * size / 13 }
+    public static let minimumStroke: CGFloat = 1.5
+    public static let keycapWidthFactor: CGFloat = 1.5
 
     public static func optionStem(size: CGFloat, weight: NSFont.Weight) -> CGFloat {
         option(size: size, weight: weight).map(stem) ?? 0
@@ -62,7 +63,7 @@ public enum OpenBoxGlyph {
     private static func build(size: CGFloat, weight: NSFont.Weight) -> Metrics {
         guard let option = option(size: size, weight: weight), option.box.width > 0, option.box.height > 0 else { return .empty }
         return Metrics(width: option.box.width, height: heightRatio * option.box.height,
-                       stroke: max(stem(option), minimumStroke(size: size)), optionHeight: option.box.height,
+                       stroke: max(stem(option), minimumStroke), optionHeight: option.box.height,
                        optionBottom: option.box.minY, optionRightBearing: option.advance - option.box.maxX,
                        optionAdvance: option.advance)
     }

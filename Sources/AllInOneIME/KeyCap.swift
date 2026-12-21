@@ -201,8 +201,9 @@ enum KeyLegend {
     }
 
     private static func vectorBox(size: CGFloat, weight: NSFont.Weight) -> Path? {
-        let metrics = OpenBoxGlyph.metrics(size: size, weight: weight)
+        var metrics = OpenBoxGlyph.metrics(size: size, weight: weight)
         guard metrics.width > 0, metrics.height > 0 else { return nil }
+        metrics.width *= OpenBoxGlyph.keycapWidthFactor
         var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -metrics.width / 2, ty: metrics.optionHeight / 2)
         return OpenBoxGlyph.path(metrics).copy(using: &flip).map { Path($0) }
     }
