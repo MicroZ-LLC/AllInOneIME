@@ -19,9 +19,7 @@ struct LarkBrandedProbeAcceptanceTests {
         let known = Self.known(app)
         #expect(pthread_main_np() != 0, "premise: the test is not on the main thread")
         let wokenAtOnce = known.wakesWithEnhancedUserInterface(Self.acme)
-        let chromiumAtOnce = known.isChromium(Self.acme)
         #expect(!wokenAtOnce, "the first question on the main thread ran the branded probe: woken at once")
-        #expect(chromiumAtOnce, "the first isChromium on the main thread answered false: the panel-key protection is off while the probe is pending")
         var settled = false
         for _ in 0..<100 where !settled {
             try await Task.sleep(for: .milliseconds(50))
@@ -38,9 +36,8 @@ struct LarkBrandedProbeAcceptanceTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = try Recognition.bundle("Plain", directories: ["Acme Framework.framework/Versions/A/Resources"], in: folder)
         let known = Self.known(app)
-        let wokenAtOnce = known.wakesWithEnhancedUserInterface(Self.acme)
-        #expect(!wokenAtOnce, "woken at once")
-        #expect(known.isChromium(Self.acme), "the first isChromium on the main thread answered false for a bundle that may be branded")
+        let chromiumAtOnce = known.isChromium(Self.acme)
+        #expect(chromiumAtOnce, "the first isChromium on the main thread answered false for a bundle that may be branded")
         var cleared = false
         for _ in 0..<100 where !cleared {
             try await Task.sleep(for: .milliseconds(50))
