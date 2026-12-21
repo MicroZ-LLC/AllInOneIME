@@ -120,7 +120,8 @@ jobs:
         if: ${{ steps.trusted.outputs.script == 'present' }}
         # The script is the one the trusted step read from the PR's base at the pinned SHA (the PR can't change what
         # runs here), not the one in the commit being checked out and not the workspace's, which holds the last run's.
-        # A fresh .git each time (.build stays). A manual run takes the PR's head (a PR with conflicts has no merge ref;
+        # A fresh .git each time, in its own folder beside the workspace, so the mac-test job's checkout on this runner
+        # keeps its .git and fetches only what is new. A manual run takes the PR's head (a PR with conflicts has no merge ref;
         # review.py checks the head out and diffs base...head). The base branch is fetched too: review.py diffs against
         # origin/<base>.
         env:
@@ -129,7 +130,11 @@ jobs:
           CI_FRESH: "1"
           CI_TOKEN: ${{ github.token }}
           CI_FETCH_BASE: ${{ github.base_ref || steps.validate.outputs.base }}
-        run: bash "$RUNNER_TEMP/ci-checkout.sh"
+        run: |
+          dir="$RUNNER_WORKSPACE/review-checkout"
+          mkdir -p "$dir" && cd "$dir"
+          bash "$RUNNER_TEMP/ci-checkout.sh"
+          echo "REVIEW_DIR=$dir" >> "$GITHUB_ENV"
       - name: Check out the PR (bootstrap: the base has no checkout script)
         id: bootstrap
         if: ${{ steps.trusted.outputs.script == 'absent' }}
@@ -159,6 +164,7 @@ jobs:
           set -euo pipefail
           case $PR in ''|*[!0-9]*) echo "::error::not a PR number: $PR"; exit 1 ;; esac
           # The script of the pinned base commit, as its prompt: a PR can't change how it is reviewed, or what runs.
+          if [ -n "${REVIEW_DIR:-}" ]; then cd "$REVIEW_DIR"; export GITHUB_WORKSPACE="$REVIEW_DIR"; fi
           script=$RUNNER_TEMP/review.py
           git -c core.hooksPath=/dev/null show "$BASE_SHA:.github/review/review.py" > "$script"
           [ -s "$script" ] || { echo "::error::review.py could not be read at $BASE_SHA"; exit 1; }
