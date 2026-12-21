@@ -171,9 +171,19 @@ private struct KeyLegends: View {
 enum KeyLegend {
     static func outline(_ text: String, size: CGFloat, weight: NSFont.Weight, onLine: Bool = false) -> Path {
         let font = drawingFont(for: text, size: size, weight: weight)
+        guard let path = glyphPath(text, font: font) else { return Path() }
+        let box = path.boundingBoxOfPath
+        let centred = Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
+        guard text == KeyCap.spaceSymbol, !onLine, box.width > 0 else { return centred }
+        let optionWidth = outline("\u{2325}", size: size, weight: weight).boundingRect.width
+        let factor = optionWidth / box.width
+        return centred.applying(CGAffineTransform(scaleX: factor, y: factor))
+    }
+
+    private static func glyphPath(_ text: String, font: CTFont) -> CGPath? {
         let characters = Array(text.utf16)
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
-        guard CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) else { return Path() }
+        guard CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) else { return nil }
         var advances = [CGSize](repeating: .zero, count: glyphs.count)
         CTFontGetAdvancesForGlyphs(font, .horizontal, glyphs, &advances, glyphs.count)
         let path = CGMutablePath()
@@ -185,8 +195,8 @@ enum KeyLegend {
             x += advance.width
         }
         let box = path.boundingBoxOfPath
-        guard !box.isNull, [box.minX, box.minY, box.width, box.height].allSatisfy(\.isFinite) else { return Path() }
-        return Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
+        guard !box.isNull, [box.minX, box.minY, box.width, box.height].allSatisfy(\.isFinite) else { return nil }
+        return path
     }
 
     private static func drawingFont(for text: String, size: CGFloat, weight: NSFont.Weight) -> CTFont {
