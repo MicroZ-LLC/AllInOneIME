@@ -136,6 +136,7 @@ final class MagicKeyDialog: ObservableObject {
         characterListener.stop()
         settings.config.commandTriggerOn = false
         settings.save()
+        stage = .idle
         finished = true
     }
 
@@ -144,6 +145,7 @@ final class MagicKeyDialog: ObservableObject {
         characterListener.stop()
         settings.config.commandTriggerOn = true
         settings.save()
+        stage = .idle
         finished = true
     }
 
@@ -278,6 +280,7 @@ final class MagicKeyDialog: ObservableObject {
         guard stage == .checking(chord) else { return }
         guard case let .taken(takers) = result else {
             saveChord(chord)
+            stage = .idle
             finished = true
             return
         }
