@@ -99,7 +99,9 @@ enum FrontContextReader {
 
     static func decided(_ app: String, by limit: TimeInterval) -> Bool {
         guard AppClass(app: app) == .chat else { return true }
-        while AllInOneIMEInputController.chromiumApps.isUnsettled(app) {
+        let known = AllInOneIMEInputController.chromiumApps
+        while known.isUnsettled(app) {
+            guard !known.listingFailed(app) else { return false }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < limit else { return false }
             // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
             Thread.sleep(forTimeInterval: 0.1)

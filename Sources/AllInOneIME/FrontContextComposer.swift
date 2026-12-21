@@ -141,6 +141,9 @@ extension FrontContextReader {
             wait.complete = nil
             wait.refuse()
             return nil
+        case .incomplete:
+            wait.complete = nil
+            return nil
         }
         guard passwordClear(composer, wait: &wait, by: deadline) else {
             wait.complete = nil
@@ -172,7 +175,7 @@ extension FrontContextReader {
     }
 
     enum Recheck {
-        case holds, unsure, changed, password, refused
+        case holds, unsure, changed, password, refused, incomplete
     }
 
     private static func reread(_ snapshot: ConversationListSnapshot<AXUIElement>, in tree: AXTree) -> Recheck? {
@@ -182,7 +185,7 @@ extension FrontContextReader {
         guard newest == snapshot.newestValue else { return .changed }
         let walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: PageContextReader.elementLimit)
         guard let texts = walk.texts(of: snapshot) else { return .unsure }
-        return same(texts, snapshot.texts) ? nil : .changed
+        return same(texts, snapshot.texts) ? nil : .incomplete
     }
 
     private static func recheck(_ composer: AXUIElement, _ read: CompleteRead, checksNewest: Bool, in application: AXUIElement,

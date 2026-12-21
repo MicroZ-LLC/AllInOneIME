@@ -123,6 +123,13 @@ public enum ChromiumApps {
             return kind.unprobed != nil || lock.withLock { unlisted.contains(bundleID) }
         }
 
+        public func listingFailed(_ bundleID: String?) -> Bool {
+            guard let bundleID, !bundleID.isEmpty else { return false }
+            _ = kind(of: bundleID)
+            let time = now()
+            return lock.withLock { unlisted.contains(bundleID) && missing[bundleID].map { time - $0 < retry } == true }
+        }
+
         public func warm(_ bundleID: String?) {
             guard let bundleID, !bundleID.isEmpty else { return }
             DispatchQueue.global(qos: .utility).async { [self] in _ = kind(of: bundleID) }
