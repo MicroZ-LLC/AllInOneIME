@@ -33,6 +33,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     private(set) var messageNodes = 0
     private(set) var snapshot: ConversationListSnapshot<Tree.Element>?
     private var newestRead: (element: Tree.Element, value: String)?
+    private var contributors: [Tree.Element] = []
 
     init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
@@ -49,7 +50,8 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         if let parent = list.parent, let newest = newestRead {
             snapshot = ConversationListSnapshot(list: list.root, parent: parent, parentChildren: list.parentChildren,
                                                 listChildren: list.rootChildren, frame: list.frame,
-                                                newest: newest.element, newestValue: newest.value)
+                                                newest: newest.element, newestValue: newest.value,
+                                                texts: list.texts.map(\.element), contributors: contributors.reversed())
         }
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
@@ -157,10 +159,10 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             guard count < characters else { break }
             switch tree.answer(text.element, kAXValueAttribute) {
             case let .told(value):
-                guard let value else { return stop(.noText) }
-                if value.isEmpty { continue }
+                guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return stop(.noText) }
                 if newestRead == nil { newestRead = (text.element, value) }
                 lines.append(value)
+                contributors.append(text.element)
                 count += value.count
             case .unanswered: return unanswered()
             case .timeUp: return stop(.notWhole)

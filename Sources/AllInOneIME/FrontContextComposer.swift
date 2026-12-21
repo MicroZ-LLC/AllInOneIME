@@ -19,6 +19,7 @@ extension FrontContextReader {
         let lines: [String]
         func agrees(with other: CompleteRead) -> Bool {
             CFEqual(web, other.web) && CFEqual(snapshot.list, other.snapshot.list) && nodes == other.nodes && lines == other.lines
+                && same(snapshot.contributors, other.snapshot.contributors)
         }
     }
 
@@ -174,14 +175,25 @@ extension FrontContextReader {
         case holds, unsure, changed, password, refused
     }
 
+    private static func reread(_ snapshot: ConversationListSnapshot<AXUIElement>, in tree: AXTree) -> Recheck? {
+        guard let frame = tree.frame(of: snapshot.list) else { return .unsure }
+        guard frame == snapshot.frame else { return .changed }
+        guard case let .told(newest) = tree.answer(snapshot.newest, kAXValueAttribute) else { return .unsure }
+        guard newest == snapshot.newestValue else { return .changed }
+        let walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: PageContextReader.elementLimit)
+        guard let texts = walk.texts(of: snapshot) else { return .unsure }
+        return same(texts, snapshot.texts) ? nil : .changed
+    }
+
     private static func recheck(_ composer: AXUIElement, _ read: CompleteRead, checksNewest: Bool, in application: AXUIElement,
                                 by deadline: TimeInterval) -> Recheck {
+        let tree = AXTree(deadline: deadline)
+        if checksNewest, let early = reread(read.snapshot, in: tree) { return early }
         switch focusPoll(application, by: deadline) {
         case .unanswered: return .unsure
         case .nothing: return .changed
         case let .focused(element, _): guard CFEqual(element, composer) else { return .changed }
         }
-        let tree = AXTree(deadline: deadline)
         switch tree.answer(focusOf: composer) {
         case .told(true): break
         case .told(false): return .changed
@@ -191,10 +203,10 @@ extension FrontContextReader {
               case let .told(subrole) = tree.answer(composer, kAXSubroleAttribute) else { return .unsure }
         if role == "AXSecureTextField" || subrole == kAXSecureTextFieldSubrole as String { return .password }
         guard ConversationComposerRules.allows(role: role, subrole: subrole) else { return .changed }
-        return chain(of: composer, read, checksNewest, tree)
+        return chain(of: composer, read, tree)
     }
 
-    private static func chain(of composer: AXUIElement, _ read: CompleteRead, _ checksNewest: Bool, _ tree: AXTree) -> Recheck {
+    private static func chain(of composer: AXUIElement, _ read: CompleteRead, _ tree: AXTree) -> Recheck {
         var current = composer
         var onChain = false
         for _ in 0..<48 {
@@ -205,7 +217,7 @@ extension FrontContextReader {
             if role == webAreaRole {
                 guard CFEqual(parent, read.web), onChain || CFEqual(parent, read.snapshot.parent),
                       kids.contains(where: { CFEqual($0, current) }) else { return .changed }
-                return listed(read.snapshot, checksNewest, in: tree)
+                return listed(read.snapshot, in: tree)
             }
             if ConversationComposerRules.refuses(role: role, subrole: subrole) { return .refused }
             guard kids.contains(where: { CFEqual($0, current) }) else { return .changed }
@@ -215,16 +227,12 @@ extension FrontContextReader {
         return .unsure
     }
 
-    private static func listed(_ snapshot: ConversationListSnapshot<AXUIElement>, _ checksNewest: Bool, in tree: AXTree) -> Recheck {
+    private static func listed(_ snapshot: ConversationListSnapshot<AXUIElement>, in tree: AXTree) -> Recheck {
         guard case let .told(parentChildren) = tree.answer(childrenOf: snapshot.parent),
               case let .told(listChildren) = tree.answer(childrenOf: snapshot.list),
               let frame = tree.frame(of: snapshot.list) else { return .unsure }
         guard same(parentChildren, snapshot.parentChildren), same(listChildren, snapshot.listChildren),
               frame == snapshot.frame else { return .changed }
-        if checksNewest {
-            guard case let .told(newest) = tree.answer(snapshot.newest, kAXValueAttribute) else { return .unsure }
-            guard newest == snapshot.newestValue else { return .changed }
-        }
         return stillListed(snapshot.newest, below: snapshot.list, in: tree)
     }
 

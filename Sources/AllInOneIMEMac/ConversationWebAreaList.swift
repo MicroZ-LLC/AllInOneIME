@@ -46,8 +46,21 @@ extension ConversationWebArea {
         }
         let withText = lists.filter { !$0.texts.isEmpty }
         if withText.count > 1 { return stop(.moreThanOneList) }
-        guard let only = withText.first, lists.count == 1 else { return stop(.noList) }
+        guard let only = withText.first, lists.count == 1, anchored(only, among: kids, before: branch, geometry) else {
+            return stop(.noList)
+        }
         return only
+    }
+
+    mutating func texts(of snapshot: ConversationListSnapshot<Tree.Element>) -> [Tree.Element]? {
+        collected(snapshot.list, frame: snapshot.frame)?.texts.map(\.element)
+    }
+
+    private func anchored(_ list: List, among kids: [Tree.Element], before branch: Tree.Element, _ geometry: Geometry) -> Bool {
+        guard list.frame.maxY >= geometry.branch.minY - Self.anchorReach,
+              let at = kids.firstIndex(where: { tree.same($0, list.root) }),
+              let branchAt = kids.firstIndex(where: { tree.same($0, branch) }) else { return false }
+        return at < branchAt
     }
 
     private mutating func collected(_ root: Tree.Element, frame: CGRect) -> List? {
@@ -67,7 +80,7 @@ extension ConversationWebArea {
             return structure(ofChildren: element, depth: depth, in: &list)
         }
         let told = tree.frame(of: element)
-        if let told, told.isEmptyArea || !told.overlapsSpan(list.span) {
+        if Self.apart(told, role: role, subrole: subrole, span: list.span, depth: depth) {
             return structure(ofChildren: element, depth: depth, in: &list)
         }
         if role == kAXStaticTextRole as String {
@@ -80,6 +93,17 @@ extension ConversationWebArea {
         if depth == 0 { list.rootChildren = kids }
         for kid in kids where !collect(kid, depth: depth + 1, blind: blind || told == nil, into: &list) { return false }
         return true
+    }
+
+    private static var anchorReach: CGFloat { 48 }
+
+    private static var unrelatedWords: [String] { ["Search", "Landmark", "Dialog", "Alert", "Status", "Tooltip"] }
+
+    private static func apart(_ frame: CGRect?, role: String, subrole: String?, span: ClosedRange<CGFloat>, depth: Int) -> Bool {
+        if let frame, frame.isEmptyArea { return true }
+        guard depth > 0 else { return frame.map { !$0.overlapsSpan(span) } ?? false }
+        if let frame, frame.minX < span.lowerBound - 1 || frame.maxX > span.upperBound + 1 { return true }
+        return unrelatedWords.contains { role.contains($0) || subrole?.contains($0) == true }
     }
 
     private static func leftOutInList(_ subrole: String, depth: Int) -> Bool {

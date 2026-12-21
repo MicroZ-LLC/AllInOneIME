@@ -26,11 +26,13 @@ enum FrontContextReader {
 
     static func read(app: String, pid: pid_t, pointer: CGPoint) throws -> FrontContext? {
         guard !SecureInput.isOn else { throw FrontContextRefusal.privateField }
+        let started = ProcessInfo.processInfo.systemUptime
+        guard decided(app, by: started + budget) else { return nil }
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? app
         let pageTree = AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app)
         if pageTree { PageContextReader.wake(pid: pid) }
         defer { if pageTree { PageContextReader.release(pid: pid) } }
-        let deadline = ProcessInfo.processInfo.systemUptime + (pageTree ? wokenBudget : budget)
+        let deadline = started + (pageTree ? wokenBudget : budget)
         PageContextReader.boundCalls()
         let application = AXUIElementCreateApplication(pid)
         let electron = wakesTree(app)
@@ -45,7 +47,7 @@ enum FrontContextReader {
         if settled == nil { try checkPassword(focused, by: deadline) }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
-            source = composer == nil ? oldPathConversation(above: focused, app: app, deadline: deadline) : settled
+            source = try composer == nil ? oldPathConversation(above: focused, app: app, in: application, deadline: deadline) : settled
         } else if pageTree || app == safari || electron {
             source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
@@ -95,8 +97,21 @@ enum FrontContextReader {
         passwordState(element, by: deadline) == false
     }
 
-    static func oldPathConversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
-        AllInOneIMEInputController.chromiumApps.isUnsettled(app) ? nil : conversation(above: focused, app: app, deadline: deadline)
+    static func decided(_ app: String, by limit: TimeInterval) -> Bool {
+        guard AppClass(app: app) == .chat else { return true }
+        while AllInOneIMEInputController.chromiumApps.isUnsettled(app) {
+            guard ProcessInfo.processInfo.systemUptime + 0.1 < limit else { return false }
+            // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return true
+    }
+
+    static func oldPathConversation(above focused: AXUIElement, app: String, in application: AXUIElement,
+                                    deadline: TimeInterval) throws -> FrontContext.Source? {
+        let source = conversation(above: focused, app: app, deadline: deadline)
+        _ = try PageContextReader.checkedFocus(application, expected: focused)
+        return source
     }
 
     static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {

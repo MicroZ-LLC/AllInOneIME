@@ -120,6 +120,11 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         return page.source(composer: composer)
     }
 
+    public func texts(of snapshot: ConversationListSnapshot<Tree.Element>) -> [Tree.Element]? {
+        var page = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+        return page.texts(of: snapshot)
+    }
+
     private func inComposerWalk(_ field: Tree.Element) -> Bool {
         guard tree.string(field, kAXRoleAttribute) == kAXTextAreaRole as String else { return false }
         if case .told(false) = tree.answer(focusOf: field) { return false }
@@ -184,8 +189,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             fieldMet = true
             return
         }
-        guard case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
-              subrole != kAXSecureTextFieldSubrole as String else { return }
+        guard role != "AXSecureTextField", case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
+              subrole != kAXSecureTextFieldSubrole as String, subrole != "AXLandmarkSearch" else { return }
         if depth == 0, endsPane(element, role: role, subrole: subrole, inPage: inPage) {
             paneEnded = true
             return

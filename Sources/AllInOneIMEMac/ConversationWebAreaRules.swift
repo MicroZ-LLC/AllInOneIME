@@ -33,6 +33,8 @@ public struct ConversationListSnapshot<Element> {
     public let frame: CGRect
     public let newest: Element
     public let newestValue: String
+    public let texts: [Element]
+    public let contributors: [Element]
 }
 
 public enum ConversationComposerRules {
