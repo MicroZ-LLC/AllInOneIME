@@ -21,8 +21,8 @@ enum ChordInlineRenderSupport {
 
     static func coverage(_ rep: NSBitmapImageRep, _ x: Int, _ y: Int, dark: Bool) -> Double {
         guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return 0 }
-        let value = Double(color.redComponent)
-        return dark ? value : 1 - value
+        let channels = [color.redComponent, color.greenComponent, color.blueComponent].map { Double($0) }
+        return dark ? (channels.max() ?? 0) : 1 - (channels.min() ?? 1)
     }
 
     static func bitmap(_ text: Text, size: CGFloat, dark: Bool, foreground: Color? = nil, width: CGFloat = 260, height: CGFloat = 30) -> NSBitmapImageRep? {
@@ -38,9 +38,9 @@ enum ChordInlineRenderSupport {
     static func attributedBitmap(_ text: NSAttributedString, dark: Bool, appearance: NSAppearance.Name? = nil, size: NSSize = NSSize(width: 260, height: 30)) -> NSBitmapImageRep? {
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-              let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
         rep.size = size
+        guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
         let draw = {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = context

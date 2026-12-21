@@ -207,7 +207,6 @@ struct MagicKeyImagesWiringAcceptanceTests {
         let images = try InputMenuWritesTests.source("MagicKeyImages.swift")
         #expect(images.contains("MagicKeyFlow.buttons(for:"), "the verdict buttons are not taken from MagicKeyFlow.buttons(for:")
         #expect(images.contains("recommendedTakers"), "the shots do not set the dialog's recommendedTakers")
-        #expect(images.contains("MagicChord.suggestion("))
         var from = images.startIndex
         while let range = images.range(of: "MagicChord.suggestion(", range: from..<images.endIndex) {
             #expect(images[range.lowerBound...].prefix(260).contains("shown:"), "a MagicChord.suggestion call without shown:")

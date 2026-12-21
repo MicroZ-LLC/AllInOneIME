@@ -49,7 +49,6 @@ struct MagicKeyPopoverTextRoundSevenAcceptanceTests {
         defer { UIText.choice = saved }
         UIText.choice = "en"
         #expect(MagicKeyPopoverText.confirmTitle(chord: "⌘␣", names: "Spotlight") == "Turn off ⌘␣ for Spotlight?")
-        #expect(MagicKeyPopoverText.open("Raycast") == "Open Raycast")
         #expect(MagicKeyPopoverText.confirmMessage(chord: "⌘␣", names: "Spotlight").hasPrefix("Spotlight's ⌘␣ will be turned off"))
         UIText.choice = "zh"
         #expect(MagicKeyPopoverText.confirmTitle(chord: "⌘␣", names: "聚焦") == "关闭「聚焦」的 ⌘␣？")

@@ -87,7 +87,7 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
 
     @Test func theRecorderFieldHasNoPlainSecondaryAndTheXmarkUsesThePalette() throws {
         let field = try Self.source("MagicChordRecorderField.swift")
-        #expect(!field.contains(".secondary"), "MagicChordRecorderField.swift still says .secondary")
+        #expect(field.range(of: #"\.secondary\b"#, options: .regularExpression) == nil, "MagicChordRecorderField.swift still says .secondary")
         let xmark = try Self.window(field, around: "xmark.circle.fill", after: 160)
         #expect(xmark.contains("Color.magicKey(MagicKeyPalette.secondaryText)"), "the remove button is not in the palette's secondary text: \(xmark)")
         #expect(field.contains("MagicKeyPalette.secondaryText"), "the placeholder texts do not use the palette")

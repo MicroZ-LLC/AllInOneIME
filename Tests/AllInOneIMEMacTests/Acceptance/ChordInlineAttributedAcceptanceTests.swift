@@ -90,6 +90,14 @@ struct ChordInlineAttributedAcceptanceTests {
         #expect(gap >= 1.75 && gap <= 2.5, "the ink gap is \(gap) pt \(what)")
     }
 
+    @Test func theTextIsDrawnAtTheScaleItIsMeasuredAt() throws {
+        let rep = try #require(Support.attributedBitmap(ChordInlineText.attributed("⌥", font: NSFont.systemFont(ofSize: 13), color: .black), dark: false))
+        let ink = Support.inks(rep, dark: false, split: nil).left
+        let wanted = Support.ink("⌥", size: 13)
+        #expect(abs(ink.height - wanted.height) <= 1, "⌥ is \(ink.height) pt high in the bitmap, its outline \(wanted.height) pt at 13 pt")
+        #expect(abs(ink.width - wanted.width) <= 1, "⌥ is \(ink.width) pt wide in the bitmap, its outline \(wanted.width) pt at 13 pt")
+    }
+
     @Test func aDynamicColourIsResolvedWhenTheBoxIsDrawn() throws {
         let dynamic = NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor.white : NSColor.black

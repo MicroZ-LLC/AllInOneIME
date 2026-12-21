@@ -69,7 +69,7 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
 
     @Test func theRecorderFieldHasNoSecondaryAndItsIdleBorderAndRemoveButtonUseThePalette() throws {
         let field = try Self.source("MagicChordRecorderField.swift")
-        #expect(!field.contains(".secondary"), "MagicChordRecorderField.swift still says .secondary")
+        #expect(field.range(of: #"\.secondary\b"#, options: .regularExpression) == nil, "MagicChordRecorderField.swift still says .secondary")
         #expect(!field.contains("Color.secondary.opacity(0.4)"))
         let border = try Self.window(field, around: "strokeBorder(", before: 40, after: 200)
         #expect(border.contains("MagicKeyPalette.border") && border.contains("Color.accentColor"), "the idle border is not the palette's: \(border)")
@@ -132,6 +132,8 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
                 #expect(text.range(of: #"\.(raycast|alfred)\b"#, options: .regularExpression) == nil, "\(name) still has .raycast or .alfred")
             }
         }
+        let popoverText = try Self.source("../AllInOneIMEMac/MagicKeyPopoverText.swift")
+        #expect(!popoverText.contains("func open("), "MagicKeyPopoverText.swift still has func open(")
         let flow = try Self.source("../AllInOneIMEMac/MagicKeyFlow.swift")
         #expect(!flow.contains("enum UseAnyway"), "MagicKeyFlow.UseAnyway is still there")
         let status = try Self.source("MagicChordStatus.swift")
