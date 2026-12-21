@@ -174,9 +174,14 @@ enum KeyLegend {
         guard let path = glyphPath(text, font: font) else { return Path() }
         let box = path.boundingBoxOfPath
         let centred = Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
-        guard text == KeyCap.spaceSymbol, !onLine, box.width > 0 else { return centred }
-        let optionWidth = outline("\u{2325}", size: size, weight: weight).boundingRect.width
-        let factor = optionWidth / box.width
+        guard text == KeyCap.spaceSymbol, !onLine else { return centred }
+        return openBox(centred, optionWidth: outline("\u{2325}", size: size, weight: weight).boundingRect.width)
+    }
+
+    static func openBox(_ centred: Path, optionWidth: CGFloat) -> Path {
+        let width = centred.boundingRect.width
+        guard optionWidth.isFinite, optionWidth > 0, width.isFinite, width > 0 else { return centred }
+        let factor = optionWidth / width
         return centred.applying(CGAffineTransform(scaleX: factor, y: factor))
     }
 

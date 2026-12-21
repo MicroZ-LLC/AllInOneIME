@@ -13,7 +13,7 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   character off so that only the combination opens the commands; and KEY COMBINATION: click the field and press one
   modifier (⌘ ⌥ ⌃ ⇧) and one key, or click ⌥ Space (recommended); ⊗ in the field removes it, and the character comes back
   on if it was None; Esc closes the popover). Some combinations are always refused, whatever this Mac has,
-  each with its reason: Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃V, ⌘Tab
+  each with its reason: Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with a letter that moves or edits text in text fields (⌃A ⌃B ⌃D ⌃E ⌃F ⌃H ⌃K ⌃N ⌃O ⌃P ⌃T ⌃Y), ⌃V, ⌘Tab
   (it switches apps), ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts), and ⌥ with a letter, digit or symbol (it
   types characters, such as accents). ⌥Space, ⌘Space and ⌘ or ⌥ with an
   F-key are allowed and checked live. One that macOS, Raycast or Alfred takes is named, with **Try another** and **Use it anyway**. **Use it
