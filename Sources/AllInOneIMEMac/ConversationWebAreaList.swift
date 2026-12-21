@@ -5,8 +5,10 @@ extension ConversationWebArea {
     private struct Geometry {
         let area: CGRect, branch: CGRect, composer: CGRect
 
+        var room: CGFloat { branch.minY - area.minY }
+
         func admits(_ frame: CGRect) -> Bool {
-            !frame.isEmptyArea && frame.maxY <= branch.minY + 1 && frame.minX >= area.minX - 1 && frame.maxX <= area.maxX + 1
+            !frame.isEmptyArea && 2 * frame.height >= room && frame.maxY <= branch.minY + 1 && frame.minX >= area.minX - 1 && frame.maxX <= area.maxX + 1
                 && frame.minX <= composer.midX && composer.midX <= frame.maxX
         }
     }
@@ -17,8 +19,13 @@ extension ConversationWebArea {
         for link in chain {
             guard let area = framed(link.element) else { return nil }
             if branchFrame.minY - area.minY > branchFrame.height {
-                var list = listAmong(link.children, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame))
+                guard let again = children(of: link.element) else { return nil }
+                guard again.count == link.children.count, zip(again, link.children).allSatisfy({ tree.same($0, $1) }) else {
+                    return stop(.changed)
+                }
+                var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame))
                 list?.parent = link.element
+                list?.parentChildren = again
                 return list
             }
             (branch, branchFrame) = (link.element, area)
@@ -44,11 +51,11 @@ extension ConversationWebArea {
     }
 
     private mutating func collected(_ root: Tree.Element, frame: CGRect) -> List? {
-        var list = List(root: root, span: frame.minX...frame.maxX)
-        return collect(root, depth: 0, into: &list) ? list : nil
+        var list = List(root: root, frame: frame, span: frame.minX...frame.maxX)
+        return collect(root, depth: 0, blind: false, into: &list) ? list : nil
     }
 
-    private mutating func collect(_ element: Tree.Element, depth: Int, into list: inout List) -> Bool {
+    private mutating func collect(_ element: Tree.Element, depth: Int, blind: Bool, into list: inout List) -> Bool {
         guard list.visited < elements, !tree.timeUp else { return halt(.notWhole) }
         list.visited += 1
         guard let role = roleOf(element) else { return false }
@@ -59,18 +66,19 @@ extension ConversationWebArea {
         if let subrole, Self.leftOutInList(subrole, depth: depth) {
             return structure(ofChildren: element, depth: depth, in: &list)
         }
-        let frame = tree.frame(of: element)
-        if let frame, frame.isEmptyArea || !frame.overlapsSpan(list.span) {
+        let told = tree.frame(of: element)
+        if let told, told.isEmptyArea || !told.overlapsSpan(list.span) {
             return structure(ofChildren: element, depth: depth, in: &list)
         }
         if role == kAXStaticTextRole as String {
-            guard let frame else { return halt(.framesUnknown) }
+            guard let frame = told, !blind else { return halt(.framesUnknown) }
             list.texts.append(Text(element: element, frame: frame))
             return true
         }
         guard let kids = children(of: element) else { return false }
         guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }
-        for kid in kids where !collect(kid, depth: depth + 1, into: &list) { return false }
+        if depth == 0 { list.rootChildren = kids }
+        for kid in kids where !collect(kid, depth: depth + 1, blind: blind || told == nil, into: &list) { return false }
         return true
     }
 

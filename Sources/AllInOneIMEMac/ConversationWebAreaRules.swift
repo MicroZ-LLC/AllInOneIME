@@ -25,6 +25,20 @@ public enum ConversationWebAreaRefusal: String, Sendable {
     }
 }
 
+public struct ConversationListSnapshot<Element> {
+    public let list: Element
+    public let parent: Element
+    public let parentChildren: [Element]
+    public let listChildren: [Element]
+    public let frame: CGRect
+}
+
+public enum ConversationComposerRules {
+    public static func allows(role: String?, subrole: String?) -> Bool {
+        role == kAXTextAreaRole as String && subrole.map(webAreaLeftOutSubroles.contains) != true
+    }
+}
+
 let webAreaDialogSubroles: Set<String> = ["AXApplicationAlertDialog", "AXApplicationDialog"]
 
 let webAreaLeftOutSubroles: Set<String> = webAreaDialogSubroles.union([

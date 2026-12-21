@@ -118,12 +118,14 @@ enum FrontContextReader {
         var wait = ComposerWait()
         while true {
             guard !SecureInput.isOn else { return nil }
-            if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-               let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25) {
+            switch focusPoll(application, by: deadline) {
+            case .unanswered: break
+            case .nothing: wait = ComposerWait()
+            case let .focused(focused, role):
                 let subrole = ConversationReader.string(focused, kAXSubroleAttribute, by: deadline, perCall: 0.25)
                 if let app, let take, role == kAXTextAreaRole as String {
                     switch takeSettled(focused, in: application, app: app, wait: &wait, by: deadline, taking: take) {
-                    case .taken: return focused
+                    case .taken, .password: return focused
                     case .refused: return nil
                     case .waiting: break
                     }
@@ -132,8 +134,6 @@ enum FrontContextReader {
                 } else {
                     wait = ComposerWait()
                 }
-            } else {
-                wait = ComposerWait()
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // swiftlint:disable:next blocking_call - the reader's own thread, never the main one

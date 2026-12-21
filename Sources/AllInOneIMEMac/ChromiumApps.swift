@@ -72,6 +72,7 @@ public enum ChromiumApps {
 
     public final class Known: @unchecked Sendable {
         public static let retry: TimeInterval = 30
+        private static let probeWait: TimeInterval = 1
         private struct Kind {
             var chromium: Bool
             var electron: Bool
@@ -129,8 +130,8 @@ public enum ChromiumApps {
             let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
-            } else if let bundle = locate(bundleID) {
-                found = cheapKind(bundle: bundle, names: listFrameworks(bundle) ?? [])
+            } else if let bundle = locate(bundleID), let names = listFrameworks(bundle) {
+                found = cheapKind(bundle: bundle, names: names)
             } else {
                 lock.withLock { missing[bundleID] = time }
                 return .neither
@@ -152,7 +153,9 @@ public enum ChromiumApps {
         }
 
         private func afterProbe(_ bundleID: String, _ kind: Kind) -> Kind {
+            let limit = ProcessInfo.processInfo.systemUptime + Self.probeWait
             while lock.withLock({ probing.contains(bundleID) }) {
+                guard ProcessInfo.processInfo.systemUptime < limit else { return kind }
                 // swiftlint:disable:next blocking_call - never the main thread: the caller checked
                 Thread.sleep(forTimeInterval: 0.005)
             }

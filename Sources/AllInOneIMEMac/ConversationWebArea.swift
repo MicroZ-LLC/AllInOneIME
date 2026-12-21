@@ -16,7 +16,10 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
 
     struct List {
         var root: Tree.Element
+        var frame: CGRect
         var parent: Tree.Element?
+        var parentChildren: [Tree.Element] = []
+        var rootChildren: [Tree.Element] = []
         var span: ClosedRange<CGFloat>
         var texts: [Text] = []
         var visited = 0
@@ -28,8 +31,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     private(set) var cutShort = false
     private(set) var web: Tree.Element?
     private(set) var messageNodes = 0
-    private(set) var listRoot: Tree.Element?
-    private(set) var listParent: Tree.Element?
+    private(set) var snapshot: ConversationListSnapshot<Tree.Element>?
 
     init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
@@ -42,7 +44,11 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         guard surveyed(page, children: chain.last?.children ?? []), let list = list(above: composer, chain: chain) else { return nil }
         guard let lines = newest(in: list.texts), holdsFocus(composer) else { return nil }
         guard !tree.timeUp else { return stop(.notWhole) }
-        (messageNodes, listRoot, listParent) = (list.visited, list.root, list.parent)
+        messageNodes = list.visited
+        if let parent = list.parent {
+            snapshot = ConversationListSnapshot(list: list.root, parent: parent, parentChildren: list.parentChildren,
+                                                listChildren: list.rootChildren, frame: list.frame)
+        }
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
     }
@@ -113,6 +119,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             guard !tree.timeUp else { return stop(.notWhole) }
             guard let parent = tree.parent(of: current), let role = roleOf(parent) else { break }
             if role != webAreaRole {
+                if webAreaInputRoles.contains(role) { return stop(.leftOut) }
                 guard let subrole = read(parent, kAXSubroleAttribute) else { return nil }
                 if subrole.map(webAreaLeftOutSubroles.contains) == true { return stop(.leftOut) }
             }

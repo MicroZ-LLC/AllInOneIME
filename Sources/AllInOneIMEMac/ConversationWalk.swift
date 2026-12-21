@@ -24,8 +24,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public private(set) var webAreaRefusal: ConversationWebAreaRefusal?
     public private(set) var messageNodes = 0
     public private(set) var webArea: Tree.Element?
-    public private(set) var messageList: Tree.Element?
-    public private(set) var messageListParent: Tree.Element?
+    public private(set) var messageListSnapshot: ConversationListSnapshot<Tree.Element>?
     public var inPage: Bool { shape.inPage }
     public var inToolbar: Bool { shape.inToolbar }
     public var noConversation: Bool { shape.fieldRefusal != nil }
@@ -116,7 +115,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         var page = ConversationWebArea(tree: tree, characters: characters, elements: elements)
         defer {
             (cutShort, webAreaRefusal, messageNodes) = (page.cutShort, page.refusal, page.messageNodes)
-            (webArea, messageList, messageListParent) = (page.web, page.listRoot, page.listParent)
+            (webArea, messageListSnapshot) = (page.web, page.snapshot)
         }
         return page.source(composer: composer)
     }

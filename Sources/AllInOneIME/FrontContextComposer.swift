@@ -14,12 +14,11 @@ extension FrontContextReader {
 
     struct CompleteRead {
         let web: AXUIElement
-        let list: AXUIElement
-        let listParent: AXUIElement
+        let snapshot: ConversationListSnapshot<AXUIElement>
         let nodes: Int
         let lines: [String]
         func agrees(with other: CompleteRead) -> Bool {
-            CFEqual(web, other.web) && CFEqual(list, other.list) && nodes == other.nodes && lines == other.lines
+            CFEqual(web, other.web) && CFEqual(snapshot.list, other.snapshot.list) && nodes == other.nodes && lines == other.lines
         }
     }
 
@@ -29,6 +28,7 @@ extension FrontContextReader {
         var refusedAt: TimeInterval?
         var lastRead: TimeInterval?
         var complete: CompleteRead?
+        var isPassword = false
         var logged: Set<String> = []
 
         mutating func follow(_ element: AXUIElement) {
@@ -44,7 +44,43 @@ extension FrontContextReader {
     }
 
     enum ComposerStep {
-        case taken, waiting, refused
+        case taken, waiting, refused, password
+    }
+
+    enum FocusPoll {
+        case focused(AXUIElement, role: String)
+        case nothing, unanswered
+    }
+
+    static func focusPoll(_ application: AXUIElement, by deadline: TimeInterval) -> FocusPoll {
+        switch attribute(application, kAXFocusedUIElementAttribute, by: deadline) {
+        case .unanswered: return .unanswered
+        case .nothing: return .nothing
+        case let .value(value):
+            guard CFGetTypeID(value) == AXUIElementGetTypeID() else { return .nothing }
+            let element = unsafeDowncast(value, to: AXUIElement.self)
+            switch attribute(element, kAXRoleAttribute, by: deadline) {
+            case .unanswered: return .unanswered
+            case let .value(role): return (role as? String).map { .focused(element, role: $0) } ?? .nothing
+            case .nothing: return .nothing
+            }
+        }
+    }
+
+    enum AttributeRead {
+        case value(CFTypeRef), nothing, unanswered
+    }
+
+    static func attribute(_ element: AXUIElement, _ name: String, by deadline: TimeInterval) -> AttributeRead {
+        let left = deadline - ProcessInfo.processInfo.systemUptime
+        guard left > 0 else { return .unanswered }
+        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.25, left))))
+        var value: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
+        case .success: return value.map(AttributeRead.value) ?? .nothing
+        case .noValue, .attributeUnsupported: return .nothing
+        default: return .unanswered
+        }
     }
 
     static func takeSettled(_ composer: AXUIElement, in application: AXUIElement, app: String, wait: inout ComposerWait,
@@ -60,7 +96,9 @@ extension FrontContextReader {
             return .waiting
         case .unanswered, .timeUp: return .waiting
         }
-        guard let source = settledConversation(composer, in: application, app: app, wait: &wait, by: deadline) else { return .waiting }
+        guard let source = settledConversation(composer, in: application, app: app, wait: &wait, by: deadline) else {
+            return wait.isPassword ? .password : .waiting
+        }
         take(source)
         return .taken
     }
@@ -78,19 +116,26 @@ extension FrontContextReader {
         note(walk, in: &wait)
         defer { wait.lastRead = ProcessInfo.processInfo.systemUptime }
         if walk.webAreaRefusal == .noFocus { wait.loseFocus() }
-        guard let source, case let .conversation(_, lines, _) = source, let web = walk.webArea, let list = walk.messageList,
-              let listParent = walk.messageListParent else {
+        guard let source, case let .conversation(_, lines, _) = source, let web = walk.webArea,
+              let snapshot = walk.messageListSnapshot else {
             wait.complete = nil
             return nil
         }
-        let read = CompleteRead(web: web, list: list, listParent: listParent, nodes: walk.messageNodes, lines: lines)
-        guard stillHolds(composer, read, in: application, by: deadline) else {
+        let read = CompleteRead(web: web, snapshot: snapshot, nodes: walk.messageNodes, lines: lines)
+        switch recheck(composer, read, in: application, by: deadline) {
+        case .holds: break
+        case .unsure: return nil
+        case .changed:
             wait = ComposerWait()
+            return nil
+        }
+        guard passwordClear(composer, wait: &wait, by: deadline) else {
+            wait.complete = nil
             return nil
         }
         let previous = wait.complete
         wait.complete = read
-        guard let previous, previous.agrees(with: read), passwordClear(composer, wait: &wait, by: deadline) else { return nil }
+        guard let previous, previous.agrees(with: read) else { return nil }
         return source
     }
 
@@ -98,6 +143,7 @@ extension FrontContextReader {
         switch passwordState(composer, by: deadline) {
         case false: return true
         case true:
+            (wait.isPassword, wait.complete) = (true, nil)
             wait.refuse()
             return false
         case nil: return false
@@ -112,26 +158,54 @@ extension FrontContextReader {
         if walk.cutShort, wait.log("cut short") { logCutShort() }
     }
 
-    private static func stillHolds(_ composer: AXUIElement, _ read: CompleteRead, in application: AXUIElement,
-                                   by deadline: TimeInterval) -> Bool {
-        guard let again = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-              CFEqual(again, composer) else { return false }
+    enum Recheck {
+        case holds, unsure, changed
+    }
+
+    private static func recheck(_ composer: AXUIElement, _ read: CompleteRead, in application: AXUIElement,
+                                by deadline: TimeInterval) -> Recheck {
+        switch focusPoll(application, by: deadline) {
+        case .unanswered: return .unsure
+        case .nothing: return .changed
+        case let .focused(element, _): guard CFEqual(element, composer) else { return .changed }
+        }
         let tree = AXTree(deadline: deadline)
-        guard case .told(true) = tree.answer(focusOf: composer) else { return false }
+        switch tree.answer(focusOf: composer) {
+        case .told(true): break
+        case .told(false): return .changed
+        case .unanswered, .timeUp: return .unsure
+        }
+        guard case let .told(role) = tree.answer(composer, kAXRoleAttribute),
+              case let .told(subrole) = tree.answer(composer, kAXSubroleAttribute) else { return .unsure }
+        guard ConversationComposerRules.allows(role: role, subrole: subrole) else { return .changed }
+        return chain(of: composer, read, tree)
+    }
+
+    private static func chain(of composer: AXUIElement, _ read: CompleteRead, _ tree: AXTree) -> Recheck {
         var current = composer
         var onChain = false
         for _ in 0..<48 {
             guard let parent = tree.parent(of: current),
-                  case let .told(told) = tree.answer(parent, kAXRoleAttribute), let role = told, !role.isEmpty else { return false }
-            onChain = onChain || CFEqual(parent, read.listParent)
-            if role == webAreaRole { return CFEqual(parent, read.web) && onChain && listed(read, in: tree) }
+                  case let .told(told) = tree.answer(parent, kAXRoleAttribute), let role = told, !role.isEmpty else { return .unsure }
+            onChain = onChain || CFEqual(parent, read.snapshot.parent)
+            if role == webAreaRole {
+                guard CFEqual(parent, read.web), onChain else { return .changed }
+                return listed(read.snapshot, in: tree)
+            }
             current = parent
         }
-        return false
+        return .unsure
     }
 
-    private static func listed(_ read: CompleteRead, in tree: AXTree) -> Bool {
-        guard case let .told(children) = tree.answer(childrenOf: read.listParent) else { return false }
-        return children.contains { CFEqual($0, read.list) }
+    private static func listed(_ snapshot: ConversationListSnapshot<AXUIElement>, in tree: AXTree) -> Recheck {
+        guard case let .told(parentChildren) = tree.answer(childrenOf: snapshot.parent),
+              case let .told(listChildren) = tree.answer(childrenOf: snapshot.list) else { return .unsure }
+        guard same(parentChildren, snapshot.parentChildren), same(listChildren, snapshot.listChildren),
+              tree.frame(of: snapshot.list) == snapshot.frame else { return .changed }
+        return .holds
+    }
+
+    private static func same(_ one: [AXUIElement], _ other: [AXUIElement]) -> Bool {
+        one.count == other.count && zip(one, other).allSatisfy { CFEqual($0, $1) }
     }
 }
