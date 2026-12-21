@@ -165,6 +165,10 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # The branch only: a tag of the same name must not win (commits/<name> prefers the tag).
             sha=$(gh api "repos/$CI_REPO/git/ref/heads/$BASE" --jq .object.sha)
+          elif [ -n "${PR_BASE:-}" ]; then
+            # A manual run on a pull request's branch: github.sha is the change itself there.
+            [[ $PR_BASE =~ $re ]] || { echo "::error::The pull request's base is not mainline or a release branch"; exit 1; }
+            sha=$(gh api "repos/$CI_REPO/git/ref/heads/$PR_BASE" --jq .object.sha)
           else
             sha=$PUSHED_SHA
           fi
@@ -184,16 +188,6 @@ jobs:
               echo "script=absent" >> "$GITHUB_OUTPUT" ;;
           esac
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          # What the reproduction check compares with. A manual run on a pull request's branch: its base branch's tip, as
-          # github.sha is the change itself there.
-          base=$sha
-          if [ "$EVENT" != pull_request ] && [ -n "$PR_BASE" ]; then
-            re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
-            [[ $PR_BASE =~ $re ]] || { echo "::error::The pull request's base is not mainline or a release branch"; exit 1; }
-            base=$(gh api "repos/$CI_REPO/git/ref/heads/$PR_BASE" --jq .object.sha)
-            [[ $base =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No valid commit SHA of the pull request's base"; exit 1; }
-          fi
-          echo "base=$base" >> "$GITHUB_OUTPUT"
       - name: Check out (one fetch, no submodule calls)
         id: checkout
         if: ${{ steps.trusted.outputs.script == 'present' }}
@@ -287,7 +281,7 @@ jobs:
       - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
         if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
-          BASE_SHA: ${{ steps.trusted.outputs.base }}
+          BASE_SHA: ${{ steps.trusted.outputs.sha }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           pins() { grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' | shasum | cut -c1-12; }
@@ -304,7 +298,7 @@ jobs:
         id: repro
         if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
-          BASE_SHA: ${{ steps.trusted.outputs.base }}
+          BASE_SHA: ${{ steps.trusted.outputs.sha }}
           HEAD_SHA: ${{ github.sha }}
           REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
           SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "32"
