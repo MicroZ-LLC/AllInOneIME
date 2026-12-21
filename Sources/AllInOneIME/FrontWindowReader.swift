@@ -13,6 +13,8 @@ struct FrontWindowReader {
         else { return nil }
         let title = ConversationReader.string(window, kAXTitleAttribute, by: deadline, perCall: 0.1)
         var walk = FrontWindowWalk(tree: AXTree(deadline: deadline), elements: PageContextReader.elementLimit)
-        return walk.read(window, title: title)
+        let source = walk.read(window, title: title)
+        guard !FrontContext(app: "", source: source).isEmpty || walk.holdsNoText else { return nil }
+        return source
     }
 }

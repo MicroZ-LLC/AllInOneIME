@@ -147,10 +147,11 @@ sum, an address, an app or a reminder keep their first row, "Ask AI" after them)
 What the read finds never moves a row, and a key acts on the rows as the panel shows them. One key sends either row:
 ⏎, Tab, your action key, ⌥ and its number, or a click; picked while "Reading…" shows, it waits for the read and sends
 then (edit the text, move with ↑↓, end the draft or switch to another app while it waits, and nothing is sent). Where
-nothing can be read (WeChat 4 shows Accessibility nothing, a window with no text, a read that takes too long) the row
+nothing can be read (WeChat 4 shows Accessibility nothing, a read that takes too long) the row
 stays where it is, dimmed, saying "Can't read this app": it sends nothing, the window isn't read again in that draft,
 and where your request points at the window, or you press a key on that row, the panel says "Can't read this app: take a
-screenshot and press ⌃V to paste it"; "Ask AI" still sends what you typed. There is no second row, and nothing is read:
+screenshot and press ⌃V to paste it" (for a window that was read and holds no text, the row and the panel say "Nothing
+in this window" instead); "Ask AI" still sends what you typed. There is no second row, and nothing is read:
 with text selected, or a screenshot or text pasted with ⌃V (that is what goes, as before); while what you typed is a
 single word of Latin letters, digits and punctuation (a mention such as `@john`, a command's name, `@3*7`: a space, or
 Chinese, Japanese or Korean text, makes it a request); without Accessibility permission, during secure input, in a

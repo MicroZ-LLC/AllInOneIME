@@ -6,27 +6,53 @@ public struct FrontWindowWalk<Tree: AccessibilityTree> {
     public let tree: Tree
     public let elements: Int
     public private(set) var visited = 0
+    public private(set) var holdsNoText = false
     private var characters = 0
+    private var emptyField = false
+    private var missed = false
 
     public init(tree: Tree, elements: Int) { (self.tree, self.elements) = (tree, elements) }
 
     public mutating func read(_ window: Tree.Element, title: String?) -> FrontContext.Source {
         let viewport = tree.frame(of: window)
         let root = walk(window, viewport: viewport, depth: 0)
-        return FrontWindowNodes.window(root, title: title, viewport: viewport)
+        let source = FrontWindowNodes.window(root, title: title, viewport: viewport)
+        if case let .window(_, lines) = source {
+            holdsNoText = emptyField && !missed && lines.isEmpty && !tree.timeUp && visited < elements
+                && characters < ReplyContext.Limits.message * 2
+        }
+        return source
     }
 
     private mutating func walk(_ element: Tree.Element, viewport: CGRect?, depth: Int) -> PageNode {
         visited += 1
-        var node = FrontWindowNodes.node(attributes(of: element))
+        let attributes = attributes(of: element)
+        var node = FrontWindowNodes.node(attributes)
         characters += node.value?.count ?? 0
-        guard FrontWindowNodes.goesInto(node), depth < 40 else { return node }
+        note(node, attributes)
+        guard FrontWindowNodes.goesInto(node) else { return node }
+        guard depth < 40 else {
+            missed = true
+            return node
+        }
         for child in tree.children(of: element) {
             guard visited < elements, characters < ReplyContext.Limits.message * 2, !tree.timeUp else { break }
             if let viewport, let frame = tree.frame(of: child), frame.height <= 1 || !frame.intersects(viewport) { continue }
             node.children.append(walk(child, viewport: viewport, depth: depth + 1))
         }
         return node
+    }
+
+    private mutating func note(_ node: PageNode, _ attributes: [String: Any]) {
+        if node.role.isEmpty || node.isPassword {
+            missed = true
+        } else if node.isField {
+            if attributes[FrontWindowNodes.visibleText] == nil, attributes[kAXValueAttribute] == nil {
+                missed = true
+            } else if node.value == nil {
+                emptyField = true
+            }
+        }
     }
 
     private func attributes(of element: Tree.Element) -> [String: Any] {

@@ -7,7 +7,7 @@ public enum FrontContextWays {
         if let context = nonEmpty(read, name) { return context }
         if case let .page(page)? = read, page.scoped { return nil }
         guard AppClass(app: app) != .chat, mayReadWindow() else { return nil }
-        return nonEmpty(window(), name)
+        return window().map { FrontContext(app: name, source: $0) }
     }
 
     private static func nonEmpty(_ source: FrontContext.Source?, _ name: String) -> FrontContext? {
