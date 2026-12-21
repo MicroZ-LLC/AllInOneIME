@@ -63,6 +63,7 @@ public enum ChordInlineText {
         return runs(sentence).reduce(Text(verbatim: "")) { text, run in
             switch run {
             case let .text(string): return text + Text(verbatim: string)
+            case .openBox where metrics.size == .zero: return text + Text(verbatim: String(openBox))
             case .openBox: return text + Text(Image(nsImage: metrics.image)).font(.system(size: fontSize)).baselineOffset(metrics.offset)
             case .gap: return text + Text(Image(nsImage: gapImage(fontSize: fontSize))).font(.system(size: fontSize))
             }

@@ -44,7 +44,8 @@ enum MagicKeyImages {
             return verdictShot(refusedName(problem, chord, takers), chord: chord, text: text, check: .refused(problem), takers: takers)
         }
         func taken(_ name: String, _ taker: MagicChordTaker, _ chord: KeyShortcut) -> Shot {
-            verdictShot(name, chord: chord, text: taker.reason(chord, modifier: nil, language: language), check: .taken([taker]), takers: [taker])
+            let text = taker.reason(chord, modifier: nil, language: language)
+            return verdictShot(name, chord: chord, text: text, check: .taken([taker]), takers: MagicChord.isRecommended(chord) ? [taker] : [])
         }
         let cards = [
             Shot(name: "card-character", chord: nil, card: true),

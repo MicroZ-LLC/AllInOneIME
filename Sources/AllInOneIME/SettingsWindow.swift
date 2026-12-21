@@ -1218,10 +1218,10 @@ struct SettingsView: View {
             SectionTitle(SettingsSpot.customCommands.title, icon: CommandIcons.commands)
                 .settingsRow(.customCommands, shown: model.spot)
         } footer: {
-            Text(model.config.magicChord.map { MagicKeyText.customCommandsFooter(chord: $0, language: UIText.language) }
+            ChordText(model.config.magicChord.map { MagicKeyText.customCommandsFooter(chord: $0, language: UIText.language) }
                     ?? tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
-                          "Once saved, type @ and its name at the start of any text field, like @improve.").replacingOccurrences(of: "@", with: model.config.commandTrigger))
-                .font(.caption).foregroundStyle(.secondary)
+                          "Once saved, type @ and its name at the start of any text field, like @improve.").replacingOccurrences(of: "@", with: model.config.commandTrigger),
+                      style: .caption1).foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave)
@@ -1838,7 +1838,7 @@ struct SettingsView: View {
                     Text(tr("版本 \(version)", "Version \(version)")).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 Text("© 2026 MicroZ LLC · FSL-1.1-ALv2").font(.caption).foregroundStyle(.secondary)
-                Text(commandsSummary).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                ChordText(commandsSummary, style: .callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
             .frame(maxWidth: .infinity)
