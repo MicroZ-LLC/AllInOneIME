@@ -201,39 +201,58 @@ enum AutocompleteSwitch {
         guard case .cli = config.ai else { return (config, true) }
         lookUp(config)
         guard let found else { return nil }
-        let looked = found.config.provider == config.provider
+        let looked = found.look.config.provider == config.provider
         guard let provider = looked ? found.provider : config.provider else { return nil }
         var fast = config
         fast.provider = provider
         return (fast, looked)
     }
 
-    private static var found: (config: Config, provider: Provider?, at: TimeInterval)?
-    private static var looking: Config?
+    private struct Look {
+        var config: Config
+        var asked: Bool
+    }
+
+    private static var found: (look: Look, provider: Provider?, at: TimeInterval)?
+    private static var looking: Look?
     private static var looks = 0
     static var foundAnother: @MainActor () -> Void = { FloatingPanel.shared.setAutocomplete(nil) }
 
     static func lookUp(_ config: Config) {
         let now = ProcessInfo.processInfo.systemUptime
-        guard case .cli = config.ai, looking != config else { return }
-        if let found, found.config == config, now - found.at < 5 { return }
+        let asks = mayAsk(config)
+        guard case .cli = config.ai, looking.map({ $0.config != config || (asks && !$0.asked) }) ?? true else { return }
+        if let found, found.look.config == config, found.look.asked || !asks, now - found.at < 5 { return }
         looks += 1
-        let (look, _) = (looks, looking = config)
+        let (look, _) = (looks, looking = Look(config: config, asked: asks))
         Task.detached(priority: .userInitiated) {
-            let provider = sharedConverter.fastConfig(config, readingKeys: config.autocomplete)?.provider
+            let provider = sharedConverter.fastConfig(config, readingKeys: config.autocomplete, asksOnDevice: asks)?.provider
             await MainActor.run {
                 guard look == looks else { return foundAnother() }
                 looking = nil
-                let another = found.map { $0.provider != provider || $0.config.provider != config.provider } ?? true
-                found = (config, provider, ProcessInfo.processInfo.systemUptime)
+                let another = found.map { $0.provider != provider || $0.look.config.provider != config.provider } ?? true
+                found = (Look(config: config, asked: asks), provider, ProcessInfo.processInfo.systemUptime)
                 if another { foundAnother() }
             }
         }
     }
 
+    static func mayAsk(_ config: Config) -> Bool {
+        config.autocomplete && config.allowsAI(in: AllInOneIMEInputController.activeController?.activeApp)
+    }
+
+    static func availability(_ config: Config) -> AppleModelAvailability {
+        mayAsk(config) ? AppleModel.system.availability : AppleModel.system.presumedAvailability
+    }
+
     static func modelName(_ config: Config) -> String {
-        Autocomplete.Words(language: UIText.language).model(config, onDeviceAvailable: recentAvailability.availability(
-            now: ProcessInfo.processInfo.systemUptime, ask: { AppleModel.system.availability }) == .available)
+        Autocomplete.Words(language: UIText.language).model(config, onDeviceAvailable: recentlyAvailable(config))
+    }
+
+    private static func recentlyAvailable(_ config: Config) -> Bool {
+        let onDevice = mayAsk(config) ? recentAvailability.availability(
+            now: ProcessInfo.processInfo.systemUptime, ask: { AppleModel.system.availability }) : AppleModel.system.presumedAvailability
+        return onDevice == .available
     }
 
     static var recentAvailability = RecentAvailability()
@@ -255,12 +274,12 @@ enum AutocompleteSwitch {
     }
 
     static func modelReady(_ config: Config) -> Bool {
-        Autocomplete.route(config) != .onDevice || AppleModel.system.availability == .available
+        Autocomplete.route(config) != .onDevice || availability(config) == .available
     }
 
     static func onNotice(_ config: Config) -> String {
         if Autocomplete.route(config) == .onDevice {
-            let availability = AppleModel.system.availability
+            let availability = Self.availability(config)
             guard availability == .available else {
                 return tr("续写 已开启，但本机的 Apple Intelligence 不可用，不会出灰字：", "Autocomplete on, but Apple Intelligence on this Mac isn't available, so nothing shows: ")
                     + UIText.describe(AppleModelError.unavailable(availability))
