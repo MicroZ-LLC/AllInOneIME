@@ -27,9 +27,10 @@ struct ChatWebAreaGateAcceptanceTests {
         #expect(try !Self.wakes("native"), "services.wakesTree(a native app) is true")
     }
 
-    @Test func aChromiumBrowserIsLeftToTheSessionsOwnRule() throws {
+    @Test func aChromiumBrowserIsLeftToTheSessionsOwnRuleAndItsTreeIsNotWokenByTheChatGate() throws {
         let report = try WebViewApps079SelectionChild.run("wakes:chrome")
         #expect(report["wakesTree"] != nil, "premise: the child told nothing about Chrome: \(report)")
+        #expect(report["wakesTree"] == "false", "services.wakesTree(Chrome) is \(report["wakesTree"] ?? "?"): a browser is not a chat app's page")
     }
 }
 

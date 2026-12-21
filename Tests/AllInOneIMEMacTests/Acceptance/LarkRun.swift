@@ -83,6 +83,12 @@ struct LarkPages {
         return parts
     }
 
+    static func staleThenBlank() -> LarkParts {
+        var parts = LarkParts.bare()
+        parts.lines = LarkReal.lines([stale, "   ", "  ", "     "], from: 0)
+        return parts
+    }
+
     static func staleThenPresentEmpty() -> LarkParts {
         var parts = LarkParts.bare()
         parts.lines = LarkReal.lines([stale] + Array(repeating: LarkConversation.presentEmpty, count: 3), from: 0)

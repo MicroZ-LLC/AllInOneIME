@@ -45,11 +45,12 @@ struct LarkOwnershipAcceptanceTests {
         LarkPane.expectTranscript(outcome, "rails inside the list")
     }
 
-    @Test func aTextThatOnlyOverlapsTheListsEdgeIsStillTaken() {
+    @Test func aTextThatOnlyOverlapsTheListsEdgeIsNotTakenAndTheMessagesAre() {
         var parts = LarkParts()
         parts.inList = [LarkConversation.text("Edge: overlaps the list", at: 0, frame: Self.edge)]
         let outcome = LarkPane.outcome(parts)
-        #expect(outcome.lines == LarkConversation.transcript + ["Edge: overlaps the list"], "the read gave \(outcome.lines)")
+        #expect(!outcome.lines.contains("Edge: overlaps the list"), "a text reaching out of the list was taken: \(outcome.lines)")
+        LarkPane.expectTranscript(outcome, "a text overlapping the list's edge")
     }
 
     @Test func aOneLineReplyQuoteInsideTheComposerAreaIsNeverTakenAndTheMessagesAre() {
@@ -96,12 +97,10 @@ struct LarkOwnershipAcceptanceTests {
         LarkPane.expectNothing(LarkPane.outcome(parts), "a web area under a \(kind.rawValue)", because: LarkReason.pageInList)
     }
 
-    @Test func aBlankTextAmongTheMessagesIsSkippedAndTheOthersAreTaken() {
+    @Test func aBlankTextAmongTheMessagesMeansNoTextYetAndNothingIsTaken() {
         var parts = LarkParts.bare()
         parts.lines = LarkReal.lines(["First line", "   ", "Third line", "Fourth line"], from: 0)
-        let outcome = LarkPane.outcome(parts)
-        #expect(outcome.lines == ["First line", "Third line", "Fourth line"], "a whitespace-only text among the messages gave \(outcome.lines)")
-        #expect(outcome.refusal == nil, "the refusal was \(outcome.refusal ?? "")")
+        LarkPane.expectNothing(LarkPane.outcome(parts), "a whitespace-only text among the messages", because: LarkReason.noText)
     }
 
     @Test func aTextWithNoValueMeansNothingIsTakenForTheReasonItHasNoTextYet() {

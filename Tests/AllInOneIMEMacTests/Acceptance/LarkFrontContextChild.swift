@@ -155,6 +155,7 @@ extension WV {
     static let treeApps: [String: (id: String, frameworks: [String])] = [
         "lark": (larkID, [larkFramework]),
         "lark-unlisted": (larkID, [larkFramework]),
+        "lark-held": (larkID, [larkFramework]),
         "teams": ("com.microsoft.teams2", ["MSWebView2.framework"]),
         "electron": ("com.hnc.discord", ["Electron Framework.framework", "Squirrel.framework"]),
     ]
@@ -175,7 +176,6 @@ extension WV {
             wvTellFocusLater(app: app, field: focused, after: 0.3, then: laterFocus)
         }
         make()
-        settledKind(larkID)
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
         let outcome = WVBox<String>(), text = WVBox<String>(), took = WVBox<Double>()
         DispatchQueue.global(qos: .userInitiated).async {
@@ -191,6 +191,7 @@ extension WV {
         }
         pump(15) { outcome.value != nil && took.value != nil }
         pump(0.8)
+        sayKind(larkID)
         say("front", outcome.value ?? "not done in 15 s")
         say("frontText", text.value ?? "")
         say("frontSeconds", took.value ?? 15)

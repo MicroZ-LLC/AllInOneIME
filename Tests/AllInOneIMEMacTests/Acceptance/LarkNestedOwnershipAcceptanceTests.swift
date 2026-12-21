@@ -62,12 +62,12 @@ struct LarkNestedOwnershipAcceptanceTests {
         LarkPane.expectNothing(LarkPane.outcome(broken, focused: broken.focused), "the composer's toolbar has no role", because: LarkReason.unanswered)
     }
 
-    @Test func aMessageWhoseValueIsPresentButEmptyMeansNoTextYetAndWhitespaceIsSkipped() {
+    @Test func aMessageWhoseValueIsPresentButEmptyOrBlankMeansNoTextYet() {
         var parts = LarkParts.bare()
         parts.lines = LarkReal.lines(["First line", LarkConversation.presentEmpty, "Third line", "Fourth line"], from: 0)
         LarkPane.expectNothing(LarkPane.outcome(parts), "a zero-length value", because: LarkReason.noText)
         parts.lines = LarkReal.lines(["First line", "   ", "Third line", "Fourth line"], from: 0)
-        #expect(LarkPane.outcome(parts).lines == ["First line", "Third line", "Fourth line"], "whitespace is no longer skipped")
+        LarkPane.expectNothing(LarkPane.outcome(parts), "a whitespace-only value", because: LarkReason.noText)
     }
 
     @Test func aMainLandmarkInsideTheListIsNotPartOfItAndTheMessagesAreTaken() {

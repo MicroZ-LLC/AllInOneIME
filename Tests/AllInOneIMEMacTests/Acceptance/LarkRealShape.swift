@@ -45,6 +45,7 @@ struct LarkParts {
     var besideColumn: [LarkNode] = []
     var besidePage: [LarkNode] = []
     var besideBox: [LarkNode] = []
+    var afterBranch: [LarkNode] = []
     var inComposer: [LarkNode] = []
     var columnSubrole = ""
     var toolbarSubrole = ""
@@ -73,6 +74,7 @@ extension LarkConversation {
         nodes += shifted(parts.besideList, by: base + 3)
         if parts.list { nodes += list(at: base + 3, parts) }
         nodes += composerBranch(at: base + 3, parts)
+        nodes += shifted(parts.afterBranch, by: base + 3)
         if parts.hint {
             nodes += [group(at: base + 3, frame: LarkReal.hint), text(hint, at: base + 4, frame: LarkReal.hint)]
         }

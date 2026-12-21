@@ -156,6 +156,17 @@ func wvRunScript(app: String, steps: [[String]]) {
 }
 
 extension WV {
+    static func holdProbe(_ app: String) -> DispatchSemaphore {
+        let gate = DispatchSemaphore(value: 0)
+        for _ in 0..<600 { DispatchQueue.global(qos: .userInitiated).async { gate.wait() } }
+        pump(0.5)
+        _ = AllInOneIMEInputController.chromiumApps.isChromium(app)
+        pump(0.5)
+        let probing = Mirror(reflecting: AllInOneIMEInputController.chromiumApps).children.first { $0.label == "probing" }?.value as? Set<String>
+        say("probeHeld", probing?.contains(app) ?? false)
+        return gate
+    }
+
     static func scripted(kind: String, tree encoded: String, script encodedScript: String) {
         guard let entry = treeApps[kind] else { fail("unknown tree kind \(kind)") }
         guard let data = Data(base64Encoded: encodedScript), let text = String(data: data, encoding: .utf8) else { fail("no script given") }
@@ -171,7 +182,7 @@ extension WV {
         wvPutBool(app, "AXEnhancedUserInterface", 0)
         wvPutString("sys", "AXFocusedApplication", app)
         _ = putLarkTree(larkNodes(encoded))
-        if kind == "lark-unlisted", let focus = steps.first(where: { $0.first == "focus" }) { wvPutString(app, "AXFocusedUIElement", focus[2]) }
+        if ["lark-unlisted", "lark-held"].contains(kind), let focus = steps.first(where: { $0.first == "focus" }) { wvPutString(app, "AXFocusedUIElement", focus[2]) }
         for step in steps where step.first == "hook" { wvHook(step[1], step[2], app, "AXFocusedUIElement", step[3]) }
         for step in steps where step.first == "hooklist" { wvHookList(step[1], step[2], step[3], "AXChildren", step[4].split(separator: ",").joined(separator: "\n")) }
         for step in steps where step.first == "hooktext" { wvHookText(step[1], step[2], step[3], step[4], step[5]) }
@@ -182,10 +193,12 @@ extension WV {
         }
         wvRunScript(app: app, steps: steps.filter { !["hook", "hooklist", "nth", "hookbool", "hooktext"].contains($0.first ?? "") })
         make()
-        if kind == "lark-unlisted" { sayKind(larkID) } else { settledKind(larkID) }
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
         let outcome = WVBox<String>(), contents = WVBox<String>(), took = WVBox<Double>()
-        DispatchQueue.global(qos: .userInitiated).async {
+        let gate = kind == "lark-held" ? holdProbe(larkID) : nil
+        let start: (@escaping @Sendable () -> Void) -> Void = gate == nil
+            ? { DispatchQueue.global(qos: .userInitiated).async(execute: $0) } : { Thread.detachNewThread($0) }
+        start {
             let started = ProcessInfo.processInfo.systemUptime
             do {
                 let context = try reader()
@@ -196,8 +209,13 @@ extension WV {
             }
             took.value = ProcessInfo.processInfo.systemUptime - started
         }
+        if let gate {
+            pump(1.5)
+            for _ in 0..<1000 { gate.signal() }
+        }
         pump(15) { outcome.value != nil && took.value != nil }
         pump(0.8)
+        sayKind(larkID)
         say("front", outcome.value ?? "not done in 15 s")
         say("frontText", contents.value ?? "")
         say("frontSeconds", took.value ?? 15)
