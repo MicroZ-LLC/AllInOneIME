@@ -13,7 +13,7 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   character off so that only the combination opens the commands (the character tile then stays, not selected; click it to turn the character back on); and KEY COMBINATION: click the field ("Press up to two keys…") and press one
   modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** (⌥␣; it is hidden once ⌥␣ is the saved combination); ⊗ in the field removes it, and the character comes back
   on if it was None; Esc closes the popover). Some combinations are always refused, whatever this Mac has,
-  each with a short reason, and "Try ⌥␣." only when ⌥␣ is free (not your action key, not taken): Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with any letter (⌃ with a letter edits text in text fields or is a control key in terminals; ⌃V keeps its clipboard history reason), ⌘Tab
+  each with a short reason, and "Try ⌥␣." only when ⌥␣ is free (not your action key, not taken, not already your combination): Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with any letter (⌃ with a letter edits text in text fields or is a control key in terminals; ⌃V keeps its clipboard history reason), ⌘Tab
   (it switches apps), ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts), and ⌥ with a letter, digit or symbol (it
   types characters, such as accents). ⌥␣, ⌘␣ and ⌘ or ⌥ with an
   F-key are allowed and checked live. One that macOS, Raycast or Alfred takes is named ("Raycast uses ⌥␣."), with **Pick another** and **Use anyway**. **Use
