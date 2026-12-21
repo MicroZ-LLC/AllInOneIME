@@ -65,4 +65,12 @@ struct LarkCandidateShapeAcceptanceTests {
         #expect(!outcome.lines.contains("Inside a group: not told"), "the text under an unframed group was taken: \(outcome.lines)")
         LarkPane.expectNothing(outcome, "a group inside the list without a frame", because: LarkReason.framesUnknown)
     }
+
+    @Test func anAncestorOfTheComposerThatIsAStaticTextMeansTheBoxIsInALeftOutPart() {
+        let tree = LarkTree.bare()
+        var nodes = tree.nodes
+        nodes[tree.ancestors(of: tree.focused)[2]].role = kAXStaticTextRole as String
+        let broken = LarkTree(nodes)
+        LarkPane.expectNothing(LarkPane.outcome(broken, focused: broken.focused), "a static text holding the list and the composer", because: LarkReason.leftOut)
+    }
 }

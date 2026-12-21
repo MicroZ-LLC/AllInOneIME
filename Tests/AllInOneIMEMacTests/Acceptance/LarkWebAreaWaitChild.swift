@@ -51,6 +51,8 @@ void aio_ax_nth_set(const char *element, const char *attribute, const char *valu
         CFNumberRef number = CFNumberCreate(NULL, kCFNumberIntType, &times);
         CFDictionarySetValue(aio_nth_sets, key, number);
         CFRelease(number);
+    } else if (value[0] == '~') {
+        CFDictionarySetValue(aio_nth_sets, key, kCFNull);
     } else if (value[0] == '!') {
         CFDictionarySetValue(aio_nth_sets, key, value[1] == '1' ? kCFBooleanTrue : kCFBooleanFalse);
     } else if (value[0] == '@') {
@@ -81,6 +83,18 @@ void aio_ax_hook_bool(const char *element, const char *attribute, const char *to
     pthread_mutex_unlock(&aio_lock);
 }
 
+void aio_ax_hook_text(const char *element, const char *attribute, const char *toElement, const char *toAttribute, const char *value) {
+    pthread_mutex_lock(&aio_lock);
+    aio_init();
+    aio_hook_element = aio_cf(element);
+    aio_hook_attribute = aio_cf(attribute);
+    aio_hook_to_element = aio_cf(toElement);
+    aio_hook_to_attribute = aio_cf(toAttribute);
+    aio_hook_to_value = aio_cf(value);
+    aio_hook_armed = 0;
+    pthread_mutex_unlock(&aio_lock);
+}
+
 void aio_ax_fail(const char *element, const char *attribute, int times) {
     pthread_mutex_lock(&aio_lock);
     aio_init();
@@ -104,6 +118,8 @@ void aio_ax_fail(const char *element, const char *attribute, int times) {
 @_silgen_name("aio_ax_nth_set") func wvNthSet(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ value: UnsafePointer<CChar>)
 
 @_silgen_name("aio_ax_hook_bool") func wvHookBool(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ on: Int32)
+
+@_silgen_name("aio_ax_hook_text") func wvHookText(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ value: UnsafePointer<CChar>)
 
 @_silgen_name("aio_ax_fail") func wvFail(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ times: Int32)
 
@@ -129,6 +145,7 @@ func wvRunScript(app: String, steps: [[String]]) {
             case "blur": wvRemove(app, "AXFocusedUIElement")
             case "value": wvPutString(step[2], "AXValue", step[3])
             case "fail": wvFail(step[2], "AXValue", Int32(step[3]) ?? 1)
+            case "put": wvPutString(step[2], step[3], step[4])
             case "failattr": wvFail(step[2], step[3], Int32(step[4]) ?? 1)
             case "axfocus": wvPutBool(step[2], "AXFocused", step[3] == "1" ? 1 : 0)
             case "children": wvPutList(step[2], "AXChildren", step[3].split(separator: ",").joined(separator: "\n"))
@@ -144,22 +161,28 @@ extension WV {
         guard let data = Data(base64Encoded: encodedScript), let text = String(data: data, encoding: .utf8) else { fail("no script given") }
         let steps = text.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map { $0 == "APP" ? appElement : String($0) } }
         let larkID = entry.id
-        tell(larkID, bundle: bundle(kind, entry.frameworks))
+        let made = bundle(kind, entry.frameworks)
+        let unlisted = made.appendingPathComponent("Contents/Frameworks").path
+        if kind == "lark-unlisted" { chmod(unlisted, 0) }
+        defer { chmod(unlisted, 0o755) }
+        tell(larkID, bundle: made)
         wvTrusted(1)
         let app = appElement
         wvPutBool(app, "AXEnhancedUserInterface", 0)
         wvPutString("sys", "AXFocusedApplication", app)
         _ = putLarkTree(larkNodes(encoded))
+        if kind == "lark-unlisted", let focus = steps.first(where: { $0.first == "focus" }) { wvPutString(app, "AXFocusedUIElement", focus[2]) }
         for step in steps where step.first == "hook" { wvHook(step[1], step[2], app, "AXFocusedUIElement", step[3]) }
         for step in steps where step.first == "hooklist" { wvHookList(step[1], step[2], step[3], "AXChildren", step[4].split(separator: ",").joined(separator: "\n")) }
+        for step in steps where step.first == "hooktext" { wvHookText(step[1], step[2], step[3], step[4], step[5]) }
         for step in steps where step.first == "hookbool" { wvHookBool(step[1], step[2], step[3], step[4], step[5] == "1" ? 1 : 0) }
         for step in steps where step.first == "nth" {
             wvNth(step[1], step[2], Int32(step[3]) ?? 1)
             for at in stride(from: 4, to: step.count - 2, by: 3) { wvNthSet(step[at], step[at + 1], step[at + 2]) }
         }
-        wvRunScript(app: app, steps: steps.filter { !["hook", "hooklist", "nth", "hookbool"].contains($0.first ?? "") })
+        wvRunScript(app: app, steps: steps.filter { !["hook", "hooklist", "nth", "hookbool", "hooktext"].contains($0.first ?? "") })
         make()
-        settledKind(larkID)
+        if kind == "lark-unlisted" { sayKind(larkID) } else { settledKind(larkID) }
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
         let outcome = WVBox<String>(), contents = WVBox<String>(), took = WVBox<Double>()
         DispatchQueue.global(qos: .userInitiated).async {

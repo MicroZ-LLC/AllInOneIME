@@ -154,6 +154,7 @@ extension WV {
 
     static let treeApps: [String: (id: String, frameworks: [String])] = [
         "lark": (larkID, [larkFramework]),
+        "lark-unlisted": (larkID, [larkFramework]),
         "teams": ("com.microsoft.teams2", ["MSWebView2.framework"]),
         "electron": ("com.hnc.discord", ["Electron Framework.framework", "Squirrel.framework"]),
     ]

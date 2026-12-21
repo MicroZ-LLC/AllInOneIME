@@ -109,6 +109,7 @@ struct LarkBrandedProbeAcceptanceTests {
         private let lock = NSLock()
         private var seconds: TimeInterval = 100
         private var listings = 0
+        var count: Int { lock.withLock { listings } }
         var now: TimeInterval { lock.withLock { seconds } }
         func advance(_ by: TimeInterval) { lock.withLock { seconds += by } }
         func listing(_ names: [String]) -> [String]? {
@@ -131,5 +132,24 @@ struct LarkBrandedProbeAcceptanceTests {
         clock.advance(31)
         let later = await Task.detached { (known.isChromium(Self.acme), known.wakesWithEnhancedUserInterface(Self.acme)) }.value
         #expect(later.0 && later.1, "after the retry the answer is Chromium \(later.0), woken \(later.1): the failed listing was stored as a kind")
+    }
+
+    @Test func aBundleWithoutAFrameworksFolderIsListedOnceAndStaysNeither() async throws {
+        let folder = try Recognition.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = folder.appendingPathComponent("Plain.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+        let clock = Clock()
+        let counter = Clock()
+        let known = ChromiumApps.Known(retry: 30, now: { clock.now }, listFrameworks: { bundle in
+            _ = counter.listing([])
+            return ChromiumApps.frameworkNames(in: bundle)
+        }, locate: { $0 == Self.acme ? app : nil })
+        for _ in 0..<3 {
+            let answer = await Task.detached { (known.isChromium(Self.acme), known.wakesWithEnhancedUserInterface(Self.acme)) }.value
+            #expect(!answer.0 && !answer.1, "a bundle with no frameworks is Chromium \(answer.0), woken \(answer.1)")
+            clock.advance(31)
+        }
+        #expect(counter.count == 1, "the bundle was listed \(counter.count) times: an app without a Frameworks folder is asked again every retry")
     }
 }

@@ -119,6 +119,7 @@ static int aio_nth_left = 0;
 static void aio_nth_apply(const void *key, const void *value, void *context) {
     if (CFGetTypeID(value) == CFNumberGetTypeID()) CFDictionarySetValue(aio_failing, key, value);
     else if (CFEqual(key, CFSTR("hook\tarm"))) aio_hook_armed = 1;
+    else if (CFGetTypeID(value) == CFNullGetTypeID()) CFDictionaryRemoveValue(aio_values, key);
     else CFDictionarySetValue(aio_values, key, value);
 }
 
