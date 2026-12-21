@@ -22,9 +22,7 @@ struct LarkWebAreaRetryAcceptanceTests {
     }
 
     @Test func aPageWhoseMessageListJoinsTwoSecondsAfterTheFocusIsReadWhenItDoes() throws {
-        var parts = LarkParts.bare()
-        parts.header = false
-        let pages = Pages(parts, Self.other())
+        let pages = Pages(LarkParts(), Self.other())
         let tree = LarkTree(pages.nodes)
         let list = pages.list(0), column = tree.parents[list] ?? 0
         let all = tree.kids[column].map { pages.name($0) }
@@ -59,6 +57,10 @@ struct LarkWebAreaRetryAcceptanceTests {
         LarkRun.expectRead(hidden, Array(LarkConversation.transcript.dropLast()), without: [newest], "premise: the newest message is hidden")
         let report = try pages.run([focusing, hide, hook])
         LarkRun.expectRead(report, LarkConversation.transcript, "the list grew while the first read was taking its values")
+        let probe = texts[texts.count - 2]
+        let grown = LarkRun.reads(report, of: probe, "AXValue"), steady = LarkRun.reads(hidden, of: probe, "AXValue")
+        #expect(grown > steady, "the grown list needed no third complete read: \(grown) value reads against \(steady)")
+        #expect(grown >= 3, "the grown list was given after \(grown) value reads of one message")
     }
 
     enum Refused: String, CaseIterable, CustomTestStringConvertible {

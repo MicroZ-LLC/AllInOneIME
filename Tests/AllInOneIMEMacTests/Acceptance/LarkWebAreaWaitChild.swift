@@ -33,6 +33,33 @@ void aio_ax_hook_list(const char *element, const char *attribute, const char *to
     pthread_mutex_unlock(&aio_lock);
 }
 
+void aio_ax_nth(const char *element, const char *attribute, int n) {
+    pthread_mutex_lock(&aio_lock);
+    aio_init();
+    aio_nth_element = aio_cf(element);
+    aio_nth_attribute = aio_cf(attribute);
+    aio_nth_sets = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    aio_nth_left = n;
+    pthread_mutex_unlock(&aio_lock);
+}
+
+void aio_ax_nth_set(const char *element, const char *attribute, const char *value) {
+    pthread_mutex_lock(&aio_lock);
+    CFStringRef e = aio_cf(element), a = aio_cf(attribute), key = aio_key(e, a);
+    if (value[0] == '#') {
+        int times = atoi(value + 1);
+        CFNumberRef number = CFNumberCreate(NULL, kCFNumberIntType, &times);
+        CFDictionarySetValue(aio_nth_sets, key, number);
+        CFRelease(number);
+    } else {
+        CFStringRef text = aio_cf(value);
+        CFDictionarySetValue(aio_nth_sets, key, text);
+        CFRelease(text);
+    }
+    CFRelease(key); CFRelease(e); CFRelease(a);
+    pthread_mutex_unlock(&aio_lock);
+}
+
 void aio_ax_fail(const char *element, const char *attribute, int times) {
     pthread_mutex_lock(&aio_lock);
     aio_init();
@@ -50,6 +77,10 @@ void aio_ax_fail(const char *element, const char *attribute, int times) {
 @_silgen_name("aio_ax_hook") func wvHook(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ toValue: UnsafePointer<CChar>)
 
 @_silgen_name("aio_ax_hook_list") func wvHookList(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ names: UnsafePointer<CChar>)
+
+@_silgen_name("aio_ax_nth") func wvNth(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ times: Int32)
+
+@_silgen_name("aio_ax_nth_set") func wvNthSet(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ value: UnsafePointer<CChar>)
 
 @_silgen_name("aio_ax_fail") func wvFail(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ times: Int32)
 
@@ -98,7 +129,11 @@ extension WV {
         _ = putLarkTree(larkNodes(encoded))
         for step in steps where step.first == "hook" { wvHook(step[1], step[2], app, "AXFocusedUIElement", step[3]) }
         for step in steps where step.first == "hooklist" { wvHookList(step[1], step[2], step[3], "AXChildren", step[4].split(separator: ",").joined(separator: "\n")) }
-        wvRunScript(app: app, steps: steps.filter { $0.first != "hook" && $0.first != "hooklist" })
+        for step in steps where step.first == "nth" {
+            wvNth(step[1], step[2], Int32(step[3]) ?? 1)
+            for at in stride(from: 4, to: step.count - 2, by: 3) { wvNthSet(step[at], step[at + 1], step[at + 2]) }
+        }
+        wvRunScript(app: app, steps: steps.filter { !["hook", "hooklist", "nth"].contains($0.first ?? "") })
         make()
         settledKind(larkID)
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }

@@ -148,7 +148,10 @@ struct LarkTree: AccessibilityTree {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> { .told(string(element, name)) }
+    func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> {
+        if name == kAXValueAttribute, !nodes[element].value.isEmpty, string(element, name) == nil { return .told("") }
+        return .told(string(element, name))
+    }
     func answer(childrenOf element: Int) -> AccessibilityAnswer<[Int]> { .told(kids[element]) }
     func strings(_ element: Int, _ names: [String]) -> [String: String] {
         names.reduce(into: [:]) { $0[$1] = string(element, $1) }

@@ -12,22 +12,70 @@ struct LarkBrandedProbeAcceptanceTests {
     }
 
     @MainActor
-    @Test func onTheMainThreadTheFirstQuestionAboutABrandedAppAnswersWithoutTheProbeAndTheBackgroundProbeThenStoresTheKind() async throws {
+    @Test func onTheMainThreadTheFirstQuestionAboutABrandedAppKeepsTheProtectionWithoutRunningTheProbeAndItIsWokenOnceTheBackgroundProbeIsDone() async throws {
         let folder = try Recognition.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = try Recognition.brandedChromium("Acme", name: "Acme", version: "120.0.6099.71", in: folder)
         let known = Self.known(app)
         #expect(pthread_main_np() != 0, "premise: the test is not on the main thread")
-        #expect(!known.isChromium(Self.acme), "the first question on the main thread ran the branded probe: Chromium at once")
-        #expect(!known.wakesWithEnhancedUserInterface(Self.acme), "the first question on the main thread answered woken at once")
+        let wokenAtOnce = known.wakesWithEnhancedUserInterface(Self.acme)
+        let chromiumAtOnce = known.isChromium(Self.acme)
+        #expect(!wokenAtOnce, "the first question on the main thread ran the branded probe: woken at once")
+        #expect(chromiumAtOnce, "the first isChromium on the main thread answered false: the panel-key protection is off while the probe is pending")
         var settled = false
         for _ in 0..<100 where !settled {
             try await Task.sleep(for: .milliseconds(50))
-            settled = known.isChromium(Self.acme)
+            settled = known.wakesWithEnhancedUserInterface(Self.acme)
         }
-        #expect(settled, "within 5 s the background probe did not store Chromium")
-        #expect(known.wakesWithEnhancedUserInterface(Self.acme), "after the background probe the app is not woken")
+        #expect(settled, "within 5 s the background probe did not make the app woken")
+        #expect(known.isChromium(Self.acme), "after the probe the app is not Chromium")
         #expect(!known.isElectron(Self.acme) && !known.isWebViewHost(Self.acme), "the stored kind is Electron or a web view host")
+    }
+
+    @MainActor
+    @Test func aBundleThatTurnsOutNotBrandedIsChromiumWhileTheProbeIsPendingAndNeitherAfter() async throws {
+        let folder = try Recognition.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = try Recognition.bundle("Plain", directories: ["Acme Framework.framework/Versions/A/Resources"], in: folder)
+        let known = Self.known(app)
+        let wokenAtOnce = known.wakesWithEnhancedUserInterface(Self.acme)
+        #expect(!wokenAtOnce, "woken at once")
+        #expect(known.isChromium(Self.acme), "the first isChromium on the main thread answered false for a bundle that may be branded")
+        var cleared = false
+        for _ in 0..<100 where !cleared {
+            try await Task.sleep(for: .milliseconds(50))
+            cleared = !known.isChromium(Self.acme)
+        }
+        #expect(cleared, "within 5 s the probe did not settle the bundle as not Chromium")
+        #expect(!known.wakesWithEnhancedUserInterface(Self.acme), "a bundle that is not branded is woken")
+    }
+
+    @MainActor
+    @Test func manyBundlesAskedFromTheMainThreadAndFromBackgroundQueuesAllEndWokenAndStaySo() async throws {
+        let folder = try Recognition.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var apps: [String: URL] = [:]
+        for index in 0..<12 {
+            apps["com.example.app\(index)"] = try Recognition.brandedChromium("App\(index)", name: "App\(index)", version: "120.0.6099.71", in: folder)
+        }
+        let ids = apps.keys.sorted()
+        let known = ChromiumApps.Known(now: { 100 }) { apps[$0] }
+        let background = Task.detached {
+            DispatchQueue.concurrentPerform(iterations: 48) { step in
+                _ = known.isChromium(ids[step % ids.count])
+                _ = known.wakesWithEnhancedUserInterface(ids[(step * 5) % ids.count])
+            }
+        }
+        for id in ids { _ = known.wakesWithEnhancedUserInterface(id) }
+        await background.value
+        var all = false
+        for _ in 0..<100 where !all {
+            try await Task.sleep(for: .milliseconds(50))
+            all = ids.allSatisfy { known.wakesWithEnhancedUserInterface($0) }
+        }
+        #expect(all, "within 5 s not every bundle ended woken: \(ids.filter { !known.wakesWithEnhancedUserInterface($0) })")
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(ids.allSatisfy { known.wakesWithEnhancedUserInterface($0) && known.isChromium($0) }, "a stored kind was undone")
     }
 
     @Test func offTheMainThreadTheAnswerIsRightAtOnce() async throws {

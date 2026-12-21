@@ -20,6 +20,10 @@ enum LarkRun {
         return report
     }
 
+    static func reads(_ report: Report, of element: Int, _ attribute: String) -> Int {
+        (report["axCallList"] ?? "").components(separatedBy: "copy|\(name(element))|\(attribute)|").count - 1
+    }
+
     static func seconds(_ report: Report) -> Double { Double(report["frontSeconds"] ?? "") ?? .infinity }
 
     static func expectRead(_ report: Report, _ texts: [String], without unwanted: [String] = LarkConversation.outside, _ reason: String) {
@@ -80,8 +84,8 @@ struct LarkPages {
     }
 
     static func noList() -> LarkParts {
-        var parts = LarkParts.bare()
-        (parts.lines, parts.header) = ([], false)
+        var parts = LarkParts()
+        parts.lines = []
         return parts
     }
 }

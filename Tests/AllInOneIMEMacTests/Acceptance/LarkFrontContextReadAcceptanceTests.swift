@@ -42,7 +42,9 @@ struct LarkFrontContextReadAcceptanceTests {
         let seconds = LarkRun.seconds(report)
         #expect(report["front"] == "read", "premise: the read gave \(report["front"] ?? "?"), not a context: \(report)")
         #expect(seconds < 4, "the read took \(seconds) s: the composer holds the focus 0.3 s after the wake, and the read waited for more")
-        #expect(seconds > 0.6, "the read took \(seconds) s: it did not settle for a second and read twice")
+        let newest = LarkTree().index(of: LarkConversation.messages[3]) ?? 0
+        let reads = LarkRun.reads(report, of: newest, "AXValue")
+        #expect(reads >= 2, "the newest message's value was read \(reads) times: the read was not made twice")
     }
 
     @Test func premiseTheStandInsTellTheFocusedComposerAndItsAncestors() throws {

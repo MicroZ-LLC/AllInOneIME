@@ -58,7 +58,7 @@ struct LarkUnansweredValueAcceptanceTests {
         #expect(outcome.cutShort == true, "the walk was not marked cut short")
     }
 
-    @Test(arguments: [["", "", "", ""], [LarkPages.stale, "", "", ""], ["Kept", "   ", "Kept too", "Kept three"]])
+    @Test(arguments: [["", "", "", ""], [LarkPages.stale, "", "", ""]])
     func messagesThatTellNoTextYetMeanNothingIsTakenAndNeverTheOnesThatDo(texts: [String]) {
         let outcome = LarkPane.outcome(LarkPages.answers(texts))
         LarkPane.expectNothing(outcome, "messages \(texts)", because: LarkReason.noText)

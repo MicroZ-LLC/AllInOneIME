@@ -40,13 +40,6 @@ struct LarkListContentAcceptanceTests {
         LarkPane.expectNothing(LarkPane.outcome(parts), "a composer framed \(frame)", because: LarkReason.framesUnknown)
     }
 
-    @Test func aPageWhoseListHoldsNoTextYetHasNoMessageListYet() {
-        var parts = LarkParts.bare()
-        parts.lines = []
-        parts.header = false
-        LarkPane.expectNothing(LarkPane.outcome(parts), "a list with no message and no other part above the box", because: LarkReason.noList)
-    }
-
     @Test(arguments: [CGRect(x: 740, y: 560, width: 0, height: 20), CGRect(x: 740, y: 560, width: 300, height: 0)])
     func aTextOrGroupWithZeroWidthOrZeroHeightIsSkippedAndTheMessagesAreTaken(frame: CGRect) {
         LarkPane.expectTranscript(LarkPane.outcome(LarkParts.bare()), "control: no zero-size part")

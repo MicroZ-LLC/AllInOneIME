@@ -54,6 +54,7 @@ struct LarkParts {
     var draft = LarkConversation.draft
     var hint = true
     var header = true
+    var list = true
 }
 
 extension LarkConversation {
@@ -69,7 +70,7 @@ extension LarkConversation {
         nodes += shifted(parts.besideColumn, by: base + 2)
         nodes += [group(at: base + 2, frame: LarkReal.column)]
         nodes += shifted(parts.besideList, by: base + 3)
-        nodes += list(at: base + 3, parts)
+        if parts.list { nodes += list(at: base + 3, parts) }
         nodes += composerBranch(at: base + 3, parts)
         if parts.hint {
             nodes += [group(at: base + 3, frame: LarkReal.hint), text(hint, at: base + 4, frame: LarkReal.hint)]

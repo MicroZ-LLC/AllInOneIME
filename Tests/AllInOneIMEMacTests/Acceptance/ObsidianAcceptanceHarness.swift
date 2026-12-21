@@ -113,6 +113,13 @@ static CFMutableArrayRef aio_calls;          // "kind|element|attribute|value|ma
 static CFTypeRef aio_hook_element, aio_hook_attribute, aio_hook_to_element, aio_hook_to_attribute, aio_hook_to_value;
 static CFMutableDictionaryRef aio_failing;   // "element\tattribute" -> CFNumber: copies still to fail with CannotComplete (< 0: all)
 static int aio_hook_armed = 0;               // off unless a test arms it: the first copy of one attribute moves another
+static CFTypeRef aio_nth_element, aio_nth_attribute;
+static CFMutableDictionaryRef aio_nth_sets;
+static int aio_nth_left = 0;
+static void aio_nth_apply(const void *key, const void *value, void *context) {
+    if (CFGetTypeID(value) == CFNumberGetTypeID()) CFDictionarySetValue(aio_failing, key, value);
+    else CFDictionarySetValue(aio_values, key, value);
+}
 
 static double aio_now(void) { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; }
 
@@ -258,6 +265,8 @@ AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attrib
             result = kAXErrorSuccess;
         }
     }
+    if (aio_nth_left > 0 && element && attribute && CFEqual(element, aio_nth_element) && CFEqual(attribute, aio_nth_attribute)
+        && --aio_nth_left == 0) CFDictionaryApplyFunction(aio_nth_sets, aio_nth_apply, NULL);
     if (aio_hook_armed && element && attribute && CFEqual(element, aio_hook_element) && CFEqual(attribute, aio_hook_attribute)) {
         aio_hook_armed = 0;
         CFStringRef moved = aio_key(aio_hook_to_element, aio_hook_to_attribute);
