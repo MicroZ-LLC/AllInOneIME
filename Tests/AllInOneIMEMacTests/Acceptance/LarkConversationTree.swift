@@ -10,6 +10,7 @@ struct LarkNode {
     var value = ""
     var focused = false
     var focusedLater = false
+    var axFocused = false
     var frame: CGRect?
 }
 
@@ -66,13 +67,17 @@ enum LarkConversation {
         return nodes
     }
 
-    static func composer(at depth: Int, frame: CGRect? = LarkGeometry.box) -> [LarkNode] {
+    enum ComposerFocus {
+        case box, inside, none
+    }
+
+    static func composer(at depth: Int, frame: CGRect? = LarkGeometry.box, focus: ComposerFocus = .box) -> [LarkNode] {
         [
             LarkNode(depth: depth, role: kAXGroupRole as String),
             LarkNode(depth: depth + 1, role: kAXTextFieldRole as String, subrole: kAXSecureTextFieldSubrole as String, value: secret),
             LarkNode(depth: depth, role: kAXGroupRole as String, frame: frame),
-            LarkNode(depth: depth + 1, role: kAXTextAreaRole as String, value: draft, frame: frame),
-            LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: draft, frame: frame),
+            LarkNode(depth: depth + 1, role: kAXTextAreaRole as String, value: draft, axFocused: focus == .box, frame: frame),
+            LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: draft, axFocused: focus == .inside, frame: frame),
         ]
     }
 
@@ -106,7 +111,7 @@ enum LarkConversation {
 
     static func encoded(_ nodes: [LarkNode]) -> String {
         let lines = nodes.map {
-            [String($0.depth), $0.role, $0.subrole, $0.value, $0.focused ? "F" : $0.focusedLater ? "G" : "", encoded($0.frame)].joined(separator: "\t")
+            [String($0.depth), $0.role, $0.subrole, $0.value, $0.focused ? "F" : $0.focusedLater ? "G" : $0.axFocused ? "A" : "", encoded($0.frame)].joined(separator: "\t")
         }
         return Data(lines.joined(separator: "\n").utf8).base64EncodedString()
     }
@@ -156,5 +161,6 @@ struct LarkTree: AccessibilityTree {
     func frame(of element: Int) -> CGRect? { nodes[element].frame }
     func visibleText(of element: Int) -> String? { nil }
     func selectsText(_ element: Int) -> Bool { nodes[element].role == kAXTextAreaRole as String }
+    func answer(focusOf element: Int) -> AccessibilityAnswer<Bool> { .told(nodes[element].axFocused) }
     func same(_ element: Int, _ other: Int) -> Bool { element == other }
 }

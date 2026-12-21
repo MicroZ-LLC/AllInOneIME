@@ -91,12 +91,15 @@ enum LarkPane {
 
 final class LarkCalls: @unchecked Sendable {
     var count = 0
+    var valueReads: [Int] = []
 }
 
 struct LarkWatchedTree: AccessibilityTree {
     let base: LarkTree
     var unansweredChildren: Set<Int> = []
     var unansweredRoles: Set<Int> = []
+    var unansweredFocus: Set<Int> = []
+    var unansweredValues: Set<Int> = []
     var timeUpAfter: Int?
     let calls = LarkCalls()
 
@@ -105,13 +108,22 @@ struct LarkWatchedTree: AccessibilityTree {
 
     func string(_ element: Int, _ name: String) -> String? {
         calls.count += 1
-        return base.string(element, name)
+        if name == kAXValueAttribute { calls.valueReads.append(element) }
+        return name == kAXValueAttribute && unansweredValues.contains(element) ? nil : base.string(element, name)
     }
 
     func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> {
         calls.count += 1
+        if name == kAXValueAttribute { calls.valueReads.append(element) }
         if unansweredRoles.contains(element), name == kAXRoleAttribute || name == kAXSubroleAttribute { return .unanswered }
+        if unansweredValues.contains(element), name == kAXValueAttribute { return .unanswered }
         return base.answer(element, name)
+    }
+
+    func answer(focusOf element: Int) -> AccessibilityAnswer<Bool> {
+        calls.count += 1
+        if timeUp { return .timeUp }
+        return unansweredFocus.contains(element) ? .unanswered : base.answer(focusOf: element)
     }
 
     func answer(childrenOf element: Int) -> AccessibilityAnswer<[Int]> {

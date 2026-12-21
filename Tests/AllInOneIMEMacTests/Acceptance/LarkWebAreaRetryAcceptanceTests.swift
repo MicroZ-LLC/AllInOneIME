@@ -73,7 +73,7 @@ struct LarkWebAreaRetryAcceptanceTests {
     }
 
     enum Refused: String, CaseIterable, CustomTestStringConvertible {
-        case navigationLandmark, unframedMessagesUnderAFramedBox, twoMessageBoxes
+        case navigationLandmark, unframedMessagesUnderAFramedBox, twoMessageBoxes, messageBoxWithoutTheFocus
         var testDescription: String { rawValue }
 
         var body: (Int) -> [LarkNode] {
@@ -81,6 +81,8 @@ struct LarkWebAreaRetryAcceptanceTests {
             case .navigationLandmark: return { LarkConversation.navigation(at: $0) + LarkConversation.conversation(at: $0) }
             case .unframedMessagesUnderAFramedBox:
                 return { LarkConversation.messageList(at: $0, frame: nil) + LarkConversation.composer(at: $0) }
+            case .messageBoxWithoutTheFocus:
+                return { LarkConversation.messageList(at: $0) + LarkConversation.composer(at: $0, focus: .none) }
             case .twoMessageBoxes:
                 return { depth in
                     let second = [LarkConversation.group(at: depth, frame: LarkGeometry.box),

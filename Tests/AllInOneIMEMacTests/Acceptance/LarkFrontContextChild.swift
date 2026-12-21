@@ -61,6 +61,7 @@ extension WV {
         var value: String
         var focused: Bool
         var later: Bool
+        var axFocused: Bool
         var frame: [Double]
     }
 
@@ -73,7 +74,7 @@ extension WV {
         return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 6, let depth = Int(parts[0]) else { fail("a tree line is not understood: \(line)") }
-            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F", later: parts[4] == "G",
+            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F", later: parts[4] == "G", axFocused: parts[4] == "A",
                             frame: parts[5].split(separator: ",").compactMap { Double($0) })
         }
     }
@@ -97,6 +98,7 @@ extension WV {
             if !node.value.isEmpty { wvPutString(name, "AXValue", node.value) }
             wvPutString(name, "AXParent", parents[index].map { "lark-\($0)" } ?? appElement)
             wvPutList(name, "AXChildren", kids[index].map { "lark-\($0)" }.joined(separator: "\n"))
+            if node.axFocused { wvPutBool(name, "AXFocused", 1) }
             if node.frame.count == 4 { wvPutFrame(name, node.frame[0], node.frame[1], node.frame[2], node.frame[3]) }
             if node.focused { focused = name }
         }

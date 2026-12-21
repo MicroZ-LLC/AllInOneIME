@@ -12,11 +12,24 @@ void aio_ax_hook(const char *element, const char *attribute, const char *toEleme
     aio_hook_armed = 1;
     pthread_mutex_unlock(&aio_lock);
 }
+
+void aio_ax_fail(const char *element, const char *attribute, int times) {
+    pthread_mutex_lock(&aio_lock);
+    aio_init();
+    CFStringRef e = aio_cf(element), a = aio_cf(attribute);
+    CFStringRef key = aio_key(e, a);
+    CFNumberRef number = CFNumberCreate(NULL, kCFNumberIntType, &times);
+    CFDictionarySetValue(aio_failing, key, number);
+    CFRelease(number); CFRelease(key); CFRelease(e); CFRelease(a);
+    pthread_mutex_unlock(&aio_lock);
+}
 """#
 
     static let source = #"""
 
 @_silgen_name("aio_ax_hook") func wvHook(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ toValue: UnsafePointer<CChar>)
+
+@_silgen_name("aio_ax_fail") func wvFail(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ times: Int32)
 
 func wvRunScript(app: String, steps: [[String]]) {
     let switched = "set|\(app)|AXEnhancedUserInterface|true|"
@@ -39,6 +52,7 @@ func wvRunScript(app: String, steps: [[String]]) {
             case "focus": wvPutString(app, "AXFocusedUIElement", step[2])
             case "blur": wvRemove(app, "AXFocusedUIElement")
             case "value": wvPutString(step[2], "AXValue", step[3])
+            case "fail": wvFail(step[2], "AXValue", Int32(step[3]) ?? 1)
             case "children": wvPutList(step[2], "AXChildren", step[3].split(separator: ",").joined(separator: "\n"))
             default: break
             }
