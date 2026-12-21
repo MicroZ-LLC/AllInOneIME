@@ -2,12 +2,14 @@ import Foundation
 
 public protocol SymbolicHotkeyDomain: Sendable {
     func copy() -> Any?
-    func set(_ value: [String: Any])
+    func set(_ value: [String: Any]) throws
 }
 
 public struct PreferencesSymbolicHotkeyDomain: SymbolicHotkeyDomain {
     static let domain = "com.apple.symbolichotkeys"
     static let key = "AppleSymbolicHotKeys"
+
+    public struct NotSaved: Error {}
 
     public init() {}
 
@@ -15,9 +17,13 @@ public struct PreferencesSymbolicHotkeyDomain: SymbolicHotkeyDomain {
         CFPreferencesCopyAppValue(Self.key as CFString, Self.domain as CFString)
     }
 
-    public func set(_ value: [String: Any]) {
+    public func set(_ value: [String: Any]) throws {
+        let before = CFPreferencesCopyAppValue(Self.key as CFString, Self.domain as CFString)
         CFPreferencesSetAppValue(Self.key as CFString, value as CFDictionary, Self.domain as CFString)
-        CFPreferencesAppSynchronize(Self.domain as CFString)
+        guard CFPreferencesAppSynchronize(Self.domain as CFString) else {
+            CFPreferencesSetAppValue(Self.key as CFString, before, Self.domain as CFString)
+            throw NotSaved()
+        }
     }
 }
 
@@ -58,7 +64,7 @@ public struct SystemSymbolicHotkeyWriter: SymbolicHotkeyWriter {
         } else {
             all.removeValue(forKey: String(id))
         }
-        domain.set(all)
+        try domain.set(all)
     }
 
     public func activate() throws {

@@ -113,6 +113,7 @@ final class MagicKeyDialog: ObservableObject {
         characterListener.stop()
         switch stage {
         case .recording, .recordingCharacter, .characterRefused: stage = .idle
+        case let .verdict(verdict) where !verdict.saved && confirming == nil: stage = .idle
         default: break
         }
     }
@@ -135,6 +136,7 @@ final class MagicKeyDialog: ObservableObject {
         characterListener.stop()
         settings.config.commandTriggerOn = false
         settings.save()
+        stage = .idle
         finished = true
     }
 
@@ -143,6 +145,7 @@ final class MagicKeyDialog: ObservableObject {
         characterListener.stop()
         settings.config.commandTriggerOn = true
         settings.save()
+        stage = .idle
         finished = true
     }
 
@@ -199,6 +202,8 @@ final class MagicKeyDialog: ObservableObject {
 
     func turnOff(_ confirmation: MagicKeyConfirmation) {
         confirming = nil
+        stopRecorders()
+        stage = .checking(confirmation.chord)
         let chord = confirmation.chord, ids = confirmation.ids, actionKey = settings.config.actionKey
         MagicChordStatus.queue.async { [chordTakers] in
             let preferences = SystemSymbolicHotkeyWriter.allHotkeys()
@@ -217,6 +222,10 @@ final class MagicKeyDialog: ObservableObject {
     }
 
     private func turnedOff(_ chord: KeyShortcut, result: MagicChordCheck, failed: Bool, names: [String]) {
+        guard stage == .checking(chord) else {
+            MagicChordStatus.shared.recheck(model: settings)
+            return
+        }
         saveChord(chord)
         var stillTurnable = false
         if case let .taken(takers) = result { stillTurnable = takers.contains(where: \.canTurnOff) }
@@ -230,6 +239,7 @@ final class MagicKeyDialog: ObservableObject {
                                              saved: true, warning: true, spoken: spoken))
             MagicChordStatus.shared.check = result
         } else {
+            stage = .idle
             finished = true
         }
     }
@@ -270,6 +280,7 @@ final class MagicKeyDialog: ObservableObject {
         guard stage == .checking(chord) else { return }
         guard case let .taken(takers) = result else {
             saveChord(chord)
+            stage = .idle
             finished = true
             return
         }

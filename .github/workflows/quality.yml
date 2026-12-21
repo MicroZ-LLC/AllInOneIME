@@ -155,6 +155,7 @@ jobs:
           CI_REPO: ${{ github.repository }}
           BASE: ${{ github.base_ref || inputs.base }}
           PUSHED_SHA: ${{ github.sha }}
+          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
         run: |
           set -euo pipefail
           re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
@@ -183,6 +184,16 @@ jobs:
               echo "script=absent" >> "$GITHUB_OUTPUT" ;;
           esac
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # What the reproduction check compares with. A manual run on a pull request's branch: its base branch's tip, as
+          # github.sha is the change itself there.
+          base=$sha
+          if [ "$EVENT" != pull_request ] && [ -n "$PR_BASE" ]; then
+            re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+            [[ $PR_BASE =~ $re ]] || { echo "::error::The pull request's base is not mainline or a release branch"; exit 1; }
+            base=$(gh api "repos/$CI_REPO/git/ref/heads/$PR_BASE" --jq .object.sha)
+            [[ $base =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No valid commit SHA of the pull request's base"; exit 1; }
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
       - name: Check out (one fetch, no submodule calls)
         id: checkout
         if: ${{ steps.trusted.outputs.script == 'present' }}
@@ -192,10 +203,10 @@ jobs:
           CI_REPO: ${{ github.repository }}
           CI_REF: ${{ github.sha }}
           CI_TOKEN: ${{ github.token }}
-          CI_FETCH_BASE: ${{ github.base_ref || inputs.base }}
+          CI_FETCH_BASE: ${{ github.base_ref || needs.follow-up-check.outputs.base || inputs.base }}
           CI_FETCH_ALL: "1"
         run: bash "$RUNNER_TEMP/ci-checkout.sh"
-      - name: Check out (bootstrap: the trusted ref has no checkout script)
+      - name: "Check out (bootstrap: the trusted ref has no checkout script)"
         id: bootstrap
         if: ${{ steps.trusted.outputs.script == 'absent' }}
         # What this job did before the script: actions/checkout with the whole history, no token left in .git, and
@@ -276,11 +287,12 @@ jobs:
       - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
         if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
-          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
+          BASE_SHA: ${{ steps.trusted.outputs.base }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           pins() { grep -E '^[A-Z_]+_(VERSION|TAG|TARBALL|ZIP|SHA256|COMMIT) +:=' | shasum | cut -c1-12; }
-          base_pins=$(git show "origin/$PR_BASE:Makefile" | pins)
-          head_pins=$(git show HEAD:Makefile | pins)
+          base_pins=$(git show "$BASE_SHA:Makefile" | pins)
+          head_pins=$(git show "$HEAD_SHA:Makefile" | pins)
           if [ "$base_pins" = "$head_pins" ]; then
             echo "ALLINONEIME_THIRDPARTY=$RUNNER_TOOL_CACHE/allinoneime/thirdparty-$base_pins" >> "$GITHUB_ENV"
             echo "REPRO_PREPARE=make deps" >> "$GITHUB_ENV"
@@ -292,7 +304,8 @@ jobs:
         id: repro
         if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
-          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
+          BASE_SHA: ${{ steps.trusted.outputs.base }}
+          HEAD_SHA: ${{ github.sha }}
           REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
           SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "32"
           ALLINONEIME_LOGIN_SHELL_TIMEOUT: "60"
@@ -307,12 +320,12 @@ jobs:
           export TMPDIR=$(mktemp -d "$RUNNER_TEMP/repro-tmp.XXXXXX")
           export ALLINONEIME_CORE_DIR="$RUNNER_TEMP/repro-build/checkouts/AllInOneIME-Core"
           script=$RUNNER_TEMP/check-pr-rules.py
-          if git rev-parse --verify --quiet "origin/$PR_BASE:Scripts/check-pr-rules.py" >/dev/null; then
-            git show "origin/$PR_BASE:Scripts/check-pr-rules.py" > "$script"
-          else
-            cp Scripts/check-pr-rules.py "$script"
-          fi
-          python3 -I -B "$script" repro --base "origin/$PR_BASE" --head HEAD --tests "$REPRO_TESTS" \
+          # Commits, not refs: the steps before ran the PR's own code in this checkout, which can move a ref but not what a
+          # SHA names. No hook of this checkout runs, and no copy of the PR's stands in for the base's checker.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null GIT_NO_REPLACE_OBJECTS=1
+          git show "$BASE_SHA:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
+            || { echo "::error::Scripts/check-pr-rules.py could not be read at $BASE_SHA"; exit 1; }
+          python3 -I -B "$script" repro --base "$BASE_SHA" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
             --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
             --prepare "$REPRO_PREPARE"
           echo "result=passed" >> "$GITHUB_OUTPUT"
