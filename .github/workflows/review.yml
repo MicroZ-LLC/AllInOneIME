@@ -7,14 +7,19 @@
 # code nobody here has read. Nor for a draft (the agent pipeline opens its PRs as drafts): it runs when one is marked
 # ready for review. The reviewer runs read-only and without the GitHub token; nothing here pushes.
 #
-# No script of the PR runs here, with this workflow's token. The base branch must be mainline or release-N.N (no other
+# No script of the PR's files runs here, once this workflow runs the base's. The base branch must be mainline or release-N.N (no other
 # name); its tip is pinned to a commit SHA through the API (step `trusted`), and the checkout script
 # (Scripts/ci-checkout.sh) and review.py are read at that SHA, and the step fails when either can't be read: no copy from the
 # workspace stands in. When the base has no checkout script yet, the run says so and checks out with actions/checkout
 # (the bootstrap, no token kept, the whole history). review.py checks that the PR's head is still the event's head, and
 # reviews nothing else: a newer push has its own run. A manual run is validated first (the PR is open, from this repository, not a draft, into
-# mainline or a release branch), before anything is fetched. (For a pull request event GitHub runs the workflow file
-# of the PR's merge commit: a same-repository PR that edits this file runs its own version; the review flags it.) The checkout is not actions/checkout (see quality.yml).
+# mainline or a release branch), before anything is fetched. What this does not protect against: for a pull request
+# event GitHub runs the workflow file of the PR's merge commit, so a same-repository PR that edits this file runs its
+# own version, with this token (pull-requests: write, statuses: write); the review may notice it, nothing guarantees it.
+# And the required status `review` is accepted from any source, so anyone who can push a branch here can set it (with a
+# workflow of their own, say). The protection of `review` rests on who can push to this repository, not on this file;
+# closing that needs a GitHub setting (a required workflow, or the status pinned to an app), outside this file.
+# The checkout is not actions/checkout (see quality.yml), except the bootstrap, when the base has no checkout script.
 name: Review
 
 on:

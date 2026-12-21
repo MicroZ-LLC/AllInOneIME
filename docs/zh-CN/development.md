@@ -87,7 +87,7 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
   独立审查改动，在 pull request 上留一条评论并设状态 `review`。只有高把握的正确性或隐私问题才会让它失败。同一个工作流也可以手动对某个
   pull request 再跑一次（先检查：未关闭、来自本仓库、不是草稿、目标是 `mainline` 或发布分支）。两者的检出脚本（以及 review 的 `review.py`）都取自目标分支，并固定在运行开始时该分支最新提交的 SHA 上（pull request 的目标分支只能是 `mainline` 或 `release-N.N`，其他名字一律拒绝；推送到受保护分支时用推送的那个提交）。目标分支上还没有 `Scripts/ci-checkout.sh` 时，会在日志里说明，并改用 actions/checkout 检出（不留令牌，完整历史）。review 的令牌（能评论、设状态）
   不会交给 pull request 自己的脚本；mac-test 按设计会运行 pull request 的 Makefile 和测试，但它的令牌只读。pull request 事件运行的是合并提交里的
-  工作流文件，所以本仓库内改了 `.github/workflows/` 的 pull request 跑的是它自己的版本（一直如此；review 会指出这类改动）。
+  工作流文件，所以本仓库内改了 `review.yml` 的 pull request 跑的是它自己的版本，并带着 review 的令牌（review 也许会注意到这类改动，但没有保证）。必需的状态 `review` 还接受任何来源，能向本仓库推分支的人都可以设置它，比如用自己写的工作流。`review` 靠的是谁能向本仓库推送，而不是这个工作流文件；要堵上这一点，需要 GitHub 的设置（必需工作流，或把状态固定给某个 app），不在这个文件里。
 
 `make lint` 用基线管住已有的代码：`.swiftlint.baseline.json`（当时的 SwiftLint 违规）和 `Scripts/oversized-files.txt`
 （超过 400 行代码的文件，它们不能再变大）。新代码要符合规则，旧代码在改到时修好。修掉一些之后，`make lint-baseline`

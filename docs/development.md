@@ -144,10 +144,13 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
   problem. The same workflow runs it again by hand for one pull request (Run workflow, the number; checked first: open,
   from this repository, not a draft, into `mainline` or a release branch). Both read their checkout script (and the review its `review.py`) from the base branch, pinned to the commit SHA its tip has when the run starts (a pull request's base must be `mainline` or `release-N.N`, no other name; a push to a protected branch uses its own pushed commit). When the base has no `Scripts/ci-checkout.sh` yet, the run says so and checks out with actions/checkout (no token kept, the whole history) instead. The review's token
-  (which can comment and set statuses) never reaches a script of the pull request; mac-test does run the pull request's
+  (which can comment and set statuses) never reaches a script file of the pull request; mac-test does run the pull request's
   Makefile and tests, by design, with a token that only reads. For a pull request event GitHub runs the workflow file of
-  the PR's merge commit, so a pull request from this repository that edits `.github/workflows/` runs its own version
-  (as before; the review flags such a change).
+  the PR's merge commit, so a pull request from this repository that edits `review.yml` runs its own version, with the
+  review's token (the review may notice such a change; nothing guarantees it). The required status `review` is also
+  accepted from any source, so anyone who can push a branch here can set it, with a workflow of their own, say. What
+  protects `review` is who can push to this repository, not the workflow file; closing that needs a GitHub setting (a
+  required workflow, or the status pinned to an app), outside this file.
 
 `make lint` holds the code that predates it to baselines: `.swiftlint.baseline.json` (the SwiftLint violations then)
 and `Scripts/oversized-files.txt` (the files over 400 lines of code, which may not grow). New code meets the rules, and
