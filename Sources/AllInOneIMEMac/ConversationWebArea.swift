@@ -12,8 +12,10 @@ public enum ConversationWebAreaRefusal: String, Sendable {
     case framesUnknown = "the page did not tell where its text is on screen"
     case noBox = "no message box yet"
     case noMessages = "no messages yet"
+    case boxWithoutFocus = "the message box does not have the focus"
+    case unanswered = "a read in the page was not answered yet"
 
-    public var isIncomplete: Bool { self == .noBox || self == .noMessages }
+    public var isIncomplete: Bool { self == .noBox || self == .noMessages || self == .unanswered }
 }
 
 struct ConversationWebArea<Tree: AccessibilityTree> {
@@ -43,12 +45,27 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         guard let boxFrame = box.frame, !boxFrame.isEmptyArea, !texts.contains(where: { $0.frame == nil }) else {
             return refuse(tree.timeUp ? .notWhole : .framesUnknown)
         }
-        let above = texts.filter { !$0.leftOut && Self.stands(above: boxFrame, $0.frame) }
+        guard boxHoldsFocus(box.element) else { return nil }
+        let above = Self.onScreenOrder(texts.filter { !$0.leftOut && Self.stands(above: boxFrame, $0.frame) })
         let lines = newest(in: above)
+        if tree.timeUp { refusal = .notWhole }
         guard refusal == nil else { return nil }
         guard !lines.isEmpty else { return refuse(.noMessages) }
         let text = String(lines.reversed().joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
+    }
+
+    private mutating func boxHoldsFocus(_ box: Tree.Element) -> Bool {
+        var focus = WebAreaBoxFocus(tree: tree, elements: elements)
+        switch focus.check(box) {
+        case .held: return true
+        case .notHeld: refusal = .boxWithoutFocus
+        case .unanswered:
+            cutShort = true
+            refusal = tree.timeUp ? .notWhole : .unanswered
+        case .notWhole: refusal = .notWhole
+        }
+        return false
     }
 
     private mutating func refuse(_ reason: ConversationWebAreaRefusal) -> FrontContext.Source? {
@@ -78,7 +95,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         guard let subrole else { return }
         visited += 1
         if skipped {
-            if role == kAXTextAreaRole as String, subrole != kAXSecureTextFieldSubrole as String {
+            if role == kAXTextAreaRole as String, !leftOut, subrole.map(webAreaNotBoxSubroles.contains) != true {
                 boxes.append(Placed(element: element, frame: tree.frame(of: element)))
             }
             return
@@ -113,12 +130,29 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         var lines: [String] = [], count = 0
         for text in candidates.reversed() {
             guard count < characters else { break }
-            guard let value = tree.string(text.element, kAXValueAttribute), !value.isEmpty else { continue }
-            lines.append(value)
-            count += value.count
+            switch tree.answer(text.element, kAXValueAttribute) {
+            case let .told(value):
+                guard let value, !value.isEmpty else { continue }
+                lines.append(value)
+                count += value.count
+            case .unanswered:
+                cutShort = true
+                refusal = .unanswered
+                return []
+            case .timeUp:
+                refusal = .notWhole
+                return []
+            }
         }
         if tree.timeUp { refusal = .notWhole }
         return lines
+    }
+
+    private static func onScreenOrder(_ placed: [Placed]) -> [Placed] {
+        placed.enumerated().sorted { left, right in
+            let (leftTop, rightTop) = (left.element.frame?.minY ?? 0, right.element.frame?.minY ?? 0)
+            return leftTop != rightTop ? leftTop < rightTop : left.offset < right.offset
+        }.map(\.element)
     }
 
     private static func stands(above box: CGRect, _ frame: CGRect?) -> Bool {
@@ -133,6 +167,8 @@ private let webAreaSkippedRoles: Set<String> = [
     kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole,
     "AXSecureTextField",
 ]
+
+private let webAreaNotBoxSubroles: Set<String> = ["AXSecureTextField", "AXSearchField"]
 
 private let webAreaRefusedSubroles = conversationBesideSubroles.union(["AXApplicationAlertDialog"])
 

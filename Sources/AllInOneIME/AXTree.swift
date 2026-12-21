@@ -20,6 +20,13 @@ struct AXTree: AccessibilityTree {
         ask(element, kAXChildrenAttribute).map { ($0 as? [AXUIElement]) ?? [] }
     }
 
+    func answer(focusOf element: AXUIElement) -> AccessibilityAnswer<Bool> {
+        ask(element, kAXFocusedAttribute).map { value in
+            guard let value, CFGetTypeID(value) == CFBooleanGetTypeID() else { return false }
+            return CFBooleanGetValue(unsafeBitCast(value, to: CFBoolean.self))
+        }
+    }
+
     private func ask(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<CFTypeRef?> {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return .timeUp }

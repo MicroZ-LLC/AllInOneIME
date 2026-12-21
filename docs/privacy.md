@@ -52,9 +52,11 @@ language pack updates (a download that can bring code that runs on this Mac), an
   no password field (nor any password field's value; in Chromium browsers and apps built like them, such as Teams and
   Lark, the Mac doesn't tell the message box, so the page that has the focus is checked instead, and a password box
   there turns on secure input; while the page itself has the focus (Lark, and Teams), only text the page holds
-  above its one message box and within that box's column is taken, never text marked as an alert, a status, a tooltip, a
-  banner or a search, and nothing when the page doesn't tell where its text is on screen, holds a pane or a dialog
-  marked as beside the chat, or can't be checked whole), in a terminal or a password manager, the input method's own
+  above its one message box (the one that holds the focus: a search box, or a box inside text marked as an alert, a
+  status, a tooltip, a banner or a search, never counts) and within that box's column is taken, never text marked as an
+  alert, a status, a tooltip, a banner or a search, and nothing when the page doesn't tell where its text is on screen
+  or that the box holds the focus, holds a pane or a dialog marked as beside the chat, can't be checked whole, or has a
+  read that goes unanswered), in a terminal or a password manager, the input method's own
   windows, with a selection or something pasted (they are what goes), with the switch off; a file selected in Finder on a
   network volume isn't opened. A pause or a read under way is dropped when you leave the field or the Mac locks or
   sleeps. AllInOneIME keeps nothing of it and logs only its kind and length; a CLI answering questions keeps it in that
