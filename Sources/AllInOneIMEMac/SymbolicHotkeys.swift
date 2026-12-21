@@ -70,6 +70,12 @@ public enum SymbolicHotkeys {
         return effective.filter { $0.enabled && same($0) }.compactMap(\.id).sorted()
     }
 
+    static func isShortcut(_ parameters: [Int], _ chord: KeyShortcut) -> Bool {
+        guard parameters.count >= 3 else { return false }
+        return parameters[1] == Int(MacKeyboard.keyCode(usage: chord.usage) ?? chord.keyCode)
+            && modifiers(parameters[2], table: eventFlags) == chord.modifiers.intersection(kinds)
+    }
+
     private static func modifiers(_ flags: Int, table: [(Int, Modifiers)]) -> Modifiers {
         table.filter { flags & $0.0 != 0 }.reduce(into: Modifiers()) { $0.formUnion($1.1) }
     }
