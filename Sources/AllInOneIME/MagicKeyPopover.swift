@@ -51,7 +51,6 @@ struct MagicKeyPopover: View {
         let recording = dialog.stage == .recordingCharacter
         let selected = characterOn && !recording
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        let width = MagicKeyLayout.characterTileWidth(labels: [MagicKeyPopoverText.atLineStart, MagicKeyPopoverText.pressCharacter])
         let border: Color = recording || selected ? Color.accentColor : Color.secondary.opacity(0.4)
         let borderWidth: CGFloat = recording ? 2 : (selected ? 1.5 : 1)
         let fill: Color = selected ? Color.accentColor.opacity(0.15) : Color.clear
@@ -59,31 +58,39 @@ struct MagicKeyPopover: View {
         return Button { characterClicked() } label: {
             label
                 .padding(.horizontal, MagicKeyLayout.tileSidePadding).padding(.vertical, 10)
-                .frame(width: width).frame(maxHeight: .infinity)
+                .frame(minWidth: MagicKeyLayout.noneTileMinWidth, maxHeight: .infinity)
                 .background(shape.fill(fill))
                 .overlay(shape.strokeBorder(border, lineWidth: borderWidth))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(MagicKeyPopoverText.character)
-        .accessibilityValue(characterOn ? MagicKeyNames.spoken(trigger) : MagicKeyPopoverText.none)
+        .accessibilityValue(MagicKeyNames.spoken(trigger))
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(MagicKeyPopoverText.characterHint)
         .help(MagicKeyPopoverText.characterHint)
     }
 
     private func tileLabel(recording: Bool) -> some View {
-        let note = recording ? MagicKeyPopoverText.pressCharacter : MagicKeyPopoverText.atLineStart
+        let atStart = Text(MagicKeyPopoverText.atLineStart).font(.caption2).foregroundStyle(.secondary)
+        let press = Text(MagicKeyPopoverText.pressCharacter).font(.caption2).foregroundStyle(.secondary)
         return VStack(spacing: 6) {
             KeyCap(symbol: recording ? "" : trigger, size: MagicKeyLayout.characterKeySize, alone: 1)
-            Text(note).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            ZStack {
+                if recording {
+                    atStart.lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+                    press.lineLimit(1).fixedSize()
+                } else {
+                    atStart.lineLimit(1).fixedSize()
+                    press.lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+                }
+            }
         }
     }
 
     private func characterClicked() {
         if characterOn { dialog.startRecordingCharacter() } else { dialog.chooseCharacter() }
     }
-
-    private var accessibilityNoneHelp: String { MagicKeyPopoverText.noneHelp }
 
     private var noneChoice: some View {
         let selected = !characterOn
@@ -101,8 +108,8 @@ struct MagicKeyPopover: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .help(accessibilityNoneHelp)
-        .accessibilityHint(accessibilityNoneHelp)
+        .help(MagicKeyPopoverText.noneHelp)
+        .accessibilityHint(MagicKeyPopoverText.noneHelp)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

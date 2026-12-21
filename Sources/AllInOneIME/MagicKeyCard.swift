@@ -57,7 +57,7 @@ struct MagicKeyCard: View {
     }
 
     private var card: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .top, spacing: 16) {
             bigKey.frame(width: MagicKeyLayout.cardKeyArea)
             summary
         }

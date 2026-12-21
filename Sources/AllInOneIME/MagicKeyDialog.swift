@@ -250,10 +250,12 @@ final class MagicKeyDialog: ObservableObject {
     private func begin(_ chord: KeyShortcut, unseen: Bool) {
         let actionKey = settings.config.actionKey, language = self.language
         stage = .checking(chord)
+        let current = settings.config.magicChord
         if let problem = MagicChord.problem(chord, actionKey: actionKey) {
             MagicChordStatus.queue.async {
-                let recommended = MacChordTakers.system.takers(of: MagicChord.recommended)
-                let hint = MagicChord.suggestion(actionKey: actionKey, takers: recommended)
+                let source = RememberedChordTakers(live: MacChordTakers.system, unseen: UserDefaultsUnseenChordStore())
+                let recommended = source.takers(of: MagicChord.recommended)
+                let hint = MagicChord.suggestion(actionKey: actionKey, takers: recommended, current: current)
                 Task { @MainActor in
                     guard self.stage == .checking(chord) else { return }
                     self.stage = .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language, suggesting: hint),

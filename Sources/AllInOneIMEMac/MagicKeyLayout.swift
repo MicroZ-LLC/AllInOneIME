@@ -1,4 +1,4 @@
-import AppKit
+import CoreGraphics
 
 public enum MagicKeyLayout {
     public static let cardKeyArea: CGFloat = 180
@@ -23,10 +23,4 @@ public enum MagicKeyLayout {
     public static let footerFontSize: CGFloat = 11
 
     public static func keyWidth(height: CGFloat, isSpace: Bool) -> CGFloat { isSpace ? 2 * height : height }
-
-    public static func characterTileWidth(labels: [String]) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: 10)
-        let widest = labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        return max(noneTileMinWidth, widest.rounded(.up) + 2 * tileSidePadding)
-    }
 }

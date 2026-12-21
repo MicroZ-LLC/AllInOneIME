@@ -20,7 +20,7 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
   would, and turns it back on when you choose another magic key, remove the combination or uninstall
   AllInOneIME. A saved combination that is taken now shows on the card instead of the lines above ("Raycast uses ⌥␣." and what to do next); the
-  character keeps working unless it is None. **Typing**: the input languages
+  character keeps working unless it is None. The popover ends with "A key combination works anywhere." (hidden while a red line shows). **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
   an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. Then

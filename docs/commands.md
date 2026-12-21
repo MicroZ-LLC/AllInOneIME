@@ -54,11 +54,11 @@ When `@` isn't followed by a command, as in `@john`, the list offers what can be
 as typed. If you often @-mention people in chat apps, change the magic key to another key, such as `~`, in Settings →
 Common → Magic key.
 Typed anywhere but at the start of a line, as in `bob@example.com`, `ssh user@host`, `hi @` or `谢谢@张三`, `@` is just
-text: no list opens, in every app, terminals included. With a key combination set (Settings → Common → Magic key, KEY
-COMBINATION: one of ⌘ ⌥ ⌃ ⇧ plus one key, such as ⌥Space), pressing it anywhere opens the list, even right after a word or
+text: no list opens, in every app, terminals included. With a key combination set (Settings → Common → Magic key,
+KEY COMBINATION: one of ⌘ ⌥ ⌃ ⇧ plus one key, such as ⌥␣), pressing it anywhere opens the list, even right after a word or
 a space; Esc then leaves what you typed, without the `@`. It is the same in every app and input mode; in a password field
-the key goes to the app. A key combination that macOS or another app takes first (⌘Space is Spotlight's) is named with its
-reason, and **Use it anyway** turns that macOS shortcut off before saving it. Right after `@`, a space or a mark (`.`, `:`, `/`) closes the list and
+the key goes to the app. A key combination that macOS or another app takes first (⌘␣ is Spotlight's) is named with its
+reason, and **Use anyway** turns that macOS shortcut off before saving it. Right after `@`, a space or a mark (`.`, `:`, `/`) closes the list and
 leaves the `@` as it is; in a terminal ← → on a lone `@` only close the list.
 
 ## Keys

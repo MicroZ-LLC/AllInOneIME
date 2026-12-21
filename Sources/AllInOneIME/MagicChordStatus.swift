@@ -25,7 +25,7 @@ final class MagicChordStatus: ObservableObject {
             let result = MagicChordRecheck(switches: .system, takers: takers).run(config)
             if atStart, let chord, case let .taken(takers)? = result {
                 let names = takers.map(\.name).joined(separator: ", ")
-                Self.log.notice("magic key combination \(MagicChord.name(chord, language: "en")) taken by \(names)")
+                Self.log.notice("magic key combination \(MagicChord.spokenName(chord, language: "en")) taken by \(names)")
             }
             Task { @MainActor in MagicChordStatus.shared.check = result }
         }

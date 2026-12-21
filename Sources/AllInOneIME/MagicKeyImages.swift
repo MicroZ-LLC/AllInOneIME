@@ -36,7 +36,7 @@ enum MagicKeyImages {
     static func shots(language: String) -> [Shot] {
         let raycast = MagicChordTaker(kind: .app(bundleID: LauncherHotkeys.raycastID), name: "Raycast")
         let recommended = MagicChord.recommended
-        let hint = MagicChord.suggestion(actionKey: nil, takers: [])
+        let hint = MagicChord.suggestion(actionKey: nil, takers: [], current: nil)
         func refused(_ problem: MagicChordProblem, _ chord: KeyShortcut, hint: KeyShortcut?) -> MagicKeyDialog.Stage {
             .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language, suggesting: hint), isProblem: true,
                                      buttons: [.tryAnother], opens: nil))
