@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import os
 import QuartzCore
@@ -370,22 +371,6 @@ final class CandidatePanel: NSPanel {
         let x = min(max(anchor.minX - textInset, visible.minX), visible.maxX - size.width)
         let y = min(max(side == .below ? below : above, visible.minY), visible.maxY - size.height)
         return (NSPoint(x: x, y: y), side)
-    }
-
-    static func onTheSameLine(_ a: NSRect, _ b: NSRect) -> Bool {
-        let (a, b) = (usable(a), usable(b))
-        return b.midY >= a.minY - 1 && b.midY <= a.maxY + 1
-    }
-
-    static func usable(_ anchor: NSRect) -> NSRect {
-        guard anchor.origin == .zero || !anchor.origin.x.isFinite || !anchor.origin.y.isFinite else { return anchor }
-        let mouse = NSEvent.mouseLocation
-        return NSRect(x: mouse.x, y: mouse.y - 18, width: 0, height: 18)
-    }
-
-    static func screen(for anchor: NSRect) -> NSScreen? {
-        let anchor = usable(anchor)
-        return NSScreen.screens.first { $0.frame.contains(anchor.origin) } ?? NSScreen.main
     }
 }
 
@@ -911,7 +896,7 @@ final class CandidateView: NSView {
     }
 
     static func smallKeycapWidth(_ key: String) -> CGFloat {
-        max(Metrics.smallKeycapHeight, ceil(width(key, Fonts.key)) + 10)
+        max(Metrics.smallKeycapHeight, ceil(ChordInlineText.attributed(key, font: Fonts.key, color: .black).size().width) + 10)
     }
 
     private static func hintWidth(_ hint: PanelModel.Hint) -> CGFloat {
@@ -1232,7 +1217,7 @@ final class CandidateView: NSView {
             shape.lineWidth = 0.5
             shape.stroke()
         }
-        let text = NSAttributedString(string: key, attributes: [.font: font, .foregroundColor: textColor])
+        let text = ChordInlineText.attributed(key, font: font, color: textColor)
         let size = text.size()
         text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
     }

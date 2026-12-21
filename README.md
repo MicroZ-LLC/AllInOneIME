@@ -48,7 +48,7 @@ No commands to learn, no switching apps. Your own AI provider, your own keys.
 A macOS input method with AI commands in every text field. Start a sentence with `@` and press ⏎ when done:
 `@improve` polishes what you wrote in a few versions, `@translate` translates it into the languages you pick,
 `@question` asks a question, `@agent` hands it to a coding agent (Claude Code, Gemini CLI, Kiro CLI …), and `@open` finds files and apps or opens a web
-address. There's nothing else to learn: type the magic key (`@` by default) and whatever you want (`@saf`, `@3*7+2`, `@明天下午3点开会`, a sentence),
+address. There's nothing else to learn: type the magic key (`@` by default, at the start of a line; or set a key combination such as ⌥␣ to open the commands anywhere) and whatever you want (`@saf`, `@3*7+2`, `@明天下午3点开会`, a sentence),
 and the list says what can be done with it, the likeliest first ([One @](docs/commands.md#one--say-what-you-want-new)). Without `@`, your keys go to the app as usual. It also types Chinese
 (pinyin, built on Rime and rime-ice), French, Korean (Hangul) and Hindi (Devanagari from Latin letters), and runs
 your own scripts as commands.
