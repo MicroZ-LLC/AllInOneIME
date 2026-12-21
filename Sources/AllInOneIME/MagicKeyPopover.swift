@@ -22,7 +22,7 @@ struct MagicKeyPopover: View {
             caption(MagicKeyPopoverText.combination).padding(.top, 2)
             HStack(spacing: 10) {
                 MagicChordRecorderField(dialog: dialog, settings: settings)
-                if !MagicChord.isRecommended(settings.config.magicChord) { chip }
+                if dialog.suggestion != nil { chip }
             }
             result
             footer
@@ -31,11 +31,12 @@ struct MagicKeyPopover: View {
         .padding(.bottom, MagicKeyLayout.popoverBottomPadding)
         .frame(width: MagicKeyLayout.popoverWidth)
         .background(Color.clear.contentShape(Rectangle()).onTapGesture { dialog.cancelEitherRecording() })
+        .onAppear { dialog.lookUpRecommended() }
         .onDisappear { dialog.stopListening() }
     }
 
     private func caption(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(.secondary).textCase(.uppercase)
+        Text(text).font(.caption).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText)).textCase(.uppercase)
     }
 
     private var characterRow: some View {
@@ -72,10 +73,13 @@ struct MagicKeyPopover: View {
     }
 
     private func tileLabel(recording: Bool) -> some View {
-        let atStart = Text(MagicKeyPopoverText.atLineStart).font(.caption2).foregroundStyle(.secondary)
-        let press = Text(MagicKeyPopoverText.pressCharacter).font(.caption2).foregroundStyle(.secondary)
+        let atStart = Text(MagicKeyPopoverText.atLineStart).font(.caption2).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+        let press = Text(MagicKeyPopoverText.pressCharacter).font(.caption2).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
         return VStack(spacing: 6) {
-            KeyCap(symbol: recording ? "" : trigger, size: MagicKeyLayout.characterKeySize, alone: 1)
+            ZStack {
+                KeyCap(symbol: recording ? "" : trigger, size: MagicKeyLayout.characterKeySize, alone: 1)
+                if recording { BlinkingCaret() }
+            }
             ZStack {
                 if recording {
                     atStart.lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
@@ -97,10 +101,10 @@ struct MagicKeyPopover: View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let fill: Color = selected ? Color.accentColor.opacity(0.15) : Color.clear
         let border: Color = selected ? Color.accentColor : Color.secondary.opacity(0.4)
-        let ink: Color = selected ? Color.accentColor : Color.primary
+        let label = Text(MagicKeyPopoverText.noneChoice).font(.callout)
         return Button { dialog.chooseNone() } label: {
-            Text(MagicKeyPopoverText.noneChoice).font(.callout)
-                .foregroundStyle(ink)
+            (selected ? label.fontWeight(.medium) : label)
+                .foregroundStyle(Color.primary)
                 .padding(.horizontal, MagicKeyLayout.tileSidePadding)
                 .frame(minWidth: MagicKeyLayout.noneTileMinWidth, maxHeight: .infinity)
                 .background(shape.fill(fill))
@@ -144,9 +148,11 @@ struct MagicKeyPopover: View {
     @ViewBuilder private var result: some View {
         if case let .verdict(verdict) = dialog.stage {
             VStack(alignment: .leading, spacing: 8) {
-                Text(verdict.text).font(.system(size: MagicKeyLayout.problemFontSize))
-                    .foregroundStyle(verdict.isProblem ? Color.magicKey(MagicKeyPalette.problemText) : Color.secondary)
+                ChordInlineText.text(verdict.text, fontSize: MagicKeyLayout.problemFontSize)
+                    .font(.system(size: MagicKeyLayout.problemFontSize))
+                    .foregroundStyle(Color.magicKey(verdict.isProblem ? MagicKeyPalette.problemText : MagicKeyPalette.secondaryText))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(ChordInlineText.spoken(verdict.text, language: UIText.language))
                 HStack(spacing: MagicKeyLayout.buttonGap) {
                     ForEach(verdict.buttons, id: \.self) { button in
                         switch button {
@@ -172,8 +178,26 @@ struct MagicKeyPopover: View {
 
     @ViewBuilder private var footer: some View {
         if !showsProblem {
-            Text(MagicKeyPopoverText.footer).font(.system(size: MagicKeyLayout.footerFontSize)).foregroundStyle(.secondary)
+            Text(dialog.stage == .recording || dialog.stage == .recordingCharacter ? MagicKeyPopoverText.escToCancel : MagicKeyPopoverText.footer)
+                .font(.system(size: MagicKeyLayout.footerFontSize))
+                .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+private struct BlinkingCaret: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.periodic(from: start, by: 0.53)) { context in
+            let phase = Int(context.date.timeIntervalSince(start) / 0.53)
+            RoundedRectangle(cornerRadius: MagicKeyLayout.caretWidth / 2)
+                .fill(Color.accentColor)
+                .frame(width: MagicKeyLayout.caretWidth, height: MagicKeyLayout.caretHeight)
+                .opacity(reduceMotion || phase % 2 == 0 ? 1 : 0)
+        }
+        .accessibilityHidden(true)
     }
 }

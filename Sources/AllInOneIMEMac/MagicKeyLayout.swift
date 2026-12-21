@@ -21,6 +21,8 @@ public enum MagicKeyLayout {
     public static let buttonGap: CGFloat = 8
     public static let problemFontSize: CGFloat = 12
     public static let footerFontSize: CGFloat = 11
+    public static let caretWidth: CGFloat = 1.5
+    public static let caretHeight: CGFloat = 16
 
     public static func keyWidth(height: CGFloat, isSpace: Bool) -> CGFloat { isSpace ? 2 * height : height }
 }

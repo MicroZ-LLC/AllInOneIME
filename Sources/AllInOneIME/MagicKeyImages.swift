@@ -12,6 +12,7 @@ enum MagicKeyImages {
         var stage: MagicKeyDialog.Stage = .idle
         var characterOff = false
         var card = false
+        var takers: [MagicChordTaker] = []
     }
 
     static let cardSize = NSSize(width: 720, height: 150)
@@ -35,38 +36,71 @@ enum MagicKeyImages {
 
     static func shots(language: String) -> [Shot] {
         let raycast = MagicChordTaker(kind: .app(bundleID: LauncherHotkeys.raycastID), name: "Raycast")
-        let recommended = MagicChord.recommended
-        let hint = MagicChord.suggestion(actionKey: nil, takers: [], current: nil)
-        func refused(_ problem: MagicChordProblem, _ chord: KeyShortcut, hint: KeyShortcut?) -> MagicKeyDialog.Stage {
-            .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language, suggesting: hint), isProblem: true,
-                                     buttons: [.tryAnother], opens: nil))
-        }
-        func taken(_ taker: MagicChordTaker, _ chord: KeyShortcut) -> MagicKeyDialog.Stage {
-            .verdict(MagicKeyVerdict(chord: chord, text: taker.reason(chord, modifier: nil, language: language), isProblem: true,
-                                     buttons: [.tryAnother, .useAnyway], opens: nil))
-        }
         let spotlight = MagicChordTaker(kind: .systemHotkey(ids: [64]), name: SymbolicHotkeys.displayName(id: 64, language: language))
         let notASymbol = Config.CommandTriggerProblem.notASymbol.message(typed: "a", language: language)
-        return [
+        func refused(_ problem: MagicChordProblem, _ chord: KeyShortcut, takers: [MagicChordTaker] = []) -> Shot {
+            let hint = MagicChord.suggestion(actionKey: nil, takers: takers, current: nil, shown: chord)
+            let text = problem.message(chord, language: language, suggesting: hint)
+            return verdictShot(refusedName(problem, chord, takers), chord: chord, text: text, check: .refused(problem), takers: takers)
+        }
+        func taken(_ name: String, _ taker: MagicChordTaker, _ chord: KeyShortcut) -> Shot {
+            verdictShot(name, chord: chord, text: taker.reason(chord, modifier: nil, language: language), check: .taken([taker]), takers: [taker])
+        }
+        let cards = [
             Shot(name: "card-character", chord: nil, card: true),
-            Shot(name: "card-chord", chord: recommended, card: true),
-            Shot(name: "card-chord-none", chord: recommended, characterOff: true, card: true),
-            Shot(name: "card-chord-taken", chord: recommended, status: .taken([raycast]), card: true),
-            Shot(name: "card-none-taken", chord: recommended, status: .taken([raycast]), characterOff: true, card: true),
-            Shot(name: "popover-character", chord: nil),
-            Shot(name: "popover-chord", chord: recommended),
-            Shot(name: "popover-chord-other", chord: optionF5),
-            Shot(name: "popover-none", chord: recommended, characterOff: true),
-            Shot(name: "popover-recording-character", chord: nil, stage: .recordingCharacter),
-            Shot(name: "popover-recording-chord", chord: recommended, stage: .recording),
-            Shot(name: "popover-character-refused", chord: nil, stage: .characterRefused(notASymbol)),
-            Shot(name: "popover-taken", chord: nil, stage: taken(spotlight, commandSpace)),
-            Shot(name: "popover-taken-app", chord: nil, stage: taken(raycast, recommended)),
-            Shot(name: "popover-command-letter", chord: nil, stage: refused(.menuShortcut, commandJ, hint: hint)),
-            Shot(name: "popover-option-letter", chord: nil, stage: refused(.optionTypes, optionE, hint: hint)),
-            Shot(name: "popover-control-letter", chord: nil, stage: refused(.editingKey, controlA, hint: hint)),
-            Shot(name: "popover-refused-no-hint", chord: nil, stage: refused(.menuShortcut, commandJ, hint: nil)),
+            Shot(name: "card-chord", chord: MagicChord.recommended, card: true),
+            Shot(name: "card-chord-other", chord: optionF5, card: true),
+            Shot(name: "card-chord-none", chord: MagicChord.recommended, characterOff: true, card: true),
+            Shot(name: "card-chord-taken", chord: MagicChord.recommended, status: .taken([raycast]), card: true),
+            Shot(name: "card-none-taken", chord: MagicChord.recommended, status: .taken([raycast]), characterOff: true, card: true),
         ]
+        let states = [
+            Shot(name: "popover-character", chord: nil),
+            Shot(name: "popover-chord", chord: MagicChord.recommended),
+            Shot(name: "popover-chord-other", chord: optionF5),
+            Shot(name: "popover-chord-other-taken", chord: optionF5, takers: [raycast]),
+            Shot(name: "popover-none", chord: MagicChord.recommended, characterOff: true),
+            Shot(name: "popover-recording-character", chord: nil, stage: .recordingCharacter),
+            Shot(name: "popover-recording-chord", chord: MagicChord.recommended, stage: .recording),
+            Shot(name: "popover-character-refused", chord: nil, stage: .characterRefused(notASymbol)),
+        ]
+        let verdicts = [
+            taken("popover-taken", spotlight, commandSpace),
+            taken("popover-taken-app", raycast, MagicChord.recommended),
+            refused(.menuShortcut, commandJ),
+            refused(.optionTypes, optionE),
+            refused(.editingKey, controlA),
+            refused(.menuShortcut, commandJ, takers: [raycast]),
+            nothingArrived(language: language),
+            turnOffFailed(spotlight, language: language),
+        ]
+        return cards + states + verdicts
+    }
+
+    private static func refusedName(_ problem: MagicChordProblem, _ chord: KeyShortcut, _ takers: [MagicChordTaker]) -> String {
+        switch problem {
+        case .menuShortcut: return takers.isEmpty ? "popover-command-letter" : "popover-refused-no-hint"
+        case .optionTypes: return "popover-option-letter"
+        default: return "popover-control-letter"
+        }
+    }
+
+    private static func verdictShot(_ name: String, chord: KeyShortcut, text: String, check: MagicChordCheck, takers: [MagicChordTaker]) -> Shot {
+        let verdict = MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: MagicKeyFlow.buttons(for: check), opens: nil)
+        return Shot(name: name, chord: nil, stage: .verdict(verdict), takers: takers)
+    }
+
+    private static func nothingArrived(language: String) -> Shot {
+        let unknown = MagicChordTaker(kind: .unknownApp, name: "")
+        let verdict = MagicKeyVerdict(chord: nil, text: unknown.reason(nil, modifier: .option, language: language), isProblem: true,
+                                      buttons: MagicKeyFlow.buttons(for: .taken([unknown])), opens: nil)
+        return Shot(name: "popover-nothing-arrived", chord: nil, stage: .verdict(verdict))
+    }
+
+    private static func turnOffFailed(_ spotlight: MagicChordTaker, language: String) -> Shot {
+        let text = MagicKeyText.turnOffFailed(chord: commandSpace, names: spotlight.name, language: language)
+        let verdict = MagicKeyVerdict(chord: commandSpace, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts)
+        return Shot(name: "popover-turn-off-failed", chord: commandSpace, stage: .verdict(verdict))
     }
 
     static func render(_ shot: Shot, to url: URL, appearance: NSAppearance.Name) {
@@ -77,6 +111,7 @@ enum MagicKeyImages {
         MagicChordStatus.shared.check = shot.status
         let dialog = MagicKeyDialog(settings: model)
         dialog.stage = shot.stage
+        dialog.recommendedTakers = shot.takers
         if shot.card {
             SettingsPageImages.render(Form { MagicKeyCard(model: model) }.formStyle(.grouped), size: cardSize, to: url, appearance: appearance)
         } else {

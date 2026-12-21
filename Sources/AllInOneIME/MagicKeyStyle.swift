@@ -22,7 +22,7 @@ struct MagicKeyButtonStyle: ButtonStyle {
             .foregroundStyle(prominent ? Color.white : Color.primary)
             .padding(.horizontal, MagicKeyLayout.buttonSidePadding)
             .frame(height: MagicKeyLayout.buttonHeight)
-            .background(shape.fill(prominent ? Color.accentColor : Color.secondary.opacity(0.15)))
+            .background(shape.fill(prominent ? Color.magicKey(MagicKeyPalette.prominentFill) : Color.secondary.opacity(0.15)))
             .overlay(shape.strokeBorder(prominent ? Color.clear : Color.secondary.opacity(0.4), lineWidth: 1))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(shape)

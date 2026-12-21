@@ -15,7 +15,7 @@ public enum MagicKeyFlow {
         switch check {
         case .free: return []
         case .refused: return [.tryAnother]
-        case .taken: return [.tryAnother, .useAnyway]
+        case let .taken(takers): return !takers.isEmpty && takers.allSatisfy(\.canTurnOff) ? [.tryAnother, .useAnyway] : [.tryAnother]
         }
     }
 

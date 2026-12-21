@@ -10,16 +10,16 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   and **Change** next to the title (a click on the key opens a small popover with CHARACTER: one tile with the character
   you use and "at line start"; click it and type another (`~ ! @ # $ % ^ & * +`; the tile says "Type a symbol…" while it waits; Esc or a click elsewhere cancels, another
   symbol is refused with the reason and **Pick another**); beside it **None**, only while a key combination is set, turns the
-  character off so that only the combination opens the commands (the character tile then stays, not selected; click it to turn the character back on); and KEY COMBINATION: click the field ("Press up to two keys…") and press one
-  modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** (⌥␣; it is hidden once ⌥␣ is the saved combination); ⊗ in the field removes it, and the character comes back
+  character off so that only the combination opens the commands (the character tile then stays, not selected; click it to turn the character back on); and KEY COMBINATION: click the field ("Press up to two keys…"; it says "Press a key combination…" while it listens, the popover's last line says "Press Esc to cancel.", and the character tile shows a text cursor while it waits for a symbol) and press one
+  modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** (⌥␣; shown only when ⌥␣ is free: not your action key, not taken by an app or macOS, not already your combination or the one in the field); ⊗ in the field removes it, and the character comes back
   on if it was None; Esc closes the popover). Some combinations are always refused, whatever this Mac has,
-  each with a short reason, and "Try ⌥␣." only when ⌥␣ is free (not your action key, not taken, not already your combination): Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with any letter (⌃ with a letter edits text in text fields or is a control key in terminals; ⌃V keeps its clipboard history reason), ⌘Tab
+  each with a short reason, and "Try ⌥␣." only when ⌥␣ is free (not your action key, not taken, not already your combination): Esc, a key without a modifier, two modifiers, ⌥← and other editing keys, ⇧ with a letter, ⌃ with any letter (⌃ with a letter says "⌃A edits text and controls terminals."; ⌃V keeps its clipboard history reason), ⌘Tab
   (it switches apps), ⌘ with a letter, digit or symbol (apps use those for their menu shortcuts), and ⌥ with a letter, digit or symbol (it
   types characters, such as accents). ⌥␣, ⌘␣ and ⌘ or ⌥ with an
-  F-key are allowed and checked live. One that macOS, Raycast or Alfred takes is named ("Raycast uses ⌥␣."), with **Pick another** and **Use anyway**. **Use
+  F-key are allowed and checked live. One that Raycast or Alfred takes is named ("Raycast uses ⌥␣. Change it in Raycast, or pick another."), with only **Pick another** (you change it in that app); one that macOS takes is named too ("Spotlight uses ⌘␣. “Use anyway” turns that shortcut off."), with **Pick another** and **Use anyway**. **Use
   anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
   would, and turns it back on when you choose another magic key, remove the combination or uninstall
-  AllInOneIME. A saved combination that is taken now shows on the card instead of the lines above ("Raycast uses ⌥␣." and what to do next); the
+  AllInOneIME. A saved combination that is taken now shows on the card instead of the lines above ("Raycast uses ⌥␣. At line start, ~ still works." or, with the character None, "Raycast uses ⌥␣, so the magic key doesn't work. Click Change."); the
   character keeps working unless it is None. The popover ends with "A key combination works anywhere." (hidden while a red line shows). **Typing**: the input languages
   as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
   Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is

@@ -60,6 +60,7 @@ final class MagicKeyDialog: ObservableObject {
     @Published var stage = Stage.idle
     @Published var confirming: MagicKeyConfirmation?
     @Published var finished = false
+    @Published var recommendedTakers: [MagicChordTaker]?
 
     let settings: SettingsModel
     private let listener = MagicChordListener()
@@ -79,6 +80,21 @@ final class MagicKeyDialog: ObservableObject {
         case .idle, .recording, .recordingCharacter, .characterRefused: return settings.config.magicChord
         case let .checking(chord): return chord
         case let .verdict(verdict): return verdict.chord ?? settings.config.magicChord
+        }
+    }
+
+    var suggestion: KeyShortcut? {
+        recommendedTakers.flatMap {
+            MagicChord.suggestion(actionKey: settings.config.actionKey, takers: $0, current: settings.config.magicChord, shown: shownChord)
+        }
+    }
+
+    func lookUpRecommended() {
+        guard !MagicChordStatus.shared.frozen else { return }
+        MagicChordStatus.queue.async {
+            let source = RememberedChordTakers(live: MacChordTakers.system, unseen: UserDefaultsUnseenChordStore())
+            let found = source.takers(of: MagicChord.recommended)
+            Task { @MainActor in self.recommendedTakers = found }
         }
     }
 
@@ -250,15 +266,14 @@ final class MagicKeyDialog: ObservableObject {
     private func begin(_ chord: KeyShortcut, unseen: Bool) {
         let actionKey = settings.config.actionKey, language = self.language
         stage = .checking(chord)
-        let current = settings.config.magicChord
         if let problem = MagicChord.problem(chord, actionKey: actionKey) {
             MagicChordStatus.queue.async {
                 let source = RememberedChordTakers(live: MacChordTakers.system, unseen: UserDefaultsUnseenChordStore())
                 let recommended = source.takers(of: MagicChord.recommended)
-                let hint = MagicChord.suggestion(actionKey: actionKey, takers: recommended, current: current)
                 Task { @MainActor in
                     guard self.stage == .checking(chord) else { return }
-                    self.stage = .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language, suggesting: hint),
+                    self.recommendedTakers = recommended
+                    self.stage = .verdict(MagicKeyVerdict(chord: chord, text: problem.message(chord, language: language, suggesting: self.suggestion),
                                                           isProblem: true, buttons: MagicKeyFlow.buttons(for: .refused(problem)), opens: nil))
                 }
             }

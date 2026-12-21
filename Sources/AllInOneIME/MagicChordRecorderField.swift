@@ -42,7 +42,8 @@ struct MagicChordRecorderField: View {
         if !recording, let chord = dialog.shownChord {
             MagicKeyCaps(chord: chord, height: MagicKeyLayout.recorderKeyHeight)
         } else {
-            Text(MagicKeyPopoverText.press).font(.callout).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(recording ? MagicKeyPopoverText.pressRecording : MagicKeyPopoverText.press).font(.callout)
+                .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText)).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 }

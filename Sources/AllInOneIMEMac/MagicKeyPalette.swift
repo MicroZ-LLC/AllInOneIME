@@ -26,6 +26,10 @@ public enum MagicKeyPalette {
 
     public static func recommendedText(dark: Bool) -> RGB { RGB(hex: dark ? 0x6CB4FF : 0x0050C0) }
 
+    public static func secondaryText(dark: Bool) -> RGB { RGB(hex: dark ? 0xB8B8B8 : 0x5C5C5C) }
+
+    public static func prominentFill(dark: Bool) -> RGB { RGB(hex: 0x0066D6) }
+
     public static func contrast(_ first: RGB, _ second: RGB) -> Double {
         let (light, dark) = (max(first.luminance, second.luminance), min(first.luminance, second.luminance))
         return (light + 0.05) / (dark + 0.05)

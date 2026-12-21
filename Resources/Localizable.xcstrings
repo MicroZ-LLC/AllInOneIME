@@ -25546,7 +25546,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine"
+            "value" : "Keins"
           }
         },
         "es" : {
@@ -30981,8 +30981,7 @@
       }
     },
     "Press a key combination…" : {
-      "comment" : "按下组合键…",
-      "extractionState" : "stale",
+      "comment" : "请按组合键…",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30999,7 +30998,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyez sur une combinaison de touches…"
+            "value" : "Appuyez sur une combinaison…"
           }
         },
         "ja" : {
@@ -31017,13 +31016,13 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pressione uma combinação de teclas…"
+            "value" : "Pressione uma combinação…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按下組合鍵…"
+            "value" : "請按組合鍵…"
           }
         }
       }
@@ -31214,6 +31213,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框的行首打 @，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME Cloud（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
+          }
+        }
+      }
+    },
+    "Press Esc to cancel." : {
+      "comment" : "按 Esc 取消。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Esc abbrechen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Esc para cancelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Échap pour annuler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc でキャンセルします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "취소하려면 Esc를 누르세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione Esc para cancelar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 Esc 取消。"
           }
         }
       }

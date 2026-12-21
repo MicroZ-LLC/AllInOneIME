@@ -1,5 +1,6 @@
 import AllInOneIMECore
 import AllInOneIMEMac
+import AppKit
 import SwiftUI
 
 struct MagicKeyCard: View {
@@ -57,7 +58,7 @@ struct MagicKeyCard: View {
     }
 
     private var card: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .center, spacing: 16) {
             bigKey.frame(width: MagicKeyLayout.cardKeyArea)
             summary
         }
@@ -94,8 +95,11 @@ struct MagicKeyCard: View {
                 if let chord, case let .taken(takers)? = status.check {
                     taken(chord, takers)
                 } else {
-                    Text(MagicKeyText.cardLine(chord: chord, trigger: trigger, language: UIText.language))
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    let line = MagicKeyText.cardLine(chord: chord, trigger: trigger, language: UIText.language)
+                    ChordInlineText.text(line, fontSize: Self.calloutSize)
+                        .font(.callout).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(ChordInlineText.spoken(line, language: UIText.language))
                     if let chord { example(chord) }
                 }
             }
@@ -106,12 +110,13 @@ struct MagicKeyCard: View {
 
     private func example(_ chord: KeyShortcut) -> some View {
         HStack(alignment: .center, spacing: 5) {
-            Text(MagicKeyText.cardExample(language: UIText.language)).foregroundStyle(.secondary)
+            Text(MagicKeyText.cardExample(language: UIText.language)).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
             MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardExampleKeyHeight)
             Text("translate").monospaced().foregroundStyle(.primary)
             if model.config.commandTriggerOn {
                 Text("·").foregroundStyle(.tertiary).padding(.horizontal, 2).accessibilityHidden(true)
-                Text(MagicKeyText.cardAlsoCharacter(trigger: trigger, language: UIText.language)).foregroundStyle(.secondary)
+                Text(MagicKeyText.cardAlsoCharacter(trigger: trigger, language: UIText.language))
+                    .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
             }
         }
         .font(.callout)
@@ -119,17 +124,29 @@ struct MagicKeyCard: View {
         .minimumScaleFactor(0.85)
     }
 
+    static let calloutSize = NSFont.preferredFont(forTextStyle: .callout).pointSize
+
     private func taken(_ chord: KeyShortcut, _ takers: [MagicChordTaker]) -> some View {
-        let language = UIText.language
-        let character = model.config.commandTriggerOn ? trigger : nil
+        let language = UIText.language, size = Self.calloutSize
+        let characterOn = model.config.commandTriggerOn
+        let on = MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)
+        let next = MagicKeyText.cardTakenNext(trigger: trigger, language: language)
+        let rest = ChordInlineText.text(MagicKeyText.sentences(["", next], language: language), fontSize: size)
+            .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+        let primary = ChordInlineText.text(on, fontSize: size).foregroundStyle(.primary)
+        let off = MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language)
+        let spoken = characterOn ? MagicKeyText.sentences([on, next], language: language) : off
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-            Text(MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)).foregroundStyle(.primary)
-                + Text(MagicKeyText.sentences(["", MagicKeyText.cardTakenNext(trigger: character, language: language)], language: language))
-                .foregroundStyle(.secondary)
+            if characterOn {
+                primary + rest
+            } else {
+                ChordInlineText.text(off, fontSize: size).foregroundStyle(.primary)
+            }
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel(ChordInlineText.spoken(spoken, language: language))
     }
 }
 

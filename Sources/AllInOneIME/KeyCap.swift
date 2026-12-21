@@ -38,6 +38,20 @@ struct KeyCap: View, Animatable {
         return max(size, 0.5)
     }
 
+    static let wordLegendWeight = NSFont.Weight.medium
+
+    static func wordLegendPointSize(_ legend: String, keySize: CGFloat, width: CGFloat) -> CGFloat {
+        let room = width - 2 * legendInset(keySize: keySize)
+        func measured(_ size: CGFloat) -> CGFloat {
+            (legend as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: wordLegendWeight)]).width
+        }
+        var size = max(11, keySize * 0.3)
+        let full = measured(size)
+        if full > room, full > 0 { size *= room / full }
+        while size > 0.5, measured(size) > room { size *= 0.95 }
+        return max(size, 0.5)
+    }
+
     static let spaceSymbol = "␣"
     static let smallestWordSize: CGFloat = 8
 
@@ -126,8 +140,11 @@ private struct KeyLegends: View {
 
     var body: some View {
         if symbol.count > 1 {
-            Text(symbol).font(.system(size: KeyCap.legendPointSize(symbol, keySize: keySize))).foregroundStyle(ink)
-                .lineLimit(1).fixedSize().frame(width: width, height: keySize)
+            KeyLegend.outline(symbol, size: KeyCap.wordLegendPointSize(symbol, keySize: keySize, width: width),
+                              weight: KeyCap.wordLegendWeight, onLine: false)
+                .offsetBy(dx: width / 2, dy: keySize / 2)
+                .fill(ink)
+                .frame(width: width, height: keySize)
         } else {
             outlined
         }
