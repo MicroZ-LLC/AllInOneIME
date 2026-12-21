@@ -20,8 +20,10 @@
 # (its submodule calls took about 90 s each, about 10 per job, in a repository with no submodules; the fetch itself
 # takes a second). In it, in this order: the checkout; `make test-mac`; the updater's test when needed; the pull
 # request's reproduction check (`Bug fix: yes`, as the former job repro-check; its result is this job's output `repro`,
-# which the gate reads). Its token only reads (contents: read), and the checkout script is read from the base branch for
-# a pull request, from the pushed commit for a push: never from the change under test. The independent review is not
+# which the gate reads). Its token only reads (contents: read), and the checkout script is read at the commit SHA the base
+# branch's tip has (the base must be mainline or release-N.N) for a pull request, from the pushed commit for a push: never
+# from the change under test. When that commit has no checkout script yet, the job checks out with actions/checkout
+# instead (the bootstrap). The gate fails a scope of no Mac tests with the updater's test needed. The independent review is not
 # here: review.yml runs it, in parallel on the Mac mini when its second runner is free, and sets the status `review`.
 name: Quality
 
@@ -139,11 +141,50 @@ jobs:
     outputs:
       repro: ${{ steps.repro.outputs.result }}
     steps:
+      - name: The trusted ref, and the checkout script read at it
+        id: trusted
+        # The script is read through the API, because the workspace holds the last run's (maybe none, maybe older), and
+        # at a commit the change under test doesn't control: for a pull request, the SHA the base branch's tip has now
+        # (pinned through the API; the base must be mainline or a release branch, no other name), for a push or a manual
+        # run the pushed commit (already on a protected branch for a push). A failed API call fails the step; nothing
+        # falls back to the workspace's copy. Only a listing of Scripts/ without the script means it is absent: the
+        # bootstrap steps below check out with actions/checkout then. This step and the checkout are the ones with the token.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          CI_REPO: ${{ github.repository }}
+          BASE: ${{ github.base_ref }}
+          PUSHED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+          if [ "$EVENT" = pull_request ] || [ -n "$BASE" ]; then
+            [[ $BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
+          fi
+          if [ "$EVENT" = pull_request ]; then
+            sha=$(gh api "repos/$CI_REPO/commits/$BASE" --jq .sha)
+          else
+            sha=$PUSHED_SHA
+          fi
+          re='^[0-9a-f]{40}$'
+          [[ $sha =~ $re ]] || { echo "::error::No valid commit SHA to read the checkout script at"; exit 1; }
+          listing=$(gh api "repos/$CI_REPO/contents/Scripts?ref=$sha" --jq '.[].name')
+          nl=$'\n'
+          case "$nl$listing$nl" in
+            *"${nl}ci-checkout.sh${nl}"*)
+              gh api -H 'Accept: application/vnd.github.raw' \
+                "repos/$CI_REPO/contents/Scripts/ci-checkout.sh?ref=$sha" > "$RUNNER_TEMP/ci-checkout.sh"
+              [ -s "$RUNNER_TEMP/ci-checkout.sh" ] || { echo "::error::Scripts/ci-checkout.sh is empty at $sha"; exit 1; }
+              echo "$sha has Scripts/ci-checkout.sh: the checkout uses it."
+              echo "script=present" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "$sha has no Scripts/ci-checkout.sh: the bootstrap checkout (actions/checkout) runs."
+              echo "script=absent" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Check out (one fetch, no submodule calls)
         id: checkout
-        # The script is read through the API, because the workspace holds the last run's (maybe none, maybe older), and
-        # from a ref the change under test doesn't control: the base branch for a pull request, the pushed commit for a
-        # push or a manual run. It fails the step when it can't be read; nothing falls back to the workspace's copy.
+        if: ${{ steps.trusted.outputs.script == 'present' }}
         # .build stays: the packages' checkouts (the core's among them, at the pin) and builds, the core's tests' too
         # (.build/core-tests). The token (contents: read) reaches git only in the environment of its fetch.
         env:
@@ -152,14 +193,21 @@ jobs:
           CI_TOKEN: ${{ github.token }}
           CI_FETCH_BASE: ${{ github.base_ref || inputs.base }}
           CI_FETCH_ALL: "1"
-          SCRIPT_REF: ${{ github.event_name == 'pull_request' && github.base_ref || github.sha }}
-        run: |
-          set -euo pipefail
-          script=$RUNNER_TEMP/ci-checkout.sh
-          GH_TOKEN=$CI_TOKEN gh api -H 'Accept: application/vnd.github.raw' \
-            "repos/$CI_REPO/contents/Scripts/ci-checkout.sh?ref=$SCRIPT_REF" > "$script"
-          [ -s "$script" ] || { echo "::error::Scripts/ci-checkout.sh could not be read at $SCRIPT_REF"; exit 1; }
-          bash "$script"
+        run: bash "$RUNNER_TEMP/ci-checkout.sh"
+      - name: Check out (bootstrap: the trusted ref has no checkout script)
+        id: bootstrap
+        if: ${{ steps.trusted.outputs.script == 'absent' }}
+        # What this job did before the script: actions/checkout with the whole history, no token left in .git, and
+        # the workspace as the last run left it (cleaned by the next step, which keeps .build).
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          clean: false
+          fetch-depth: 0
+      - name: Clean what the bootstrap checkout left (.build stays)
+        id: bootstrap-clean
+        if: ${{ steps.bootstrap.outcome == 'success' }}
+        run: git clean -ffdx -e .build/
       - name: What earlier test runs left in TMPDIR, over 6 hours old
         # A run killed midway leaves its TMPDIR folder (Scripts/test-tmpdir.sh); older runs left one per test, and
         # 246,000 of them filled this disk (2026-11-16). Only names the tests make (Scripts/sweep-test-tmp.sh).
@@ -225,7 +273,7 @@ jobs:
           export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
           make update-test
       - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
+        if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
           PR_BASE: ${{ needs.follow-up-check.outputs.base }}
         run: |
@@ -241,7 +289,7 @@ jobs:
           fi
       - name: The PR's reproduction tests, on the base
         id: repro
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
+        if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
           PR_BASE: ${{ needs.follow-up-check.outputs.base }}
           REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
@@ -372,6 +420,11 @@ jobs:
               *) echo "::error::The change's test scope is unknown (mac: '$NEEDS_MAC', updater: '$NEEDS_UPDATE'): the changes job did not say."; exit 1 ;;
             esac
           done
+          # The updater's test is a step of mac-test, which a change with no Mac tests skips: that scope is inconsistent.
+          if [ "$NEEDS_MAC" = false ] && [ "$NEEDS_UPDATE" = true ]; then
+            echo "::error::The change's test scope is inconsistent (mac: false, updater: true): the updater's test would not run."
+            exit 1
+          fi
           passed() {  # RESULT NEEDED
             [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = false ]; }
           }

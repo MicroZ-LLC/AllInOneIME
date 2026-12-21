@@ -131,7 +131,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
     with the pull request's `Tests/` and run there: one of them must fail, twice; then the same tests run on the pull
     request's code in the same job and must pass. In the core it runs on GitHub's macOS machine; here on the
     maintainer's Mac, as steps of the mac-test job (one checkout for both, made by `Scripts/ci-checkout.sh`, which runs no
-    git submodule call: actions/checkout's took about 90 s each), after `make test-mac`, in a temporary folder (nothing
+    git submodule call: actions/checkout's took about 90 s each; actions/checkout only when the base has no such script), after `make test-mac`, in a temporary folder (nothing
     kept between runs), and never on a draft: like mac-test, it waits until the draft is marked ready.
 
   Both read the body and labels when they run: after editing them, re-run the job "Quality gate: follow-up-check"
@@ -143,7 +143,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code),
   as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
   problem. The same workflow runs it again by hand for one pull request (Run workflow, the number; checked first: open,
-  from this repository, not a draft, into `mainline` or a release branch). Both read their checkout script (and the review its `review.py`) from the base branch, and the review's token
+  from this repository, not a draft, into `mainline` or a release branch). Both read their checkout script (and the review its `review.py`) from the base branch, pinned to the commit SHA its tip has when the run starts (a pull request's base must be `mainline` or `release-N.N`, no other name; a push to a protected branch uses its own pushed commit). When the base has no `Scripts/ci-checkout.sh` yet, the run says so and checks out with actions/checkout (no token kept, the whole history) instead. The review's token
   (which can comment and set statuses) never reaches a script of the pull request; mac-test does run the pull request's
   Makefile and tests, by design, with a token that only reads. For a pull request event GitHub runs the workflow file of
   the PR's merge commit, so a pull request from this repository that edits `.github/workflows/` runs its own version

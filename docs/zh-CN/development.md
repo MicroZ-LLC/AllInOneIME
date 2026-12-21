@@ -85,7 +85,7 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
 - **review**（单独的工作流 `.github/workflows/review.yml`，在 Mac mini 上，第二台 runner 空闲时与 mac-test 并行；pull request 新开、推送、
   重新打开或标为可审阅时跑，改正文或标签时不跑；草稿和 fork 不跑）：另一个模型（Codex CLI，没有时用 Claude Code）按 AGENTS.md
   独立审查改动，在 pull request 上留一条评论并设状态 `review`。只有高把握的正确性或隐私问题才会让它失败。同一个工作流也可以手动对某个
-  pull request 再跑一次（先检查：未关闭、来自本仓库、不是草稿、目标是 `mainline` 或发布分支）。两者的检出脚本（以及 review 的 `review.py`）都取自目标分支；review 的令牌（能评论、设状态）
+  pull request 再跑一次（先检查：未关闭、来自本仓库、不是草稿、目标是 `mainline` 或发布分支）。两者的检出脚本（以及 review 的 `review.py`）都取自目标分支，并固定在运行开始时该分支最新提交的 SHA 上（pull request 的目标分支只能是 `mainline` 或 `release-N.N`，其他名字一律拒绝；推送到受保护分支时用推送的那个提交）。目标分支上还没有 `Scripts/ci-checkout.sh` 时，会在日志里说明，并改用 actions/checkout 检出（不留令牌，完整历史）。review 的令牌（能评论、设状态）
   不会交给 pull request 自己的脚本；mac-test 按设计会运行 pull request 的 Makefile 和测试，但它的令牌只读。pull request 事件运行的是合并提交里的
   工作流文件，所以本仓库内改了 `.github/workflows/` 的 pull request 跑的是它自己的版本（一直如此；review 会指出这类改动）。
 
