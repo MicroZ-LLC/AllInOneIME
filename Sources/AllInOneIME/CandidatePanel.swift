@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import os
 import QuartzCore
@@ -911,7 +912,7 @@ final class CandidateView: NSView {
     }
 
     static func smallKeycapWidth(_ key: String) -> CGFloat {
-        max(Metrics.smallKeycapHeight, ceil(width(key, Fonts.key)) + 10)
+        max(Metrics.smallKeycapHeight, ceil(ChordInlineText.attributed(key, font: Fonts.key, color: .black).size().width) + 10)
     }
 
     private static func hintWidth(_ hint: PanelModel.Hint) -> CGFloat {
@@ -1232,7 +1233,7 @@ final class CandidateView: NSView {
             shape.lineWidth = 0.5
             shape.stroke()
         }
-        let text = NSAttributedString(string: key, attributes: [.font: font, .foregroundColor: textColor])
+        let text = ChordInlineText.attributed(key, font: font, color: textColor)
         let size = text.size()
         text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
     }
@@ -1470,8 +1471,7 @@ extension CandidateView {
         }
         let (source, arrow, target) = chipStrings(chip)
         for (text, frame) in [(source, frames.source), (arrow, frames.arrow), (target, frames.target)] {
-            let size = text.size()
-            text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
+            text.draw(at: NSPoint(x: frame.midX - text.size().width / 2, y: frame.midY - text.size().height / 2))
         }
     }
 

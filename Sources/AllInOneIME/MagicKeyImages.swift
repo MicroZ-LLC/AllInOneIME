@@ -38,13 +38,15 @@ enum MagicKeyImages {
         let raycast = MagicChordTaker(kind: .app(bundleID: LauncherHotkeys.raycastID), name: "Raycast")
         let spotlight = MagicChordTaker(kind: .systemHotkey(ids: [64]), name: SymbolicHotkeys.displayName(id: 64, language: language))
         let notASymbol = Config.CommandTriggerProblem.notASymbol.message(typed: "a", language: language)
+        let outlook = MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: "Microsoft Outlook (Work Profile)")
         func refused(_ problem: MagicChordProblem, _ chord: KeyShortcut, takers: [MagicChordTaker] = []) -> Shot {
-            let hint = MagicChord.suggestion(actionKey: nil, takers: takers, current: nil, shown: chord)
-            let text = problem.message(chord, language: language, suggesting: hint)
+            let text = problem.message(chord, language: language)
             return verdictShot(refusedName(problem, chord, takers), chord: chord, text: text, check: .refused(problem), takers: takers)
         }
         func taken(_ name: String, _ taker: MagicChordTaker, _ chord: KeyShortcut) -> Shot {
-            let text = taker.reason(chord, modifier: nil, language: language)
+            let text = ChordInlineText.fitting(taker.name, width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
+                MagicChordTaker(kind: taker.kind, name: $0).reason(chord, language: language)
+            }
             return verdictShot(name, chord: chord, text: text, check: .taken([taker]), takers: MagicChord.isRecommended(chord) ? [taker] : [])
         }
         let cards = [
@@ -54,6 +56,8 @@ enum MagicKeyImages {
             Shot(name: "card-chord-none", chord: MagicChord.recommended, characterOff: true, card: true),
             Shot(name: "card-chord-taken", chord: MagicChord.recommended, status: .taken([raycast]), card: true),
             Shot(name: "card-none-taken", chord: MagicChord.recommended, status: .taken([raycast]), characterOff: true, card: true),
+            Shot(name: "card-chord-taken-long-name", chord: MagicChord.recommended, status: .taken([outlook]), card: true),
+            Shot(name: "card-none-taken-long-name", chord: MagicChord.recommended, status: .taken([outlook]), characterOff: true, card: true),
         ]
         let states = [
             Shot(name: "popover-character", chord: nil),
@@ -68,6 +72,7 @@ enum MagicKeyImages {
         let verdicts = [
             taken("popover-taken", spotlight, commandSpace),
             taken("popover-taken-app", raycast, MagicChord.recommended),
+            taken("popover-taken-long-name", outlook, MagicChord.recommended),
             refused(.menuShortcut, commandJ),
             refused(.optionTypes, optionE),
             refused(.editingKey, controlA),
@@ -93,14 +98,14 @@ enum MagicKeyImages {
 
     private static func nothingArrived(language: String) -> Shot {
         let unknown = MagicChordTaker(kind: .unknownApp, name: "")
-        let verdict = MagicKeyVerdict(chord: nil, text: unknown.reason(nil, modifier: .option, language: language), isProblem: true,
+        let verdict = MagicKeyVerdict(chord: nil, text: MagicKeyText.nothingArrived(language: language), isProblem: true,
                                       buttons: MagicKeyFlow.buttons(for: .taken([unknown])), opens: nil)
         return Shot(name: "popover-nothing-arrived", chord: nil, stage: .verdict(verdict))
     }
 
     private static func turnOffFailed(_ spotlight: MagicChordTaker, language: String) -> Shot {
         let text = MagicKeyText.turnOffFailed(chord: commandSpace, names: spotlight.name, language: language)
-        let verdict = MagicKeyVerdict(chord: commandSpace, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts)
+        let verdict = MagicKeyVerdict(chord: commandSpace, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts, saved: true)
         return Shot(name: "popover-turn-off-failed", chord: commandSpace, stage: .verdict(verdict))
     }
 
@@ -110,7 +115,7 @@ enum MagicKeyImages {
         model.config.magicChord = shot.chord
         model.config.commandTriggerOn = !shot.characterOff
         MagicChordStatus.shared.check = shot.status
-        let dialog = MagicKeyDialog(settings: model)
+        let dialog = MagicKeyDialog(settings: model, chordTakers: FixedChordTakers(answer: shot.takers))
         dialog.stage = shot.stage
         dialog.recommendedTakers = shot.takers
         if shot.card {
@@ -120,5 +125,13 @@ enum MagicKeyImages {
             SettingsPageImages.render(MagicKeyPopover(dialog: dialog).frame(maxHeight: .infinity, alignment: .top),
                                       size: fitting, to: url, appearance: appearance)
         }
+    }
+}
+
+private struct FixedChordTakers: MagicChordTakers {
+    var answer: [MagicChordTaker]
+
+    func takers(of chord: KeyShortcut) -> [MagicChordTaker] {
+        MagicChord.isRecommended(chord) ? answer : []
     }
 }

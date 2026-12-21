@@ -1,3 +1,4 @@
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
@@ -114,8 +115,9 @@ struct KeyCap: View, Animatable {
 
     private var faceColors: [Color] {
         let lift = hovering ? (dark ? 0.035 : 0.02) : 0
-        let (top, bottom, blue) = dark ? (0x28 / 255.0, 0x1F / 255.0, 3 / 255.0) : (1, 0xF4 / 255.0, 1 / 255.0)
-        return [top, bottom].map { Color(red: min(1, $0 + lift), green: min(1, $0 + lift), blue: min(1, $0 + blue + lift)) }
+        return MagicKeyPalette.keyFaces(dark: dark).map {
+            Color(red: min(1, $0.red + lift), green: min(1, $0.green + lift), blue: min(1, $0.blue + lift))
+        }
     }
 
     private var sideColor: Color {
@@ -191,19 +193,18 @@ private struct KeyLegends: View {
 
 enum KeyLegend {
     static func outline(_ text: String, size: CGFloat, weight: NSFont.Weight, onLine: Bool = false) -> Path {
+        if text == KeyCap.spaceSymbol, !onLine, let vector = vectorBox(size: size, weight: weight) { return vector }
         let font = drawingFont(for: text, size: size, weight: weight)
         guard let path = glyphPath(text, font: font) else { return Path() }
         let box = path.boundingBoxOfPath
-        let centred = Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
-        guard text == KeyCap.spaceSymbol, !onLine else { return centred }
-        return KeyLegend.openBox(centred, optionWidth: outline("\u{2325}", size: size, weight: weight).boundingRect.width)
+        return Path(path).offsetBy(dx: -box.midX, dy: onLine ? CTFontGetCapHeight(font) / 2 : -box.midY)
     }
 
-    static func openBox(_ centred: Path, optionWidth: CGFloat) -> Path {
-        let width = centred.boundingRect.width
-        guard optionWidth.isFinite, optionWidth > 0, width.isFinite, width > 0 else { return centred }
-        let factor = optionWidth / width
-        return centred.applying(CGAffineTransform(scaleX: factor, y: factor))
+    private static func vectorBox(size: CGFloat, weight: NSFont.Weight) -> Path? {
+        let metrics = OpenBoxGlyph.metrics(size: size, weight: weight)
+        guard metrics.width > 0, metrics.height > 0 else { return nil }
+        var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -metrics.width / 2, ty: metrics.optionHeight / 2)
+        return OpenBoxGlyph.path(metrics).copy(using: &flip).map { Path($0) }
     }
 
     private static func glyphPath(_ text: String, font: CTFont) -> CGPath? {

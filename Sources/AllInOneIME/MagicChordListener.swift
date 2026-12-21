@@ -9,8 +9,7 @@ final class MagicChordListener {
     private var monitor: Any?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private var report: ((MagicChordRecorder.State, Key.ModifierKind?) -> Void)?
-    private var lastModifier: Key.ModifierKind?
+    private var report: ((MagicChordRecorder.State) -> Void)?
 
     deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -21,7 +20,7 @@ final class MagicChordListener {
         }
     }
 
-    func start(report: @escaping (MagicChordRecorder.State, Key.ModifierKind?) -> Void) {
+    func start(report: @escaping (MagicChordRecorder.State) -> Void) {
         stop()
         self.report = report
         recorder = MagicChordRecorder(hearsBelow: openTap())
@@ -43,7 +42,6 @@ final class MagicChordListener {
     private func handle(_ event: NSEvent) -> NSEvent? {
         let modifiers = MacKeyEvents.modifiers(event.modifierFlags)
         if event.type == .flagsChanged {
-            lastModifier = Self.kind(of: modifiers) ?? lastModifier
             recorder.flagsChanged(modifiers)
             publish()
             return event
@@ -57,9 +55,9 @@ final class MagicChordListener {
     private func publish() {
         let state = recorder.state
         guard state != .recording, state != .idle else { return }
-        let modifier = lastModifier, report = report
+        let report = report
         stop()
-        report?(state, modifier)
+        report?(state)
     }
 
     fileprivate func heard(keyCode: UInt16, flags: CGEventFlags) {
@@ -69,14 +67,6 @@ final class MagicChordListener {
         if flags.contains(.maskAlternate) { modifiers.insert(.option) }
         if flags.contains(.maskCommand) { modifiers.insert(.command) }
         recorder.heardBelow(keyCode: keyCode, usage: MacKeyboard.usage(keyCode), modifiers: modifiers, characters: "")
-    }
-
-    private static func kind(of modifiers: Modifiers) -> Key.ModifierKind? {
-        if modifiers.contains(.option) { return .option }
-        if modifiers.contains(.control) { return .control }
-        if modifiers.contains(.command) { return .command }
-        if modifiers.contains(.shift) { return .shift }
-        return nil
     }
 
     private func openTap() -> Bool {

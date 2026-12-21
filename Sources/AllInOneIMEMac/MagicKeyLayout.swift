@@ -24,6 +24,9 @@ public enum MagicKeyLayout {
     public static let footerFontSize: CGFloat = 11
     public static let caretWidth: CGFloat = 1.5
     public static let caretHeight: CGFloat = 16
+    public static let dimmedOpacity: Double = 0.4
+    public static let popoverLineWidth: CGFloat = popoverWidth - 2 * popoverPadding
+    public static let cardLineWidth: CGFloat = 392
 
     public static let caretBlink: TimeInterval = 0.53
 

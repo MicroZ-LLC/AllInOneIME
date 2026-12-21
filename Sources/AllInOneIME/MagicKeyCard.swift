@@ -129,24 +129,30 @@ struct MagicKeyCard: View {
     private func taken(_ chord: KeyShortcut, _ takers: [MagicChordTaker]) -> some View {
         let language = UIText.language, size = Self.calloutSize
         let characterOn = model.config.commandTriggerOn
-        let on = MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)
+        let name = MagicChordTaker.primary(takers)?.name ?? ""
         let next = MagicKeyText.cardTakenNext(trigger: trigger, language: language)
-        let rest = ChordInlineText.text(MagicKeyText.sentences(["", next], language: language), fontSize: size)
-            .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-        let primary = ChordInlineText.text(on, fontSize: size).foregroundStyle(.primary)
-        let off = MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language)
-        let spoken = characterOn ? MagicKeyText.sentences([on, next], language: language) : off
+        let restText = MagicKeyText.sentences(["", next], language: language)
+        let rest = ChordInlineText.text(restText, fontSize: size).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+        let line = ChordInlineText.fitting(name, width: MagicKeyLayout.cardLineWidth, fontSize: size) {
+            let renamed = MagicChordTaker.renamingPrimary(of: takers, to: $0)
+            guard characterOn else { return MagicKeyText.cardTakenOff(chord: chord, takers: renamed, language: language) }
+            return MagicKeyText.sentences([MagicKeyText.cardTaken(chord: chord, takers: renamed, language: language), next], language: language)
+        }
+        let head = characterOn && line.hasSuffix(restText) ? String(line.dropLast(restText.count)) : line
+        let primary = ChordInlineText.text(head, fontSize: size).foregroundStyle(.primary)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-            if characterOn {
-                primary + rest
-            } else {
-                ChordInlineText.text(off, fontSize: size).foregroundStyle(.primary)
-            }
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.magicKey(MagicKeyPalette.warning)).accessibilityHidden(true)
+            characterOn ? primary + rest : primary
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
-        .accessibilityLabel(ChordInlineText.spoken(spoken, language: language))
+        .accessibilityLabel(ChordInlineText.spoken(spokenTaken(chord, takers, next: next, characterOn: characterOn), language: language))
+    }
+
+    private func spokenTaken(_ chord: KeyShortcut, _ takers: [MagicChordTaker], next: String, characterOn: Bool) -> String {
+        let language = UIText.language
+        guard characterOn else { return MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language) }
+        return MagicKeyText.sentences([MagicKeyText.cardTaken(chord: chord, takers: takers, language: language), next], language: language)
     }
 }
 

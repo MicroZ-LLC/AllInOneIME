@@ -22,7 +22,7 @@ struct MagicChordRecorderField: View {
             .help(MagicKeyPopoverText.fieldHint)
             if removable {
                 Button { dialog.removeChord() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).imageScale(.large)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText)).imageScale(.large)
                 }
                 .buttonStyle(.plain)
                 .help(MagicKeyPopoverText.remove)
@@ -34,7 +34,7 @@ struct MagicChordRecorderField: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(recording ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: recording ? 2 : 1)
+                .strokeBorder(recording ? Color.accentColor : Color.magicKey(MagicKeyPalette.border), lineWidth: recording ? 2 : 1)
         }
     }
 

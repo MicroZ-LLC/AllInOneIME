@@ -6,11 +6,6 @@ public enum MagicKeyFlow {
         case useAnyway
     }
 
-    public enum UseAnyway: Equatable, Sendable {
-        case confirmTurnOff(ids: [Int], names: [String])
-        case saveOnly
-    }
-
     public static func buttons(for check: MagicChordCheck) -> [Button] {
         switch check {
         case .free: return []
@@ -19,7 +14,7 @@ public enum MagicKeyFlow {
         }
     }
 
-    public static func useAnyway(_ takers: [MagicChordTaker]) -> UseAnyway {
+    public static func useAnyway(_ takers: [MagicChordTaker]) -> (ids: [Int], names: [String]) {
         var ids: [Int] = []
         var names: [String] = []
         for taker in takers {
@@ -28,6 +23,13 @@ public enum MagicKeyFlow {
                 names.append(taker.name)
             }
         }
-        return ids.isEmpty ? .saveOnly : .confirmTurnOff(ids: ids, names: names)
+        return (ids, names)
+    }
+}
+
+extension MagicChordTaker {
+    public static func renamingPrimary(of takers: [MagicChordTaker], to name: String) -> [MagicChordTaker] {
+        let chosen = primary(takers)
+        return takers.map { $0 == chosen ? MagicChordTaker(kind: $0.kind, name: name) : $0 }
     }
 }

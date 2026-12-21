@@ -20,7 +20,7 @@ final class MagicChordStatus: ObservableObject {
     func recheck(config: Config?, atStart: Bool = false) {
         guard !frozen else { return }
         let chord = config?.magicChord
-        let takers = RememberedChordTakers(live: MacChordTakers.system, unseen: UserDefaultsUnseenChordStore())
+        let takers = MacChordTakers.system
         Self.queue.async {
             let result = MagicChordRecheck(switches: .system, takers: takers).run(config)
             if atStart, let chord, case let .taken(takers)? = result {

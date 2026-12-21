@@ -22897,6 +22897,59 @@
         }
       }
     },
+    "magicKey.combination.none" : {
+      "comment" : "无",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なし"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無"
+          }
+        }
+      }
+    },
     "Make Default" : {
       "comment" : "设为默认",
       "extractionState" : "stale",
@@ -31265,7 +31318,7 @@
       }
     },
     "Press up to two keys…" : {
-      "comment" : "按下组合键（最多两个键）",
+      "comment" : "按下组合键（最多两个键）…",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -31306,7 +31359,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按下組合鍵（最多兩個鍵）"
+            "value" : "按下組合鍵（最多兩個鍵）…"
           }
         }
       }
