@@ -135,16 +135,19 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
     kept between runs), and never on a draft: like mac-test, it waits until the draft is marked ready.
 
   Both read the body and labels when they run: after editing them, re-run the job "Quality gate: follow-up-check"
-  (GitHub runs repro-check and the gate again after it). The label `owner-design-ok` (description "The owner looked at
+  (GitHub then runs mac-test, where the reproduction check is a step, and the gate again: `make test-mac` runs again too). The label `owner-design-ok` (description "The owner looked at
   the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
   it to a pull request.
-- **review** (its own workflow, `.github/workflows/review.yml`, on the other Mac mini runner, in parallel with mac-test;
+- **review** (its own workflow, `.github/workflows/review.yml`, on the Mac mini, in parallel with mac-test when the second runner is free;
   for a pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a
   draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code),
   as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
   problem. The same workflow runs it again by hand for one pull request (Run workflow, the number; checked first: open,
-  from this repository, not a draft, into `mainline` or a release branch). Neither it nor mac-test runs a script of the
-  pull request: both read their checkout script (and the review its `review.py`) from the base branch.
+  from this repository, not a draft, into `mainline` or a release branch). Both read their checkout script (and the review its `review.py`) from the base branch, and the review's token
+  (which can comment and set statuses) never reaches a script of the pull request; mac-test does run the pull request's
+  Makefile and tests, by design, with a token that only reads. For a pull request event GitHub runs the workflow file of
+  the PR's merge commit, so a pull request from this repository that edits `.github/workflows/` runs its own version
+  (as before; the review flags such a change).
 
 `make lint` holds the code that predates it to baselines: `.swiftlint.baseline.json` (the SwiftLint violations then)
 and `Scripts/oversized-files.txt` (the files over 400 lines of code, which may not grow). New code meets the rules, and

@@ -22,7 +22,7 @@
 # request's reproduction check (`Bug fix: yes`, as the former job repro-check; its result is this job's output `repro`,
 # which the gate reads). Its token only reads (contents: read), and the checkout script is read from the base branch for
 # a pull request, from the pushed commit for a push: never from the change under test. The independent review is not
-# here: review.yml runs it, in parallel on the other Mac mini runner, and sets the status `review`.
+# here: review.yml runs it, in parallel on the Mac mini when its second runner is free, and sets the status `review`.
 name: Quality
 
 on:

@@ -156,6 +156,13 @@ def main(argv: list[str]) -> int:
         gh(f"repos/{repo}/statuses/{head}", body={"state": state, "context": "review",
                                                     "description": description[:140], "target_url": run_url})
 
+    validated = os.environ.get("REVIEW_BASE")  # the base the workflow read its scripts from; unset: not checked
+    if validated is not None and validated != pr["base"]["ref"]:
+        print(f"The PR's base is {pr['base']['ref']}, not {validated!r}, which the workflow validated: not reviewed.",
+              file=sys.stderr)
+        status("error", f"The base is now {pr['base']['ref']}, not {validated or '(none)'}: run the Review workflow again")
+        return 1
+
     status("pending", "Reviewing the change")
     try:
         prompt = prompt_for(base, head, pr["title"], pr.get("body") or "", repo)

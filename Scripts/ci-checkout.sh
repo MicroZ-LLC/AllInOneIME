@@ -12,15 +12,27 @@
 #                  environment of `git fetch`: never on a command line, in .git/config, in a hook or in any output
 #   CI_FETCH_BASE  a branch to fetch too, as origin/<it> (optional)
 #   CI_FETCH_ALL   1: fetch every branch of origin as origin/* (optional)
+#   CI_FRESH       1: start from an empty .git (what an earlier run left is deleted, its objects too; the next fetch is
+#                  a full one) (optional)
 #   CI_REMOTE_URL  where to fetch from instead of GitHub (tests only)
 #
 # Every git call runs with core.hooksPath=/dev/null. The workspace outlives the runs, so what an earlier run left in
 # .git (hooks, config: includes, filters, url rewrites, credential helpers, extra headers, fsmonitor) is removed
 # before git reads it; only what this script sets stays.
 #
+# The user's and the system's git config are not read (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM), nor replace refs
+# (GIT_NO_REPLACE_OBJECTS), and what is left in .git of an earlier run that git would follow (commondir, replace refs,
+# alternates) is removed; CI_FRESH=1 removes the whole of .git. This closes the git-level ways the workspace's
+# earlier contents could make git run code or read other objects, as far as they are known. It does not defend against
+# code that runs as the runner's user (a job's tests, a tool in PATH, a file in the home folder): both runners are
+# one macOS user's, an accepted risk, and anything such code did to the workspace or the home folder is out of its
+# reach.
+#
 # Run in the folder to check out into (the workspace). It prints only the checked-out sha, on stdout.
 
 set -euo pipefail
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 token=${CI_TOKEN:-}
 unset CI_TOKEN
 exec 3>&1 1>&2
@@ -35,9 +47,18 @@ url=${CI_REMOTE_URL:-https://github.com/$CI_REPO}
 
 g() { git -c core.hooksPath=/dev/null "$@"; }
 
-if [ -e .git ]; then
-  # Nothing git would read is trusted: not the config, the hooks, the attributes, the alternates, the grafts.
-  rm -rf .git/hooks .git/config .git/config.worktree .git/info/attributes .git/info/grafts .git/objects/info/alternates
+if [ "${CI_FRESH:-}" = 1 ]; then
+  rm -rf .git
+elif [ -e .git ]; then
+  # Nothing git would read is trusted: not the config, the hooks, the attributes, the alternates, the grafts, another
+  # repository (commondir), the replace refs (loose, or packed: their line and the peeled line after it).
+  rm -rf .git/hooks .git/config .git/config.worktree .git/info/attributes .git/info/grafts .git/objects/info/alternates \
+    .git/commondir .git/refs/replace
+  if [ -f .git/packed-refs ]; then
+    awk '/^#/ { print; next } /^\^/ { if (!skip) print; next } { skip = ($2 ~ /^refs\/replace\//); if (!skip) print }' \
+      .git/packed-refs > .git/packed-refs.new
+    mv .git/packed-refs.new .git/packed-refs
+  fi
 fi
 g init -q
 rm -rf .git/hooks

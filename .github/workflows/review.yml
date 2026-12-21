@@ -1,5 +1,5 @@
 # An independent review of every PR into mainline or a release branch, on the Mac mini, in parallel with the quality
-# gate's mac-test on the other Mac mini runner: Codex CLI (else Claude Code) reads the diff against AGENTS.md with the
+# gate's mac-test when the second Mac mini runner is free: Codex CLI (else Claude Code) reads the diff against AGENTS.md with the
 # fixed prompt in .github/review/prompt.md, then .github/review/review.py posts one comment on the PR and sets the
 # commit status `review` (failure only for a high-confidence correctness or privacy finding; error when no reviewer
 # could run: run this by hand). It runs for a PR that was opened, pushed to, reopened or marked ready for review, and
@@ -7,10 +7,11 @@
 # code nobody here has read. Nor for a draft (the agent pipeline opens its PRs as drafts): it runs when one is marked
 # ready for review. The reviewer runs read-only and without the GitHub token; nothing here pushes.
 #
-# Nothing of the PR runs here. The checkout script (Scripts/ci-checkout.sh) and review.py are read from the PR's base
+# No script of the PR runs here, with this workflow's token. The checkout script (Scripts/ci-checkout.sh) and review.py are read from the PR's base
 # branch, through the API and from the fetched base, and the step fails when either can't be read: no copy from the
 # workspace stands in. A manual run is validated first (the PR is open, from this repository, not a draft, into
-# mainline or a release branch), before anything is fetched. The checkout is not actions/checkout (see quality.yml).
+# mainline or a release branch), before anything is fetched. (For a pull request event GitHub runs the workflow file
+# of the PR's merge commit: a same-repository PR that edits this file runs its own version; the review flags it.) The checkout is not actions/checkout (see quality.yml).
 name: Review
 
 on:
@@ -68,13 +69,15 @@ jobs:
             *[!A-Za-z0-9._/-]*|-*|*..*) echo "::error::PR $PR has an odd base branch name"; exit 1 ;;
           esac
           echo "base=$base" >> "$GITHUB_OUTPUT"
-      - name: Check out the PR's merge commit
+      - name: Check out the PR
         # The script is read through the API from the PR's base branch (the PR can't change what runs here), not from
-        # the commit being checked out and not from the workspace, which holds the last run's. .build stays. The base
-        # branch is fetched too: review.py diffs against origin/<base>.
+        # the commit being checked out and not from the workspace, which holds the last run's. A fresh .git each time
+        # (.build stays). A manual run takes the PR's head (a PR with conflicts has no merge ref; review.py checks the
+        # head out and diffs base...head). The base branch is fetched too: review.py diffs against origin/<base>.
         env:
           CI_REPO: ${{ github.repository }}
-          CI_REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/pull/{0}/merge', inputs.pr) }}
+          CI_REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/pull/{0}/head', inputs.pr) }}
+          CI_FRESH: "1"
           CI_TOKEN: ${{ github.token }}
           CI_FETCH_BASE: ${{ github.base_ref || steps.validate.outputs.base }}
           BASE_REF: ${{ github.base_ref || steps.validate.outputs.base }}
@@ -93,6 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number || inputs.pr }}
           BASE: ${{ github.base_ref || steps.validate.outputs.base }}
+          REVIEW_BASE: ${{ github.base_ref || steps.validate.outputs.base }}
         run: |
           set -euo pipefail
           case $PR in ''|*[!0-9]*) echo "::error::not a PR number: $PR"; exit 1 ;; esac
