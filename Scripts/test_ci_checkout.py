@@ -442,6 +442,25 @@ class CheckoutTests(unittest.TestCase):
             self.assertNotIn(secret, result.stdout + result.stderr)
         self.assertTrue(all(c.hooks_off and not c.ci_token for c in self.calls()))
 
+    def test_a_shallow_file_left_by_an_earlier_run_is_dropped(self):
+        self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
+        (self.work / ".git" / "shallow").write_text(self.sha1 + "\n")
+        result = self.run_script("refs/heads/release-x")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.head(), self.sha3)
+        self.assertFalse((self.work / ".git" / "shallow").exists())
+
+    def test_skip_worktree_left_by_an_earlier_run_is_dropped(self):
+        self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
+        git(self.work, "update-index", "--skip-worktree", "a.txt")
+        (self.work / "a.txt").write_text("edited by an earlier run\n")
+        self.assertEqual(git(self.work, "status", "--porcelain"), "")  # hidden from git: the plant works
+        result = self.run_script("refs/heads/release-x")  # a.txt is the same in the new commit
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.head(), self.sha3)
+        self.assertEqual((self.work / "a.txt").read_text(), "two\n")
+        self.assertEqual([line for line in git(self.work, "ls-files", "-v").splitlines() if line[:1] in "Sh"], [])
+
     def test_without_fresh_the_old_objects_are_reused(self):
         self.assertEqual(self.run_script("refs/heads/main").returncode, 0)
         (self.work / ".git" / "planted").write_text("x")
