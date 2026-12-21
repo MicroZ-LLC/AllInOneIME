@@ -46,8 +46,12 @@ struct MagicKeyFlowAcceptanceTests {
         #expect(MagicKeyFlow.buttons(for: .taken([Self.spotlight, Self.unknown])) == [.tryAnother])
     }
 
-    @Test func useAnywayStillTurnsOffTheSystemHotkeysAndSavesOnlyOtherwise() {
-        #expect(MagicKeyFlow.useAnyway([Self.spotlight]) == .confirmTurnOff(ids: [64], names: ["Spotlight"]))
-        #expect(MagicKeyFlow.useAnyway([Self.raycast]) == .saveOnly)
+    @Test func useAnywayAnswersTheIdsAndNamesOfTheSystemHotkeysToTurnOff() {
+        let one = MagicKeyFlow.useAnyway([Self.spotlight])
+        #expect(one.ids == [64] && one.names == ["Spotlight"], "\(one)")
+        let two = MagicKeyFlow.useAnyway([Self.spotlight, Self.inputSources])
+        #expect(two.ids == [64, 60, 61] && two.names == ["Spotlight", "Select the previous input source"], "\(two)")
+        let none = MagicKeyFlow.useAnyway([Self.raycast])
+        #expect(none.ids.isEmpty && none.names.isEmpty, "\(none)")
     }
 }

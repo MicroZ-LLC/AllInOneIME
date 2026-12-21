@@ -34,7 +34,7 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
 
     @Test func theChineseSettingsPageNamesTheNewTexts() throws {
         let text = try Self.flat("docs/zh-CN/settings.md")
-        for part in ["请按组合键…", "按 Esc 取消。", "行首打 ~ 仍可用。", "魔法键现在不能用", "⌃A 用于编辑文本和终端。"] {
+        for part in ["请按组合键…", "按 Esc 取消。", "仍可在行首输入 ~。", "魔法键现在不能用", "⌃A 用于编辑文本和终端。"] {
             #expect(text.contains(part), "docs/zh-CN/settings.md does not say \"\(part)\"")
         }
         #expect(!text.contains("在文本框和终端里有用"))
@@ -69,18 +69,10 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
 
     @Test func theRecommendedChipIsNoLongerDescribedAsHiddenOnTheSavedCombinationAlone() throws {
         let english = try Self.flat("docs/settings.md")
-        #expect(english.contains("**Recommended**") && english.contains("Try ⌥␣."), "the chip and the hint are not both named")
+        #expect(english.contains("**Recommended**"), "the chip is not named")
         #expect(!english.contains("it is hidden once ⌥␣ is the saved combination"), "the old condition is still the only one")
         let chinese = try Self.flat("docs/zh-CN/settings.md")
-        #expect(chinese.contains("试试 ⌥␣。"))
         #expect(!chinese.contains("已经存的就是 ⌥␣ 时它不显示"), "the old condition is still the only one")
-    }
-
-    @Test func theTryHintNamesTheSameConditionsAsTheChip() throws {
-        let english = try Self.flat("docs/settings.md")
-        let start = try #require(english.range(of: "\"Try ⌥␣.\" only when"), "no Try hint sentence")
-        let parenthetical = String(english[start.lowerBound...].prefix(260))
-        #expect(parenthetical.contains("or the one in the field"), "\(parenthetical)")
     }
 
     @Test func theChinesePageNestsQuotesWithDoubleCornerBrackets() throws {

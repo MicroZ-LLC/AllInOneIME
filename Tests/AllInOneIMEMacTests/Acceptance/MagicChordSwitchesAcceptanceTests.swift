@@ -196,7 +196,8 @@ struct MagicChordSwitchesAcceptanceTests {
         #expect(MagicKeyFlow.buttons(for: .refused(.shiftTypes)) == [.tryAnother])
         #expect(MagicKeyFlow.buttons(for: .taken([raycast])) == [.tryAnother])
         #expect(MagicKeyFlow.buttons(for: .taken([spotlight])) == [.tryAnother, .useAnyway])
-        #expect(MagicKeyFlow.useAnyway([spotlight]) == .confirmTurnOff(ids: [64], names: ["Spotlight"]))
-        #expect(MagicKeyFlow.useAnyway([raycast]) == .saveOnly)
+        #expect(MagicKeyFlow.useAnyway([spotlight]).ids == [64])
+        #expect(MagicKeyFlow.useAnyway([spotlight]).names == ["Spotlight"])
+        #expect(MagicKeyFlow.useAnyway([raycast]).ids.isEmpty)
     }
 }

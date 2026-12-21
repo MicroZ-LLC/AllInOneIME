@@ -49,11 +49,10 @@ struct MagicKeyOneLineAcceptanceTests {
     static func redLines(language: String) -> [String] {
         var lines: [String] = []
         for (problem, chord) in problems {
-            lines.append(problem.message(chord, language: language, suggesting: MagicChord.recommended))
             lines.append(problem.message(chord, language: language))
         }
-        for (taker, chord) in takers(language: language) { lines.append(taker.reason(chord, modifier: nil, language: language)) }
-        lines.append(MagicChordTaker(kind: .unknownApp, name: "").reason(nil, modifier: .option, language: language))
+        for (taker, chord) in takers(language: language) { lines.append(taker.reason(chord, language: language)) }
+        lines.append(MagicKeyText.nothingArrived(language: language))
         let characters: [(Config.CommandTriggerProblem, String)] = [(.notASymbol, "a"), (.typingSymbol("-"), "-"), (.notOffered("|"), "|")]
         for (problem, typed) in characters { lines.append(problem.message(typed: typed, language: language)) }
         let names = language.hasPrefix("zh") ? "聚焦" : "Spotlight"
@@ -75,7 +74,7 @@ struct MagicKeyOneLineAcceptanceTests {
     @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
     func everyRedLineOfThePopoverFitsOneLine(_ language: String) {
         let lines = MagicKeyCoreCatalogSupport.withCatalog { Self.redLines(language: language) }
-        #expect(lines.count == 13 * 2 + 5 + 1 + 3 + 1, "\(lines.count) lines")
+        #expect(lines.count == 13 + 5 + 1 + 3 + 1, "\(lines.count) lines")
         for line in lines {
             let width = Self.width(line, fontSize: MagicKeyLayout.problemFontSize)
             #expect(width <= Self.popoverLimit, "\(language): \(width) pt wide, limit \(Self.popoverLimit): \(line)")
@@ -104,7 +103,7 @@ struct MagicKeyOneLineAcceptanceTests {
     @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
     func theTakenLineOfSeveralTakersFitsOneLine(_ language: String) {
         let lines = MagicKeyCoreCatalogSupport.withCatalog {
-            Self.mixedLists(language: language).map { MagicKeyText.takenReason(chord: $0.0, takers: $0.1, modifier: nil, language: language) }
+            Self.mixedLists(language: language).map { MagicKeyText.takenReason(chord: $0.0, takers: $0.1, language: language) }
         }
         #expect(lines.count == 5)
         for line in lines {
@@ -135,7 +134,7 @@ struct MagicKeyOneLineAcceptanceTests {
     @Test func theCoreCatalogIsFoundAndHoldsEveryLanguage() {
         #expect(MagicKeyCoreCatalogSupport.url != nil, "no core catalog next to the app package")
         for language in Self.languages where language != "en" && language != "zh-Hans" {
-            #expect(MagicKeyCoreCatalogSupport.tables[language]?["Try %@."] != nil, "\(language) is not in the catalog")
+            #expect(MagicKeyCoreCatalogSupport.tables[language]?["That key combination didn't arrive. Another app may be using it."] != nil, "\(language) is not in the catalog")
         }
     }
 

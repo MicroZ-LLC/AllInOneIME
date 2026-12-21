@@ -55,7 +55,7 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(taken.contains("cardTakenOff(") && taken.contains("cardTaken(") && taken.contains("cardTakenNext(trigger:"))
         #expect(!taken.contains("cardTakenNext(trigger: character"), "the next text still takes an optional character")
         #expect(taken.contains("MagicKeyText.sentences("))
-        #expect(taken.contains("exclamationmark.triangle.fill") && taken.contains(".orange"))
+        #expect(taken.contains("exclamationmark.triangle.fill") && taken.contains("MagicKeyPalette.warning") && !taken.contains(".orange"))
     }
 
     @Test func noMagicKeyTextIsPlainSecondaryAnyMore() throws {
@@ -85,10 +85,11 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(!example.contains(".secondary)"), "\(example)")
     }
 
-    @Test func theRecorderFieldKeepsSecondaryOnlyOnTheXmarkImage() throws {
+    @Test func theRecorderFieldHasNoPlainSecondaryAndTheXmarkUsesThePalette() throws {
         let field = try Self.source("MagicChordRecorderField.swift")
-        let secondary = Self.occurrences(of: #"[^\n]*(foregroundStyle|foregroundColor)\(\.secondary\)[^\n]*"#, in: field)
-        #expect(secondary.count == 1 && secondary[0].contains("xmark"), "\(secondary)")
+        #expect(!field.contains(".secondary"), "MagicChordRecorderField.swift still says .secondary")
+        let xmark = try Self.window(field, around: "xmark.circle.fill", after: 160)
+        #expect(xmark.contains("Color.magicKey(MagicKeyPalette.secondaryText)"), "the remove button is not in the palette's secondary text: \(xmark)")
         #expect(field.contains("MagicKeyPalette.secondaryText"), "the placeholder texts do not use the palette")
     }
 
@@ -101,18 +102,18 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(idle.contains("recording") || idle.contains("else"), "the idle text is not the other branch: \(idle)")
     }
 
-    @Test func theFooterSaysEscToCancelWhileEitherRecorderListensAndTheFooterOtherwise() throws {
+    @Test func theFooterSaysEscToCancelOnlyWhileTheChordRecordsAndTheFooterOtherwise() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
         let footer = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var footer", in: popover)))
         #expect(footer.contains("MagicKeyPopoverText.escToCancel") && footer.contains("MagicKeyPopoverText.footer"), "\(footer)")
-        #expect(footer.contains(".recording") && footer.contains(".recordingCharacter"), "the footer is not tied to both recorders: \(footer)")
+        #expect(footer.range(of: #"\.recording(?![A-Za-z])"#, options: .regularExpression) != nil, "the footer is not tied to the chord recording: \(footer)")
+        #expect(!footer.contains("recordingCharacter"), "the footer still says Esc while the character records: \(footer)")
     }
 
     @Test func theRecordingCharacterTileShowsABlinkingCaretOnTheKeycap() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
         #expect(popover.contains("MagicKeyLayout.caretWidth") && popover.contains("MagicKeyLayout.caretHeight"))
         let caret = try Self.window(popover, around: "MagicKeyLayout.caretWidth", before: 500, after: 500)
-        #expect(caret.contains("Color.accentColor"), "the caret is not in the accent colour: \(caret)")
         #expect(popover.contains("accessibilityReduceMotion"), "the caret does not look at Reduce Motion")
         #expect(popover.contains("KeyCap(symbol: \"\"") || popover.range(of: #"KeyCap\(symbol: recording \? \"\" : trigger"#, options: .regularExpression) != nil)
     }
@@ -137,7 +138,8 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
 
     @Test func theNewSourceFileIsTheOnlyPlaceThatDrawsTheInlineText() throws {
         let inline = try InputMenuWritesTests.source("../AllInOneIMEMac/ChordInlineText.swift")
-        #expect(inline.contains("enum ChordInlineText") && inline.contains("openBoxWeight") && inline.contains("func spoken("))
+        #expect(inline.contains("enum ChordInlineText") && inline.contains("func spoken("))
+        #expect(!inline.contains("openBoxWeight"), "ChordInlineText still has openBoxWeight")
     }
 
     static func plainText(before marker: String, in text: String) throws -> Bool {

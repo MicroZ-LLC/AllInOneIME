@@ -14,7 +14,7 @@ struct ChordInlineTextRunsAcceptanceTests {
         #expect(ChordInlineText.runs("Press ⌥␣ anywhere to open the command panel.")
                 == [.text("Press ⌥"), .openBox, .text(" anywhere to open the command panel.")])
         #expect(ChordInlineText.runs("在任意位置按 ⌥␣，打开命令面板。") == [.text("在任意位置按 ⌥"), .openBox, .gap, .text("，打开命令面板。")])
-        #expect(ChordInlineText.runs("试试 ⌥␣。") == [.text("试试 ⌥"), .openBox, .gap, .text("。")])
+        #expect(ChordInlineText.runs("按 ⌥␣。") == [.text("按 ⌥"), .openBox, .gap, .text("。")])
         #expect(ChordInlineText.runs("⌥␣ は Raycast が使用中。") == [.text("⌥"), .openBox, .text(" は Raycast が使用中。")])
         #expect(ChordInlineText.runs("x⌘␣y") == [.text("x"), .gap, .text("⌘"), .openBox, .gap, .text("y")])
     }
@@ -68,10 +68,6 @@ struct ChordInlineTextAcceptanceTests {
             return .zero
         }
         return outline.boundingBoxOfPath
-    }
-
-    @Test func theOpenBoxIsDrawnInTheMediumWeight() {
-        #expect(ChordInlineText.openBoxWeight == .medium)
     }
 
     @Test(arguments: [11, 12, 13] as [CGFloat])

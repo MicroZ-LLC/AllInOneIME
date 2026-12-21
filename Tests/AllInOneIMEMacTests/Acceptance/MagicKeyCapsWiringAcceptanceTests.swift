@@ -83,7 +83,8 @@ struct MagicKeyCapsWiringAcceptanceTests {
         let keyCap = try Self.source("KeyCap.swift")
         #expect(keyCap.contains("width"))
         #expect(keyCap.contains("width / 2"))
-        #expect(keyCap.contains("KeyLegend.openBox("))
+        #expect(!keyCap.contains("openBox("), "KeyCap.swift still scales a glyph with openBox(")
+        #expect(keyCap.contains("OpenBoxGlyph"), "KeyCap.swift does not draw the open box from OpenBoxGlyph")
         #expect(!keyCap.contains(".offsetBy(dx: keySize / 2"))
     }
 }

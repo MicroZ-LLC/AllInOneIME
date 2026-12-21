@@ -28,6 +28,9 @@ struct MagicKeyLayoutAcceptanceTests {
         ("footerFontSize", MagicKeyLayout.footerFontSize, 11),
         ("caretWidth", MagicKeyLayout.caretWidth, 1.5),
         ("caretHeight", MagicKeyLayout.caretHeight, 16),
+        ("dimmedOpacity", CGFloat(MagicKeyLayout.dimmedOpacity), 0.4),
+        ("popoverLineWidth", MagicKeyLayout.popoverLineWidth, 412),
+        ("cardLineWidth", MagicKeyLayout.cardLineWidth, 392),
     ]
 
     @Test func everyConstantHasItsValue() {

@@ -47,9 +47,10 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(card.contains("\"·\""))
     }
 
-    @Test func theTakenCardHasTheOrangeTriangleThenOnePrimaryTextAndASecondaryNext() throws {
+    @Test func theTakenCardHasTheWarningTriangleThenOnePrimaryTextAndASecondaryNext() throws {
         let card = try Self.card()
-        #expect(card.contains("exclamationmark.triangle.fill") && card.contains(".orange"))
+        #expect(card.contains("exclamationmark.triangle.fill") && card.contains("MagicKeyPalette.warning"))
+        #expect(!card.contains(".orange"), "the triangle is still .orange")
         #expect(card.contains("case let .taken"))
         let taken = try #require(card.range(of: "MagicKeyText.cardTaken("))
         let afterTaken = card[taken.lowerBound...].prefix(700)

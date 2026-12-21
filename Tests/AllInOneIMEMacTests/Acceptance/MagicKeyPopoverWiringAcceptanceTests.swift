@@ -82,7 +82,8 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         for line in popover.components(separatedBy: "\n") where line.range(of: #"MagicKeyPopoverText\.none\b"#, options: .regularExpression) != nil {
             #expect(line.contains("accessibility"), "the label says None while the character is off: \(line)")
         }
-        #expect(popover.contains("Color.secondary.opacity(0.4)"))
+        #expect(!popover.contains("Color.secondary.opacity(0.4)"), "a border is still a faint secondary")
+        #expect(popover.contains("MagicKeyPalette.border"))
     }
 
     @Test func clickingTheCharacterTileWhileItIsOffTurnsItBackOn() throws {

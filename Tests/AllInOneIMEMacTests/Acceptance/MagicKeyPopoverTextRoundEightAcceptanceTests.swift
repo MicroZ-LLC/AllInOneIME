@@ -9,12 +9,12 @@ struct MagicKeyPopoverTextRoundEightAcceptanceTests {
     static let rows: [(api: String, key: String, chinese: String, translations: [String: String])] = [
         (api: "pressRecording", key: "Press a key combination…", chinese: "请按组合键…", translations: ["zh-Hant": "請按組合鍵…", "de": "Tastenkombination drücken …", "es": "Pulsa una combinación de teclas…", "fr": "Appuyez sur une combinaison…", "ja": "キーの組み合わせを押してください…", "ko": "키 조합을 누르세요…", "pt-BR": "Pressione uma combinação…"]),
         (api: "escToCancel", key: "Press Esc to cancel.", chinese: "按 Esc 取消。", translations: ["zh-Hant": "按 Esc 取消。", "de": "Mit Esc abbrechen.", "es": "Pulsa Esc para cancelar.", "fr": "Appuyez sur Échap pour annuler.", "ja": "Esc でキャンセルします。", "ko": "취소하려면 Esc를 누르세요.", "pt-BR": "Pressione Esc para cancelar."]),
-        (api: "noneChoice, none", key: "None", chinese: "无", translations: ["zh-Hant": "無", "de": "Keins", "es": "Ninguno", "fr": "Aucun", "ja": "なし", "ko": "없음", "pt-BR": "Nenhum"]),
+        (api: "noneChoice", key: "None", chinese: "无", translations: ["zh-Hant": "無", "de": "Keins", "es": "Ninguno", "fr": "Aucun", "ja": "なし", "ko": "없음", "pt-BR": "Nenhum"]),
     ]
 
 
     @Test(arguments: MagicKeyPopoverTextRoundEightAcceptanceTests.rows.map { $0.key })
-    func theAppCatalogHoldsTheTextWithEveryTranslation(_ key: String) throws {
+    func theAppCatalogHoldsTheRoundEightTextWithEveryTranslation(_ key: String) throws {
         let entry = try #require(try MagicKeyRoundSevenCatalog.liveEntry(key), "no live app catalog entry \"\(key)\"")
         let translated = MagicKeyRoundSevenCatalog.translations(entry)
         let states = MagicKeyRoundSevenCatalog.states(entry)
@@ -63,7 +63,7 @@ extension MagicKeyPopoverTextRoundSevenAcceptanceTests {
         UIText.choice = "zh"
         #expect(MagicKeyPopoverText.pressRecording == "请按组合键…")
         #expect(MagicKeyPopoverText.escToCancel == "按 Esc 取消。")
-        #expect(MagicKeyPopoverText.press == "按下组合键（最多两个键）")
+        #expect(MagicKeyPopoverText.press == "按下组合键（最多两个键）…")
     }
 
     @Test func noMagicKeyPopoverTextHasThreeDotsInEnglishOrChinese() {
