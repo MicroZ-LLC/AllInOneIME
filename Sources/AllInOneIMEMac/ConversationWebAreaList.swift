@@ -11,38 +11,36 @@ extension ConversationWebArea {
         }
     }
 
-    mutating func list(above composer: Tree.Element, chain: [Tree.Element]) -> List? {
+    mutating func list(above composer: Tree.Element, chain: [Link]) -> List? {
         guard let composerFrame = tree.frame(of: composer), !composerFrame.isEmptyArea else { return stop(.framesUnknown) }
         var (branch, branchFrame) = (composer, composerFrame)
-        for ancestor in chain {
-            guard let area = framed(ancestor), let others = framedChildren(of: ancestor, besides: branch) else { return nil }
+        for link in chain {
+            guard let area = framed(link.element) else { return nil }
             if branchFrame.minY - area.minY > branchFrame.height {
-                return listAmong(others, Geometry(area: area, branch: branchFrame, composer: composerFrame))
+                var list = listAmong(link.children, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame))
+                list?.parent = link.element
+                return list
             }
-            (branch, branchFrame) = (ancestor, area)
+            (branch, branchFrame) = (link.element, area)
         }
         return stop(.noList)
     }
 
-    private mutating func framedChildren(of ancestor: Tree.Element, besides branch: Tree.Element)
-        -> [(element: Tree.Element, frame: CGRect)]? {
-        guard let kids = children(of: ancestor) else { return nil }
+    private mutating func listAmong(_ kids: [Tree.Element], besides branch: Tree.Element, _ geometry: Geometry) -> List? {
         var others: [(element: Tree.Element, frame: CGRect)] = []
         for kid in kids where !tree.same(kid, branch) {
             guard let frame = framed(kid) else { return nil }
             others.append((kid, frame))
         }
-        return others
-    }
-
-    private mutating func listAmong(_ others: [(element: Tree.Element, frame: CGRect)], _ geometry: Geometry) -> List? {
-        var found: [List] = []
+        var lists: [List] = []
         for other in others where geometry.admits(other.frame) {
             guard let list = collected(other.element, frame: other.frame) else { return nil }
-            if !list.texts.isEmpty { found.append(list) }
+            lists.append(list)
         }
-        if found.count > 1 { return stop(.moreThanOneList) }
-        return found.first ?? stop(.noList)
+        let withText = lists.filter { !$0.texts.isEmpty }
+        if withText.count > 1 { return stop(.moreThanOneList) }
+        guard let only = withText.first, lists.count == 1 else { return stop(.noList) }
+        return only
     }
 
     private mutating func collected(_ root: Tree.Element, frame: CGRect) -> List? {
@@ -53,12 +51,12 @@ extension ConversationWebArea {
     private mutating func collect(_ element: Tree.Element, depth: Int, into list: inout List) -> Bool {
         guard list.visited < elements, !tree.timeUp else { return halt(.notWhole) }
         list.visited += 1
-        guard let role = read(element, kAXRoleAttribute) else { return false }
+        guard let role = roleOf(element) else { return false }
         if role == webAreaRole { return halt(.pageInList) }
-        if role.map(webAreaInputRoles.contains) == true { return true }
-        if role.map(webAreaSkippedRoles.contains) == true { return structure(ofChildren: element, depth: depth, in: &list) }
+        if webAreaInputRoles.contains(role) { return true }
+        if webAreaSkippedRoles.contains(role) { return structure(ofChildren: element, depth: depth, in: &list) }
         guard let subrole = read(element, kAXSubroleAttribute) else { return false }
-        if let subrole, webAreaLeftOutSubroles.contains(subrole), depth > 0 || subrole != webAreaLogSubrole {
+        if let subrole, Self.leftOutInList(subrole, depth: depth) {
             return structure(ofChildren: element, depth: depth, in: &list)
         }
         let frame = tree.frame(of: element)
@@ -76,6 +74,11 @@ extension ConversationWebArea {
         return true
     }
 
+    private static func leftOutInList(_ subrole: String, depth: Int) -> Bool {
+        guard depth > 0 else { return webAreaLeftOutSubroles.contains(subrole) && subrole != webAreaLogSubrole }
+        return webAreaLeftOutSubroles.contains(subrole) || subrole == webAreaMainSubrole
+    }
+
     private mutating func structure(ofChildren element: Tree.Element, depth: Int, in list: inout List) -> Bool {
         guard let kids = children(of: element) else { return false }
         guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }
@@ -86,9 +89,9 @@ extension ConversationWebArea {
     private mutating func structure(of element: Tree.Element, depth: Int, in list: inout List) -> Bool {
         guard list.visited < elements, !tree.timeUp else { return halt(.notWhole) }
         list.visited += 1
-        guard let role = read(element, kAXRoleAttribute) else { return false }
+        guard let role = roleOf(element) else { return false }
         if role == webAreaRole { return halt(.pageInList) }
-        if role.map(webAreaInputRoles.contains) == true || role == kAXStaticTextRole as String { return true }
+        if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return true }
         return structure(ofChildren: element, depth: depth, in: &list)
     }
 }

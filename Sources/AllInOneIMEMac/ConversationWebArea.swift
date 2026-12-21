@@ -9,8 +9,14 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         let frame: CGRect
     }
 
+    struct Link {
+        let element: Tree.Element
+        let children: [Tree.Element]
+    }
+
     struct List {
         var root: Tree.Element
+        var parent: Tree.Element?
         var span: ClosedRange<CGFloat>
         var texts: [Text] = []
         var visited = 0
@@ -23,6 +29,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     private(set) var web: Tree.Element?
     private(set) var messageNodes = 0
     private(set) var listRoot: Tree.Element?
+    private(set) var listParent: Tree.Element?
 
     init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
@@ -30,12 +37,12 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
 
     mutating func source(composer: Tree.Element) -> FrontContext.Source? {
         guard !tree.timeUp else { return stop(.notWhole) }
-        guard allows(composer), let chain = ancestors(of: composer), let page = chain.last else { return nil }
+        guard allows(composer), let chain = ancestors(of: composer), let page = chain.last?.element else { return nil }
         web = page
-        guard surveyed(page), let list = list(above: composer, chain: chain) else { return nil }
+        guard surveyed(page, children: chain.last?.children ?? []), let list = list(above: composer, chain: chain) else { return nil }
         guard let lines = newest(in: list.texts), holdsFocus(composer) else { return nil }
         guard !tree.timeUp else { return stop(.notWhole) }
-        (messageNodes, listRoot) = (list.visited, list.root)
+        (messageNodes, listRoot, listParent) = (list.visited, list.root, list.parent)
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
     }
@@ -77,7 +84,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     }
 
     private mutating func allows(_ composer: Tree.Element) -> Bool {
-        guard let role = read(composer, kAXRoleAttribute), let subrole = read(composer, kAXSubroleAttribute) else { return false }
+        guard let role = roleOf(composer), let subrole = read(composer, kAXSubroleAttribute) else { return false }
         guard role == kAXTextAreaRole as String, subrole.map(webAreaLeftOutSubroles.contains) != true else { return halt(.leftOut) }
         return holdsFocus(composer)
     }
@@ -93,35 +100,43 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         }
     }
 
-    private mutating func ancestors(of composer: Tree.Element) -> [Tree.Element]? {
-        var chain: [Tree.Element] = []
+    mutating func roleOf(_ element: Tree.Element) -> String? {
+        guard let role = read(element, kAXRoleAttribute) else { return nil }
+        guard let role, !role.isEmpty else { return unanswered() }
+        return role
+    }
+
+    private mutating func ancestors(of composer: Tree.Element) -> [Link]? {
+        var chain: [Link] = []
         var current = composer
         for _ in 0..<Self.levels {
             guard !tree.timeUp else { return stop(.notWhole) }
-            guard let parent = tree.parent(of: current) else { break }
-            chain.append(parent)
-            guard let role = read(parent, kAXRoleAttribute) else { return nil }
+            guard let parent = tree.parent(of: current), let role = roleOf(parent) else { break }
+            if role != webAreaRole {
+                guard let subrole = read(parent, kAXSubroleAttribute) else { return nil }
+                if subrole.map(webAreaLeftOutSubroles.contains) == true { return stop(.leftOut) }
+            }
+            guard let kids = children(of: parent) else { return nil }
+            guard kids.contains(where: { tree.same($0, current) }) else { return stop(.changed) }
+            chain.append(Link(element: parent, children: kids))
             if role == webAreaRole { return chain }
-            guard let subrole = read(parent, kAXSubroleAttribute) else { return nil }
-            if subrole.map(webAreaLeftOutSubroles.contains) == true { return stop(.leftOut) }
             current = parent
         }
-        return stop(.notInPage)
+        return refusal == nil ? stop(.notInPage) : nil
     }
 
-    private mutating func surveyed(_ page: Tree.Element) -> Bool {
+    private mutating func surveyed(_ page: Tree.Element, children known: [Tree.Element]) -> Bool {
         var seen = 0
-        return survey(page, depth: 0, seen: &seen)
+        return survey(page, depth: 0, seen: &seen, children: known)
     }
 
-    private mutating func survey(_ element: Tree.Element, depth: Int, seen: inout Int) -> Bool {
+    private mutating func survey(_ element: Tree.Element, depth: Int, seen: inout Int, children known: [Tree.Element]? = nil) -> Bool {
         guard seen < elements, !tree.timeUp else { return halt(.notWhole) }
         seen += 1
-        guard let role = read(element, kAXRoleAttribute) else { return false }
-        guard let subrole = read(element, kAXSubroleAttribute) else { return false }
+        guard let role = roleOf(element), let subrole = read(element, kAXSubroleAttribute) else { return false }
         if subrole.map(webAreaDialogSubroles.contains) == true { return halt(.dialog) }
-        if role.map(webAreaInputRoles.contains) == true || role == kAXStaticTextRole as String { return true }
-        guard let kids = children(of: element) else { return false }
+        if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return true }
+        guard let kids = known ?? children(of: element) else { return false }
         guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }
         for child in kids where !survey(child, depth: depth + 1, seen: &seen) { return false }
         return true

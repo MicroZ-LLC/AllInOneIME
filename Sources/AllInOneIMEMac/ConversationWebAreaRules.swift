@@ -15,10 +15,11 @@ public enum ConversationWebAreaRefusal: String, Sendable {
     case framesUnknown = "the page did not tell where its text is on screen"
     case unanswered = "a read in the page was not answered yet"
     case noText = "a message has no text yet"
+    case changed = "the page changed while it was read"
 
     public var isIncomplete: Bool {
         switch self {
-        case .noFocus, .notInPage, .noList, .framesUnknown, .unanswered, .noText: return true
+        case .noFocus, .notInPage, .noList, .framesUnknown, .unanswered, .noText, .changed: return true
         case .dialog, .moreThanOneList, .pageInList, .leftOut, .notWhole: return false
         }
     }
@@ -37,6 +38,8 @@ let webAreaInputRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComb
 let webAreaSkippedRoles = webAreaInputRoles.union([kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole])
 
 let webAreaLogSubrole = "AXApplicationLog"
+
+let webAreaMainSubrole = "AXLandmarkMain"
 
 extension CGRect {
     var isEmptyArea: Bool { width <= 0 || height <= 0 }

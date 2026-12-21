@@ -11,7 +11,7 @@ struct AXTree: AccessibilityTree {
 
     func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<String?> {
         ask(element, name).map { value in
-            (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            (value as? String).flatMap { $0.isEmpty ? nil : $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         }
     }
 

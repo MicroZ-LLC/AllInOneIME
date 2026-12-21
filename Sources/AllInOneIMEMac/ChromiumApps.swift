@@ -167,7 +167,9 @@ public enum ChromiumApps {
             return kind
         }
 
-        private func claim(_ bundleID: String) -> Bool { lock.withLock { probing.insert(bundleID).inserted } }
+        private func claim(_ bundleID: String) -> Bool {
+            lock.withLock { apps[bundleID]?.unprobed != nil && probing.insert(bundleID).inserted }
+        }
 
         private func finishProbe(_ bundleID: String, _ cheap: Kind) -> Kind {
             guard let pending = cheap.unprobed else { return cheap }
