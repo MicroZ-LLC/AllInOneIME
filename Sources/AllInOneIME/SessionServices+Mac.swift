@@ -124,7 +124,7 @@ extension SessionServices {
             return rows
         }
         services.runInTerminal = { try TerminalLauncher.agent($0, prompt: $1) }
-        services.continueInAgent = { try TerminalLauncher.agent($0, prompt: $1) }
+        services.continueInAgent = { try TerminalLauncher.agent($0, prompt: $1, directory: ClaudeSessionMac.continueFolder($0)) }
         services.continueClaudeSession = { try await ClaudeSessionMac.handOff(followUp: $0) }
         services.agentInstalled = { kind, custom in MainActor.assumeIsolated { AgentAvailability.installed(kind, custom: custom) } }
         services.appInstalled = { id in MainActor.assumeIsolated { AgentAvailability.installed(app: id) } }

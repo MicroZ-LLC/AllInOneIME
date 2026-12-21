@@ -67,7 +67,8 @@ the digits and the arrows do what they did, and its tooltip names ⌘⏎. The ch
 
 - **The coding agents installed** on this Mac, each by its name: the one `@agent` hands to first (⌥1), then the others
   (Claude Code, Gemini CLI, Kiro CLI, your own command from Settings → Commands → Agent). Each opens an interactive session in
-  Terminal, started as `@agent` starts it, beginning with the conversation and "Let's continue this discussion". One
+  Terminal, started as `@agent` starts it (Kiro CLI in the input method's own folder), beginning with the
+  conversation and "Let's continue this discussion". One
   that isn't installed isn't shown.
 - **Claude** or **ChatGPT** on the web, the conversation filled in (a long one goes on the clipboard: paste it).
 - **Gemini** on the web, the conversation on the clipboard to paste.

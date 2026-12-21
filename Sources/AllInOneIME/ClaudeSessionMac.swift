@@ -51,6 +51,12 @@ enum ClaudeSessionMac {
         SessionAgent.allCases.first { $0.program == program }
     }
 
+    static func continueFolder(_ arguments: [String]) throws -> String? {
+        guard arguments.first.flatMap(agent(program:)) == .kiro else { return nil }
+        try ClaudeSessionStore(ACPBackend.kiro).prepare()
+        return ACPBackend.kiro.directory.path
+    }
+
     static func isInstalled(_ program: String) -> Bool {
         guard let agent = agent(program: program) else {
             return CommandRunner.isInstalled(program, path: ShellEnvironment.path)
