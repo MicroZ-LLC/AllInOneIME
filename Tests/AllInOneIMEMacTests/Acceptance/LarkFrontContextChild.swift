@@ -114,7 +114,9 @@ extension WV {
             return
         }
         say("stubFocusedRole", ConversationReader.string(web, "AXRole", by: far) ?? "nil")
-        say("stubFocusedHoldsFocus", "\(tree.answer(focusOf: web))")
+        var held: CFTypeRef?
+        AXUIElementCopyAttributeValue(web, "AXFocused" as CFString, &held)
+        say("stubFocusedHoldsFocus", "told(\((held as? Bool) ?? false))")
         say("stubFocusedChildren", tree.children(of: web).count)
         var chain: [String] = []
         var current = web
