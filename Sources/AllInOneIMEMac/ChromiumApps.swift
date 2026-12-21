@@ -108,7 +108,8 @@ public enum ChromiumApps {
 
         public func wakesWithEnhancedUserInterface(_ bundleID: String?) -> Bool {
             guard let bundleID, !bundleID.isEmpty else { return false }
-            return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID) || isBrandedChromium(bundleID)
+            let kind = kind(of: bundleID)
+            return ChromiumApps.isBrowser(bundleID) || kind.webView || kind.branded
         }
 
         public func warm(_ bundleID: String?) {
