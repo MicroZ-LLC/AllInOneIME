@@ -11,6 +11,7 @@ enum LarkGeometry {
     static let messages = CGRect(x: 300, y: 40, width: 500, height: 460)
     static let leftRail = CGRect(x: 20, y: 0, width: 200, height: 500)
     static let rightRail = CGRect(x: 850, y: 0, width: 100, height: 500)
+    static let belowBox = CGRect(x: 300, y: 560, width: 500, height: 100)
 }
 
 enum LarkChatListShape: String, CaseIterable, CustomTestStringConvertible {
@@ -40,11 +41,11 @@ extension LarkConversation {
         }
     }
 
-    static func listOf(_ texts: [String], role: String, at depth: Int) -> [LarkNode] {
-        var nodes = [LarkNode(depth: depth, role: role)]
+    static func listOf(_ texts: [String], role: String, at depth: Int, frame: CGRect? = nil) -> [LarkNode] {
+        var nodes = [LarkNode(depth: depth, role: role, frame: frame)]
         for text in texts {
-            nodes.append(LarkNode(depth: depth + 1, role: kAXGroupRole as String))
-            nodes.append(LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: text))
+            nodes.append(LarkNode(depth: depth + 1, role: kAXGroupRole as String, frame: frame))
+            nodes.append(LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: text, frame: frame))
         }
         return nodes
     }
@@ -133,7 +134,10 @@ struct LarkWatchedTree: AccessibilityTree {
         return base.children(of: element)
     }
 
-    func frame(of element: Int) -> CGRect? { base.frame(of: element) }
+    func frame(of element: Int) -> CGRect? {
+        calls.count += 1
+        return timeUp ? nil : base.frame(of: element)
+    }
     func visibleText(of element: Int) -> String? { base.visibleText(of: element) }
     func selectsText(_ element: Int) -> Bool { base.selectsText(element) }
     func same(_ element: Int, _ other: Int) -> Bool { base.same(element, other) }

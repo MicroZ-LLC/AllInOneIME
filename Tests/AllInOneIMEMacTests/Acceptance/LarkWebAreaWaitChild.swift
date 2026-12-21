@@ -39,6 +39,7 @@ func wvRunScript(app: String, steps: [[String]]) {
             case "focus": wvPutString(app, "AXFocusedUIElement", step[2])
             case "blur": wvRemove(app, "AXFocusedUIElement")
             case "value": wvPutString(step[2], "AXValue", step[3])
+            case "children": wvPutList(step[2], "AXChildren", step[3].split(separator: ",").joined(separator: "\n"))
             default: break
             }
         }

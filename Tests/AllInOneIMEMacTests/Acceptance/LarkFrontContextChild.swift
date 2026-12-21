@@ -12,11 +12,23 @@ void aio_ax_put_list(const char *element, const char *attribute, const char *nam
     aio_ax_put_value(element, attribute, list);
     CFRelease(parts); CFRelease(all); CFRelease(list);
 }
+
+void aio_ax_put_frame(const char *element, double x, double y, double width, double height) {
+    CGPoint origin = CGPointMake(x, y);
+    CGSize extent = CGSizeMake(width, height);
+    AXValueRef position = AXValueCreate(kAXValueTypeCGPoint, &origin);
+    AXValueRef size = AXValueCreate(kAXValueTypeCGSize, &extent);
+    aio_ax_put_value(element, "AXPosition", position);
+    aio_ax_put_value(element, "AXSize", size);
+    CFRelease(position); CFRelease(size);
+}
 """#
 
     static let source = #"""
 
 @_silgen_name("aio_ax_put_list") func wvPutList(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ names: UnsafePointer<CChar>)
+
+@_silgen_name("aio_ax_put_frame") func wvPutFrame(_ element: UnsafePointer<CChar>, _ x: Double, _ y: Double, _ width: Double, _ height: Double)
 
 func wvTellFocusLater(app: String, field: String, after seconds: TimeInterval, then later: String = "") {
     let switched = "set|\(app)|AXEnhancedUserInterface|true|"
@@ -49,6 +61,7 @@ extension WV {
         var value: String
         var focused: Bool
         var later: Bool
+        var frame: [Double]
     }
 
     nonisolated(unsafe) static var laterFocus = ""
@@ -59,8 +72,9 @@ extension WV {
         guard let data = Data(base64Encoded: encoded), let text = String(data: data, encoding: .utf8) else { fail("no tree given") }
         return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 5, let depth = Int(parts[0]) else { fail("a tree line is not understood: \(line)") }
-            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F", later: parts[4] == "G")
+            guard parts.count == 6, let depth = Int(parts[0]) else { fail("a tree line is not understood: \(line)") }
+            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F", later: parts[4] == "G",
+                            frame: parts[5].split(separator: ",").compactMap { Double($0) })
         }
     }
 
@@ -83,6 +97,7 @@ extension WV {
             if !node.value.isEmpty { wvPutString(name, "AXValue", node.value) }
             wvPutString(name, "AXParent", parents[index].map { "lark-\($0)" } ?? appElement)
             wvPutList(name, "AXChildren", kids[index].map { "lark-\($0)" }.joined(separator: "\n"))
+            if node.frame.count == 4 { wvPutFrame(name, node.frame[0], node.frame[1], node.frame[2], node.frame[3]) }
             if node.focused { focused = name }
         }
         return focused

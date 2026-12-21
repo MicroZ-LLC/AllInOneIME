@@ -14,8 +14,8 @@ struct LarkPaneFramesAcceptanceTests {
     static func controls() {
         let framed = LarkPane.read(pane(LarkGeometry.messages, LarkGeometry.messages, LarkGeometry.box)).lines
         #expect(framed == messages, "control: everything framed, no rail, gave \(framed)")
-        let unframed = LarkPane.read(pane(nil, nil, nil)).lines
-        #expect(unframed == messages, "control: everything unframed, no rail, gave \(unframed)")
+        let unframed = LarkPane.read(pane(nil, nil, nil))
+        #expect(unframed.lines.isEmpty && unframed.source == nil, "everything unframed, no rail, gave \(unframed.lines)")
     }
 
     @Test(arguments: [LarkGeometry.leftRail, LarkGeometry.rightRail])

@@ -17,38 +17,40 @@ struct LarkPaneAcceptanceTests {
     }
 
     @Test(arguments: LarkChatListShape.allCases)
-    func aChatListBesideTheMessagesInTheSameWebAreaIsNeverTaken(shape: LarkChatListShape) {
+    func aChatListInTheRailBesideTheMessagesInTheSameWebAreaIsNeverTaken(shape: LarkChatListShape) {
         Self.control(LarkConversation.conversation(at: 11))
-        let body = LarkConversation.chatList(shape, at: 11) + LarkConversation.conversation(at: 11)
+        let body = LarkConversation.chatList(shape, at: 11, frame: LarkGeometry.leftRail) + LarkConversation.conversation(at: 11)
         let (lines, _) = LarkPane.read(body)
-        Self.noChatText(lines, "an unmarked chat list (\(shape.rawValue)) beside the messages was taken with them")
+        Self.noChatText(lines, "a chat list (\(shape.rawValue)) in the rail beside the messages was taken with them")
+        #expect(lines == Self.messages, "the messages beside a chat list in the rail were not read as they are: \(lines)")
     }
 
-    @Test func aChatListAfterTheMessageBoxIsNotTaken() {
+    @Test func aChatListBelowTheMessageBoxIsNotTaken() {
         Self.control(LarkConversation.conversation(at: 11))
-        let body = LarkConversation.conversation(at: 11) + LarkConversation.chatList(.list, at: 11)
+        let body = LarkConversation.conversation(at: 11) + LarkConversation.chatList(.list, at: 11, frame: LarkGeometry.belowBox)
         let (lines, _) = LarkPane.read(body)
-        Self.noChatText(lines, "a chat list after the message box's branch was taken")
+        Self.noChatText(lines, "a chat list below the message box was taken")
+        #expect(lines == Self.messages, "the messages above a chat list below the box were not read as they are: \(lines)")
     }
 
-    @Test func aChatListAboveTheGroupThatHoldsTheMessagesAndTheBoxIsNotTaken() {
+    @Test func aChatListInTheRailAboveTheGroupThatHoldsTheMessagesAndTheBoxIsNotTaken() {
         Self.control(LarkConversation.conversation(at: 11))
-        let body = LarkConversation.chatList(.wrappedGroups, at: 11) + [LarkConversation.group(at: 11)]
+        let body = LarkConversation.chatList(.wrappedGroups, at: 11, frame: LarkGeometry.leftRail) + [LarkConversation.group(at: 11)]
             + LarkConversation.conversation(at: 12)
         let (lines, _) = LarkPane.read(body)
-        Self.noChatText(lines, "a chat list above the nearest group holding messages and the box was taken")
+        Self.noChatText(lines, "a chat list in the rail before the group holding messages and the box was taken")
         #expect(lines == Self.messages, "the messages of the group around the box were not read as they are: \(lines)")
     }
 
     @Test(arguments: [kAXListRole, kAXTableRole, kAXOutlineRole, kAXGridRole])
-    func twoListsHoldingTextInOnePartTakeNothing(role: String) {
+    func aChatListInTheRailBesideTheMessageListIsNotTakenWhateverTheListsRole(role: String) {
         let pane = [LarkConversation.group(at: 11)]
-        Self.control(pane + LarkConversation.listOf(Self.messages, role: role, at: 12) + LarkConversation.composer(at: 11))
-        let both = pane + LarkConversation.listOf(LarkConversation.chatListTexts, role: role, at: 12)
-            + LarkConversation.listOf(Self.messages, role: role, at: 12) + LarkConversation.composer(at: 11)
-        let (lines, _) = LarkPane.read(both)
-        Self.noChatText(lines, "a chat list and the message list (both \(role)) in one part were taken together")
-        #expect(lines.isEmpty, "two lists holding text in one part gave \(lines)")
+        let messageList = LarkConversation.listOf(Self.messages, role: role, at: 12, frame: LarkGeometry.messages)
+        Self.control(pane + messageList + LarkConversation.composer(at: 11))
+        let chatList = LarkConversation.listOf(LarkConversation.chatListTexts, role: role, at: 12, frame: LarkGeometry.leftRail)
+        let (lines, _) = LarkPane.read(pane + chatList + messageList + LarkConversation.composer(at: 11))
+        Self.noChatText(lines, "a chat list in the rail and the message list (both \(role)) were taken together")
+        #expect(lines == Self.messages, "the message list beside a chat list in the rail gave \(lines)")
     }
 
     @Test func aWebAreaWithoutAnAXTextAreaTakesNothing() {
@@ -59,7 +61,8 @@ struct LarkPaneAcceptanceTests {
 
     @Test func twoAXTextAreasTakeNothing() {
         Self.control(LarkConversation.conversation(at: 11))
-        let second = [LarkConversation.group(at: 11), LarkNode(depth: 12, role: kAXTextAreaRole as String, value: "Second box")]
+        let second = [LarkConversation.group(at: 11, frame: LarkGeometry.box),
+                      LarkNode(depth: 12, role: kAXTextAreaRole as String, value: "Second box", frame: LarkGeometry.box)]
         let (lines, source) = LarkPane.read(LarkConversation.conversation(at: 11) + second)
         #expect(lines.isEmpty && source == nil, "a web area with two message boxes gave \(lines)")
     }
@@ -85,24 +88,24 @@ struct LarkPaneAcceptanceTests {
         #expect(unframed.lines.isEmpty && unframed.source == nil, "two parts with no frames known were taken: \(unframed.lines)")
     }
 
-    @Test func aSidebarOfPlainGroupsLeftOfTheBoxIsAPartThatDoesNotStandInItsColumn() {
+    @Test func aSidebarOfPlainGroupsWhollyLeftOfTheBoxsColumnIsLeftOutAndTheMessagesAreTaken() {
         let list = LarkConversation.messageList(at: 11, frame: LarkGeometry.messages)
         let composer = LarkConversation.composer(at: 11, frame: LarkGeometry.box)
         #expect(LarkPane.read(list + composer).lines == Self.messages, "control: framed messages and box were not read")
         let sidebar = LarkConversation.chatList(.wrappedGroups, at: 11, frame: LarkGeometry.leftRail)
         let (lines, source) = LarkPane.read(sidebar + list + composer)
         Self.noChatText(lines, "a sidebar wholly left of the box was taken")
-        #expect(source == nil, "two parts, one not over the box, gave \(lines)")
+        #expect(source != nil && lines == Self.messages, "the messages beside a sidebar wholly left of the box gave \(lines)")
     }
 
     @Test(arguments: [LarkGeometry.leftRail, LarkGeometry.rightRail])
-    func textWhollyLeftOrRightOfTheBoxInsideThePaneTakesNothing(rail: CGRect) {
+    func textWhollyLeftOrRightOfTheBoxInsideThePaneIsLeftOutAndTheMessagesAreTaken(rail: CGRect) {
         let pane = [LarkConversation.group(at: 11, frame: LarkGeometry.messages)]
         let list = LarkConversation.messageList(at: 12, frame: LarkGeometry.messages)
         let composer = LarkConversation.composer(at: 11, frame: LarkGeometry.box)
         #expect(LarkPane.read(pane + list + composer).lines == Self.messages, "control: framed messages in one pane were not read")
         let (lines, source) = LarkPane.read(pane + LarkConversation.chatItems(at: 12, frame: rail) + list + composer)
         Self.noChatText(lines, "text beside the box's column (x \(rail.minX)) was taken")
-        #expect(source == nil, "a pane with text wholly beside the box gave \(lines)")
+        #expect(source != nil && lines == Self.messages, "a pane with text wholly beside the box gave \(lines)")
     }
 }

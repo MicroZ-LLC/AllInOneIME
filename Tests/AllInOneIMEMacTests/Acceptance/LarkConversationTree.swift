@@ -23,12 +23,12 @@ enum LarkConversation {
 
     static let otherChats = ["Chat: Gus Example", "Chat: Hana Example"]
 
-    static func window(mainLandmark: Bool = false, navigation: Bool = false) -> [LarkNode] {
+    static func window(mainLandmark: Bool = false, navigation: Bool = false, framed: Bool = true) -> [LarkNode] {
         var body: [LarkNode] = []
         if navigation { body += panes(navigation: true, main: false, at: 11) }
         let shift = mainLandmark ? 1 : 0
         if mainLandmark { body.append(LarkNode(depth: 11, role: kAXGroupRole as String, subrole: "AXLandmarkMain")) }
-        body += conversation(at: 11 + shift)
+        body += conversation(at: 11 + shift, framed: framed)
         return window(around: body)
     }
 
@@ -53,11 +53,11 @@ enum LarkConversation {
         return nodes
     }
 
-    static func conversation(at depth: Int) -> [LarkNode] {
-        messageList(at: depth) + composer(at: depth)
+    static func conversation(at depth: Int, framed: Bool = true) -> [LarkNode] {
+        messageList(at: depth, frame: framed ? LarkGeometry.messages : nil) + composer(at: depth, frame: framed ? LarkGeometry.box : nil)
     }
 
-    static func messageList(at depth: Int, _ texts: [String] = messages, frame: CGRect? = nil) -> [LarkNode] {
+    static func messageList(at depth: Int, _ texts: [String] = messages, frame: CGRect? = LarkGeometry.messages) -> [LarkNode] {
         var nodes = [LarkNode(depth: depth, role: kAXGroupRole as String, frame: frame)]
         for text in texts {
             for level in 1...7 { nodes.append(LarkNode(depth: depth + level, role: kAXGroupRole as String, frame: frame)) }
@@ -66,7 +66,7 @@ enum LarkConversation {
         return nodes
     }
 
-    static func composer(at depth: Int, frame: CGRect? = nil) -> [LarkNode] {
+    static func composer(at depth: Int, frame: CGRect? = LarkGeometry.box) -> [LarkNode] {
         [
             LarkNode(depth: depth, role: kAXGroupRole as String),
             LarkNode(depth: depth + 1, role: kAXTextFieldRole as String, subrole: kAXSecureTextFieldSubrole as String, value: secret),
@@ -100,8 +100,14 @@ enum LarkConversation {
         return nodes
     }
 
+    static func encoded(_ frame: CGRect?) -> String {
+        frame.map { [$0.minX, $0.minY, $0.width, $0.height].map { String(Double($0)) }.joined(separator: ",") } ?? ""
+    }
+
     static func encoded(_ nodes: [LarkNode]) -> String {
-        let lines = nodes.map { [String($0.depth), $0.role, $0.subrole, $0.value, $0.focused ? "F" : $0.focusedLater ? "G" : ""].joined(separator: "\t") }
+        let lines = nodes.map {
+            [String($0.depth), $0.role, $0.subrole, $0.value, $0.focused ? "F" : $0.focusedLater ? "G" : "", encoded($0.frame)].joined(separator: "\t")
+        }
         return Data(lines.joined(separator: "\n").utf8).base64EncodedString()
     }
 }
