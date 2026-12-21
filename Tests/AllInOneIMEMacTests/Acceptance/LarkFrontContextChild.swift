@@ -128,7 +128,8 @@ extension WV {
     }
 
     static func settledKind(_ app: String) {
-        pump(5) { AllInOneIMEInputController.chromiumApps.isChromium(app) }
+        let known = AllInOneIMEInputController.chromiumApps
+        pump(5) { known.isChromium(app) && (known.isElectron(app) || known.wakesWithEnhancedUserInterface(app)) }
         sayKind(app)
     }
 
@@ -145,6 +146,7 @@ extension WV {
         standIns()
         make()
         if kind != "native" { settledKind(entry.id) }
+        if kind == "lark" { pump(5) { controller.services.wakesTree(entry.id) } }
         say("wakesTree", controller.services.wakesTree(entry.id))
     }
 
