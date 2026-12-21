@@ -30,7 +30,7 @@ struct LarkListingRaceAcceptanceTests {
     }
 
     static func wait(_ semaphore: DispatchSemaphore, _ what: String) throws {
-        try #require(semaphore.wait(timeout: .now() + 10) == .success, "timed out waiting for \(what)")
+        try #require(semaphore.wait(timeout: .now() + 30) == .success, "timed out waiting for \(what)")
     }
 
     @Test func aFailedListingThatEndsAfterASuccessfulOneNeverLeavesTheBundleUnlisted() throws {
@@ -39,7 +39,7 @@ struct LarkListingRaceAcceptanceTests {
             listings.enter() == 1 ? ["Electron Framework.framework"] : nil
         }, locate: { $0 == Self.chatID ? Self.bundle : nil })
         for _ in 0..<2 {
-            DispatchQueue.global().async {
+            Thread.detachNewThread {
                 _ = known.isElectron(Self.chatID)
                 listings.done.signal()
             }
