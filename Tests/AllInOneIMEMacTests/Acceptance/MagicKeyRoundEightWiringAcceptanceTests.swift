@@ -139,4 +139,30 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         let inline = try InputMenuWritesTests.source("../AllInOneIMEMac/ChordInlineText.swift")
         #expect(inline.contains("enum ChordInlineText") && inline.contains("openBoxWeight") && inline.contains("func spoken("))
     }
+
+    static func plainText(before marker: String, in text: String) throws -> Bool {
+        let range = try #require(text.range(of: marker), "no \(marker)")
+        let start = text.index(range.lowerBound, offsetBy: -min(160, text.distance(from: text.startIndex, to: range.lowerBound)))
+        return text[start..<range.lowerBound].range(of: #"(?<![A-Za-z])Text\("#, options: .regularExpression) != nil
+    }
+
+    @Test func theCustomCommandsFooterAndTheAboutSummaryAreDrawnThroughChordInlineText() throws {
+        let window = try Self.source("SettingsWindow.swift")
+        #expect(!(try Self.plainText(before: "MagicKeyText.customCommandsFooter(", in: window)), "the footer is still in a plain Text(")
+        #expect(!(try Self.plainText(before: "MagicKeyText.commandsSummary(", in: window)), "the summary is still built inside a plain Text(")
+        #expect(window.range(of: #"(?<![A-Za-z])Text\(commandsSummary"#, options: .regularExpression) == nil, "the summary is still shown with a plain Text(")
+        let helpers = try MagicKeyCapsWiringAcceptanceTests.sources().filter {
+            !["MagicKeyCard.swift", "MagicKeyPopover.swift"].contains($0.name) && $0.text.contains("ChordInlineText.text(")
+        }
+        #expect(!helpers.isEmpty, "no view outside the card and the popover draws ChordInlineText.text(")
+        #expect(helpers.contains { $0.text.contains("ChordInlineText.spoken(") && $0.text.contains("accessibilityLabel") }, "no spoken VoiceOver label")
+    }
+
+    @Test func underReduceMotionTheCaretIsAStaticBarWithoutATimelineView() throws {
+        let popover = try Self.source("MagicKeyPopover.swift")
+        let timeline = try #require(popover.range(of: "TimelineView("), "no TimelineView at all: the caret does not blink")
+        let branch = try #require(popover.range(of: #"(if|guard)\s+!?\s*reduceMotion"#, options: .regularExpression), "no branch on reduceMotion")
+        #expect(branch.lowerBound < timeline.lowerBound, "the Reduce Motion branch does not come before the TimelineView")
+        #expect(!popover.contains("reduceMotion || phase"), "the blink still runs under Reduce Motion")
+    }
 }

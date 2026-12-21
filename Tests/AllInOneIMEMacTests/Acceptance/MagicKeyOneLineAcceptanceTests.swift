@@ -93,6 +93,45 @@ struct MagicKeyOneLineAcceptanceTests {
         }
     }
 
+    static func mixedLists(language: String) -> [(KeyShortcut, [MagicChordTaker])] {
+        let spotlight = MagicChordTaker(kind: .systemHotkey(ids: [64]), name: language.hasPrefix("zh") ? "聚焦" : "Spotlight")
+        let raycast = MagicChordTaker(kind: .app(bundleID: "com.raycast.macos"), name: "Raycast")
+        let alfred = MagicChordTaker(kind: .app(bundleID: "com.runningwithcrayons.Alfred"), name: "Alfred")
+        return [(commandSpace, [spotlight, raycast]), (commandSpace, [raycast, spotlight]), (optionSpace, [raycast, alfred]),
+                (optionSpace, [alfred, raycast]), (commandTab, [spotlight, MagicChordTaker(kind: .system, name: "")])]
+    }
+
+    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
+    func theTakenLineOfSeveralTakersFitsOneLine(_ language: String) {
+        let lines = MagicKeyCoreCatalogSupport.withCatalog {
+            Self.mixedLists(language: language).map { MagicKeyText.takenReason(chord: $0.0, takers: $0.1, modifier: nil, language: language) }
+        }
+        #expect(lines.count == 5)
+        for line in lines {
+            let width = Self.width(line, fontSize: MagicKeyLayout.problemFontSize)
+            #expect(width <= Self.popoverLimit, "\(language): \(width) pt wide, limit \(Self.popoverLimit): \(line)")
+        }
+    }
+
+    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
+    func theCardWarningOfSeveralTakersFitsOneLine(_ language: String) {
+        let size = NSFont.preferredFont(forTextStyle: .callout).pointSize
+        let lines = MagicKeyCoreCatalogSupport.withCatalog { () -> [String] in
+            var lines: [String] = []
+            for (chord, takers) in Self.mixedLists(language: language) {
+                lines.append(MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language))
+                let taken = MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)
+                lines.append(MagicKeyText.sentences([taken, MagicKeyText.cardTakenNext(trigger: "~", language: language)], language: language))
+            }
+            return lines
+        }
+        #expect(lines.count == 10)
+        for line in lines {
+            let width = Self.width(line, fontSize: size)
+            #expect(width <= Self.cardLimit, "\(language): \(width) pt wide, limit \(Self.cardLimit): \(line)")
+        }
+    }
+
     @Test func theCoreCatalogIsFoundAndHoldsEveryLanguage() {
         #expect(MagicKeyCoreCatalogSupport.url != nil, "no core catalog next to the app package")
         for language in Self.languages where language != "en" && language != "zh-Hans" {

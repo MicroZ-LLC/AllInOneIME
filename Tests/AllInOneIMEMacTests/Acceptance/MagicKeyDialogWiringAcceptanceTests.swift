@@ -84,10 +84,14 @@ struct MagicKeyDialogWiringAcceptanceTests {
         #expect(body.contains("case let .refused("))
     }
 
-    @Test func severalTakersReasonsAreJoinedByTheSentenceRule() throws {
+    @Test func theVerdictOfSeveralTakersComesFromTheCoreAndIsNotJoinedByTheDialog() throws {
         let dialog = try Self.dialog()
-        #expect(dialog.contains("MagicKeyText.sentences("))
-        #expect(!dialog.contains("reasons.joined(separator: \" \")"))
+        let checked = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func checked(", in: dialog)))
+        #expect(checked.contains("MagicKeyText.takenReason("), "checked does not use MagicKeyText.takenReason: \(checked)")
+        #expect(!checked.contains("takers.map"), "checked still builds a reason per taker")
+        #expect(!checked.contains("MagicKeyText.sentences("), "checked still joins reasons itself")
+        #expect(!checked.contains("reasons"))
+        #expect(checked.contains("MagicKeyFlow.buttons(for:"), "the buttons are no longer the flow's")
     }
 
     @Test func theDialogKeepsAskingTheSystemOnlyOffTheMainThread() throws {
@@ -129,6 +133,12 @@ struct MagicKeyImagesWiringAcceptanceTests {
             from = range.upperBound
         }
         #expect(!images.contains("buttons: [.tryAnother, .useAnyway]"), "a taken shot hard-codes both buttons")
+    }
+
+    @Test func theTakenShotsPassTheTakerAsOptionSpacesTakerOnlyWhenTheChordIsOptionSpace() throws {
+        let images = try InputMenuWritesTests.source("MagicKeyImages.swift")
+        #expect(images.contains("MagicChord.isRecommended("), "no shot looks at whether the taken chord is ⌥␣")
+        #expect(!images.contains("check: .taken([taker]), takers: [taker])"), "the taker is always passed as ⌥␣'s taker")
     }
 
     @Test func theTurnOffFailedShotUsesTheCoreTextAndTheKeyboardShortcutsButton() throws {

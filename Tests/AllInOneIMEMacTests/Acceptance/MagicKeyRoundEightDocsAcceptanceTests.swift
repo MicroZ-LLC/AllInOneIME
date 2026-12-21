@@ -75,4 +75,17 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
         #expect(chinese.contains("试试 ⌥␣。"))
         #expect(!chinese.contains("已经存的就是 ⌥␣ 时它不显示"), "the old condition is still the only one")
     }
+
+    @Test func theTryHintNamesTheSameConditionsAsTheChip() throws {
+        let english = try Self.flat("docs/settings.md")
+        let start = try #require(english.range(of: "\"Try ⌥␣.\" only when"), "no Try hint sentence")
+        let parenthetical = String(english[start.lowerBound...].prefix(260))
+        #expect(parenthetical.contains("or the one in the field"), "\(parenthetical)")
+    }
+
+    @Test func theChinesePageNestsQuotesWithDoubleCornerBrackets() throws {
+        let text = try Self.flat("docs/zh-CN/settings.md")
+        #expect(text.range(of: "「[^」]*「", options: .regularExpression) == nil, "a 「…」 nested inside a 「…」")
+        #expect(text.contains("『") && text.contains("』"), "no 『』 inside 「」")
+    }
 }
