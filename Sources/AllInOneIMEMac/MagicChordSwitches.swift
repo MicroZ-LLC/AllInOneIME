@@ -47,7 +47,8 @@ public struct MagicChordSwitches: Sendable {
         do {
             for id in ids {
                 let before = try writer.entry(id: id)
-                guard let values = Self.parameters(of: before) ?? parameters(id),
+                guard Self.isEnabled(before), let values = Self.parameters(of: before) ?? parameters(id),
+                      SymbolicHotkeys.isShortcut(values, chord),
                       let written = Self.disabledEntry(parameters: values) else { continue }
                 try writer.write(written, id: id)
                 records.append(TurnedOffHotkey(id: id, chord: chord, before: before, written: written))
@@ -103,6 +104,11 @@ public struct MagicChordSwitches: Sendable {
     static func disabledEntry(parameters: [Int]) -> Data? {
         let value: [String: Any] = ["enabled": false, "value": ["parameters": parameters, "type": "standard"] as [String: Any]]
         return try? PropertyListSerialization.data(fromPropertyList: value, format: .xml, options: 0)
+    }
+
+    static func isEnabled(_ entry: Data?) -> Bool {
+        guard entry != nil else { return true }
+        return (plist(entry)?["enabled"] as? NSNumber)?.boolValue ?? false
     }
 
     static func parameters(of entry: Data?) -> [Int]? {

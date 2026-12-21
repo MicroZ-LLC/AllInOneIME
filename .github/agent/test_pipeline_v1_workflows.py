@@ -424,7 +424,7 @@ class Policy(unittest.TestCase):
         self.assertNotIn("secrets.", repr(mac.get("env")))
         self.assertIn("github.token", repr(checkout.get("env")))
         text = "\n".join(s.get("run") or "" for s in others) + repr(others)
-        self.assertIn("HEAD:Makefile", text)
+        self.assertIn('"$HEAD_SHA:Makefile"', text)
         self.assertIn("repro-thirdparty", text)
         self.assertRegex(repro["run"], r"for name in [^;]*\bGH_TOKEN GITHUB_TOKEN; do\s+unset \"\$name\"")
 
@@ -459,12 +459,47 @@ class Policy(unittest.TestCase):
         for name in ("follow-up-check", "mac-test"):
             with self.subTest(job=name):
                 text = "\n".join(s.get("run") or "" for s in steps(self.quality[name]))
-                self.assertIn('git show "origin/', text)
-                self.assertIn('git rev-parse --verify --quiet "origin/', text)
                 self.assertNotIn("cat-file", text)
                 if name == "follow-up-check":
+                    self.assertIn('git show "origin/', text)
+                    self.assertIn('git rev-parse --verify --quiet "origin/', text)
                     self.assertIn('origin/${BASE:-mainline}', text)
+                else:
+                    # After the PR's own tests ran in the checkout: commits, no ref, and no copy of the PR's.
+                    self.assertIn('git show "$BASE_SHA:Scripts/check-pr-rules.py"', text)
+                    self.assertNotIn("origin/", text)
+                    self.assertNotIn("cp Scripts/check-pr-rules.py", text)
+                    self.assertIn("GIT_NO_REPLACE_OBJECTS=1", text)
+                    repro, = [s for s in steps(self.quality[name]) if s.get("id") == "repro"]
+                    self.assertEqual({k: expression(repro["env"][k]) for k in ("BASE_SHA", "HEAD_SHA")},
+                                     {"BASE_SHA": "steps.trusted.outputs.base", "HEAD_SHA": "github.sha"})
                 self.assertIn("check-pr-rules.py", text)
+
+    def test_the_reproduction_compares_with_the_pull_requests_base_in_every_event(self):
+        """github.sha is the change itself in a manual run on a pull request's branch: never its own base."""
+        step, = [s for s in steps(self.quality["mac-test"]) if s.get("id") == "trusted"]
+        self.assertEqual(expression(step["env"]["PR_BASE"]), "needs.follow-up-check.outputs.base")
+        head, base = "a" * 40, "b" * 40
+        for event, branch, pr_base, sha, compared in (
+                ("pull_request", "release-0.7.9", "release-0.7.9", base, base),
+                ("workflow_dispatch", "", "release-0.7.9", head, base),
+                ("workflow_dispatch", "release-0.7.9", "release-0.7.9", head, base),
+                ("workflow_dispatch", "", "", head, head), ("push", "", "", head, head),
+                ("workflow_dispatch", "", "0.7.9/other", head, None)):
+            with self.subTest(event=event, pr_base=pr_base), tempfile.TemporaryDirectory() as folder:
+                gh, output = Path(folder, "gh"), Path(folder, "output")
+                gh.write_text(f"""#!/bin/sh
+case "$*" in *git/ref/heads/release-0.7.9*) echo {base} ;; *contents/Scripts?ref=*) echo Makefile ;; *) exit 1 ;; esac
+""")
+                gh.chmod(0o755)
+                output.touch()
+                run = subprocess.run(["bash", "-c", step["run"]], capture_output=True, text=True, env={
+                    "PATH": f"{folder}:/usr/bin:/bin", "EVENT": event, "CI_REPO": "o/r", "BASE": branch, "PR_BASE": pr_base,
+                    "PUSHED_SHA": head, "RUNNER_TEMP": folder, "GITHUB_OUTPUT": str(output)})
+                values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+                self.assertEqual(run.returncode == 0, compared is not None, run.stdout + run.stderr)
+                self.assertEqual(values.get("base"), compared)
+                self.assertEqual(values.get("sha"), sha)
 
 
 class Others(unittest.TestCase):
@@ -542,6 +577,26 @@ class Guards(unittest.TestCase):
                     self.assertEqual(f"{file}:{name}", "agent.yml:build")
         self.assertNotIn("macmini-ci", AGENT.read_text())
         self.assertIn("!github.event.pull_request.draft", read_yaml(WORKFLOWS / "review.yml")["jobs"]["review"]["if"])
+
+
+class RealYaml(unittest.TestCase):
+    """GitHub refuses a workflow that isn't YAML and runs nothing; this folder's own reader is more lenient."""
+
+    def broken(self, text: str) -> str:
+        ruby = shutil.which("ruby")
+        if not ruby:
+            self.skipTest("no ruby here to read YAML with")
+        return subprocess.run([ruby, "-ryaml", "-e", "YAML.parse(STDIN.read)"], input=text, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
+
+    def test_every_workflow_is_yaml(self):
+        for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
+            with self.subTest(path.name):
+                self.assertEqual(self.broken(path.read_text()), "")
+
+    def test_a_colon_in_an_unquoted_name_is_found(self):
+        self.assertIn("SyntaxError", self.broken("steps:\n  - name: Check out (bootstrap: none)\n"))
+        self.assertEqual(self.broken('steps:\n  - name: "Check out (bootstrap: none)"\n'), "")
 
 
 if __name__ == "__main__":
