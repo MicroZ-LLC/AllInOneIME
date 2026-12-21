@@ -29,7 +29,7 @@ public enum SourceCompiler {
             arguments += ["-framework", framework]
         }
         arguments += ["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]
-        arguments += sources + (try atStart(for: sources, repository: repository)) + extraObjects
+        arguments += withCompanions(sources) + (try atStart(for: sources, repository: repository)) + extraObjects
             + (try libraryObjects(in: products)) + ["-o", executable.path]
         Scratch.removeAtExit(executable)
         try copyCoreResources(from: products, besides: executable)
@@ -37,6 +37,15 @@ public enum SourceCompiler {
         turns.wait()
         defer { turns.signal() }
         return try run(arguments, repository: repository, timeout: timeout, waited: Date().timeIntervalSince(asked))
+    }
+
+    private static func withCompanions(_ sources: [String]) -> [String] {
+        guard let panel = sources.first(where: { $0.hasSuffix("/Sources/AllInOneIME/CandidatePanel.swift") }) else { return sources }
+        let folder = URL(fileURLWithPath: panel).deletingLastPathComponent()
+        let companions = ["CandidatePanel+Magnify.swift", "CandidatePanel+RowParts.swift", "CandidatePanel+Drawing.swift"]
+            .map { folder.appendingPathComponent($0).path }
+            .filter { FileManager.default.fileExists(atPath: $0) && !sources.contains($0) }
+        return sources + companions
     }
 
     private static func platformPath(repository: URL) throws -> String {
