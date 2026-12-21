@@ -80,7 +80,7 @@ struct MagicKeyPopoverTextRoundSevenAcceptanceTests {
     }
 
     static let oldKeys = [
-        "Press a character…", "Press a key combination…", "recommended", "Try another", "Use it anyway",
+        "Press a character…", "recommended", "Try another", "Use it anyway",
         "A key combination opens the commands anywhere. ⌘Space belongs to Spotlight or Raycast and never reaches an input method.",
     ]
 

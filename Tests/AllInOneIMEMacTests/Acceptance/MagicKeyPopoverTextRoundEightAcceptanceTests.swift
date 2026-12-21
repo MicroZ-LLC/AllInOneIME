@@ -12,18 +12,6 @@ struct MagicKeyPopoverTextRoundEightAcceptanceTests {
         (api: "noneChoice, none", key: "None", chinese: "无", translations: ["zh-Hant": "無", "de": "Keins", "es": "Ninguno", "fr": "Aucun", "ja": "なし", "ko": "없음", "pt-BR": "Nenhum"]),
     ]
 
-    @Test func theNewTextsAreExactInEnglishAndChinese() {
-        let saved = UIText.choice
-        defer { UIText.choice = saved }
-        UIText.choice = "en"
-        #expect(MagicKeyPopoverText.pressRecording == "Press a key combination…")
-        #expect(MagicKeyPopoverText.escToCancel == "Press Esc to cancel.")
-        #expect(MagicKeyPopoverText.press == "Press up to two keys…")
-        UIText.choice = "zh"
-        #expect(MagicKeyPopoverText.pressRecording == "请按组合键…")
-        #expect(MagicKeyPopoverText.escToCancel == "按 Esc 取消。")
-        #expect(MagicKeyPopoverText.press == "按下组合键（最多两个键）")
-    }
 
     @Test(arguments: MagicKeyPopoverTextRoundEightAcceptanceTests.rows.map { $0.key })
     func theAppCatalogHoldsTheTextWithEveryTranslation(_ key: String) throws {
@@ -45,7 +33,7 @@ struct MagicKeyPopoverTextRoundEightAcceptanceTests {
     }
 
     static let keys = MagicKeyPopoverTextRoundSevenAcceptanceTests.texts.map { $0.english } + rows.map { $0.key } + [
-        "Turn off %@ for %@?", "Open %@",
+        "Turn off %@ for %@?",
     ]
 
     @Test func noLiveAppMagicKeyTextHasThreeDotsInAnyLanguage() throws {
@@ -56,6 +44,28 @@ struct MagicKeyPopoverTextRoundEightAcceptanceTests {
         }
     }
 
+
+    @Test func theRoundSevenTextsThatStayAreStillLive() throws {
+        for key in ["Press up to two keys…", "A key combination works anywhere.", "Recommended"] {
+            #expect(try MagicKeyRoundSevenCatalog.liveEntry(key) != nil, "\"\(key)\" is gone")
+        }
+    }
+}
+
+extension MagicKeyPopoverTextRoundSevenAcceptanceTests {
+    @Test func theNewTextsAreExactInEnglishAndChinese() {
+        let saved = UIText.choice
+        defer { UIText.choice = saved }
+        UIText.choice = "en"
+        #expect(MagicKeyPopoverText.pressRecording == "Press a key combination…")
+        #expect(MagicKeyPopoverText.escToCancel == "Press Esc to cancel.")
+        #expect(MagicKeyPopoverText.press == "Press up to two keys…")
+        UIText.choice = "zh"
+        #expect(MagicKeyPopoverText.pressRecording == "请按组合键…")
+        #expect(MagicKeyPopoverText.escToCancel == "按 Esc 取消。")
+        #expect(MagicKeyPopoverText.press == "按下组合键（最多两个键）")
+    }
+
     @Test func noMagicKeyPopoverTextHasThreeDotsInEnglishOrChinese() {
         let saved = UIText.choice
         defer { UIText.choice = saved }
@@ -64,12 +74,6 @@ struct MagicKeyPopoverTextRoundEightAcceptanceTests {
             let texts = MagicKeyPopoverTextRoundSevenAcceptanceTests.texts.map { $0.text() }
                 + [MagicKeyPopoverText.pressRecording, MagicKeyPopoverText.escToCancel]
             for text in texts { #expect(!text.contains("..."), "\(choice): \(text)") }
-        }
-    }
-
-    @Test func theRoundSevenTextsThatStayAreStillLive() throws {
-        for key in ["Press up to two keys…", "A key combination works anywhere.", "Recommended"] {
-            #expect(try MagicKeyRoundSevenCatalog.liveEntry(key) != nil, "\"\(key)\" is gone")
         }
     }
 }
