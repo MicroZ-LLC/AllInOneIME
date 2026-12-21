@@ -104,4 +104,32 @@ struct LarkBrandedProbeAcceptanceTests {
         try await Task.sleep(for: .milliseconds(300))
         #expect(!known.wakesWithEnhancedUserInterface(id), "\(name): told as branded and woken with AXEnhancedUserInterface")
     }
+
+    final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seconds: TimeInterval = 100
+        private var listings = 0
+        var now: TimeInterval { lock.withLock { seconds } }
+        func advance(_ by: TimeInterval) { lock.withLock { seconds += by } }
+        func listing(_ names: [String]) -> [String]? {
+            lock.withLock {
+                listings += 1
+                return listings == 1 ? nil : names
+            }
+        }
+    }
+
+    @Test func aFailedFrameworkListingIsNotAKindAndTheBundleIsAskedAgainAfterTheRetry() async throws {
+        let folder = try Recognition.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = try Recognition.brandedChromium("Acme", name: "Acme", version: "120.0.6099.71", in: folder)
+        let clock = Clock()
+        let known = ChromiumApps.Known(retry: 30, now: { clock.now }, listFrameworks: { clock.listing(ChromiumApps.frameworkNames(in: $0) ?? []) },
+                                       locate: { $0 == Self.acme ? app : nil })
+        let first = await Task.detached { known.isChromium(Self.acme) }.value
+        #expect(!first, "the first answer after a failed listing was Chromium")
+        clock.advance(31)
+        let later = await Task.detached { (known.isChromium(Self.acme), known.wakesWithEnhancedUserInterface(Self.acme)) }.value
+        #expect(later.0 && later.1, "after the retry the answer is Chromium \(later.0), woken \(later.1): the failed listing was stored as a kind")
+    }
 }

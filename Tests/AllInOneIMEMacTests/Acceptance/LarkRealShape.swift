@@ -15,6 +15,7 @@ enum LarkReal {
     static let hint = CGRect(x: 1222, y: 801, width: 145, height: 13)
     static let secure = CGRect(x: 1110, y: 764, width: 100, height: 22)
     static let aboveBox = CGRect(x: 800, y: 160, width: 300, height: 120)
+    static let competitor = CGRect(x: 800, y: 160, width: 300, height: 400)
     static let sidebarOverlap = CGRect(x: 411, y: 160, width: 334, height: 300)
 
     static func row(_ index: Int) -> CGRect {

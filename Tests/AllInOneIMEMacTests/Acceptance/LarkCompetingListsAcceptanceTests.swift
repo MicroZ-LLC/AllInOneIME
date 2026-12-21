@@ -37,18 +37,17 @@ struct LarkCompetingListsAcceptanceTests {
         LarkPane.expectTranscript(outcome, "a sidebar overlapping the composer's column (\(level.rawValue))")
     }
 
-    static func profileCard() -> [LarkNode] {
-        [LarkConversation.group(at: 0, frame: LarkReal.aboveBox), LarkConversation.text(card, at: 1, frame: LarkReal.aboveBox)]
+    static func profileCard(_ frame: CGRect = LarkReal.competitor) -> [LarkNode] {
+        [LarkConversation.group(at: 0, frame: frame), LarkConversation.text(card, at: 1, frame: frame)]
     }
 
-    static func searchResults() -> [LarkNode] {
-        [LarkNode(depth: 0, role: kAXListRole as String, frame: LarkReal.aboveBox),
-         LarkConversation.group(at: 1, frame: LarkReal.aboveBox), LarkConversation.text(result, at: 2, frame: LarkReal.aboveBox)]
+    static func searchResults(_ frame: CGRect = LarkReal.competitor) -> [LarkNode] {
+        [LarkNode(depth: 0, role: kAXListRole as String, frame: frame),
+         LarkConversation.group(at: 1, frame: frame), LarkConversation.text(result, at: 2, frame: frame)]
     }
 
-    static func secondMain() -> [LarkNode] {
-        [LarkConversation.group(at: 0, subrole: "AXLandmarkMain", frame: LarkReal.aboveBox),
-         LarkConversation.text(preview, at: 1, frame: LarkReal.aboveBox)]
+    static func secondMain(_ frame: CGRect = LarkReal.competitor) -> [LarkNode] {
+        [LarkConversation.group(at: 0, subrole: "AXLandmarkMain", frame: frame), LarkConversation.text(preview, at: 1, frame: frame)]
     }
 
     static let competitors: [(String, [LarkNode], String)] = [

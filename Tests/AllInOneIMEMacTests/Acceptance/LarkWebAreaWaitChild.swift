@@ -142,7 +142,7 @@ extension WV {
     static func scripted(kind: String, tree encoded: String, script encodedScript: String) {
         guard let entry = treeApps[kind] else { fail("unknown tree kind \(kind)") }
         guard let data = Data(base64Encoded: encodedScript), let text = String(data: data, encoding: .utf8) else { fail("no script given") }
-        let steps = text.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }
+        let steps = text.split(separator: "\n").map { $0.split(separator: "\t", omittingEmptySubsequences: false).map { $0 == "APP" ? appElement : String($0) } }
         let larkID = entry.id
         tell(larkID, bundle: bundle(kind, entry.frameworks))
         wvTrusted(1)
