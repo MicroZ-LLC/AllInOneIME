@@ -5,87 +5,71 @@ import CoreGraphics
 import Foundation
 import Testing
 
-enum LarkGeometry {
-    static let box = CGRect(x: 300, y: 500, width: 500, height: 40)
-    static let header = CGRect(x: 300, y: 0, width: 500, height: 40)
-    static let messages = CGRect(x: 300, y: 40, width: 500, height: 460)
-    static let leftRail = CGRect(x: 20, y: 0, width: 200, height: 500)
-    static let rightRail = CGRect(x: 850, y: 0, width: 100, height: 500)
-    static let belowBox = CGRect(x: 300, y: 560, width: 500, height: 100)
+struct LarkOutcome {
+    var lines: [String]
+    var source: FrontContext.Source?
+    var refusal: String?
+    var cutShort: Bool?
 }
 
-enum LarkChatListShape: String, CaseIterable, CustomTestStringConvertible {
-    case list, wrappedGroups, flatGroups
-    var testDescription: String { rawValue }
-}
-
-extension LarkConversation {
-    static let chatLastLines = ["Last: Gus sent the file", "Last: Hana says see you Monday"]
-    static let chatListTexts = otherChats + chatLastLines
-
-    static func chatItems(at depth: Int, frame: CGRect? = nil) -> [LarkNode] {
-        var nodes: [LarkNode] = []
-        for (name, last) in zip(otherChats, chatLastLines) {
-            nodes.append(LarkNode(depth: depth, role: kAXGroupRole as String, frame: frame))
-            nodes.append(LarkNode(depth: depth + 1, role: kAXStaticTextRole as String, value: name, frame: frame))
-            nodes.append(LarkNode(depth: depth + 1, role: kAXStaticTextRole as String, value: last, frame: frame))
-        }
-        return nodes
-    }
-
-    static func chatList(_ shape: LarkChatListShape, at depth: Int, frame: CGRect? = nil) -> [LarkNode] {
-        switch shape {
-        case .list: return [LarkNode(depth: depth, role: kAXListRole as String, frame: frame)] + chatItems(at: depth + 1, frame: frame)
-        case .wrappedGroups: return [LarkNode(depth: depth, role: kAXGroupRole as String, frame: frame)] + chatItems(at: depth + 1, frame: frame)
-        case .flatGroups: return chatItems(at: depth, frame: frame)
-        }
-    }
-
-    static func listOf(_ texts: [String], role: String, at depth: Int, frame: CGRect? = nil) -> [LarkNode] {
-        var nodes = [LarkNode(depth: depth, role: role, frame: frame)]
-        for text in texts {
-            nodes.append(LarkNode(depth: depth + 1, role: kAXGroupRole as String, frame: frame))
-            nodes.append(LarkNode(depth: depth + 2, role: kAXStaticTextRole as String, value: text, frame: frame))
-        }
-        return nodes
-    }
-
-    static func group(at depth: Int, frame: CGRect? = nil) -> LarkNode {
-        LarkNode(depth: depth, role: kAXGroupRole as String, frame: frame)
-    }
-
-    static func text(_ value: String, at depth: Int, frame: CGRect? = nil) -> LarkNode {
-        LarkNode(depth: depth, role: kAXStaticTextRole as String, value: value, frame: frame)
-    }
-
-    static func navigation(at depth: Int) -> [LarkNode] { panes(navigation: true, main: false, at: depth) }
-
-    static func longMessages(characters: Int) -> [String] {
-        (1...5).map { "Long \($0): " + String(repeating: "x", count: characters / 3) }
-    }
+enum LarkReason {
+    static let moreThanOneList = "more than one message list above the message box"
+    static let pageInList = "a page inside the message list"
+    static let leftOut = "the message box is in a part that is left out"
+    static let notWhole = "the page could not be checked whole"
+    static let dialog = "a dialog in the page"
+    static let noFocus = "the message box does not have the focus"
+    static let notInPage = "the message box is not in a page"
+    static let noList = "no message list yet"
+    static let framesUnknown = "the page did not tell where its text is on screen"
+    static let unanswered = "a read in the page was not answered yet"
+    static let noText = "a message has no text yet"
 }
 
 enum LarkPane {
-    static let characters = LarkConversationWalkAcceptanceTests.characters
+    static let characters = ReplyContext.Limits.message
 
-    static func read<Tree: AccessibilityTree>(_ tree: Tree, focused: Tree.Element, characters: Int = LarkPane.characters,
-                                              elements: Int = 6000) -> (lines: [String], source: FrontContext.Source?) {
-        var walk = ConversationWalk(tree: tree, characters: characters, elements: elements)
-        let source = walk.source(above: focused)
-        guard case let .conversation(_, messages, _)? = source else { return ([], source) }
-        let lines = messages.flatMap { $0.split(separator: "\n").map(String.init) }
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return (lines, source)
+    static func reason<Tree: AccessibilityTree>(of walk: ConversationWalk<Tree>) -> String? {
+        let refusal = Mirror(reflecting: walk).descendant("webAreaRefusal", "some")
+        return (refusal as? any RawRepresentable)?.rawValue as? String
     }
 
-    static func read(_ body: [LarkNode], characters: Int = LarkPane.characters, elements: Int = 6000)
-        -> (lines: [String], source: FrontContext.Source?) {
+    static func outcome<Tree: AccessibilityTree>(_ tree: Tree, focused: Tree.Element, characters: Int = LarkPane.characters,
+                                                 elements: Int = 6000) -> LarkOutcome {
+        var walk = ConversationWalk(tree: tree, characters: characters, elements: elements)
+        let source = walk.source(above: focused)
+        let cut = Mirror(reflecting: walk).descendant("cutShort") as? Bool
+        guard case let .conversation(_, messages, _)? = source else {
+            return LarkOutcome(lines: [], source: source, refusal: reason(of: walk), cutShort: cut)
+        }
+        let lines = messages.flatMap { $0.split(separator: "\n").map(String.init) }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        return LarkOutcome(lines: lines, source: source, refusal: reason(of: walk), cutShort: cut)
+    }
+
+    static func outcome(_ parts: LarkParts, characters: Int = LarkPane.characters, elements: Int = 6000) -> LarkOutcome {
+        let tree = LarkTree(LarkConversation.window(parts))
+        return outcome(tree, focused: tree.focused, characters: characters, elements: elements)
+    }
+
+    static func outcome(_ body: [LarkNode], characters: Int = LarkPane.characters, elements: Int = 6000) -> LarkOutcome {
         let tree = LarkTree(LarkConversation.window(around: body))
-        return read(tree, focused: tree.focused, characters: characters, elements: elements)
+        return outcome(tree, focused: tree.focused, characters: characters, elements: elements)
     }
 
     static func taken(_ lines: [String], from texts: [String]) -> [String] {
         texts.filter { text in lines.contains { $0.contains(text) } }
+    }
+
+    static func expectNothing(_ outcome: LarkOutcome, _ reason: String, because expected: String? = nil) {
+        #expect(outcome.lines.isEmpty && outcome.source == nil, "\(reason): the read gave \(outcome.lines)")
+        guard let expected else { return }
+        #expect(outcome.refusal == expected, "\(reason): the reason was \(outcome.refusal ?? "none"), not \(expected)")
+    }
+
+    static func expectTranscript(_ outcome: LarkOutcome, _ reason: String, _ expected: [String] = LarkConversation.transcript) {
+        #expect(outcome.source != nil && outcome.lines == expected, "\(reason): the read gave \(outcome.lines)")
+        #expect(taken(outcome.lines, from: LarkConversation.outside).isEmpty, "\(reason): text outside the list was taken: \(outcome.lines)")
     }
 }
 
@@ -98,8 +82,10 @@ struct LarkWatchedTree: AccessibilityTree {
     let base: LarkTree
     var unansweredChildren: Set<Int> = []
     var unansweredRoles: Set<Int> = []
+    var unansweredSubroles: Set<Int> = []
     var unansweredFocus: Set<Int> = []
     var unansweredValues: Set<Int> = []
+    var focusLostAfterValueReads = false
     var timeUpAfter: Int?
     let calls = LarkCalls()
 
@@ -115,7 +101,8 @@ struct LarkWatchedTree: AccessibilityTree {
     func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> {
         calls.count += 1
         if name == kAXValueAttribute { calls.valueReads.append(element) }
-        if unansweredRoles.contains(element), name == kAXRoleAttribute || name == kAXSubroleAttribute { return .unanswered }
+        if unansweredRoles.contains(element), name == kAXRoleAttribute { return .unanswered }
+        if unansweredSubroles.contains(element), name == kAXSubroleAttribute { return .unanswered }
         if unansweredValues.contains(element), name == kAXValueAttribute { return .unanswered }
         return base.answer(element, name)
     }
@@ -123,6 +110,7 @@ struct LarkWatchedTree: AccessibilityTree {
     func answer(focusOf element: Int) -> AccessibilityAnswer<Bool> {
         calls.count += 1
         if timeUp { return .timeUp }
+        if focusLostAfterValueReads, !calls.valueReads.isEmpty { return .told(false) }
         return unansweredFocus.contains(element) ? .unanswered : base.answer(focusOf: element)
     }
 

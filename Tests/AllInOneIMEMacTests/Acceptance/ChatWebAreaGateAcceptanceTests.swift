@@ -38,9 +38,7 @@ struct ChatWebAreaReadAcceptanceTests {
     static let teamsKind = "browser=false chromium=true electron=false webViewHost=true"
     static let electronKind = "browser=false chromium=true electron=true webViewHost=false"
 
-    static func read(_ kind: String, _ nodes: [LarkNode]) throws -> GateReport {
-        try WebViewApps079SelectionChild.run("front:tree:\(kind):" + LarkConversation.encoded(nodes))
-    }
+    static func read(_ kind: String, _ nodes: [LarkNode]) throws -> GateReport { try LarkRun.run(kind: kind, nodes) }
 
     nonisolated(unsafe) static let teams: Result<GateReport, Error> = Result { try read("teams", LarkConversation.webViewHost()) }
     nonisolated(unsafe) static let electron: Result<GateReport, Error> = Result { try read("electron", LarkConversation.electronChat()) }
@@ -70,20 +68,28 @@ struct ChatWebAreaReadAcceptanceTests {
             #expect(!text.contains(outside), "the web area's text was taken: \(outside)")
         }
     }
-}
 
-struct LarkWalkShapesAcceptanceTests {
-    @Test func aMainLandmarkInsideTheFocusedWebAreaIsNotAnotherPane() {
-        let tree = LarkTree(LarkConversation.window(mainLandmark: true))
-        let (lines, source) = LarkConversationWalkAcceptanceTests.read(tree)
-        #expect(source != nil, "the walk gave no conversation for messages wrapped in one AXLandmarkMain")
-        #expect(lines == LarkConversation.messages, "the messages in the main landmark are not read in order: \(lines)")
+    static func slowField(at seconds: Double) throws -> GateReport {
+        let nodes = LarkConversation.webViewHost()
+        let field = LarkRun.name(nodes.count - 1)
+        return try LarkRun.run(kind: "teams", nodes, script: ["focus\t0.3\t\(LarkRun.name(2))", "focus\t\(seconds)\t\(field)"])
     }
 
-    @Test func aNavigationPaneInsideTheFocusedWebAreaTakesNothing() {
-        let tree = LarkTree(LarkConversation.window(navigation: true))
-        let (lines, _) = LarkConversationWalkAcceptanceTests.read(tree)
-        for chat in LarkConversation.otherChats { #expect(!lines.contains { $0.contains(chat) }, "another pane's chat was taken: \(chat)") }
-        #expect(lines.isEmpty, "something was taken from a web area that holds a navigation pane: \(lines)")
+    @Test func aWebViewHostsFieldThatTakesTheFocusAfterAFocusedNavigationPaneIsStillReadWithinTheWokenBudget() throws {
+        let control = try Self.slowField(at: 1.0)
+        LarkRun.expectRead(control, LarkConversation.messages, without: LarkConversation.otherChats, "control: the field takes the focus at 1 s")
+        let report = try Self.slowField(at: 4.5)
+        LarkRun.expectRead(report, LarkConversation.messages, without: LarkConversation.otherChats, "the field takes the focus at 4.5 s")
+        #expect(LarkRun.seconds(report) > 4.4, "premise: the read ended after \(LarkRun.seconds(report)) s, before the field had the focus")
+    }
+
+    @Test func anElectronChatAppsFocusedWebAreaWithAProperConversationStillGivesNothing() throws {
+        var body = LarkConversation.page(at: 3)
+        for index in body.indices { body[index].focused = false }
+        let nodes = [LarkNode(depth: 0, role: "AXWindow"), LarkConversation.group(at: 1), LarkNode(depth: 2, role: "AXWebArea", focused: true)] + body
+        let report = try Self.read("electron", nodes)
+        #expect(report["kind"] == Self.electronKind, "premise: not told as an Electron app: \(report["kind"] ?? "?")")
+        #expect(report["front"] != "read", "an Electron chat app's web area gave a conversation: \(report["frontText"] ?? "")")
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "an Electron web area")
     }
 }

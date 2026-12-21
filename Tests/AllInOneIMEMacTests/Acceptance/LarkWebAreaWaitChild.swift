@@ -13,6 +13,26 @@ void aio_ax_hook(const char *element, const char *attribute, const char *toEleme
     pthread_mutex_unlock(&aio_lock);
 }
 
+void aio_ax_hook_list(const char *element, const char *attribute, const char *toElement, const char *toAttribute, const char *names) {
+    pthread_mutex_lock(&aio_lock);
+    aio_init();
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    CFStringRef all = CFStringCreateWithCString(NULL, names, kCFStringEncodingUTF8);
+    CFArrayRef parts = CFStringCreateArrayBySeparatingStrings(NULL, all, CFSTR("\n"));
+    for (CFIndex i = 0; i < CFArrayGetCount(parts); i++) {
+        CFStringRef part = CFArrayGetValueAtIndex(parts, i);
+        if (CFStringGetLength(part) > 0) CFArrayAppendValue(list, part);
+    }
+    aio_hook_element = aio_cf(element);
+    aio_hook_attribute = aio_cf(attribute);
+    aio_hook_to_element = aio_cf(toElement);
+    aio_hook_to_attribute = aio_cf(toAttribute);
+    aio_hook_to_value = list;
+    aio_hook_armed = 1;
+    CFRelease(parts); CFRelease(all);
+    pthread_mutex_unlock(&aio_lock);
+}
+
 void aio_ax_fail(const char *element, const char *attribute, int times) {
     pthread_mutex_lock(&aio_lock);
     aio_init();
@@ -28,6 +48,8 @@ void aio_ax_fail(const char *element, const char *attribute, int times) {
     static let source = #"""
 
 @_silgen_name("aio_ax_hook") func wvHook(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ toValue: UnsafePointer<CChar>)
+
+@_silgen_name("aio_ax_hook_list") func wvHookList(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ names: UnsafePointer<CChar>)
 
 @_silgen_name("aio_ax_fail") func wvFail(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ times: Int32)
 
@@ -53,6 +75,8 @@ func wvRunScript(app: String, steps: [[String]]) {
             case "blur": wvRemove(app, "AXFocusedUIElement")
             case "value": wvPutString(step[2], "AXValue", step[3])
             case "fail": wvFail(step[2], "AXValue", Int32(step[3]) ?? 1)
+            case "failattr": wvFail(step[2], step[3], Int32(step[4]) ?? 1)
+            case "axfocus": wvPutBool(step[2], "AXFocused", step[3] == "1" ? 1 : 0)
             case "children": wvPutList(step[2], "AXChildren", step[3].split(separator: ",").joined(separator: "\n"))
             default: break
             }
@@ -73,9 +97,10 @@ extension WV {
         wvPutString("sys", "AXFocusedApplication", app)
         _ = putLarkTree(larkNodes(encoded))
         for step in steps where step.first == "hook" { wvHook(step[1], step[2], app, "AXFocusedUIElement", step[3]) }
-        wvRunScript(app: app, steps: steps.filter { $0.first != "hook" })
+        for step in steps where step.first == "hooklist" { wvHookList(step[1], step[2], step[3], "AXChildren", step[4].split(separator: ",").joined(separator: "\n")) }
+        wvRunScript(app: app, steps: steps.filter { $0.first != "hook" && $0.first != "hooklist" })
         make()
-        sayKind(larkID)
+        settledKind(larkID)
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
         let outcome = WVBox<String>(), contents = WVBox<String>(), took = WVBox<Double>()
         DispatchQueue.global(qos: .userInitiated).async {

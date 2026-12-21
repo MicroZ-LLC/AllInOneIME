@@ -3,105 +3,91 @@ import Testing
 
 @Suite(.serialized)
 struct LarkWebAreaRetryAcceptanceTests {
-    typealias Pages = LarkWebAreaWaitAcceptanceTests.Pages
-    typealias Report = WebViewApps079SelectionChild.Report
+    typealias Pages = LarkPages
+    typealias Report = LarkRun.Report
 
-    static let pageA = LarkWebAreaWaitAcceptanceTests.pageA
-    static let pageB = LarkWebAreaWaitAcceptanceTests.pageB
+    static let pageA = LarkPages.pageA
+    static let pageB = LarkConversation.messages
     static let populatedAt = 2.25
     static let privacyCeiling = 4.8
+    static let privacyFloor = 2.3
 
-    static func other(_ depth: Int) -> [LarkNode] {
-        LarkConversation.messageList(at: depth, ["Other: not this chat", "Other: nor this one"]) + LarkConversation.composer(at: depth)
+    static func other() -> LarkParts { LarkPages.answers(["Other: not this chat", "Other: nor this one"]) }
+
+    @Test func aPageWhoseMessagesAreFilledInTwoSecondsAfterTheFocusIsReadWhenTheyAre() throws {
+        let pages = Pages(LarkPages.answers(["", "", "", ""]), Self.other())
+        let focusing = "focus\t0.25\t\(pages.composer(0))"
+        let report = try pages.run([focusing] + pages.fill(0, Self.pageB, at: Self.populatedAt))
+        LarkRun.expectRead(report, Self.pageB, "the empty messages were filled in 2 s after the focus")
     }
 
-    static func topLevel(_ pages: Pages, web: Int) -> [Int] {
-        let depth = pages.nodes[web].depth
-        var found: [Int] = []
-        var index = web + 1
-        while index < pages.nodes.count, pages.nodes[index].depth > depth {
-            if pages.nodes[index].depth == depth + 1 { found.append(index) }
-            index += 1
-        }
-        return found
-    }
-
-    static func hiding(_ pages: Pages, web: Int, parts: [Int], until seconds: Double) -> [String] {
-        let all = topLevel(pages, web: web)
-        let kept = all.enumerated().filter { !parts.contains($0.offset) }.map { pages.name($0.element) }
-        return ["children\t0.0\t\(pages.name(web))\t\(kept.joined(separator: ","))",
-                "children\t\(seconds)\t\(pages.name(web))\t\(all.map { pages.name($0) }.joined(separator: ","))"]
-    }
-
-    static func emptyMessages(_ depth: Int) -> [LarkNode] {
-        LarkConversation.messageList(at: depth, ["", "", "", ""]) + LarkConversation.composer(at: depth)
-    }
-
-    static func seconds(_ report: Report) -> Double { Double(report["frontSeconds"] ?? "") ?? .infinity }
-
-    @Test func aWebAreaWhoseMessageBoxAppearsTwoSecondsAfterTheFocusIsReadWhenItAppears() throws {
-        let pages = Pages(first: LarkWebAreaWaitAcceptanceTests.conversation(Self.pageB), second: Self.other)
-        let control = try LarkWebAreaWaitAcceptanceTests.run(pages, script: ["focus\t0.25\t\(pages.name(pages.first))"])
-        LarkWebAreaWaitAcceptanceTests.expectRead(control, Self.pageB, without: [], "control: the box is there from the start")
-        let script = ["focus\t0.25\t\(pages.name(pages.first))"]
-            + Self.hiding(pages, web: pages.first, parts: [1, 2], until: Self.populatedAt)
-        let report = try LarkWebAreaWaitAcceptanceTests.run(pages, script: script)
-        LarkWebAreaWaitAcceptanceTests.expectRead(report, Self.pageB, without: [], "the box joined the web area 2 s after the focus")
-    }
-
-    @Test func aWebAreaWhoseMessagesAreFilledInTwoSecondsAfterTheFocusIsReadWhenTheyAre() throws {
-        let pages = Pages(first: Self.emptyMessages, second: Self.other)
-        let focusing = "focus\t0.25\t\(pages.name(pages.first))"
-        let filled = LarkWebAreaWaitAcceptanceTests.completing(pages, web: pages.first, texts: Self.pageB, at: Self.populatedAt)
-        let report = try LarkWebAreaWaitAcceptanceTests.run(pages, script: [focusing] + filled)
-        LarkWebAreaWaitAcceptanceTests.expectRead(report, Self.pageB, without: [], "the empty messages were filled in 2 s after the focus")
-    }
-
-    @Test func aWebAreaWhoseMessageListJoinsTwoSecondsAfterTheFocusIsReadWhenItDoes() throws {
-        let pages = Pages(first: LarkWebAreaWaitAcceptanceTests.conversation(Self.pageB), second: Self.other)
-        let script = ["focus\t0.25\t\(pages.name(pages.first))"] + Self.hiding(pages, web: pages.first, parts: [0], until: Self.populatedAt)
-        let report = try LarkWebAreaWaitAcceptanceTests.run(pages, script: script)
-        LarkWebAreaWaitAcceptanceTests.expectRead(report, Self.pageB, without: [], "the message list joined the web area 2 s after the focus")
+    @Test func aPageWhoseMessageListJoinsTwoSecondsAfterTheFocusIsReadWhenItDoes() throws {
+        var parts = LarkParts.bare()
+        parts.header = false
+        let pages = Pages(parts, Self.other())
+        let tree = LarkTree(pages.nodes)
+        let list = pages.list(0), column = tree.parents[list] ?? 0
+        let all = tree.kids[column].map { pages.name($0) }
+        let hidden = all.filter { $0 != pages.name(list) }.joined(separator: ",")
+        let script = ["focus\t0.25\t\(pages.composer(0))", "children\t0.0\t\(pages.name(column))\t\(hidden)",
+                      "children\t\(Self.populatedAt)\t\(pages.name(column))\t\(all.joined(separator: ","))"]
+        let report = try pages.run(script)
+        LarkRun.expectRead(report, LarkConversation.transcript, "the message list joined the column 2 s after the focus")
     }
 
     @Test func aPageThatWasIncompleteAtItsFirstReadIsNeverUsedOnceTheFocusMovedToAnotherPage() throws {
-        let pages = Pages(first: Self.emptyMessages, second: LarkWebAreaWaitAcceptanceTests.conversation(Self.pageB))
-        let moving = ["focus\t0.25\t\(pages.name(pages.first))", "focus\t1.6\t\(pages.name(pages.second))"]
-        let filled = LarkWebAreaWaitAcceptanceTests.completing(pages, web: pages.first, texts: Self.pageA, at: 1.9)
-        let report = try LarkWebAreaWaitAcceptanceTests.run(pages, script: moving + filled)
-        LarkWebAreaWaitAcceptanceTests.expectRead(report, Self.pageB, without: Self.pageA, "A was incomplete at its first read, then B took the focus")
+        let pages = Pages(LarkPages.answers(["", "", "", ""]), LarkPages.answers(Self.pageB))
+        let moving = ["focus\t0.25\t\(pages.composer(0))", "focus\t1.6\t\(pages.composer(1))"]
+        let report = try pages.run(moving + pages.fill(0, Self.pageA, at: 1.9))
+        LarkRun.expectRead(report, Self.pageB, without: Self.pageA, "A was incomplete at its first read, then B took the focus")
+    }
+
+    @Test func aListThatGrowsAfterTheFirstCompleteReadIsGivenGrown() throws {
+        let pages = Pages(LarkParts.bare(), Self.other())
+        let tree = LarkTree(pages.nodes)
+        let texts = pages.messages(0)
+        let holders = texts.map { $0 - 1 }
+        let list = pages.list(0)
+        let shown = tree.kids[list].map { pages.name($0) }.filter { $0 != pages.name(holders[holders.count - 1]) }
+        let focusing = "focus\t0.25\t\(pages.composer(0))"
+        let control = try pages.run([focusing])
+        LarkRun.expectRead(control, LarkConversation.transcript, "control: the list is whole from the start")
+        let newest = LarkConversation.messages[3]
+        let hide = "children\t0.0\t\(pages.name(list))\t\(shown.joined(separator: ","))"
+        let hook = "hooklist\t\(pages.name(texts[texts.count - 2]))\tAXValue\t\(pages.name(list))\t\(tree.kids[list].map { pages.name($0) }.joined(separator: ","))"
+        let hidden = try pages.run([focusing, hide])
+        LarkRun.expectRead(hidden, Array(LarkConversation.transcript.dropLast()), without: [newest], "premise: the newest message is hidden")
+        let report = try pages.run([focusing, hide, hook])
+        LarkRun.expectRead(report, LarkConversation.transcript, "the list grew while the first read was taking its values")
     }
 
     enum Refused: String, CaseIterable, CustomTestStringConvertible {
-        case navigationLandmark, unframedMessagesUnderAFramedBox, twoMessageBoxes, messageBoxWithoutTheFocus
+        case twoLists, pageInTheList, dialog
         var testDescription: String { rawValue }
 
-        var body: (Int) -> [LarkNode] {
+        var parts: LarkParts {
+            var parts = LarkParts.bare()
             switch self {
-            case .navigationLandmark: return { LarkConversation.navigation(at: $0) + LarkConversation.conversation(at: $0) }
-            case .unframedMessagesUnderAFramedBox:
-                return { LarkConversation.messageList(at: $0, frame: nil) + LarkConversation.composer(at: $0) }
-            case .messageBoxWithoutTheFocus:
-                return { LarkConversation.messageList(at: $0) + LarkConversation.composer(at: $0, focus: .none) }
-            case .twoMessageBoxes:
-                return { depth in
-                    let second = [LarkConversation.group(at: depth, frame: LarkGeometry.box),
-                                  LarkNode(depth: depth + 1, role: "AXTextArea", value: "Second box", frame: LarkGeometry.box)]
-                    return LarkConversation.conversation(at: depth) + second
-                }
+            case .twoLists: parts.besideList = LarkCompetingListsAcceptanceTests.profileCard()
+            case .pageInTheList: parts.inList = LarkCompetingListsAcceptanceTests.embeddedPage("AXWebArea")
+            case .dialog:
+                parts.besideColumn = [LarkConversation.group(at: 0, subrole: "AXApplicationDialog", frame: LarkReal.aboveBox)]
             }
+            return parts
         }
     }
 
     @Test(arguments: Refused.allCases)
-    func aFocusedWebAreaRefusedForPrivacyEndsTheReadWellBeforeTheWholeBudget(kind: Refused) throws {
-        let clean = Pages(first: LarkWebAreaWaitAcceptanceTests.conversation(Self.pageB), second: Self.other)
-        let control = try LarkWebAreaWaitAcceptanceTests.run(clean, script: ["focus\t0.25\t\(clean.name(clean.first))"])
-        LarkWebAreaWaitAcceptanceTests.expectRead(control, Self.pageB, without: [], "control: the clean page")
-        let pages = Pages(first: kind.body, second: Self.other)
-        let report = try LarkWebAreaWaitAcceptanceTests.run(pages, script: ["focus\t0.25\t\(pages.name(pages.first))"])
+    func aPageRefusedForPrivacyEndsTheReadAfterTheGraceAndWellBeforeTheWholeBudget(kind: Refused) throws {
+        let clean = Pages(LarkParts.bare(), Self.other())
+        let control = try clean.run(["focus\t0.25\t\(clean.composer(0))"])
+        LarkRun.expectRead(control, Self.pageB, "control: the clean page")
+        let pages = Pages(kind.parts, Self.other())
+        let report = try pages.run(["focus\t0.25\t\(pages.composer(0))"])
         #expect(report["front"] != "read", "a page refused for privacy (\(kind.rawValue)) gave a conversation: \(report["frontText"] ?? "")")
-        #expect(Self.seconds(report) < Self.privacyCeiling,
-                "the read of a page refused for privacy (\(kind.rawValue)) took \(Self.seconds(report)) s, not under \(Self.privacyCeiling) s")
+        LarkRun.expectNone(report, of: LarkConversation.transcript, kind.rawValue)
+        let seconds = LarkRun.seconds(report)
+        #expect(seconds < Self.privacyCeiling, "the read of a page refused for privacy (\(kind.rawValue)) took \(seconds) s, not under \(Self.privacyCeiling) s")
+        #expect(seconds > Self.privacyFloor, "the read of a page refused for privacy (\(kind.rawValue)) took \(seconds) s, not over \(Self.privacyFloor) s")
     }
 }

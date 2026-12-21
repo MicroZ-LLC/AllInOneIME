@@ -74,7 +74,7 @@ extension WV {
         return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 6, let depth = Int(parts[0]) else { fail("a tree line is not understood: \(line)") }
-            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4] == "F", later: parts[4] == "G", axFocused: parts[4] == "A",
+            return LarkNode(depth: depth, role: parts[1], subrole: parts[2], value: parts[3], focused: parts[4].contains("F"), later: parts[4].contains("G"), axFocused: parts[4].contains("A"),
                             frame: parts[5].split(separator: ",").compactMap { Double($0) })
         }
     }
@@ -114,7 +114,8 @@ extension WV {
             return
         }
         say("stubFocusedRole", ConversationReader.string(web, "AXRole", by: far) ?? "nil")
-        say("stubWebAreaChildren", tree.children(of: web).count)
+        say("stubFocusedHoldsFocus", "\(tree.answer(focusOf: web))")
+        say("stubFocusedChildren", tree.children(of: web).count)
         var chain: [String] = []
         var current = web
         while let parent = tree.parent(of: current), chain.count < 60 {
@@ -122,6 +123,11 @@ extension WV {
             current = parent
         }
         say("stubAncestors", chain.joined(separator: ","))
+    }
+
+    static func settledKind(_ app: String) {
+        pump(5) { AllInOneIMEInputController.chromiumApps.isChromium(app) }
+        sayKind(app)
     }
 
     static var appElementRef: AXUIElement { AXUIElementCreateApplication(dock.processIdentifier) }
@@ -136,6 +142,7 @@ extension WV {
         tell(entry.id, bundle: entry.frameworks.map { bundle(kind, $0) })
         standIns()
         make()
+        if kind != "native" { settledKind(entry.id) }
         say("wakesTree", controller.services.wakesTree(entry.id))
     }
 
@@ -163,7 +170,7 @@ extension WV {
             wvTellFocusLater(app: app, field: focused, after: 0.3, then: laterFocus)
         }
         make()
-        sayKind(larkID)
+        settledKind(larkID)
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
         let outcome = WVBox<String>(), text = WVBox<String>(), took = WVBox<Double>()
         DispatchQueue.global(qos: .userInitiated).async {

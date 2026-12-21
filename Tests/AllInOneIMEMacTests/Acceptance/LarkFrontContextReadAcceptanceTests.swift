@@ -2,13 +2,11 @@ import Testing
 
 @Suite(.serialized)
 struct LarkFrontContextReadAcceptanceTests {
-    typealias Report = WebViewApps079SelectionChild.Report
+    typealias Report = LarkRun.Report
 
     static let larkKind = "browser=false chromium=true electron=false webViewHost=false"
 
-    static let once: Result<Report, Error> = Result {
-        try WebViewApps079SelectionChild.run("front:lark:" + LarkConversation.encoded(LarkConversation.window()))
-    }
+    static let once: Result<Report, Error> = Result { try LarkRun.run(LarkConversation.window()) }
 
     static func read() throws -> Report {
         let report = try once.get()
@@ -24,14 +22,12 @@ struct LarkFrontContextReadAcceptanceTests {
         #expect(report["manualSets"] == "0", "the read set AXManualAccessibility on Lark: \(report)")
     }
 
-    @Test func theFrontContextReadTakesTheMessagesOfTheFocusedWebAreaAndNothingElse() throws {
+    @Test func theFrontContextReadTakesEveryMessageOfTheListInTheMessageBoxsColumnAndNothingElse() throws {
         let report = try Self.read()
-        #expect(report["front"] == "read", "the read of the open chat gave \(report["front"] ?? "?"), not a context: \(report)")
+        LarkRun.expectRead(report, LarkConversation.transcript, "the real shape")
         let text = report["frontText"] ?? ""
-        for message in LarkConversation.messages { #expect(text.contains(message), "the context lacks the message \(message): \(text)") }
-        for outside in LarkConversation.sidebarTexts + [LarkConversation.otherWebAreaText, LarkConversation.secret] {
-            #expect(!text.contains(outside), "the context holds text that is not the chat's: \(outside)")
-        }
+        let positions = LarkConversation.transcript.compactMap { text.range(of: $0)?.lowerBound }
+        #expect(positions == positions.sorted(), "the messages are not in screen order: \(text)")
     }
 
     @Test func theFrontContextReadLetsAXEnhancedUserInterfaceGoAgain() throws {
@@ -41,19 +37,20 @@ struct LarkFrontContextReadAcceptanceTests {
         #expect(sets.last == "false", "the read left AXEnhancedUserInterface on Lark: \(report)")
     }
 
-    @Test func theFrontContextReadDoesNotWaitOutTheWholeWakeBudget() throws {
+    @Test func theFrontContextReadSettlesAndChecksTwiceButDoesNotWaitOutTheWholeWakeBudget() throws {
         let report = try Self.read()
-        let seconds = Double(report["frontSeconds"] ?? "") ?? .infinity
+        let seconds = LarkRun.seconds(report)
         #expect(report["front"] == "read", "premise: the read gave \(report["front"] ?? "?"), not a context: \(report)")
-        #expect(seconds < 4, "the read took \(seconds) s: Lark's tree is built about 2.2 s after the wake, and the read waited for more")
+        #expect(seconds < 4, "the read took \(seconds) s: the composer holds the focus 0.3 s after the wake, and the read waited for more")
+        #expect(seconds > 0.6, "the read took \(seconds) s: it did not settle for a second and read twice")
     }
 
-    @Test func premiseTheStandInsTellTheFocusedWebAreaAndItsAncestors() throws {
+    @Test func premiseTheStandInsTellTheFocusedComposerAndItsAncestors() throws {
         let report = try Self.read()
-        let expected = ["AXScrollArea"] + Array(repeating: "AXGroup", count: 8) + ["AXWindow", "AXApplication"]
-        #expect(report["stubFocusedRole"] == "AXWebArea", "premise: the stand-in tells no focused web area: \(report)")
-        #expect(report["stubWebAreaChildren"] == "3", "premise: the stand-in's web area holds \(report["stubWebAreaChildren"] ?? "?") children")
-        #expect(report["stubAncestors"]?.hasPrefix(expected.dropLast().joined(separator: ",")) == true,
+        #expect(report["stubFocusedRole"] == "AXTextArea", "premise: the stand-in's focused element is \(report["stubFocusedRole"] ?? "?")")
+        #expect(report["stubFocusedHoldsFocus"] == "told(true)", "premise: the composer's AXFocused is \(report["stubFocusedHoldsFocus"] ?? "?")")
+        let expected = Array(repeating: "AXGroup", count: 5) + ["AXWebArea", "AXScrollArea"]
+        #expect(report["stubAncestors"]?.hasPrefix(expected.joined(separator: ",")) == true,
                 "premise: the stand-in's ancestors are \(report["stubAncestors"] ?? "?")")
     }
 }

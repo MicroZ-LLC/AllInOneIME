@@ -1,60 +1,65 @@
-import AllInOneIMECore
 import AllInOneIMEMac
 import Testing
 
 struct LarkConversationWalkAcceptanceTests {
-    static let characters = ReplyContext.Limits.message
-    static let elements = 6000
+    static func shuffled() -> LarkParts {
+        var parts = LarkParts()
+        parts.lines = [4, 0, 5, 2, 1, 3].map { parts.lines[$0] }
+        return parts
+    }
 
-    static func read(_ tree: LarkTree = LarkTree()) -> (lines: [String], source: FrontContext.Source?) {
-        var walk = ConversationWalk(tree: tree, characters: characters, elements: elements)
-        walk.tellsSides = ConversationRows.isBubbleChat(LarkConversation.larkID)
-        let source = walk.source(above: tree.focused)
-        guard case let .conversation(_, messages, _)? = source else { return ([], source) }
-        let lines = messages.flatMap { $0.split(separator: "\n").map(String.init) }
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return (lines, source)
+    static func nodeIndexes(_ tree: LarkTree, of texts: [String]) -> Set<Int> {
+        Set(texts.compactMap { tree.index(of: $0) })
     }
 
     @Test func premiseTheFixtureIsLarksMeasuredShape() {
         let tree = LarkTree()
-        #expect(tree.nodes[tree.focused].role == "AXWebArea", "premise: the focus is not a web area")
+        let composer = tree.focused
+        #expect(tree.nodes[composer].role == "AXTextArea" && tree.nodes[composer].axFocused, "premise: the focus is not the focused composer")
+        #expect(tree.nodes.filter { $0.role == "AXTextArea" }.count == 1, "premise: not exactly one text area")
         #expect(tree.nodes.filter { $0.role == "AXWebArea" }.count == 2, "premise: the window doesn't hold two web areas")
-        var chain: [String] = []
-        var current = tree.focused
-        while let parent = tree.parent(of: current) {
-            chain.append(tree.nodes[parent].role)
-            current = parent
+        let roles = tree.ancestors(of: composer).map { tree.nodes[$0].role }
+        #expect(Array(roles.prefix(6)) == Array(repeating: "AXGroup", count: 5) + ["AXWebArea"], "premise: the ancestors are \(roles)")
+        #expect(tree.nodes[tree.parents[tree.parents[composer] ?? 0] ?? 0].frame == LarkReal.toolbar, "premise: L2 is not the composer toolbar")
+    }
+
+    @Test func theMessagesComeInScreenOrderAllOfThemScrolledOutOnesIncluded() {
+        let control = LarkPane.outcome(LarkParts())
+        LarkPane.expectTranscript(control, "control: the tree in screen order")
+        let outcome = LarkPane.outcome(Self.shuffled())
+        #expect(outcome.lines == LarkConversation.transcript, "the tree in another order gave \(outcome.lines), not screen order with every message")
+        #expect(outcome.refusal == nil, "the refusal was \(outcome.refusal ?? "")")
+    }
+
+    @Test func theHeaderTheHintTheSidebarTheOtherWebAreaTheDraftAndTheSecureValueAreNeverTaken() {
+        let outcome = LarkPane.outcome(LarkParts())
+        #expect(outcome.lines.first == LarkConversation.earlier[0], "premise: no message was read at all: \(outcome.lines)")
+        for outside in LarkConversation.outside {
+            #expect(!outcome.lines.contains { $0.contains(outside) }, "text outside the message list was taken: \(outside)")
         }
-        #expect(chain == ["AXScrollArea"] + Array(repeating: "AXGroup", count: 8) + ["AXWindow"], "premise: the ancestors are \(chain)")
+        #expect(outcome.lines == LarkConversation.transcript, "the read gave \(outcome.lines)")
     }
 
-    @Test func aFocusedWebAreaGivesTheConversationInScreenOrder() {
-        let (lines, source) = Self.read()
-        #expect(source != nil, "the walk started at Lark's focused web area gave no conversation")
-        #expect(lines == LarkConversation.messages,
-                "the conversation is not every message, oldest first and newest last: \(lines)")
+    @Test func nothingOutsideTheMessageListIsEvenRead() {
+        let tree = LarkTree()
+        let watched = LarkWatchedTree(base: tree)
+        let outcome = LarkPane.outcome(watched, focused: watched.focused)
+        #expect(outcome.lines == LarkConversation.transcript, "premise: the read gave \(outcome.lines)")
+        let allowed = Self.nodeIndexes(tree, of: LarkConversation.transcript)
+        let stray = Set(watched.calls.valueReads).subtracting(allowed).map { tree.nodes[$0].value }
+        #expect(stray.isEmpty, "values outside the message list were read: \(stray)")
     }
 
-    @Test func nothingFromOutsideTheFocusedWebAreaIsTaken() {
-        let (lines, _) = Self.read()
-        #expect(lines.contains(LarkConversation.messages[0]), "premise: no message was read at all: \(lines)")
-        for outside in LarkConversation.sidebarTexts + [LarkConversation.otherWebAreaText] {
-            #expect(!lines.contains { $0.contains(outside) }, "text from outside the focused web area was taken: \(outside)")
-        }
+    @Test func aMainLandmarkAroundTheChatColumnIsNotAnotherPane() {
+        var parts = LarkParts()
+        parts.columnSubrole = "AXLandmarkMain"
+        let outcome = LarkPane.outcome(parts)
+        LarkPane.expectTranscript(outcome, "the chat column marked as the main landmark")
     }
 
-    @Test func theMessageBoxIsNotTakenAsAMessage() {
-        let (lines, _) = Self.read()
-        #expect(lines.contains(LarkConversation.messages[0]), "premise: no message was read at all: \(lines)")
-        for typed in [LarkConversation.draft] {
-            #expect(!lines.contains { $0.contains(typed) }, "the message box's text was taken as a message: \(typed)")
-        }
-    }
-
-    @Test func aSecureFieldsValueNeverAppears() {
-        let (lines, _) = Self.read()
-        #expect(lines.contains(LarkConversation.messages[0]), "premise: no message was read at all: \(lines)")
-        #expect(!lines.contains { $0.contains(LarkConversation.secret) }, "a secure text field's value was taken")
+    @Test func theMessageListMarkedAsALogIsStillTheList() {
+        var parts = LarkParts()
+        parts.listSubrole = "AXApplicationLog"
+        LarkPane.expectTranscript(LarkPane.outcome(parts), "the list itself marked as a log")
     }
 }
