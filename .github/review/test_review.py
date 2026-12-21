@@ -255,5 +255,25 @@ class ReviewerFailures(unittest.TestCase):
         self.assertIn("Claude Code", str(caught.exception))
 
 
+class Prompt(unittest.TestCase):
+    def bug_fix_passage(self):
+        text = " ".join(PATH.with_name("prompt.md").read_text(encoding="utf-8").split())
+        start = text.index("description's fields")
+        return text[start:text.index("a change that removes or weakens a check", start)].lower()
+
+    def test_the_bug_fix_passage_names_the_exceptions_of_rule_20(self):
+        passage = self.bug_fix_passage()
+        for words in (r"(couldn't|could not|can't|cannot) be reproduced", r"defensive", r"\bscripts?\b", r"workflow",
+                      r"pipeline", r"\bpins?\b", r"\bcore\b", r"input method"):
+            with self.subTest(words=words):
+                self.assertRegex(passage, words)
+
+    def test_any_other_bug_fix_that_says_no_is_still_flagged(self):
+        passage = self.bug_fix_passage()
+        self.assertNotIn("(not `no`, which skips repro-check)", passage)
+        self.assertIn("`bug fix: yes`", passage)
+        self.assertRegex(passage, r"\b(other|otherwise|else)\b[^.]*`(bug fix: )?no`|flag[^.]*`(bug fix: )?no`")
+
+
 if __name__ == "__main__":
     unittest.main()
