@@ -144,13 +144,15 @@ def ref_variable(step_text):
 
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
+TAG_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"  # what commits/<name> or a tag of that name answers
 PUSHED = "fedcba9876543210fedcba9876543210fedcba98"
 GOOD_BASES = ("mainline", "release-0.7.9", "release-1", "release-12.3")
 BAD_BASES = ("release-preview", "release-preview/topic", "release-0.7.9/x", "release-", "-x", "release-1..2",
              "release-a", "mainline/x", "mainline2", "feature-x", "release-1.", "release-.1", "Release-1")
 STUB_SCRIPT = "echo the-checkout-script-ran\n"
 
-# A `gh` that logs its arguments and answers like the API: the commit of a branch (STUB_SHA), the listing of
+# A `gh` that logs its arguments and answers like the API: the branch's commit (STUB_SHA, only for git/ref/heads/<name>;
+# commits/<name>, git/ref/tags/<name> and anything else answer a tag's, STUB_TAG_SHA), the listing of
 # Scripts/ (STUB_LISTING, one name per line), the raw checkout script (STUB_SCRIPT). STUB_FAIL: fail every call whose
 # arguments contain it.
 STUB_GH = """#!/bin/sh
@@ -164,7 +166,8 @@ fi
 case "$*" in
   *contents/Scripts/ci-checkout.sh*) printf '%s' "$STUB_SCRIPT" ;;
   *contents/Scripts\\?*|*contents/Scripts) printf '%s\\n' "$STUB_LISTING" ;;
-  *) printf '%s\\n' "$STUB_SHA" ;;
+  *git/ref/heads/*) printf '%s\\n' "$STUB_SHA" ;;
+  *) printf '%s\\n' "$STUB_TAG_SHA" ;;
 esac
 """
 
@@ -186,7 +189,7 @@ class TrustedMixin:
         env = dict(EVENT=event, CI_REPO="owner/name", BASE=base, PUSHED_SHA=pushed, GH_TOKEN="synthetic-token",
                    GITHUB_REPOSITORY="owner/name", GITHUB_EVENT_NAME=event, GITHUB_OUTPUT=str(tmp / "out"),
                    RUNNER_TEMP=str(tmp / "runner"), STUB_CALLS=str(tmp / "calls"), STUB_SHA=sha, STUB_LISTING=listing,
-                   STUB_SCRIPT=script, STUB_FAIL=fail)
+                   STUB_SCRIPT=script, STUB_FAIL=fail, STUB_TAG_SHA=TAG_SHA)
         ran = bash(run_script(self.trusted_step()), env, cwd=tmp, path=str(bin_dir))
         self.out = dict(line.split("=", 1) for line in (tmp / "out").read_text().splitlines() if "=" in line)
         self.script_path = tmp / "runner" / "ci-checkout.sh"
@@ -242,8 +245,10 @@ class TrustedMixin:
                     self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
                     self.assertEqual(self.out.get("sha"), SHA)
                     self.assertEqual(self.out.get("script"), "present")
-                    self.assertTrue([c for c in calls if f"commits/{base}" in c or f"/{base}" in c],
-                                    f"the base was not resolved through the API: {calls}")
+                    self.assertTrue([c for c in calls if f"git/ref/heads/{base}" in c],
+                                    f"the base was not resolved as a branch: {calls}")
+                    self.assertEqual([c for c in calls if "commits/" in c or "git/ref/tags" in c], [])
+                    self.assertNotIn(TAG_SHA, self.out.values())
                     reads = [c for c in calls if "contents/" in c]
                     self.assertEqual(len(reads), 2, calls)  # the listing, then the script
                     for call in reads:
@@ -256,7 +261,8 @@ class TrustedMixin:
         ran, calls = self.run_trusted()
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertNotIn("contents/", calls[0])
-        self.assertIn("mainline", calls[0])
+        self.assertRegex(calls[0], r"git/ref/heads/mainline(\s|$)")
+        self.assertIn("--jq .object.sha", calls[0])
 
     def test_an_answer_that_is_not_a_40_hex_sha_fails_and_reads_no_file(self):
         answers = {"short": "abc123", "39 chars": "a" * 39, "41 chars": "a" * 41, "uppercase": "A" * 40,
@@ -295,6 +301,17 @@ class TrustedMixin:
         ran, calls = self.run_trusted(script="")
         self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
         self.assertNotEqual(self.out.get("script"), "present")
+
+    def test_the_base_branch_wins_over_a_tag_of_the_same_name(self):
+        for event in self.events():
+            with self.subTest(event=event):
+                ran, calls = self.run_trusted(event=event, base="release-1")
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertEqual(self.out["sha"], SHA)
+                self.assertNotEqual(self.out["sha"], TAG_SHA)
+                for call in [c for c in calls if "contents/" in c]:
+                    self.assertIn(f"ref={SHA}", call)
+                    self.assertNotIn(TAG_SHA, call)
 
     def test_the_token_is_not_printed(self):
         ran, calls = self.run_trusted()
@@ -386,6 +403,31 @@ class QualityTests(TrustedMixin, unittest.TestCase):
         self.assertTrue((tmp / ".build" / "keep").exists())
         self.assertFalse((tmp / "stray").exists())
         self.assertFalse((tmp / "dir").exists())
+
+    def test_trusted_reads_the_base_of_a_pr_or_a_manual_run(self):
+        self.assertEqual(step_env(self.trusted_step()).get("BASE"), "${{ github.base_ref || inputs.base }}".strip("\"'"))
+
+    def test_a_manual_runs_bad_base_fails_before_any_gh_call(self):
+        for base in ("release-preview/topic", "-x", "release-preview", "release-0.7.9/x", "release-", "mainline2",
+                     "release-1..2", "feature-x"):
+            with self.subTest(base=base):
+                ran, calls = self.run_trusted(event="workflow_dispatch", base=base)
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertIn("::error::", ran.stdout + ran.stderr)
+                self.assertEqual(calls, [])
+                self.assertNotIn("script", self.out)
+
+    def test_a_manual_runs_good_base_still_pins_the_pushed_sha_without_a_branch_lookup(self):
+        for base in ("release-0.7.9", "mainline", ""):
+            with self.subTest(base=base):
+                ran, calls = self.run_trusted(event="workflow_dispatch", base=base)
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertEqual(self.out.get("sha"), PUSHED)
+                self.assertEqual(self.out.get("script"), "present")
+                self.assertEqual([c for c in calls if "contents/" not in c], [])
+                for call in calls:
+                    self.assertIn(f"ref={PUSHED}", call)
+                    self.assertNotIn("git/ref", call)
 
     def test_trusted_for_a_push_pins_the_pushed_sha_and_asks_the_api_about_no_branch(self):
         step = self.trusted_step()
