@@ -1,0 +1,68 @@
+import ApplicationServices
+import CoreGraphics
+
+public let webAreaRole = "AXWebArea"
+
+public enum ConversationWebAreaRefusal: String, Sendable {
+    case dialog = "a dialog in the page"
+    case moreThanOneList = "more than one message list above the message box"
+    case pageInList = "a page inside the message list"
+    case leftOut = "the message box is in a part that is left out"
+    case notWhole = "the page could not be checked whole"
+    case noFocus = "the message box does not have the focus"
+    case notInPage = "the message box is not in a page"
+    case noList = "no message list yet"
+    case framesUnknown = "the page did not tell where its text is on screen"
+    case unanswered = "a read in the page was not answered yet"
+    case noText = "a message has no text yet"
+    case changed = "the page changed while it was read"
+
+    public var isIncomplete: Bool {
+        switch self {
+        case .noFocus, .notInPage, .noList, .framesUnknown, .unanswered, .noText, .changed: return true
+        case .dialog, .moreThanOneList, .pageInList, .leftOut, .notWhole: return false
+        }
+    }
+}
+
+public struct ConversationListSnapshot<Element> {
+    public let list: Element
+    public let parent: Element
+    public let parentChildren: [Element]
+    public let listChildren: [Element]
+    public let frame: CGRect
+    public let newest: Element
+    public let newestValue: String
+    public let texts: [Element]
+    public let contributors: [Element]
+}
+
+public enum ConversationComposerRules {
+    public static func refuses(role: String, subrole: String?) -> Bool {
+        webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String || subrole.map(webAreaLeftOutSubroles.contains) == true
+    }
+
+    public static func allows(role: String?, subrole: String?) -> Bool {
+        role == kAXTextAreaRole as String && subrole.map(webAreaLeftOutSubroles.contains) != true
+    }
+}
+
+let webAreaDialogSubroles: Set<String> = ["AXApplicationAlertDialog", "AXApplicationDialog"]
+
+let webAreaLeftOutSubroles: Set<String> = webAreaDialogSubroles.union([
+    "AXApplicationAlert", "AXApplicationStatus", "AXUserInterfaceTooltip", "AXLandmarkBanner", "AXLandmarkSearch",
+    "AXApplicationTimer", "AXApplicationMarquee", "AXApplicationLog", "AXLandmarkNavigation", "AXLandmarkComplementary",
+    "AXTabPanel", "AXSecureTextField", "AXSearchField",
+])
+
+let webAreaInputRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSecureTextField"]
+
+let webAreaSkippedRoles = webAreaInputRoles.union([kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole])
+
+let webAreaLogSubrole = "AXApplicationLog"
+
+let webAreaMainSubrole = "AXLandmarkMain"
+
+extension CGRect {
+    var isEmptyArea: Bool { width <= 0 || height <= 0 }
+}

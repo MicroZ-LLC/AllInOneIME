@@ -26,26 +26,28 @@ enum FrontContextReader {
 
     static func read(app: String, pid: pid_t, pointer: CGPoint) throws -> FrontContext? {
         guard !SecureInput.isOn else { throw FrontContextRefusal.privateField }
+        let started = ProcessInfo.processInfo.systemUptime
+        guard decided(app, by: started + budget) else { return nil }
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? app
         let pageTree = AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app)
         if pageTree { PageContextReader.wake(pid: pid) }
         defer { if pageTree { PageContextReader.release(pid: pid) } }
-        let deadline = ProcessInfo.processInfo.systemUptime + (pageTree ? wokenBudget : budget)
+        let deadline = started + (pageTree ? wokenBudget : budget)
         PageContextReader.boundCalls()
         let application = AXUIElementCreateApplication(pid)
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
-        let focused = pageTree ? builtFocus(application, by: deadline)
+        var settled: FrontContext.Source?
+        var passwordTold = false
+        let composer = composerApp(app, pageTree: pageTree) ? app : nil
+        let focused = pageTree ? builtFocus(application, by: deadline, composerOf: composer, taking: { settled = $0 }, password: { passwordTold = true })
             : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
-        switch passwordState(focused, by: deadline) {
-        case false: break
-        case true: throw FrontContextRefusal.passwordField
-        case nil: throw FrontContextRefusal.privateField
-        }
+        if passwordTold { throw FrontContextRefusal.passwordField }
+        if settled == nil { try checkPassword(focused, by: deadline) }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
-            source = conversation(above: focused, app: app, deadline: deadline)
+            source = try composer == nil ? oldPathConversation(above: focused, app: app, in: application, deadline: deadline) : settled
         } else if pageTree || app == safari || electron {
             source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
@@ -73,6 +75,14 @@ enum FrontContextReader {
         return context
     }
 
+    static func checkPassword(_ focused: AXUIElement, by deadline: TimeInterval) throws {
+        switch passwordState(focused, by: deadline) {
+        case false: break
+        case true: throw FrontContextRefusal.passwordField
+        case nil: throw FrontContextRefusal.privateField
+        }
+    }
+
     static func passwordState(_ element: AXUIElement, by deadline: TimeInterval = .infinity) -> Bool? {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return nil }
@@ -87,23 +97,69 @@ enum FrontContextReader {
         passwordState(element, by: deadline) == false
     }
 
-    static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
-        var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
-                                    elements: PageContextReader.elementLimit)
-        walk.tellsSides = ConversationRows.isBubbleChat(app)
-        let source = walk.source(above: focused)
-        if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
-        if walk.cutShort { log.notice("front context: a read not answered in time cut the conversation's read short") }
+    static func decided(_ app: String, by limit: TimeInterval) -> Bool {
+        guard AppClass(app: app) == .chat else { return true }
+        let known = AllInOneIMEInputController.chromiumApps
+        while known.isUnsettled(app) {
+            guard !known.listingFailed(app) else { return false }
+            guard ProcessInfo.processInfo.systemUptime + 0.1 < limit else { return false }
+            // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return true
+    }
+
+    static func oldPathConversation(above focused: AXUIElement, app: String, in application: AXUIElement,
+                                    deadline: TimeInterval) throws -> FrontContext.Source? {
+        let source = conversation(above: focused, app: app, deadline: deadline)
+        _ = try PageContextReader.checkedFocus(application, expected: focused)
         return source
     }
 
-    static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
+    static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
+        var walk = conversationWalk(app: app, deadline: deadline)
+        let source = walk.source(above: focused)
+        if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
+        if walk.cutShort { logCutShort() }
+        return source
+    }
+
+    static func conversationWalk(app: String, deadline: TimeInterval) -> ConversationWalk<AXTree> {
+        var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
+                                    elements: PageContextReader.elementLimit)
+        walk.tellsSides = ConversationRows.isBubbleChat(app)
+        walk.readsWebArea = false
+        return walk
+    }
+
+    static func logCutShort() {
+        log.notice("front context: a read not answered in time cut the conversation's read short")
+    }
+
+    static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval, composerOf app: String? = nil,
+                           taking take: ((FrontContext.Source) -> Void)? = nil, password: (() -> Void)? = nil) -> AXUIElement? {
+        var wait = ComposerWait()
         while true {
             guard !SecureInput.isOn else { return nil }
-            if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-               let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25) {
+            switch focusPoll(application, by: deadline) {
+            case .unanswered: if wait.graceOver { return nil }
+            case .nothing: wait = ComposerWait()
+            case let .focused(focused, role):
                 let subrole = ConversationReader.string(focused, kAXSubroleAttribute, by: deadline, perCall: 0.25)
-                if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) { return focused }
+                if let app, let take, role == kAXTextAreaRole as String {
+                    switch takeSettled(focused, in: application, app: app, wait: &wait, by: deadline, taking: take) {
+                    case .taken: return focused
+                    case .password:
+                        password?()
+                        return focused
+                    case .refused: return nil
+                    case .waiting: break
+                    }
+                } else if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) {
+                    return focused
+                } else {
+                    wait = ComposerWait()
+                }
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // swiftlint:disable:next blocking_call - the reader's own thread, never the main one

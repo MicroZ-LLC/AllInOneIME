@@ -98,7 +98,10 @@ extension SessionServices {
         services.frontContextAllowed = { AXIsProcessTrusted() }
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
         services.wakesTree = { app in
-            app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false
+            app.map {
+                FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0)
+                    || AllInOneIMEInputController.chromiumApps.isBrandedChromium($0)
+            } ?? false
         }
         services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
         @Sendable func paths(_ rows: [SearchResult]) -> [String] { rows.filter { $0.webURL == nil }.map(\.path) }

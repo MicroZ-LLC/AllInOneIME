@@ -44,14 +44,14 @@ language pack updates (a download that can bring code that runs on this Mac), an
   or a sidebar, a table such as an inbox's other emails, a list of links such as other chats), and nothing where that
   shows nothing (never the rest of the window in its place); a page that gives no structure to tell by (no landmarks,
   tables or lists of links, under 200 characters before the box) gives what it shows, as a one-line box does; the same
-  for `@reply` and `@agent`; a Chromium browser's page tree is turned on for the read and off after, and so is a web view host
-  app's (Microsoft Teams); an Electron app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a
+  for `@reply` and `@agent`; a Chromium browser's page tree is turned on for the read and off after, and so are a web view host
+  app's (Microsoft Teams) and an app's built like Chrome under a name of its own (Lark); an Electron app's is woken as for its fields), the files selected in Finder (their names and paths, and the first characters of a
   plain-text file, which the panel says goes too), or any other window's title and visible content (not a toolbar's or a
   format bar's controls). It goes with sensitive information hidden as for any request; a question asked with it isn't
   kept in your recent questions. Never read: during secure input, in an app with No AI, in a field the Mac hasn't told is
   no password field (nor any password field's value), in a terminal or a password manager, the input method's own
   windows, with a selection or something pasted (they are what goes), with the switch off; a file selected in Finder on a
-  network volume isn't opened. A pause or a read under way is dropped when you leave the field or the Mac locks or
+  network volume isn't opened. In Lark, an app built like Chrome under a name of its own, only the one message list right above the message box that has the cursor is read, nothing else on the page, and nothing at all while the page holds a dialog, while that can't be told for sure (two lists, a page inside the list, no list yet), or while a read goes unanswered; Teams keeps what this text says for fields. A pause or a read under way is dropped when you leave the field or the Mac locks or
   sleeps. AllInOneIME keeps nothing of it and logs only its kind and length; a CLI answering questions keeps it in that
   CLI's own session history, as it keeps the questions.
 - Your name (Settings → More Settings → Privacy → "Your name", `yourName`; empty by default, never filled in for you, never

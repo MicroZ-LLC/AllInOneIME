@@ -58,6 +58,7 @@ struct AuditMacPlatformTests {
         func frame(of element: Elem) -> CGRect? { element.frameResult }
         func visibleText(of element: Elem) -> String? { element.visibleResult }
         func selectsText(_ element: Elem) -> Bool { false }
+        func answer(focusOf element: Elem) -> AccessibilityAnswer<Bool> { .told(false) }
         func same(_ element: Elem, _ other: Elem) -> Bool { element.id == other.id }
     }
 

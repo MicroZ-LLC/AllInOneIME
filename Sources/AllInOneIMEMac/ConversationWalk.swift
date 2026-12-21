@@ -8,6 +8,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var pieces: [ConversationRows.Piece] = []
     private var listFrame: CGRect?
     public var tellsSides = true
+    public var readsWebArea = true
     private var sides: Bool { tellsSides && !inPage }
     private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
     private var shape = ConversationShape(role: nil)
@@ -20,6 +21,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public private(set) var name: String?
     public private(set) var refusal: ConversationShape.Refusal?
     public private(set) var cutShort = false
+    public private(set) var webAreaRefusal: ConversationWebAreaRefusal?
+    public private(set) var messageNodes = 0
+    public private(set) var webArea: Tree.Element?
+    public private(set) var messageListSnapshot: ConversationListSnapshot<Tree.Element>?
     public var inPage: Bool { shape.inPage }
     public var inToolbar: Bool { shape.inToolbar }
     public var noConversation: Bool { shape.fieldRefusal != nil }
@@ -100,9 +105,36 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
+        if readsWebArea, inComposerWalk(field) { return source(composer: field) }
         guard let text = messages(above: field) else { return nil }
         if let rows { return .conversation(name: name, messages: rows) }
         return .conversation(name: name, messages: text.components(separatedBy: "\n"), rows: false)
+    }
+
+    public mutating func source(composer: Tree.Element) -> FrontContext.Source? {
+        var page = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+        defer {
+            (cutShort, webAreaRefusal, messageNodes) = (page.cutShort, page.refusal, page.messageNodes)
+            (webArea, messageListSnapshot) = (page.web, page.snapshot)
+        }
+        return page.source(composer: composer)
+    }
+
+    public func texts(of snapshot: ConversationListSnapshot<Tree.Element>) -> [Tree.Element]? {
+        var page = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+        return page.texts(of: snapshot)
+    }
+
+    private func inComposerWalk(_ field: Tree.Element) -> Bool {
+        guard tree.string(field, kAXRoleAttribute) == kAXTextAreaRole as String else { return false }
+        if case .told(false) = tree.answer(focusOf: field) { return false }
+        var current = field
+        for _ in 0..<Self.levels {
+            guard let parent = tree.parent(of: current) else { return false }
+            if tree.string(parent, kAXRoleAttribute) == webAreaRole { return true }
+            current = parent
+        }
+        return false
     }
 
     private static var levels: Int { 48 }
@@ -123,7 +155,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
 
     private mutating func decisive(_ element: Tree.Element, _ name: String, rules: Bool = false) -> String? {
         guard case let .told(value) = heed(tree.answer(element, name), rules: rules) else { return nil }
-        return value
+        return value?.isEmpty == true ? nil : value
     }
 
     private mutating func heed<Value>(_ answer: AccessibilityAnswer<Value>, rules: Bool = false) -> AccessibilityAnswer<Value> {
@@ -157,8 +189,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             fieldMet = true
             return
         }
-        guard case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
-              subrole != kAXSecureTextFieldSubrole as String else { return }
+        guard role != "AXSecureTextField", case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
+              subrole != kAXSecureTextFieldSubrole as String, subrole != "AXLandmarkSearch" else { return }
         if depth == 0, endsPane(element, role: role, subrole: subrole, inPage: inPage) {
             paneEnded = true
             return
