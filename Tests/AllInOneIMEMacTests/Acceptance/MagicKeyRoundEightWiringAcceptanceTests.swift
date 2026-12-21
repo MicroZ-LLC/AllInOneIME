@@ -165,4 +165,10 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(branch.lowerBound < timeline.lowerBound, "the Reduce Motion branch does not come before the TimelineView")
         #expect(!popover.contains("reduceMotion || phase"), "the blink still runs under Reduce Motion")
     }
+
+    @Test func theCaretUsesTheLayoutsBlinkRuleAndNoArithmeticOfItsOwn() throws {
+        let popover = try Self.source("MagicKeyPopover.swift")
+        #expect(popover.contains("MagicKeyLayout.caretVisible(elapsed:"), "the caret does not use MagicKeyLayout.caretVisible(elapsed:")
+        #expect(!popover.contains("% 2"), "the popover still does its own blink arithmetic")
+    }
 }

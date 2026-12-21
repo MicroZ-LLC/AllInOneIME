@@ -46,4 +46,12 @@ struct MagicKeyLayoutAcceptanceTests {
         #expect(MagicKeyLayout.keyWidth(height: MagicKeyLayout.recorderKeyHeight, isSpace: true) == 52)
         #expect(MagicKeyLayout.keyWidth(height: MagicKeyLayout.recommendedKeyHeight, isSpace: true) == 40)
     }
+
+    @Test func theCaretBlinksEveryHalfSecondAndStartsVisible() {
+        #expect(MagicKeyLayout.caretBlink == 0.53)
+        let visible: [Double] = [-1, -0.53, -0.0001, 0, 0.2, 0.5299, 0.53 + 0.53, 1.3]
+        let hidden: [Double] = [0.53, 0.8, 0.53 + 0.53 - 0.0001, 1.59, 2.0]
+        for elapsed in visible { #expect(MagicKeyLayout.caretVisible(elapsed: elapsed), "elapsed \(elapsed) is hidden") }
+        for elapsed in hidden { #expect(!MagicKeyLayout.caretVisible(elapsed: elapsed), "elapsed \(elapsed) is visible") }
+    }
 }
