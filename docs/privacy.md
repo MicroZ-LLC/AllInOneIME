@@ -52,7 +52,7 @@ language pack updates (a download that can bring code that runs on this Mac), an
   no password field (nor any password field's value; in Chromium browsers and apps built like them, such as Teams and
   Lark, the Mac doesn't tell the message box, so the page that has the focus is checked instead, and a password box
   there turns on secure input; while the page itself has the focus (Lark, and Teams), only text the page holds
-  above its one message box (the one that holds the focus: a search box, or a box inside text marked as an alert, a
+  above its one message box (the one that holds the focus: a box marked as a search box, or a box inside text marked as an alert, a
   status, a tooltip, a banner or a search, never counts) and within that box's column is taken, never text marked as an
   alert, a status, a tooltip, a banner or a search, and nothing when the page doesn't tell where its text is on screen
   or that the box holds the focus, holds a pane or a dialog marked as beside the chat, can't be checked whole, or has a

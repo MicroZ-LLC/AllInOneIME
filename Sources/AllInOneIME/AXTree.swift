@@ -21,10 +21,7 @@ struct AXTree: AccessibilityTree {
     }
 
     func answer(focusOf element: AXUIElement) -> AccessibilityAnswer<Bool> {
-        ask(element, kAXFocusedAttribute).map { value in
-            guard let value, CFGetTypeID(value) == CFBooleanGetTypeID() else { return false }
-            return CFBooleanGetValue(unsafeBitCast(value, to: CFBoolean.self))
-        }
+        ask(element, kAXFocusedAttribute).map { ($0 as? Bool) ?? false }
     }
 
     private func ask(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<CFTypeRef?> {

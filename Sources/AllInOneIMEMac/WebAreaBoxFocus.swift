@@ -22,8 +22,11 @@ struct WebAreaBoxFocus<Tree: AccessibilityTree> {
         case .unanswered: return .unanswered
         case .timeUp: return .notWhole
         }
-        guard case let .told(children) = tree.answer(childrenOf: element) else {
-            return tree.timeUp ? .notWhole : .unanswered
+        let children: [Tree.Element]
+        switch tree.answer(childrenOf: element) {
+        case let .told(told): children = told
+        case .unanswered: return .unanswered
+        case .timeUp: return .notWhole
         }
         guard depth < Self.depthLimit || children.isEmpty else { return .notWhole }
         for child in children {
