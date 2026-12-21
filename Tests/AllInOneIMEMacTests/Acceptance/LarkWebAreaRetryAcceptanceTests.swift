@@ -57,7 +57,7 @@ struct LarkWebAreaRetryAcceptanceTests {
         LarkRun.expectRead(hidden, Array(LarkConversation.transcript.dropLast()), without: [newest], "premise: the newest message is hidden")
         let report = try pages.run([focusing, hide, hook])
         LarkRun.expectRead(report, LarkConversation.transcript, "the list grew while the first read was taking its values")
-        let probe = texts[texts.count - 2]
+        let probe = texts[0]
         let grown = LarkRun.reads(report, of: probe, "AXValue"), steady = LarkRun.reads(hidden, of: probe, "AXValue")
         #expect(grown > steady, "the grown list needed no third complete read: \(grown) value reads against \(steady)")
         #expect(grown >= 3, "the grown list was given after \(grown) value reads of one message")
