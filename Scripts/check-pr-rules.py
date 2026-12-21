@@ -520,10 +520,12 @@ def read_linked(reader, repo: str, number: int) -> Optional[Pr]:
     return reader.read(repo, number)
 
 
-def walk_chain(reader, repo: str, number: Optional[int], first: Optional[Ref]) -> Tuple[List[str], List[str]]:
+def walk_chain(reader, repo: str, number: Optional[int], first: Optional[Ref]
+               ) -> Tuple[List[str], List[str], List[Ref]]:
     seen = {(repo, number)} if number is not None else set()
     names = [label_of(repo, number, repo)]
     errors: List[str] = []
+    read: List[Ref] = []
     ref = first
     here = repo
     links = 0
@@ -542,12 +544,17 @@ def walk_chain(reader, repo: str, number: Optional[int], first: Optional[Ref]) -
                 "check the 'Follow-up of:' line."
             )
             break
-        linked = read_linked(reader, target[0], target[1])
+        try:
+            linked = read_linked(reader, target[0], target[1])
+        except ReadError as error:
+            errors.append(f"{error}")
+            break
         if linked is None:
             errors.append(
                 f"{shown} isn't a pull request: fix the 'Follow-up of:' line to name the PR whose fix this one follows."
             )
             break
+        read.append(Ref(*target))
         if not linked.merged:
             errors.append(
                 f"{shown} isn't merged: a follow-up follows a merged PR. Fix the 'Follow-up of:' line, "
@@ -566,7 +573,7 @@ def walk_chain(reader, repo: str, number: Optional[int], first: Optional[Ref]) -
             break
         ref = fields.follow_up_of
         here = target[0]
-    return names, errors
+    return names, errors, read
 
 
 def has_label(labels: List[str], wanted: str) -> bool:
@@ -727,16 +734,14 @@ def follow_up_command(args) -> int:
 def check_chain(args, reader, fields: Fields, current: Tuple[Optional[int], Pr], labels: List[str]) -> int:
     number, pr = current
     errors = list(fields.errors)
-    try:
-        names, chain_errors = walk_chain(reader, args.repo, number, fields.follow_up_of)
-    except ReadError as error:
-        names, chain_errors = [label_of(args.repo, number, args.repo)], [f"{error}"]
+    names, chain_errors, read = walk_chain(reader, args.repo, number, fields.follow_up_of)
     depth = len(names) - 1
     problem = None
     if depth >= 3:
         problem = owner_label_problem(reader, args.repo, number, pr, labels, args.labels is not None)
     errors += chain_errors + chain_rule_errors(depth, names, fields.why, labels, problem)
-    errors += manual_verification_errors(reader, args.repo, fields.follow_up_of)
+    for ref in read or [fields.follow_up_of]:
+        errors += manual_verification_errors(reader, args.repo, ref)
     print(f"Follow-up {depth}: {' -> '.join(names)}." if depth else "Not a follow-up.")
     if errors:
         report_errors(errors)
