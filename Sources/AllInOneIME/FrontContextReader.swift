@@ -40,11 +40,7 @@ enum FrontContextReader {
         let focused = pageTree ? builtFocus(application, by: deadline, composerOf: composer, taking: { settled = $0 })
             : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
-        switch passwordState(focused, by: deadline) {
-        case false: break
-        case true: throw FrontContextRefusal.passwordField
-        case nil: throw FrontContextRefusal.privateField
-        }
+        if settled == nil { try checkPassword(focused, by: deadline) }
         var source: FrontContext.Source?
         if AppClass(app: app) == .chat {
             source = composer == nil ? conversation(above: focused, app: app, deadline: deadline) : settled
@@ -73,6 +69,14 @@ enum FrontContextReader {
         if let refusal { throw refusal }
         if walked { _ = try PageContextReader.checkedFocus(application, expected: focused) }
         return context
+    }
+
+    static func checkPassword(_ focused: AXUIElement, by deadline: TimeInterval) throws {
+        switch passwordState(focused, by: deadline) {
+        case false: break
+        case true: throw FrontContextRefusal.passwordField
+        case nil: throw FrontContextRefusal.privateField
+        }
     }
 
     static func passwordState(_ element: AXUIElement, by deadline: TimeInterval = .infinity) -> Bool? {

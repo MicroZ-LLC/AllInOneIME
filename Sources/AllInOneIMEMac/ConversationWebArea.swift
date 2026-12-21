@@ -10,6 +10,8 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     }
 
     struct List {
+        var root: Tree.Element
+        var span: ClosedRange<CGFloat>
         var texts: [Text] = []
         var visited = 0
     }
@@ -20,6 +22,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
     private(set) var cutShort = false
     private(set) var web: Tree.Element?
     private(set) var messageNodes = 0
+    private(set) var listRoot: Tree.Element?
 
     init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
@@ -32,7 +35,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         guard surveyed(page), let list = list(above: composer, chain: chain) else { return nil }
         guard let lines = newest(in: list.texts), holdsFocus(composer) else { return nil }
         guard !tree.timeUp else { return stop(.notWhole) }
-        messageNodes = list.visited
+        (messageNodes, listRoot) = (list.visited, list.root)
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
     }
@@ -115,9 +118,9 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         guard seen < elements, !tree.timeUp else { return halt(.notWhole) }
         seen += 1
         guard let role = read(element, kAXRoleAttribute) else { return false }
-        if role.map(webAreaInputRoles.contains) == true || role == kAXStaticTextRole as String { return true }
         guard let subrole = read(element, kAXSubroleAttribute) else { return false }
         if subrole.map(webAreaDialogSubroles.contains) == true { return halt(.dialog) }
+        if role.map(webAreaInputRoles.contains) == true || role == kAXStaticTextRole as String { return true }
         guard let kids = children(of: element) else { return false }
         guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }
         for child in kids where !survey(child, depth: depth + 1, seen: &seen) { return false }
@@ -130,14 +133,15 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             guard count < characters else { break }
             switch tree.answer(text.element, kAXValueAttribute) {
             case let .told(value):
-                guard let value, !value.isEmpty else { return stop(.noText) }
+                guard let value else { return stop(.noText) }
+                if value.isEmpty { continue }
                 lines.append(value)
                 count += value.count
             case .unanswered: return unanswered()
             case .timeUp: return stop(.notWhole)
             }
         }
-        return lines.reversed()
+        return lines.isEmpty ? stop(.noText) : lines.reversed()
     }
 
     private static func onScreen(_ texts: [Text]) -> [Text] {

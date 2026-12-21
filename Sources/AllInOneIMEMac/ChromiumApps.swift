@@ -95,7 +95,10 @@ public enum ChromiumApps {
             (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
         }
 
-        public func isChromium(_ bundleID: String?) -> Bool { kind(of: bundleID).chromium }
+        public func isChromium(_ bundleID: String?) -> Bool {
+            let kind = kind(of: bundleID)
+            return kind.chromium || kind.unprobed != nil
+        }
 
         public func isElectron(_ bundleID: String?) -> Bool { kind(of: bundleID).electron }
 
@@ -121,7 +124,7 @@ public enum ChromiumApps {
                 if let looked = missing[bundleID], time - looked < retry { return .neither }
                 return nil
             }
-            if let known { return known.unprobed == nil || Thread.isMainThread ? known : probed(bundleID, known) }
+            if let known { return settled(bundleID, known) }
             let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
@@ -131,11 +134,28 @@ public enum ChromiumApps {
                 lock.withLock { missing[bundleID] = time }
                 return .neither
             }
-            lock.withLock { (apps[bundleID], missing[bundleID]) = (found, nil) }
-            guard found.unprobed != nil else { return found }
-            if !Thread.isMainThread { return probed(bundleID, found) }
-            probeInBackground(bundleID, found)
-            return found
+            let stored = lock.withLock { () -> Kind in
+                missing[bundleID] = nil
+                if let existing = apps[bundleID] { return existing }
+                apps[bundleID] = found
+                return found
+            }
+            return settled(bundleID, stored)
+        }
+
+        private func settled(_ bundleID: String, _ kind: Kind) -> Kind {
+            guard kind.unprobed != nil else { return kind }
+            guard Thread.isMainThread else { return claim(bundleID) ? finishProbe(bundleID, kind) : afterProbe(bundleID, kind) }
+            if claim(bundleID) { DispatchQueue.global(qos: .userInitiated).async { [self] in _ = finishProbe(bundleID, kind) } }
+            return kind
+        }
+
+        private func afterProbe(_ bundleID: String, _ kind: Kind) -> Kind {
+            while lock.withLock({ probing.contains(bundleID) }) {
+                // swiftlint:disable:next blocking_call - never the main thread: the caller checked
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+            return lock.withLock { apps[bundleID] } ?? kind
         }
 
         private func cheapKind(bundle: URL, names: [String]) -> Kind {
@@ -146,18 +166,18 @@ public enum ChromiumApps {
             return kind
         }
 
-        private func probed(_ bundleID: String, _ cheap: Kind) -> Kind {
+        private func claim(_ bundleID: String) -> Bool { lock.withLock { probing.insert(bundleID).inserted } }
+
+        private func finishProbe(_ bundleID: String, _ cheap: Kind) -> Kind {
             guard let pending = cheap.unprobed else { return cheap }
             var found = cheap
             found.branded = ChromiumApps.hasBrandedChromium(bundle: pending.bundle, frameworks: pending.names)
             (found.chromium, found.unprobed) = (found.branded, nil)
-            lock.withLock { apps[bundleID] = found }
+            lock.withLock {
+                apps[bundleID] = found
+                probing.remove(bundleID)
+            }
             return found
-        }
-
-        private func probeInBackground(_ bundleID: String, _ cheap: Kind) {
-            guard lock.withLock({ probing.insert(bundleID).inserted }) else { return }
-            DispatchQueue.global(qos: .utility).async { [self] in _ = probed(bundleID, cheap) }
         }
     }
 }

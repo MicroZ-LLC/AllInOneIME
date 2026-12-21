@@ -14,14 +14,19 @@ extension FrontContextReader {
 
     struct CompleteRead {
         let web: AXUIElement
+        let list: AXUIElement
         let nodes: Int
-        let endedAt: TimeInterval
+        let lines: [String]
+        func agrees(with other: CompleteRead) -> Bool {
+            CFEqual(web, other.web) && CFEqual(list, other.list) && nodes == other.nodes && lines == other.lines
+        }
     }
 
     struct ComposerWait {
         var composer: AXUIElement?
         var since: TimeInterval?
         var refusedAt: TimeInterval?
+        var lastRead: TimeInterval?
         var complete: CompleteRead?
         var logged: Set<String> = []
 
@@ -31,6 +36,10 @@ extension FrontContextReader {
         }
 
         mutating func log(_ reason: String) -> Bool { logged.insert(reason).inserted }
+
+        mutating func refuse() { refusedAt = ProcessInfo.processInfo.systemUptime }
+
+        mutating func loseFocus() { (since, complete) = (nil, nil) }
     }
 
     enum ComposerStep {
@@ -43,6 +52,10 @@ extension FrontContextReader {
         if let refusedAt = wait.refusedAt {
             return ProcessInfo.processInfo.systemUptime - refusedAt >= refusedPageGrace ? .refused : .waiting
         }
+        guard case .told(true) = AXTree(deadline: deadline).answer(focusOf: composer) else {
+            wait.loseFocus()
+            return .waiting
+        }
         guard let source = settledConversation(composer, in: application, app: app, wait: &wait, by: deadline) else { return .waiting }
         take(source)
         return .taken
@@ -54,11 +67,18 @@ extension FrontContextReader {
         let since = wait.since ?? now
         wait.since = since
         guard now - since >= webAreaSettle else { return nil }
-        if let previous = wait.complete, now - previous.endedAt < completeReadGap { return nil }
+        if let last = wait.lastRead, now - last < completeReadGap { return nil }
+        switch passwordState(composer, by: deadline) {
+        case false: break
+        case true: wait.refuse()
+            return nil
+        case nil: return nil
+        }
         var walk = conversationWalk(app: app, deadline: deadline)
         let source = walk.source(composer: composer)
         note(walk, in: &wait)
-        guard source != nil, let web = walk.webArea else {
+        defer { wait.lastRead = ProcessInfo.processInfo.systemUptime }
+        guard let source, case let .conversation(_, lines, _) = source, let web = walk.webArea, let list = walk.messageList else {
             wait.complete = nil
             return nil
         }
@@ -66,16 +86,16 @@ extension FrontContextReader {
             wait = ComposerWait()
             return nil
         }
-        let read = CompleteRead(web: web, nodes: walk.messageNodes, endedAt: ProcessInfo.processInfo.systemUptime)
+        let read = CompleteRead(web: web, list: list, nodes: walk.messageNodes, lines: lines)
         let previous = wait.complete
         wait.complete = read
-        guard let previous, CFEqual(previous.web, web), previous.nodes == read.nodes else { return nil }
+        guard let previous, previous.agrees(with: read) else { return nil }
         return source
     }
 
     private static func note(_ walk: ConversationWalk<AXTree>, in wait: inout ComposerWait) {
         if let reason = walk.webAreaRefusal {
-            if !reason.isIncomplete { wait.refusedAt = ProcessInfo.processInfo.systemUptime }
+            if !reason.isIncomplete { wait.refuse() }
             if wait.log(reason.rawValue) { log.notice("front context: no conversation taken (\(reason.rawValue, privacy: .public))") }
         }
         if walk.cutShort, wait.log("cut short") { logCutShort() }
@@ -89,8 +109,9 @@ extension FrontContextReader {
         guard case .told(true) = tree.answer(focusOf: composer) else { return false }
         var current = composer
         for _ in 0..<48 {
-            guard let parent = tree.parent(of: current) else { return false }
-            if tree.string(parent, kAXRoleAttribute) == webAreaRole { return CFEqual(parent, web) }
+            guard let parent = tree.parent(of: current),
+                  case let .told(role) = tree.answer(parent, kAXRoleAttribute) else { return false }
+            if role == webAreaRole { return CFEqual(parent, web) }
             current = parent
         }
         return false
