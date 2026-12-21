@@ -54,7 +54,7 @@ enum Review076SecondPassChild {
         let mainFile = scratch.appendingPathComponent("main.swift")
         try (String(main[..<cut.upperBound]) + String(Review076P2Harness.swift[..<last.lowerBound]) + Review076ThirdPassChild.ways
              + AboutOffMainReviewChild.ways + StartTryFieldReviewChild.ways + KeySyncOffChild.ways
-             + ReportDraftReviewChild.ways + ways)
+             + ReportDraftReviewChild.ways + OnDeviceModelUntouchedChild.ways + ways)
             .write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.sorted { $0.path < $1.path }
@@ -325,7 +325,8 @@ enum Review076SecondPassChild {
                 // The third pass's ways (Review076ThirdPassChild.swift), the About review's (AboutOffMainReviewChild.swift),
                 // the start's try step, 4 (StartTryFieldReviewChild.swift), key sync turned off during a round
                 // (KeySyncOffChild.swift), then `@reportissue`'s second review (ReportDraftReviewChild.swift).
-                guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) || reportDraftReview(way) else {
+                guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) || reportDraftReview(way)
+                        || onDeviceUntouched(way) else {
                     print("FAIL unknown way \(way)")
                     exit(2)
                 }

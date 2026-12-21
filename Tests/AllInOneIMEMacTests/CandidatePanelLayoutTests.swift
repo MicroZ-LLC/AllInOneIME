@@ -834,7 +834,8 @@ private enum LayoutChild {
             view.model = long(3, highlighted: 0)
             view.setFrameSize(view.contentSize)
             func widths() -> [CGFloat] {
-                (view.accessibilityChildren() ?? []).compactMap { ($0 as? NSAccessibilityElement)?.accessibilityFrameInParentSpace().width }
+                (view.accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityElement }.filter { $0.accessibilityRole() == .row }
+                    .map { $0.accessibilityFrameInParentSpace().width }
             }
             _ = widths()
             view.minimumWidth = view.contentSize.width + 200
