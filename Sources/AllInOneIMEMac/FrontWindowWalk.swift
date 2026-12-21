@@ -35,7 +35,11 @@ public struct FrontWindowWalk<Tree: AccessibilityTree> {
             missed = true
             return node
         }
-        for child in tree.children(of: element) {
+        guard case let .told(children) = tree.answer(childrenOf: element) else {
+            missed = true
+            return node
+        }
+        for child in children {
             guard visited < elements, characters < ReplyContext.Limits.message * 2, !tree.timeUp else { break }
             if let viewport, let frame = tree.frame(of: child), frame.height <= 1 || !frame.intersects(viewport) { continue }
             node.children.append(walk(child, viewport: viewport, depth: depth + 1))
