@@ -189,7 +189,7 @@ class TrustedMixin:
         env = dict(EVENT=event, CI_REPO="owner/name", BASE=base, PUSHED_SHA=pushed, GH_TOKEN="synthetic-token",
                    GITHUB_REPOSITORY="owner/name", GITHUB_EVENT_NAME=event, GITHUB_OUTPUT=str(tmp / "out"),
                    RUNNER_TEMP=str(tmp / "runner"), STUB_CALLS=str(tmp / "calls"), STUB_SHA=sha, STUB_LISTING=listing,
-                   STUB_SCRIPT=script, STUB_FAIL=fail, STUB_TAG_SHA=TAG_SHA)
+                   STUB_SCRIPT=script, STUB_FAIL=fail, STUB_TAG_SHA=TAG_SHA, PR_BASE="")
         ran = bash(run_script(self.trusted_step()), env, cwd=tmp, path=str(bin_dir))
         self.out = dict(line.split("=", 1) for line in (tmp / "out").read_text().splitlines() if "=" in line)
         self.script_path = tmp / "runner" / "ci-checkout.sh"
