@@ -323,9 +323,12 @@ class Policy(unittest.TestCase):
         self.assertEqual(follow_up["steps"][-1].get("id"), "check")
         repro_steps = [step for step in steps(mac) if step.get("id") == "repro" or "REPRO_TESTS" in repr(step.get("env"))]
         self.assertEqual(len(repro_steps), 1)
-        self.assertEqual(expression(repro_steps[0].get("if")),
-                         "!cancelled() && needs.follow-up-check.outputs.repro == 'true' && "
-                         "!github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true'")
+        checkout_ids = [x.get("id") for x in steps(mac) if "ci-checkout.sh" in (x.get("run") or "")]
+        self.assertTrue(checkout_ids[0], "the checkout step has an id")
+        self.assertEqual(set(expression(repro_steps[0].get("if")).split(" && ")), {
+            "!cancelled()", f"steps.{checkout_ids[0]}.outcome == 'success'",
+            "needs.follow-up-check.outputs.repro == 'true'", "!github.event.pull_request.draft",
+            "needs.follow-up-check.outputs.draft != 'true'"})
         self.assertEqual(repro_steps[0].get("id"), "repro")
         run = repro_steps[0]["run"]
         self.assertIn('echo "result=passed" >> "$GITHUB_OUTPUT"', run)
@@ -358,7 +361,8 @@ class Policy(unittest.TestCase):
                         NEEDS_UPDATE="false", DRAFT="false", FOLLOW_UP="success", REPRO="skipped",
                         NEEDS_REPRO="false")
             case.update(given)
-            expected = case["FORK"] == "false" and case["CHANGES"] == case["LINT"] == "success" and \
+            known = case["NEEDS_MAC"] in ("true", "false") and case["NEEDS_UPDATE"] in ("true", "false")
+            expected = known and case["FORK"] == "false" and case["CHANGES"] == case["LINT"] == "success" and \
                 passed(case["MAC"], case["NEEDS_MAC"]) and case["FOLLOW_UP"] == "success" and \
                 passed(case["REPRO"], case["NEEDS_REPRO"])
             with self.subTest(**case):
@@ -372,6 +376,12 @@ class Policy(unittest.TestCase):
                         for needs in ("true", "false", ""):
                             for draft in ("true", "false", ""):
                                 check(FORK=fork, CHANGES=changes, LINT=lint, MAC=mac, NEEDS_MAC=needs, DRAFT=draft)
+        for update in ("true", "false", "", "maybe"):
+            check(NEEDS_UPDATE=update)
+            check(NEEDS_UPDATE=update, MAC="skipped", NEEDS_MAC="false")
+        for needs in ("maybe", "True", "1"):
+            check(NEEDS_MAC=needs)
+            check(NEEDS_MAC=needs, MAC="skipped")
         for follow_up in results:
             for repro in results:
                 for needs in ("true", "false", ""):
@@ -381,15 +391,15 @@ class Policy(unittest.TestCase):
     def mac_steps(self):
         mac = self.quality["mac-test"]
         checkout = [s for s in steps(mac) if "ci-checkout.sh" in (s.get("run") or "")]
-        review = [s for s in steps(mac) if "review.py" in (s.get("run") or "")]
-        self.assertEqual((len(checkout), len(review)), (1, 1))
-        others = [s for s in steps(mac) if s is not checkout[0] and s is not review[0]]
+        self.assertEqual(len(checkout), 1)
+        self.assertEqual([s for s in steps(mac) if "review" in repr(s).lower()], [])  # the review is review.yml's
+        others = [s for s in steps(mac) if s is not checkout[0]]
         repro = [s for s in steps(mac) if s.get("id") == "repro"]
         self.assertEqual(len(repro), 1)
-        return mac, checkout[0], review[0], others, repro[0]
+        return mac, checkout[0], others, repro[0]
 
     def test_repro_steps_run_the_prs_tests_on_the_mac_mini_without_a_token(self):
-        mac, checkout, review, others, repro = self.mac_steps()
+        mac, checkout, others, repro = self.mac_steps()
         self.assertEqual(mac["runs-on"], ["self-hosted", "macmini-ci"])
         for step in others:
             for key in ("env", "with"):
@@ -399,14 +409,13 @@ class Policy(unittest.TestCase):
         self.assertNotIn("github.token", repr(mac.get("env")))
         self.assertNotIn("secrets.", repr(mac.get("env")))
         self.assertIn("github.token", repr(checkout.get("env")))
-        self.assertIn("github.token", repr(review.get("env")))
         text = "\n".join(s.get("run") or "" for s in others) + repr(others)
         self.assertIn("HEAD:Makefile", text)
         self.assertIn("repro-thirdparty", text)
         self.assertRegex(repro["run"], r"for name in [^;]*\bGH_TOKEN GITHUB_TOKEN; do\s+unset \"\$name\"")
 
-    def test_only_the_checkout_and_the_review_steps_get_a_token(self):
-        mac, checkout, review, others, repro = self.mac_steps()
+    def test_only_the_checkout_step_gets_a_token_and_the_job_only_reads(self):
+        mac, checkout, others, repro = self.mac_steps()
         for step in others:
             env = repr(step.get("env"))
             for name in ("GH_TOKEN", "GITHUB_TOKEN", "CI_TOKEN"):
@@ -415,10 +424,10 @@ class Policy(unittest.TestCase):
             step, = (s for s in others if (s.get("name") or "").startswith(name))
             self.assertNotIn("TOKEN", repr(step.get("env")))
         self.assertEqual(sorted(k for k in as_map(checkout.get("env")) if "TOKEN" in k), ["CI_TOKEN"])
-        self.assertEqual(sorted(k for k in as_map(review.get("env")) if "TOKEN" in k), ["GH_TOKEN"])
+        self.assertEqual(as_map(mac.get("permissions")), {"contents": "read"})
 
     def test_repro_steps_keep_nothing_on_the_mac_mini_between_runs(self):
-        mac, checkout, review, others, repro = self.mac_steps()
+        mac, checkout, others, repro = self.mac_steps()
         text = "\n".join(s.get("run") or "" for s in others) + repr(mac.get("env")) + \
             "".join(repr(s.get("env")) for s in others)
         self.assertNotIn("RUNNER_WORKSPACE", text)
