@@ -701,6 +701,9 @@ no-comments:
 
 pr-rules:
 	python3 -B Scripts/test_check_pr_rules.py
+	python3 -B Scripts/test_ci_checkout.py
+	python3 -B Scripts/test_ci_workflows.py
+	python3 -B .github/review/test_review.py
 
 pipeline-check:
 	python3 -B .github/agent/test_pipeline.py

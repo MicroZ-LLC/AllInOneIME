@@ -44,7 +44,7 @@
 > 从旧版本更新后，AllInOneIME 存在钥匙串里的每个 key，macOS 都会问一次登录密码：输入后点「始终允许」。只从
 > [GitHub Releases](https://github.com/MicroZ-LLC/AllInOneIME/releases) 或 [allinoneime.com](https://allinoneime.com/zh/) 下载。
 
-一个 macOS 输入法。句子开头打 `@` 就是命令，写完按 ⏎ 执行：`@improve` 让 AI 润色、给几种说法，`@translate` 翻译成你选的语言，`@question` 提问，`@agent` 交给 Claude Code、Gemini CLI、Kiro CLI 等编程 agent，`@open` 找文件、App 或打开网址。不用记命令名：打魔法键（默认是 `@`）再打你想要的（`@saf`、`@3*7+2`、`@明天下午3点开会`、一句话），列表就列出能拿它做什么，最可能的在前面（[一个 @](docs/zh-CN/commands.md#一个-想做什么直接说新)）。不打 `@` 时，按键照常交给 App。它还能打中文（拼音，基于 Rime 和雾凇拼音）、法语、韩语（韩文）和印地语（用拉丁字母打出天城文），也能把你自己的脚本变成命令。
+一个 macOS 输入法。句子开头打 `@` 就是命令，写完按 ⏎ 执行：`@improve` 让 AI 润色、给几种说法，`@translate` 翻译成你选的语言，`@question` 提问，`@agent` 交给 Claude Code、Gemini CLI、Kiro CLI 等编程 agent，`@open` 找文件、App 或打开网址。不用记命令名：打魔法键（默认是 `@`，在行首；也可以设一个组合键，如 ⌥␣，在哪里按都能打开命令）再打你想要的（`@saf`、`@3*7+2`、`@明天下午3点开会`、一句话），列表就列出能拿它做什么，最可能的在前面（[一个 @](docs/zh-CN/commands.md#一个-想做什么直接说新)）。不打 `@` 时，按键照常交给 App。它还能打中文（拼音，基于 Rime 和雾凇拼音）、法语、韩语（韩文）和印地语（用拉丁字母打出天城文），也能把你自己的脚本变成命令。
 
 ![@improve 加拼音，按 ⏎：原文语言的润色和改写](docs/improve.png)
 

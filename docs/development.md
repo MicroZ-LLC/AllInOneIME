@@ -130,16 +130,27 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   - **repro-check** (only with `Bug fix: yes`): the tests named in `Reproduction test:` are built on the base's code
     with the pull request's `Tests/` and run there: one of them must fail, twice; then the same tests run on the pull
     request's code in the same job and must pass. In the core it runs on GitHub's macOS machine; here on the
-    maintainer's Mac, after mac-test, in a temporary folder (nothing kept between runs), and never on a draft: like
-    mac-test, it waits until the draft is marked ready.
+    maintainer's Mac, as steps of the mac-test job (one checkout for both, made by `Scripts/ci-checkout.sh`, which runs no
+    git submodule call: actions/checkout's took about 90 s each; actions/checkout only when the base has no such script), after `make test-mac`, in a temporary folder (nothing
+    kept between runs), and never on a draft: like mac-test, it waits until the draft is marked ready.
 
   Both read the body and labels when they run: after editing them, re-run the job "Quality gate: follow-up-check"
-  (GitHub runs repro-check and the gate again after it). The label `owner-design-ok` (description "The owner looked at
+  (GitHub then runs mac-test, where the reproduction check is a step, and the gate again: `make test-mac` runs again too). The label `owner-design-ok` (description "The owner looked at
   the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
   it to a pull request.
-- **review** (`.github/workflows/review.yml`): an independent review of the diff against AGENTS.md by another model
-  (Codex CLI, else Claude Code), as one comment on the pull request. It fails only for a high-confidence correctness
-  or privacy problem.
+- **review** (its own workflow, `.github/workflows/review.yml`, on the Mac mini, in parallel with mac-test when the second runner is free;
+  for a pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a
+  draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code),
+  as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
+  problem. The same workflow runs it again by hand for one pull request (Run workflow, the number; checked first: open,
+  from this repository, not a draft, into `mainline` or a release branch). Both read their checkout script (and the review its `review.py`) from the base branch, pinned to the commit SHA its tip has when the run starts (a pull request's base must be `mainline` or `release-N.N`, no other name; a push to a protected branch uses its own pushed commit). When the base has no `Scripts/ci-checkout.sh` yet, the run says so and checks out with actions/checkout (no token kept, the whole history) instead. The review's token
+  (which can comment and set statuses) never reaches a script file of the pull request; mac-test does run the pull request's
+  Makefile and tests, by design, with a token that only reads. For a pull request event GitHub runs the workflow file of
+  the PR's merge commit, so a pull request from this repository that edits `review.yml` runs its own version, with the
+  review's token (the review may notice such a change; nothing guarantees it). The required status `review` is also
+  accepted from any source, so anyone who can push a branch here can set it, with a workflow of their own, say. What
+  protects `review` is who can push to this repository, not the workflow file; closing that needs a GitHub setting (a
+  required workflow, or the status pinned to an app), outside this file.
 
 `make lint` holds the code that predates it to baselines: `.swiftlint.baseline.json` (the SwiftLint violations then)
 and `Scripts/oversized-files.txt` (the files over 400 lines of code, which may not grow). New code meets the rules, and

@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import os
 import QuartzCore
@@ -371,22 +372,6 @@ final class CandidatePanel: NSPanel {
         let y = min(max(side == .below ? below : above, visible.minY), visible.maxY - size.height)
         return (NSPoint(x: x, y: y), side)
     }
-
-    static func onTheSameLine(_ a: NSRect, _ b: NSRect) -> Bool {
-        let (a, b) = (usable(a), usable(b))
-        return b.midY >= a.minY - 1 && b.midY <= a.maxY + 1
-    }
-
-    static func usable(_ anchor: NSRect) -> NSRect {
-        guard anchor.origin == .zero || !anchor.origin.x.isFinite || !anchor.origin.y.isFinite else { return anchor }
-        let mouse = NSEvent.mouseLocation
-        return NSRect(x: mouse.x, y: mouse.y - 18, width: 0, height: 18)
-    }
-
-    static func screen(for anchor: NSRect) -> NSScreen? {
-        let anchor = usable(anchor)
-        return NSScreen.screens.first { $0.frame.contains(anchor.origin) } ?? NSScreen.main
-    }
 }
 
 final class CandidateView: NSView {
@@ -419,7 +404,11 @@ final class CandidateView: NSView {
         static let iconGap: CGFloat = 8
         static let textInsetX: CGFloat = padding + rowInsetX + labelWidth + labelGap
         static let cellLabelGap: CGFloat = 6
-        static let cellSpacing: CGFloat = 2
+        static let cellSpacing: CGFloat = 4
+        static let cellLineSpacing: CGFloat = 2
+        static let ruleClearance: CGFloat = 5
+        static let readableContrast: CGFloat = 5
+        static let descriptionGap: CGFloat = 6
         static let maxRowWidth: CGFloat = 600
         static let maxCellTextWidth: CGFloat = 280
         static let chipInsetX: CGFloat = 8
@@ -480,58 +469,7 @@ final class CandidateView: NSView {
             ? NSColor(white: 0.16, alpha: 0.98) : NSColor(white: 0.995, alpha: 0.98)
     }
 
-    struct Palette {
-        var rowComment: NSColor
-        var pillNumber: NSColor
-        var footerColor: NSColor
-        var selectedFill: NSColor
-        var selectedBorder: NSColor?
-        var selectedBorderWidth: CGFloat
-        var selectedInk: NSColor
-    }
-
-    static func palette(appearance: NSAppearance, increaseContrast: Bool) -> Palette {
-        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        var accent = NSColor.controlAccentColor, panel = background, ink = accent
-        appearance.performAsCurrentDrawingAppearance {
-            accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-            panel = background.usingColorSpace(.sRGB) ?? .white
-            ink = accentInk(dark: dark)
-        }
-        let tint = selectionTint(accent: accent, background: panel, dark: dark)
-        guard increaseContrast else {
-            return Palette(rowComment: .secondaryLabelColor, pillNumber: .secondaryLabelColor, footerColor: .secondaryLabelColor,
-                           selectedFill: tint.color.withAlphaComponent(tint.alpha), selectedBorder: nil, selectedBorderWidth: 0,
-                           selectedInk: ink)
-        }
-        let solid = panel.withAlphaComponent(1).blended(withFraction: min(tint.alpha + 0.15, 0.7), of: tint.color) ?? tint.color
-        return Palette(rowComment: .labelColor, pillNumber: .labelColor, footerColor: .labelColor, selectedFill: solid, selectedBorder: .controlAccentColor,
-                       selectedBorderWidth: 1, selectedInk: .labelColor)
-    }
-
     static var increasesContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
-
-    private static func selectionTint(accent: NSColor, background: NSColor, dark: Bool) -> (color: NSColor, alpha: CGFloat) {
-        let key = TintKey(accent: [accent.redComponent, accent.greenComponent, accent.blueComponent], dark: dark)
-        if let tint = tints[key] { return tint }
-        var tint = (color: accent, alpha: CGFloat(0.5))
-        search: for shade in stride(from: CGFloat(0), through: 0.9, by: 0.1) {
-            let color = shade == 0 ? accent : accent.blended(withFraction: shade, of: dark ? .white : .black) ?? accent
-            for alpha in stride(from: dark ? CGFloat(0.28) : 0.14, through: 0.5, by: 0.01)
-            where color.withAlphaComponent(alpha).contrastRatio(over: background) >= 1.6 {
-                tint = (color, alpha)
-                break search
-            }
-        }
-        tints[key] = tint
-        return tint
-    }
-
-    private struct TintKey: Hashable {
-        var accent: [CGFloat]
-        var dark: Bool
-    }
-    private static var tints: [TintKey: (color: NSColor, alpha: CGFloat)] = [:]
 
     struct RowLayout {
         var frame: NSRect
@@ -542,6 +480,7 @@ final class CandidateView: NSView {
         var lineMidY: CGFloat
         var header = false
         var drawn: PanelModel.Row?
+        var parts: RowParts?
     }
 
     private lazy var accessibility = PanelAccessibility(view: self)
@@ -555,9 +494,8 @@ final class CandidateView: NSView {
             icons = model.rows.map { $0.icon.map(Icon.init) }
             if model.chat == nil { _ = Self.chatLook?.mouse(self, nil) }
             if !keepsScroll(from: oldValue) { scrolled = nil }
-            let from = slideStart(from: oldValue)
             relayout()
-            if let from { slide(from: from) }
+            retargetFocus(from: oldValue)
             accessibility.changed(from: oldValue, to: model) { [weak self] in self?.announceAccessibility($0) }
         }
     }
@@ -604,7 +542,7 @@ final class CandidateView: NSView {
     private(set) var contentSize = NSSize(width: Metrics.minWidth, height: 40)
     private(set) var textInset = Metrics.textInsetX
     var rowLayouts: [RowLayout] = []
-    private var icons: [Icon?] = []
+    private(set) var icons: [Icon?] = []
     var statusFrame: NSRect?
     private(set) var headerFrame: NSRect?
     var candidatesFrame: NSRect?
@@ -615,13 +553,16 @@ final class CandidateView: NSView {
         var keycapFrame: NSRect
         var targetFrame: NSRect
     }
-    private var handoffTitleFrame: NSRect?
+    private(set) var handoffTitleFrame: NSRect?
     private(set) var handoffTargets: [HandoffTarget] = []
     var inputFrame: NSRect?
     var topRuleY: CGFloat?
     var skeletons: [(frame: NSRect, keycap: NSRect?, bar: NSRect)] = []
     private var shimmer: ShimmerView?
     var footerY: CGFloat = 0
+    var rowMotion = MagnifyFocus()
+    var pillMotion = MagnifyFocus()
+    var focusLink: CADisplayLink?
 
     static var itemIcon: (String) -> NSImage? = { _ in nil }
     static let itemIconsLoaded = Notification.Name("AllInOneIMEItemIconsLoaded")
@@ -649,7 +590,7 @@ final class CandidateView: NSView {
 
     var isDark: Bool { effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
-    private func isHeader(_ index: Int) -> Bool {
+    func isHeader(_ index: Int) -> Bool {
         index == 0 && !model.horizontal && !model.transcript && model.rows.first.map { $0.kind == .original && $0.label == "0" } == true
     }
 
@@ -706,6 +647,7 @@ final class CandidateView: NSView {
             y += size.height + 2 * Metrics.rowInsetY
         }
         var cellsWidth: CGFloat = 0
+        y += ruleClearance(at: y)
         if horizontal { (y, cellsWidth) = layoutCells(top: y) }
         let rowsTop = y
         textInset = horizontal ? rowLayouts.first?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
@@ -718,14 +660,7 @@ final class CandidateView: NSView {
             y = laidOut.layout.frame.maxY + (laidOut.layout.header ? Metrics.headerRowGap : 0)
         }
         skeletons = []
-        if !horizontal, !model.transcript, model.pending > 0 {
-            let font = Fonts.english
-            let height = max(ceil(font.ascender - font.descender + font.leading), labelColumn > 0 ? Metrics.keycapSize : 0) + 2 * Metrics.rowInsetY
-            for _ in 0..<min(model.pending, Metrics.skeletonBars.count) {
-                skeletons.append((NSRect(x: p, y: y, width: 0, height: height), nil, .zero))
-                y += height
-            }
-        }
+        if !horizontal, !model.transcript, model.pending > 0 { y = layoutSkeletons(top: y, labelColumn: labelColumn) }
         let rowsBottom = y
 
         statusFrame = nil
@@ -810,55 +745,7 @@ final class CandidateView: NSView {
         return (y + Metrics.rowInsetY, width)
     }
 
-    private func layoutPills(_ candidates: String) -> (pills: [(frame: NSRect, label: String, text: String)], width: CGFloat) {
-        let hint = model.candidatesHint.map { Metrics.trailingGap + Self.hintWidth($0) } ?? 0
-        var x: CGFloat = 0
-        var out: [(frame: NSRect, label: String, text: String)] = []
-        for item in candidates.components(separatedBy: "   ") where !item.isEmpty {
-            let parts = item.split(separator: " ", maxSplits: 1)
-            let (label, text) = parts.count == 2 ? (String(parts[0]), String(parts[1])) : ("", item)
-            let width = Metrics.pillInsetX * 2 + ceil(Self.pillWidth(label: label, text: text))
-            let start = out.isEmpty ? 0 : x + Metrics.pillGap
-            guard out.isEmpty || start + width + hint <= Metrics.maxTextWidth else { break }
-            out.append((NSRect(x: start, y: 0, width: width, height: Metrics.pillHeight), label, text))
-            x = start + width
-        }
-        return (out, x + hint)
-    }
-
     var overflow: CGFloat = 0
-
-    private func layoutCells(top: CGFloat) -> (bottom: CGFloat, width: CGFloat) {
-        let p = Metrics.padding
-        let font = Fonts.candidate
-        let lineHeight = ceil(font.ascender - font.descender + font.leading)
-        let height = max(lineHeight, Metrics.keycapSize)
-        var labelWidths: [CGFloat] = [], cells: [(width: CGFloat, cut: CGFloat?, drawn: PanelModel.Row?)] = []
-        for (index, row) in model.rows.enumerated() {
-            labelWidths.append(row.label.isEmpty ? 0 : Self.keycapWidth(row.label) + Metrics.cellLabelGap)
-            cells.append(Self.cell(row, limit: Self.cellTextLimit(index: index, label: labelWidths[index])) {
-                rowText($0, header: false, selected: true)
-            })
-        }
-        let textWidths = cells.map(\.width)
-        let sizes = zip(labelWidths, textWidths).map {
-            CGSize(width: Metrics.rowInsetX * 2 + $0 + $1, height: height + 2 * Metrics.rowInsetY)
-        }
-        let frames = CandidateLayout.flow(sizes, spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellSpacing,
-                                          maxWidth: Metrics.maxRowWidth - 2 * p)
-        for (index, cell) in frames.enumerated() {
-            let frame = cell.offsetBy(dx: p, dy: top)
-            let midY = frame.midY
-            let textFrame = NSRect(x: frame.minX + Metrics.rowInsetX + labelWidths[index], y: (midY - lineHeight / 2).rounded(),
-                                   width: textWidths[index], height: lineHeight)
-            let labelFrame = labelWidths[index] == 0 ? NSRect.zero
-                : NSRect(x: frame.minX + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(),
-                         width: labelWidths[index] - Metrics.cellLabelGap, height: Metrics.keycapSize)
-            rowLayouts.append(RowLayout(frame: frame, textFrame: textFrame, labelFrame: labelFrame, iconFrame: nil, cut: cells[index].cut,
-                                        lineMidY: midY, drawn: cells[index].drawn))
-        }
-        return (top + (frames.map(\.maxY).max() ?? 0), (frames.map(\.maxX).max() ?? 0) + 2 * p)
-    }
 
     static func measure(_ text: NSAttributedString, minHeight: CGFloat) -> NSSize {
         let rect = text.boundingRect(
@@ -882,17 +769,7 @@ final class CandidateView: NSView {
     }
     private static var measured: [MeasuredText: CGFloat] = [:]
 
-    private static func pillText(label: String, text: String, labelColor: NSColor) -> NSAttributedString {
-        let out = NSMutableAttributedString()
-        if !label.isEmpty {
-            out.append(NSAttributedString(string: label, attributes: [.font: Fonts.pillLabel, .foregroundColor: labelColor]))
-            out.append(NSAttributedString(string: " ", attributes: [.font: Fonts.pillLabel, .kern: 1.5]))
-        }
-        out.append(NSAttributedString(string: text, attributes: [.font: Fonts.pill, .foregroundColor: NSColor.labelColor]))
-        return out
-    }
-
-    private static func pillWidth(label: String, text: String) -> CGFloat {
+    static func pillWidth(label: String, text: String) -> CGFloat {
         let key = MeasuredText(text: label + "\u{1}" + text, font: ObjectIdentifier(Fonts.pill))
         if let width = measured[key] { return width }
         let width = pillText(label: label, text: text, labelColor: .labelColor).size().width
@@ -911,14 +788,14 @@ final class CandidateView: NSView {
     }
 
     static func smallKeycapWidth(_ key: String) -> CGFloat {
-        max(Metrics.smallKeycapHeight, ceil(width(key, Fonts.key)) + 10)
+        max(Metrics.smallKeycapHeight, ceil(ChordInlineText.attributed(key, font: Fonts.key, color: .black).size().width) + 10)
     }
 
-    private static func hintWidth(_ hint: PanelModel.Hint) -> CGFloat {
+    static func hintWidth(_ hint: PanelModel.Hint) -> CGFloat {
         (hint.key.isEmpty ? 0 : smallKeycapWidth(hint.key) + (hint.text.isEmpty ? 0 : 5)) + ceil(width(hint.text, Fonts.footer))
     }
 
-    private func trailingWidth(_ row: PanelModel.Row, header: Bool) -> CGFloat {
+    func trailingWidth(_ row: PanelModel.Row, header: Bool) -> CGFloat {
         if header {
             return row.action.map { Self.smallKeycapWidth(row.label) + 5 + ceil(Self.width($0, Fonts.comment)) } ?? 0
         }
@@ -927,66 +804,29 @@ final class CandidateView: NSView {
         return 0
     }
 
-    private func rowText(_ row: PanelModel.Row, header: Bool, selected: Bool) -> NSAttributedString {
-        let primary: NSColor = header || row.kind == .original ? .secondaryLabelColor : .labelColor
-        let font = Fonts.text(for: row.kind, selected: selected)
-        let text = NSMutableAttributedString()
-        if let lead = row.lead {
-            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: NSColor.secondaryLabelColor]))
-            let value = row.text.hasPrefix("= ") ? String(row.text.dropFirst(2)) : row.text
-            text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
-        } else {
-            text.append(NSAttributedString(string: row.text, attributes: [.font: font, .foregroundColor: primary]))
-        }
-        if !row.isComplete {
-            text.append(NSAttributedString(string: row.text.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
-        }
-        let comment = shownComment(row, header: header)
-        if !comment.isEmpty {
-            let glued = "\u{00A0}\u{00A0}" + comment.map(String.init).joined(separator: "\u{2060}")
-            text.append(NSAttributedString(string: glued, attributes: [.font: Fonts.comment, .foregroundColor: palette.rowComment]))
-        }
-        if let second = row.secondLine, !second.isEmpty, !header {
-            text.append(NSAttributedString(string: "\n" + second, attributes: [.font: Fonts.secondLine, .foregroundColor: palette.rowComment]))
-        }
-        return text
-    }
-
-    private func shownComment(_ row: PanelModel.Row, header: Bool) -> String {
-        if header || row.lead != nil || row.commentDescribes { return "" }
-        if let second = row.secondLine, !second.isEmpty, row.comment.hasSuffix(second) {
-            var rest = String(row.comment.dropLast(second.count))
-            if rest.hasSuffix(" · ") { rest.removeLast(3) }
-            return rest
-        }
-        guard let tag = row.tag, row.comment.hasPrefix(tag.text) else { return row.comment }
-        let rest = row.comment.dropFirst(tag.text.count)
-        return String(rest.hasPrefix(" · ") ? rest.dropFirst(3) : rest)
-    }
-
-    private func chipStrings(_ chip: Chip) -> (source: NSAttributedString, arrow: NSAttributedString, target: NSAttributedString) {
+    func chipStrings(_ chip: Chip) -> (source: NSAttributedString, arrow: NSAttributedString, target: NSAttributedString) {
         let attributes: [NSAttributedString.Key: Any] = [.font: Fonts.chip, .foregroundColor: NSColor.labelColor]
         return (NSAttributedString(string: chip.source, attributes: attributes),
                 NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: NSColor.secondaryLabelColor]),
                 NSAttributedString(string: chip.target, attributes: attributes))
     }
 
-    private func inputString() -> NSAttributedString? { model.inputLine.map(Self.inputLine) }
+    func inputString() -> NSAttributedString? { model.inputLine.map(Self.inputLine) }
 
-    private func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
+    func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
         NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
     }
 
-    private func headerString() -> NSAttributedString? {
+    func headerString() -> NSAttributedString? {
         if let chat = model.chat, let chatLook { return chatLook.header(self, chat) }
         return model.headerText.map {
             NSAttributedString(string: $0, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
         }
     }
 
-    private var footerParts: (note: String?, hints: [PanelModel.Hint], plain: String?) = (nil, [], nil)
+    var footerParts: (note: String?, hints: [PanelModel.Hint], plain: String?) = (nil, [], nil)
 
-    private func footerWidth() -> CGFloat {
+    func footerWidth() -> CGFloat {
         let (note, hints) = model.footerHints
         footerParts = hints.isEmpty && note == nil ? (nil, [], model.footer.isEmpty ? nil : model.footer) : (note, hints, nil)
         let parts = footerParts
@@ -1038,11 +878,8 @@ final class CandidateView: NSView {
             Self.hoverFill(dark: dark).setFill()
             NSBezierPath(roundedRect: frame, xRadius: radius(frame), yRadius: radius(frame)).fill()
         }
-        if let index = model.highlighted, rowLayouts.indices.contains(index) {
-            let frame = slidingFrame(to: rowLayouts[index].frame)
-            drawSelection(frame, radius: radius(frame))
-        }
-        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(layout.frame) {
+        if let frame = selectionFrame { drawSelection(frame, radius: radius(frame)) }
+        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(drawnFrame(layout)) {
             drawRow(model.rows[index], index: index, layout: layout, dark: dark)
         }
         for skeleton in skeletons {
@@ -1070,283 +907,12 @@ final class CandidateView: NSView {
         shape.stroke()
     }
 
-    private func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
-        if let chatLook, row.chatLine != nil { return chatLook.drawRow(self, row, index: index, layout: layout, dark: dark) }
-        let highlighted = index == model.highlighted
-        let accent = NSColor.controlAccentColor
-        if layout.header {
-            if layout.labelFrame.width > 0 { Self.drawSymbol("arrow.turn.down.left", in: layout.labelFrame, pointSize: 11, color: .secondaryLabelColor, dark: dark) }
-            let lineY = layout.frame.maxY + Metrics.headerRowGap / 2
-            Self.hairline(y: lineY - 0.25, from: layout.frame.minX + Metrics.rowInsetX, to: layout.frame.maxX - Metrics.rowInsetX)
-        } else if !row.label.isEmpty {
-            if Self.isKey(row.label) {
-                let fill = highlighted ? accent : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06)
-                Self.drawKeycap(row.label, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
-                                textColor: highlighted ? .white : .secondaryLabelColor)
-            } else {
-                let mark = NSAttributedString(string: row.label, attributes: [.font: Fonts.label, .foregroundColor: NSColor.secondaryLabelColor])
-                let size = mark.size()
-                mark.draw(at: NSPoint(x: layout.labelFrame.midX - size.width / 2, y: layout.labelFrame.midY - size.height / 2))
-            }
-        }
-        if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: dark) }
-        let text = rowText(layout.drawn ?? row, header: layout.header, selected: highlighted)
-        if let cut = layout.cut {
-            Self.fitted(text, width: cut).draw(with: layout.textFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
-        } else {
-            text.draw(with: layout.textFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
-        }
-        guard !model.horizontal else { return }
-        let right = layout.frame.maxX - Metrics.rowInsetX
-        if layout.header, let action = row.action {
-            let word = NSAttributedString(string: action, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
-            let size = word.size()
-            word.draw(at: NSPoint(x: right - size.width, y: layout.lineMidY - size.height / 2))
-            let keyWidth = Self.smallKeycapWidth(row.label)
-            let key = NSRect(x: right - size.width - 5 - keyWidth, y: (layout.lineMidY - Metrics.smallKeycapHeight / 2).rounded(),
-                             width: keyWidth, height: Metrics.smallKeycapHeight)
-            Self.drawKeycap(row.label, in: key, font: Fonts.key, radius: 4.5,
-                            fill: highlighted ? accent : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06),
-                            textColor: highlighted ? .white : .secondaryLabelColor)
-        } else if let tag = row.tag {
-            let (fill, ink) = Self.tagColors(tag.tint, dark: dark)
-            let label = NSAttributedString(string: tag.text, attributes: [.font: Fonts.tag, .foregroundColor: ink])
-            let size = label.size()
-            let pill = NSRect(x: right - ceil(size.width) - 2 * Metrics.tagInsetX, y: (layout.lineMidY - Metrics.tagHeight / 2).rounded(),
-                              width: ceil(size.width) + 2 * Metrics.tagInsetX, height: Metrics.tagHeight)
-            fill.setFill()
-            NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
-            label.draw(at: NSPoint(x: pill.minX + Metrics.tagInsetX, y: pill.midY - size.height / 2))
-        } else if highlighted, let action = row.action {
-            let keyWidth = Self.smallKeycapWidth("⏎")
-            let key = NSRect(x: right - keyWidth, y: (layout.lineMidY - Metrics.smallKeycapHeight / 2).rounded(),
-                             width: keyWidth, height: Metrics.smallKeycapHeight)
-            Self.drawKeycap("⏎", in: key, font: Fonts.key, radius: 4.5, fill: accent.withAlphaComponent(dark ? 0.22 : 0.12),
-                            textColor: ink, stroke: accent.withAlphaComponent(0.45))
-            let word = NSAttributedString(string: action, attributes: [.font: Fonts.action, .foregroundColor: ink])
-            let size = word.size()
-            word.draw(at: NSPoint(x: key.minX - 5 - size.width, y: layout.lineMidY - size.height / 2))
-        }
-    }
-
-    private func drawPills(in frame: NSRect, dark: Bool) {
-        let lineInset = Metrics.padding + Metrics.rowInsetX
-        for (index, pill) in pills.enumerated() {
-            let highlighted = index == model.candidatesHighlighted
-            if highlighted {
-                drawSelection(pill.frame, radius: 8)
-            } else {
-                NSColor.labelColor.withAlphaComponent(dark ? 0.08 : 0.05).setFill()
-                NSBezierPath(roundedRect: pill.frame, xRadius: 8, yRadius: 8).fill()
-            }
-            let text = Self.pillText(label: pill.label, text: pill.text, labelColor: highlighted ? ink : palette.pillNumber)
-            let height = ceil(Fonts.pill.ascender - Fonts.pill.descender)
-            text.draw(at: NSPoint(x: pill.frame.minX + Metrics.pillInsetX, y: pill.frame.midY - height / 2))
-        }
-        if let hint = model.candidatesHint, let first = pills.first {
-            let width = Self.hintWidth(hint)
-            drawHint(hint, at: NSPoint(x: bounds.width - lineInset - width, y: first.frame.midY), dark: dark)
-        }
-        let y = side == .below ? frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2
-        Self.hairline(y: y - 0.25, from: lineInset, to: bounds.width - lineInset)
-    }
-
-    private func drawFooter(dark: Bool) {
-        let inset = Metrics.padding + Metrics.rowInsetX
-        Self.hairline(y: footerY, from: inset, to: bounds.width - inset)
-        let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
-        var right = bounds.width - inset
-        if let detail = model.detail {
-            let text = NSAttributedString(string: detail, attributes: [.font: Fonts.detail, .foregroundColor: palette.footerColor])
-            let size = text.size()
-            text.draw(at: NSPoint(x: right - size.width, y: midY - size.height / 2))
-            right -= ceil(size.width) + 16
-        }
-        let parts = footerParts
-        if let plain = parts.plain {
-            let text = NSAttributedString(string: plain, attributes: [.font: Fonts.footer, .foregroundColor: palette.footerColor])
-            text.draw(at: NSPoint(x: inset, y: midY - text.size().height / 2))
-            return
-        }
-        var x = inset
-        if let note = parts.note {
-            let text = NSAttributedString(string: note, attributes: [.font: Fonts.footer, .foregroundColor: palette.footerColor])
-            text.draw(at: NSPoint(x: x, y: midY - text.size().height / 2))
-            x = right - (parts.hints.map(Self.hintWidth).reduce(0, +) + CGFloat(max(parts.hints.count - 1, 0)) * Metrics.hintGap)
-        }
-        for hint in parts.hints {
-            drawHint(hint, at: NSPoint(x: x, y: midY), dark: dark)
-            x += Self.hintWidth(hint) + Metrics.hintGap
-        }
-    }
-
-    private func drawHint(_ hint: PanelModel.Hint, at origin: NSPoint, dark: Bool) {
-        var x = origin.x
-        if !hint.key.isEmpty {
-            let width = Self.smallKeycapWidth(hint.key)
-            let key = NSRect(x: x, y: (origin.y - Metrics.smallKeycapHeight / 2).rounded(), width: width, height: Metrics.smallKeycapHeight)
-            Self.drawSmallKeycap(hint.key, in: key, dark: dark)
-            x += width + 5
-        }
-        let text = NSAttributedString(string: hint.text, attributes: [.font: Fonts.footer, .foregroundColor: palette.footerColor])
-        text.draw(at: NSPoint(x: x, y: origin.y - text.size().height / 2))
-    }
-
-    private func drawHandoffTarget(_ target: HandoffTarget, hovered: Bool, dark: Bool) {
-        if hovered {
-            Self.hoverFill(dark: dark).setFill()
-            NSBezierPath(roundedRect: target.targetFrame, xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()
-        }
-        if !target.shortcut.isEmpty { Self.drawSmallKeycap(target.shortcut, in: target.keycapFrame, dark: dark) }
-        let name = NSAttributedString(string: target.name, attributes: [.font: Fonts.handoff, .foregroundColor: NSColor.labelColor])
-        name.draw(at: NSPoint(x: target.keycapFrame.maxX + 5, y: target.targetFrame.midY - name.size().height / 2))
-    }
-
-    private func drawSelection(_ frame: NSRect, radius: CGFloat) {
-        palette.selectedFill.setFill()
-        NSBezierPath(roundedRect: frame, xRadius: radius, yRadius: radius).fill()
-        guard let border = palette.selectedBorder, palette.selectedBorderWidth > 0 else { return }
-        let inset = palette.selectedBorderWidth / 2
-        let shape = NSBezierPath(roundedRect: frame.insetBy(dx: inset, dy: inset), xRadius: radius - inset, yRadius: radius - inset)
-        shape.lineWidth = palette.selectedBorderWidth
-        border.setStroke()
-        shape.stroke()
-    }
-
-    private static func hoverFill(dark: Bool) -> NSColor {
-        NSColor.controlAccentColor.withAlphaComponent(dark ? 0.12 : 0.07)
-    }
-
-    private static func drawSmallKeycap(_ key: String, in frame: NSRect, dark: Bool) {
-        drawKeycap(key, in: frame, font: Fonts.key, radius: 4.5, fill: NSColor.labelColor.withAlphaComponent(dark ? 0.06 : 0.03),
-                   textColor: .secondaryLabelColor, stroke: NSColor.labelColor.withAlphaComponent(dark ? 0.28 : 0.2))
-    }
-
-    static func drawKeycap(_ key: String, in frame: NSRect, font: NSFont, radius: CGFloat, fill: NSColor, textColor: NSColor,
-                                   stroke: NSColor? = nil) {
-        let shape = NSBezierPath(roundedRect: frame.insetBy(dx: 0.25, dy: 0.25), xRadius: radius, yRadius: radius)
-        fill.setFill()
-        shape.fill()
-        if let stroke {
-            stroke.setStroke()
-            shape.lineWidth = 0.5
-            shape.stroke()
-        }
-        let text = NSAttributedString(string: key, attributes: [.font: font, .foregroundColor: textColor])
-        let size = text.size()
-        text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
-    }
-
-    static func hairline(y: CGFloat, from left: CGFloat, to right: CGFloat) {
-        NSColor.separatorColor.setFill()
-        NSRect(x: left, y: y, width: right - left, height: 0.5).fill()
-    }
-
     static func accentInk(dark: Bool) -> NSColor {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
         return dark ? accent.blended(withFraction: 0.25, of: .white) ?? accent : accent.blended(withFraction: 0.2, of: .black) ?? accent
     }
 
-    private static func tagColors(_ tint: String, dark: Bool) -> (fill: NSColor, ink: NSColor) {
-        if let colors = tagColorsMade[TagTint(tint: tint, dark: dark)] { return colors }
-        let colors = makeTagColors(tint, dark: dark)
-        tagColorsMade[TagTint(tint: tint, dark: dark)] = colors
-        return colors
-    }
-
-    private struct TagTint: Hashable {
-        var tint: String
-        var dark: Bool
-    }
-    private static var tagColorsMade: [TagTint: (fill: NSColor, ink: NSColor)] = [:]
-
-    private static func makeTagColors(_ tint: String, dark: Bool) -> (fill: NSColor, ink: NSColor) {
-        let hue: NSColor? = switch tint {
-        case "POLISH": .systemOrange
-        case "CONCISE": .systemGreen
-        case "FORMAL": .systemIndigo
-        default: nil
-        }
-        guard let hue = hue?.usingColorSpace(.sRGB) else {
-            return (NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06), .secondaryLabelColor)
-        }
-        let ink = dark ? hue.blended(withFraction: 0.3, of: .white) ?? hue : hue.blended(withFraction: 0.42, of: .black) ?? hue
-        return (hue.withAlphaComponent(dark ? 0.24 : 0.14), ink)
-    }
-
-    private static func drawSymbol(_ name: String, in frame: NSRect, pointSize: CGFloat, color: NSColor, dark: Bool) {
-        guard let image = symbol(name, pointSize: pointSize, color: color, dark: dark) else { return }
-        let size = image.size
-        image.draw(in: NSRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height),
-                   from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    }
-
-    static func draw(_ icon: Icon, in frame: NSRect, dark: Bool = false) {
-        if let path = icon.item, let image = itemIcon(path) {
-            image.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            return
-        }
-        if let path = icon.image, let image = CommandIcons.image(path) {
-            let size = image.size
-            let scale = size.width > 0 && size.height > 0 ? min(frame.width / size.width, frame.height / size.height) : 1
-            let fitted = NSSize(width: size.width * scale, height: size.height * scale)
-            let rect = NSRect(x: frame.midX - fitted.width / 2, y: frame.midY - fitted.height / 2, width: fitted.width, height: fitted.height)
-            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            return
-        }
-        if let emoji = icon.emoji {
-            let text = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8)])
-            let size = text.size()
-            text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
-            return
-        }
-        icon.color.withAlphaComponent(dark ? 0.26 : 0.15).setFill()
-        NSBezierPath(roundedRect: frame, xRadius: frame.width * 0.28, yRadius: frame.height * 0.28).fill()
-        guard let image = symbol(icon.symbol, pointSize: frame.height * 0.52, color: icon.color, dark: dark, inked: true)
-                ?? symbol("command", pointSize: frame.height * 0.52, color: icon.color, dark: dark, inked: true) else { return }
-        let size = image.size
-        let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
-        image.draw(in: NSRect(origin: origin, size: size), from: .zero, operation: .sourceOver, fraction: 1,
-                   respectFlipped: true, hints: nil)
-    }
-
     static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-
-    private var sliding: (from: NSRect, start: CFTimeInterval)?
-    private var slideLink: CADisplayLink?
-    static let slideDuration: CFTimeInterval = 0.08
-
-    private func slideStart(from old: PanelModel) -> NSRect? {
-        guard let from = old.highlighted, let to = model.highlighted, from != to, rowLayouts.indices.contains(from),
-              old.rows == model.rows, old.horizontal == model.horizontal, window?.isVisible == true, window?.alphaValue ?? 0 > 0,
-              !Self.reducesMotion else { return nil }
-        return sliding.map { slidingFrame(to: rowLayouts[from].frame, at: $0) } ?? rowLayouts[from].frame
-    }
-
-    private func slidingFrame(to target: NSRect, at state: (from: NSRect, start: CFTimeInterval)? = nil) -> NSRect {
-        guard let (from, start) = state ?? sliding else { return target }
-        let t = min(max((CACurrentMediaTime() - start) / Self.slideDuration, 0), 1)
-        let eased = CGFloat(1 - pow(1 - t, 3))
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * eased }
-        return NSRect(x: mix(from.minX, target.minX), y: mix(from.minY, target.minY),
-                      width: mix(from.width, target.width), height: mix(from.height, target.height))
-    }
-
-    private func slide(from frame: NSRect) {
-        sliding = (frame, CACurrentMediaTime())
-        guard slideLink == nil else { return }
-        let link = displayLink(target: self, selector: #selector(slideStep))
-        link.add(to: .main, forMode: .common)
-        slideLink = link
-    }
-
-    @objc private func slideStep(_ link: CADisplayLink) {
-        needsDisplay = true
-        guard let sliding, CACurrentMediaTime() - sliding.start >= Self.slideDuration else { return }
-        self.sliding = nil
-        link.invalidate()
-        slideLink = nil
-    }
 
     private func updateMotion() {
         updateShimmer()
@@ -1457,46 +1023,6 @@ extension CandidateView {
         let footer = NSRect(x: 0, y: footerY, width: bounds.width, height: max(bounds.height - footerY, 0))
         return accessibility.children(model, rowFrame: { [self] in rowFrame($0).flatMap { rowsClip?.intersects($0) ?? true ? $0 : nil } },
                                       statusFrame: statusFrame, footerFrame: footer)
-    }
-
-    private func drawChip(dark: Bool) {
-        guard let chip = model.chip, let frames = chipFrames else { return }
-        let accent = NSColor.controlAccentColor, radius = frames.whole.height / 2
-        accent.withAlphaComponent(dark ? 0.24 : 0.12).setFill()
-        NSBezierPath(roundedRect: frames.whole, xRadius: radius, yRadius: radius).fill()
-        if let part = hoveredChip {
-            accent.withAlphaComponent(dark ? 0.34 : 0.2).setFill()
-            NSBezierPath(roundedRect: part == .source ? frames.source : frames.target, xRadius: radius, yRadius: radius).fill()
-        }
-        let (source, arrow, target) = chipStrings(chip)
-        for (text, frame) in [(source, frames.source), (arrow, frames.arrow), (target, frames.target)] {
-            let size = text.size()
-            text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
-        }
-    }
-
-    private func layoutRow(_ row: PanelModel.Row, index: Int, top y: CGFloat, inset: CGFloat, labelWidth: CGFloat,
-                           columns: (label: CGFloat, icon: CGFloat)) -> (layout: RowLayout, width: CGFloat) {
-        let p = Metrics.padding, (labelColumn, iconColumn) = columns
-        let header = isHeader(index)
-        let text = rowText(row, header: header, selected: true)
-        let font = row.lead != nil ? Fonts.value : Fonts.text(for: row.kind)
-        let lineHeight = ceil(font.ascender - font.descender + font.leading)
-        let trailing = trailingWidth(row, header: header)
-        let size = Self.measure(text, minHeight: max(lineHeight, iconColumn > 0 ? Metrics.iconSize : 0, labelColumn > 0 ? Metrics.keycapSize : 0))
-        let indent = row.lead != nil && row.icon == nil ? 0 : iconColumn
-        let beside = max(iconColumn > 0 ? Metrics.iconSize : 0, labelColumn > 0 ? Metrics.keycapSize : 0)
-        let textY = y + Metrics.rowInsetY + (beside > lineHeight && size.height <= beside ? (beside - lineHeight) / 2 : 0)
-        let textFrame = NSRect(x: inset + indent, y: textY, width: size.width + 1, height: size.height)
-        let midY = textY + lineHeight / 2
-        let labelFrame = row.label.isEmpty ? NSRect.zero
-            : NSRect(x: p + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(), width: labelWidth, height: Metrics.keycapSize)
-        let iconFrame = row.icon.map { _ in
-            NSRect(x: inset, y: (midY - Metrics.iconSize / 2).rounded(), width: Metrics.iconSize, height: Metrics.iconSize)
-        }
-        let layout = RowLayout(frame: NSRect(x: p, y: y, width: 0, height: size.height + 2 * Metrics.rowInsetY),
-                               textFrame: textFrame, labelFrame: labelFrame, iconFrame: iconFrame, lineMidY: midY, header: header)
-        return (layout, size.width + indent + (trailing > 0 ? Metrics.trailingGap + trailing : 0))
     }
 
     private func fitRows(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {

@@ -112,7 +112,8 @@ private enum ReadingChild {
 
         static func toolong() {
             // Cell 2 has the reading too long to fit beside the candidate; cell 3 the same candidate with none.
-            let model = strip([("你", "[ni]"), (candidate, tooLong), (candidate, ""), ("好", "")])
+            var model = strip([("你", "[ni]"), (candidate, tooLong), (candidate, ""), ("好", "")])
+            model.highlighted = nil
             let panel = shown(model)
             let view = panel.view
             let layouts = view.rowLayouts

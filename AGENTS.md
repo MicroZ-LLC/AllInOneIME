@@ -84,7 +84,8 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
 
 16. **Every change passes the same gate**: `make lint` (static checks) and `make test`, together `make check`, run by
     CI (`.github/workflows/quality.yml`, each repository's own) on every PR into `mainline` or `release-*`, with the
-    checks of the PR's body (repro-check and follow-up-check, rules 20 and 22), plus the independent review. Nothing
+    checks of the PR's body (repro-check and follow-up-check, rules 20 and 22), plus the independent review (its own
+    workflow, `.github/workflows/review.yml`, on the Mac mini, in parallel with mac-test when the second runner is free). Their scripts are read from the base branch pinned to its commit SHA (the base must be `mainline` or `release-N.N`; actions/checkout stands in when the base has no checkout script yet). Nothing
     merges around them, the pipeline included. Here `make test` is `make test-mac` (on the
     Mac mini), which also runs the pinned core's tests that need the input method or the Mac mini; the core's own
     `make test` runs in the Core repository's gate, on GitHub's machines (on Linux: its `Scripts/test.sh`). A PR runs

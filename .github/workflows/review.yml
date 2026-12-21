@@ -1,9 +1,25 @@
-# An independent review of every PR into mainline or a release branch, on the Mac mini: Codex CLI (else Claude Code)
-# reads the diff against AGENTS.md with the fixed prompt in .github/review/prompt.md, then .github/review/review.py
-# posts one comment on the PR and sets the commit status `review` (failure only for a high-confidence correctness or
-# privacy finding; error when no reviewer could run: run this again). Never for a PR from a fork: the runner and its
-# sign-ins aren't for code nobody here has read. Nor for a draft (the agent pipeline opens its PRs as drafts): it runs
-# when one is marked ready for review. The reviewer runs read-only and without the GitHub token; nothing here pushes.
+# An independent review of every PR into mainline or a release branch, on the Mac mini, in parallel with the quality
+# gate's mac-test when the second Mac mini runner is free: Codex CLI (else Claude Code) reads the diff against AGENTS.md with the
+# fixed prompt in .github/review/prompt.md, then .github/review/review.py posts one comment on the PR and sets the
+# commit status `review` (failure only for a high-confidence correctness or privacy finding; error when no reviewer
+# could run: run this by hand). It runs for a PR that was opened, pushed to, reopened or marked ready for review, and
+# by hand (Actions, Run workflow, the PR's number). Never for a PR from a fork: the runner and its sign-ins aren't for
+# code nobody here has read. Nor for a draft (the agent pipeline opens its PRs as drafts): it runs when one is marked
+# ready for review. The reviewer runs read-only and without the GitHub token; nothing here pushes.
+#
+# No script of the PR's files runs here, once this workflow runs the base's. The base branch must be mainline or release-N.N (no other
+# name); its tip is pinned to a commit SHA through the API (step `trusted`), and the checkout script
+# (Scripts/ci-checkout.sh) and review.py are read at that SHA, and the step fails when either can't be read: no copy from the
+# workspace stands in. When the base has no checkout script yet, the run says so and checks out with actions/checkout
+# (the bootstrap, no token kept, the whole history). review.py checks that the PR's head is still the event's head, and
+# reviews nothing else: a newer push has its own run. A manual run is validated first (the PR is open, from this repository, not a draft, into
+# mainline or a release branch), before anything is fetched. What this does not protect against: for a pull request
+# event GitHub runs the workflow file of the PR's merge commit, so a same-repository PR that edits this file runs its
+# own version, with this token (pull-requests: write, statuses: write); the review may notice it, nothing guarantees it.
+# And the required status `review` is accepted from any source, so anyone who can push a branch here can set it (with a
+# workflow of their own, say). The protection of `review` rests on who can push to this repository, not on this file;
+# closing that needs a GitHub setting (a required workflow, or the status pinned to an app), outside this file.
+# The checkout is not actions/checkout (see quality.yml), except the bootstrap, when the base has no checkout script.
 name: Review
 
 on:
@@ -29,29 +45,127 @@ jobs:
   review:
     # Not `review`: that's the status this sets, and a check run of the same name would stand beside it.
     name: Independent review
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft)
+    # A manual run has no PR in its event: its first step looks the PR up.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft) }}
     runs-on: [self-hosted, macmini-ci]
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - name: Check the PR of a manual run
+        id: validate
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          case $PR in
+            ''|*[!0-9]*|0*) echo "::error::not a PR number"; exit 1 ;;
+          esac
+          [ ${#PR} -le 9 ] || { echo "::error::not a PR number"; exit 1; }
+          pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" \
+            --jq '[(.head.repo.full_name // ""), (.draft | tostring), .state, .base.ref, .head.sha] | join(" ")')
+          read -r head draft state base sha extra <<< "$pull"
+          [ -z "$extra" ] || { echo "::error::unexpected answer for PR $PR"; exit 1; }
+          [ "$head" = "$GITHUB_REPOSITORY" ] || { echo "::error::PR $PR is not from this repository"; exit 1; }
+          [ "$draft" = false ] || { echo "::error::PR $PR is a draft"; exit 1; }
+          [ "$state" = open ] || { echo "::error::PR $PR is not open"; exit 1; }
+          case $base in
+            mainline|release-*) ;;
+            *) echo "::error::PR $PR does not go into mainline or a release branch"; exit 1 ;;
+          esac
+          case $base in
+            *[!A-Za-z0-9._/-]*|-*|*..*) echo "::error::PR $PR has an odd base branch name"; exit 1 ;;
+          esac
+          # The head this run is about: review.py reviews nothing else (a newer push has its own run).
+          sha_re='^[0-9a-f]{40}$'
+          [[ $sha =~ $sha_re ]] || { echo "::error::PR $PR has no valid head commit"; exit 1; }
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$sha" >> "$GITHUB_OUTPUT"
+      - name: The trusted base, pinned, and its checkout script
+        id: trusted
+        # The base branch must be mainline or a release branch (no other name: a branch such as release-preview/topic
+        # is not protected like them). Its tip is pinned to a commit SHA through the API, and everything that runs
+        # here is read at that SHA: the checkout script (downloaded here, when the base has one) and review.py.
+        # A failed API call fails the step; only a listing of Scripts/ without the script means it is absent, and
+        # then the next steps bootstrap with actions/checkout. This step and the checkout step are the ones with the token.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          CI_REPO: ${{ github.repository }}
+          BASE: ${{ github.base_ref || steps.validate.outputs.base }}
+        run: |
+          set -euo pipefail
+          re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
+          [[ $BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
+          # The branch only: a tag of the same name must not win (commits/<name> prefers the tag).
+          sha=$(gh api "repos/$CI_REPO/git/ref/heads/$BASE" --jq .object.sha)
+          re='^[0-9a-f]{40}$'
+          [[ $sha =~ $re ]] || { echo "::error::The API gave no commit SHA for the base branch"; exit 1; }
+          listing=$(gh api "repos/$CI_REPO/contents/Scripts?ref=$sha" --jq '.[].name')
+          nl=$'\n'
+          case "$nl$listing$nl" in
+            *"${nl}ci-checkout.sh${nl}"*)
+              gh api -H 'Accept: application/vnd.github.raw' \
+                "repos/$CI_REPO/contents/Scripts/ci-checkout.sh?ref=$sha" > "$RUNNER_TEMP/ci-checkout.sh"
+              [ -s "$RUNNER_TEMP/ci-checkout.sh" ] || { echo "::error::Scripts/ci-checkout.sh is empty at $sha"; exit 1; }
+              echo "The base at $sha has Scripts/ci-checkout.sh: the checkout uses it."
+              echo "script=present" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "The base at $sha has no Scripts/ci-checkout.sh: the bootstrap checkout (actions/checkout) runs."
+              echo "script=absent" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Check out the PR
+        id: checkout
+        if: ${{ steps.trusted.outputs.script == 'present' }}
+        # The script is the one the trusted step read from the PR's base at the pinned SHA (the PR can't change what
+        # runs here), not the one in the commit being checked out and not the workspace's, which holds the last run's.
+        # A fresh .git each time, in its own folder beside the workspace, so the mac-test job's checkout on this runner
+        # keeps its .git and fetches only what is new. A manual run takes the PR's head (a PR with conflicts has no merge ref;
+        # review.py checks the head out and diffs base...head). The base branch is fetched too: review.py diffs against
+        # origin/<base>.
+        env:
+          CI_REPO: ${{ github.repository }}
+          CI_REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/pull/{0}/head', inputs.pr) }}
+          CI_FRESH: "1"
+          CI_TOKEN: ${{ github.token }}
+          CI_FETCH_BASE: ${{ github.base_ref || steps.validate.outputs.base }}
+        run: |
+          dir="$RUNNER_WORKSPACE/review-checkout"
+          mkdir -p "$dir" && cd "$dir"
+          bash "$RUNNER_TEMP/ci-checkout.sh"
+          echo "REVIEW_DIR=$dir" >> "$GITHUB_ENV"
+      - name: "Check out the PR (bootstrap: the base has no checkout script)"
+        id: bootstrap
+        if: ${{ steps.trusted.outputs.script == 'absent' }}
+        # What the self-hosted jobs did before the script: actions/checkout, with the whole history and no token left in
+        # .git. A manual run takes the PR's head, as the checkout above does.
+        uses: actions/checkout@v5
         with:
-          clean: false            # keeps the quality gate's .build
-          fetch-depth: 0          # the base and the PR's head
+          ref: ${{ github.event_name == 'pull_request' && github.sha || format('refs/pull/{0}/head', inputs.pr) }}
           persist-credentials: false
+          clean: false
+          fetch-depth: 0
+      - name: Clean what the bootstrap checkout left (.build stays)
+        id: bootstrap-clean
+        if: ${{ steps.bootstrap.outcome == 'success' }}
+        run: git clean -ffdx -e .build/
       - name: The reviewers' CLIs
         # Codex and Claude Code install into ~/.local/bin, which the runner's service doesn't have on its PATH.
         run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: git clean -ffdx -e .build/
       - name: Review
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number || inputs.pr }}
+          BASE_SHA: ${{ steps.trusted.outputs.sha }}
+          REVIEW_BASE: ${{ github.base_ref || steps.validate.outputs.base }}
+          REVIEW_HEAD: ${{ github.event.pull_request.head.sha || steps.validate.outputs.head }}
         run: |
+          set -euo pipefail
           case $PR in ''|*[!0-9]*) echo "::error::not a PR number: $PR"; exit 1 ;; esac
-          # The base branch's script, as its prompt: a PR can't change how it is reviewed.
-          base=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.ref)
+          # The script of the pinned base commit, as its prompt: a PR can't change how it is reviewed, or what runs.
+          if [ -n "${REVIEW_DIR:-}" ]; then cd "$REVIEW_DIR"; export GITHUB_WORKSPACE="$REVIEW_DIR"; fi
           script=$RUNNER_TEMP/review.py
-          git show "origin/$base:.github/review/review.py" > "$script" 2>/dev/null || cp .github/review/review.py "$script"
+          git -c core.hooksPath=/dev/null show "$BASE_SHA:.github/review/review.py" > "$script"
+          [ -s "$script" ] || { echo "::error::review.py could not be read at $BASE_SHA"; exit 1; }
           python3 "$script" "$PR"

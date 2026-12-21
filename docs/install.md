@@ -14,7 +14,7 @@ sources if macOS left that to you, and switch to it (each goes on by itself when
 (Permissions: Accessibility, required, and Notifications, optional, each with a green checkmark once allowed or a
 button that asks macOS or opens its pane in System Settings; Continue goes on), connect an AI (sign in to
 AllInOneIME Cloud with your email, or Later; Use My Own AI… opens Settings → AI, and once the AI chosen there can answer
-it goes on by itself), then try one @ in a field there: after the magic key you type anything and pick what to do (a
+it goes on by itself), then try one @ in a field there: after the magic key (at the start of a line) you type anything and pick what to do (a
 sum, a time, an app as examples; without Accessibility, which typing them for you needs, an example is only put in the
 field, and you type the magic key yourself). Done, Skip or closing it ends it for good. An update opens Settings.
 

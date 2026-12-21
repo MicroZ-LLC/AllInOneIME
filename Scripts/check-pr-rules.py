@@ -35,7 +35,7 @@ NEEDS_LABEL = "needs-manual-verification"
 VERIFIED_LABEL = "manually-verified"
 MAX_LINKS = 20
 RERUN = (
-    "Then re-run the job follow-up-check (GitHub runs repro-check and the gate again after it): "
+    "Then re-run the job follow-up-check (GitHub then runs mac-test, where the reproduction check is a step, and the gate again: make test-mac runs again too): "
     "it reads the PR's body and labels as they are then."
 )
 CRASH_HINT = (

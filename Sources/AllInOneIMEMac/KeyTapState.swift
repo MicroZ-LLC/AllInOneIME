@@ -1,7 +1,7 @@
 import AllInOneIMECore
 import CoreGraphics
 
-public struct KeyTapState: Sendable, Equatable {
+public struct KeyTapState: Sendable {
     public enum Route: Sendable, Equatable {
         case pass
         case take
@@ -12,6 +12,7 @@ public struct KeyTapState: Sendable, Equatable {
     public private(set) var attached = false
     public var wantsKeys = false
     public var suggestionOnly = false
+    public var chord: (keyCode: Int64, flags: UInt64)?
     public private(set) var takenKeys: Set<Int64> = []
     public private(set) var mainBehind = false
 
@@ -40,10 +41,11 @@ public struct KeyTapState: Sendable, Equatable {
         guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
         let modifiers = flags & Self.held
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
-        guard wantsKeys || controlV else { return .pass }
+        let chord = self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false
+        guard wantsKeys || controlV || chord else { return .pass }
         guard mainBehind else { return .askMain }
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
-        guard controlV || commandV || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
+        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
         took(keyCode: keyCode)
         return .take
     }

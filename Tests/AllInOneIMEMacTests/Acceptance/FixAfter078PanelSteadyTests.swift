@@ -37,7 +37,7 @@ private enum PanelSteadyChild {
         let modules = fm.fileExists(atPath: products.appendingPathComponent("Modules").path)
             ? products.appendingPathComponent("Modules") : products
         var objects: [String] = []
-        for module in ["AllInOneIMECore", "AllInOneIMEText", "AllInOneIMEScriptEngine", "Crypto"] {
+        for module in ["AllInOneIMEMac", "AllInOneIMECore", "AllInOneIMEText", "AllInOneIMEScriptEngine", "Crypto"] {
             let aggregate = products.appendingPathComponent(module + ".o")
             if fm.fileExists(atPath: aggregate.path) {
                 objects.append(aggregate.path)
@@ -52,7 +52,7 @@ private enum PanelSteadyChild {
         let executable = scratch.appendingPathComponent("steady")
         let arguments = ["swiftc", "-swift-version", "5", "-parse-as-library", "-I", modules.path,
                          "-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels", "-framework", "AppKit"]
-            + sources + [main.path] + objects + ["-o", executable.path]
+            + SourceCompiler.withCompanions(sources) + [main.path] + objects + ["-o", executable.path]
         let result = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), arguments, timeout: 300)
         guard result.status == 0 else { throw Failure(result.output) }
         return executable

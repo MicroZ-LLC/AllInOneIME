@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# The independent review of one PR (.github/workflows/review.yml): another model than the one that likely wrote the
+# The independent review of one PR (.github/workflows/review.yml runs it, on a PR event or by hand): another model than the one that likely wrote the
 # change reads its diff with the fixed prompt in .github/review/prompt.md (the base branch's copy, so a PR can't soften
 # its own review) and answers in JSON; this posts that as one comment on the PR (edited in place on later pushes) and
 # sets the commit status `review` on the PR's head: failure only for a high-confidence correctness or privacy finding
@@ -155,6 +155,19 @@ def main(argv: list[str]) -> int:
     def status(state: str, description: str) -> None:
         gh(f"repos/{repo}/statuses/{head}", body={"state": state, "context": "review",
                                                     "description": description[:140], "target_url": run_url})
+
+    expected = os.environ.get("REVIEW_HEAD")  # the head the workflow's event is about; unset: not checked
+    if expected is not None and expected != head:
+        print(f"The PR's head is now {head}, not {expected}, which this run was started for: a newer run reviews it.",
+              file=sys.stderr)
+        return 0
+
+    validated = os.environ.get("REVIEW_BASE")  # the base the workflow read its scripts from; unset: not checked
+    if validated is not None and validated != pr["base"]["ref"]:
+        print(f"The PR's base is {pr['base']['ref']}, not {validated!r}, which the workflow validated: not reviewed.",
+              file=sys.stderr)
+        status("error", f"The base is now {pr['base']['ref']}, not {validated or '(none)'}: run the Review workflow again")
+        return 1
 
     status("pending", "Reviewing the change")
     try:

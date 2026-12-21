@@ -19,4 +19,4 @@ chain; at the third, the work waits for the owner's label `owner-design-ok`.
 Needs manual verification is for behaviour that only shows in real apps on screen (Teams, Lark, WeChat, Slack, focus,
 drafts, AX timing): with yes, add the label `needs-manual-verification`; the check doesn't read this line, and
 no follow-up merges until the owner adds `manually-verified` to this PR. After editing these lines, re-run the job
-"Quality gate: follow-up-check" (GitHub runs repro-check and the gate again after it).
+"Quality gate: follow-up-check" (GitHub then runs mac-test, where the reproduction check is a step, and the gate again: make test-mac runs again too).
