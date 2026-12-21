@@ -95,6 +95,46 @@ void aio_ax_hook_text(const char *element, const char *attribute, const char *to
     pthread_mutex_unlock(&aio_lock);
 }
 
+static CFTypeRef aio_toggle_element, aio_toggle_target;
+static CFArrayRef aio_toggle_lists[2];
+static int aio_toggle_seen = 0, aio_toggle_every = 0, aio_toggle_left = 0, aio_toggle_state = 0;
+
+static void aio_toggle_copied(CFTypeRef element, CFTypeRef attribute) {
+    if (aio_toggle_left <= 0 || !element || !attribute) return;
+    if (!CFEqual(element, aio_toggle_element) || !CFEqual(attribute, CFSTR("AXValue"))) return;
+    if (++aio_toggle_seen % aio_toggle_every != 0) return;
+    aio_toggle_state ^= 1;
+    aio_toggle_left--;
+    CFStringRef key = aio_key(aio_toggle_target, CFSTR("AXChildren"));
+    CFDictionarySetValue(aio_values, key, aio_toggle_lists[aio_toggle_state]);
+    CFRelease(key);
+}
+
+static CFArrayRef aio_names(const char *joined) {
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    CFStringRef all = CFStringCreateWithCString(NULL, joined, kCFStringEncodingUTF8);
+    CFArrayRef parts = CFStringCreateArrayBySeparatingStrings(NULL, all, CFSTR(","));
+    for (CFIndex i = 0; i < CFArrayGetCount(parts); i++) CFArrayAppendValue(list, CFArrayGetValueAtIndex(parts, i));
+    CFRelease(parts); CFRelease(all);
+    return list;
+}
+
+void aio_ax_toggle(const char *element, const char *target, const char *first, const char *second, int every, int times) {
+    pthread_mutex_lock(&aio_lock);
+    aio_init();
+    aio_toggle_element = aio_cf(element);
+    aio_toggle_target = aio_cf(target);
+    aio_toggle_lists[0] = aio_names(first);
+    aio_toggle_lists[1] = aio_names(second);
+    aio_toggle_every = every;
+    aio_toggle_left = times;
+    CFStringRef key = aio_key(aio_toggle_target, CFSTR("AXChildren"));
+    CFDictionarySetValue(aio_values, key, aio_toggle_lists[0]);
+    CFRelease(key);
+    aio_after_copy = aio_toggle_copied;
+    pthread_mutex_unlock(&aio_lock);
+}
+
 void aio_ax_fail(const char *element, const char *attribute, int times) {
     pthread_mutex_lock(&aio_lock);
     aio_init();
@@ -120,6 +160,8 @@ void aio_ax_fail(const char *element, const char *attribute, int times) {
 @_silgen_name("aio_ax_hook_bool") func wvHookBool(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ on: Int32)
 
 @_silgen_name("aio_ax_hook_text") func wvHookText(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ toElement: UnsafePointer<CChar>, _ toAttribute: UnsafePointer<CChar>, _ value: UnsafePointer<CChar>)
+
+@_silgen_name("aio_ax_toggle") func wvToggle(_ element: UnsafePointer<CChar>, _ target: UnsafePointer<CChar>, _ first: UnsafePointer<CChar>, _ second: UnsafePointer<CChar>, _ every: Int32, _ times: Int32)
 
 @_silgen_name("aio_ax_fail") func wvFail(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ times: Int32)
 
@@ -187,11 +229,12 @@ extension WV {
         for step in steps where step.first == "hooklist" { wvHookList(step[1], step[2], step[3], "AXChildren", step[4].split(separator: ",").joined(separator: "\n")) }
         for step in steps where step.first == "hooktext" { wvHookText(step[1], step[2], step[3], step[4], step[5]) }
         for step in steps where step.first == "hookbool" { wvHookBool(step[1], step[2], step[3], step[4], step[5] == "1" ? 1 : 0) }
+        for step in steps where step.first == "toggle" { wvToggle(step[1], step[2], step[3], step[4], Int32(step[5]) ?? 3, Int32(step[6]) ?? 1) }
         for step in steps where step.first == "nth" {
             wvNth(step[1], step[2], Int32(step[3]) ?? 1)
             for at in stride(from: 4, to: step.count - 2, by: 3) { wvNthSet(step[at], step[at + 1], step[at + 2]) }
         }
-        wvRunScript(app: app, steps: steps.filter { !["hook", "hooklist", "nth", "hookbool", "hooktext"].contains($0.first ?? "") })
+        wvRunScript(app: app, steps: steps.filter { !["hook", "hooklist", "nth", "hookbool", "hooktext", "toggle"].contains($0.first ?? "") })
         make()
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
         let outcome = WVBox<String>(), contents = WVBox<String>(), took = WVBox<Double>()
