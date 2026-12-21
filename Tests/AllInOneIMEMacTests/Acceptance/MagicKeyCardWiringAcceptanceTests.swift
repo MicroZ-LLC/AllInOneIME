@@ -23,7 +23,7 @@ struct MagicKeyCardWiringAcceptanceTests {
     @Test func theTextsComeFromTheCoreAndTheOldHintRowIsGone() throws {
         let card = try Self.card()
         for call in ["MagicKeyText.cardLine(", "MagicKeyText.cardExample(", "MagicKeyText.cardAlsoCharacter(",
-                     "MagicKeyText.cardTaken(", "MagicKeyText.cardTakenNext("] {
+                     "MagicKeyText.cardTaken(", "MagicKeyText.cardTakenNext(", "MagicKeyText.cardTakenOff("] {
             #expect(card.contains(call), "MagicKeyCard.swift doesn't call \(call)")
         }
         for old in ["cardNote", "cardWarning", "命令面板", "command panel", "arrow.right", "tr(\"例如 \"", "tr(\"例如", "\"e.g. \""] {
@@ -56,7 +56,7 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(afterTaken.contains(".primary"), "cardTaken is not in the primary colour: \(afterTaken)")
         let next = try #require(card.range(of: "MagicKeyText.cardTakenNext("))
         let afterNext = card[next.lowerBound...].prefix(500)
-        #expect(afterNext.contains(".secondary"), "cardTakenNext is not secondary: \(afterNext)")
+        #expect(afterNext.contains("MagicKeyPalette.secondaryText"), "cardTakenNext is not in the palette's secondary colour: \(afterNext)")
         #expect(card.contains("MagicKeyText.sentences("))
         #expect(card.contains("commandTriggerOn"))
     }
@@ -64,7 +64,7 @@ struct MagicKeyCardWiringAcceptanceTests {
     @Test func theCardLineIsSecondary() throws {
         let card = try Self.card()
         let line = try #require(card.range(of: "MagicKeyText.cardLine("))
-        #expect(card[line.lowerBound...].prefix(500).contains(".secondary"))
+        #expect(card[line.lowerBound...].prefix(500).contains("MagicKeyPalette.secondaryText"))
     }
 
     @Test func theKeysAreRenderedFromTheChordWithTheSpokenNameForVoiceOver() throws {
@@ -73,10 +73,10 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(!card.contains(".accessibilityValue(chord.map { MagicChord.name("))
     }
 
-    @Test func theCardRowIsTopAlignedSoTheTitleNeverMovesBetweenStates() throws {
+    @Test func theCardRowIsCentredSoATwoLineCardSitsMiddleOfTheKeyFrame() throws {
         let card = try Self.card()
-        #expect(card.contains("HStack(alignment: .top, spacing: 16)"))
-        #expect(!card.contains("HStack(alignment: .center, spacing: 16)"))
+        #expect(card.contains("HStack(alignment: .center, spacing: 16)"))
+        #expect(!card.contains("HStack(alignment: .top, spacing: 16)"))
         #expect(card.contains(".frame(width: MagicKeyLayout.cardKeyArea)"))
     }
 }

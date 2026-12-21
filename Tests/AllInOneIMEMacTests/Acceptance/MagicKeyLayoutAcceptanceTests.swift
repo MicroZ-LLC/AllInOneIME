@@ -26,6 +26,8 @@ struct MagicKeyLayoutAcceptanceTests {
         ("buttonGap", MagicKeyLayout.buttonGap, 8),
         ("problemFontSize", MagicKeyLayout.problemFontSize, 12),
         ("footerFontSize", MagicKeyLayout.footerFontSize, 11),
+        ("caretWidth", MagicKeyLayout.caretWidth, 1.5),
+        ("caretHeight", MagicKeyLayout.caretHeight, 16),
     ]
 
     @Test func everyConstantHasItsValue() {

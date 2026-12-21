@@ -104,10 +104,11 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         #expect(body.contains("Color.accentColor.opacity(0.15)"))
     }
 
-    @Test func theRecommendedChipShowsOnlyWhileTheSavedChordIsNotTheRecommendedOne() throws {
+    @Test func theRecommendedChipShowsOnlyWhileTheOneCheckSaysOptionSpaceIsFree() throws {
         let popover = try Self.popover()
-        #expect(popover.contains("!MagicChord.isRecommended(settings.config.magicChord)"))
-        let guarded = try Self.window(popover, around: "!MagicChord.isRecommended(", after: 160)
+        #expect(popover.contains("dialog.suggestion != nil"))
+        #expect(!popover.contains("!MagicChord.isRecommended(settings.config.magicChord)"), "the chip still hides on the saved combination alone")
+        let guarded = try Self.window(popover, around: "dialog.suggestion != nil", after: 160)
         #expect(guarded.contains("chip"), "the chip is not what the check guards: \(guarded)")
         #expect(popover.contains("MagicKeyPalette.recommendedText"))
     }
@@ -123,7 +124,7 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         #expect(refused.contains("problemFontSize") && refused.contains("problemText"), "the refused character's line: \(refused)")
         let verdict = try Self.window(popover, around: "case let .verdict(verdict) = dialog.stage", after: 700)
         #expect(verdict.contains("problemFontSize") && verdict.contains("problemText") && verdict.contains("isProblem"), "\(verdict)")
-        #expect(verdict.contains(".secondary"), "a result that is not a problem is not 12 pt secondary: \(verdict)")
+        #expect(verdict.contains("secondaryText"), "a result that is not a problem is not 12 pt in the palette's secondary colour: \(verdict)")
     }
 
     @Test func theFooterIsElevenPointsSecondaryAndHiddenWhileARedLineShows() throws {
@@ -132,7 +133,7 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         let footer = try Self.window(popover, around: "MagicKeyPopoverText.footer", before: 420, after: 240)
         #expect(footer.contains("characterRefused"), "the footer is not hidden for a refused character: \(footer)")
         #expect(footer.contains("isProblem"), "the footer is not hidden for a problem verdict: \(footer)")
-        #expect(footer.contains("footerFontSize") && footer.contains(".secondary"))
+        #expect(footer.contains("footerFontSize") && footer.contains("MagicKeyPalette.secondaryText"))
         let after = try Self.window(popover, around: "MagicKeyPopoverText.footer", after: 200)
         #expect(!after.contains(".font(.caption)"), "the old footer font stays: \(after)")
     }
