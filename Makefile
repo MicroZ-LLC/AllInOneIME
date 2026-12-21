@@ -703,6 +703,7 @@ pr-rules:
 	python3 -B Scripts/test_check_pr_rules.py
 	python3 -B Scripts/test_ci_checkout.py
 	python3 -B Scripts/test_ci_workflows.py
+	python3 -B Scripts/test_mac_build_lock.py
 	python3 -B .github/review/test_review.py
 
 pipeline-check:

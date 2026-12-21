@@ -136,6 +136,10 @@ jobs:
     # runs here, from the pinned core.
     runs-on: [self-hosted, macmini-ci]
     timeout-minutes: 150
+    # The Mac mini's agent jobs and this one take turns at full test runs (Scripts/mac-build-lock.sh). Three steps here
+    # may each wait, and 3 x 30 minutes stay well under timeout-minutes.
+    env:
+      MAC_BUILD_LOCK_WAIT: "1800"
     permissions:
       contents: read
     outputs:
@@ -253,20 +257,23 @@ jobs:
           # A few tests need windows really drawn on screen; with the Mac mini's screen locked (no one there) they
           # can't pass. Skip only those then, and say so: `make test-screen` runs them on an unlocked Mac.
           # Kept as an artifact (on-screen-tests-*) either way: the weekly health report counts the runs that skipped them.
-          ON_SCREEN_FILE="$RUNNER_TEMP/on-screen-tests/on-screen-tests.txt"
+          export ON_SCREEN_FILE="$RUNNER_TEMP/on-screen-tests/on-screen-tests.txt"
           mkdir -p "${ON_SCREEN_FILE%/*}"
           echo "ON_SCREEN_FILE=$ON_SCREEN_FILE" >> "$GITHUB_ENV"
-          # Written after `make test-mac` passed (a failed run says nothing about them).
-          on_screen=ran
-          if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
-            on_screen=skipped
-            echo "::warning::The Mac mini's screen is locked: the on-screen tests were skipped; run make test-screen on an unlocked Mac."
-            [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "- on-screen tests **skipped** (the Mac mini's screen is locked): run \`make test-screen\` on an unlocked Mac before a release" >> "$GITHUB_STEP_SUMMARY"
-            TEST_SKIP="$(paste -sd'|' - < Scripts/on-screen-tests.txt)"
-            export TEST_SKIP
-          fi
-          make test-mac
-          echo "$on_screen" > "$ON_SCREEN_FILE"
+          # One hold of the lock for the screen check and the tests: the screen can lock during the wait. The file is
+          # written after `make test-mac` passed (a failed run says nothing about them).
+          Scripts/mac-build-lock.sh bash -e -c '
+            on_screen=ran
+            if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
+              on_screen=skipped
+              echo "::warning::The screen of the Mac mini is locked: the on-screen tests were skipped; run make test-screen on an unlocked Mac."
+              [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "- on-screen tests **skipped** (the screen of the Mac mini is locked): run \`make test-screen\` on an unlocked Mac before a release" >> "$GITHUB_STEP_SUMMARY"
+              TEST_SKIP="$(paste -sd"|" - < Scripts/on-screen-tests.txt)"
+              export TEST_SKIP
+            fi
+            make test-mac
+            echo "$on_screen" > "$ON_SCREEN_FILE"
+          '
       - name: make update-test, offline
         # The updater end to end (Scripts/test-update.sh): a temporary install, a test server on 127.0.0.1, the apps
         # signed ad hoc (no certificate or Apple's timestamp server). Only when the change needs it (the changes job's
@@ -283,7 +290,7 @@ jobs:
             unset "$name"
           done
           export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
-          make update-test
+          Scripts/mac-build-lock.sh make update-test
       - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
         if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
@@ -325,7 +332,19 @@ jobs:
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null GIT_NO_REPLACE_OBJECTS=1
           git show "$BASE_SHA:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
             || { echo "::error::Scripts/check-pr-rules.py could not be read at $BASE_SHA"; exit 1; }
-          python3 -I -B "$script" repro --base "$BASE_SHA" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
+          # Under the lock, by the base's copy of the lock script too: a changed one could skip the check and exit 0.
+          listing=$(git ls-tree --name-only "$BASE_SHA" Scripts/mac-build-lock.sh) \
+            || { echo "::error::Scripts/mac-build-lock.sh could not be looked up at $BASE_SHA"; exit 1; }
+          set --
+          if [ -n "$listing" ]; then
+            lock=$RUNNER_TEMP/mac-build-lock.sh
+            git show "$BASE_SHA:Scripts/mac-build-lock.sh" > "$lock" && [ -s "$lock" ] \
+              || { echo "::error::Scripts/mac-build-lock.sh could not be read at $BASE_SHA"; exit 1; }
+            set -- bash "$lock"
+          else
+            echo "::notice::The base has no Scripts/mac-build-lock.sh: the reproduction check runs without the lock."
+          fi
+          "$@" python3 -I -B "$script" repro --base "$BASE_SHA" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
             --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
             --prepare "$REPRO_PREPARE"
           echo "result=passed" >> "$GITHUB_OUTPUT"

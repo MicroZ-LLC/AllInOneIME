@@ -117,7 +117,8 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   only when its files can affect them (`Scripts/test-scope.sh`: `docs/` alone doesn't); a push to `mainline`
   or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
   maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
-  on every push to `release-*`. Run `make check` before you push. The core's own tests run in
+  on every push to `release-*`. The full test runs on that Mac, CI's and the agents', take one lock
+  (`Scripts/mac-build-lock.sh <command>`), so they run one at a time. Run `make check` before you push. The core's own tests run in
   [its repository](https://github.com/MicroZ-LLC/AllInOneIME-Core)'s Quality gate: macOS decides it, Linux and Windows run too and don't yet (`make check` there,
   or `Scripts/test.sh`, which runs them on Linux too).
   The gate also reads the pull request's body (`.github/pull_request_template.md`; AGENTS.md rules 20 and 22), in both
