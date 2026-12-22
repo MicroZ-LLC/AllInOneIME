@@ -23,9 +23,9 @@ Settings → Common → Input languages: your inputs as chips (English, Chinese,
 设置 →「常用」→「输入语言」：你的输入（英文、中文、法语、韩语、印地语，代码在最后）。「添加…」添加（中文、韩语、印地语会下载语言包），拖动排序，⊗ 移除。新输入框从第一个开始。单按 Shift（默认）或按大写锁定键换到下一个（中文 → 英文 → 代码），在下面一行选；选了大写锁定键，打大写用 Shift。在一个 App 里连续两个输入框都先换输入再打字，它就记住从那个输入开始；在输入法菜单的「这个 App」或「更多设置」→「隐私」→「学到的内容…」里忘掉。
 
 ## Candidate rows / 候选排列
-Settings → Common → Candidate layout. Horizontal (default): ← → choose, ↓ opens five rows; there ↑↓ change row, ← → move the highlight, a digit picks in the current row, Esc goes back to one row; - = turn the page. Vertical: ↑↓ choose, ← → or - = turn the page. When a Chinese input method is on, or the Mac's first language is Chinese, a first install adds Chinese by itself.
+Settings → Common → Candidate layout. Horizontal (default): ← → choose, ↓ opens up to five rows (the footer says ↓ more; long ones wrap, so fewer may show); there ↑↓ change row, ← → move the highlight, a digit picks in the current row, Esc goes back to one row; - = turn the page. Vertical: ↑↓ choose, ← → or - = turn the page. When a Chinese input method is on, or the Mac's first language is Chinese, a first install adds Chinese by itself.
 
-设置 →「常用」→「候选排列」。横排（默认）：← → 选，↓ 展开五行；展开后 ↑↓ 换行，← → 移动高亮，数字选当前行的，Esc 收回一行；- = 翻页。竖排：↑↓ 选，← → 或 - = 翻页。第一次安装时，如果开着中文输入法，或系统首选语言是中文，会自动加上中文。
+设置 →「常用」→「候选排列」。横排（默认）：← → 选，↓ 展开最多五行（页脚写着 ↓ 更多；候选很长时会换行，显示的行数少一些）；展开后 ↑↓ 换行，← → 移动高亮，数字选当前行的，Esc 收回一行；- = 翻页。竖排：↑↓ 选，← → 或 - = 翻页。第一次安装时，如果开着中文输入法，或系统首选语言是中文，会自动加上中文。
 
 ## Language packs / 语言包
 Chinese, Korean and Hindi are language packs, downloaded when you add the language (Settings → Common) and checked against a signed index. The Chinese pack updates itself: at start and with each update check (Check for updates automatically, in About), a newer pack for this version installs in the background, never one you removed. After three failures in a row Settings → Common says it needs an update, with Download. Pack 1.1.0 brings rime-ice's scripts: dates (rq, sj, xq), lunar (nl, N20250129), calculator (cC1+2), R123, U62fc, uuid; with an earlier pack pinyin types without them.
@@ -89,10 +89,10 @@ At the start of a line type the magic key, a command and its text, then ⏎: @im
 
 ## The last AI result and rewrite marks / 刚才的结果和改写标记
 Left the field? Within 10 minutes, type the magic key in the same field, nothing after it: the second row, such as Last @improve · 3 versions, opens the results again without asking the AI. Kept in memory only; a password field, lock, sleep or Forget All clears it.
-On @improve's versions and a rewrite as typed, changed words are underlined; a changed, missing or new number, date, address or name is orange. When more than half changed, only the orange. A hint: read before you send.
+On @improve's versions and a rewrite as typed, changed words are underlined (not for case, apostrophes or spaces alone); a changed, missing or new number, date, address or name is orange. When more than half changed, only the orange. A hint: read before you send.
 
 离开了输入框？10 分钟内在同一个输入框里只打魔法键：第二行（如「刚才的 @improve · 3 个版本」）重新打开结果，不再问 AI。只留在内存里；密码框、锁屏、睡眠或「全部忘掉」会清掉。
-@improve 的版本和打字改写的结果里，改过的词画线；变了、少了或多出来的数字、日期、地址、名字标橙色。改动过半时只标橙色。仅供提醒，发送前请看一遍。
+@improve 的版本和打字改写的结果里，改过的词画线（只差大小写、撇号或空格的不画）；变了、少了或多出来的数字、日期、地址、名字标橙色。改动过半时只标橙色。仅供提醒，发送前请看一遍。
 
 ## Spaces between Chinese and English / 中英文之间的空格
 Learned from you: type a space between Chinese and English by hand three times in a row, and AllInOneIME says so once, then adds it as you pick words in Chinese pinyin. Delete an added space and go on without it twice in a row, and it stops; forgetting it in Learned… does too. Not at a line's start, beside punctuation, in terminals, code or password fields.

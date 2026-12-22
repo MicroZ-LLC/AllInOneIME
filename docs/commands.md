@@ -98,8 +98,8 @@ A row that opens an app, a folder or a file shows its own icon, as Finder shows 
 | `@` alone | Your commands, the most used first: ⏎ picks the highlighted one, as after its name (one that needs nothing typed, such as a snippet, runs) |
 | `@tr`, `@no` | The commands those letters start: `@translate`, `@note` (⏎ picks it, as before; the ones you use in this app first) |
 | `@3*7+2` | `= 23`: ⏎ puts 23 in place of what you typed. Numbers and `+ - * / × ÷ ( ) % ^ .` only (`200*15%` is 30); a whole date or phone number (`2026-11-06`, `11/5`) is no sum |
-| `@party`, `@箭头`, `@rocket` | The emoji or symbol of that name: ⏎ puts 🎉, → or 🚀 in (the arrows: → ← ↑ ↓). Names and keywords in English and Chinese (Unicode's), the whole text only; a looser match stands after Ask AI. Used ones come first |
-| `@12345.6` | The amount in Chinese capitals (壹万贰仟叁佰肆拾伍元陆角) and with separators (12,345.60): a whole number of 3 to 7 digits, or with decimals, commas, `¥` or `元` |
+| `@party`, `@箭头`, `@rocket` | The emoji or symbol of that name: ⏎ puts 🎉, → or 🚀 in (the arrows: → ← ↑ ↓). Names and keywords in English and Chinese (Unicode's); an English name also matches when one of its words starts with a keyword you typed (party: party popper, partying face). When a name matches, keyword-only ones are left out; otherwise they stand after Ask AI. At most four. Used ones come first |
+| `@12345.6` | The amount in Chinese capitals (壹万贰仟叁佰肆拾伍元陆角) and with commas (12,345.60): a whole number of 3 to 7 digits, or with decimals, commas, `¥` or `元` |
 | `@today`, `@明天`, `@2026-12-22` | That day in four forms: 2026-12-22, December 22, 2026, Tuesday, December 22, 2026, Dec 22, 2026 (Chinese for Chinese words) |
 | `@github.com/apple/swift` | Open it in the browser |
 | `@saf`, `@wx`, `@xtsz` | Open Safari, WeChat (微信, by its initials), System Settings (系统设置): an app, a standard folder or what `@open` opened before, by the start of a word of its name or the pinyin or initials of its Chinese name; the files Spotlight finds by name join below, never in the first row |
@@ -252,7 +252,7 @@ AI → AI Commands, the presets first (marked Preset), and run in [one conversat
 - `@translate`: into the languages of Settings → Common → Translate to. The app adds them to its request, whatever its
   prompt says: with two or more, a row in each, in that order, labelled with the language; with one, three versions in it.
 
-`@improve`'s versions show what changed against what you typed: changed words are underlined. A number, amount, date,
+`@improve`'s versions show what changed against what you typed: changed words are underlined (a word that differs only in case, apostrophes, punctuation or spaces, lets → Let's, isn't). A number, amount, date,
 time, address or name that is different, missing or new is orange, with a short note such as `3pm → 4pm`, and VoiceOver
 says it. The marks are worked out on your Mac, with no extra request, and the inserted text is the plain version. They
 are a hint, not a guarantee: read before you send. No other command has them.
