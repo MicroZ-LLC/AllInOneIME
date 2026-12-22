@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 struct RowLine: Equatable {
@@ -35,6 +36,7 @@ struct PartsKey: Hashable {
     var header: Bool
     var limit: CGFloat
     var truncating: Bool
+    var note: String
 }
 
 struct MadeParts {
@@ -46,15 +48,16 @@ extension CandidateView {
     static var partsMade: [PartsKey: MadeParts] = [:]
 
     func primaryText(_ row: PanelModel.Row, header: Bool, selected: Bool) -> NSAttributedString {
-        let ink: NSColor = header || row.kind == .original ? .secondaryLabelColor : .labelColor
+        let ink: NSColor = header || row.kind == .original ? Self.quietNow : .labelColor
         let font = Fonts.text(for: row.kind, selected: selected)
         let text = NSMutableAttributedString()
         if let lead = row.lead {
-            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: NSColor.secondaryLabelColor]))
+            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: Self.quietNow]))
             let value = row.text.hasPrefix("= ") ? String(row.text.dropFirst(2)) : row.text
             text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
         } else {
             text.append(NSAttributedString(string: row.text, attributes: [.font: font, .foregroundColor: ink]))
+            Self.underline(text, of: row.text, marks: row.marks)
         }
         if !row.isComplete {
             text.append(NSAttributedString(string: row.text.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
@@ -80,6 +83,7 @@ extension CandidateView {
             let glued = "\u{00A0}\u{00A0}" + comment.map(String.init).joined(separator: "\u{2060}")
             text.append(NSAttributedString(string: glued, attributes: [.font: Fonts.comment, .foregroundColor: commentInk(selected: selected)]))
         }
+        if let note = Self.rewriteNote(row) { text.append(note) }
         if let second = secondText(row, header: header, selected: selected) {
             text.append(NSAttributedString(string: "\n"))
             text.append(second)
@@ -123,7 +127,8 @@ extension CandidateView {
     func rowParts(_ row: PanelModel.Row, header: Bool, limit: CGFloat, truncating: Bool) -> RowParts? {
         let comment = shownComment(row, header: header)
         let key = PartsKey(text: row.text, comment: comment, second: row.secondLine ?? "", lead: row.lead ?? "", kind: "\(row.kind)",
-                           isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating)
+                           isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating,
+                           note: row.marks?.note ?? "")
         if let known = Self.partsMade[key] { return known.parts }
         if Self.partsMade.count > 400 { Self.partsMade.removeAll(keepingCapacity: true) }
         let made = makeRowParts(row, comment: comment, header: header, limit: limit, truncating: truncating)
@@ -132,7 +137,7 @@ extension CandidateView {
     }
 
     private func makeRowParts(_ row: PanelModel.Row, comment: String, header: Bool, limit: CGFloat, truncating: Bool) -> RowParts? {
-        guard row.chatLine == nil, !row.text.contains(where: \.isNewline), !comment.contains(where: \.isNewline) else { return nil }
+        guard row.chatLine == nil, Self.rewriteNote(row) == nil, !row.text.contains(where: \.isNewline), !comment.contains(where: \.isNewline) else { return nil }
         let selected = primaryText(row, header: header, selected: true)
         let selectedWidth = selected.size().width
         let reserved = ceil(selectedWidth)
@@ -218,4 +223,40 @@ extension CandidateView {
 extension CandidateView.Metrics {
     static let secondLineGap: CGFloat = 2
     static let twoLineExtraInset: CGFloat = 1
+}
+
+extension CandidateView {
+    static let rewriteWarning = NSColor(name: "AllInOneIMERewriteWarning") { appearance in
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let white = dark ? 0.16 : 0.995
+        let ink = MagicKeyPalette.legible(MagicKeyPalette.warning(dark: dark),
+                                          on: [MagicKeyPalette.RGB(red: white, green: white, blue: white)], minimum: 4.5, dark: dark)
+        return NSColor(srgbRed: ink.red, green: ink.green, blue: ink.blue, alpha: 1)
+    }
+
+    static func underline(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?) {
+        guard let marks else { return }
+        for changed in marks.changed {
+            guard let range = markRange(changed, in: said) else { continue }
+            text.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue,
+                                .underlineColor: NSColor.labelColor.withAlphaComponent(0.45)], range: range)
+        }
+        for warned in marks.warned {
+            guard let range = markRange(warned, in: said) else { continue }
+            text.addAttributes([.foregroundColor: rewriteWarning, .underlineStyle: NSUnderlineStyle.single.rawValue,
+                                .underlineColor: rewriteWarning], range: range)
+        }
+    }
+
+    static func rewriteNote(_ row: PanelModel.Row) -> NSAttributedString? {
+        guard let note = row.marks?.note, !note.isEmpty else { return nil }
+        return NSAttributedString(string: "\u{00A0}\u{00A0}" + note,
+                                  attributes: [.font: Fonts.comment, .foregroundColor: rewriteWarning])
+    }
+
+    private static func markRange(_ range: Range<Int>, in text: String) -> NSRange? {
+        guard range.lowerBound >= 0, range.upperBound <= text.count else { return nil }
+        let start = text.index(text.startIndex, offsetBy: range.lowerBound), end = text.index(start, offsetBy: range.count)
+        return NSRange(start..<end, in: text)
+    }
 }

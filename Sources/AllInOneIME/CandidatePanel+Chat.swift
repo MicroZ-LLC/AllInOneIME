@@ -100,7 +100,7 @@ extension CandidateView {
     static var chatMeasured: [ChatMeasure: NSSize] = [:]
 
     func chatSize(_ row: PanelModel.Row, lineHeight: CGFloat) -> NSSize {
-        let key = ChatMeasure(text: row.said, comment: row.comment, complete: row.isComplete, compact: row.compact, heavy: row.pickable)
+        let key = ChatMeasure(text: row.said, comment: row.comment + (row.marks?.note ?? ""), complete: row.isComplete, compact: row.compact, heavy: row.pickable)
         if let size = Self.chatMeasured[key] { return size }
         let text = chatText(row, selected: row.pickable)
         let size = row.compact ? NSSize(width: min(ceil(text.size().width), Metrics.maxTextWidth), height: lineHeight)
@@ -168,10 +168,10 @@ extension CandidateView {
             out.append(NSAttributedString(string: name, attributes: [.font: Fonts.action, .foregroundColor: NSColor.labelColor]))
             out.append(NSAttributedString(string: "  ·  ", attributes: [.font: Fonts.comment, .foregroundColor: NSColor.tertiaryLabelColor]))
         }
-        out.append(NSAttributedString(string: round, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor]))
+        out.append(NSAttributedString(string: round, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow]))
         if let spacer = chatHeaderSpacer(chat) { out.append(spacer) }
         if let lines = model.headerText {
-            out.append(NSAttributedString(string: "\n" + lines, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor]))
+            out.append(NSAttributedString(string: "\n" + lines, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow]))
         }
         return out
     }
@@ -186,7 +186,8 @@ extension CandidateView {
         let quiet: Bool
         if case .question? = row.chatLine { quiet = true } else { quiet = row.kind == .original }
         let text = NSMutableAttributedString(string: row.said, attributes: [
-            .font: font, .foregroundColor: quiet ? NSColor.secondaryLabelColor : NSColor.labelColor])
+            .font: font, .foregroundColor: quiet ? Self.quietNow : NSColor.labelColor])
+        Self.underline(text, of: row.said, marks: row.marks)
         if let marked, let range = Self.utf16Range(marked, in: row.said) {
             text.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
         }
@@ -197,11 +198,12 @@ extension CandidateView {
             text.append(NSAttributedString(string: "\u{00A0}\u{00A0}" + row.comment,
                                            attributes: [.font: Fonts.comment, .foregroundColor: palette.rowComment]))
         }
+        if let note = Self.rewriteNote(row) { text.append(note) }
         return text
     }
 
     private func chatRoundText(_ name: String) -> NSAttributedString {
-        NSAttributedString(string: name, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.tertiaryLabelColor])
+        NSAttributedString(string: name, attributes: [.font: Fonts.pillLabel, .foregroundColor: Self.quietNow])
     }
 
     private func chatRoundBand(_ row: PanelModel.Row) -> CGFloat {
@@ -245,14 +247,14 @@ extension CandidateView {
         switch (Self.chatMark(row), row.chatLine) {
         case let (.badge(badge), .question?):
             drawBadge(badge, in: layout.labelFrame, fill: NSColor.labelColor.withAlphaComponent((dark ? 0.12 : 0.07) * quiet),
-                      ink: NSColor.secondaryLabelColor.withAlphaComponent(quiet))
+                      ink: Self.quietNow)
         case let (.badge(badge), _):
             drawBadge(badge, in: layout.labelFrame, fill: accent.withAlphaComponent((dark ? 0.24 : 0.12) * quiet),
-                      ink: Self.accentInk(dark: dark).withAlphaComponent(quiet))
+                      ink: Self.accentInk(dark: dark))
         case let (.key(digit), _):
             let fill = highlighted ? accent : NSColor.labelColor.withAlphaComponent((dark ? 0.1 : 0.06) * quiet)
             Self.drawKeycap(digit, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
-                            textColor: highlighted ? .white : NSColor.secondaryLabelColor.withAlphaComponent(quiet))
+                            textColor: highlighted ? .white : Self.quietNow)
         case (.dot, _):
             let dot = NSRect(x: layout.labelFrame.midX - 2.5, y: layout.labelFrame.midY - 2.5, width: 5, height: 5)
             NSColor.tertiaryLabelColor.setFill()
@@ -268,7 +270,7 @@ extension CandidateView {
                              height: Metrics.smallKeycapHeight)
             Self.drawKeycap(mark, in: key, font: Fonts.key, radius: 4.5,
                             fill: highlighted ? accent.withAlphaComponent(dark ? 0.22 : 0.12) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
-                            textColor: highlighted ? ink : .tertiaryLabelColor)
+                            textColor: highlighted ? ink : Self.quietNow)
         }
     }
 
@@ -343,7 +345,7 @@ extension CandidateView {
         if rowsShift > 0.5 {
             let above = model.rows.indices.last { $0 < rowLayouts.count && model.rows[$0].roundName != nil && rowLayouts[$0].frame.minY < clip.minY - 0.5 }
             if let hint = above.flatMap({ model.rows[$0].roundName.map { "↑ " + $0 } }) ?? chat.earlier {
-                let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.secondaryLabelColor])
+                let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: Self.quietNow])
                 let size = text.size()
                 let pill = NSRect(x: (bounds.width - ceil(size.width) - 18) / 2, y: clip.minY + 2, width: ceil(size.width) + 18, height: 17)
                 let shape = NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2)

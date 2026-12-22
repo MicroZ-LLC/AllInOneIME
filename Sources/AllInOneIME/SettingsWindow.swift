@@ -57,7 +57,7 @@ final class SettingsModel: ObservableObject {
         LearnedShared.store.forgetAll()
         forgetWeekStats()
         refreshLearned()
-        weekStatsKept = false
+        weekStatsKept = false; SharedKeptResults.store.clear()
     }
 
     @Published private(set) var recentQuestions = QuestionHistoryStore.history.entries.count
