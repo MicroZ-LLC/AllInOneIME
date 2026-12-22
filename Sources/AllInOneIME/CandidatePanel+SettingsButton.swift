@@ -49,12 +49,13 @@ extension CandidateView {
             NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.07).setFill()
             NSBezierPath(roundedRect: frame, xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()
         }
-        guard let image = Self.symbol("gearshape", pointSize: 13, color: palette.footerColor, dark: dark) else { return }
+        guard let ink = palette.footerColor.usingColorSpace(.sRGB),
+              let image = Self.symbol("gearshape", pointSize: 13, color: ink.withAlphaComponent(1), dark: dark) else { return }
         let size = image.size
         let scale = min(icon.width / size.width, icon.height / size.height)
         let fitted = NSSize(width: size.width * scale, height: size.height * scale)
         image.draw(in: NSRect(x: icon.midX - fitted.width / 2, y: icon.midY - fitted.height / 2, width: fitted.width, height: fitted.height),
-                   from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                   from: .zero, operation: .sourceOver, fraction: ink.alphaComponent, respectFlipped: true, hints: nil)
     }
 
     func updateSettingsToolTip() {
