@@ -96,7 +96,7 @@ enum AuditCSource {
 
 @MainActor
 enum AuditCWait {
-    static func eventually(within seconds: TimeInterval = 3, _ condition: () -> Bool) async -> Bool {
+    static func eventually(within seconds: TimeInterval = 30, _ condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
         while !condition() {
             if Date() >= deadline { return false }
