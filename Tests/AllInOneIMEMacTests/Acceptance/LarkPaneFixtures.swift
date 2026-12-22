@@ -30,22 +30,21 @@ enum LarkReason {
 enum LarkPane {
     static let characters = ReplyContext.Limits.message
 
-    static func reason<Tree: AccessibilityTree>(of walk: ConversationWalk<Tree>) -> String? {
-        let refusal = Mirror(reflecting: walk).descendant("webAreaRefusal", "some")
-        return (refusal as? any RawRepresentable)?.rawValue as? String
+    static func reason<Tree: FocusTellingTree>(of page: ConversationWebArea<Tree>) -> String? {
+        page.refusal?.rawValue
     }
 
-    static func outcome<Tree: AccessibilityTree>(_ tree: Tree, focused: Tree.Element, characters: Int = LarkPane.characters,
+    static func outcome<Tree: FocusTellingTree>(_ tree: Tree, focused: Tree.Element, characters: Int = LarkPane.characters,
                                                  elements: Int = 6000) -> LarkOutcome {
-        var walk = ConversationWalk(tree: tree, characters: characters, elements: elements)
-        let source = walk.source(above: focused)
-        let cut = Mirror(reflecting: walk).descendant("cutShort") as? Bool
+        var page = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+        let source = page.source(composer: focused)
+        let cut: Bool? = page.cutShort
         guard case let .conversation(_, messages, _)? = source else {
-            return LarkOutcome(lines: [], source: source, refusal: reason(of: walk), cutShort: cut)
+            return LarkOutcome(lines: [], source: source, refusal: reason(of: page), cutShort: cut)
         }
         let lines = messages.flatMap { $0.split(separator: "\n").map(String.init) }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return LarkOutcome(lines: lines, source: source, refusal: reason(of: walk), cutShort: cut)
+        return LarkOutcome(lines: lines, source: source, refusal: reason(of: page), cutShort: cut)
     }
 
     static func outcome(_ parts: LarkParts, characters: Int = LarkPane.characters, elements: Int = 6000) -> LarkOutcome {
@@ -79,7 +78,7 @@ final class LarkCalls: @unchecked Sendable {
     var valueReads: [Int] = []
 }
 
-struct LarkWatchedTree: AccessibilityTree {
+struct LarkWatchedTree: FocusTellingTree {
     let base: LarkTree
     var unansweredChildren: Set<Int> = []
     var unansweredRoles: Set<Int> = []

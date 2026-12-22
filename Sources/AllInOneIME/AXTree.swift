@@ -11,16 +11,13 @@ struct AXTree: AccessibilityTree {
 
     func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<String?> {
         ask(element, name).map { value in
-            (value as? String).flatMap { $0.isEmpty ? nil : $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text?.isEmpty == false ? text : nil
         }
     }
 
     func answer(childrenOf element: AXUIElement) -> AccessibilityAnswer<[AXUIElement]> {
         ask(element, kAXChildrenAttribute).map { ($0 as? [AXUIElement]) ?? [] }
-    }
-
-    func answer(focusOf element: AXUIElement) -> AccessibilityAnswer<Bool> {
-        ask(element, kAXFocusedAttribute).map { ($0 as? Bool) ?? false }
     }
 
     private func ask(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<CFTypeRef?> {

@@ -3,14 +3,10 @@ import AllInOneIMEMac
 import ApplicationServices
 import Foundation
 
-extension FrontContextReader {
+extension LarkLikeReader {
     static let webAreaSettle: TimeInterval = 1
     static let refusedPageGrace: TimeInterval = 2
     static let completeReadGap: TimeInterval = 0.3
-
-    static func composerApp(_ app: String, pageTree: Bool) -> Bool {
-        pageTree && AppClass(app: app) == .chat && !AllInOneIMEInputController.chromiumApps.isWebViewHost(app)
-    }
 
     struct CompleteRead {
         let web: AXUIElement
@@ -44,12 +40,12 @@ extension FrontContextReader {
         mutating func loseFocus() { (since, complete) = (nil, nil) }
 
         var graceOver: Bool {
-            refusedAt.map { ProcessInfo.processInfo.systemUptime - $0 >= FrontContextReader.refusedPageGrace } ?? false
+            refusedAt.map { ProcessInfo.processInfo.systemUptime - $0 >= LarkLikeReader.refusedPageGrace } ?? false
         }
     }
 
     enum ComposerStep {
-        case taken, waiting, refused, password
+        case taken(FrontContext.Source), waiting, refused, password
     }
 
     enum FocusPoll {
@@ -78,10 +74,11 @@ extension FrontContextReader {
         case value(CFTypeRef), nothing, unanswered
     }
 
-    static func attribute(_ element: AXUIElement, _ name: String, by deadline: TimeInterval) -> AttributeRead {
+    static func attribute(_ element: AXUIElement, _ name: String, by deadline: TimeInterval,
+                          perCall: TimeInterval = 0.25) -> AttributeRead {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return .unanswered }
-        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.25, left))))
+        AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(perCall, left))))
         var value: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
         case .success: return value.map(AttributeRead.value) ?? .nothing
@@ -90,8 +87,8 @@ extension FrontContextReader {
         }
     }
 
-    static func takeSettled(_ composer: AXUIElement, in application: AXUIElement, app: String, wait: inout ComposerWait,
-                            by deadline: TimeInterval, taking take: (FrontContext.Source) -> Void) -> ComposerStep {
+    static func takeSettled(_ composer: AXUIElement, in application: AXUIElement, wait: inout ComposerWait,
+                            by deadline: TimeInterval) -> ComposerStep {
         wait.follow(composer)
         if wait.refusedAt != nil { return wait.graceOver ? .refused : .waiting }
         switch AXTree(deadline: deadline).answer(focusOf: composer) {
@@ -101,14 +98,13 @@ extension FrontContextReader {
             return .waiting
         case .unanswered, .timeUp: return .waiting
         }
-        guard let source = settledConversation(composer, in: application, app: app, wait: &wait, by: deadline) else {
+        guard let source = settledConversation(composer, in: application, wait: &wait, by: deadline) else {
             return wait.isPassword ? .password : .waiting
         }
-        take(source)
-        return .taken
+        return .taken(source)
     }
 
-    private static func settledConversation(_ composer: AXUIElement, in application: AXUIElement, app: String,
+    private static func settledConversation(_ composer: AXUIElement, in application: AXUIElement,
                                             wait: inout ComposerWait, by deadline: TimeInterval) -> FrontContext.Source? {
         let now = ProcessInfo.processInfo.systemUptime
         let since = wait.since ?? now
@@ -116,17 +112,17 @@ extension FrontContextReader {
         guard now - since >= webAreaSettle else { return nil }
         if let last = wait.lastRead, now - last < completeReadGap { return nil }
         guard passwordClear(composer, wait: &wait, by: deadline) else { return nil }
-        var walk = conversationWalk(app: app, deadline: deadline)
-        let source = walk.source(composer: composer)
-        note(walk, in: &wait)
+        var page = Self.page(by: deadline)
+        let source = page.source(composer: composer)
+        note(page, in: &wait)
         defer { wait.lastRead = ProcessInfo.processInfo.systemUptime }
-        if walk.webAreaRefusal == .noFocus { wait.loseFocus() }
-        guard let source, case let .conversation(_, lines, _) = source, let web = walk.webArea,
-              let snapshot = walk.messageListSnapshot else {
+        if page.refusal == .noFocus { wait.loseFocus() }
+        guard let source, case let .conversation(_, lines, _) = source, let web = page.web,
+              let snapshot = page.snapshot else {
             wait.complete = nil
             return nil
         }
-        let read = CompleteRead(web: web, snapshot: snapshot, nodes: walk.messageNodes, lines: lines)
+        let read = CompleteRead(web: web, snapshot: snapshot, nodes: page.messageNodes, lines: lines)
         var checked = wait.complete == nil ? Recheck.holds : withoutDialog(read.web, by: deadline)
         if checked == .holds { checked = recheck(composer, read, checksNewest: wait.complete != nil, in: application, by: deadline) }
         switch checked {
@@ -158,7 +154,7 @@ extension FrontContextReader {
     }
 
     private static func passwordClear(_ composer: AXUIElement, wait: inout ComposerWait, by deadline: TimeInterval) -> Bool {
-        switch passwordState(composer, by: deadline) {
+        switch FrontContextReader.passwordState(composer, by: deadline) {
         case false: return true
         case true:
             (wait.isPassword, wait.complete) = (true, nil)
@@ -168,12 +164,19 @@ extension FrontContextReader {
         }
     }
 
-    private static func note(_ walk: ConversationWalk<AXTree>, in wait: inout ComposerWait) {
-        if let reason = walk.webAreaRefusal {
+    private static func note(_ page: ConversationWebArea<AXTree>, in wait: inout ComposerWait) {
+        if let reason = page.refusal {
             if !reason.isIncomplete { wait.refuse() }
             if wait.log(reason.rawValue) { log.notice("front context: no conversation taken (\(reason.rawValue, privacy: .public))") }
         }
-        if walk.cutShort, wait.log("cut short") { logCutShort() }
+        if page.cutShort, wait.log("cut short") {
+            log.notice("front context: a read not answered in time cut the conversation's read short")
+        }
+    }
+
+    private static func page(by deadline: TimeInterval) -> ConversationWebArea<AXTree> {
+        ConversationWebArea(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
+                            elements: PageContextReader.elementLimit)
     }
 
     enum Recheck {
@@ -185,15 +188,14 @@ extension FrontContextReader {
         guard frame == snapshot.frame else { return .changed }
         guard case let .told(newest) = tree.answer(snapshot.newest, kAXValueAttribute) else { return .unsure }
         guard newest == snapshot.newestValue else { return .changed }
-        let walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: PageContextReader.elementLimit)
-        guard let texts = walk.texts(of: snapshot) else { return .unsure }
+        var page = Self.page(by: tree.deadline)
+        guard let texts = page.texts(of: snapshot) else { return .unsure }
         return same(texts, snapshot.texts) ? nil : .incomplete
     }
 
     private static func withoutDialog(_ page: AXUIElement, by deadline: TimeInterval) -> Recheck {
-        let walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
-                                    elements: PageContextReader.elementLimit)
-        return walk.dialog(in: page).map { $0 ? .refused : .holds } ?? .unsure
+        var area = Self.page(by: deadline)
+        return area.dialog(in: page).map { $0 ? .refused : .holds } ?? .unsure
     }
 
     private static func recheck(_ composer: AXUIElement, _ read: CompleteRead, checksNewest: Bool, in application: AXUIElement,

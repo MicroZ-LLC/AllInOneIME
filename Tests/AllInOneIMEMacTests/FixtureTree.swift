@@ -149,6 +149,5 @@ struct FixtureTree: AccessibilityTree {
     }
 
     func selectsText(_ element: Int) -> Bool { PageNode.fieldRoles.contains(nodes[element].role) }
-    func answer(focusOf element: Int) -> AccessibilityAnswer<Bool> { .told(false) }
     func same(_ element: Int, _ other: Int) -> Bool { element == other }
 }

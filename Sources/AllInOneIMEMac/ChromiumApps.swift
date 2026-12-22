@@ -17,10 +17,7 @@ public enum ChromiumApps {
     static let brandedChats: Set<String> = ["com.larksuite.larkapp", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu"]
 
     public static func frameworkNames(in bundle: URL) -> [String]? {
-        let path = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return [] }
-        return try? FileManager.default.contentsOfDirectory(atPath: path)
+        try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
     }
 
     public static func hasChromium(bundle: URL) -> Bool {
@@ -28,31 +25,25 @@ public enum ChromiumApps {
     }
 
     static func hasChromium(bundle: URL, frameworks names: [String]) -> Bool {
-        hasChromium(frameworks: names) || hasBrandedChromium(bundle: bundle, frameworks: names) == true
+        hasChromium(frameworks: names) || hasBrandedChromium(bundle: bundle, frameworks: names)
     }
 
-    static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool? {
+    static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool {
         let directory = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
         let suffix = " Framework.framework"
-        var allListed = true
-        let found = names.contains { name in
+        return names.contains { name in
             guard name.hasSuffix(suffix), name.count > suffix.count else { return false }
             let helper = "Helpers/\(name.dropLast(suffix.count)) Helper.app"
             let versions = directory.appendingPathComponent(name).appendingPathComponent("Versions", isDirectory: true)
-            guard FileManager.default.fileExists(atPath: versions.path) else { return false }
-            guard let entries = try? FileManager.default.contentsOfDirectory(atPath: versions.path) else {
-                allListed = false
-                return false
-            }
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: versions.path)) ?? []
             return entries.contains { entry in
                 let helperApp = versions.appendingPathComponent(entry).appendingPathComponent(helper)
                 return isChromiumVersion(entry) && FileManager.default.fileExists(atPath: helperApp.path)
             }
         }
-        return found ? true : allListed ? false : nil
     }
 
-    private static func isChromiumVersion(_ name: String) -> Bool {
+    static func isChromiumVersion(_ name: String) -> Bool {
         let parts = name.split(separator: ".", omittingEmptySubsequences: false)
         return parts.count == 4 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
     }
@@ -76,26 +67,18 @@ public enum ChromiumApps {
         !names.contains(electronFramework) && names.contains(where: webViewFrameworks.contains)
     }
 
-    static func mayBeBranded(frameworks names: [String]) -> Bool {
-        names.contains { $0.hasSuffix(" Framework.framework") && $0.count > " Framework.framework".count }
-    }
-
     public final class Known: @unchecked Sendable {
         public static let retry: TimeInterval = 30
-        private static let probeWait: TimeInterval = 1
         private struct Kind {
             var chromium: Bool
             var electron: Bool
             var webView = false
-            var branded = false
-            var unprobed: (bundle: URL, names: [String])?
             static let neither = Kind(chromium: false, electron: false)
         }
         private let lock = NSLock()
         private var apps: [String: Kind] = [:]
         private var missing: [String: TimeInterval] = [:]
-        private var probing: Set<String> = []
-        private var unlisted: Set<String> = []
+        public let branded: BrandedChromium
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
         private let onInternalVolume: (URL) -> Bool
@@ -103,46 +86,28 @@ public enum ChromiumApps {
         private let now: () -> TimeInterval
 
         public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                    listFrameworks: @escaping (_ bundle: URL) -> [String]? = ChromiumApps.frameworkNames(in:),
+                    listFrameworks: @escaping (_ bundle: URL) -> [String]? = BrandedChromium.frameworkNames(in:),
                     onInternalVolume: @escaping (_ bundle: URL) -> Bool = { Mounts().isInternal($0.path) },
                     locate: @escaping (String) -> URL?) {
             (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
             self.onInternalVolume = onInternalVolume
+            branded = BrandedChromium(retry: retry, now: now)
         }
 
-        public func isChromium(_ bundleID: String?) -> Bool {
-            let kind = kind(of: bundleID)
-            return kind.chromium || kind.unprobed != nil
-        }
+        public func isChromium(_ bundleID: String?) -> Bool { kind(of: bundleID).chromium }
 
         public func isElectron(_ bundleID: String?) -> Bool { kind(of: bundleID).electron }
 
         public func isWebViewHost(_ bundleID: String?) -> Bool { kind(of: bundleID).webView }
 
-        public func isBrandedChromium(_ bundleID: String?) -> Bool { kind(of: bundleID).branded }
-
         public func wakesWithEnhancedUserInterface(_ bundleID: String?) -> Bool {
             guard let bundleID, !bundleID.isEmpty else { return false }
-            let kind = kind(of: bundleID)
-            return ChromiumApps.isBrowser(bundleID) || kind.webView || kind.branded
+            return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID)
         }
 
-        public func isUnsettled(_ bundleID: String?) -> Bool {
-            guard let bundleID, !bundleID.isEmpty else { return false }
-            let kind = kind(of: bundleID)
-            return kind.unprobed != nil || lock.withLock { unlisted.contains(bundleID) }
-        }
-
-        public func listingFailed(_ bundleID: String?) -> Bool {
-            guard let bundleID, !bundleID.isEmpty else { return false }
+        func unnamed(_ bundleID: String?) -> String? {
             _ = kind(of: bundleID)
-            let time = now()
-            return lock.withLock { unlisted.contains(bundleID) && missing[bundleID].map { time - $0 < retry } == true }
-        }
-
-        public func warm(_ bundleID: String?) {
-            guard let bundleID, !bundleID.isEmpty else { return }
-            DispatchQueue.global(qos: .utility).async { [self] in _ = kind(of: bundleID) }
+            return bundleID.flatMap { id in lock.withLock { apps[id] == nil } ? id : nil }
         }
 
         private func kind(of bundleID: String?) -> Kind {
@@ -153,93 +118,31 @@ public enum ChromiumApps {
                 if let looked = missing[bundleID], time - looked < retry { return .neither }
                 return nil
             }
-            if let known { return settled(bundleID, known) }
+            if let known { return known }
+            if let chromium = branded.isChromium(bundleID) { return Kind(chromium: chromium, electron: false) }
             let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
                 guard onInternalVolume(bundle) else {
-                    return failed(bundleID, time, unsettled: ChromiumApps.brandedChats.contains(bundleID.lowercased()))
+                    lock.withLock { missing[bundleID] = time }
+                    if ChromiumApps.brandedChats.contains(bundleID.lowercased()) { branded.fail(bundleID, at: time) }
+                    return .neither
                 }
-                guard let names = listFrameworks(bundle) else {
-                    return failed(bundleID, time)
+                let listed = listFrameworks(bundle)
+                guard let names = listed, ChromiumApps.hasChromium(frameworks: names) else {
+                    return lock.withLock { apps[bundleID] }
+                        ?? Kind(chromium: branded.isChromium(bundleID, in: bundle, listed: listed, at: time), electron: false)
                 }
-                found = cheapKind(bundle: bundle, names: names)
+                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
+                             electron: names.contains(ChromiumApps.electronFramework),
+                             webView: ChromiumApps.hasWebView(frameworks: names))
             } else {
-                return failed(bundleID, time)
+                lock.withLock { missing[bundleID] = time }
+                branded.fail(bundleID, at: time)
+                return .neither
             }
-            let stored = lock.withLock { () -> Kind in
-                missing[bundleID] = nil
-                unlisted.remove(bundleID)
-                if let existing = apps[bundleID] { return existing }
-                apps[bundleID] = found
-                return found
-            }
-            return settled(bundleID, stored)
-        }
-
-        private func failed(_ bundleID: String, _ time: TimeInterval, unsettled: Bool = true) -> Kind {
-            let cached = lock.withLock { () -> Kind? in
-                if let cached = apps[bundleID] { return cached }
-                missing[bundleID] = time
-                if unsettled { unlisted.insert(bundleID) } else { unlisted.remove(bundleID) }
-                return nil
-            }
-            return cached.map { settled(bundleID, $0) } ?? .neither
-        }
-
-        private func settled(_ bundleID: String, _ kind: Kind) -> Kind {
-            guard kind.unprobed != nil else { return kind }
-            guard Thread.isMainThread else { return claim(bundleID) ? finishProbe(bundleID, kind) : afterProbe(bundleID, kind) }
-            if claim(bundleID) { DispatchQueue.global(qos: .userInitiated).async { [self] in _ = finishProbe(bundleID, kind) } }
-            return kind
-        }
-
-        private func afterProbe(_ bundleID: String, _ kind: Kind) -> Kind {
-            let limit = ProcessInfo.processInfo.systemUptime + Self.probeWait
-            while lock.withLock({ probing.contains(bundleID) }) {
-                guard ProcessInfo.processInfo.systemUptime < limit else { return kind }
-                // swiftlint:disable:next blocking_call - never the main thread: the caller checked
-                Thread.sleep(forTimeInterval: 0.005)
-            }
-            return lock.withLock { apps[bundleID] } ?? kind
-        }
-
-        private func cheapKind(bundle: URL, names: [String]) -> Kind {
-            var kind = Kind(chromium: ChromiumApps.hasChromium(frameworks: names),
-                            electron: names.contains(ChromiumApps.electronFramework),
-                            webView: ChromiumApps.hasWebView(frameworks: names))
-            if !kind.chromium, !kind.webView, ChromiumApps.mayBeBranded(frameworks: names) { kind.unprobed = (bundle, names) }
-            return kind
-        }
-
-        private func claim(_ bundleID: String) -> Bool {
-            let time = now()
-            return lock.withLock {
-                guard apps[bundleID]?.unprobed != nil, missing[bundleID].map({ time - $0 >= retry }) ?? true else { return false }
-                return probing.insert(bundleID).inserted
-            }
-        }
-
-        private func finishProbe(_ bundleID: String, _ cheap: Kind) -> Kind {
-            guard let pending = cheap.unprobed else { return cheap }
-            guard let branded = ChromiumApps.hasBrandedChromium(bundle: pending.bundle, frameworks: pending.names) else {
-                let time = now()
-                lock.withLock {
-                    missing[bundleID] = time
-                    unlisted.insert(bundleID)
-                    probing.remove(bundleID)
-                }
-                return cheap
-            }
-            var found = cheap
-            (found.branded, found.chromium, found.unprobed) = (branded, branded, nil)
-            lock.withLock {
-                apps[bundleID] = found
-                missing[bundleID] = nil
-                unlisted.remove(bundleID)
-                probing.remove(bundleID)
-            }
+            lock.withLock { (apps[bundleID], missing[bundleID]) = (found, nil) }
             return found
         }
     }

@@ -24,7 +24,6 @@ public protocol AccessibilityTree {
     func string(_ element: Element, _ name: String) -> String?
     func answer(_ element: Element, _ name: String) -> AccessibilityAnswer<String?>
     func answer(childrenOf element: Element) -> AccessibilityAnswer<[Element]>
-    func answer(focusOf element: Element) -> AccessibilityAnswer<Bool>
     func strings(_ element: Element, _ names: [String]) -> [String: String]
     func parent(of element: Element) -> Element?
     func children(of element: Element) -> [Element]
