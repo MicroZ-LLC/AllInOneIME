@@ -112,6 +112,7 @@ extension CandidateView {
     }
 
     func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
+        guard !layout.frame.isEmpty else { return }
         if let chatLook, row.chatLine != nil { return chatLook.drawRow(self, row, index: index, layout: layout, dark: dark) }
         let highlighted = index == model.highlighted
         let growth = growth(index)
@@ -218,7 +219,10 @@ extension CandidateView {
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
         drawSettingsButton(dark: dark)
         var right = settingsFrame.map { $0.minX - SettingsButtonMetrics.gap } ?? bounds.width - inset
-        if let detail = model.detail {
+        if let more = model.more {
+            drawHint(more, at: NSPoint(x: right - Self.hintWidth(more), y: midY), dark: dark)
+            right -= Self.hintWidth(more) + 16
+        } else if let detail = model.detail {
             let text = NSAttributedString(string: detail, attributes: [.font: Fonts.detail, .foregroundColor: palette.footerColor])
             let size = text.size()
             text.draw(at: NSPoint(x: right - size.width, y: midY - size.height / 2))
@@ -260,7 +264,7 @@ extension CandidateView {
             NSBezierPath(roundedRect: target.targetFrame, xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()
         }
         if !target.shortcut.isEmpty { Self.drawSmallKeycap(target.shortcut, in: target.keycapFrame, dark: dark) }
-        let name = NSAttributedString(string: target.name, attributes: [.font: Fonts.handoff, .foregroundColor: NSColor.labelColor])
+        let name = NSAttributedString(string: target.name, attributes: [.font: Fonts.handoff])
         name.draw(at: NSPoint(x: target.keycapFrame.maxX + 5, y: target.targetFrame.midY - name.size().height / 2))
     }
 
