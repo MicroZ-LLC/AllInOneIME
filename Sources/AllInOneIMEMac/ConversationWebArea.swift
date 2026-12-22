@@ -123,9 +123,9 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
             guard !tree.timeUp else { return stop(.notWhole) }
             guard let parent = tree.parent(of: current), let role = roleOf(parent) else { break }
             if role != webAreaRole {
-                if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return stop(.leftOut) }
+                if ConversationComposerRules.refuses(role: role, subrole: nil) { return stop(.leftOut) }
                 guard let subrole = read(parent, kAXSubroleAttribute) else { return nil }
-                if subrole.map(webAreaLeftOutSubroles.contains) == true { return stop(.leftOut) }
+                if ConversationComposerRules.refuses(role: role, subrole: subrole) { return stop(.leftOut) }
             }
             guard let kids = children(of: parent) else { return nil }
             guard kids.contains(where: { tree.same($0, current) }) else { return stop(.changed) }
