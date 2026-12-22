@@ -159,6 +159,7 @@ extension CandidateView {
     }
 
     func drawHighlights(dark: Bool) {
+        drawPageRules()
         let selected = model.highlighted.flatMap { rowLayouts.indices.contains($0) ? highlightShape($0) : nil }
         if let index = hovered, index != model.highlighted, rowLayouts.indices.contains(index) {
             NSGraphicsContext.saveGraphicsState()
@@ -185,7 +186,7 @@ extension CandidateView {
     }
 
     func shownRowFrame(_ index: Int) -> NSRect? {
-        guard let frame = rowFrame(index), rowsClip?.intersects(frame) ?? true else { return nil }
+        guard let frame = rowFrame(index), !frame.isEmpty, rowsClip?.intersects(frame) ?? true else { return nil }
         return growth(index).grown
     }
 

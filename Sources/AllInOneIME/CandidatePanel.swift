@@ -544,6 +544,7 @@ final class CandidateView: NSView {
     private(set) var contentSize = NSSize(width: Metrics.minWidth, height: 40)
     private(set) var textInset = Metrics.textInsetX
     var rowLayouts: [RowLayout] = []
+    var openWindow: Range<Int>?
     private(set) var icons: [Icon?] = []
     var statusFrame: NSRect?
     private(set) var headerFrame: NSRect?
@@ -652,7 +653,7 @@ final class CandidateView: NSView {
         y += ruleClearance(at: y)
         if horizontal { (y, cellsWidth) = layoutCells(top: y) }
         let rowsTop = y
-        textInset = horizontal ? rowLayouts.first?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
+        textInset = horizontal ? rowLayouts.first { !$0.frame.isEmpty }?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
         let iconColumn = model.rows.contains { $0.icon != nil } ? Metrics.iconSize + Metrics.iconGap : 0
         for (index, row) in model.rows.enumerated() where !horizontal {
             let laidOut = chatLook?.layoutRow(self, row, top: y, inset: inset)
@@ -779,11 +780,6 @@ final class CandidateView: NSView {
         return width
     }
 
-    static func isKey(_ label: String) -> Bool {
-        guard let first = label.first else { return false }
-        return first.isNumber || first.isLetter || "⏎↩⌘⌥⇧⌃".contains(first)
-    }
-
     static func keycapWidth(_ label: String) -> CGFloat {
         let text = ceil(width(label, Fonts.label))
         return isKey(label) ? max(Metrics.keycapSize, text + 10) : max(Metrics.keycapSize, text)
@@ -835,7 +831,7 @@ final class CandidateView: NSView {
         var width = parts.plain.map { ceil(Self.width($0, Fonts.footer)) } ?? 0
         width += parts.note.map { ceil(Self.width($0, Fonts.footer)) + Metrics.hintGap } ?? 0
         width += parts.hints.map(Self.hintWidth).reduce(0, +) + CGFloat(max(parts.hints.count - 1, 0)) * Metrics.hintGap
-        width += model.detail.map { ceil(Self.width($0, Fonts.detail)) + 16 } ?? 0
+        width += (model.more.map(Self.hintWidth) ?? model.detail.map { ceil(Self.width($0, Fonts.detail)) }).map { $0 + 16 } ?? 0
         return width + settingsReserve
     }
 
