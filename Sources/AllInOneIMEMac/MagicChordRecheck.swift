@@ -12,6 +12,6 @@ public struct MagicChordRecheck: Sendable {
     public func run(_ config: Config?) -> MagicChordCheck? {
         guard let config else { return nil }
         _ = switches.restore(keeping: config.magicChord)
-        return config.magicChord.map { MagicChord.check($0, actionKey: config.actionKey, takers: takers.takers(of: $0)) }
+        return config.magicChord.map { MagicChord.check($0, actionKey: config.actionKey, takers: takers.takers(of: $0).filter { !$0.isApp }) }
     }
 }

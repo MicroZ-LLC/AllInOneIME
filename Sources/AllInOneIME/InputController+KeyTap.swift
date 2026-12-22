@@ -8,8 +8,8 @@ extension AllInOneIMEInputController {
     func keyAtTap(_ event: CGEvent) -> Bool? {
         let flags = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]), isV = event.getIntegerValueField(.keyboardEventKeycode) == 0x09
         let commandV = isV && flags == .maskCommand && composer.pastesIntoCommand
-        guard !hasMarkedText || commandV, let client = client() else { return nil }
         let controlV = isV && flags == .maskControl, chord = isChord(event, flags: flags)
+        guard !hasMarkedText || commandV || chord, let client = client() else { return nil }
         let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
         guard CandidatePanel.shared.isShowing || ghost || controlV || commandV || chord, let key = NSEvent(cgEvent: event) else { return nil }
         UpdateController.shared.lastKey = ProcessInfo.processInfo.systemUptime
@@ -52,6 +52,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func attachKeyGuard() {
+        composer.magicChord = services.loadSettings().magicChord
         KeyGuard.shared.attach(self, wantsKeys: { [weak self] in self?.wantsKeysAtTap ?? false }) { [weak self] event in
             self?.keyAtTap(event) ?? nil
         }

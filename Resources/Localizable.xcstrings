@@ -3829,6 +3829,100 @@
         }
       }
     },
+    "In text fields it opens AllInOneIME; elsewhere, the other app." : {
+      "comment" : "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Textfeldern öffnet sie AllInOneIME, sonst die andere App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En campos de texto abre AllInOneIME; fuera, la otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans les champs texte, ouvre AllInOneIME ; ailleurs, l’autre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキスト欄では AllInOneIME、ほかではその App が開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력란에서는 AllInOneIME, 다른 곳에서는 그 앱이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em campos de texto abre o AllInOneIME; fora deles, o outro app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在文字欄位裡它打開 AllInOneIME，在別處仍打開那個 App。"
+          }
+        }
+      }
+    },
+    "Without Accessibility, it opens the other app in text fields too." : {
+      "comment" : "没有「辅助功能」权限，在文本框里它也打开那个 App。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Bedienungshilfen geht auch in Textfeldern die andere App auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin Accesibilidad, también abre la otra app en campos de texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans Accessibilité, ouvre aussi l’autre app dans les champs texte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティがないと、テキスト欄でもその App が開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "손쉬운 사용 권한이 없으면 입력란에서도 그 앱이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem Acessibilidade, abre o outro app também nos campos de texto."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有「輔助使用」權限，在文字欄位裡它也打開那個 App。"
+          }
+        }
+      }
+    },
     "＋ New AI Command" : {
       "comment" : "＋ 新的 AI 命令",
       "localizations" : {

@@ -12,16 +12,46 @@ struct MagicKeyVerdict: Equatable {
     var saved = false
     var warning = false
     var spoken: String?
+    var detail: String?
+
+    @MainActor
+    static func taken(_ chord: KeyShortcut, takers: [MagicChordTaker], allowed: Bool, language: String) -> MagicKeyVerdict {
+        let primary = MagicChordTaker.primary(takers)
+        let text = ChordInlineText.fitting(primary?.name ?? "", width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
+            MagicKeyText.takenReason(chord: chord, takers: MagicChordTaker.renamingPrimary(of: takers, to: $0), language: language)
+        }
+        let buttons = MagicKeyFlow.buttons(for: .taken(takers))
+        var verdict = MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: buttons, opens: nil,
+                                      spoken: MagicKeyText.takenReason(chord: chord, takers: takers, language: language))
+        guard buttons.contains(.useAnyway), takers.contains(where: \.isApp) else { return verdict }
+        let detail = allowed ? MagicKeyPopoverText.appKeepsElsewhere : MagicKeyPopoverText.needsAccessibility
+        verdict.detail = detail
+        verdict.opens = allowed ? nil : .accessibility
+        verdict.spoken = verdict.spoken.map { MagicKeyText.sentences([$0, detail], language: language) }
+        return verdict
+    }
 }
 
 enum MagicKeyOpening: Equatable {
     case keyboardShortcuts
+    case accessibility
 
-    var title: String { MagicKeyPopoverText.openKeyboardShortcuts }
+    var title: String {
+        switch self {
+        case .keyboardShortcuts: return MagicKeyPopoverText.openKeyboardShortcuts
+        case .accessibility: return tr("允许", "Allow")
+        }
+    }
 
+    @MainActor
     func perform() {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") else { return }
-        NSWorkspace.shared.open(url)
+        switch self {
+        case .keyboardShortcuts:
+            guard let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") else { return }
+            NSWorkspace.shared.open(url)
+        case .accessibility:
+            StartPermissionsCard.promptForAccessibility()
+        }
     }
 }
 
@@ -196,7 +226,12 @@ final class MagicKeyDialog: ObservableObject {
     func useAnyway() {
         guard case let .verdict(verdict) = stage, let chord = verdict.chord else { return }
         let turnOff = MagicKeyFlow.useAnyway(takers)
-        guard !turnOff.ids.isEmpty else { return }
+        guard !turnOff.ids.isEmpty else {
+            saveChord(chord)
+            stage = .idle
+            finished = true
+            return
+        }
         confirming = MagicKeyConfirmation(chord: chord, ids: turnOff.ids, names: turnOff.names)
     }
 
@@ -206,11 +241,10 @@ final class MagicKeyDialog: ObservableObject {
         stage = .checking(confirmation.chord)
         let chord = confirmation.chord, ids = confirmation.ids, actionKey = settings.config.actionKey
         MagicChordStatus.queue.async { [chordTakers] in
-            let preferences = SystemSymbolicHotkeyWriter.allHotkeys()
             var failed = false
             do {
                 _ = try MagicChordSwitches.system.turnOff(ids: ids, for: chord) {
-                    SymbolicHotkeys.parameters(id: $0, preferences: preferences) ?? SymbolicHotkeys.defaultParameters(id: $0)
+                    SymbolicHotkeys.defaultParameters(id: $0)
                 }
             } catch {
                 failed = true
@@ -237,7 +271,6 @@ final class MagicKeyDialog: ObservableObject {
             let spoken = MagicKeyText.turnOffFailed(chord: chord, names: joined, language: language)
             stage = .verdict(MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts,
                                              saved: true, warning: true, spoken: spoken))
-            MagicChordStatus.shared.check = result
         } else {
             stage = .idle
             finished = true
@@ -285,13 +318,7 @@ final class MagicKeyDialog: ObservableObject {
             return
         }
         self.takers = takers
-        let language = self.language, primary = MagicChordTaker.primary(takers)
-        let text = ChordInlineText.fitting(primary?.name ?? "", width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
-            MagicKeyText.takenReason(chord: chord, takers: MagicChordTaker.renamingPrimary(of: takers, to: $0), language: language)
-        }
-        let spoken = MagicKeyText.takenReason(chord: chord, takers: takers, language: language)
-        stage = .verdict(MagicKeyVerdict(chord: chord, text: text, isProblem: true,
-                                         buttons: MagicKeyFlow.buttons(for: result), opens: nil, spoken: spoken))
+        stage = .verdict(.taken(chord, takers: takers, allowed: AXIsProcessTrusted(), language: language))
     }
 
     private func saveChord(_ chord: KeyShortcut) {
