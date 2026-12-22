@@ -39,7 +39,8 @@ public struct ConversationListSnapshot<Element> {
 
 public enum ConversationComposerRules {
     public static func refuses(role: String, subrole: String?) -> Bool {
-        webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String || webAreaLeftOutSubroles.contains(role)
+        webAreaInputRoles.contains(role) || webAreaOverlayRoles.contains(role) || role == kAXStaticTextRole as String
+            || webAreaLeftOutSubroles.contains(role)
             || marksUnrelated(role) || subrole.map(webAreaLeftOutSubroles.contains) == true
     }
 
@@ -64,8 +65,9 @@ let webAreaLeftOutSubroles: Set<String> = webAreaDialogSubroles.union([
 
 let webAreaInputRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSecureTextField"]
 
-let webAreaSkippedRoles = webAreaInputRoles.union([kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole, kAXPopoverRole,
-                                                      kAXHelpTagRole])
+let webAreaOverlayRoles: Set<String> = [kAXPopoverRole, kAXHelpTagRole, kAXMenuRole, kAXMenuBarRole]
+
+let webAreaSkippedRoles = webAreaInputRoles.union(webAreaOverlayRoles).union([kAXToolbarRole, kAXTabGroupRole])
 
 let webAreaLogSubrole = "AXApplicationLog"
 
