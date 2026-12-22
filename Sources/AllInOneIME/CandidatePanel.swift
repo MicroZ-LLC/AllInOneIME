@@ -545,6 +545,7 @@ final class CandidateView: NSView {
     private(set) var textInset = Metrics.textInsetX
     var rowLayouts: [RowLayout] = []
     var openWindow: Range<Int>?
+    var openColumns: OpenColumns?
     private(set) var icons: [Icon?] = []
     var statusFrame: NSRect?
     private(set) var headerFrame: NSRect?
