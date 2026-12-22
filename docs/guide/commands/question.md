@@ -12,8 +12,8 @@ You are halfway through a message and need a quick answer, ideally right in the 
 
 1. At the start of a line, type `@` and then your question. For a question, **Ask AI** comes first.
 2. Press `⏎`. The answer appears at your cursor.
-3. Press `⇧⏎` to insert it.
-4. To go on, type the next question and press `⏎`.
+3. To go on, type the next question and press `⏎`.
+4. When you have what you need, press `⇧⏎`. It inserts the latest answer and closes the panel.
 
 ## Example
 
