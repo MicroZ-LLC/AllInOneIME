@@ -7186,6 +7186,53 @@
         }
       }
     },
+    "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → About." : {
+      "comment" : "AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「关于」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME installiert Updates jetzt selbst, während du nicht tippst. Abschalten: Einstellungen → Über."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME ahora instala sus actualizaciones solo, mientras no escribes. Para desactivarlo: Ajustes → Acerca de."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME installe désormais ses mises à jour tout seul, pendant que vous ne tapez pas. Pour désactiver : Réglages → À propos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIMEは今後、入力していないときに自動でアップデートをインストールします。オフにするには：設定 →「情報」。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME는 이제 입력하지 않을 때 업데이트를 자동으로 설치합니다. 끄려면: 설정 → 정보."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora o AllInOneIME instala as atualizações sozinho, enquanto você não está digitando. Para desativar: Ajustes → Sobre."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 以後會在你不打字的時候自行安裝更新。想關閉：設定 →「關於」。"
+          }
+        }
+      }
+    },
     "AllInOneIME restarts in a moment, and the settings window opens again." : {
       "comment" : "AllInOneIME 马上重启，设置窗口会再打开。",
       "localizations" : {
@@ -7229,6 +7276,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AllInOneIME 稍後會重新啟動，設定視窗會再次打開。"
+          }
+        }
+      }
+    },
+    "AllInOneIME updated itself to %@. Release notes: Settings → About." : {
+      "comment" : "AllInOneIME 已自动更新到 %@。更新内容：设置 →「关于」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME hat sich auf %@ aktualisiert. Versionshinweise: Einstellungen → Über."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME se ha actualizado solo a %@. Notas de la versión: Ajustes → Acerca de."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME s’est mis à jour vers %@. Notes de version : Réglages → À propos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIMEが%@に自動アップデートされました。リリースノート：設定 →「情報」。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME가 %@(으)로 자동 업데이트되었습니다. 릴리스 노트: 설정 → 정보."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AllInOneIME se atualizou sozinho para %@. Notas da versão: Ajustes → Sobre."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 已自動更新到 %@。版本說明：設定 →「關於」。"
           }
         }
       }

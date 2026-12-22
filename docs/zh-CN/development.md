@@ -51,6 +51,11 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给
 自己的可执行文件（`--apply-update`）：它等输入法退出，像安装程序一样换 App（旧的先挪开，出错就放回去），再注册新的。
+
+更新要不要自己安装，由核心的 `AutomaticUpdate.swift` 里的纯函数决定（分批比例、是否空闲、失败次数、提醒）；`AllInOneIMEMac`
+里的 `AutomaticUpdater` 负责下载和安装，`Updates+Automatic.swift` 向它提供各项状态。清单里可选的 `share`（1 到 100）
+是自己安装这个版本的 Mac 的百分比；没有它就是全部。
+
 在本机试：`make update-test`，或者用 `Scripts/build-update-manifest.swift` 的 `--test-key`，再
 `AllInOneIME --install-update --manifest-url http://127.0.0.1:<端口>/update-v2.json --key <测试公钥> --target-dir <目录>`。
 

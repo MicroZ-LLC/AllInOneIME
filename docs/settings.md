@@ -59,7 +59,7 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
     of the candidate box; off for a smaller box once you know them) and Sync through iCloud.
   - **Advanced**: typing results out (speed, typos), Previous per-app settings (only while an app has one), the config
     file and the Rime folder.
-- **About**: the version, updates and "Check for updates automatically", Troubleshoot…, the four links in a row, and
+- **About**: the version, updates, "Check for updates automatically" and "Install updates automatically", Troubleshoot…, the four links in a row, and
   Report an Issue….
 
 A few settings have no row unless they're set to something other than their default (by hand in the config file, or by
@@ -160,8 +160,9 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `removedCandidates` | The candidates you removed (a right-click or ⌃⌦ while typing pinyin), as shown, the oldest first: none comes up again as a candidate until removed from here (Settings → More Settings → Input and keys → Chinese → Removed candidates, ✕). At most 5,000, the oldest go first. Syncs with the learned words | `[]` |
 | `learnsEnglishWords` | The same letters put in as typed twice while typing pinyin (bedrock ⏎), or a word typed twice in English mode, are learned as an English word | `true` |
 | `useSelection` | Commands work on the text selected in the field (see On the selected text); `false` turns it off in every app, otherwise it's learned per app | `true` |
-| `checkForUpdates` | Look for a new version once a day, in the background; nothing is installed until you click | `true` |
-| `notifiesUpdates` | A new version found that way is told once in a macOS notification, with Update and Don't Show Again (which turns this off); only while `checkForUpdates` is on | `true` |
+| `checkForUpdates` | Look for a new version once a day, in the background | `true` |
+| `installsUpdates` | A new version found that way is installed by itself while you aren't typing ([when](install.md)); off, only when you click Update. Only while `checkForUpdates` is on | `true` |
+| `notifiesUpdates` | A macOS notification reminds you of a new version that isn't installed automatically (when found, after 3 days, then weekly), with Update and Don't Show Again (which turns this off); only while `checkForUpdates` is on | `true` |
 | `sendsInstallID` | The update check's request for the manifest carries this Mac's random install ID, so installs can be counted (see Privacy); off deletes it. Never synced | `true` |
 | `agent` | The coding agent `@agent` hands the text to (Settings → Commands): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
 | `agentCommand` | The custom agent's command, what you typed added as its last argument, e.g. `["muse", "--"]` | `[]` |

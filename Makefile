@@ -561,6 +561,8 @@ update-zip:
 # for good (they install no other bundle IDs than theirs), which moves AllInOneIME to its own system identity, and then
 # updates from update-v2.json.
 # Its summary, in a sentence or two each: make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"
+# A staged release adds UPDATE_SHARE=25 (1 to 100, the percentage of Macs that install it by themselves): running the
+# target again with a larger number raises it later, and leaving it out means everyone.
 # 0.7.2's (the move to AllInOneIME's own system identity, shown by 0.7.1 before it installs it) says that macOS asks again
 # for the permissions given to AllInOneIME (README: Releasing a version, step 4, has a summary to use).
 # Commit it there, and push it once the release's assets download: a push to that repository's main deploys the site,
@@ -569,6 +571,7 @@ SITE_DIR ?= ../AllInOneIME-site
 RELEASE_DOWNLOADS := https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v$(VERSION)
 UPDATE_SUMMARY_EN ?=
 UPDATE_SUMMARY_ZH ?=
+UPDATE_SHARE ?=
 
 # The updater end to end against a temporary install and a test server on 127.0.0.1 (Scripts/test-update.sh):
 # never the installed app, nothing registered. Offline: the apps are signed ad hoc (no signing identity, so no
@@ -589,7 +592,7 @@ update-manifest:
 	swift Scripts/build-update-manifest.swift --out "$(SITE_DIR)/public" --zip "$(UPDATE_ZIP)" \
 		--url "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP))" \
 		--notes "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v$(VERSION)" \
-		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)"
+		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
 
 # The tests: `make test` is `make test-mac`, the macOS shell's, which CI runs on the Mac mini when the change can affect
 # it (quality.yml, Scripts/test-scope.sh). The core's own tests, its build for iOS and its portability guards are the
