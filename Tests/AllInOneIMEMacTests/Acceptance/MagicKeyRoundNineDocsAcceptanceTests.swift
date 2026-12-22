@@ -27,19 +27,17 @@ struct MagicKeyRoundNineDocsAcceptanceTests {
 
     @Test func theEnglishPageNamesTheNewTexts() throws {
         let text = try Self.squashed("docs/settings.md")
-        for part in ["That key combination didn't arrive. macOS or another app may use it.", "Saved. Spotlight still uses ⌘␣; turn it off in System Settings.",
-                     "Press Esc to cancel."] {
+        for part in ["That key combination didn't arrive. macOS or another app may use it.", "Saved. Spotlight still uses ⌘␣; turn it off in System Settings."] {
             #expect(text.contains(part.components(separatedBy: .whitespaces).joined()), "docs/settings.md does not say \"\(part)\"")
         }
         let flat = try MagicKeyDocsAcceptanceTests.read("docs/settings.md").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
         #expect(flat.contains("**Open Keyboard Shortcuts**"), "the turn-off-failed button is not named")
-        #expect(flat.contains("dimmed"), "the dimmed field and chip are not described")
         #expect(flat.contains("in the middle") && flat.contains("VoiceOver"), "the shortened long name and VoiceOver are not described")
     }
 
     @Test func theChinesePageNamesTheNewTexts() throws {
         let text = try Self.squashed("docs/zh-CN/settings.md")
-        let parts = ["没有收到这个组合键。可能被 macOS 或别的 App 占用了。", "按下组合键（最多两个键）…", "按 Esc 取消。"]
+        let parts = ["没有收到这个组合键。可能被 macOS 或别的 App 占用了。", "按一个符号或组合键…"]
         for part in parts {
             #expect(text.contains(part.components(separatedBy: .whitespaces).joined()), "docs/zh-CN/settings.md does not say \"\(part)\"")
         }

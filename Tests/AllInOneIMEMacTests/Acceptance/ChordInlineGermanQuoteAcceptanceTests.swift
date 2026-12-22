@@ -65,9 +65,9 @@ struct ChordInlineGermanQuoteAcceptanceTests {
         #expect(kerns.isEmpty, "an English quote after a space got a kern: \(kerns)")
     }
 
-    @Test func theGermanQuoteLooksTheSameInEveryRedLineBecauseTheRefusedCharacterGoesThroughTheSameText() throws {
+    @Test func theGermanQuoteLooksTheSameInEveryRedLineBecauseTheRefusedKeyGoesThroughTheSameText() throws {
         let popover = try InputMenuWritesTests.source("MagicKeyPopover.swift")
-        let refused = try MagicKeyPopoverWiringAcceptanceTests.window(popover, around: "case let .characterRefused", after: 700)
+        let refused = try MagicKeyPopoverWiringAcceptanceTests.window(popover, around: "case let .refused", after: 700)
         #expect(refused.contains("ChordInlineText.text("), "the refused character's line is not drawn through ChordInlineText.text: \(refused)")
         #expect(!refused.contains("Text(message)"), "the refused character's line is still a plain Text: \(refused)")
     }

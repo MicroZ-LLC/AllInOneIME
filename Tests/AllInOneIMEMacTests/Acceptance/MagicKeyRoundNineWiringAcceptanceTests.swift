@@ -14,39 +14,24 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
 
     @Test func theRefusedCharacterIsDrawnThroughChordInlineText() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
-        let refused = try Self.window(popover, around: "case let .characterRefused", after: 700)
+        let refused = try Self.window(popover, around: "case let .refused", after: 700)
         #expect(refused.contains("ChordInlineText.text(") && refused.contains("problemFontSize"), "\(refused)")
         #expect(!refused.contains("Text(message)"), "the refused character is still a plain Text: \(refused)")
     }
 
-    @Test func theBordersOfTheUnselectedTilesAndTheChipUseThePaletteBorder() throws {
+    @Test func theBorderOfTheChipUsesThePaletteBorder() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
         #expect(!popover.contains("Color.secondary.opacity(0.4)"), "a border is still Color.secondary.opacity(0.4)")
-        for marker in ["private var tile", "private var chip"] {
-            let body = try Self.block(after: marker, in: popover)
-            #expect(body.contains("MagicKeyPalette.border"), "\(marker) does not use MagicKeyPalette.border: \(body)")
-        }
-        let tile = try Self.block(after: "private var tile", in: popover)
-        #expect(tile.contains("Color.accentColor"), "the tile lost the accent border of the selected state")
+        let body = try Self.block(after: "private var chip", in: popover)
+        #expect(body.contains("MagicKeyPalette.border"), "the chip does not use MagicKeyPalette.border: \(body)")
     }
 
-    @Test func theCaretIsDrawnInTheLegibleCaretColourOfTheResolvedAccent() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let caret = try Self.block(after: "struct BlinkingCaret", in: popover)
-        #expect(caret.contains("MagicKeyPalette.caret"), "the caret does not use MagicKeyPalette.caret: \(caret)")
-        #expect(caret.contains("controlAccentColor"), "the caret does not start from NSColor.controlAccentColor: \(caret)")
-        #expect(!caret.contains("Color.accentColor") && !caret.contains(".fill(.tint)"), "the caret is still the accent colour: \(caret)")
-        #expect(caret.contains("MagicKeyLayout.caretVisible(elapsed:") && caret.contains("accessibilityReduceMotion"))
-    }
-
-    @Test func theRecorderFieldHasNoSecondaryAndItsIdleBorderAndRemoveButtonUseThePalette() throws {
-        let field = try Self.source("MagicChordRecorderField.swift")
-        #expect(field.range(of: #"\.secondary\b"#, options: .regularExpression) == nil, "MagicChordRecorderField.swift still says .secondary")
+    @Test func theRecorderFieldHasNoSecondaryAndItsIdleBorderUsesThePalette() throws {
+        let field = try Self.source("MagicKeyRecorderField.swift")
+        #expect(field.range(of: #"\.secondary\b"#, options: .regularExpression) == nil, "MagicKeyRecorderField.swift still says .secondary")
         #expect(!field.contains("Color.secondary.opacity(0.4)"))
         let border = try Self.window(field, around: "strokeBorder(", before: 40, after: 200)
         #expect(border.contains("MagicKeyPalette.border") && border.contains("Color.accentColor"), "the idle border is not the palette's: \(border)")
-        let xmark = try Self.window(field, around: "xmark.circle.fill", after: 200)
-        #expect(xmark.contains("MagicKeyPalette.secondaryText"), "the ✕ is not in the palette's secondary text: \(xmark)")
     }
 
     @Test func theCardTriangleIsTheWarningColourAndTheTakenLinesAreFittedToTheCardLine() throws {
@@ -60,11 +45,11 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
     }
 
     @Test func theListenerReportsOnlyTheRecordersState() throws {
-        let listener = try Self.source("MagicChordListener.swift")
+        let listener = try Self.source("MagicKeyListener.swift")
         for gone in ["lastModifier", "kind(of", "Key.ModifierKind"] {
-            #expect(!listener.contains(gone), "MagicChordListener.swift still has \(gone)")
+            #expect(!listener.contains(gone), "MagicKeyListener.swift still has \(gone)")
         }
-        #expect(listener.contains("(MagicChordRecorder.State) -> Void"), "the callback is not (MagicChordRecorder.State) -> Void")
+        #expect(listener.contains("(MagicKeyRecorder.State) -> Void"), "the callback is not (MagicKeyRecorder.State) -> Void")
     }
 
     @Test func theKeycapFaceComesFromThePalette() throws {

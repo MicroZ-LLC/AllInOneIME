@@ -36,7 +36,7 @@ struct MagicChordWiringAcceptanceTests {
     }
 
     @Test func theListenersDeinitReleasesEverythingItHolds() throws {
-        let listener = try Self.source("MagicChordListener.swift")
+        let listener = try Self.source("MagicKeyListener.swift")
         let body = try #require(Self.braced(after: "deinit", in: listener))
         #expect(body.contains("NSEvent.removeMonitor"))
         let tap = try #require(body.range(of: "CGEvent.tapEnable(tap:"))

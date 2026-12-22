@@ -41,8 +41,7 @@ enum OnlyOneChild {
         switch stage {
         case .idle: return "idle"
         case .recording: return "recording"
-        case .recordingCharacter: return "recordingCharacter"
-        case .characterRefused: return "characterRefused"
+        case .refused: return "refused"
         case .checking: return "checking"
         case .verdict: return "verdict"
         }
@@ -54,6 +53,7 @@ enum OnlyOneChild {
         let model: SettingsModel
         let dialog: MagicKeyDialog
         let original: Data?
+        let writtenAt: Date?
 
         func tell(_ step: String) {
             let file = try? Config.load(from: url)
@@ -62,7 +62,7 @@ enum OnlyOneChild {
             emit("\(step).uiChord", name(UIText.magicChord))
             emit("\(step).fileCharacter", file?.commandTrigger ?? "unreadable")
             emit("\(step).fileChord", file.map { name($0.magicChord) } ?? "unreadable")
-            emit("\(step).fileUntouched", "\((try? Data(contentsOf: url)) == original)")
+            emit("\(step).fileUntouched", "\((try? Data(contentsOf: url)) == original && written(url) == writtenAt)")
             emit("\(step).check", name(MagicChordStatus.shared.check))
             emit("\(step).stage", name(dialog.stage))
             emit("\(step).finished", "\(dialog.finished)")
@@ -82,7 +82,11 @@ enum OnlyOneChild {
         UIText.magicChord = chord
         MagicChordStatus.shared.check = chord == nil ? nil : .taken([spotlight])
         return Rig(url: url, model: model, dialog: MagicKeyDialog(settings: model, chordTakers: OnlyOneTakers(answer: takers)),
-                   original: try? Data(contentsOf: url))
+                   original: try? Data(contentsOf: url), writtenAt: written(url))
+    }
+
+    static func written(_ url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
     static func press(_ code: UInt16, _ characters: String, _ flags: NSEvent.ModifierFlags = []) {
@@ -153,29 +157,51 @@ enum OnlyOneChild {
         return bitmap(window).flatMap { color($0, window, x: 20, y: 20) }
     }()
 
-    static func tellPart(_ part: String, _ label: String, _ step: String, _ window: NSWindow, _ rep: NSBitmapImageRep) {
-        guard let node = button(label, in: window), let frame = (ax(node, "accessibilityFrame") as? NSValue)?.rectValue else {
-            emit("\(step).\(part)Value", "no \(label) button")
-            return
-        }
-        emit("\(step).\(part)Value", ax(node, "accessibilityValue") as? String ?? "")
-        emit("\(step).\(part)Selected", "\((node as? NSAccessibilityProtocol)?.isAccessibilitySelected() ?? (ax(node, "isAccessibilitySelected") as? Bool ?? false))")
-        let place = window.convertFromScreen(frame)
-        let border = stride(from: place.minX - 1, through: place.minX + 2.5, by: 0.5).compactMap { color(rep, window, x: $0, y: place.midY) }
-        emit("\(step).\(part)Accent", accent.map { accent in "\(border.contains { distance($0, accent) < 0.05 })" } ?? "no accent colour")
-        emit("\(step).\(part)Fill", color(rep, window, x: place.minX + 5, y: place.midY).map {
-            String(format: "%.2f %.2f %.2f", $0.redComponent, $0.greenComponent, $0.blueComponent)
-        } ?? "none")
+    static func frame(_ node: NSObject, in window: NSWindow) -> NSRect? {
+        (ax(node, "accessibilityFrame") as? NSValue).map { window.convertFromScreen($0.rectValue) }
     }
 
-    static func look(_ state: String, _ rig: Rig, stage: MagicKeyDialog.Stage = .idle) {
-        rig.dialog.stage = stage
+    static func field(_ window: NSWindow) -> NSObject? { button(fieldName, in: window) }
+
+    static var fieldName: String { tr("魔法键", "Magic key") }
+
+    static func chip(_ window: NSWindow) -> NSObject? {
+        buttons(window).first { words($0).contains { $0.contains(MagicKeyPopoverText.recommended) } }
+    }
+
+    static func look(_ state: String, _ window: NSWindow) {
+        emit("\(state).buttons", buttons(window).map { words($0).first ?? "" }.joined(separator: "|"))
+        emit("\(state).words", window.contentView.map { nodes($0).flatMap(words).joined(separator: "\n") } ?? "")
+        guard let node = field(window) else { return emit("\(state).value", "no field") }
+        emit("\(state).value", ax(node, "accessibilityValue") as? String ?? "")
+        emit("\(state).hint", ax(node, "accessibilityHelp") as? String ?? "")
+        emit("\(state).chip", "\(chip(window) != nil)")
+        guard let rep = bitmap(window), let place = frame(node, in: window) else { return }
+        let border = stride(from: place.minX - 1, through: place.minX + 2.5, by: 0.5).compactMap { color(rep, window, x: $0, y: place.midY) }
+        emit("\(state).accent", accent.map { accent in "\(border.contains { distance($0, accent) < 0.05 })" } ?? "no accent colour")
+    }
+
+    static func open(_ rig: Rig) -> NSWindow {
         let window = host(MagicKeyPopover(dialog: rig.dialog))
-        defer { window.close() }
-        guard let rep = bitmap(window) else { return }
-        emit("look.\(state).buttons", buttons(window).map { words($0).first ?? "" }.joined(separator: "|"))
-        tellPart("tile", "Character", "look.\(state)", window, rep)
-        tellPart("field", "Key combination", "look.\(state)", window, rep)
+        settle()
+        windows.append(window)
+        return window
+    }
+
+    static func click(_ node: NSObject?) {
+        let press = NSSelectorFromString("accessibilityPerformPress")
+        if let node, node.responds(to: press) { _ = node.perform(press) } else { emit("missing", "a button to press") }
+        settle()
+    }
+
+    static func mouse(_ window: NSWindow, at point: NSPoint) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { continue }
+            window.sendEvent(event)
+            pump()
+        }
+        settle()
     }
 
     static func picture<V: View>(_ view: V, size: NSSize? = nil) -> Data? {
@@ -190,90 +216,160 @@ enum OnlyOneChild {
         return "\(one != other)"
     }
 
-    static func recordings(_ home: URL) throws {
+    static func characters(_ home: URL) throws {
         let character = try rig(home, character: "~", chord: optionF5)
         character.tell("character.before")
-        clickTile(character)
-        character.tell("character.clicked")
+        _ = open(character)
+        character.tell("character.opened")
         press(0x14, "#", .shift)
         character.tell("character.recorded")
 
-        let same = try rig(home, character: "~", chord: optionF5)
-        clickTile(same)
+        let option = try rig(home, character: "~", chord: optionF5)
+        _ = open(option)
+        press(0x14, "#", .option)
+        option.tell("option.recorded")
+
+        let stored = try rig(home, character: "~", chord: optionF5)
+        _ = open(stored)
         press(0x32, "~", .shift)
-        same.tell("same.recorded")
+        stored.tell("stored.recorded")
 
-        let escape = try rig(home, character: "~", chord: optionF5)
-        clickTile(escape)
-        escape.tell("escape.clicked")
-        press(0x35, "\u{1B}")
-        escape.tell("escape.cancelled")
-
-        let elsewhere = try rig(home, character: "~", chord: optionF5)
-        clickTile(elsewhere)
-        elsewhere.tell("elsewhere.clicked")
-        elsewhere.dialog.cancelEitherRecording()
-        settle()
-        elsewhere.tell("elsewhere.cancelled")
+        let same = try rig(home, character: "~", chord: nil)
+        _ = open(same)
+        press(0x32, "~", .shift)
+        same.tell("sameCharacter.recorded")
 
         let refused = try rig(home, character: "~", chord: optionF5)
-        clickTile(refused)
+        let window = open(refused)
         press(0x00, "a")
         refused.tell("refused.typed")
+        look("refused.look", window)
+        click(button(MagicKeyPopoverText.tryAnother, in: window))
+        refused.tell("refused.another")
+        press(0x14, "#", .shift)
+        refused.tell("refused.recorded")
+    }
+
+    static func cancels(_ home: URL) throws {
+        let escape = try rig(home, character: "~", chord: optionF5)
+        _ = open(escape)
+        press(0x35, "\u{1B}")
+        escape.tell("escape.pressed")
+
+        let elsewhere = try rig(home, character: "~", chord: optionF5)
+        let window = open(elsewhere)
+        elsewhere.tell("elsewhere.opened")
+        elsewhere.dialog.cancelRecording()
+        settle()
+        elsewhere.tell("elsewhere.clicked")
+        press(0x14, "#", .shift)
+        elsewhere.tell("elsewhere.typed")
+        field(window).flatMap { frame($0, in: window) }.map { mouse(window, at: NSPoint(x: $0.midX, y: $0.midY)) }
+        elsewhere.tell("elsewhere.again")
+        press(0x14, "#", .shift)
+        elsewhere.tell("elsewhere.recorded")
+    }
+
+    static func reopenings(_ home: URL) throws {
+        let kept = try rig(home, character: "~", chord: optionF5)
+        let saved = MagicKeyVerdict(chord: optionF5, text: "Saved.", isProblem: true, buttons: [], opens: .keyboardShortcuts, saved: true, warning: true)
+        kept.dialog.stage = .verdict(saved)
+        let first = open(kept)
+        kept.tell("kept.opened")
+        first.contentView = NSView()
+        settle()
+        kept.tell("kept.closed")
+        let second = open(kept)
+        kept.tell("kept.reopened")
+        press(0x14, "#", .shift)
+        kept.tell("kept.typed")
+        click(field(second))
+        kept.tell("kept.clicked")
+        kept.dialog.stopListening()
+
+        let unsaved = try rig(home, character: "~", chord: optionF5)
+        let window = open(unsaved)
+        press(0x26, "j", .command)
+        unsaved.tell("unsaved.refused")
+        window.contentView = NSView()
+        settle()
+        unsaved.tell("unsaved.closed")
+        _ = open(unsaved)
+        unsaved.tell("unsaved.reopened")
+        unsaved.dialog.stopListening()
     }
 
     static func combinations(_ home: URL) throws {
         let recorded = try rig(home, character: "#", chord: nil)
         recorded.tell("combination.before")
-        recorded.dialog.startRecording()
+        _ = open(recorded)
         press(0x60, "\u{F708}", [.option, .function])
         recorded.tell("combination.recorded")
 
+        let same = try rig(home, character: "#", chord: optionF5)
+        _ = open(same)
+        press(0x60, "\u{F708}", [.option, .function])
+        same.tell("sameCombination.recorded")
+
         let recommended = try rig(home, character: "#", chord: nil)
-        recommended.dialog.recordRecommended()
-        settle()
+        click(chip(open(recommended)))
         recommended.tell("recommended.saved")
 
         let anyway = try rig(home, character: "#", chord: nil, takers: [raycast])
-        anyway.dialog.recordRecommended()
-        settle()
+        let window = open(anyway)
+        press(0x31, "\u{A0}", .option)
         anyway.tell("anyway.asked")
-        anyway.dialog.useAnyway()
-        settle()
+        click(button(MagicKeyPopoverText.useAnyway, in: window))
         anyway.tell("anyway.saved")
-
-        let remove = try rig(home, character: "#", chord: optionF5)
-        remove.tell("remove.before")
-        remove.dialog.removeChord()
-        settle()
-        remove.tell("remove.removed")
-        look("removed", remove)
-        look("character#", try rig(home, character: "#", chord: nil))
-    }
-
-    static func clickTile(_ rig: Rig) {
-        let window = host(MagicKeyPopover(dialog: rig.dialog))
-        let tile = button("Character", in: window), press = NSSelectorFromString("accessibilityPerformPress")
-        if let tile, tile.responds(to: press) { _ = tile.perform(press) }
-        pump()
-        let stage = rig.dialog.stage
-        emit("clicked", name(stage))
-        windows.append(window)
     }
 
     static var windows: [NSWindow] = []
 
     static func looks(_ home: URL) throws {
-        for (state, chord) in [("character", nil), ("combination", optionF5)] as [(String, KeyShortcut?)] {
-            look(state, try rig(home, character: "~", chord: chord, takers: [raycast]))
-            look(state + "RecordingCharacter", try rig(home, character: "~", chord: chord, takers: [raycast]), stage: .recordingCharacter)
-            look(state + "RecordingCombination", try rig(home, character: "~", chord: chord, takers: [raycast]), stage: .recording)
+        let optionSpace = MagicChord.recommended
+        let states: [(String, KeyShortcut?, [MagicChordTaker])] = [
+            ("character", nil, []), ("combination", optionF5, []), ("recommended", optionSpace, []), ("taken", nil, [raycast]),
+        ]
+        for (state, chord, takers) in states {
+            let rig = try rig(home, character: "~", chord: chord, takers: takers)
+            let window = open(rig)
+            look("listening.\(state)", window)
+            rig.dialog.cancelRecording()
+            settle()
+            look("idle.\(state)", window)
         }
-        func popover(_ chord: KeyShortcut?) throws -> String {
-            try followsTheCharacter { picture(MagicKeyPopover(dialog: try rig(home, character: $0, chord: chord, takers: [raycast]).dialog)) }
+        func popover(_ character: String, _ chord: KeyShortcut?, listening: Bool) throws -> Data? {
+            let rig = try rig(home, character: character, chord: chord, takers: [raycast])
+            let window = open(rig)
+            if !listening { rig.dialog.cancelRecording() }
+            settle()
+            defer { rig.dialog.stopListening() }
+            return bitmap(window)?.representation(using: .png, properties: [:])
         }
-        emit("tile.characterShows", try popover(nil))
-        emit("tile.combinationShows", try popover(optionF5))
+        for (way, listening) in [("idle", false), ("listening", true)] {
+            emit("draws.\(way).character", try followsTheCharacter { try popover($0, nil, listening: listening) })
+            emit("draws.\(way).characterBesideACombination", try followsTheCharacter { try popover($0, optionF5, listening: listening) })
+            let one = try popover("~", optionF5, listening: listening), other = try popover("~", optionSpace, listening: listening)
+            emit("draws.\(way).combination", "\(one != other)")
+        }
+    }
+
+    static func rows(_ home: URL) throws {
+        for language in ["en", "zh", "zh-Hant", "de", "es", "fr", "ja", "ko", "pt-BR"] {
+            let rig = try rig(home, character: "~", chord: optionF5)
+            UIText.choice = language
+            let window = open(rig)
+            defer { rig.dialog.stopListening() }
+            guard let field = field(window).flatMap({ frame($0, in: window) }), let chip = chip(window).flatMap({ frame($0, in: window) }) else {
+                emit("row.\(language)", "no field or no chip")
+                continue
+            }
+            let limit = MagicKeyLayout.popoverWidth - MagicKeyLayout.popoverPadding + 0.5
+            let fits = field.minX >= MagicKeyLayout.popoverPadding - 0.5 && field.maxX <= chip.minX && chip.maxX <= limit && abs(field.midY - chip.midY) < 2
+            emit("row.\(language).recommended", MagicKeyPopoverText.recommended)
+            emit("row.\(language)", fits ? "fits" : "field \(field), chip \(chip), limit \(limit)")
+        }
+        UIText.choice = "en"
     }
 
     static func cards(_ home: URL) throws {
@@ -305,9 +401,12 @@ enum OnlyOneChild {
         app.finishLaunching()
         _ = app.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
         do {
-            try recordings(home)
+            try characters(home)
+            try cancels(home)
+            try reopenings(home)
             try combinations(home)
             try looks(home)
+            try rows(home)
             try cards(home)
         } catch {
             print("FAIL \(error)")

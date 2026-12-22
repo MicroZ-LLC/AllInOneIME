@@ -18,13 +18,6 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         return found
     }
 
-    @Test func thePopoverAsksTheTakersOfOptionSpaceWhenItAppearsAndTheChipFollowsTheOneCheck() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        #expect(popover.contains("dialog.suggestion != nil"))
-        let appear = String(try #require(MagicChordWiringAcceptanceTests.braced(after: ".onAppear", in: popover)))
-        #expect(appear.contains("dialog.lookUpRecommended()"), "onAppear does not call lookUpRecommended(): \(appear)")
-    }
-
     @Test func theVerdictTextIsDrawnThroughChordInlineTextWithTheSpokenLabel() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
         #expect(popover.contains("ChordInlineText.text("))
@@ -67,16 +60,6 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         }
     }
 
-    @Test func theSecondaryTextsOfThePopoverUseThePalette() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let caption = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func caption(", in: popover)))
-        #expect(caption.contains("MagicKeyPalette.secondaryText"), "\(caption)")
-        let label = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func tileLabel(", in: popover)))
-        #expect(Self.occurrences(of: #"MagicKeyPalette\.secondaryText"#, in: label).count >= 2, "both tile labels use the palette: \(label)")
-        let footer = try Self.window(popover, around: "MagicKeyPopoverText.escToCancel", before: 300, after: 400)
-        #expect(footer.contains("MagicKeyPalette.secondaryText") && footer.contains("footerFontSize"), "\(footer)")
-    }
-
     @Test func theCardsSecondaryTextsUseThePalette() throws {
         let card = try Self.source("MagicKeyCard.swift")
         let example = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func example(", in: card)))
@@ -84,29 +67,10 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(!example.contains(".secondary)"), "\(example)")
     }
 
-    @Test func theRecorderFieldHasNoPlainSecondaryAndTheXmarkUsesThePalette() throws {
-        let field = try Self.source("MagicChordRecorderField.swift")
-        #expect(field.range(of: #"\.secondary\b"#, options: .regularExpression) == nil, "MagicChordRecorderField.swift still says .secondary")
-        let xmark = try Self.window(field, around: "xmark.circle.fill", after: 160)
-        #expect(xmark.contains("Color.magicKey(MagicKeyPalette.secondaryText)"), "the remove button is not in the palette's secondary text: \(xmark)")
+    @Test func theRecorderFieldHasNoPlainSecondary() throws {
+        let field = try Self.source("MagicKeyRecorderField.swift")
+        #expect(field.range(of: #"\.secondary\b"#, options: .regularExpression) == nil, "MagicKeyRecorderField.swift still says .secondary")
         #expect(field.contains("MagicKeyPalette.secondaryText"), "the placeholder texts do not use the palette")
-    }
-
-    @Test func theRecorderFieldSaysPressRecordingWhileRecordingAndPressWhenIdle() throws {
-        let field = try Self.source("MagicChordRecorderField.swift")
-        #expect(field.contains("MagicKeyPopoverText.pressRecording") && field.contains("MagicKeyPopoverText.press"))
-        let near = try Self.window(field, around: "MagicKeyPopoverText.pressRecording", before: 200, after: 0)
-        #expect(near.contains("recording"), "pressRecording is not tied to the recording state: \(near)")
-        let idle = try Self.window(field, around: "MagicKeyPopoverText.press)", before: 200, after: 0)
-        #expect(idle.contains("recording") || idle.contains("else"), "the idle text is not the other branch: \(idle)")
-    }
-
-    @Test func theRecordingCharacterTileShowsABlinkingCaretOnTheKeycap() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        #expect(popover.contains("MagicKeyLayout.caretWidth") && popover.contains("MagicKeyLayout.caretHeight"))
-        let caret = try Self.window(popover, around: "MagicKeyLayout.caretWidth", before: 500, after: 500)
-        #expect(popover.contains("accessibilityReduceMotion"), "the caret does not look at Reduce Motion")
-        #expect(popover.range(of: #"KeyCap\(symbol: characterOn && !recording \? trigger : """#, options: .regularExpression) != nil, "the keycap is not empty while the character records")
     }
 
     @Test func theProminentButtonUsesTheProminentFill() throws {
@@ -137,19 +101,4 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         }
         #expect(!helpers.isEmpty, "no view outside the card and the popover draws ChordInlineText.text(")
         #expect(helpers.contains { $0.text.contains("ChordInlineText.spoken(") && $0.text.contains("accessibilityLabel") }, "no spoken VoiceOver label")
-    }
-
-    @Test func underReduceMotionTheCaretIsAStaticBarWithoutATimelineView() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let timeline = try #require(popover.range(of: "TimelineView("), "no TimelineView at all: the caret does not blink")
-        let branch = try #require(popover.range(of: #"(if|guard)\s+!?\s*reduceMotion"#, options: .regularExpression), "no branch on reduceMotion")
-        #expect(branch.lowerBound < timeline.lowerBound, "the Reduce Motion branch does not come before the TimelineView")
-        #expect(!popover.contains("reduceMotion || phase"), "the blink still runs under Reduce Motion")
-    }
-
-    @Test func theCaretUsesTheLayoutsBlinkRuleAndNoArithmeticOfItsOwn() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        #expect(popover.contains("MagicKeyLayout.caretVisible(elapsed:"), "the caret does not use MagicKeyLayout.caretVisible(elapsed:")
-        #expect(!popover.contains("% 2"), "the popover still does its own blink arithmetic")
-    }
-}
+    }}

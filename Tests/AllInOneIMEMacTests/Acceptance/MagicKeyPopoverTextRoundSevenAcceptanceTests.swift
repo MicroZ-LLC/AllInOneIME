@@ -7,20 +7,9 @@ import Testing
 @Suite(.serialized)
 struct MagicKeyPopoverTextRoundSevenAcceptanceTests {
     static let texts: [(english: String, chinese: String, text: @Sendable () -> String)] = [
-        ("Type a symbol…", "输入一个符号…", { MagicKeyPopoverText.pressCharacter }),
-        ("Click to record", "点按以录制", { MagicKeyPopoverText.press }),
-        ("Press up to two keys…", "按下组合键（最多两个键）…", { MagicKeyPopoverText.pressRecording }),
         ("Recommended", "推荐", { MagicKeyPopoverText.recommended }),
-        ("A key combination works anywhere.", "组合键在哪里都能用。", { MagicKeyPopoverText.footer }),
         ("Pick another", "换一个", { MagicKeyPopoverText.tryAnother }),
         ("Use anyway", "仍然使用", { MagicKeyPopoverText.useAnyway }),
-        ("None", "无", { MagicKeyPopoverText.none }),
-        ("Character", "字符", { MagicKeyPopoverText.character }),
-        ("Key combination", "组合键", { MagicKeyPopoverText.combination }),
-        ("at line start", "行首", { MagicKeyPopoverText.atLineStart }),
-        ("Click, then type the new character", "点一下，再按新的字符", { MagicKeyPopoverText.characterHint }),
-        ("Remove the key combination", "去掉组合键", { MagicKeyPopoverText.remove }),
-        ("Click, then press the new key combination", "点一下，再按新的组合键", { MagicKeyPopoverText.fieldHint }),
         ("Turn Off", "关闭", { MagicKeyPopoverText.turnOff }),
         ("Open Keyboard Shortcuts", "打开键盘快捷键", { MagicKeyPopoverText.openKeyboardShortcuts }),
     ]

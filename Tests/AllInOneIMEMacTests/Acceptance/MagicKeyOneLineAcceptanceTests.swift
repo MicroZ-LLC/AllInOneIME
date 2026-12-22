@@ -158,12 +158,11 @@ struct MagicKeyOneLineAcceptanceTests {
     }
 
     static let appTexts: [(key: String, size: CGFloat, limit: CGFloat)] = [
-        ("Press up to two keys…", 12, 218), ("Click to record", 12, 218),
-        ("Press Esc to cancel.", 11, 412), ("A key combination works anywhere.", 11, 412),
+        ("Press a symbol or a key combination…", 12, 392), ("A symbol works at line start, a key combination anywhere.", 11, 412),
     ]
 
     @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
-    func theFieldTextsAndTheFootersFit(_ language: String) throws {
+    func theFieldTextAndTheFooterFit(_ language: String) throws {
         for (key, size, limit) in Self.appTexts {
             let text = try MagicKeyRoundSevenCatalog.text(key, in: language)
             let width = Self.width(text, fontSize: size)

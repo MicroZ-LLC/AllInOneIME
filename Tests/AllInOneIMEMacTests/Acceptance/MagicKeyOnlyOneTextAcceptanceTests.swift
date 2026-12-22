@@ -19,10 +19,9 @@ struct MagicKeyOnlyOneTextAcceptanceTests {
 
     @Test func theCatalogHasNoTextOfTheNoneChoiceLiveOrStale() throws {
         let strings = try MagicKeyRoundSevenCatalog.strings()
-        for key in ["None", "Don't open the commands with a character"] {
+        for key in ["None", "magicKey.combination.none", "Don't open the commands with a character"] {
             #expect(strings[key] == nil, "\"\(key)\" is still in the catalog")
         }
-        #expect(try MagicKeyRoundSevenCatalog.liveEntry("magicKey.combination.none") != nil, "the VoiceOver value of the unused part is gone")
     }
 
     @Test func noSourceKnowsTheNoneChoiceOrTheCharacterBesideACombination() throws {
@@ -32,7 +31,7 @@ struct MagicKeyOnlyOneTextAcceptanceTests {
             + names.map { ($0, try String(contentsOf: library.appendingPathComponent($0), encoding: .utf8)) }
         #expect(all.count > 100, "\(all.count) files")
         for (name, text) in all {
-            for gone in ["noneChoice", "noneHelp", "chooseNone", "chooseCharacter", "cardTaken(", "cardTakenNext", "cardAlsoCharacter",
+            for gone in ["noneChoice", "noneHelp", "chooseNone", "cardTaken(", "cardTakenNext", "cardAlsoCharacter",
                          "fittingHead", "noneTileMinWidth"] {
                 #expect(!text.contains(gone), "\(name) still has \(gone)")
             }
