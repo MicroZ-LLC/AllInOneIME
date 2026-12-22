@@ -80,8 +80,15 @@ final class PluginStageModel: ObservableObject {
         do {
             return .success(try await output(of: plugin, text, config))
         } catch {
-            return .failure(PluginStage.Failure(message: UIText.describe(error)))
+            return .failure(failure(error))
         }
+    }
+
+    nonisolated static func failure(_ error: Error) -> PluginStage.Failure {
+        guard case let CommandRunner.RunError.failed(_, message) = error, !message.isEmpty else {
+            return PluginStage.Failure(message: UIText.describe(error))
+        }
+        return PluginStage.Failure(message: tr("插件报错：\(message)", "The plugin says: \(message)"))
     }
 
     private nonisolated static func output(of plugin: InstalledPlugin, _ text: String, _ config: Config) async throws -> String {

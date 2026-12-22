@@ -7,6 +7,8 @@ struct PluginStageView: View {
     let shown: PluginStage
     let icon: IconToken
     let plugin: InstalledPlugin?
+    let everyItem: [PluginShelf.Item]
+    let compact: Bool
     var fieldFocused: FocusState<PluginLibraryPage.Focus?>.Binding
     let install: () -> Void
     let remove: (InstalledPlugin) -> Void
@@ -19,16 +21,22 @@ struct PluginStageView: View {
 
     static var needsNewerApp: String { tr("要更新版的 AllInOneIME", "Needs a newer AllInOneIME") }
 
+    private var padding: CGFloat { compact ? 12 : 18 }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 24) {
-                who.frame(width: 140, alignment: .leading)
-                right.frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .top, spacing: compact ? 16 : 24) {
+                who.frame(width: compact ? 124 : 140, alignment: .leading).frame(maxHeight: .infinity, alignment: .top)
+                right.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .padding(18)
-            .frame(minHeight: 176)
+            .padding(padding)
+            .frame(height: compact ? 184 : 224)
             Divider().padding(.horizontal, 12)
-            facts.font(.subheadline).foregroundStyle(Color.quietText).padding(.horizontal, 14).padding(.vertical, 9)
+            ZStack(alignment: .topLeading) {
+                ForEach(everyItem) { other in PluginFacts(item: other, model: model).hidden().accessibilityHidden(true) }
+                PluginFacts(item: item, model: model)
+            }
+            .padding(.horizontal, padding).padding(.vertical, compact ? 6 : 9)
         }
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onChange(of: item.id) { settings = false }
@@ -39,31 +47,31 @@ struct PluginStageView: View {
     }
 
     private var who: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            LightTile(icon, size: 56)
-            Text(item.title).font(.title3.bold()).lineLimit(2)
+        VStack(alignment: .leading, spacing: compact ? 2 : 4) {
+            LightTile(icon, size: compact ? 40 : 56).padding(.bottom, 2)
+            Text(item.title).font(compact ? .headline : .title3.bold()).lineLimit(2).help(item.title)
             Text(name).foregroundStyle(Color.quietText).lineLimit(1)
-            action.padding(.top, 4)
+            Spacer(minLength: 0)
+            state.frame(height: 28).padding(.bottom, 4)
+            Button(tr("移除…", "Remove…")) { if let plugin { remove(plugin) } }
+                .buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
+                .opacity(plugin == nil ? 0 : 1).disabled(plugin == nil).accessibilityHidden(plugin == nil)
         }
     }
 
-    @ViewBuilder private var action: some View {
+    @ViewBuilder private var state: some View {
         if model.installingPlugin == item.id {
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
                 Text(tr("正在安装…", "Installing…"))
             }
-            .frame(height: 28)
         } else {
             switch item.state {
             case .available: installButton(failure == nil ? tr("安装", "Install") : tr("重试", "Retry"))
             case .update: installButton(failure == nil ? tr("更新", "Update") : tr("重试", "Retry"))
-            case .installed: Label(tr("已安装", "Installed"), systemImage: "checkmark").foregroundStyle(Color.quietText).frame(height: 28)
-            case .local: Text(tr("本地插件", "Local plugin")).foregroundStyle(Color.quietText).frame(height: 28)
-            case .unsupported: Text(Self.needsNewerApp).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
-            }
-            if let plugin {
-                Button(tr("移除…", "Remove…")) { remove(plugin) }.buttonStyle(.link).disabled(!model.canSave)
+            case .installed: Label(tr("已安装", "Installed"), systemImage: "checkmark").foregroundStyle(Color.quietText)
+            case .local: Text(tr("本地插件", "Local plugin")).foregroundStyle(Color.quietText)
+            case .unsupported: Text(Self.needsNewerApp).font(.subheadline).foregroundStyle(Color.quietText).lineLimit(2)
             }
         }
     }
@@ -77,18 +85,19 @@ struct PluginStageView: View {
 
     private var failure: String? { model.installError.flatMap { $0.plugin == item.id ? $0.message : nil } }
 
+    private var showsSettings: Bool { settings && plugin?.hasSettings == true }
+
     private var right: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let plugin, plugin.hasSettings {
-                Picker("", selection: $settings) {
-                    Text(tr("试试看", "Try It")).tag(false)
-                    Text(tr("设置", "Settings")).tag(true)
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+            Picker("", selection: $settings) {
+                Text(tr("试试看", "Try it", key: "pluginLibrary.tryIt")).tag(false)
+                Text(tr("设置", "Settings")).tag(true)
             }
-            if settings, let plugin, plugin.hasSettings {
-                ScrollView { PluginCompletionsView(model: model, plugin: plugin).padding(.trailing, 10) }
-                    .frame(height: 150).disabled(!model.canSave)
+            .pickerStyle(.segmented).labelsHidden().fixedSize().frame(height: 22)
+            .opacity(plugin?.hasSettings == true ? 1 : 0).disabled(plugin?.hasSettings != true).accessibilityHidden(plugin?.hasSettings != true)
+            if showsSettings, let plugin {
+                ScrollView { PluginCompletionsView(model: model, plugin: plugin).padding(.vertical, 4).padding(.trailing, 10) }
+                    .disabled(!model.canSave)
             } else {
                 switch shown.mode {
                 case .demo: demo
@@ -96,34 +105,39 @@ struct PluginStageView: View {
                 case .linkPreview: linkPreview
                 }
             }
-            if let failure {
-                Label(failure, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-            }
+        }
+    }
+
+    @ViewBuilder private func notes(_ text: String) -> some View {
+        if let failure {
+            ErrorLine(failure).textSelection(.enabled).lineLimit(3).help(failure)
+        } else {
+            Text(text).font(.subheadline).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
+            if shown.mode != .demo { examples }
         }
     }
 
     @ViewBuilder private var demo: some View {
         if item.samples.isEmpty {
             summary
-            caption(tr("安装后可以在这里自己打字试。", "Once it's installed, you can try it here."))
+            notes(tr("安装后可以在这里自己打字试。", "Once it's installed, you can try it here."))
         } else {
             TimelineView(.animation(minimumInterval: 0.08, paused: reduceMotion)) { context in
                 let seconds = max(0, context.date.timeIntervalSince(started))
                 let frame = PluginStage.demoFrame(item.samples, at: seconds, reduceMotion: reduceMotion)
-                StagePanel(result: frame.result, note: nil) {
+                StagePanel(result: frame.result, error: nil, lines: lines) {
                     HStack {
                         Text(name + " " + frame.typed).lineLimit(1)
                         Spacer(minLength: 8)
-                        Text(tr("示例", "Sample")).font(.caption).foregroundStyle(Color.quietText)
+                        Text(tr("示例", "Example", key: "pluginLibrary.example")).font(.caption).foregroundStyle(Color.quietText)
                     }
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(tr("演示：", "Demo: ") + item.samples.map { name + " " + $0.typed + ($0.result.map { " → " + $0 } ?? "") }
+            .accessibilityLabel(tr("示例：", "Example: ") + item.samples.map { name + " " + $0.typed + ($0.result.map { " → " + $0 } ?? "") }
                 .joined(separator: tr("；", "; ")))
             .task(id: item.id) { started = Date() }
-            caption(tr("演示。安装后可以在这里自己打字试。", "A demo. Once it's installed, you can try it here yourself."))
+            notes(tr("示例。安装后可以在这里自己打字试。", "An example. Once it's installed, you can try it here."))
         }
     }
 
@@ -133,35 +147,31 @@ struct PluginStageView: View {
         Text(PanelPresenter.withTrigger(item.summary, trigger)).font(.title3).fixedSize(horizontal: false, vertical: true)
     }
 
-    private var trial: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            StagePanel(result: shown.result, note: shown.error, running: shown.running) { field(send: !item.runsAsYouType) }
-            caption(item.runsAsYouType ? tr("真的在运行，结果不会插入到别处。", "It really runs; nothing is inserted anywhere.")
-                        : tr("按 ⏎ 才会发出，结果不会插入到别处。", "Sent only when you press ⏎; nothing is inserted anywhere."))
-            examples
-        }
+    private var lines: Int { compact ? 2 : 3 }
+
+    @ViewBuilder private var trial: some View {
+        StagePanel(result: shown.result, error: shown.error, running: shown.running, lines: lines) { field(send: !item.runsAsYouType) }
+        notes(item.runsAsYouType ? tr("这里会真的运行；结果只显示在这里。", "This runs for real. The result shows only here.")
+                : tr("按 ⏎ 才会发出；结果只显示在这里。", "Sent only when you press ⏎. The result shows only here."))
     }
 
-    private var linkPreview: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            let url = shown.typed.isEmpty ? nil : LinkTemplate.url(plugin?.manifest.url ?? "", input: shown.typed)
-            StagePanel(result: url.map { tr("会打开 \($0.absoluteString)", "Would open \($0.absoluteString)") }, note: nil) { field(send: false) }
-            caption(tr("只告诉你会打开什么，不会真的打开。", "It only says what it would open; nothing opens."))
-            examples
-        }
+    @ViewBuilder private var linkPreview: some View {
+        let url = shown.typed.isEmpty ? nil : LinkTemplate.url(plugin?.manifest.url ?? "", input: shown.typed)
+        StagePanel(result: url.map { tr("会打开 \($0.absoluteString)", "Would open \($0.absoluteString)") }, error: nil, lines: lines) { field(send: false) }
+        notes(tr("只告诉你会打开什么，不会真的打开。", "It only says what it would open; nothing opens."))
     }
 
     private func field(send: Bool) -> some View {
         HStack(spacing: 5) {
             Text(name)
-            TextField("", text: Binding(get: { stage.typed }, set: { stage.typed = $0 }), prompt: Text(prompt))
-                .textFieldStyle(.plain).labelsHidden()
+            TextField("", text: Binding(get: { stage.typed }, set: { stage.typed = $0 }))
+                .textFieldStyle(.plain).labelsHidden().quietPrompt(prompt, shown: stage.typed.isEmpty)
                 .focused(fieldFocused, equals: .field)
                 .onSubmit { stage.submit() }
                 .accessibilityLabel(model.triggered(tr("试试 @\(UIText.verbatim(item.id))", "Try @\(UIText.verbatim(item.id))")))
             if send {
-                Button { stage.submit() } label: { Text("⏎").font(.caption) }
-                    .buttonStyle(.borderless).disabled(shown.typed.isEmpty)
+                Button { stage.submit() } label: { Text("⏎").font(.callout).foregroundStyle(Color.quietText) }
+                    .buttonStyle(.plain)
                     .accessibilityLabel(tr("运行", "Run"))
             }
         }
@@ -178,33 +188,42 @@ struct PluginStageView: View {
                         fieldFocused.wrappedValue = .field
                     }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).lineLimit(1)
-                    .accessibilityLabel(tr("例子：", "Example: ") + sample.typed)
+                    .accessibilityLabel(tr("示例：", "Example: ") + sample.typed)
                 }
             }
         }
     }
+}
 
-    private func caption(_ text: String) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
-    }
+private struct PluginFacts: View {
+    let item: PluginShelf.Item
+    @ObservedObject var model: SettingsModel
 
-    private var facts: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                goesTo.fixedSize()
-                Spacer(minLength: 0)
-                Text(origin).fixedSize()
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: symbol).frame(width: 16).accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    Text(contacts).fixedSize()
+                    Spacer(minLength: 0)
+                    Text(origin).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(contacts).fixedSize(horizontal: false, vertical: true)
+                    Text(origin).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                goesTo.fixedSize(horizontal: false, vertical: true)
-                Text(origin).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .font(.subheadline).foregroundStyle(Color.quietText)
     }
 
-    private var goesTo: some View {
-        Label(contacts, systemImage: item.type == .script && item.hosts.isEmpty ? "lock" : item.type == .prompt ? "sparkles" : "network")
+    private var symbol: String {
+        switch item.type {
+        case .prompt: return "sparkles"
+        case .link: return "network"
+        case .script: return item.hosts.isEmpty ? "lock" : "network"
+        }
     }
 
     private var contacts: String {
@@ -225,10 +244,22 @@ struct PluginStageView: View {
     }
 }
 
+struct ErrorLine: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 private struct StagePanel<Field: View>: View {
     let result: String?
-    let note: String?
+    let error: String?
     var running = false
+    let lines: Int
     @ViewBuilder let field: Field
 
     var body: some View {
@@ -244,8 +275,8 @@ private struct StagePanel<Field: View>: View {
     @ViewBuilder private var row: some View {
         if let result {
             HStack(spacing: 8) {
-                Text("1").font(.caption.bold()).opacity(0.85).accessibilityHidden(true)
-                Text(result).lineLimit(3).truncationMode(.tail).textSelection(.enabled)
+                Text("1").font(.caption.bold()).accessibilityHidden(true)
+                Text(result).lineLimit(lines).truncationMode(.tail).textSelection(.enabled).help(result)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(.white)
@@ -253,8 +284,8 @@ private struct StagePanel<Field: View>: View {
             .background(Color(nsColor: .selectedContentBackgroundColor), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         } else if running {
             ProgressView().controlSize(.small).padding(.horizontal, 10)
-        } else if let note {
-            Text(note).font(.subheadline).foregroundStyle(Color.quietText).padding(.horizontal, 5).fixedSize(horizontal: false, vertical: true)
+        } else if let error {
+            ErrorLine(error).lineLimit(lines).textSelection(.enabled).padding(.horizontal, 5).help(error)
         } else {
             Color.clear.frame(height: 30)
         }

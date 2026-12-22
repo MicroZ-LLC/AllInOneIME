@@ -65,7 +65,7 @@ struct BackButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 22, height: 22)
+            Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 22, height: 22).foregroundStyle(Color.quietText)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)

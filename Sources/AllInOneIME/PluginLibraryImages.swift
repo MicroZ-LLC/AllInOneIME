@@ -4,7 +4,11 @@ import SwiftUI
 
 @MainActor
 enum PluginLibraryImages {
-    static func run(output: URL) -> Never {
+    static func run(output: URL, options: [String]) -> Never {
+        func either(_ yes: String, _ no: String) -> [Bool] {
+            let asked = [(yes, true), (no, false)].filter { options.contains($0.0) }.map(\.1)
+            return asked.isEmpty ? [true, false] : asked
+        }
         NSApplication.shared.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         SettingsModel.looksUpKeys = false
@@ -15,20 +19,19 @@ enum PluginLibraryImages {
             CustomCommand(name: "weekly", type: .prompt, summary: "Turn my notes into a weekly report", prompt: "Write a weekly report."),
             CustomCommand(name: "lunch", type: .link, summary: "Places nearby", url: "https://maps.example.com/?q={input}"),
         ]
-        for chinese in [true, false] {
+        for chinese in either("zh", "en") {
             UIText.choice = chinese ? "zh" : "en"
-            for dark in [false, true] {
+            for dark in either("dark", "light") {
                 let name = { (page: String) in "\(page)-\(chinese ? "zh" : "en")-\(dark ? "dark" : "light")" }
                 for (size, suffix) in [(NSSize(width: 880, height: 760), ""), (NSSize(width: 760, height: 480), "-small")] {
                     show(model, .library())
                     snapshot(model, .commands, size, dark, output, name("commands") + suffix)
                     snapshot(model, .plugins, size, dark, output, name("library") + suffix)
                 }
-                snapshot(model, .commands, NSSize(width: 880, height: 1700), dark, output, name("commands") + "-whole")
+                snapshot(model, .commands, NSSize(width: 880, height: 2000), dark, output, name("commands") + "-whole")
                 atList(chinese: chinese, dark: dark, output, name("at-list"))
+                for state in State.all { snapshot(state, model, dark, output, name("state-" + state.name)) }
             }
-            let language = chinese ? "zh" : "en"
-            for state in State.all { snapshot(state, model, output, "state-\(state.name)-\(language)") }
         }
         exit(0)
     }
@@ -39,9 +42,8 @@ enum PluginLibraryImages {
         var plugin: String?
         var shown = PluginLibraryPage.Shown()
         var entries: [PluginIndex.Entry]? = PluginLibraryImages.entries
-        var error: String?
         var installing: String?
-        var failed: String?
+        var fails = false
         var small = false
 
         static func library() -> State { State(name: "library") }
@@ -49,7 +51,7 @@ enum PluginLibraryImages {
         static var all: [State] {
             let offline = PluginLibraryPage.Shown(typed: "12 * 3", run: { _, _, _ in .success("12 * 3 = 36") })
             let waiting = PluginLibraryPage.Shown(typed: "AAPL")
-            let failing = PluginLibraryPage.Shown(typed: "12 *", run: { _, _, _ in .failure(PluginStage.Failure(message: "Unexpected end")) })
+            let failing = PluginLibraryPage.Shown(typed: "12 *", run: { _, _, _ in .failure(PluginStageModel.failure(CommandRunner.RunError.failed(status: 1, message: "Unexpected end"))) })
             return [
                 State(name: "trial", plugin: "calculator", shown: offline), State(name: "trial-small", plugin: "calculator", shown: offline, small: true),
                 State(name: "trial-error", plugin: "calculator", shown: failing), State(name: "update", plugin: "days"),
@@ -58,8 +60,11 @@ enum PluginLibraryImages {
                 State(name: "local", plugin: "team"), State(name: "prompt", plugin: "emoji"),
                 State(name: "link", plugin: "define", shown: PluginLibraryPage.Shown(typed: "serendipity")),
                 State(name: "installing", plugin: "xe", installing: "xe"),
-                State(name: "failed", plugin: "xe", failed: "Couldn't install @xe: the connection was lost"),
-                State(name: "offline", entries: nil, error: "Couldn't open the plugin library: no network"),
+                State(name: "failed", plugin: "xe", fails: true),
+                State(name: "offline", entries: nil, fails: true),
+                State(name: "scrolled", plugin: "x", small: true), State(name: "scrolled-first-row", plugin: "bsky", small: true),
+                State(name: "settings-small", plugin: "stock", shown: PluginLibraryPage.Shown(settings: true), small: true),
+                State(name: "prompt-small", plugin: "emoji", small: true),
                 State(name: "search-builtin", shown: PluginLibraryPage.Shown(query: "translate")),
                 State(name: "search-nothing", shown: PluginLibraryPage.Shown(query: "qwertz")),
             ]
@@ -68,15 +73,47 @@ enum PluginLibraryImages {
 
     private static func show(_ model: SettingsModel, _ state: State) {
         PluginLibraryPage.shownForImage = state.shown
-        model.showLibrary(state.entries, status: ["days": .update(from: "1.0.0")], error: state.error)
+        let failures = state.fails ? offlineMessages() : nil
+        model.showLibrary(state.entries, status: ["days": .update(from: "1.0.0")], error: state.plugin == nil ? failures?.library : nil)
         model.route = SettingsRoute(plugin: state.plugin)
         model.installingPlugin = state.installing
-        model.installError = state.failed.map { SettingsModel.InstallFailure(plugin: state.plugin ?? "", message: $0) }
+        model.installError = state.plugin.flatMap { plugin in failures.map { SettingsModel.InstallFailure(plugin: plugin, message: $0.install) } }
     }
 
-    private static func snapshot(_ state: State, _ model: SettingsModel, _ output: URL, _ name: String) {
+    private struct OfflineMessages: Sendable {
+        var library = ""
+        var install = ""
+    }
+
+    private static func offlineMessages() -> OfflineMessages {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [NoNetwork.self]
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-sample-library-\(UUID().uuidString)")
+        let library = PluginLibrary(session: URLSession(configuration: configuration), directory: folder)
+        let entry = PluginIndex.Entry(name: "xe", version: "1.0.0", base: "xe/", files: ["plugin.json": String(repeating: "0", count: 64)])
+        var messages: OfflineMessages?
+        Task {
+            var told = OfflineMessages()
+            if case let .failure(error) = await SettingsStore.libraryEntries(library) { told.library = error.message }
+            told.install = await SettingsStore.install(entry, from: library) ?? ""
+            messages = told
+        }
+        let deadline = Date().addingTimeInterval(5)
+        while messages == nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        try? FileManager.default.removeItem(at: folder)
+        return messages ?? OfflineMessages()
+    }
+
+    private final class NoNetwork: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) }
+        override func stopLoading() {}
+    }
+
+    private static func snapshot(_ state: State, _ model: SettingsModel, _ dark: Bool, _ output: URL, _ name: String) {
         show(model, state)
-        snapshot(model, .plugins, state.small ? NSSize(width: 760, height: 480) : NSSize(width: 880, height: 640), false, output, name)
+        snapshot(model, .plugins, state.small ? NSSize(width: 760, height: 480) : NSSize(width: 880, height: 640), dark, output, name)
     }
 
     private static func snapshot(_ model: SettingsModel, _ page: SettingsPage, _ size: NSSize, _ dark: Bool, _ output: URL, _ name: String) {

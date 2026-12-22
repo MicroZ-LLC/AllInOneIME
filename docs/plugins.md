@@ -2,7 +2,7 @@
 
 Commands come in three tiers: **built-in** (`@improve`, `@translate`, `@question`, `@agent`, `@open`, `@note`,
 `@reminder`, `@js`, `@tasks`, `@settings`, `@imessage`, `@reportissue`), **plugins** installed from the plugin
-library (what not everyone wants, like `@stock`), and the user's **custom** commands (Settings → Commands → My Commands,
+library (what not everyone wants, like `@stock`), and the user's **custom** commands (Settings → Commands → My commands,
 where Start from an Example adds `@py`, which runs a line of Python with the user's `python3`; built in before 0.7.5).
 When names clash: built-in > plugin > custom, so a plugin named like a built-in command never shows up.
 
@@ -65,7 +65,7 @@ browser. Nothing is inserted; the draft is cleared, as when `@open` opens someth
   `@stock` first and opens the link with its output in the text.
 - Refused during secure input, like every command.
 - Custom commands have the same type (`{"name": "google", "type": "link", "url": "https://www.google.com/search?q={input}"}`,
-  or "Open a web page" in Settings → Commands → My Commands).
+  or "Open a web page" in Settings → Commands → My commands).
 
 [Plugins/](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Plugins) in the core's repository (MicroZ-LLC/AllInOneIME-Core) has `@x`, `@threads`, `@bsky` and `@weibo`, and a script plugin, `@xe`
 (currency conversion, `@xe 100 USD CNY`); the library publishes them.
@@ -276,9 +276,9 @@ command's does, with no input for the list and, with `query`, what follows the p
 `{input}`, else last); `timeoutSeconds` is 20 at most, a query's 3 seconds. It may print the `{ items }` above, or lines
 `match⇥title⇥url` (a title is also `{title}`). It's the user's own: no approval and no `hosts` (it runs locally), on
 while it exists, but one that came from another Mac through iCloud runs nothing until the user allows it on this Mac
-once (Settings → Commands → My Commands shows the program it would run; its program changed there asks again); rows, keys,
+once (Settings → Commands → My commands shows the program it would run; its program changed there asks again); rows, keys,
 picks, the cache, back-off and pause are a plugin source's. An entry that breaks the rules
-isn't a source, and Settings → Commands → My Commands says why. It is no @ command (0.6.8): it is used by its prefix
+isn't a source, and Settings → Commands → My commands says why. It is no @ command (0.6.8): it is used by its prefix
 alone, never in the command list, and `@jira` typed is just text, as a name no command has is. Its name is still a
 custom command's: unique among them, the built-in commands and the plugins (it is its source's key), and a script
 extension of that name stays left out.

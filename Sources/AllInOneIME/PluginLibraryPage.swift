@@ -16,9 +16,11 @@ struct PluginLibraryPage: View {
     @State private var chosen: String?
     @State private var removing: InstalledPlugin?
     @State private var columns = 6
+    @State private var scrolled = false
     @FocusState private var focus: Focus?
 
     static let filtersFrom = 12
+    private static let compactBelow: CGFloat = 560
 
     struct Shown {
         var query = ""
@@ -28,6 +30,7 @@ struct PluginLibraryPage: View {
     }
 
     static var shownForImage = Shown()
+    private static let shelfSpace = "pluginShelf"
 
     init(model: SettingsModel, back: @escaping () -> Void, showBuiltin: @escaping (String) -> Void,
          newCommand: @escaping () -> Void) {
@@ -49,7 +52,8 @@ struct PluginLibraryPage: View {
         let item = current(in: shelf)
         let plugin = item.flatMap { item in model.plugins.first { $0.name == item.id } }
         GeometryReader { page in
-            column(shelf, everything, item, plugin).frame(width: page.size.width, height: page.size.height, alignment: .top)
+            column(shelf, everything, item, plugin, compact: page.size.height < Self.compactBelow)
+                .frame(width: page.size.width, height: page.size.height, alignment: .top)
         }
         .background(Color(nsColor: .textBackgroundColor))
         .onChange(of: Chosen(item: item, plugin: plugin), initial: true) { _, now in
@@ -76,20 +80,20 @@ struct PluginLibraryPage: View {
         }
     }
 
-    private func column(_ shelf: PluginShelf, _ everything: PluginShelf, _ item: PluginShelf.Item?, _ plugin: InstalledPlugin?) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            titleRow
+    private func column(_ shelf: PluginShelf, _ everything: PluginShelf, _ item: PluginShelf.Item?, _ plugin: InstalledPlugin?,
+                        compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+            titleRow(everything)
             problems
             ForEach(shelf.builtins, id: \.self) { name in builtinNote(name) }
             if let item, let shown = stage.stage, shown.item.id == item.id {
-                PluginStageView(model: model, stage: stage, shown: shown, icon: icon(item), plugin: plugin, fieldFocused: $focus,
-                                install: { install(item) }, remove: { removing = $0 })
+                PluginStageView(model: model, stage: stage, shown: shown, icon: icon(item), plugin: plugin, everyItem: everything.items,
+                                compact: compact, fieldFocused: $focus, install: { install(item) }, remove: { removing = $0 })
                     .fixedSize(horizontal: false, vertical: true)
             }
-            filters(everything)
-            shelfArea(shelf, chosen: item?.id)
+            shelfArea(shelf, chosen: item?.id, compact: compact)
         }
-        .padding(20)
+        .padding(.horizontal, 20).padding(.top, compact ? 10 : 20)
     }
 
     private func shelf(query: String, filter: Filter) -> PluginShelf {
@@ -99,7 +103,7 @@ struct PluginLibraryPage: View {
     }
 
     private func current(in shelf: PluginShelf) -> PluginShelf.Item? {
-        (shelf.installed + shelf.available).first { $0.id == chosen } ?? shelf.available.first ?? shelf.installed.first
+        shelf.items.first { $0.id == chosen } ?? shelf.available.first ?? shelf.installed.first
     }
 
     private func icon(_ item: PluginShelf.Item) -> IconToken {
@@ -117,16 +121,18 @@ struct PluginLibraryPage: View {
         if query.isEmpty { back() } else { query = "" }
     }
 
-    private var titleRow: some View {
+    private func titleRow(_ everything: PluginShelf) -> some View {
         HStack(spacing: 10) {
             BackButton(page: .commands, label: BackButton.toCommands, action: back)
             Text(SettingsPage.plugins.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             if model.libraryBusy { ProgressView().controlSize(.small) }
             Spacer()
+            filters(everything)
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.quietText).accessibilityHidden(true)
-                TextField(tr("搜索插件", "Search plugins"), text: $query)
-                    .textFieldStyle(.plain).focused($focus, equals: .search)
+                TextField("", text: $query)
+                    .textFieldStyle(.plain).labelsHidden().quietPrompt(tr("搜索插件", "Search plugins"), shown: query.isEmpty)
+                    .accessibilityLabel(tr("搜索插件", "Search plugins")).focused($focus, equals: .search)
                     .onKeyPress(.downArrow) {
                         focus = .shelf
                         return .handled
@@ -140,7 +146,7 @@ struct PluginLibraryPage: View {
                         .buttonStyle(.plain).accessibilityLabel(tr("清除搜索", "Clear the search"))
                 }
             }
-            .padding(.horizontal, 8).frame(width: 190, height: 28)
+            .padding(.horizontal, 8).frame(minWidth: 120, maxWidth: 190).frame(height: 28)
             .background(.quaternary.opacity(0.6), in: Capsule())
         }
     }
@@ -148,13 +154,13 @@ struct PluginLibraryPage: View {
     @ViewBuilder private var problems: some View {
         if let error = model.libraryError {
             HStack(alignment: .firstTextBaseline) {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 Spacer()
                 Button(tr("重试", "Retry")) { model.refreshLibrary() }.disabled(model.libraryBusy)
             }
         }
-        if let error = model.pluginError { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+        if let error = model.pluginError { Text(error).foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true) }
     }
 
     @ViewBuilder private func builtinNote(_ name: String) -> some View {
@@ -165,8 +171,8 @@ struct PluginLibraryPage: View {
                 LightTile(IconToken.command(command), size: 26)
                 Text(model.triggered(tr("@\(plain) 是自带的命令", "@\(plain) is built in")))
                 Spacer()
-                Button(tr("去看看", "Show", key: "pluginLibrary.show")) { showBuiltin(name) }
-                    .accessibilityLabel(tr("去看看", "Show", key: "pluginLibrary.show") + " " + shown)
+                Button(tr("去看看", "Go to Commands", key: "pluginLibrary.goToCommands")) { showBuiltin(name) }
+                    .accessibilityLabel(tr("去看看", "Go to Commands", key: "pluginLibrary.goToCommands") + " " + shown)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -174,8 +180,8 @@ struct PluginLibraryPage: View {
     }
 
     @ViewBuilder private func filters(_ everything: PluginShelf) -> some View {
-        let items = everything.installed + everything.available
-        if items.count >= Self.filtersFrom {
+        let items = everything.items
+        if items.count >= Self.filtersFrom, query.isEmpty || !shelf(query: query, filter: .all).items.isEmpty {
             Picker(tr("显示", "Show", key: "pluginLibrary.filter"), selection: $filter) {
                 Text(tr("全部", "All")).tag(Filter.all)
                 Text(tr("已安装", "Installed")).tag(Filter.installed)
@@ -184,16 +190,16 @@ struct PluginLibraryPage: View {
                     Text(category.title).tag(Filter.category(category))
                 }
             }
-            .pickerStyle(.menu).fixedSize()
+            .pickerStyle(.menu).labelsHidden().fixedSize()
         }
     }
 
-    private func shelfArea(_ shelf: PluginShelf, chosen shown: String?) -> some View {
+    private func shelfArea(_ shelf: PluginShelf, chosen shown: String?, compact: Bool) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 12) {
                     PluginShelfView(shelf: shelf, chosen: shown, trigger: model.config.commandTrigger, icon: icon,
-                                    focused: focus == .shelf) { id in
+                                    focused: focus == .shelf, compact: compact) { id in
                         chosen = id
                         focus = .shelf
                     }
@@ -202,8 +208,12 @@ struct PluginLibraryPage: View {
                             "Library plugins are reviewed and signed; the library is fetched only when you open it (\(model.libraryHost))."))
                         .font(.caption).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(.bottom, 20)
                 .onGeometryChange(for: Int.self) { PluginShelfGrid.columns(width: $0.size.width) } action: { columns = $0 }
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .named(Self.shelfSpace)).minY < -0.5 } action: { scrolled = $0 }
             }
+            .coordinateSpace(.named(Self.shelfSpace))
+            .overlay(alignment: .top) { if scrolled { Divider() } }
             .focusable().focusEffectDisabled().focused($focus, equals: .shelf)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
                 move(press.key, in: shelf, from: shown, proxy)
@@ -213,7 +223,7 @@ struct PluginLibraryPage: View {
                 act(on: current(in: shelf))
                 return .handled
             }
-            .onAppear { if let id = model.route.plugin { proxy.scrollTo(id) } }
+            .onAppear { if let id = model.route.plugin { PluginShelfView.reveal(id, proxy) } }
         }
     }
 
@@ -222,7 +232,7 @@ struct PluginLibraryPage: View {
         let grid = PluginShelfGrid(sections: [shelf.installed.map(\.id), shelf.available.map(\.id)], columns: columns)
         guard let move = moves[key], let id = grid.moved(from: shown, move) else { return }
         chosen = id
-        proxy.scrollTo(id)
+        PluginShelfView.reveal(id, proxy)
     }
 
     private func act(on item: PluginShelf.Item?) {
@@ -245,11 +255,15 @@ struct PluginLibraryPage: View {
     }
 }
 
+extension PluginShelf {
+    var items: [Item] { installed + available }
+}
+
 extension PluginCategory {
     var title: String {
         switch self {
         case .calculate: return tr("计算", "Calculate")
-        case .lookup: return tr("查询", "Look Up")
+        case .lookup: return tr("查询", "Look up")
         case .text: return tr("文字", "Text")
         case .developer: return tr("开发", "Developer")
         case .post: return tr("发布", "Post")

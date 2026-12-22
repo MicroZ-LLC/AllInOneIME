@@ -61,7 +61,7 @@ struct ExtensionFolderRows: View {
                 } label: {
                     Label(folded.others.count == 1 ? tr("另外 1 个文件夹没有新命令", "1 more folder with no new commands")
                               : tr("另外 \(folded.others.count) 个文件夹没有新命令", "\(folded.others.count) more folders with no new commands"),
-                          systemImage: "folder").foregroundStyle(.secondary)
+                          systemImage: "folder").foregroundStyle(Color.quietText)
                 }
                 .disclosureGroupStyle(RowDisclosureStyle())
             }
@@ -81,17 +81,26 @@ struct ExtensionFolderRows: View {
 
     private func folderRow(_ folder: ExtensionStore.Folder) -> some View {
         HStack {
-            Image(systemName: folder.found ? "sparkle.magnifyingglass" : "folder").foregroundStyle(.secondary)
+            Image(systemName: folder.found ? "sparkle.magnifyingglass" : "folder").foregroundStyle(Color.quietText)
                 .frame(width: 20)
             Text(folder.path).font(.body.monospaced()).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(folder.hidden ? .secondary : .primary)
+                .foregroundStyle(folder.hidden ? Color.quietText : .primary)
             Text(folder.hidden ? tr("自动找到 · 已隐藏", "found · hidden") : folder.found ? tr("自动找到", "found") : tr("添加的", "added"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Color.quietText)
             Spacer()
             Button(tr("在访达中显示", "Show in Finder")) { model.revealExtensionFolder(folder) }
             Button(folder.found ? (folder.hidden ? tr("显示", "Show") : tr("隐藏", "Hide")) : tr("移除", "Remove")) {
                 model.removeExtensionFolder(folder)
             }
+        }
+    }
+}
+
+struct FoldersAndSourcesLabel: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            LightTile(IconToken(.symbol("folder", fallback: .terminal), color: .gray))
+            Text(tr("文件夹和来源", "Folders and sources"))
         }
     }
 }

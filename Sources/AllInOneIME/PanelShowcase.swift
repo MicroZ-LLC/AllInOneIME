@@ -167,7 +167,7 @@ enum SettingsPageImages {
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
-        if options.contains("plugin-library") { PluginLibraryImages.run(output: output) }
+        if options.contains("plugin-library") { PluginLibraryImages.run(output: output, options: options) }
         if options.contains("magickey-images") { MagicKeyImages.run(output: output, chinese: chinese, dark: dark, language: value("lang")) }
         if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
         run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
