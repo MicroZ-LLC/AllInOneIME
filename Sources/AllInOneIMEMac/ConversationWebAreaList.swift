@@ -73,7 +73,6 @@ extension ConversationWebArea {
         list.visited += 1
         guard let role = roleOf(element) else { return false }
         if role == webAreaRole { return halt(.pageInList) }
-        if webAreaInputRoles.contains(role) { return true }
         if webAreaSkippedRoles.contains(role) { return structure(ofChildren: element, depth: depth, in: &list) }
         guard let subrole = read(element, kAXSubroleAttribute) else { return false }
         if let subrole, Self.leftOutInList(subrole, depth: depth) {
@@ -124,7 +123,7 @@ extension ConversationWebArea {
         list.visited += 1
         guard let role = roleOf(element) else { return false }
         if role == webAreaRole { return halt(.pageInList) }
-        if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return true }
+        if role == kAXStaticTextRole as String { return true }
         return structure(ofChildren: element, depth: depth, in: &list)
     }
 }
