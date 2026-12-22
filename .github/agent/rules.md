@@ -74,7 +74,8 @@ off (`@agent`, `@question`'s "continue in"), not built in.
 As AGENTS.md says: a changelog fragment, `changes/issue-N.md` (N is the issue's number), with the entry in English and
 Chinese (`changes/README.md` shows the format; `python3 Scripts/changelog.py check` checks it), and the READMEs, the feature's
 page under `docs/` (Chinese: `docs/zh-CN/`) and `docs/app-support.md` where
-they describe what changed. Don't edit CHANGELOG.md or CHANGELOG.zh-CN.md: the release writes the fragments into them,
+they describe what changed. The same for the website's user guide, `docs/guide/` and `docs/zh-CN/guide/`
+(`docs/guide/README.md`): the fragment's `guide:` line names the pages you updated, or says `none`. Don't edit CHANGELOG.md or CHANGELOG.zh-CN.md: the release writes the fragments into them,
 and `make lint` fails a change that edits them.
 
 ## Your commit message

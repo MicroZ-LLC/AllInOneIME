@@ -24,7 +24,8 @@ on `$base`.
   data.
 - The tests test the issue's behaviour and would catch it breaking; none were weakened or removed to pass.
 - Its changelog fragment, `changes/issue-$number.md` in English and Chinese (and the READMEs and the feature's page under `docs/` where they describe it),
-  says what changed, and CHANGELOG.md and CHANGELOG.zh-CN.md weren't edited; English docs are English only.
+  says what changed, its `guide:` line is true (a step, key or name in `docs/guide/` that changed is updated there, in
+  both languages), and CHANGELOG.md and CHANGELOG.zh-CN.md weren't edited; English docs are English only.
 - It changes nothing the rules keep for a person (`.github/`, `Scripts/`, the `Makefile`, the package's manifests and
   pin, the lint's configuration, `.gitattributes`, `.gitmodules`, `.lfsconfig`, the agents' and editors' files in any
   folder: `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.claude/`, `.mcp.json`, `.codex/`,
