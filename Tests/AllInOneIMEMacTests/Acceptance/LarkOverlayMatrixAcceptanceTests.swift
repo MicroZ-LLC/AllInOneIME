@@ -237,4 +237,85 @@ struct LarkOverlayMatrixAcceptanceTests {
         try #require(LarkRun.reads(report, of: move.oldest, "AXValue") >= 2, "premise: the overlay never appeared")
         LarkRun.expectNone(report, of: LarkConversation.transcript, "\(value) appeared \(above) during the second read")
     }
+
+    static let overlaySubroles = kinds.filter { !$0.subrole.isEmpty }
+
+    static func page(subrole: String) throws -> [LarkNode] {
+        var nodes = LarkConversation.window(LarkParts.bare())
+        nodes[try ancestor(.directlyAroundTheWebArea, in: nodes)].subrole = subrole
+        return nodes
+    }
+
+    @Test(arguments: overlaySubroles)
+    func aWebAreaThatCarriesAnOverlaySubroleGivesNoConversation(kind: Kind) throws {
+        let report = try LarkRun.run(try Self.page(subrole: kind.subrole))
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "the page itself is a \(kind.subrole)")
+    }
+
+    @Test(arguments: overlaySubroles)
+    func aWebAreaThatGetsAnOverlaySubroleAsTheSecondReadEndsGivesNoConversation(kind: Kind) throws {
+        let move = try Move(.theMessageBox)
+        let web = LarkRun.name(try Self.ancestor(.directlyAroundTheWebArea, in: move.nodes))
+        let appear = ["nth", LarkRun.name(move.oldest), "AXValue", "2", web, "AXSubrole", kind.subrole].joined(separator: "\t")
+        let report = try LarkRun.run(move.nodes, script: [move.focusing, appear])
+        try #require(LarkRun.reads(report, of: move.oldest, "AXValue") >= 2, "premise: the subrole never appeared")
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "the page became a \(kind.subrole) during the second read")
+    }
+
+    @Test(arguments: ["", "AXLandmarkMain", "AXDocument"])
+    func aWebAreaWithNoOverlaySubroleStillGivesTheConversation(subrole: String) throws {
+        let report = try LarkRun.run(try Self.page(subrole: subrole))
+        LarkRun.expectRead(report, LarkConversation.transcript, "a page with subrole '\(subrole)'")
+    }
+
+    static let otherColumnText = "Column: a line of the list in another column"
+
+    static func twoColumns(composer: CGRect) -> [LarkNode] {
+        var parts = LarkParts.bare()
+        parts.listFrame = CGRect(x: LarkReal.list.minX, y: LarkReal.list.minY, width: 300, height: LarkReal.list.height)
+        parts.lines = parts.lines.map {
+            var line = $0
+            line.frame?.size.width = 250
+            return line
+        }
+        let column = CGRect(x: 1050, y: LarkReal.list.minY, width: 337, height: LarkReal.list.height)
+        let row = CGRect(x: 1070, y: 400, width: 250, height: 40)
+        parts.besideList = [LarkConversation.group(at: 0, frame: column), LarkConversation.group(at: 1, frame: row),
+                            LarkConversation.text(otherColumnText, at: 2, frame: row)]
+        parts.composerFrame = composer
+        return LarkConversation.window(parts)
+    }
+
+    @Test func aSecondColumnNotAboveTheMessageBoxIsNotGivenAndTheListAboveItIs() throws {
+        let report = try LarkRun.run(Self.twoColumns(composer: LarkReal.box))
+        LarkRun.expectRead(report, LarkConversation.transcript, without: LarkConversation.outside + [Self.otherColumnText],
+                           "two columns, the message box under the first")
+    }
+
+    @Test func aMessageBoxOutsideItsWrappersOverAnotherColumnIsNotGivenThatColumn() throws {
+        let frame = CGRect(x: 1150, y: LarkReal.box.minY, width: 200, height: LarkReal.box.height)
+        let report = try LarkRun.run(Self.twoColumns(composer: frame))
+        LarkRun.expectNone(report, of: [Self.otherColumnText], "the wrappers of the message box stay under the first column")
+    }
+
+    static func pageInAPage(dialog: Bool) throws -> [LarkNode] {
+        var nodes = LarkConversation.window(LarkParts.bare())
+        let web = try ancestor(.directlyAroundTheWebArea, in: nodes)
+        wrap(web + 1, of: &nodes, in: Kind(role: "AXWebArea"))
+        if dialog {
+            let frame = LarkLateDialogAcceptanceTests.elsewhere
+            nodes.insert(LarkConversation.group(at: nodes[web].depth + 1, subrole: "AXApplicationDialog", frame: frame), at: web + 1)
+        }
+        return nodes
+    }
+
+    @Test(arguments: [false, true])
+    func aDialogInThePageAroundThePageOfTheMessageBoxGivesNoConversation(dialog: Bool) throws {
+        let report = try LarkRun.run(try Self.pageInAPage(dialog: dialog))
+        if dialog {
+            LarkRun.expectNone(report, of: LarkConversation.transcript, "a dialog in the outer page")
+        } else {
+            LarkRun.expectRead(report, LarkConversation.transcript, "a page in a page with no dialog")
+        }
+    }
 }
