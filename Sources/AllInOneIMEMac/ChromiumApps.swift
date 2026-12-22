@@ -158,11 +158,11 @@ public enum ChromiumApps {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID), onInternalVolume(bundle) {
                 guard let names = listFrameworks(bundle) else {
-                    return failed(bundleID, time, unlisted: true)
+                    return failed(bundleID, time)
                 }
                 found = cheapKind(bundle: bundle, names: names)
             } else {
-                return failed(bundleID, time, unlisted: false)
+                return failed(bundleID, time)
             }
             let stored = lock.withLock { () -> Kind in
                 missing[bundleID] = nil
@@ -174,11 +174,11 @@ public enum ChromiumApps {
             return settled(bundleID, stored)
         }
 
-        private func failed(_ bundleID: String, _ time: TimeInterval, unlisted failedListing: Bool) -> Kind {
+        private func failed(_ bundleID: String, _ time: TimeInterval) -> Kind {
             let cached = lock.withLock { () -> Kind? in
                 if let cached = apps[bundleID] { return cached }
                 missing[bundleID] = time
-                if failedListing { unlisted.insert(bundleID) }
+                unlisted.insert(bundleID)
                 return nil
             }
             return cached.map { settled(bundleID, $0) } ?? .neither

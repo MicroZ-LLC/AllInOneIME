@@ -150,7 +150,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         guard seen < elements, !tree.timeUp else { return halt(.notWhole) }
         seen += 1
         guard let role = roleOf(element), let subrole = read(element, kAXSubroleAttribute) else { return false }
-        if subrole.map(webAreaDialogSubroles.contains) == true { return halt(.dialog) }
+        if [role, subrole ?? ""].contains(where: ConversationComposerRules.marksDialog) { return halt(.dialog) }
         if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return true }
         guard let kids = chain.first(where: { tree.same($0.element, element) })?.children ?? children(of: element) else { return false }
         guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }

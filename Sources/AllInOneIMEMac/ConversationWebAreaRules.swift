@@ -45,6 +45,8 @@ public enum ConversationComposerRules {
 
     static func marksUnrelated(_ name: String) -> Bool { unrelatedWords.contains(where: name.contains) }
 
+    static func marksDialog(_ name: String) -> Bool { name.contains("Dialog") || name == kAXSheetRole as String }
+
     private static let unrelatedWords = ["Search", "Landmark", "Dialog", "Alert", "Status", "Tooltip"]
 
     public static func allows(role: String?, subrole: String?) -> Bool {

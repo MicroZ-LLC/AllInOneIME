@@ -20,19 +20,21 @@ struct LarkMarkedContainerAcceptanceTests {
         return parts
     }
 
-    static func expectNeverTaken(_ parts: LarkParts, _ mark: String) {
+    static func expectNeverTaken(_ parts: LarkParts, _ mark: String, because reason: String) {
         LarkPane.expectTranscript(LarkPane.outcome(absentList()), "control: the same container without a mark", marked)
-        LarkPane.expectNothing(LarkPane.outcome(parts), "a container marked \(mark) with the list absent", because: LarkReason.noList)
+        LarkPane.expectNothing(LarkPane.outcome(parts), "a container marked \(mark) with the list absent", because: reason)
     }
 
     @Test(arguments: markedSubroles)
     func aContainerWhoseOwnSubroleMarksAnotherPartIsNeverTakenWhenTheListIsAbsent(subrole: String) {
-        Self.expectNeverTaken(Self.absentList(subrole: subrole), "subrole \(subrole)")
+        let reason = ["AXDialog", "AXSystemDialog"].contains(subrole) ? LarkReason.dialog : LarkReason.noList
+        Self.expectNeverTaken(Self.absentList(subrole: subrole), "subrole \(subrole)", because: reason)
     }
 
     @Test(arguments: markedRoles)
     func aContainerWhoseOwnRoleMarksAnotherPartIsNeverTakenWhenTheListIsAbsent(role: String) {
-        Self.expectNeverTaken(Self.absentList(role: role), "role \(role)")
+        let reason = role == "AXDialog" ? LarkReason.dialog : LarkReason.noList
+        Self.expectNeverTaken(Self.absentList(role: role), "role \(role)", because: reason)
     }
 
     @Test(arguments: ["", "AXApplicationLog", "AXLandmarkMain"])

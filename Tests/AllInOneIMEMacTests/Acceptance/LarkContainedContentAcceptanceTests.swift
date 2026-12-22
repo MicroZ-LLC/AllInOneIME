@@ -8,7 +8,8 @@ struct LarkContainedContentAcceptanceTests {
     static let bullets = ["Bullet: first item", "Bullet: second item"]
     static let sidebarGroup = CGRect(x: 520, y: 600, width: 193, height: 120)
     static let insideList = CGRect(x: 760, y: 600, width: 100, height: 20)
-    static let newSubroles = ["AXLandmarkRegion", "AXLandmarkContentInfo", "AXLandmarkForm", "AXDialog", "AXSystemDialog", "AXSearchField"]
+    static let newSubroles = ["AXLandmarkRegion", "AXLandmarkContentInfo", "AXLandmarkForm", "AXSearchField"]
+    static let dialogSubroles = ["AXDialog", "AXSystemDialog"]
     static let namingRoles = ["AXSearchField", "AXLandmarkSearch"]
 
     static func sidebar(group: CGRect, text: CGRect) -> LarkParts {
@@ -27,7 +28,7 @@ struct LarkContainedContentAcceptanceTests {
     }
 
     @Test(arguments: newSubroles)
-    func aGroupWhoseSubroleNamesALandmarkADialogOrASearchIsSkippedAndTheMessagesAreTaken(subrole: String) {
+    func aGroupWhoseSubroleNamesALandmarkOrASearchIsSkippedAndTheMessagesAreTaken(subrole: String) {
         let frame = LarkReal.row(5)
         func parts(_ subrole: String) -> LarkParts {
             var parts = LarkParts.bare()
@@ -38,6 +39,14 @@ struct LarkContainedContentAcceptanceTests {
         let outcome = LarkPane.outcome(parts(subrole))
         #expect(!outcome.lines.contains(Self.nested), "the text under a group marked \(subrole) was taken: \(outcome.lines)")
         LarkPane.expectTranscript(outcome, "a group marked \(subrole) in the list")
+    }
+
+    @Test(arguments: dialogSubroles)
+    func aGroupWhoseSubroleNamesADialogInTheListGivesNoConversation(subrole: String) {
+        let frame = LarkReal.row(5)
+        var parts = LarkParts.bare()
+        parts.inList = [LarkConversation.group(at: 0, subrole: subrole, frame: frame), LarkConversation.text(Self.nested, at: 1, frame: frame)]
+        LarkPane.expectNothing(LarkPane.outcome(parts), "a group marked \(subrole) in the list", because: LarkReason.dialog)
     }
 
     @Test(arguments: namingRoles)
