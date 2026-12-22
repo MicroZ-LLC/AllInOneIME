@@ -3,29 +3,43 @@ import AllInOneIMEMac
 import SwiftUI
 
 struct PluginShelfView: View {
+    struct TileUnderHeading: Hashable { var id: String }
+
     let shelf: PluginShelf
     let chosen: String?
     let trigger: String
     let icon: (PluginShelf.Item) -> IconToken
     let focused: Bool
+    let compact: Bool
     let choose: (String) -> Void
 
+    private var tileSize: CGFloat { compact ? 40 : 48 }
+
+    private static let headingHeight: CGFloat = 28
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing, alignment: .top)],
+                  alignment: .leading, spacing: 8, pinnedViews: .sectionHeaders) {
             part(tr("已安装", "Installed"), shelf.installed)
             part(tr("可以安装", "Available", key: "pluginLibrary.available"), shelf.available)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static func reveal(_ id: String, _ proxy: ScrollViewProxy) {
+        proxy.scrollTo(id)
+        DispatchQueue.main.async { proxy.scrollTo(TileUnderHeading(id: id)) }
     }
 
     @ViewBuilder private func part(_ title: String, _ items: [PluginShelf.Item]) -> some View {
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing)],
-                          alignment: .leading, spacing: 8) {
-                    ForEach(items) { item in tile(item) }
+            Section {
+                ForEach(items) { item in
+                    tile(item).background { Color.clear.padding(.top, -Self.headingHeight - 8).id(TileUnderHeading(id: item.id)) }
                 }
+            } header: {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
+                    .background(Color(nsColor: .textBackgroundColor))
             }
         }
     }
@@ -33,12 +47,12 @@ struct PluginShelfView: View {
     private func tile(_ item: PluginShelf.Item) -> some View {
         let isChosen = item.id == chosen
         return Button { choose(item.id) } label: {
-            VStack(spacing: 6) {
-                LightTile(icon(item), size: 48)
-                Text(item.title).font(.callout).lineLimit(1)
-                line(item).font(.caption).lineLimit(1)
+            VStack(spacing: compact ? 4 : 6) {
+                LightTile(icon(item), size: tileSize).overlay(alignment: .topTrailing) { if item.hasUpdate { UpdateBadge() } }
+                Text(item.title).font(.callout).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text(trigger + item.id).font(.caption).lineLimit(1).foregroundStyle(Color.quietText)
             }
-            .padding(.vertical, 9).padding(.horizontal, 4)
+            .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
             .background(isChosen ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
@@ -50,18 +64,11 @@ struct PluginShelfView: View {
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .help(item.title + "\n" + PanelPresenter.withTrigger(item.summary, trigger))
+        .help([item.title, PanelPresenter.withTrigger(item.summary, trigger), item.hasUpdate ? stateName(item) : nil]
+            .compactMap { $0 }.joined(separator: "\n"))
         .id(item.id)
         .accessibilityLabel([item.title, trigger + item.id, stateName(item)].compactMap { $0 }.joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
-    }
-
-    @ViewBuilder private func line(_ item: PluginShelf.Item) -> some View {
-        if case .update = item.state {
-            Text(tr("有更新", "Update available")).foregroundStyle(Color.updateText)
-        } else {
-            Text(trigger + item.id).foregroundStyle(Color.quietText)
-        }
     }
 
     private func stateName(_ item: PluginShelf.Item) -> String? {
@@ -75,13 +82,19 @@ struct PluginShelfView: View {
     }
 }
 
-extension Color {
-    static let quietText = Color(nsColor: CandidateView.quietText)
+private struct UpdateBadge: View {
+    var body: some View {
+        Image(systemName: "arrow.up").font(.system(size: 9, weight: .bold)).foregroundStyle(Color(nsColor: .textBackgroundColor))
+            .frame(width: 17, height: 17)
+            .background(Color.accentText, in: Circle())
+            .overlay(Circle().strokeBorder(Color(nsColor: .textBackgroundColor), lineWidth: 1.5).padding(-1.5))
+            .offset(x: 6, y: -6)
+            .accessibilityHidden(true)
+    }
+}
 
-    static let updateText = Color(nsColor: NSColor(name: "AllInOneIMEUpdateText") { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.42, green: 0.69, blue: 1, alpha: 1) : NSColor(srgbRed: 0, green: 0.345, blue: 0.84, alpha: 1)
-    })
+extension PluginShelf.Item {
+    var hasUpdate: Bool { if case .update = state { true } else { false } }
 }
 
 extension PluginIndex.Entry {

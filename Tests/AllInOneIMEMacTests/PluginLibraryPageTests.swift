@@ -30,6 +30,12 @@ struct PluginLibraryPageTests {
         #expect(lines.contains("DEMO typed= runs=0"), "\(lines)")
     }
 
+    @Test func aPluginsOwnErrorSaysItIsThePluginsInTheInterfacesWords() throws {
+        let lines = try lines()
+        #expect(lines.contains("ERROR zh 插件报错：Unexpected end | 找不到程序 node"), "\(lines)")
+        #expect(lines.contains("ERROR en The plugin says: Unexpected end | Program not found: node"), "\(lines)")
+    }
+
     @Test func settingsSearchFindsEveryBuiltInAndTheLibrary() throws {
         let lines = try lines()
         #expect(lines.contains("SEARCH missing=[] library=true"), "\(lines)")
@@ -148,6 +154,13 @@ struct PluginLibraryPageTests {
                 stage.submit()
                 pump(0.4)
                 say("DEMO typed=\(stage.typed) runs=\(log.all.count)")
+
+                for language in ["zh", "en"] {
+                    UIText.choice = language
+                    let own = PluginStageModel.failure(CommandRunner.RunError.failed(status: 1, message: "Unexpected end"))
+                    let ours = PluginStageModel.failure(CommandRunner.RunError.notFound("node"))
+                    say("ERROR \(language) \(own.message) | \(ours.message)")
+                }
 
                 var missing: [String] = []
                 for language in ["en", "zh"] {
