@@ -76,7 +76,7 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     The fragment's `guide:` line says what the change does to the user guide on the website, which is built from
     `docs/guide/` and `docs/zh-CN/guide/` at each release: the pages it updates, in both languages, or `none` when no
     step, key or name a user reads there changes. A new feature or command gets a page of its own **(checked: `make
-    lint` for the line and the pages it names, UserGuidePagesTests for a command without a page)**.
+    lint` for the line, the pages it names and both languages, UserGuidePagesTests for a command without a page)**.
     The page that describes it changes too: the README stays short and links to one page per feature under `docs/`
     (Chinese: `docs/zh-CN/`), and `docs/app-support.md` says in which apps each feature works (what was tested, or
     what the code does, marked as such). README.md and README.zh-CN.md change where they themselves describe it;

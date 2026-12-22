@@ -17,7 +17,7 @@ You want to know what an input method with AI does with your text.
 
 ## Tips
 
-- Turn on **Hide sensitive information before sending** to replace emails, numbers and keys with placeholders.
+- **Hide sensitive information before sending** replaces emails, numbers and keys with placeholders. Check that it is on, in **Settings → More Settings → Privacy**: installs from before 0.7.6 may have it off.
 - **Apps without AI** turns AI off in the apps you choose.
 - The update check once a day carries a random install ID, so we can count installs. You can turn that off.
 - The full text is in the [privacy policy](https://allinoneime.com/privacy/).

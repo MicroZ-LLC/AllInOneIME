@@ -168,6 +168,36 @@ class ChangelogTests(unittest.TestCase):
         self.commit("done")
         self.assertEqual(self.run_script("check", "--base", base)[0], 0)
 
+    def test_a_deleted_page_is_not_an_updated_one(self):
+        for page in ("docs/guide/features/old.md", "docs/zh-CN/guide/features/old.md"):
+            self.write(page, "before\n")
+        self.commit("pages")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("rm", "-q", "-r", "docs")
+        self.write("changes/old.md", fragment("Fixed", ["- One."], ["- 一。"], guide="features/old"))
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertIn("doesn't touch: docs/guide/features/old.md, docs/zh-CN/guide/features/old.md", err)
+
+    def test_a_page_in_one_language_or_a_commands_page_without_its_command_fails(self):
+        for page in ("docs/guide/commands/note.md", "docs/zh-CN/guide/commands/note.md"):
+            self.write(page, "note\n")
+        self.write("Package.swift", "pin 1\n")
+        self.commit("pages")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/guide/features/new.md", "new\n")
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertIn("docs/zh-CN/guide/features/new.md: the other language has this page", err)
+        self.write("docs/zh-CN/guide/features/new.md", "新\n")
+        self.assertEqual(self.run_script("check", "--base", base)[0], 0)
+        self.git("rm", "-q", "docs/guide/commands/note.md", "docs/zh-CN/guide/commands/note.md")
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertIn("commands/note.md: a command's page comes and goes with the command", err)
+        self.write("Package.swift", "pin 2\n")
+        self.assertEqual(self.run_script("check", "--base", base)[0], 0)
+
     def test_a_guide_line_that_is_neither_none_nor_pages_fails(self):
         for guide in ("", "maybe later", "none, commands/reply", "../privacy"):
             self.write("changes/one.md", fragment("Fixed", ["- One."], ["- 一。"], guide=guide))

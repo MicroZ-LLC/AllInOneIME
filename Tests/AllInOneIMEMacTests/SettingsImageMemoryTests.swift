@@ -16,24 +16,46 @@ struct SettingsImageMemoryTests {
 
     @Test(.timeLimit(.minutes(3)))
     func drawingTheWeekPagesFreesEachPagesMemory() async throws {
-        let folder = TestScratch.temporary("week-images-\(UUID().uuidString)", isDirectory: true)
-        let home = folder.appendingPathComponent("home")
+        let pictures = try await Self.draw(["--week-stats-images"], until: nil)
+        defer { try? FileManager.default.removeItem(at: pictures.deletingLastPathComponent()) }
+        let drawn = try FileManager.default.contentsOfDirectory(atPath: pictures.path)
+        #expect(Set(["week-settings.png", "week-settings-en.png", "week-settings-first-en-dark.png"]).isSubset(of: drawn), "\(drawn)")
+    }
+
+    @Test(.timeLimit(.minutes(3)), arguments: [["zh"], []])
+    func theSettingsPicturesComeWithTheListOfSettings(language: [String]) async throws {
+        let pictures = try await Self.draw(["--settings-image"], language: language, until: "settings-common.png")
+        defer { try? FileManager.default.removeItem(at: pictures.deletingLastPathComponent()) }
+        let data = try Data(contentsOf: pictures.appendingPathComponent("settings.json"))
+        let rows = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        let magicKey = try #require(rows.first { $0["id"] as? String == "magicKey" })
+        #expect(magicKey["title"] as? String == (language.isEmpty ? "Magic key" : "魔法键"))
+        #expect(magicKey["page"] as? String == "common")
+        #expect(rows.allSatisfy { ($0["title"] as? String)?.isEmpty == false })
+    }
+
+    static func draw(_ option: [String], language: [String] = [], until last: String?) async throws -> URL {
+        let folder = TestScratch.temporary("app-images-\(UUID().uuidString)", isDirectory: true)
+        let (home, pictures) = (folder.appendingPathComponent("home"), folder.appendingPathComponent("out"))
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: try #require(ExtensionSourceCommandLine.binary))
-        process.arguments = ["--week-stats-images", folder.appendingPathComponent("out").path]
+        process.arguments = option + [pictures.path] + language
         process.environment = ProcessInfo.processInfo.environment
             .merging(["CFFIXED_USER_HOME": home.path, "HOME": home.path]) { $1 }
         (process.standardInput, process.standardOutput, process.standardError) =
             (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
         try process.run()
-        var peak: UInt64 = 0
+        var (peak, stopped): (UInt64, Bool) = (0, false)
         while process.isRunning {
-            peak = max(peak, Self.footprint(process.processIdentifier))
-            if peak > Self.limit { kill(process.processIdentifier, SIGKILL) }
+            peak = max(peak, footprint(process.processIdentifier))
+            stopped = last.map { FileManager.default.fileExists(atPath: pictures.appendingPathComponent($0).path) } ?? false
+            if stopped || peak > limit { kill(process.processIdentifier, SIGKILL) }
             try await Task.sleep(for: .milliseconds(100))
         }
-        #expect(peak > 0 && peak < Self.limit, "\(peak / 1_000_000) MB")
+        process.waitUntilExit()
+        #expect(peak > 0 && peak < limit, "\(peak / 1_000_000) MB")
+        #expect(stopped || (process.terminationReason == .exit && process.terminationStatus == 0))
+        return pictures
     }
 }

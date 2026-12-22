@@ -276,12 +276,28 @@ def notes(versions: list) -> str:
 
 # MARK: the user guide
 
+def page_problems(root: Path, fork: str) -> list:
+    """A page in one language only; and a command's page added or removed without the core's pin, which is what adds or
+    removes a command (then UserGuidePagesTests compares the pages with the commands)."""
+    english, chinese = ({path.relative_to(root / folder).as_posix() for path in (root / folder).rglob("*.md")}
+                        - {GUIDE} for folder in PAGES)
+    problems = [f"{folder}/{page}: the other language has this page, this one doesn't"
+                for folder, gone in zip(PAGES, (chinese - english, english - chinese)) for page in sorted(gone)]
+    was = {line[len(PAGES[0]) + 1:] for line in git(root, "ls-tree", "-r", "--name-only", fork, "--", PAGES[0]).split("\n")
+           if line.startswith(f"{PAGES[0]}/commands/")}
+    differs = was ^ {page for page in english if page.startswith("commands/")}
+    if was and differs and not git(root, "diff", "--name-only", fork, "--", "Package.swift").strip():
+        problems.append(f"{PAGES[0]}: {', '.join(sorted(differs))}: a command's page comes and goes with the command, in "
+                        f"the pull request that pins the core with it (Package.swift)")
+    return problems
+
+
 def guide_problems(root: Path, fork: str, found: list) -> list:
     """What the fragments new since `fork` leave unsaid or undone about the user guide."""
     before = set(git(root, "ls-tree", "-r", "--name-only", fork, "--", FRAGMENTS).split("\n"))
     changed = set(git(root, "diff", "--name-only", "--no-renames", fork, "--", *PAGES).split("\n"))
     changed |= set(git(root, "ls-files", "--others", "--exclude-standard", "--", *PAGES).split("\n"))
-    problems = []
+    problems = page_problems(root, fork)
     for fragment in found:
         if fragment.name in before:
             continue
@@ -291,7 +307,7 @@ def guide_problems(root: Path, fork: str, found: list) -> list:
                             f"when no step, key or name in it changes")
             continue
         missing = [f"{folder}/{page}.md" for page in fragment.guide for folder in PAGES
-                   if f"{folder}/{page}.md" not in changed]
+                   if f"{folder}/{page}.md" not in changed or not (root / folder / f"{page}.md").is_file()]
         if missing:
             problems.append(f"{fragment.name}: its guide: names pages this change doesn't touch: {', '.join(missing)}")
     return problems
