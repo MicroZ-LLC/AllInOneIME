@@ -1,3 +1,4 @@
+import AllInOneIMEMac
 import AppKit
 import InputMethodKit
 
