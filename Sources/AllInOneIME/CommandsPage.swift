@@ -82,53 +82,6 @@ extension SettingsView {
             open(.plugins, SettingsRoute(plugin: plugin.name, cameFrom: .plugin(plugin.name)))
         }
     }
-
-    private var myCommandsSection: some View {
-        Section {
-            ForEach(model.config.customCommands.filter { $0.type == .prompt }, id: \.name) { command in
-                CommandRow(model: model, row: .aiCommand(command.name), icon: IconToken.custom(command),
-                           title: command.shownName(trigger: model.config.commandTrigger),
-                           detail: command.summary ?? UIText.customKind(command)) {
-                    open(.ai, SettingsRoute(aiCommand: command.name, cameFrom: .aiCommand(command.name)))
-                }
-            }
-            let commands = model.config.customCommands.filter { $0.type != .prompt }
-            let rows = model.rows(.commands, total: commands.count,
-                                  always: commands.indices.filter { CustomCommandRow.isPinned(commands[$0], model.config) })
-            ForEach(rows.shownIndexes, id: \.self) { index in
-                CustomCommandRow(model: model, command: commands[index],
-                                 edit: { commandEdit = CommandEdit(index: index, command: commands[index]) },
-                                 remove: { commandToDelete = commands[index] })
-            }
-            if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .commands) { model.toggleList(.commands) } }
-            ForEach(Array(model.config.refusedCustomCommands.enumerated()), id: \.offset) { _, refused in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 20)
-                        Text(model.config.commandTrigger + (refused.name ?? "?")).font(.body.monospaced())
-                        Spacer()
-                        Button(tr("移除…", "Remove…")) { refusedToDelete = refused }
-                    }
-                    Text(UIText.describe(refused)).font(.caption).foregroundStyle(.orange).padding(.leading, 36)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Button(tr("添加命令…", "Add Command…")) {
-                commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run))
-            }
-            .modifier(RowMark(model: model, row: .newCommand))
-            scriptExtensionRows
-        } header: {
-            CommandsHeader(SettingsSpot.customCommands.title).settingsRow(.customCommands, shown: model.spot)
-        } footer: {
-            ChordText(model.config.magicChord.map { MagicKeyText.customCommandsFooter(chord: $0, language: UIText.language) }
-                    ?? tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
-                          "Once saved, type @ and its name at the start of any text field, like @improve.").replacingOccurrences(of: "@", with: model.config.commandTrigger),
-                      style: .caption1).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .disabled(!model.canSave)
-    }
 }
 
 struct CommandsHeader: View {

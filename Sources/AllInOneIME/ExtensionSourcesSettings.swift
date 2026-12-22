@@ -76,7 +76,7 @@ struct ExtensionSourcesSection: View {
             quarantine()
         }
         .onAppear { quarantine() }
-        .onChange(of: model.config.extensionFolders) { model.refreshExtensions() }
+        .onChange(of: model.config.extensionFolders) { model.refreshExtensionsInBackground() }
     }
 
     private var opensByItself: Bool {
