@@ -29,6 +29,14 @@ extension AllInOneIMEInputController {
         return (Int64(MacKeyboard.keyCode(usage: chord.usage) ?? chord.keyCode), flags)
     }
 
+    @MainActor
+    var appTellingFocus: String? {
+        guard let app = activeApp, !app.isEmpty, !chromiumApp(app), !Self.chromiumApps.isWebViewHost(app),
+              !Self.chromiumApps.isUnsettled(app), !Self.isTerminal(app: app), !FieldInfo(app: app).tellsNoField,
+              !services.secureInputActive() else { return nil }
+        return app
+    }
+
     private static func tapFlags(_ modifiers: Modifiers) -> UInt64? {
         let pairs: [(Modifiers, CGEventFlags)] = [(.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand)]
         let flags = pairs.filter { modifiers.contains($0.0) }.map(\.1)

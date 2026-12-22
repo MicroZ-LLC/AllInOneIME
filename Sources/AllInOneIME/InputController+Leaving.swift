@@ -45,6 +45,7 @@ extension AllInOneIMEInputController {
     func pointerDown() {
         if composer.isComposing { log.notice("a mouse down while composing: what is being typed is dropped") }
         leaveField(.pointerDown, client: nil, insertingRest: true)
+        KeyGuard.shared.focusMayMove()
     }
 
     @MainActor
