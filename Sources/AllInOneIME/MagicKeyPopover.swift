@@ -37,13 +37,13 @@ struct MagicKeyPopover: View {
     }
 
     private var chip: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             MagicKeyCaps(chord: MagicChord.recommended, height: MagicKeyLayout.recommendedKeyHeight)
             Text(MagicKeyPopoverText.recommended).font(.caption.weight(.semibold))
                 .foregroundStyle(Color.magicKey(MagicKeyPalette.recommendedText))
         }
         .lineLimit(1)
-        .padding(.horizontal, 10).padding(.vertical, 6)
+        .padding(.horizontal, 9).padding(.vertical, 6)
         .background { Capsule().fill(Color.magicKey(MagicKeyPalette.border)).overlay { Capsule().inset(by: 1).fill(Color(nsColor: .windowBackgroundColor)) } }
         .fixedSize()
         .onTapGesture { dialog.recordRecommended() }
