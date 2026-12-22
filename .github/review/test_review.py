@@ -33,6 +33,11 @@ def load():
     return module
 
 
+def base_prompt(args):
+    """The stubbed shell's answer: a prompt for `git show <base>:.github/review/prompt.md`, nothing for the rest."""
+    return "prompt" if args[:2] == ("git", "show") and args[-1].endswith(":.github/review/prompt.md") else ""
+
+
 class Main(unittest.TestCase):
     def run_main(self, api_base, review_base, review_head=None, api_head=HEAD):
         module = load()
@@ -45,7 +50,7 @@ class Main(unittest.TestCase):
 
         def sh(*args, input=None, check=True):
             self.shell.append(args)
-            return ""
+            return base_prompt(args)
 
         def review(prompt):
             self.reviews.append(prompt)
@@ -188,7 +193,7 @@ class ReviewerFailures(unittest.TestCase):
 
         def sh(*args, input=None, check=True):
             self.shell.append(args)
-            return ""
+            return base_prompt(args)
 
         def which(name, *a, **k):
             return None if behaviors.get(name) == "missing" else f"/stub/{name}"
