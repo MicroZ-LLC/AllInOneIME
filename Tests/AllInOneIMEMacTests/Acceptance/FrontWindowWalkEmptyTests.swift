@@ -90,7 +90,6 @@ private struct ExpiringTree: AccessibilityTree {
     func string(_ element: Int, _ name: String) -> String? { tree.string(element, name) }
     func answer(_ element: Int, _ name: String) -> AccessibilityAnswer<String?> { tree.answer(element, name) }
     func answer(childrenOf element: Int) -> AccessibilityAnswer<[Int]> { tree.answer(childrenOf: element) }
-    func answer(focusOf element: Int) -> AccessibilityAnswer<Bool> { tree.answer(focusOf: element) }
     func strings(_ element: Int, _ names: [String]) -> [String: String] {
         if names.contains(kAXValueAttribute) { clock.up = true }
         return tree.strings(element, names)
