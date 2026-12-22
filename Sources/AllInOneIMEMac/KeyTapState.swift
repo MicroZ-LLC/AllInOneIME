@@ -68,23 +68,40 @@ public struct KeyTapState: Sendable {
 
     public mutating func route(keyDown: Bool, keyCode: Int64, flags: UInt64) -> Route {
         guard attached else { return .pass }
-        guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
+        guard keyDown else {
+            if takenKeys.remove(keyCode) != nil { return .take }
+            passed(flags: flags)
+            return .pass
+        }
         let modifiers = flags & Self.held
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
         let chord = (wantsKeys || !noTextField) && (self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false)
-        guard wantsKeys || controlV || chord else { return .pass }
+        guard wantsKeys || controlV || chord else {
+            passed(flags: flags)
+            return .pass
+        }
         guard mainBehind else { return .askMain }
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
-        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
+        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else {
+            passed(flags: flags)
+            return .pass
+        }
         took(keyCode: keyCode)
         return .take
     }
 
     public mutating func routeModifier(keyCode: Int64, flags: UInt64) -> Route {
-        guard attached, Self.optionKeys.contains(keyCode) else { return .pass }
-        if takenOptions.remove(keyCode) != nil { return .askMain }
-        guard takesOption, !mainBehind, flags & Self.held == CGEventFlags.maskAlternate.rawValue else { return .pass }
-        return .askMain
+        guard attached else { return .pass }
+        if Self.optionKeys.contains(keyCode) {
+            if takenOptions.remove(keyCode) != nil { return .askMain }
+            if takesOption, !mainBehind, flags & Self.held == CGEventFlags.maskAlternate.rawValue { return .askMain }
+        }
+        passed(flags: flags)
+        return .pass
+    }
+
+    public mutating func passed(flags: UInt64) {
+        if flags & CGEventFlags.maskAlternate.rawValue != 0 { takenOptions.removeAll() }
     }
 
     public mutating func tookOption(keyCode: Int64) {

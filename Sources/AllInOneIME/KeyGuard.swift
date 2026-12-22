@@ -244,7 +244,10 @@ private final class KeyTap: @unchecked Sendable {
         let answer = answerFromMain(event, generation: generation)
         if release { return true }
         return state.withLock { state in
-            guard answer == true, state.attached, state.generation == generation else { return false }
+            guard answer == true, state.attached, state.generation == generation else {
+                state.passed(flags: flags)
+                return false
+            }
             state.tookOption(keyCode: code)
             return true
         }
@@ -269,10 +272,10 @@ private final class KeyTap: @unchecked Sendable {
     }
 
     private func ask(_ event: CGEvent, code: Int64, generation: UInt64) -> Bool {
-        let answer = answerFromMain(event, generation: generation)
+        let answer = answerFromMain(event, generation: generation), flags = event.flags.rawValue
         let took = state.withLock { state in
             guard state.attached, state.generation == generation else { return true }
-            if answer != false { state.took(keyCode: code) }
+            if answer != false { state.took(keyCode: code) } else { state.passed(flags: flags) }
             return answer != false
         }
         if answer == nil { log.error("the key tap kept a key: no answer in \(KeyGuard.askLimit, privacy: .public) s") }
