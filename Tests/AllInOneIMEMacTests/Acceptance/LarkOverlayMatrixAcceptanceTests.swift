@@ -322,4 +322,40 @@ struct LarkOverlayMatrixAcceptanceTests {
             LarkRun.expectRead(report, LarkConversation.transcript, "a page in a page with no dialog")
         }
     }
+
+    static let leftOutMarks = [
+        "AXApplicationAlertDialog", "AXApplicationDialog", "AXApplicationAlert", "AXApplicationStatus", "AXUserInterfaceTooltip",
+        "AXLandmarkBanner", "AXLandmarkSearch", "AXLandmarkNavigation", "AXLandmarkComplementary", "AXApplicationTimer",
+        "AXApplicationMarquee", "AXApplicationLog", "AXTabPanel", "AXSecureTextField", "AXSearchField",
+    ]
+
+    enum Marked: String, CaseIterable, CustomTestStringConvertible {
+        case theWebArea, aGroupAboveTheWebArea, anOuterPage
+        var testDescription: String { rawValue }
+    }
+
+    static func marked(_ subrole: String, _ place: Marked, _ parts: LarkParts) throws -> [LarkNode] {
+        var nodes = LarkConversation.window(parts)
+        let web = try ancestor(.directlyAroundTheWebArea, in: nodes)
+        switch place {
+        case .theWebArea: nodes[web].subrole = subrole
+        case .aGroupAboveTheWebArea: nodes[try ancestor(.severalGroupsHigher, in: nodes)].subrole = subrole
+        case .anOuterPage:
+            wrap(web + 1, of: &nodes, in: Kind(role: "AXWebArea"))
+            nodes[web].subrole = subrole
+        }
+        return nodes
+    }
+
+    @Test(arguments: leftOutMarks, Marked.allCases)
+    func aLeftOutMarkAtOrAboveThePageGivesNoConversation(subrole: String, place: Marked) throws {
+        let report = try LarkRun.run(try Self.marked(subrole, place, LarkParts.bare()))
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "\(subrole) on \(place)")
+    }
+
+    @Test(arguments: ["", "AXLandmarkMain"], Marked.allCases)
+    func theRealShapeWithTheMainLandmarkOrNoMarkAtOrAboveThePageGivesTheConversation(subrole: String, place: Marked) throws {
+        let report = try LarkRun.run(try Self.marked(subrole, place, LarkParts()))
+        LarkRun.expectRead(report, LarkConversation.transcript, "the real shape, '\(subrole)' on \(place)")
+    }
 }
