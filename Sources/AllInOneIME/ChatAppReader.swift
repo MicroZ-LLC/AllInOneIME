@@ -9,12 +9,6 @@ struct ChatAppRead {
     let context: FrontContext?
 }
 
-protocol ChatAppReader: Sendable {
-    func claim(_ app: String, by limit: TimeInterval) -> ChatAppClaim
-    func wakes(_ app: String) -> Bool
-    func read(app: String, pid: pid_t, by deadline: TimeInterval) throws -> FrontContext?
-}
-
 enum ChatAppReaders {
     static let all: [any ChatAppReader] = [LarkLikeReader()]
 
@@ -35,4 +29,10 @@ enum ChatAppReaders {
         }
         return nil
     }
+}
+
+protocol ChatAppReader: Sendable {
+    func claim(_ app: String, by limit: TimeInterval) -> ChatAppClaim
+    func wakes(_ app: String) -> Bool
+    func read(app: String, pid: pid_t, by deadline: TimeInterval) throws -> FrontContext?
 }

@@ -155,7 +155,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
         seen += 1
         guard let role = roleOf(element), let subrole = read(element, kAXSubroleAttribute) else { return false }
         if [role, subrole ?? ""].contains(where: ConversationComposerRules.marksDialog) { return halt(.dialog) }
-        if webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String { return true }
+        if role == kAXStaticTextRole as String { return true }
         guard let kids = chain.first(where: { tree.same($0.element, element) })?.children ?? children(of: element) else { return false }
         guard depth < Self.depthLimit || kids.isEmpty else { return halt(.notWhole) }
         for child in kids where !survey(child, depth: depth + 1, seen: &seen, chain: chain) { return false }

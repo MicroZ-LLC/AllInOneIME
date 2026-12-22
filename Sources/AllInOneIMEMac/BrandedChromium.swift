@@ -113,7 +113,7 @@ extension BrandedChromium {
     private static func look(_ path: String) -> Found {
         var info = stat()
         if stat(path, &info) == 0 { return info.st_mode & S_IFMT == S_IFDIR ? .folder : .other }
-        return .nothing
+        return errno == ENOENT ? .nothing : .unknown
     }
 
     public static func frameworkNames(in bundle: URL) -> [String]? {
