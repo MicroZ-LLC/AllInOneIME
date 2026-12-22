@@ -13,6 +13,7 @@ extension LarkLikeReader {
         let snapshot: ConversationListSnapshot<AXUIElement>
         let nodes: Int
         let lines: [String]
+        let composerFrame: CGRect?
         func agrees(with other: CompleteRead) -> Bool {
             CFEqual(web, other.web) && CFEqual(snapshot.list, other.snapshot.list) && nodes == other.nodes && lines == other.lines
                 && same(snapshot.contributors, other.snapshot.contributors)
@@ -113,6 +114,7 @@ extension LarkLikeReader {
         if let last = wait.lastRead, now - last < completeReadGap { return nil }
         guard passwordClear(composer, wait: &wait, by: deadline) else { return nil }
         var page = Self.page(by: deadline)
+        let frame = AXTree(deadline: deadline).frame(of: composer)
         let source = page.source(composer: composer)
         note(page, in: &wait)
         defer { wait.lastRead = ProcessInfo.processInfo.systemUptime }
@@ -122,7 +124,7 @@ extension LarkLikeReader {
             wait.complete = nil
             return nil
         }
-        let read = CompleteRead(web: web, snapshot: snapshot, nodes: page.messageNodes, lines: lines)
+        let read = CompleteRead(web: web, snapshot: snapshot, nodes: page.messageNodes, lines: lines, composerFrame: frame)
         var checked = wait.complete == nil ? Recheck.holds : withoutDialog(read.web, by: deadline)
         if checked == .holds { checked = recheck(composer, read, checksNewest: wait.complete != nil, in: application, by: deadline) }
         switch checked {
@@ -216,6 +218,8 @@ extension LarkLikeReader {
               case let .told(subrole) = tree.answer(composer, kAXSubroleAttribute) else { return .unsure }
         if role == "AXSecureTextField" || subrole == kAXSecureTextFieldSubrole as String { return .password }
         guard ConversationComposerRules.allows(role: role, subrole: subrole) else { return .changed }
+        guard let frame = tree.frame(of: composer), let before = read.composerFrame else { return .unsure }
+        guard frame == before else { return .changed }
         return chain(of: composer, read, tree)
     }
 
