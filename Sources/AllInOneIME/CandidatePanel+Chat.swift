@@ -40,14 +40,19 @@ extension CandidateView {
         static let earlierAlpha: CGFloat = 0.62
     }
 
-    static let placeholderInk = NSColor(name: "AllInOneIMEFollowUpPlaceholder") { appearance in
-        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .secondaryLabelColor }
-        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let white = dark ? 0.16 : 0.995, tint = dark ? 0.06 : 0.035
-        let field = white + ((dark ? 1 : 0) - white) * tint
-        let behind = MagicKeyPalette.RGB(red: field, green: field, blue: field)
-        let ink = MagicKeyPalette.legible(behind, on: [behind], minimum: 3.2, dark: dark)
-        return NSColor(srgbRed: ink.red, green: ink.green, blue: ink.blue, alpha: 1)
+    static var placeholderInk: NSColor { seesThrough ? groundedPlaceholder : solidPlaceholder }
+
+    private static let groundedPlaceholder = placeholder(seesThrough: true, contrast: PanelGround.textContrast)
+    private static let solidPlaceholder = placeholder(seesThrough: false, contrast: 3.2)
+
+    private static func placeholder(seesThrough: Bool, contrast: Double) -> NSColor {
+        NSColor(name: "AllInOneIMEFollowUpPlaceholder \(seesThrough)") { appearance in
+            if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .secondaryLabelColor }
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let fields = PanelGround.layer(PanelGround.gray(dark ? 1 : 0), dark ? 0.06 : 0.035,
+                                           over: PanelGround.behindText(dark: dark, seesThrough: seesThrough))
+            return NSColor(MagicKeyPalette.legible(fields[0], on: fields, minimum: contrast, dark: dark))
+        }
     }
 
     static var chatLabelColumn: CGFloat { max(ChatMetrics.badgeWidth, Metrics.keycapSize) + Metrics.labelGap }
@@ -197,7 +202,7 @@ extension CandidateView {
         let quiet: Bool
         if case .question? = row.chatLine { quiet = true } else { quiet = row.kind == .original }
         let text = NSMutableAttributedString(string: row.said, attributes: [
-            .font: font, .foregroundColor: quiet ? Self.quietNow : NSColor.labelColor])
+            .font: font, .foregroundColor: quiet ? quietInk(selected: selected) : NSColor.labelColor])
         underline(text, of: row.said, marks: row.marks, selected: selected)
         if let marked, let range = Self.utf16Range(marked, in: row.said) {
             text.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
@@ -207,7 +212,7 @@ extension CandidateView {
         }
         if !row.comment.isEmpty {
             text.append(NSAttributedString(string: "\u{00A0}\u{00A0}" + row.comment,
-                                           attributes: [.font: Fonts.comment, .foregroundColor: palette.rowComment]))
+                                           attributes: [.font: Fonts.comment, .foregroundColor: commentInk(selected: selected)]))
         }
         if let note = rewriteNote(row, selected: selected) { text.append(note) }
         return text
@@ -258,12 +263,12 @@ extension CandidateView {
         switch (Self.chatMark(row), row.chatLine) {
         case let (.badge(badge), .question?):
             drawBadge(badge, in: layout.labelFrame, fill: NSColor.labelColor.withAlphaComponent((dark ? 0.12 : 0.07) * quiet),
-                      ink: Self.quietNow)
+                      ink: quietInk(selected: highlighted))
         case let (.badge(badge), _):
             drawBadge(badge, in: layout.labelFrame, fill: accent.withAlphaComponent((dark ? 0.24 : 0.12) * quiet),
-                      ink: Self.accentInk(dark: dark))
+                      ink: badgeInk(selected: highlighted))
         case let (.key(digit), _):
-            let fill = highlighted ? accent : NSColor.labelColor.withAlphaComponent((dark ? 0.1 : 0.06) * quiet)
+            let fill = highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent((dark ? 0.1 : 0.06) * quiet)
             Self.drawKeycap(digit, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
                             textColor: highlighted ? .white : Self.quietNow)
         case (.dot, _):
@@ -280,7 +285,7 @@ extension CandidateView {
             let key = NSRect(x: right - width, y: (layout.lineMidY - Metrics.smallKeycapHeight / 2).rounded(), width: width,
                              height: Metrics.smallKeycapHeight)
             Self.drawKeycap(mark, in: key, font: Fonts.key, radius: 4.5,
-                            fill: highlighted ? accent.withAlphaComponent(dark ? 0.22 : 0.12) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
+                            fill: highlighted ? accent.withAlphaComponent(Self.actionKeycapAlpha(dark: dark)) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
                             textColor: highlighted ? ink : Self.quietNow)
         }
     }

@@ -114,7 +114,7 @@ extension CandidateView {
             ])
         case let .error(message):
             return NSAttributedString(string: "⚠︎ \(message)", attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.systemRed,
+                .font: Fonts.status, .foregroundColor: Self.errorInk,
             ])
         }
     }
