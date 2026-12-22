@@ -823,9 +823,8 @@ struct SettingsView: View {
     @State private var keySheet: KeySheetRequest?
     @State private var editingNotionToken = false
     @State var page: SettingsPage
-    @State private var query = ""
+    @ObservedObject private var sidebar: SettingsSidebarModel
     @State private var chosen = 0
-    @FocusState private var searchFocused: Bool
     @State private var openChip: Input?
     private let chipShown: Input?
     @State private var aiMore = SettingsDisclosure()
@@ -845,7 +844,8 @@ struct SettingsView: View {
 
     @MainActor
     init(model: SettingsModel, page: SettingsPage? = nil, inputTab: Input? = nil, keySheetShown: Provider? = nil,
-         assistant: AssistantModel? = nil, query: String = "", troubleshootShown: Bool = false, learnedShown: Bool = false) {
+         assistant: AssistantModel? = nil, query: String = "", troubleshootShown: Bool = false, learnedShown: Bool = false,
+         sidebar: SettingsSidebarModel? = nil) {
         self.model = model
         self.keySheetShown = keySheetShown
         self.troubleshootShown = troubleshootShown
@@ -853,7 +853,8 @@ struct SettingsView: View {
         _assistant = ObservedObject(wrappedValue: assistant ?? .shared)
         chipShown = inputTab
         _page = State(initialValue: page ?? Self.firstPage)
-        _query = State(initialValue: query)
+        self.sidebar = sidebar ?? SettingsSidebarModel(defaults: nil)
+        self.sidebar.query = query
     }
 
     static let firstPage = SettingsPage.common
@@ -1601,32 +1602,14 @@ struct SettingsView: View {
         }
     }
 
-    private var sidebar: some View {
+    private var query: String {
+        get { sidebar.query }
+        nonmutating set { sidebar.query = newValue }
+    }
+
+    private var sidebarContent: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(tr("搜索设置…", "Search settings…"), text: $query)
-                    .textFieldStyle(.plain)
-                    .focused($searchFocused)
-                    .onSubmit { pick(chosen) }
-                    .onKeyPress(.upArrow) { moveChoice(-1) }
-                    .onKeyPress(.downArrow) { moveChoice(1) }
-                    .onKeyPress(.escape) {
-                        guard !query.isEmpty else { return .ignored }
-                        query = ""
-                        return .handled
-                    }
-                if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .accessibilityLabel(tr("清除搜索", "Clear the search"))
-                }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Capsule().fill(Color(nsColor: .controlBackgroundColor).opacity(0.75)))
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
-            .padding(.horizontal, 12)
+            SettingsSidebarSearch(sidebar: sidebar, submit: { pick(chosen) }, move: moveChoice)
             if typed.isEmpty { pageList } else { resultList }
         }
         .padding(.top, 8)
@@ -1644,36 +1627,25 @@ struct SettingsView: View {
     }
 
     private var pageList: some View {
-        List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { page = new } })) {
+        List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { pickPage(new) } })) {
             ForEach(SettingsPage.sidebar) { item in
                 if item == .more {
                     Divider().padding(.horizontal, 6).padding(.vertical, 2)
                         .selectionDisabled()
                 }
                 let worst = assistant.issues.map(\.element).filter { SettingsPage.of($0.area).sidebarPage == item }.map(\.status).min()
-                Label {
-                    HStack {
-                        Text(item.title).font(.system(size: 13.5)).padding(.leading, 4)
-                        Spacer(minLength: 4)
-                        if let worst {
-                            Circle().fill(TroubleshootSheet.color(worst)).frame(width: 8, height: 8).accessibilityHidden(true)
-                        }
-                    }
-                } icon: {
-                    if item == .about {
-                        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26)
-                            .accessibilityHidden(true)
-                    } else {
-                        IconTile(icon: item.icon, size: 24)
-                    }
-                }
-                .padding(.vertical, 3)
-                .accessibilityLabel(item.title + (worst.map { tr("：", ": ") + ($0 == .problem ? tr("有问题", "Has a problem") : tr("有提醒", "Has a warning")) } ?? ""))
-                .badge(item == .commands ? extensionSources.updateCount(for: model.config.extensionSources) : 0)
+                SettingsSidebarRow(page: item, worst: worst,
+                                   updates: item == .commands ? extensionSources.updateCount(for: model.config.extensionSources) : 0,
+                                   full: sidebar.isFull)
                 .tag(item)
             }
         }
         .listStyle(.sidebar)
+    }
+
+    private func pickPage(_ new: SettingsPage) {
+        page = new
+        sidebar.pagePicked()
     }
 
     private var resultList: some View {
@@ -1733,6 +1705,7 @@ struct SettingsView: View {
         let results = self.results
         if results.indices.contains(index) {
             show(results[index])
+            sidebar.pagePicked()
         } else if index == results.count, !typed.isEmpty {
             assistant.request = typed
             assistant.sendRequest()
@@ -1938,8 +1911,7 @@ struct SettingsView: View {
 
     private var settings: some View {
         NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar))
         } detail: {
             if page == .week {
                 WeekStatsPage().id("\(page.rawValue)-\(UIText.language)")
@@ -2047,7 +2019,8 @@ struct SettingsView: View {
         .onAppear { shown() }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened).receive(on: RunLoop.main)) { note in
             page = (note.userInfo?["page"] as? String).flatMap(SettingsPage.init(rawValue:)) ?? Self.firstPage
-            (query, chosen, openChip) = ("", 0, nil)
+            sidebar.endSearch()
+            (chosen, openChip) = (0, nil)
             (editingKey, keySheet, editingNotionToken) = (nil, nil, false)
             (pluginToRemove, pluginToInstall, commandEdit, commandToDelete, refusedToDelete) = (nil, nil, nil, nil, nil)
             (customModel, customProviderModel, troubleshooting, showsOtherFolders) = (false, false, false, false)
@@ -2546,6 +2519,20 @@ final class SettingsWindow {
         return model
     }
 
+    static func makeWindow(_ model: SettingsModel, page: SettingsPage?, assistant: AssistantModel? = nil,
+                           sidebar: SettingsSidebarModel) -> NSWindow {
+        let host = NSHostingController(rootView: SettingsView(model: model, page: page, assistant: assistant, sidebar: sidebar))
+        let window = NSWindow(contentViewController: host)
+        window.title = title
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.toolbarStyle = .unified
+        window.isReleasedWhenClosed = false
+        SettingsSidebarToggle.add(to: window, settings: model, sidebar: sidebar)
+        return window
+    }
+
     private func show(opening page: SettingsPage?, activating: Bool = false) {
         AgentAvailability.forget()
         if let window, let model, !window.isVisible, model.configURL == Config.defaultURL {
@@ -2560,19 +2547,12 @@ final class SettingsWindow {
             let model = settings
             readAgain(model)
             AssistantModel.shared.showsFine = false
-            let host = NSHostingController(rootView: SettingsView(model: model, page: page))
-            let window = NSWindow(contentViewController: host)
+            let window = Self.makeWindow(model, page: page, sidebar: .shared)
             if let closing { NotificationCenter.default.removeObserver(closing) }
             closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window,
                                                              queue: .main) { _ in
                 MainActor.assumeIsolated { model.save() }
             }
-            window.title = Self.title
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.toolbarStyle = .unified
-            window.isReleasedWhenClosed = false
             let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.height ?? 900
             window.setContentSize(NSSize(width: 880, height: min(760, visible - 60)))
             window.center()
