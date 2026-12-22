@@ -62,6 +62,13 @@ void aio_ax_nth_set(const char *element, const char *attribute, const char *valu
         for (CFIndex i = 0; i < CFArrayGetCount(parts); i++) CFArrayAppendValue(list, CFArrayGetValueAtIndex(parts, i));
         CFDictionarySetValue(aio_nth_sets, key, list);
         CFRelease(parts); CFRelease(all); CFRelease(list);
+    } else if (value[0] == '^') {
+        double x = 0, y = 0;
+        sscanf(value + 1, "%lf,%lf", &x, &y);
+        CGPoint origin = CGPointMake(x, y);
+        AXValueRef position = AXValueCreate(kAXValueTypeCGPoint, &origin);
+        CFDictionarySetValue(aio_nth_sets, key, position);
+        CFRelease(position);
     } else {
         CFStringRef text = aio_cf(value);
         CFDictionarySetValue(aio_nth_sets, key, text);
