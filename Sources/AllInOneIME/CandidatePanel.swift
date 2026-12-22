@@ -380,8 +380,7 @@ final class CandidateView: NSView {
         var color: NSColor
         var emoji: String? = nil
         var image: String? = nil
-        var item: String? = nil
-        var tone: IconToken.Color? = nil
+        var item: String? = nil, tone: IconToken.Color? = nil
     }
 
     typealias Chip = PanelModel.Chip

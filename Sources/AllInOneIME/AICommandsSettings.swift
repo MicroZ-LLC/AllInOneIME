@@ -29,6 +29,7 @@ struct AICommandsList: View {
                         .padding(.horizontal, 6).padding(.vertical, 1).background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
                 }
             }
+            .id(row.id)
             .opacity(row.preset?.deleted == true ? 0.55 : 1)
             .contentShape(Rectangle())
             .onTapGesture { if row.preset?.deleted != true { edit(row) } }
@@ -38,7 +39,7 @@ struct AICommandsList: View {
         Button(tr("＋ 新的 AI 命令", "＋ New AI Command")) { edit(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
             .buttonStyle(.link)
             .onAppear {
-                if open == nil, let id = Self.openedForImage, let row = rows.first(where: { $0.id == id }) { edit(row) }
+                if open == nil, let id = model.route.aiCommand ?? Self.openedForImage, let row = rows.first(where: { $0.id == id }) { edit(row) }
             }
             .confirmationDialog(tr("移除这个命令？", "Remove this command?"),
                                 isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {

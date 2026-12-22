@@ -125,16 +125,13 @@ extension SettingsModel {
         config.pluginPreferences[plugin.name]?[preference.name] ?? preference.defaultValue ?? ""
     }
 
-    func setPluginPreference(_ plugin: InstalledPlugin, _ preference: PluginPreference, _ value: String) -> String? {
+    func setPluginPreference(_ plugin: InstalledPlugin, _ preference: PluginPreference, _ value: String) async -> String? {
         guard store.persists else { return nil }
         if preference.kind == .password {
             guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            do {
-                try APIKeys.save(value, account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name),
-                                 label: "AllInOneIME: \(plugin.name) – \(preference.title.text(chinese: UIText.chinese))")
-            } catch {
-                return tr("没有存进钥匙串：", "Couldn't save it in the keychain: ") + error.localizedDescription
-            }
+            let error = await KeychainPassword.save(value, account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name),
+                                                    label: "AllInOneIME: \(plugin.name) – \(preference.title.text(chinese: UIText.chinese))")
+            if let error { return error }
         } else {
             var values = config.pluginPreferences[plugin.name] ?? [:]
             values[preference.name] = value.isEmpty ? nil : value
@@ -145,16 +142,11 @@ extension SettingsModel {
         return nil
     }
 
-    func removePluginPassword(_ plugin: InstalledPlugin, _ preference: PluginPreference) -> String? {
+    func removePluginPassword(_ plugin: InstalledPlugin, _ preference: PluginPreference) async -> String? {
         guard store.persists, preference.kind == .password else { return nil }
-        do {
-            try APIKeys.remove(account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name))
-        } catch {
-            return tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed")
-                + error.localizedDescription
-        }
-        reloadLists(of: plugin)
-        return nil
+        let error = await KeychainPassword.remove(account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name))
+        if error == nil { reloadLists(of: plugin) }
+        return error
     }
 
     private func reloadLists(of plugin: InstalledPlugin) {
@@ -188,21 +180,14 @@ struct PluginCompletionsView: View {
                     PluginPreferenceField(preference: preference, value: model.pluginPreference(plugin, preference),
                                           saved: passwordsSaved.contains(preference.name), ending: passwordEndings[preference.name],
                                           save: { value in
-                                              error = model.setPluginPreference(plugin, preference, value)
-                                              readPasswords()
+                                              change { await model.setPluginPreference(plugin, preference, value) }
                                           },
-                                          remove: {
-                                              error = model.removePluginPassword(plugin, preference)
-                                              readPasswords()
-                                          })
+                                          remove: { change { await model.removePluginPassword(plugin, preference) } })
                 }
                 if let error { Text(error).foregroundStyle(.red) }
             }
-            .onAppear {
-                readStatuses()
-                readPasswords()
-            }
-            .onChange(of: plugin) { readPasswords() }
+            .onAppear { readStatuses() }
+            .task(id: plugin) { await readPasswords() }
             .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in readStatuses() }
         }
     }
@@ -260,16 +245,19 @@ struct PluginCompletionsView: View {
         }, uniquingKeysWith: { first, _ in first })
     }
 
-    private func readPasswords() {
-        guard model.store.persists, SettingsModel.looksUpKeys else { return }
-        let passwords = plugin.manifest.preferences.filter { $0.kind == .password }
-        func account(_ preference: PluginPreference) -> String {
-            PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name)
+    private func change(_ work: @escaping @MainActor () async -> String?) {
+        Task {
+            error = await work()
+            await readPasswords()
         }
-        passwordsSaved = Set(passwords.filter { APIKeys.hasKeychainKey(account: account($0)) }.map(\.name))
-        passwordEndings = Dictionary(passwords.compactMap { preference in
-            APIKeys.keyEnding(account: account(preference)).map { (preference.name, $0) }
-        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func readPasswords() async {
+        guard model.store.persists, SettingsModel.looksUpKeys else { return }
+        let passwords = plugin.manifest.preferences.filter { $0.kind == .password }.map {
+            ($0.name, PluginPreference.keychainAccount(plugin: plugin.name, name: $0.name))
+        }
+        (passwordsSaved, passwordEndings) = await KeychainPassword.saved(Dictionary(passwords, uniquingKeysWith: { first, _ in first }))
     }
 }
 

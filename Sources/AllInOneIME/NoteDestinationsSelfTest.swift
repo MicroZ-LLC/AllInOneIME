@@ -126,7 +126,7 @@ extension SelfTest {
                 preview.config.notes = samples[destination] ?? NoteSettings()
                 let url = snapshotDirectory.appendingPathComponent("settings-notes-\(destination.rawValue)-\(language).png")
                 try? fm.removeItem(at: url)
-                SettingsImage.render(preview, page: .commands, to: url) { seconds in _ = pump(timeout: seconds) { false } }
+                SettingsImage.render(preview, page: .notes, to: url) { seconds in _ = pump(timeout: seconds) { false } }
                 check(fm.fileExists(atPath: url.path), "Settings → Commands → Notes rendered: \(destination.rawValue), \(language)")
             }
         }

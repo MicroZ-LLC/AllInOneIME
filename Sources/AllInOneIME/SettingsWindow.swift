@@ -473,47 +473,18 @@ final class SettingsModel: ObservableObject {
         NSWorkspace.shared.open(url)
     }
 
-    @Published private(set) var plugins: [InstalledPlugin] = []
-    @Published private(set) var skippedPlugins: [PluginStore.Skipped] = []
-    @Published private(set) var pluginError: String?
+    @Published var plugins: [InstalledPlugin] = []
+    @Published var skippedPlugins: [PluginStore.Skipped] = []
+    @Published var pluginError: String?
     var pluginsFolder = PluginStore.directory
-
-    func refreshPlugins() {
-        let (plugins, skipped) = PluginStore.load(from: pluginsFolder, or: PluginSamples.shown)
-        take(plugins: plugins, skipped: skipped)
-    }
-
-    func refreshPluginsInBackground(then: @escaping @MainActor () -> Void = {}) {
-        let (folder, shown) = (pluginsFolder, PluginSamples.shown)
-        Task { [weak self] in
-            let (plugins, skipped) = await Task.detached(priority: .userInitiated) { PluginStore.load(from: folder, or: shown) }.value
-            guard let self else { return }
-            self.take(plugins: plugins, skipped: skipped)
-            then()
-        }
-    }
-
-    private func take(plugins: [InstalledPlugin], skipped: [PluginStore.Skipped]) {
-        (self.plugins, skippedPlugins) = (plugins, skipped)
-        updateLibraryStatus()
-        if persists, config.approveNewPlugins(plugins) {
-            save()
-            SuggestionsShared.settingsChanged()
-        }
-    }
-
-    func uninstall(_ plugin: InstalledPlugin) {
-        guard persists else { return }
-        pluginError = store.uninstall(plugin)
-        refreshPlugins()
-        _ = LivePlugins.current(rescan: true)
-        SuggestionsShared.settingsChanged()
-    }
-
-    func openPluginsFolder() {
-        try? FileManager.default.createDirectory(at: PluginStore.directory, withIntermediateDirectories: true)
-        NSWorkspace.shared.open(PluginStore.directory)
-    }
+    var library = PluginLibrary()
+    @Published var libraryEntries: [PluginIndex.Entry]?
+    @Published var libraryStatus: [String: PluginLibrary.Status] = [:]
+    @Published var libraryBusy = false
+    @Published var installingPlugin: String?
+    @Published var libraryError: String?
+    @Published var installError: InstallFailure?
+    @Published var route = SettingsRoute()
 
     @Published private(set) var extensionFolders: [ExtensionStore.Folder] = []
     @Published private(set) var extensionIndex = ExtensionIndex.empty
@@ -524,7 +495,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var hiddenSnippets: [String: ScriptCommand.Problem] = [:]
     @Published private(set) var passwordsSaved: Set<String> = []
     @Published private(set) var passwordEndings: [String: String] = [:]
-    @Published private(set) var extensionError: String?
+    @Published var extensionError: String?
     @Published var extensionDigests: [String: String?] = [:]
     var extensionReadSerials: [String: Int] = [:]
     var extensionSwitchPresses: [String: Int] = [:]
@@ -595,101 +566,27 @@ final class SettingsModel: ObservableObject {
         panel.message = tr("选择放脚本或扩展包的文件夹", "Choose a folder of scripts or extension bundles")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         store.addExtensionFolder(ExtensionStore.abbreviated(url.path))
-        refreshExtensions()
+        refreshExtensionsInBackground()
     }
 
     func removeExtensionFolder(_ folder: ExtensionStore.Folder) {
         store.removeExtensionFolder(folder)
-        refreshExtensions()
+        refreshExtensionsInBackground()
     }
 
     func revealExtensionFolder(_ folder: ExtensionStore.Folder) {
-        if folder.path == ExtensionStore.defaultFolder, persists {
-            try? FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
-        }
-        NSWorkspace.shared.open(folder.url)
+        if folder.path == ExtensionStore.defaultFolder, persists { Self.createAndOpen(folder.url) } else { NSWorkspace.shared.open(folder.url) }
     }
 
     func isEnabled(_ id: String) -> Bool { store.isEnabled(id) }
 
     func setEnabled(_ id: String, _ on: Bool) {
         store.setEnabled(id, on)
-        refreshExtensions()
+        refreshExtensionsInBackground()
     }
 
     func preference(_ bundle: ExtensionBundle, _ preference: ExtensionBundle.Preference) -> String {
         store.preference(bundle, preference)
-    }
-
-    func setPreference(_ bundle: ExtensionBundle, _ preference: ExtensionBundle.Preference, _ value: String) {
-        guard persists else { return }
-        if preference.kind == .password {
-            guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            extensionError = store.setPreference(bundle, preference, value)
-        } else {
-            _ = store.setPreference(bundle, preference, value)
-        }
-        refreshExtensions()
-        reloadLists(of: bundle)
-    }
-
-    func removePassword(_ bundle: ExtensionBundle, _ preference: ExtensionBundle.Preference) {
-        guard persists, preference.kind == .password else { return }
-        extensionError = store.removePassword(bundle, preference)
-        refreshExtensions()
-        reloadLists(of: bundle)
-    }
-
-    private let library = PluginLibrary()
-    @Published private(set) var libraryEntries: [PluginIndex.Entry]?
-    @Published private(set) var libraryStatus: [String: PluginLibrary.Status] = [:]
-    @Published private(set) var libraryBusy = false
-    @Published private(set) var installingPlugin: String?
-    @Published private(set) var libraryError: String?
-
-    var libraryHost: String { library.host }
-
-    func refreshLibrary() {
-        guard !libraryBusy else { return }
-        libraryBusy = true
-        libraryError = nil
-        let library = self.library
-        Task { [weak self] in
-            switch await SettingsStore.libraryEntries(library) {
-            case let .success(entries):
-                self?.libraryEntries = entries
-                self?.updateLibraryStatus()
-            case let .failure(error):
-                self?.libraryError = error.message
-            }
-            self?.libraryBusy = false
-        }
-    }
-
-    func updateLibraryStatus() {
-        guard let entries = libraryEntries else { return }
-        libraryStatus = Dictionary(uniqueKeysWithValues: entries.map { ($0.name, library.status(of: $0)) })
-    }
-
-    func libraryUpdate(for plugin: InstalledPlugin) -> PluginIndex.Entry? {
-        guard case .update = libraryStatus[plugin.name] else { return nil }
-        return libraryEntries?.first { $0.name == plugin.name }
-    }
-
-    func install(_ entry: PluginIndex.Entry) {
-        guard persists, installingPlugin == nil else { return }
-        installingPlugin = entry.name
-        libraryError = nil
-        let library = self.library
-        let fresh = library.status(of: entry) == .notInstalled
-        Task { [weak self] in
-            let error = await SettingsStore.install(entry, from: library)
-            if let error { self?.libraryError = error }
-            if error == nil, fresh, self?.config.forgetPlugin(entry.name) == true { self?.save() }
-            self?.installingPlugin = nil
-            self?.refreshPlugins()
-            _ = LivePlugins.current(rescan: true)
-        }
     }
 
     var profileRegion: String {
@@ -814,11 +711,9 @@ struct SettingsView: View {
     @StateObject private var personalDictionaries = OffMainPublishLog.watched(PersonalDictionariesModel())
     @State private var customModel = false
     @State private var customProviderModel = false
-    @State private var pluginToRemove: InstalledPlugin?
-    @State private var pluginToInstall: PluginIndex.Entry?
-    @State private var commandEdit: CommandEdit?
-    @State private var commandToDelete: CustomCommand?
-    @State private var refusedToDelete: CustomCommand.Refused?
+    @State var commandEdit: CommandEdit?
+    @State var commandToDelete: CustomCommand?
+    @State var refusedToDelete: CustomCommand.Refused?
     @State private var editingKey: Provider?
     @State private var keySheet: KeySheetRequest?
     @State private var editingNotionToken = false
@@ -831,7 +726,7 @@ struct SettingsView: View {
     @State private var aiMore = SettingsDisclosure()
     @State private var troubleshooting = false
     @State var foldersAndSources = SettingsDisclosure()
-    @State private var showsOtherFolders = false
+    @State var showsOtherFolders = false
     @ObservedObject private var packs = LanguagePackManager.shared
     @ObservedObject private var codingPacks = CodingPackManager.shared
     @ObservedObject private var extensionSources = ExtensionSourceController.shared
@@ -1188,243 +1083,6 @@ struct SettingsView: View {
         .disabled(!model.canSave)
     }
 
-    @ViewBuilder var commandsSection: some View {
-        Section {
-            let commands = model.config.customCommands.filter { $0.type != .prompt }
-            let rows = model.rows(.commands, total: commands.count,
-                                  always: commands.indices.filter { CustomCommandRow.isPinned(commands[$0], model.config) })
-            ForEach(rows.shownIndexes, id: \.self) { index in
-                CustomCommandRow(model: model, command: commands[index],
-                                 edit: { commandEdit = CommandEdit(index: index, command: commands[index]) },
-                                 remove: { commandToDelete = commands[index] })
-            }
-            if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .commands) { model.toggleList(.commands) } }
-            ForEach(Array(model.config.refusedCustomCommands.enumerated()), id: \.offset) { _, refused in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 20)
-                        Text(model.config.commandTrigger + (refused.name ?? "?")).font(.body.monospaced())
-                        Spacer()
-                        Button(tr("移除…", "Remove…")) { refusedToDelete = refused }
-                    }
-                    Text(UIText.describe(refused)).font(.caption).foregroundStyle(.orange).padding(.leading, 36)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Button(tr("添加命令…", "Add Command…")) {
-                commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run))
-            }
-        } header: {
-            SectionTitle(SettingsSpot.customCommands.title, icon: CommandIcons.commands)
-                .settingsRow(.customCommands, shown: model.spot)
-        } footer: {
-            ChordText(model.config.magicChord.map { MagicKeyText.customCommandsFooter(chord: $0, language: UIText.language) }
-                    ?? tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
-                          "Once saved, type @ and its name at the start of any text field, like @improve.").replacingOccurrences(of: "@", with: model.config.commandTrigger),
-                      style: .caption1).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .disabled(!model.canSave)
-    }
-
-    @ViewBuilder var extensionsSection: some View {
-        Section {
-            let (bundles, loose) = (model.extensionIndex.bundles, model.extensionIndex.commands.filter { $0.source.bundleName == nil })
-            let rows = model.rows(.extensions, total: bundles.count + loose.count)
-            ForEach(rows.shown(bundles), id: \.name) { bundle in bundleRow(bundle) }
-            ForEach(rows.shown(loose, from: bundles.count), id: \.id) { command in extensionRow(command) }
-            if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .extensions) { model.toggleList(.extensions) } }
-            ForEach(model.skippedExtensions, id: \.self) { skipped in
-                let file = skipped.file.lastPathComponent == ExtensionBundle.manifestName
-                    ? skipped.file.deletingLastPathComponent().lastPathComponent + "/" + skipped.file.lastPathComponent
-                    : skipped.file.lastPathComponent
-                Label(tr("没有加载 \(file)：", "Not loaded, \(file): ") + UIText.describe(skipped.problem, file: skipped.file),
-                      systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
-            }
-            if model.extensionIndex.commands.isEmpty, model.skippedExtensions.isEmpty {
-                Text(tr("还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源…」里的文件夹就行。",
-                        "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources…”."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if let error = model.extensionError { Text(error).foregroundStyle(.red) }
-        } header: {
-            SectionTitle(SettingsSpot.scriptExtensions.title, icon: CommandIcons.scripts)
-                .settingsRow(.scriptExtensions, shown: model.spot)
-        } footer: {
-            Text(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
-                    "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")
-                    .replacingOccurrences(of: "@", with: model.config.commandTrigger))
-                .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .disabled(!model.canSave)
-    }
-
-    @ViewBuilder var extensionFolderRows: some View {
-        HStack {
-            Button(tr("打开插件文件夹", "Open Plugins Folder")) { model.openPluginsFolder() }
-            Button(tr("刷新", "Refresh")) { model.refreshPlugins() }
-        }
-        Toggle(isOn: $model.config.findRaycastScripts) {
-            titled(tr("自动查找 Raycast 脚本", "Find Raycast scripts automatically"),
-                   tr("用聚焦（Spotlight）找带 @raycast 元数据的脚本，它们所在的文件夹会列在下面，用不着的可以隐藏。",
-                      "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want."))
-        }
-        let (bringing, others) = foldedFolders
-        ForEach(bringing, id: \.path) { folder in folderRow(folder) }
-        if !others.isEmpty {
-            DisclosureGroup(isExpanded: $showsOtherFolders) {
-                ForEach(others, id: \.path) { folder in folderRow(folder) }
-            } label: {
-                Label(others.count == 1 ? tr("另外 1 个文件夹没有新命令", "1 more folder with no new commands")
-                          : tr("另外 \(others.count) 个文件夹没有新命令", "\(others.count) more folders with no new commands"),
-                      systemImage: "folder").foregroundStyle(.secondary)
-            }
-            .disclosureGroupStyle(RowDisclosureStyle())
-        }
-        Button(tr("添加文件夹…", "Add Folder…")) { model.addExtensionFolder() }
-        if !model.extensionIndex.identical.isEmpty {
-            let identical = model.extensionIndex.identical
-            Label(identical.count == 1 ? tr("跳过了 1 个完全相同的副本", "Skipped 1 identical copy")
-                      : tr("跳过了 \(identical.count) 个完全相同的副本", "Skipped \(identical.count) identical copies"),
-                  systemImage: "doc.on.doc")
-                .font(.caption).foregroundStyle(.secondary)
-                .help(identical.map { ExtensionStore.abbreviated($0.path) }.joined(separator: "\n"))
-        }
-    }
-
-    private var foldedFolders: (bringing: [ExtensionStore.Folder], others: [ExtensionStore.Folder]) {
-        let files = model.extensionIndex.commands.map { $0.file.resolvingSymlinksInPath().path }
-            + model.extensionIndex.bundles.map { $0.folder.resolvingSymlinksInPath().path + "/" }
-        func brings(_ folder: ExtensionStore.Folder) -> Bool {
-            let root = folder.url.resolvingSymlinksInPath().path + "/"
-            return !folder.hidden && files.contains { $0.hasPrefix(root) }
-        }
-        var bringing: [ExtensionStore.Folder] = [], others: [ExtensionStore.Folder] = []
-        for folder in model.extensionFolders {
-            if brings(folder) { bringing.append(folder) } else { others.append(folder) }
-        }
-        return (bringing, others)
-    }
-
-    private func folderRow(_ folder: ExtensionStore.Folder) -> some View {
-        HStack {
-            Image(systemName: folder.found ? "sparkle.magnifyingglass" : "folder").foregroundStyle(.secondary)
-                .frame(width: 20)
-            Text(folder.path).font(.body.monospaced()).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(folder.hidden ? .secondary : .primary)
-            Text(folder.hidden ? tr("自动找到 · 已隐藏", "found · hidden") : folder.found ? tr("自动找到", "found") : tr("添加的", "added"))
-                .font(.caption).foregroundStyle(.secondary)
-            Spacer()
-            Button(tr("在访达中显示", "Show in Finder")) { model.revealExtensionFolder(folder) }
-            Button(folder.found ? (folder.hidden ? tr("显示", "Show") : tr("隐藏", "Hide")) : tr("移除", "Remove")) {
-                model.removeExtensionFolder(folder)
-            }
-        }
-    }
-
-    @ViewBuilder private func bundleRow(_ bundle: ExtensionBundle) -> some View {
-        let on = model.isEnabled(bundle.name)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Image(systemName: "shippingbox.fill").foregroundStyle(.secondary).frame(width: 20)
-                Text(bundle.title).fontWeight(.medium)
-                Text([bundle.version, bundle.author].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.switch)
-                    .controlSize(.small)
-            }
-            ForEach(bundle.preferences, id: \.name) { preference in
-                PreferenceField(preference: preference, value: model.preference(bundle, preference),
-                                saved: model.passwordsSaved.contains(bundle.name + "/" + preference.name),
-                                save: { model.setPreference(bundle, preference, $0) },
-                                ending: model.passwordEndings[bundle.name + "/" + preference.name],
-                                remove: { model.removePassword(bundle, preference) })
-                .padding(.leading, 28)
-            }
-            if on {
-                ForEach(model.extensionIndex.commands.filter { $0.source.bundleName == bundle.name }, id: \.id) { command in
-                    extensionRow(command).padding(.leading, 28)
-                }
-            }
-        }
-    }
-
-    private func extensionRow(_ command: ScriptCommand) -> some View {
-        let hidden = model.hiddenExtensions[command.id]
-        let on = model.isEnabled(command.id) && hidden == nil
-        let name = model.extensionNames[command.id] ?? command.name
-        let input = command.input == .none ? tr("不用输入", "no input")
-            : command.arguments.count == 1 ? tr("1 个参数", "1 argument") : tr("\(command.arguments.count) 个参数", "\(command.arguments.count) arguments")
-        let traits = [command.background ? tr("后台", "background") : UIText.name(command.output), input,
-                      command.status != nil ? tr("状态", "status") : nil].compactMap { $0 }.joined(separator: " · ")
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                IconTile(icon: CommandIcons.icon(for: command))
-                Text(model.config.commandTrigger + name).font(.body.monospaced()).foregroundStyle(on ? .primary : .secondary)
-                Text(command.title).lineLimit(1).foregroundStyle(on ? .primary : .secondary)
-                if command.source == .raycast { Text("Raycast").font(.caption).foregroundStyle(.secondary) }
-                Spacer()
-                Text(traits).font(.caption).foregroundStyle(.secondary)
-                Toggle("", isOn: Binding(get: { model.isEnabled(command.id) }, set: { model.setEnabled(command.id, $0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            }
-            if let description = command.description {
-                Text(description).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 28)
-            }
-            if let hidden {
-                Label(tr("没有加载：", "Not loaded: ") + UIText.describe(hidden, file: command.file), systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange).padding(.leading, 28)
-            }
-            if command.completion != nil, model.isEnabled(command.id) {
-                ScriptCompletionView(model: model, command: command).padding(.top, 2)
-                if command.hasSuggestions { CommandListSwitch(model: model, id: command.id, name: name).padding(.top, 4) }
-            }
-        }
-        .help(ExtensionStore.abbreviated(command.file.path))
-    }
-
-    @ViewBuilder var pluginsSection: some View {
-        Section {
-            let rows = model.rows(.plugins, total: model.plugins.count)
-            ForEach(rows.shown(model.plugins), id: \.name) { plugin in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        IconTile(icon: CommandIcons.icon(for: plugin))
-                        Text(model.config.commandTrigger + plugin.name).font(.body.monospaced()).fixedSize()
-                        Text(PanelPresenter.withTrigger(plugin.manifest.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        if let update = model.libraryUpdate(for: plugin) {
-                            Button(tr("更新到 \(update.version)", "Update to \(update.version)")) { pluginToInstall = update }
-                        }
-                        Button(tr("移除…", "Remove…")) { pluginToRemove = plugin }
-                    }
-                    Text(pluginDetail(plugin)).font(.caption).foregroundStyle(.secondary)
-                    PluginCompletionsView(model: model, plugin: plugin).padding(.top, 4)
-                }
-            }
-            if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .plugins) { model.toggleList(.plugins) } }
-            ForEach(model.skippedPlugins, id: \.folder) { skipped in
-                Label(tr("没有加载 \(skipped.folder)：", "Not loaded, \(skipped.folder): ") + skipped.reason,
-                      systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
-            }
-            if model.plugins.isEmpty, model.skippedPlugins.isEmpty {
-                Text(tr("还没有插件。插件是别人写好的 @ 命令，比如 @stock 查股价；装好后和其他命令一样用。",
-                        "No plugins yet. Plugins are ready-made @ commands, like @stock for stock quotes; once installed they work like any command.")
-                        .replacingOccurrences(of: "@", with: model.config.commandTrigger))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            if let error = model.pluginError { Text(error).foregroundStyle(.red) }
-            pluginLibrary
-        } header: {
-            SectionTitle(SettingsSpot.plugins.title, icon: CommandIcons.plugins)
-                .settingsRow(.plugins, shown: model.spot)
-        }
-        .disabled(!model.canSave)
-    }
-
     @ViewBuilder var providerSection: some View {
         let facts = model.aiFacts
         let chosen = model.config.ai
@@ -1639,12 +1297,12 @@ struct SettingsView: View {
 
     private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var results: [SettingsSpot] {
-        typed.isEmpty ? [] : SettingsSpot.search(typed, trigger: model.config.commandTrigger, config: model.config)
+    private var results: [SettingsSearchResult] {
+        typed.isEmpty ? [] : SettingsSearchResult.search(typed, config: model.config, plugins: model.plugins.map(\.name))
     }
 
     private var pageList: some View {
-        List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { page = new } })) {
+        List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { leave(to: new) } })) {
             ForEach(SettingsPage.sidebar) { item in
                 if item == .more {
                     Divider().padding(.horizontal, 6).padding(.vertical, 2)
@@ -1680,11 +1338,11 @@ struct SettingsView: View {
         let results = self.results
         return ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(results.enumerated()), id: \.offset) { index, spot in
+                ForEach(Array(results.enumerated()), id: \.offset) { index, result in
                     resultRow(index) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(spot.title).lineLimit(1)
-                            Text(spot.page.place).font(.caption).foregroundStyle(.secondary)
+                            Text(result.title).lineLimit(1)
+                            Text(result.place(model.config, plugins: model.plugins.map(\.name))).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -1724,7 +1382,7 @@ struct SettingsView: View {
         return .handled
     }
 
-    private func follow(_ results: [SettingsSpot]) {
+    private func follow(_ results: [SettingsSearchResult]) {
         guard results.indices.contains(chosen) else { return }
         show(results[chosen])
     }
@@ -1739,9 +1397,13 @@ struct SettingsView: View {
         }
     }
 
-    private func show(_ spot: SettingsSpot) {
-        page = spot.page
-        model.point(at: spot, search: typed)
+    private func show(_ result: SettingsSearchResult) {
+        switch result {
+        case let .spot(spot):
+            leave(to: spot.destination)
+            model.point(at: spot, search: typed)
+        case let .builtin(command): showRow(.builtin(command.name))
+        }
     }
 
     @ViewBuilder func inputOptions(_ input: Input) -> some View {
@@ -1943,6 +1605,12 @@ struct SettingsView: View {
         } detail: {
             if page == .week {
                 WeekStatsPage().id("\(page.rawValue)-\(UIText.language)")
+            } else if page == .plugins {
+                PluginLibraryPage(model: model, back: backToCommands, showBuiltin: { showRow(.builtin($0)) }) {
+                    showRow(.newCommand)
+                    commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run))
+                }
+                .id("\(page.rawValue)-\(UIText.language)")
             } else {
             ScrollViewReader { proxy in
                 packDialogs(Form {
@@ -1956,6 +1624,7 @@ struct SettingsView: View {
                 .background(Color(nsColor: .textBackgroundColor))
                 .onAppear { scroll(proxy) }
                 .onChange(of: model.spotIDs) { scroll(proxy) }
+                .onChange(of: model.route.shownID) { scroll(proxy) }
                 .id("\(page.rawValue)-\(UIText.language)"))
             }
             }
@@ -1986,19 +1655,6 @@ struct SettingsView: View {
             }
         } message: {
             if let refused = refusedToDelete { Text(model.config.commandTrigger + (refused.name ?? "?")) }
-        }
-        .confirmationDialog(tr("移除这个插件？", "Remove this plugin?"),
-                            isPresented: Binding(get: { pluginToRemove != nil }, set: { if !$0 { pluginToRemove = nil } })) {
-            Button(tr("移除", "Remove"), role: .destructive) {
-                if let plugin = pluginToRemove { model.uninstall(plugin) }
-                pluginToRemove = nil
-            }
-        } message: {
-            if let plugin = pluginToRemove {
-                let (name, folder) = (model.config.commandTrigger + plugin.name, ExtensionStore.abbreviated(plugin.directory.path))
-                Text(tr("\(name)：它的文件夹（\(folder)）会移到废纸篓，还可以从那里放回来。",
-                        "\(name): its folder (\(folder)) goes to the Trash, so you can still put it back."))
-            }
         }
         .onChange(of: model.config.awsProfile) { model.save() }
         .onChange(of: model.config.provider) {
@@ -2035,21 +1691,22 @@ struct SettingsView: View {
         .onChange(of: model.config.switchKey) { model.save() }
         .onChange(of: model.config.findRaycastScripts) {
             model.save()
-            model.refreshExtensions(discover: model.config.findRaycastScripts)
+            model.refreshExtensionsInBackground(discover: model.config.findRaycastScripts)
         }
         .onChange(of: page) {
             if page == .commands { model.refreshExtensionsInBackground(discover: true) }
-            if let spot = model.spot, spot.page != page { model.spot = nil }
+            if let spot = model.spot, spot.destination != page { model.spot = nil }
             model.collapseLists()
         }
-        .onChange(of: model.config.customCommands) { model.refreshExtensions() }
+        .onChange(of: model.config.customCommands) { model.refreshExtensionsInBackground() }
         .onChange(of: model.config.notes) { model.refreshNotesFolder() }
         .onAppear { shown() }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened).receive(on: RunLoop.main)) { note in
             page = (note.userInfo?["page"] as? String).flatMap(SettingsPage.init(rawValue:)) ?? Self.firstPage
+            model.route = SettingsRoute(plugin: note.userInfo?["plugin"] as? String)
             (query, chosen, openChip) = ("", 0, nil)
             (editingKey, keySheet, editingNotionToken) = (nil, nil, false)
-            (pluginToRemove, pluginToInstall, commandEdit, commandToDelete, refusedToDelete) = (nil, nil, nil, nil, nil)
+            (commandEdit, commandToDelete, refusedToDelete) = (nil, nil, nil)
             (customModel, customProviderModel, troubleshooting, showsOtherFolders) = (false, false, false, false)
             (aiMore, foldersAndSources) = (SettingsDisclosure(), SettingsDisclosure())
             (packToRemove, packToDelete) = (nil, nil)
@@ -2063,7 +1720,10 @@ struct SettingsView: View {
             assistant.probe()
         }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEShowSettingsPage).receive(on: RunLoop.main)) { note in
-            if let raw = note.userInfo?["page"] as? String, let shown = SettingsPage(rawValue: raw) { page = shown }
+            if let raw = note.userInfo?["page"] as? String, let shown = SettingsPage(rawValue: raw) {
+                model.route = SettingsRoute(plugin: note.userInfo?["plugin"] as? String)
+                page = shown
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEConfigChanged).receive(on: RunLoop.main)) { _ in
             model.reloadIfChangedOffMain {}
@@ -2088,8 +1748,9 @@ struct SettingsView: View {
     }
 
     private func scroll(_ proxy: ScrollViewProxy) {
-        guard let spot = model.spot, spot.page == page else { return }
-        DispatchQueue.main.async { withAnimation { for id in model.spotIDs { proxy.scrollTo(id, anchor: .center) } } }
+        let ids = model.spot?.destination == page ? model.spotIDs : model.route.shownID.map { [$0] } ?? []
+        guard !ids.isEmpty else { return }
+        DispatchQueue.main.async { withAnimation { for id in ids { proxy.scrollTo(id, anchor: .center) } } }
     }
 
     static var version: String? {
@@ -2382,110 +2043,6 @@ struct SettingsView: View {
             })
     }
 
-    @ViewBuilder private var pluginLibrary: some View {
-        if let entries = model.libraryEntries {
-            HStack {
-                Text(tr("插件库", "Plugin Library")).font(.headline)
-                Spacer()
-                if model.libraryBusy { ProgressView().controlSize(.small) }
-                Button(tr("刷新插件库", "Refresh Library")) { model.refreshLibrary() }.disabled(model.libraryBusy)
-            }
-            .confirmationDialog(pluginToInstall.map { entry in
-                                    let (name, version) = (UIText.verbatim(entry.name), UIText.verbatim(entry.version))
-                                    return model.triggered(tr("安装 @\(name) \(version)？", "Install @\(name) \(version)?"))
-                                } ?? "",
-                                isPresented: Binding(get: { pluginToInstall != nil }, set: { if !$0 { pluginToInstall = nil } })) {
-                Button(tr("安装", "Install")) {
-                    if let entry = pluginToInstall { model.install(entry) }
-                    pluginToInstall = nil
-                }
-            } message: {
-                if let entry = pluginToInstall {
-                    Text(libraryContacts(entry) + "\n" + tr("从 \(model.libraryHost) 下载，逐个文件核对签名的索引。",
-                                                            "Downloaded from \(model.libraryHost), every file checked against the signed index."))
-                }
-            }
-            ForEach(entries) { entry in
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: entry.icon ?? "puzzlepiece.extension.fill")
-                        .foregroundStyle(.white).frame(width: 22, height: 22)
-                        .background(Color(nsColor: CommandIcons.color(entry.color) ?? .systemPink), in: RoundedRectangle(cornerRadius: 5))
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(model.config.commandTrigger + entry.name).font(.body.monospaced())
-                            Text(entry.version).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Text(PanelPresenter.withTrigger(entry.summary?.text(chinese: UIText.chinese) ?? "", model.config.commandTrigger)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Text(libraryContacts(entry)).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    libraryButton(entry)
-                }
-            }
-            if entries.isEmpty {
-                Text(tr("插件库里暂时没有这个版本能用的插件。", "The library has no plugins for this version yet."))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        } else {
-            HStack {
-                Button(tr("浏览插件库…", "Browse Library…")) { model.refreshLibrary() }.disabled(model.libraryBusy)
-                if model.libraryBusy { ProgressView().controlSize(.small) }
-            }
-            Text(tr("插件库里的插件都经过审核和签名；打开时才会联网（\(model.libraryHost)）。",
-                    "Library plugins are reviewed and signed; the library is fetched only when you open it (\(model.libraryHost))."))
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        if let error = model.libraryError { Text(error).foregroundStyle(.red) }
-    }
-
-    @ViewBuilder private func libraryButton(_ entry: PluginIndex.Entry) -> some View {
-        if model.installingPlugin == entry.name {
-            ProgressView().controlSize(.small)
-        } else {
-            switch model.libraryStatus[entry.name] ?? .notInstalled {
-            case .notInstalled:
-                Button(tr("安装", "Install")) { pluginToInstall = entry }.disabled(model.installingPlugin != nil)
-            case let .update(from):
-                Button(tr("更新（当前 \(from)）", "Update (from \(from))")) { pluginToInstall = entry }.disabled(model.installingPlugin != nil)
-            case .installed:
-                Text(tr("已安装", "Installed")).foregroundStyle(.secondary)
-            case .local:
-                Text(tr("已有同名本地插件", "Local plugin installed")).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func libraryContacts(_ entry: PluginIndex.Entry) -> String {
-        let hosts = UIText.verbatim(entry.hosts.joined(separator: ", ")), name = UIText.verbatim(entry.name)
-        switch entry.type {
-        case "prompt": return tr("AI 指令，发给你选的 AI 服务", "An AI instruction, sent to your AI provider")
-        case "link":
-            let target = entry.url.flatMap { URL(string: $0)?.host }.map(UIText.verbatim) ?? hosts
-            return model.triggered(tr("@\(name) 后面的内容会在浏览器里打开 \(target)", "Opens what you type after @\(name) at \(target) in the browser"))
-        default:
-            return hosts.isEmpty ? tr("不联网", "No network")
-                : model.triggered(tr("@\(name) 后面输入的内容会发到 \(hosts)", "What you type after @\(name) goes to \(hosts)"))
-        }
-    }
-
-    private func pluginDetail(_ plugin: InstalledPlugin) -> String {
-        var parts = [plugin.manifest.version]
-        let name = UIText.verbatim(plugin.name)
-        switch plugin.manifest.type {
-        case .script:
-            let hosts = UIText.verbatim(plugin.manifest.hosts.joined(separator: ", "))
-            parts.append(hosts.isEmpty ? tr("不联网", "no network")
-                         : model.triggered(tr("@\(name) 后面的内容会发到 \(hosts)", "sends the text after @\(name) to \(hosts)")))
-        case .prompt:
-            parts.append(tr("AI 指令，发给你选的 AI 服务", "an AI instruction, sent to your AI provider"))
-        case .link:
-            let host = UIText.verbatim(plugin.manifest.destinationHosts.joined(separator: ", "))
-            parts.append(model.triggered(tr("@\(name) 后面的内容会在浏览器里打开 \(host)", "opens \(host) in the browser with the text after @\(name)")))
-        }
-        if plugin.isLocal { parts.append(tr("本地插件（未经审核）", "local (not reviewed)")) }
-        return parts.joined(separator: " · ")
-    }
-
     private var modelSelection: Binding<String> {
         Binding(
             get: {
@@ -2529,10 +2086,13 @@ final class SettingsWindow {
 
     func saveOnQuit() -> (@Sendable () -> Void)? { model?.saveOnQuit() }
 
-    func show(page: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil, activating: Bool = false) {
+    func show(page asked: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil, plugin: String? = nil, activating: Bool = false) {
+        let page = spot.map { $0.page == asked ? $0.destination : asked } ?? asked
+        settings.route = SettingsRoute(plugin: plugin)
         show(opening: page, activating: activating)
         model?.point(at: spot, card: card)
-        NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": page.rawValue])
+        NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil,
+                                        userInfo: ["page": page.rawValue, "plugin": plugin].compactMapValues { $0 })
     }
 
     var spot: SettingsSpot? { model?.spot }
@@ -2869,62 +2429,4 @@ enum KeyboardLayouts {
         }
         return Array(Set(layouts)).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }()
-}
-
-private struct PreferenceField: View {
-    let preference: ExtensionBundle.Preference
-    let value: String
-    let saved: Bool
-    let save: (String) -> Void
-    var ending: String? = nil
-    let remove: () -> Void
-    @State private var text = ""
-    @State private var edited = false
-    @State private var editingPassword = false
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        LabeledContent {
-            switch preference.kind {
-            case .checkbox:
-                Toggle("", isOn: Binding(get: { value == "true" }, set: { save($0 ? "true" : "false") })).labelsHidden()
-            case .dropdown:
-                Picker("", selection: Binding(get: { value }, set: { save($0) })) {
-                    ForEach(preference.choices, id: \.value) { Text($0.title).tag($0.value) }
-                }
-                .labelsHidden().frame(maxWidth: 220)
-            case .password:
-                KeyRowContent(state: saved ? .saved(ending: ending) : .missing, missing: tr("还没有设置", "Not set yet"),
-                              prompt: tr("粘贴", "Paste it"),
-                              removeTitle: { everywhere in
-                                  everywhere ? tr("从你所有的 Mac 上移除「\(preference.title)」？", "Remove “\(preference.title)” from all your Macs?")
-                                      : tr("从这台 Mac 上移除「\(preference.title)」？", "Remove “\(preference.title)” from this Mac?")
-                              },
-                              save: save, remove: remove, editing: $editingPassword)
-                    .frame(maxWidth: 360)
-            case .textfield:
-                TextField("", text: Binding(get: { text }, set: { if $0 != text { text = $0; edited = true } }),
-                          prompt: preference.defaultValue.map { Text($0) })
-                    .labelsHidden().focused($focused)
-                    .onSubmit(commitText)
-                    .onChange(of: focused) { if !focused { commitText() } }
-                    .onAppear { text = value }
-                    .onChange(of: value) { if !edited { text = value } }
-                    .frame(maxWidth: 220)
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(preference.title + (preference.required ? " *" : ""))
-                if let description = preference.description {
-                    Text(description).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func commitText() {
-        guard edited else { return }
-        edited = false
-        if text != value { save(text) }
-    }
 }

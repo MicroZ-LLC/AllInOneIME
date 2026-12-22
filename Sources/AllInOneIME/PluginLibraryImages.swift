@@ -1,0 +1,180 @@
+import AllInOneIMECore
+import AppKit
+import SwiftUI
+
+@MainActor
+enum PluginLibraryImages {
+    static func run(output: URL) -> Never {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        SettingsModel.looksUpKeys = false
+        PluginSamples.shown = installed
+        let model = SettingsModel(configURL: Config.defaultURL, persists: false)
+        model.refreshPlugins()
+        model.config.customCommands = [
+            CustomCommand(name: "weekly", type: .prompt, summary: "Turn my notes into a weekly report", prompt: "Write a weekly report."),
+            CustomCommand(name: "lunch", type: .link, summary: "Places nearby", url: "https://maps.example.com/?q={input}"),
+        ]
+        for chinese in [true, false] {
+            UIText.choice = chinese ? "zh" : "en"
+            for dark in [false, true] {
+                let name = { (page: String) in "\(page)-\(chinese ? "zh" : "en")-\(dark ? "dark" : "light")" }
+                for (size, suffix) in [(NSSize(width: 880, height: 760), ""), (NSSize(width: 760, height: 480), "-small")] {
+                    show(model, .library())
+                    snapshot(model, .commands, size, dark, output, name("commands") + suffix)
+                    snapshot(model, .plugins, size, dark, output, name("library") + suffix)
+                }
+                snapshot(model, .commands, NSSize(width: 880, height: 1700), dark, output, name("commands") + "-whole")
+                atList(chinese: chinese, dark: dark, output, name("at-list"))
+            }
+            let language = chinese ? "zh" : "en"
+            for state in State.all { snapshot(state, model, output, "state-\(state.name)-\(language)") }
+        }
+        exit(0)
+    }
+
+    @MainActor
+    private struct State {
+        var name: String
+        var plugin: String?
+        var shown = PluginLibraryPage.Shown()
+        var entries: [PluginIndex.Entry]? = PluginLibraryImages.entries
+        var error: String?
+        var installing: String?
+        var failed: String?
+        var small = false
+
+        static func library() -> State { State(name: "library") }
+
+        static var all: [State] {
+            let offline = PluginLibraryPage.Shown(typed: "12 * 3", run: { _, _, _ in .success("12 * 3 = 36") })
+            let waiting = PluginLibraryPage.Shown(typed: "AAPL")
+            let failing = PluginLibraryPage.Shown(typed: "12 *", run: { _, _, _ in .failure(PluginStage.Failure(message: "Unexpected end")) })
+            return [
+                State(name: "trial", plugin: "calculator", shown: offline), State(name: "trial-small", plugin: "calculator", shown: offline, small: true),
+                State(name: "trial-error", plugin: "calculator", shown: failing), State(name: "update", plugin: "days"),
+                State(name: "online", plugin: "stock", shown: waiting),
+                State(name: "settings", plugin: "stock", shown: PluginLibraryPage.Shown(settings: true)),
+                State(name: "local", plugin: "team"), State(name: "prompt", plugin: "emoji"),
+                State(name: "link", plugin: "define", shown: PluginLibraryPage.Shown(typed: "serendipity")),
+                State(name: "installing", plugin: "xe", installing: "xe"),
+                State(name: "failed", plugin: "xe", failed: "Couldn't install @xe: the connection was lost"),
+                State(name: "offline", entries: nil, error: "Couldn't open the plugin library: no network"),
+                State(name: "search-builtin", shown: PluginLibraryPage.Shown(query: "translate")),
+                State(name: "search-nothing", shown: PluginLibraryPage.Shown(query: "qwertz")),
+            ]
+        }
+    }
+
+    private static func show(_ model: SettingsModel, _ state: State) {
+        PluginLibraryPage.shownForImage = state.shown
+        model.showLibrary(state.entries, status: ["days": .update(from: "1.0.0")], error: state.error)
+        model.route = SettingsRoute(plugin: state.plugin)
+        model.installingPlugin = state.installing
+        model.installError = state.failed.map { SettingsModel.InstallFailure(plugin: state.plugin ?? "", message: $0) }
+    }
+
+    private static func snapshot(_ state: State, _ model: SettingsModel, _ output: URL, _ name: String) {
+        show(model, state)
+        snapshot(model, .plugins, state.small ? NSSize(width: 760, height: 480) : NSSize(width: 880, height: 640), false, output, name)
+    }
+
+    private static func snapshot(_ model: SettingsModel, _ page: SettingsPage, _ size: NSSize, _ dark: Bool, _ output: URL, _ name: String) {
+        let host = NSHostingView(rootView: SettingsView(model: model, page: page).environment(\.controlActiveState, .key))
+        let window = KeyLookingWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size),
+                              styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.alphaValue = 0
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.contentView = host
+        window.setContentSize(size)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.9))
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: output.appendingPathComponent(name + ".png"))
+        print("  \(name) (\(Int(host.bounds.width))×\(Int(host.bounds.height)))")
+    }
+
+    private final class KeyLookingWindow: NSWindow {
+        override var isKeyWindow: Bool { true }
+        override var isMainWindow: Bool { true }
+    }
+
+    private static func atList(chinese: Bool, dark: Bool, _ output: URL, _ name: String) {
+        let rows = Command.catalog([], plugins: installed).enumerated().map { index, command in
+            PanelModel.Row(label: index < 9 ? "\(index + 1)" : "", text: "@" + command.name, comment: UIText.summary(command), kind: .candidate,
+                           icon: IconToken.command(command))
+        }
+        CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 0), anchor: NSRect(x: 100, y: 600, width: 2, height: 20))
+        SelfTest.snapshot(name, in: output, appearance: dark ? .darkAqua : .aqua)
+        CandidatePanel.shared.hide()
+    }
+
+    private static let installed: [InstalledPlugin] = read(installedJSON, as: [PluginManifest].self).map { manifest in
+        let nowhere = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-sample-plugins/\(manifest.name)")
+        return InstalledPlugin(manifest: manifest, directory: nowhere, isLocal: manifest.name == "team")
+    }
+
+    private static let entries: [PluginIndex.Entry] = read(entriesJSON, as: [PluginIndex.Entry].self)
+
+    private static func read<Value: Decodable>(_ json: String, as type: [Value].Type) -> [Value] {
+        do {
+            return try JSONDecoder().decode(type, from: Data(json.utf8))
+        } catch {
+            print("the samples can't be read: \(error)")
+            exit(1)
+        }
+    }
+
+    private static let installedJSON = """
+        [{"name": "calculator", "version": "1.0.0", "api": 1, "type": "script", "script": "index.js", "author": "AllInOneIME",
+          "summary": {"en": "Calculator: offline", "zh": "计算器：本机离线"}, "icon": "plus.forwardslash.minus", "color": "gray",
+          "category": "calculate", "sample": {"en": [["12 * 3", "12 * 3 = 36"], ["15% of 80", "15% of 80 = 12"]]}},
+         {"name": "days", "version": "1.0.0", "api": 1, "type": "script", "script": "index.js", "author": "AllInOneIME",
+          "summary": {"en": "Date math: days until, days from now", "zh": "日期计算：还有几天、几天后"}, "icon": "calendar", "color": "red",
+          "category": "calculate", "sample": {"en": [["2027-01-01 + 100", "2027-04-11"]]}},
+         {"name": "define", "version": "1.0.0", "api": 1, "type": "link", "url": "https://dictionary.example.com/search?q={input}",
+          "author": "AllInOneIME", "summary": {"en": "Dictionary: look up a word", "zh": "查词典：在网页词典里查"}, "icon": "book.closed",
+          "color": "brown", "category": "lookup", "sample": {"en": [["serendipity"]]}},
+         {"name": "emoji", "version": "1.0.0", "api": 1, "type": "prompt", "prompt": "Add fitting emoji.", "author": "AllInOneIME",
+          "summary": {"en": "Emoji: adds fitting ones", "zh": "加表情：加上合适的表情"}, "icon": "face.smiling", "color": "yellow", "category": "text"},
+         {"name": "stock", "version": "1.0.0", "api": 1, "type": "script", "script": "index.js", "hosts": ["quotes.example.com"],
+          "author": "AllInOneIME", "summary": {"en": "Stock quotes: a symbol becomes its price", "zh": "股票行情：代码换成现价"},
+          "icon": "chart.line.uptrend.xyaxis", "color": "green", "category": "lookup", "sample": {"en": [["AAPL", "AAPL 201.50"]]},
+          "preferences": [{"name": "apiKey", "type": "password", "title": {"en": "API key", "zh": "API 密钥"}},
+                          {"name": "market", "type": "text", "title": {"en": "Market", "zh": "市场"}, "default": "US"}]},
+         {"name": "team", "version": "0.1.0", "api": 1, "type": "script", "script": "index.js",
+          "summary": {"en": "Team lookup: who is on call", "zh": "值班表：今天谁值班"}, "icon": "person.2", "color": "teal"}]
+        """
+
+    private static let entriesJSON = """
+        [{"name": "xe", "version": "1.0.0", "api": 1, "type": "script", "hosts": ["open.er-api.com", "api.frankfurter.dev"],
+          "author": "AllInOneIME", "summary": {"en": "Currency: live rates", "zh": "汇率换算：实时汇率"}, "icon": "dollarsign.arrow.circlepath",
+          "color": "green", "category": "lookup", "base": "xe/", "files": {},
+          "sample": {"en": [["100 USD CNY", "100 USD = 670.69 CNY"], ["50 EUR JPY", "50 EUR = 8,120 JPY"]]}},
+         {"name": "github", "version": "1.0.0", "api": 1, "type": "script", "hosts": ["api.github.com"], "author": "AllInOneIME",
+          "summary": {"en": "GitHub issue: number to link", "zh": "GitHub issue：编号变链接"}, "icon": "number", "color": "indigo",
+          "category": "developer", "base": "github/", "files": {}},
+         {"name": "bsky", "version": "1.0.0", "api": 1, "type": "link", "url": "https://bsky.example.com/compose?text={input}",
+          "summary": {"en": "Post to Bluesky: opens the browser", "zh": "发到 Bluesky：打开浏览器"}, "icon": "paperplane", "color": "blue", "category": "post",
+          "base": "bsky/", "files": {}},
+         {"name": "threads", "version": "1.0.0", "api": 1, "type": "link", "url": "https://threads.example.com/post?text={input}",
+          "summary": {"en": "Post to Threads: opens the browser", "zh": "发到 Threads：打开浏览器"}, "icon": "at", "color": "gray", "category": "post",
+          "base": "threads/", "files": {}},
+         {"name": "weibo", "version": "1.0.0", "api": 1, "type": "link", "url": "https://weibo.example.com/share?title={input}",
+          "summary": {"en": "Post to Weibo: opens the browser", "zh": "发微博：打开浏览器"}, "icon": "megaphone", "color": "orange", "category": "post",
+          "base": "weibo/", "files": {}},
+         {"name": "x", "version": "1.0.0", "api": 1, "type": "link", "url": "https://x.example.com/post?text={input}",
+          "summary": {"en": "Post to X: opens the browser", "zh": "发到 X：打开浏览器"}, "icon": "square.and.arrow.up", "color": "gray", "category": "post",
+          "base": "x/", "files": {}},
+         {"name": "days", "version": "1.1.0", "api": 1, "type": "script", "summary": {"en": "Date math", "zh": "日期计算"},
+          "icon": "calendar", "color": "red", "base": "days/", "files": {}}]
+        """
+}

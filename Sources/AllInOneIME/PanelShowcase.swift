@@ -75,7 +75,7 @@ enum PanelShowcase {
         SettingsModel.looksUpKeys = false
         let menus: [(page: SettingsPage, item: String, file: String, setUp: (SettingsModel) -> Void)] = [
             (.interface, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
-            (.commands, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
+            (.notes, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
              { $0.config.notes = NoteSettings(destination: .folder, folder: "~/Vault/Inbox") }),
         ]
         func capture(_ index: Int) {
@@ -167,6 +167,7 @@ enum SettingsPageImages {
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
+        if options.contains("plugin-library") { PluginLibraryImages.run(output: output) }
         if options.contains("magickey-images") { MagicKeyImages.run(output: output, chinese: chinese, dark: dark, language: value("lang")) }
         if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
         run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),

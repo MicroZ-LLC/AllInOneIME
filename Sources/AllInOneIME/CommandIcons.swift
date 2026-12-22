@@ -62,20 +62,31 @@ extension CandidateView {
         var pointSize: CGFloat
         var color: NSColor
         var dark: Bool
+        var cutOut: Bool
     }
     private static var symbols: [SymbolKey: NSImage] = [:]
 
-    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool) -> NSImage? {
-        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark)
+    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, cutOut: Bool = false) -> NSImage? {
+        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, cutOut: cutOut)
         if let image = symbols[key] { return image }
         let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
+            .applying(cutOut ? .preferringMonochrome() : NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let plain = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
             return nil
         }
+        let image = cutOut ? tinted(plain, color) : plain
         if symbols.count > 200 { symbols.removeAll(keepingCapacity: true) }
         symbols[key] = image
         return image
+    }
+
+    private static func tinted(_ image: NSImage, _ color: NSColor) -> NSImage {
+        NSImage(size: image.size, flipped: false) { frame in
+            image.draw(in: frame)
+            color.setFill()
+            frame.fill(using: .sourceAtop)
+            return true
+        }
     }
 }
 
