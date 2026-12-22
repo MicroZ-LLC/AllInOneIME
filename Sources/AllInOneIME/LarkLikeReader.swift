@@ -6,7 +6,7 @@ import ApplicationServices
 struct LarkLikeReader: ChatAppReader {
     private var known: ChromiumApps.Known { AllInOneIMEInputController.chromiumApps }
 
-    func wakes(_ app: String) -> Bool { known.isBrandedChromium(app) || known.isUnsettled(app) && !known.listingFailed(app) }
+    func wakes(_ app: String) -> Bool { known.isUnsettled(app) && !known.listingFailed(app) || known.isBrandedChromium(app) }
 
     func claim(_ app: String, by limit: TimeInterval) -> ChatAppClaim {
         while known.isUnsettled(app) {
