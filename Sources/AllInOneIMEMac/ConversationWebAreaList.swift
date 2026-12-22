@@ -51,12 +51,12 @@ extension ConversationWebArea {
         guard var only = withText.first, lists.count == 1, anchored(only, among: kids, before: branch, geometry) else {
             return stop(.noList)
         }
-        only.siblings = others.filter { !tree.same($0.element, only.root) }
+        only.siblings = others.filter { !tree.same($0.element, only.root) } + [(branch, geometry.branch)]
         return only
     }
 
     public mutating func texts(of snapshot: ConversationListSnapshot<Tree.Element>) -> [Tree.Element]? {
-        collected(snapshot.list, frame: snapshot.frame)?.texts.map(\.element)
+        collected(snapshot.list, frame: snapshot.frame).map { Self.onScreen($0.texts).map(\.element) }
     }
 
     private func anchored(_ list: List, among kids: [Tree.Element], before branch: Tree.Element, _ geometry: Geometry) -> Bool {
