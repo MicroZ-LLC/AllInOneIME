@@ -196,7 +196,8 @@ enum AutocompleteSwitch {
     }
 
     static func lacksModel(_ config: Config, ask: () -> AppleModelAvailability = { AppleModel.system.availability }) -> Bool {
-        guard case .cli = config.ai, let provider = fastConfig(config)?.provider else { return false }
+        guard case .cli = config.ai else { return false }
+        guard let provider = fastConfig(config)?.provider else { return found?.look.config == config }
         return provider == .apple && ask() != .available
     }
 
