@@ -286,6 +286,7 @@ final class LanguagePackManager: ObservableObject {
 
     private func removeNow(_ pack: LanguagePack) {
         for addOn in pack.addOns { removeAddOn(addOn) }
+        if pack == .chinesePinyin || pack == .chineseSentences { SentenceModel.followForReadAhead(sharedData: nil) }
         do {
             try store.remove(pack)
             (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
@@ -358,6 +359,7 @@ enum RimeStartup {
         } catch {
             log.error("could not link the sentence model: \(String(describing: error), privacy: .public)")
         }
+        SentenceModel.followForReadAhead(sharedData: shared)
         let fuzzy = LiveConfig.currentIfValid.flatMap {
             RimeFuzzy.write($0.fuzzyPinyin, characters: $0.typedChinese, scheme: $0.typedPinyin, shapeCode: $0.typedShapeCode)
         }
