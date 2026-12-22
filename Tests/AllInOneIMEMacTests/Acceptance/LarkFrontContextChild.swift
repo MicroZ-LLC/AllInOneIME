@@ -150,6 +150,29 @@ extension WV {
         say("wakesTree", controller.services.wakesTree(entry.id))
     }
 
+    static func coldWakes(_ kind: String) {
+        let apps: [String: (id: String, frameworks: [String])] = [
+            "lark": (larkID, [larkFramework]), "unlisted": (larkID, [larkFramework]),
+            "native": ("com.apple.MobileSMS", ["Foo Framework.framework/Versions/147.0.7727.149/Resources"]),
+        ]
+        guard let entry = apps[kind] else { fail("unknown coldwakes kind \(kind)") }
+        let made = bundle("cold-\(kind)", entry.frameworks)
+        let listed = made.appendingPathComponent("Contents/Frameworks").path
+        if kind == "unlisted" { chmod(listed, 0) }
+        defer { chmod(listed, 0o755) }
+        tell(entry.id, bundle: made)
+        standIns()
+        make()
+        let gate = DispatchSemaphore(value: 0)
+        for _ in 0..<600 { DispatchQueue.global(qos: .userInitiated).async { gate.wait() } }
+        pump(0.5)
+        say("coldWakesTree", controller.services.wakesTree(entry.id))
+        for _ in 0..<1000 { gate.signal() }
+        pump(2)
+        if kind == "lark" { pump(5) { controller.services.wakesTree(entry.id) } }
+        say("settledWakesTree", controller.services.wakesTree(entry.id))
+    }
+
     static func lark(_ encoded: String) { tree(kind: "lark", encoded) }
 
     static let treeApps: [String: (id: String, frameworks: [String])] = [
