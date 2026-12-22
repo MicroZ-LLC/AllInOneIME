@@ -24,6 +24,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
         var parent: Tree.Element?
         var parentChildren: [Tree.Element] = []
         var rootChildren: [Tree.Element] = []
+        var siblings: [(element: Tree.Element, frame: CGRect)] = []
         var span: ClosedRange<CGFloat>
         var texts: [Text] = []
         var visited = 0
@@ -55,7 +56,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
             snapshot = ConversationListSnapshot(list: list.root, parent: parent, parentChildren: list.parentChildren,
                                                 listChildren: list.rootChildren, frame: list.frame,
                                                 newest: newest.element, newestValue: newest.value,
-                                                texts: list.texts.map(\.element), contributors: contributors.reversed())
+                                                texts: list.texts.map(\.element), contributors: contributors.reversed(), siblings: list.siblings)
         }
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)

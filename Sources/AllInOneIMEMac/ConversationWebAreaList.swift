@@ -9,7 +9,7 @@ extension ConversationWebArea {
 
         func admits(_ frame: CGRect) -> Bool {
             !frame.isEmptyArea && 2 * frame.height >= room && frame.maxY <= branch.minY + 1 && frame.minX >= area.minX - 1 && frame.maxX <= area.maxX + 1
-                && frame.minX <= composer.midX && composer.midX <= frame.maxX
+                && frame.minX <= composer.midX && composer.midX <= frame.maxX && composer.maxY > frame.maxY
         }
     }
 
@@ -23,9 +23,10 @@ extension ConversationWebArea {
                 guard again.count == link.children.count, zip(again, link.children).allSatisfy({ tree.same($0, $1) }) else {
                     return stop(.changed)
                 }
-                var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame))
-                list?.parent = link.element
-                list?.parentChildren = again
+                guard var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame)) else {
+                    return nil
+                }
+                (list.parent, list.parentChildren) = (link.element, again)
                 return list
             }
             (branch, branchFrame) = (link.element, area)
@@ -46,9 +47,10 @@ extension ConversationWebArea {
         }
         let withText = lists.filter { !$0.texts.isEmpty }
         if withText.count > 1 { return stop(.moreThanOneList) }
-        guard let only = withText.first, lists.count == 1, anchored(only, among: kids, before: branch, geometry) else {
+        guard var only = withText.first, lists.count == 1, anchored(only, among: kids, before: branch, geometry) else {
             return stop(.noList)
         }
+        only.siblings = others.filter { !tree.same($0.element, only.root) }
         return only
     }
 

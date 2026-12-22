@@ -252,6 +252,7 @@ extension LarkLikeReader {
               let frame = tree.frame(of: snapshot.list) else { return .unsure }
         guard same(parentChildren, snapshot.parentChildren), same(listChildren, snapshot.listChildren),
               frame == snapshot.frame else { return .changed }
+        guard snapshot.siblings.allSatisfy({ tree.frame(of: $0.element) == $0.frame }) else { return .unsure }
         return stillListed(snapshot.newest, below: snapshot.list, in: tree)
     }
 
