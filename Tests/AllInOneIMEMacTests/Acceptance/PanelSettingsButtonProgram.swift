@@ -110,6 +110,15 @@ enum PanelSettingsButtonProgram {
             return rep
         }
 
+        func sharpRender() -> NSBitmapImageRep {
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(ceil(view.bounds.width * 2)),
+                pixelsHigh: Int(ceil(view.bounds.height * 2)), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            rep.size = view.bounds.size
+            view.cacheDisplay(in: view.bounds, to: rep)
+            return rep
+        }
+
         func color(_ rep: NSBitmapImageRep, _ point: NSPoint) -> [CGFloat] {
             let scale = CGFloat(rep.pixelsWide) / view.bounds.width
             let x = min(max(Int(point.x * scale), 0), rep.pixelsWide - 1), y = min(max(Int(point.y * scale), 0), rep.pixelsHigh - 1)
@@ -271,9 +280,33 @@ enum PanelSettingsButtonProgram {
             }
         }
 
+        static func ink(dark: Bool) {
+            let look = dark ? "dark" : "light"
+            let host = Host(Models.gear(PanelModel(rows: Models.rows, highlighted: 0, detail: "1–7 / 23")), dark: dark)
+            guard let frame = host.view.settingsFrame, let icon = host.view.settingsIconFrame else {
+                expect(false, "\(look): no gear with a detail")
+                return
+            }
+            let rep = host.sharpRender()
+            let line = host.view.footerY + 1 + CandidateView.Metrics.footerGap
+            let text = NSRect(x: inset, y: line, width: frame.minX - inset, height: CandidateView.Metrics.smallKeycapHeight)
+            func shade(_ c: [CGFloat]) -> CGFloat {
+                (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) * c[3] + (dark ? 0 : 1) * (1 - c[3])
+            }
+            let background = shade(host.color(rep, NSPoint(x: text.minX + 1, y: text.midY)))
+            func strongest(_ area: NSRect) -> CGFloat {
+                host.pixels(rep, area).map { abs(shade($0) - background) }.max() ?? 0
+            }
+            let gear = strongest(icon), detail = strongest(text)
+            expect(detail > 0.1, "\(look): no detail text found, contrast \(detail)")
+            expect(gear >= detail * 0.85 && gear <= detail * 1.15,
+                   "\(look): the gear's strongest contrast \(gear), the detail text's \(detail)")
+        }
+
         static func pixels() {
             for dark in [false, true] {
                 let look = dark ? "dark" : "light"
+                ink(dark: dark)
                 let with = Host(Models.gear(Models.plain), dark: dark), without = Host(Models.plain, dark: dark)
                 guard let frame = with.view.settingsFrame, let icon = with.view.settingsIconFrame else {
                     expect(false, "\(look): no gear")
