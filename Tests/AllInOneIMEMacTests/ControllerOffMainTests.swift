@@ -168,6 +168,8 @@ enum ControllerOffMainChild {
         """
         try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + harness)
             .write(to: mainFile, atomically: true, encoding: .utf8)
+        let fake = scratch.appendingPathComponent("FakeAccessibility.swift")
+        try MagicChordOutsideFieldAcceptanceTests.fakeAccessibility.write(to: fake, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in
@@ -175,7 +177,7 @@ enum ControllerOffMainChild {
                     ? try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch) : file.path
             }.sorted()
         let executable = scratch.appendingPathComponent("offmain")
-        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
+        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path, fake.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else { throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(swift.output)") }
         return executable
