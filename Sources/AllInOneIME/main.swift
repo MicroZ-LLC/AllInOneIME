@@ -290,8 +290,8 @@ func printStatus() -> Int32 {
 }
 
 func installPack(_ arguments: [String]) -> Int32 {
-    guard let id = arguments.first, let pack = LanguagePack.downloadable.first(where: { $0.id == id }) else {
-        printError("usage: --install-pack \(LanguagePack.downloadable.map(\.id).joined(separator: "|")) [--library URL] [--key BASE64] [--packs-dir DIR]")
+    guard let id = arguments.first, let pack = LanguagePack.installable(arguments: arguments).first(where: { $0.id == id }) else {
+        printError("usage: --install-pack \(LanguagePack.installable(arguments: arguments).map(\.id).joined(separator: "|")) [--library URL] [--key BASE64] [--packs-dir DIR]")
         return 2
     }
     var library = LanguagePackLibrary(allowsLocalHTTP: true)
