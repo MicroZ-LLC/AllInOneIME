@@ -405,3 +405,27 @@ struct CommandListSwitch: View {
         .padding(.leading, 28)
     }
 }
+
+enum KeychainPassword {
+    static func save(_ value: String, account: String, label: String) async -> String? {
+        do {
+            try APIKeys.save(value, account: account, label: label)
+            return nil
+        } catch {
+            return tr("没有存进钥匙串：", "Couldn't save it in the keychain: ") + error.localizedDescription
+        }
+    }
+
+    static func remove(account: String) async -> String? {
+        do {
+            try APIKeys.remove(account: account)
+            return nil
+        } catch {
+            return tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed") + error.localizedDescription
+        }
+    }
+
+    static func saved(_ accounts: [String: String]) async -> (saved: Set<String>, endings: [String: String]) {
+        (Set(accounts.filter { APIKeys.hasKeychainKey(account: $0.value) }.keys), accounts.compactMapValues { APIKeys.keyEnding(account: $0) })
+    }
+}

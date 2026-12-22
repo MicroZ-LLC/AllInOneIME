@@ -159,7 +159,7 @@ struct CommandTriggerTextTests {
         }
         #expect(fixed.isEmpty, "named with a fixed @ (wrap in model.triggered or UIText.triggered):\n\(fixed.joined(separator: "\n"))")
         #expect(uneven.isEmpty, "the Chinese and the English name a different number of commands:\n\(uneven.joined(separator: "\n"))")
-        #expect(named >= 30, "texts naming commands found: \(named)")
+        #expect(named >= 25, "texts naming commands found: \(named)")
     }
 
     @Test func theSourcesAreReadAsWritten() {

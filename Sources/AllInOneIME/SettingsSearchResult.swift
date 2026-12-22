@@ -5,19 +5,8 @@ enum SettingsSearchResult: Equatable {
     case spot(SettingsSpot)
     case builtin(Command)
 
-    var title: String {
-        switch self {
-        case let .spot(spot): return spot.title
-        case let .builtin(command): return BuiltinRow.title(of: command)
-        }
-    }
-
-    func place(_ config: Config, plugins: [String]) -> String {
-        switch self {
-        case let .spot(spot): return spot.destination.place
-        case let .builtin(command):
-            return SettingsPage.commands.title + " › " + config.commandTrigger + Self.name(of: command, config, plugins)
-        }
+    static func place(of command: Command, _ config: Config, plugins: [String]) -> String {
+        SettingsPage.commands.title + " › " + config.commandTrigger + name(of: command, config, plugins)
     }
 
     static func search(_ query: String, config: Config, plugins: [String] = []) -> [SettingsSearchResult] {
