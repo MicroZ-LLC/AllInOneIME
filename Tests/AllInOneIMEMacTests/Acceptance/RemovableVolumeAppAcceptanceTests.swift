@@ -66,7 +66,7 @@ struct RemovableVolumeAppAcceptanceTests {
         Told(chromium: true),
         Told(chromium: true),
         Told(chromium: true, webViewHost: true, wakes: true),
-        Told(chromium: true, branded: true, wakes: true),
+        Told(chromium: true, branded: true),
         Told(),
     ]
 
