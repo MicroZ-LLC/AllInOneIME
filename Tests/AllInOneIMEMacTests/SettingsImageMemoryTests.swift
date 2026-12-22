@@ -50,7 +50,7 @@ struct SettingsImageMemoryTests {
         process.executableURL = URL(fileURLWithPath: try #require(ExtensionSourceCommandLine.binary))
         process.arguments = arguments
         process.environment = ProcessInfo.processInfo.environment
-            .merging(["CFFIXED_USER_HOME": home.path, "HOME": home.path]) { $1 }
+            .merging(["CFFIXED_USER_HOME": home.path, "HOME": home.path, "TMPDIR": home.path + "/"]) { $1 }
         (process.standardInput, process.standardOutput, process.standardError) =
             (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
         try process.run()

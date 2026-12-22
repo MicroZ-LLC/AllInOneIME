@@ -12,7 +12,7 @@ You keep typing the same signature, address or meeting link.
 
 1. In **Settings → Commands → Your Commands**, click **Add Command…** and choose **Insert text**.
 2. Give it a short name, such as `sig`, and write the text.
-3. Type `@sig` and press `⏎` anywhere.
+3. At the start of a line, type `@sig` and press `⏎`.
 
 ## Example
 
@@ -23,4 +23,5 @@ You keep typing the same signature, address or meeting link.
 ## Tips
 
 - Placeholders fill themselves in: `{date}` is today, and `{name?}` is a blank you fill after the command.
+- To insert one in the middle of a sentence, set a key combination as your [Magic key](magic-key.md).
 - Snippets use no AI and work offline.
