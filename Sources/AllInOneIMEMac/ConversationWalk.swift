@@ -125,6 +125,11 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         return page.texts(of: snapshot)
     }
 
+    public func dialog(in page: Tree.Element) -> Bool? {
+        var area = ConversationWebArea(tree: tree, characters: characters, elements: elements)
+        return area.dialog(in: page)
+    }
+
     private func inComposerWalk(_ field: Tree.Element) -> Bool {
         guard tree.string(field, kAXRoleAttribute) == kAXTextAreaRole as String else { return false }
         if case .told(false) = tree.answer(focusOf: field) { return false }
