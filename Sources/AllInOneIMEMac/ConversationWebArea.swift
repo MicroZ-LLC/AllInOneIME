@@ -56,7 +56,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
             snapshot = ConversationListSnapshot(list: list.root, parent: parent, parentChildren: list.parentChildren,
                                                 listChildren: list.rootChildren, frame: list.frame,
                                                 newest: newest.element, newestValue: newest.value,
-                                                texts: list.texts.map(\.element), contributors: contributors.reversed(), siblings: list.siblings)
+                                                texts: Self.onScreen(list.texts).map(\.element), contributors: contributors.reversed(), siblings: list.siblings)
         }
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
@@ -206,7 +206,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
         return lines.isEmpty ? stop(.noText) : lines.reversed()
     }
 
-    private static func onScreen(_ texts: [Text]) -> [Text] {
+    static func onScreen(_ texts: [Text]) -> [Text] {
         texts.enumerated().sorted { left, right in
             let (one, other) = (left.element.frame, right.element.frame)
             if one.minY != other.minY { return one.minY < other.minY }
