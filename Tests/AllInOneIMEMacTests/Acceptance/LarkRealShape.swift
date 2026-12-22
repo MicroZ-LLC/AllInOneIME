@@ -49,6 +49,7 @@ struct LarkParts {
     var inComposer: [LarkNode] = []
     var columnSubrole = ""
     var toolbarSubrole = ""
+    var toolbarFrame: CGRect? = LarkReal.toolbar
     var composerSubrole = ""
     var composerFrame: CGRect? = LarkReal.box
     var boxFrame: CGRect? = LarkReal.box
@@ -94,7 +95,7 @@ extension LarkConversation {
     }
 
     static func composerBranch(at depth: Int, _ parts: LarkParts) -> [LarkNode] {
-        var nodes = [group(at: depth, subrole: parts.toolbarSubrole, frame: LarkReal.toolbar)]
+        var nodes = [group(at: depth, subrole: parts.toolbarSubrole, frame: parts.toolbarFrame)]
         for offset in 0..<3 {
             let frame = CGRect(x: 1220 + 30 * CGFloat(offset), y: 764, width: 20, height: 20)
             nodes.append(LarkNode(depth: depth + 1, role: kAXButtonRole as String, frame: frame))

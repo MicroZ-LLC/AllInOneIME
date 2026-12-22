@@ -270,7 +270,7 @@ struct LarkOverlayMatrixAcceptanceTests {
 
     static let otherColumnText = "Column: a line of the list in another column"
 
-    static func twoColumns(composer: CGRect) -> [LarkNode] {
+    static func twoColumns(composer: CGRect, toolbar: CGRect = LarkReal.toolbar, box: CGRect = LarkReal.box) -> [LarkNode] {
         var parts = LarkParts.bare()
         parts.listFrame = CGRect(x: LarkReal.list.minX, y: LarkReal.list.minY, width: 300, height: LarkReal.list.height)
         parts.lines = parts.lines.map {
@@ -282,6 +282,8 @@ struct LarkOverlayMatrixAcceptanceTests {
         let row = CGRect(x: 1070, y: 400, width: 250, height: 40)
         parts.besideList = [LarkConversation.group(at: 0, frame: column), LarkConversation.group(at: 1, frame: row),
                             LarkConversation.text(otherColumnText, at: 2, frame: row)]
+        parts.toolbarFrame = toolbar
+        parts.boxFrame = box
         parts.composerFrame = composer
         return LarkConversation.window(parts)
     }
@@ -294,7 +296,9 @@ struct LarkOverlayMatrixAcceptanceTests {
 
     @Test func aMessageBoxOutsideItsWrappersOverAnotherColumnIsNotGivenThatColumn() throws {
         let frame = CGRect(x: 1150, y: LarkReal.box.minY, width: 200, height: LarkReal.box.height)
-        let report = try LarkRun.run(Self.twoColumns(composer: frame))
+        let toolbar = CGRect(x: LarkReal.toolbar.minX, y: LarkReal.toolbar.minY, width: 300, height: LarkReal.toolbar.height)
+        let box = CGRect(x: LarkReal.box.minX, y: LarkReal.box.minY, width: 250, height: LarkReal.box.height)
+        let report = try LarkRun.run(Self.twoColumns(composer: frame, toolbar: toolbar, box: box))
         LarkRun.expectNone(report, of: [Self.otherColumnText], "the wrappers of the message box stay under the first column")
     }
 
