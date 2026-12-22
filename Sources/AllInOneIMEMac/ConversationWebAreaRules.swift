@@ -45,7 +45,11 @@ public enum ConversationComposerRules {
             || marksUnrelated(role) || subrole.map(webAreaLeftOutSubroles.contains) == true
     }
 
-    static func overlays(role: String, subrole: String?) -> Bool {
+    static func refusesPage(role: String, subrole: String?) -> Bool {
+        refuses(role: role, subrole: subrole) || overlays(role: role, subrole: subrole)
+    }
+
+    private static func overlays(role: String, subrole: String?) -> Bool {
         webAreaOverlayRoles.contains(role) || [role, subrole ?? ""].contains { name in
             marksDialog(name) || overlayWords.contains(where: name.contains)
         }
