@@ -153,7 +153,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `presetCommands` | What of the preset AI commands differs from their defaults, by id, each field optional: `{"improve": {"name": "polish", "summary": "…", "prompt": "…", "deleted": true}, "translate": {…}}`; no entry is the default (Restore Default removes it) | `{}` |
 | `jargonFile` | Your own jargon list file | `null` (i.e. `~/.config/allinoneime/jargon.txt`) |
 | `menuBarIcon` | The menu bar icon and its drop-down panel | `true` |
-| `candidateLayout` | Pinyin and Hindi candidates: `"vertical"` (one under the other) or `"horizontal"` (side by side; ← → choose, in pinyin moving the caret in it first, ↑↓ turn the page) | `"horizontal"` |
+| `candidateLayout` | Pinyin and Hindi candidates: `"vertical"` (one under the other) or `"horizontal"` (side by side; ← → choose, in pinyin moving the caret in it first, ↓ opens five rows, - = turn the page) | `"horizontal"` |
 | `keyHints` | The keys explained at the bottom of the candidate box (⏎ inserts, Esc cancels…); `false` leaves them out (what is going on, the page and the time a result took still show) | `true` |
 | `textReplacements` | While typing Chinese, a shortcut from macOS's Text Replacements (System Settings > Keyboard) typed in letters offers its full text as a candidate (see Snippets); `false` turns that off | `true` |
 | `chineseCharacters` | The characters pinyin types and the AI writes your Chinese in: `"simplified"`, `"taiwan"` (Traditional, Taiwan's characters and words) or `"hongkong"` (Traditional, Hong Kong's characters) | absent (follows the Mac's preferred languages) |
@@ -215,6 +215,8 @@ something, never naming them.
   Learning never changes the default input (the first chip). To change what an app learned, do the same with another
   input; to forget it, the input menu's This App shows "Starts in English (learned)" with Forget, as does Settings →
   Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
+- **Spaces between Chinese and English** are learned the same way, one habit for every app (see [Input](input.md)):
+  Learned lists a row while it is on, and forgetting it, or Forget All, turns it off.
 - **Previous per-app settings.** What an earlier version set for an app, and Settings doesn't set any more, still works
   while it's set: the input it starts in (`inputLanguage`; one the app learned comes first), Always Translate as You
   Type (`translateAlways`), autocomplete always or never (`autocomplete`) and typing out or not (`typeOut`). An app's own

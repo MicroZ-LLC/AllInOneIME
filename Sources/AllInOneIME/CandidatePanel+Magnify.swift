@@ -114,7 +114,9 @@ extension CandidateView {
     }
 
     func magnifyScale(_ index: Int) -> CGFloat {
-        magnifies(index) ? Self.magnification(of: index, at: magnifyFocus) : 1
+        guard magnifies(index), let focus = magnifyFocus else { return 1 }
+        let line = model.line.flatMap { model.lines.indices.contains($0) ? model.lines[$0] : nil }
+        return CGFloat(RowMagnification.scale(index: index, highlighted: Double(focus), line: line))
     }
 
     static func restCell(_ slot: NSRect) -> NSRect {
@@ -195,7 +197,7 @@ extension CandidateView {
         let time = Self.magnifyClock(), animated = showsMotion
         var moving = false
         if let target = model.highlighted {
-            let sameList = old.rows == model.rows && old.horizontal == model.horizontal
+            let sameList = old.rows == model.rows && old.horizontal == model.horizontal && old.line == model.line
             moving = rowMotion.retarget(to: target, from: old.highlighted, sameList: sameList, animated: animated, at: time)
         }
         if model.candidates != nil {

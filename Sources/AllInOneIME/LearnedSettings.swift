@@ -70,8 +70,8 @@ struct LearnedSheet: View {
                 } header: {
                     SectionTitle(SettingsSpot.learned.title, icon: SettingsPage.privacy.icon)
                 } footer: {
-                    Text(tr("只存在这台 Mac 上，不同步，也不存你打的字：只有 App、输入、次数、模型和命令名。忘掉的以后还会再学。",
-                            "Kept on this Mac only, never synced, and never what you type: only apps, inputs, counts, models and command names. What you forget can be learned again."))
+                    Text(tr("只存在这台 Mac 上，不同步，也不存你打的字：只有 App、输入、次数、模型、命令名和中英文之间加不加空格。忘掉的以后还会再学。",
+                            "Kept on this Mac only, never synced, and never what you type: only apps, inputs, counts, models, command names and whether you space Chinese and English. What you forget can be learned again."))
                         .font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }

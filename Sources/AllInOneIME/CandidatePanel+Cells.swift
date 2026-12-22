@@ -40,8 +40,10 @@ extension CandidateView {
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
         let height = max(lineHeight, Metrics.keycapSize)
         var labelWidths: [CGFloat] = [], cells: [CellFit] = []
+        let ownWidths = model.rows.map { $0.label.isEmpty ? 0 : Self.keycapWidth($0.label) + Metrics.cellLabelGap }
+        let spare = model.lines.isEmpty ? 0 : ownWidths.max() ?? 0
         for (index, row) in model.rows.enumerated() {
-            labelWidths.append(row.label.isEmpty ? 0 : Self.keycapWidth(row.label) + Metrics.cellLabelGap)
+            labelWidths.append(row.label.isEmpty ? spare : ownWidths[index])
             cells.append(fitCell(row, limit: Self.cellTextLimit(index: index, label: labelWidths[index]),
                                  label: labelWidths[index]))
         }
@@ -49,21 +51,28 @@ extension CandidateView {
             let natural = Metrics.rowInsetX * 2 + label + cell.width
             return CGSize(width: cell.parts == nil ? natural : ceil(Self.peakScale * natural), height: height + 2 * Metrics.rowInsetY)
         }
-        let frames = CandidateLayout.flow(sizes, spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing,
-                                          maxWidth: Metrics.maxRowWidth - 2 * p)
+        let frames = cellFrames(sizes, maxWidth: Metrics.maxRowWidth - 2 * p)
         for (index, cell) in frames.enumerated() {
             let frame = cell.offsetBy(dx: p, dy: top)
             let midY = frame.midY
             let left = Self.restCell(frame).minX + Metrics.rowInsetX
             let textFrame = NSRect(x: left + labelWidths[index], y: (midY - lineHeight / 2).rounded(),
                                    width: cells[index].width, height: lineHeight)
-            let labelFrame = labelWidths[index] == 0 ? NSRect.zero
+            let labelFrame = model.rows[index].label.isEmpty ? NSRect.zero
                 : NSRect(x: left, y: (midY - Metrics.keycapSize / 2).rounded(),
                          width: labelWidths[index] - Metrics.cellLabelGap, height: Metrics.keycapSize)
             rowLayouts.append(RowLayout(frame: frame, textFrame: textFrame, labelFrame: labelFrame, iconFrame: nil, cut: cells[index].cut,
                                         lineMidY: midY, drawn: cells[index].drawn, parts: cells[index].parts))
         }
         return (top + (frames.map(\.maxY).max() ?? 0), (frames.map(\.maxX).max() ?? 0) + 2 * p)
+    }
+
+    private func cellFrames(_ sizes: [CGSize], maxWidth: CGFloat) -> [CGRect] {
+        guard !model.lines.isEmpty else {
+            return CandidateLayout.flow(sizes, spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing, maxWidth: maxWidth)
+        }
+        return CandidateLayout.lines(sizes, lines: model.lines, spacing: Metrics.cellSpacing,
+                                     lineSpacing: Metrics.cellLineSpacing, maxWidth: maxWidth)
     }
 
     static let glassBase = NSColor(white: 0.16, alpha: 0.75)
