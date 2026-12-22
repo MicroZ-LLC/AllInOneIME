@@ -64,7 +64,8 @@ let webAreaLeftOutSubroles: Set<String> = webAreaDialogSubroles.union([
 
 let webAreaInputRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, "AXSecureTextField"]
 
-let webAreaSkippedRoles = webAreaInputRoles.union([kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole])
+let webAreaSkippedRoles = webAreaInputRoles.union([kAXToolbarRole, kAXMenuBarRole, kAXMenuRole, kAXTabGroupRole, kAXPopoverRole,
+                                                      kAXHelpTagRole])
 
 let webAreaLogSubrole = "AXApplicationLog"
 
