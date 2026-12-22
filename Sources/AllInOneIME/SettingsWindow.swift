@@ -1375,7 +1375,7 @@ struct SettingsView: View {
                           systemImage: "arrow.down.circle")
                         .foregroundStyle(.secondary)
                 }
-                packInfo(pack)
+                LanguagePackInfoRows(pack: pack, model: model) { packToDelete = pack }
             }
             switch language {
             case .chinese:
@@ -1743,21 +1743,6 @@ struct SettingsView: View {
             }
         case .notInstalled, .installed:
             EmptyView()
-        }
-    }
-
-    @ViewBuilder private func packInfo(_ pack: LanguagePack) -> some View {
-        if case let .installed(record) = packs.state(pack) {
-            let size = packs.sizeText(pack)
-            LabeledContent {
-                Button(tr("移除…", "Remove…")) { packToDelete = pack }
-            } label: {
-                titled(tr("语言包", "Language pack"),
-                       record.source == .library
-                       ? tr("\(record.version) · \(size) · 从语言包库下载", "\(record.version) · \(size) · downloaded from the language library")
-                       : tr("\(record.version) · \(size) · 更新时从旧版本留下，没有重新下载",
-                            "\(record.version) · \(size) · kept from the earlier version when updating, not downloaded"))
-            }
         }
     }
 
