@@ -75,7 +75,7 @@ struct AuditEKeyTapCallbackTests {
         let copy = directory.appendingPathComponent(source.lastPathComponent)
         let code = try String(contentsOf: source, encoding: .utf8)
             .replacingOccurrences(of: "CGEvent.tapEnable(", with: "TestPort.tapEnable(")
-        try (code + "\n" + harness).write(to: copy, atomically: true, encoding: .utf8)
+        try (code + "\n" + harness + "\n" + MagicChordTakeoverKeyTapAcceptanceTests.harness).write(to: copy, atomically: true, encoding: .utf8)
         return copy.path
     }
 
@@ -174,6 +174,7 @@ struct AuditEKeyTapCallbackTests {
             case "tap-de-ghost-command-v": FollowUpDETap.ghostCommandV()
             case "tap-de-command-v-delivered": FollowUpDETap.commandVDelivered()
             case "tap-de-enable-thread": FollowUpDETap.enableThread()
+            case let name where name.hasPrefix("tap-takeover-"): TakeoverTap.run(name)
             default: exit(3)
             }
         }

@@ -53,7 +53,7 @@ struct MagicChordWiringAcceptanceTests {
 
     @Test func theInputMethodRechecksAtItsStart() throws {
         let main = try Self.source("main.swift")
-        #expect(main.contains("MagicChordStatus.shared.recheck(config: LiveConfig.currentIfValid, atStart: true)"))
+        #expect(main.contains("MagicChordStatus.shared.recheckAtStart()"))
     }
 
     @Test func aConfigThatCouldNotBeLoadedIsRecheckedAsNil() throws {

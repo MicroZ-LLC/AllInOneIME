@@ -117,11 +117,14 @@ struct MagicKeyDialogWiringAcceptanceTests {
         #expect(dialog.components(separatedBy: "saved: true").count - 1 == 1, "more than one verdict is saved")
     }
 
-    @Test func onlyOpenKeyboardShortcutsIsLeftOfTheOpenings() throws {
+    @Test func theOpeningsAreKeyboardShortcutsAndAccessibility() throws {
         let dialog = try Self.dialog()
         let opening = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "enum MagicKeyOpening", in: dialog)))
-        let cases = MagicKeyRoundEightWiringAcceptanceTests.occurrences(of: #"(?m)^\s+case [a-z]\w*\s*$"#, in: opening)
-        #expect(cases.count == 1 && cases[0].contains("keyboardShortcuts"), "\(cases)")
+        let lines = MagicKeyRoundEightWiringAcceptanceTests.occurrences(of: #"(?m)^\s+case [a-z]\w*(\s*,\s*[a-z]\w*)*\s*$"#, in: opening)
+        let cases = lines.flatMap { line in
+            line.replacingOccurrences(of: "case ", with: "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+        #expect(cases.sorted() == ["accessibility", "keyboardShortcuts"], "\(cases)")
         for gone in ["raycast", "alfred", "func open(", "MagicKeyPopoverText.open("] {
             #expect(!opening.contains(gone), "MagicKeyOpening still has \(gone)")
         }
@@ -154,11 +157,14 @@ struct MagicKeyDialogWiringAcceptanceTests {
 
     @Test func theVerdictOfSeveralTakersComesFromTheCoreAndIsNotJoinedByTheDialog() throws {
         let dialog = try Self.dialog()
-        let checked = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func checked(", in: dialog)))
+        var checked = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func checked(", in: dialog)))
+        if checked.contains(".taken(") {
+            checked += String(try #require(MagicChordWiringAcceptanceTests.braced(after: "static func taken(", in: dialog)))
+        }
         #expect(checked.contains("MagicKeyText.takenReason("), "checked does not use MagicKeyText.takenReason: \(checked)")
         #expect(!checked.contains("takers.map"), "checked still builds a reason per taker")
         #expect(!checked.contains("modifier"), "checked still passes a modifier")
-        #expect(!checked.contains("MagicKeyText.sentences("), "checked still joins reasons itself")
+        #expect(!checked.contains(".reason("), "checked still asks each taker for its reason")
         #expect(!checked.contains("reasons"))
         #expect(checked.contains("MagicKeyFlow.buttons(for:"), "the buttons are no longer the flow's")
     }

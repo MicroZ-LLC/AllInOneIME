@@ -31,10 +31,10 @@ struct ChordInlineFittingAcceptanceTests {
 
     @Test func aNameThatFitsIsUnchangedInTheSentence() {
         let line = ChordInlineText.fitting("Raycast", width: 412, fontSize: 12, sentence: Self.sentence)
-        #expect(line == "Raycast uses ⌥␣. Change it there, or pick another.", "\(line)")
+        #expect(line == "Raycast uses ⌥␣. At line start, ~ still works.", "\(line)")
     }
 
-    static func sentence(_ name: String) -> String { "\(name) uses ⌥␣. Change it there, or pick another." }
+    static func sentence(_ name: String) -> String { "\(name) uses ⌥␣. At line start, ~ still works." }
 
     static func offSentence(_ name: String) -> String { "\(name) uses ⌥␣, so the magic key doesn't work. Click Change." }
 
