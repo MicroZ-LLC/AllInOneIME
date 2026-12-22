@@ -11,16 +11,26 @@ struct LarkBrandedProbeAcceptanceTests {
         ChromiumApps.Known(now: { 100 }) { $0 == id ? app : nil }
     }
 
+    static func knownHoldingBackgroundProbe(_ app: URL, until gate: DispatchSemaphore) -> ChromiumApps.Known {
+        ChromiumApps.Known(now: {
+            if pthread_main_np() == 0, gate.wait(timeout: .now() + 30) == .success { gate.signal() }
+            return 100
+        }, locate: { $0 == acme ? app : nil })
+    }
+
     @MainActor
     @Test func onTheMainThreadTheFirstQuestionAboutABrandedAppKeepsTheProtectionWithoutRunningTheProbeAndItIsWokenOnceTheBackgroundProbeIsDone() async throws {
         let folder = try Recognition.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = try Recognition.brandedChromium("Acme", name: "Acme", version: "120.0.6099.71", in: folder)
-        let known = Self.known(app)
+        let gate = DispatchSemaphore(value: 0)
+        defer { gate.signal() }
+        let known = Self.knownHoldingBackgroundProbe(app, until: gate)
         #expect(pthread_main_np() != 0, "premise: the test is not on the main thread")
         let wokenAtOnce = known.isBrandedChromium(Self.acme)
         #expect(!wokenAtOnce, "the first question on the main thread ran the branded probe: woken at once")
         #expect(!known.wakesWithEnhancedUserInterface(Self.acme), "a branded app is woken by the release's rule")
+        gate.signal()
         var settled = false
         for _ in 0..<100 where !settled {
             try await Task.sleep(for: .milliseconds(50))
