@@ -70,6 +70,14 @@ Insert's "ID only" (Suggestions), how many texts the clipboard history keeps (Co
 (`useSelection`, Advanced), and a new version's notification turned off (About).
 Then their row shows, with Restore Default. Shown or not, they work as before.
 
+**Icons only.** The sidebar button in the title bar, right of the close, minimize and zoom buttons (or `⌃⌘S`), shrinks
+the sidebar to the pages' icons and gives the page the room; the same button or keys show the names again. The window
+keeps its size. Point at an icon for its page's name. A page's dot and the number of updates at Commands stay, on the
+icon's corner. The search field becomes a magnifying glass: a click on it shows the whole sidebar with the cursor in the
+field, and the sidebar goes back to icons once you clear the search, pick a page or a result, or leave the field empty.
+The button or `⌃⌘S` during a search ends it. With names, the sidebar can be dragged between 200 and 280 points wide.
+The choice is remembered on this Mac only (not in `config.json`, not synced); the names show until you change it.
+
 **Search.** Type in the field at the top of the sidebar and it lists the settings that match as you type (by name, by
 what the row says and by the words they go by, in English and Chinese), each with its page (a group as "More
 Settings › Privacy"); ↑↓ choose one, and ⏎ or a
