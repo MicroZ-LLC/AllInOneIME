@@ -33,6 +33,7 @@ struct MagicKeyPopover: View {
                     if dialog.suggestion != nil { chip }
                 }
                 combinationSlot
+                detailSlot
                 verdictButtons
             }
             .disabled(dialog.stage == .recordingCharacter)
@@ -190,6 +191,17 @@ struct MagicKeyPopover: View {
             default:
                 footer
             }
+        }
+    }
+
+    @ViewBuilder private var detailSlot: some View {
+        if case let .verdict(verdict) = dialog.stage, let detail = verdict.detail {
+            slot {
+                Text(detail)
+                    .font(.system(size: MagicKeyLayout.problemFontSize))
+                    .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
+            }
+            .accessibilityHidden(true)
         }
     }
 

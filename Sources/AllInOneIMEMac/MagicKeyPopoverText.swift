@@ -20,6 +20,12 @@ public enum MagicKeyPopoverText {
     public static var fieldHint: String { tr("点一下，再按新的组合键", "Click, then press the new key combination") }
     public static var turnOff: String { tr("关闭", "Turn Off") }
     public static var openKeyboardShortcuts: String { tr("打开键盘快捷键", "Open Keyboard Shortcuts") }
+    public static var appKeepsElsewhere: String {
+        tr("在文本框里它打开 AllInOneIME，在别处仍打开那个 App。", "In text fields it opens AllInOneIME; elsewhere, the other app.")
+    }
+    public static var needsAccessibility: String {
+        tr("没有「辅助功能」权限，在文本框里它也打开那个 App。", "Without Accessibility, it opens the other app in text fields too.")
+    }
 
     public static func confirmTitle(chord: String, names: String) -> String {
         tr("关闭「\(names)」的 \(chord)？", "Turn off \(chord) for \(names)?")
