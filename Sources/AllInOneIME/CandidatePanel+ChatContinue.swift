@@ -64,9 +64,3 @@ extension CandidateView: PanelAccessibilityButton {
         continueFrame().map { frame in (frame, { @MainActor [weak self] in self?.pointer.handoffClicked(0) }) }
     }
 }
-
-extension CandidateView: NSViewToolTipOwner {
-    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
-        model.chat?.continueButton?.hint ?? ""
-    }
-}

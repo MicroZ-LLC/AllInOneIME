@@ -188,11 +188,17 @@ extension CandidateView {
         }
     }
 
+    static func accentInk(dark: Bool) -> NSColor {
+        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
+        return dark ? accent.blended(withFraction: 0.25, of: .white) ?? accent : accent.blended(withFraction: 0.2, of: .black) ?? accent
+    }
+
     func drawFooter(dark: Bool) {
         let inset = Metrics.padding + Metrics.rowInsetX
         Self.hairline(y: footerY, from: inset, to: bounds.width - inset)
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
-        var right = bounds.width - inset
+        drawSettingsButton(dark: dark)
+        var right = settingsFrame.map { $0.minX - SettingsButtonMetrics.gap } ?? bounds.width - inset
         if let detail = model.detail {
             let text = NSAttributedString(string: detail, attributes: [.font: Fonts.detail, .foregroundColor: palette.footerColor])
             let size = text.size()

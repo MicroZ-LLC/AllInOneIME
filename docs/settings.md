@@ -2,6 +2,10 @@
 
 # Settings (new)
 
+Open it with a click on the gear at the bottom right of the command panel (type the magic key, `@` by default), with
+`@settings` and the second row, **AllInOneIME Settings** (the first is macOS System Settings), from the input menu's
+**Settings…**, or with the "AllInOneIME Settings" app.
+
 Settings has six pages in the sidebar, in this order, and opens on Common:
 
 - **Common**: the settings most people need. First, a field to say what to change ("translate into English and
