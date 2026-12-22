@@ -356,7 +356,7 @@ extension CandidateView {
             return
         }
         if let emoji = icon.emoji {
-            let text = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8)])
+            let text = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8), .foregroundColor: NSColor.labelColor])
             let size = text.size()
             text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
             return
