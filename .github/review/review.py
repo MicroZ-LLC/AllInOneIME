@@ -55,8 +55,9 @@ def gh(*args: str, body: dict | None = None):
 
 
 def prompt_for(base: str, head: str, title: str, description: str, repo: str) -> str:
-    fixed = sh("git", "show", f"{base}:.github/review/prompt.md", check=False) or \
-        (ROOT / ".github/review/prompt.md").read_text()
+    fixed = sh("git", "show", f"{base}:.github/review/prompt.md", check=False)
+    if not fixed.strip():
+        raise RuntimeError(f".github/review/prompt.md could not be read at the base {base}")
     diff = sh("git", "diff", "--no-color", f"{base}...{head}")
     if len(diff) > MAX_DIFF:
         diff = diff[:MAX_DIFF] + f"\n[... cut: the whole diff is `git diff {base}...{head}`]\n"
