@@ -686,7 +686,7 @@ final class CandidateView: NSView {
             y = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight
         }
         naturalWidth = width
-        width = max(width, minimumWidth)
+        width = model.keepsWidth && minimumWidth > 0 ? minimumWidth : max(width, minimumWidth)
         for i in rowLayouts.indices where !horizontal {
             rowLayouts[i].frame.size.width = width - 2 * p
         }
