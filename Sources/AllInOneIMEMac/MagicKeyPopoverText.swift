@@ -5,8 +5,6 @@ public enum MagicKeyPopoverText {
     public static var combination: String { tr("组合键", "Key combination") }
     public static var atLineStart: String { tr("行首", "at line start") }
     public static var pressCharacter: String { tr("输入一个符号…", "Type a symbol…") }
-    public static var noneChoice: String { tr("无", "None") }
-    public static var noneHelp: String { tr("不用字符打开命令", "Don't open the commands with a character") }
     public static var characterHint: String { tr("点一下，再按新的字符", "Click, then type the new character") }
     public static var press: String { tr("点按以录制", "Click to record") }
     public static var pressRecording: String { tr("按下组合键（最多两个键）…", "Press up to two keys…") }

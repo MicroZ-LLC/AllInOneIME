@@ -170,7 +170,7 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   the paste guard, and clipboard history with Tab worked. The magic key in an empty box and the kept draft did not;
   both are changed by code after that test and not yet tested on screen again. ⏎ on a row was not tested: with
   Accessibility allowed it never reaches any app, and without it Lark is now kept from it as Slack is.
-- **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app. The character opens the commands at the start of a line in every app and input; with None chosen only the key combination does (from the code, not tested on screen).
+- **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app. It replaces the character, which opens the commands at the start of a line in every app and input while no key combination is set (from the code, not tested on screen).
 
 ## How to tell for an app that is not listed
 

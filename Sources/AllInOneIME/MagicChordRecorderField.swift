@@ -7,6 +7,8 @@ struct MagicChordRecorderField: View {
     @ObservedObject var settings: SettingsModel
 
     private var recording: Bool { dialog.stage == .recording }
+    private var selected: Bool { !recording && dialog.stage != .recordingCharacter && settings.config.magicChord != nil && dialog.shownChord == settings.config.magicChord }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
     private var removable: Bool { dialog.allowsRemove && settings.config.magicChord != nil }
 
     var body: some View {
@@ -22,6 +24,7 @@ struct MagicChordRecorderField: View {
             .accessibilityValue(settings.config.magicChord.map { MagicChord.spokenName($0, language: UIText.language) }
                                 ?? MagicKeyPopoverText.none)
             .accessibilityHint(MagicKeyPopoverText.fieldHint)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .help(MagicKeyPopoverText.fieldHint)
             if removable {
                 Button { dialog.removeChord() } label: {
@@ -35,10 +38,10 @@ struct MagicChordRecorderField: View {
         }
         .fixedSize(horizontal: true, vertical: false)
         .frame(height: MagicKeyLayout.recorderHeight)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+        .background(shape.fill(selected ? Color.accentColor.opacity(0.15) : Color(nsColor: .textBackgroundColor)))
         .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(recording ? Color.accentColor : Color.magicKey(MagicKeyPalette.border), lineWidth: recording ? 2 : 1)
+            shape.strokeBorder(recording || selected ? Color.accentColor : Color.magicKey(MagicKeyPalette.border),
+                               lineWidth: recording ? 2 : (selected ? 1.5 : 1))
         }
     }
 

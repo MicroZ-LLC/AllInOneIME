@@ -161,31 +161,15 @@ final class MagicKeyDialog: ObservableObject {
         stage = .idle
     }
 
-    func chooseNone() {
-        guard settings.config.magicChord != nil, settings.config.commandTriggerOn else { return }
-        characterListener.stop()
-        settings.config.commandTriggerOn = false
-        settings.save()
-        stage = .idle
-        finished = true
-    }
-
-    func chooseCharacter() {
-        guard settings.config.magicChord != nil, !settings.config.commandTriggerOn else { return }
-        characterListener.stop()
-        settings.config.commandTriggerOn = true
-        settings.save()
-        stage = .idle
-        finished = true
-    }
-
     private func heardCharacter(_ state: MagicCharacterRecorder.State) {
         switch state {
         case let .recorded(character):
             stage = .idle
             guard character != settings.config.commandTrigger || !settings.config.commandTriggerOn else { return }
             settings.config.chooseCommandTrigger(character)
+            UIText.magicChord = nil
             settings.save()
+            MagicChordStatus.shared.recheck(model: settings)
             finished = true
         case let .refused(typed, problem): stage = .characterRefused(problem.message(typed: typed, language: language))
         case .cancelled: stage = .idle

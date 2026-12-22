@@ -16257,53 +16257,6 @@
         }
       }
     },
-    "Don't open the commands with a character" : {
-      "comment" : "不用字符打开命令",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Befehle nicht mit einem Zeichen öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No abrir los comandos con un carácter"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne pas ouvrir les commandes avec un caractère"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文字ではコマンドを開かない"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "문자로 명령을 열지 않음"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não abrir os comandos com um caractere"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不用字元開啟指令"
-          }
-        }
-      }
-    },
     "Don't put a user name, password or token in the address: let git's credential helper keep them (git help credential)." : {
       "comment" : "地址里不要写用户名、密码或令牌：交给 git 的凭据助手保存（git help credential）。",
       "localizations" : {
@@ -25824,53 +25777,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不打錯字的 App："
-          }
-        }
-      }
-    },
-    "None" : {
-      "comment" : "无",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keins"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ninguno"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "なし"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "없음"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無"
           }
         }
       }

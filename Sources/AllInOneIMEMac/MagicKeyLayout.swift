@@ -10,7 +10,7 @@ public enum MagicKeyLayout {
     public static let popoverBottomPadding: CGFloat = 16
     public static let characterKeySize: CGFloat = 34
     public static let tileGap: CGFloat = 10
-    public static let noneTileMinWidth: CGFloat = 58
+    public static let characterTileMinWidth: CGFloat = 58
     public static let tileSidePadding: CGFloat = 12
     public static let recorderHeight: CGFloat = 40
     public static let recorderKeyHeight: CGFloat = 26
