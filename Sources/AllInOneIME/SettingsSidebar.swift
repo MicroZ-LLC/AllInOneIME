@@ -214,7 +214,7 @@ struct SettingsSidebarRow: View {
             HStack {
                 Text(page.title).font(.system(size: 13.5)).lineLimit(1).padding(.leading, 4)
                 Spacer(minLength: 4)
-                if let worst { dot(worst) }
+                if let worst { dot(worst).padding(.trailing, 5) }
             }
         } icon: {
             icon
@@ -227,8 +227,8 @@ struct SettingsSidebarRow: View {
             .overlay(alignment: .topTrailing) {
                 if let worst { dot(worst).offset(x: 4, y: -3) }
             }
-            .overlay(alignment: .bottomTrailing) {
-                if updates > 0 { count.offset(x: 8, y: 4) }
+            .overlay(alignment: worst == nil ? .topTrailing : .bottomTrailing) {
+                if updates > 0 { count.offset(x: 8, y: worst == nil ? -5 : 4) }
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
