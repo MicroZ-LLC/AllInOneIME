@@ -87,6 +87,18 @@ At the start of a line type the magic key, a command and its text, then ⏎: @im
 
 在行首打魔法键、命令和文字，按 ⏎：@improve 润色（三种说法）；@translate 翻译成「翻译成」里的语言；@question 问 AI；@reply 给一条消息写三条回复；@agent 交给编程 agent；@tasks 列出后台的 Claude Code 任务；@open 打开文件、App 和网址；@note 存笔记；@reminder 加提醒；@js 运行一行 JavaScript；@imessage 发信息；@settings 打开设置；@reportissue 打开填好的 GitHub issue。@ 后面打别的，列表会说能拿它做什么（普通的话：「问 AI」排第一）。
 
+## The last AI result and rewrite marks / 刚才的结果和改写标记
+Left the field? Within 10 minutes, type the magic key in the same field, nothing after it: the second row, such as Last @improve · 3 versions, opens the results again without asking the AI. Kept in memory only; a password field, lock, sleep or Forget All clears it.
+On @improve's versions and a rewrite as typed, changed words are underlined; a changed, missing or new number, date, address or name is orange. When more than half changed, only the orange. A hint: read before you send.
+
+离开了输入框？10 分钟内在同一个输入框里只打魔法键：第二行（如「刚才的 @improve · 3 个版本」）重新打开结果，不再问 AI。只留在内存里；密码框、锁屏、睡眠或「全部忘掉」会清掉。
+@improve 的版本和打字改写的结果里，改过的词画线；变了、少了或多出来的数字、日期、地址、名字标橙色。改动过半时只标橙色。仅供提醒，发送前请看一遍。
+
+## Spaces between Chinese and English / 中英文之间的空格
+Learned from you: type a space between Chinese and English by hand three times in a row, and AllInOneIME says so once, then adds it as you pick words in Chinese pinyin. Delete an added space and go on without it twice in a row, and it stops; forgetting it in Learned… does too. Not at a line's start, beside punctuation, in terminals, code or password fields.
+
+从你的习惯学：连续三次在中文和英文之间手动打空格，AllInOneIME 提示一次，之后用拼音选词时自动加。连续两次删掉加的空格接着打，就停止；在「学到的内容…」里忘掉也行。行首、标点旁、终端、代码和密码框里不加。
+
 ## Emoji, amounts and dates by name / 按名字找表情、金额和日期
 After the magic key, a name finds an emoji or symbol (@party, @箭头), an amount gives Chinese capitals (@12345.6), a day gives its date in several forms (@today). ⏎ inserts the chosen row.
 
