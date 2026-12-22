@@ -148,7 +148,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
 
     private mutating func standsFree(_ page: Tree.Element) -> Bool {
         guard let own = read(page, kAXSubroleAttribute) else { return false }
-        if ConversationComposerRules.overlays(role: webAreaRole, subrole: own) { return halt(.leftOut) }
+        if ConversationComposerRules.refusesPage(role: webAreaRole, subrole: own) { return halt(.leftOut) }
         var current = page
         for _ in 0..<Self.levels {
             guard !tree.timeUp else { return halt(.notWhole) }
@@ -159,7 +159,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
             guard let role = roleOf(parent) else { return false }
             if role == kAXWindowRole as String { return true }
             guard let subrole = read(parent, kAXSubroleAttribute) else { return false }
-            if ConversationComposerRules.overlays(role: role, subrole: subrole) { return halt(.leftOut) }
+            if ConversationComposerRules.refusesPage(role: role, subrole: subrole) { return halt(.leftOut) }
             if role == webAreaRole, !surveyed(parent, chain: []) { return false }
             current = parent
         }
