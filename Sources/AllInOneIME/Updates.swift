@@ -533,7 +533,7 @@ final class UpdateController: ObservableObject {
     func install() -> String? {
         guard task == nil, let manifest = state.manifest, updater.availability(of: manifest) == .available else { return nil }
         guard updatesInPlace else {
-            NSWorkspace.shared.open(Self.releasesPage)
+            NSWorkspace.shared.openWithoutWaiting(Self.releasesPage)
             return nil
         }
         state = .downloading(manifest, nil)

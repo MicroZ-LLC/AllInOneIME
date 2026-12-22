@@ -98,8 +98,15 @@ extension RevA {
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
         pump(0.3)
+        pump(10) { selectionMayBeRead(in: app) }
         controller.composer.setInputMode(.english)
         say("tapClient", controller.client() != nil)
+    }
+
+    static func selectionMayBeRead(in app: String) -> Bool {
+        let trigger = KeyEvent(keyCode: 0x32, characters: "~", modifiers: .shift)
+        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+        return controller.session.fieldWants(for: trigger, given: context).contains(.selection)
     }
 
     static func kind(_ name: String) -> (String, RangeHandling) {

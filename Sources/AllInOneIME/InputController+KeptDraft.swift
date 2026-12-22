@@ -31,7 +31,7 @@ extension AllInOneIMEInputController {
             } else if let left = keeper.caret, let now = client?.selectedRange(), left.location != NSNotFound,
                       now.location != NSNotFound, !NSEqualRanges(left, now) {
                 dropKeptDraft("the caret is elsewhere: another field of the app")
-            } else if keeper.noElement, !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
+            } else if keeper.needsKnownCaret(fieldApp(field.app)), !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
                 dropKeptDraft("no element is told and the caret is not known to be the same")
             } else {
                 session.holdKeptDraft()
@@ -250,6 +250,10 @@ final class DraftKeeper {
         DispatchQueue.main.asyncAfter(deadline: .now() + life, execute: expiry)
     }
 
+    func needsKnownCaret(_ app: FieldApp) -> Bool {
+        noElement && app.chromiumPage && !FieldInfo(app: app.id).tellsNoField
+    }
+
     func caretIsKnownAndSame(as now: NSRange?) -> Bool {
         guard let left = caret, let now, left.location != NSNotFound, now.location != NSNotFound else { return false }
         return NSEqualRanges(left, now)
@@ -291,7 +295,7 @@ final class DraftKeeper {
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
                     let silent = field.tellsNoField || (app.chromium || app.chromiumPage) && self.noElement && !now.told
-                    if silent, self.noElement, !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
+                    if silent, self.needsKnownCaret(app), !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
                         return controller.dropKeptDraft("no element is told and the caret is not known to be the same")
                     }
                     guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),

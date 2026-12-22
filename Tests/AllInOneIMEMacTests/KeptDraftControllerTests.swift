@@ -676,5 +676,5 @@ struct KeptDraftControllerTests {
             return true
         }
     }
-    """#
+    """# + Stable079KeptDraftTests.harness
 }

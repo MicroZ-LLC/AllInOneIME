@@ -195,6 +195,7 @@ enum ControllerOffMainChild {
         var rect = NSRect(x: 420, y: 560, width: 1, height: 18)
         var app = "com.example.offmain"
         var asked = 0
+        var caret: NSRange?
 
         func insertText(_ string: Any!, replacementRange: NSRange) {
             let text = (string as? NSAttributedString)?.string ?? string as? String ?? ""
@@ -210,7 +211,7 @@ enum ControllerOffMainChild {
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {}
         func selectedRange() -> NSRange {
             asked += 1
-            return NSRange(location: (told as NSString).length, length: 0)
+            return caret ?? NSRange(location: (told as NSString).length, length: 0)
         }
         func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
@@ -549,7 +550,7 @@ enum ControllerOffMainChild {
         case "untrusted": OffMain.untrusted()
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")
         default:
-            guard KeptDrafts.run(arguments.first ?? "") else {
+            guard KeptDrafts.run(arguments.first ?? "") || Stable079KeptDrafts.run(arguments.first ?? "") else {
                 print("FAIL way \(arguments.first ?? "")")
                 exit(3)
             }

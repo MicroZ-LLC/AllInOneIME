@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import UserNotifications
 
@@ -183,7 +184,7 @@ final class ScriptTasks {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data(text.utf8).write(to: file, options: .atomic)
-            NSWorkspace.shared.open(file)
+            NSWorkspace.shared.openWithoutWaiting(file)
         } catch {
             log.error("could not write an extension's result: \(String(describing: error), privacy: .public)")
         }

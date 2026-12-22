@@ -207,7 +207,12 @@ enum RevA {
     /// no ⌃V or ⌘V here), and the key answered as `keyAtTap` answers it (`atTap`, `handleKeyDown`).
     static func atTap(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags) -> Bool? {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return nil }
-        if flags.contains(.shift) { event.flags = .maskShift }
+        var asked: CGEventFlags = []
+        if flags.contains(.shift) { asked.insert(.maskShift) }
+        if flags.contains(.control) { asked.insert(.maskControl) }
+        if flags.contains(.option) { asked.insert(.maskAlternate) }
+        if flags.contains(.command) { asked.insert(.maskCommand) }
+        event.flags = asked
         let units = Array(characters.utf16)
         event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
         if controller.client() != nil { return controller.keyAtTap(event) }
