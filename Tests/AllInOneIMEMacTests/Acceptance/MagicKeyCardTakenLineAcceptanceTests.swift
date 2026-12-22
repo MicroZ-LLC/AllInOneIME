@@ -31,56 +31,17 @@ struct MagicKeyCardTakenLineAcceptanceTests {
         ]
     }
 
-    static func card(_ taken: Taken, language: String) -> (head: String, rest: String, next: String) {
-        let name = taken.name(language)
-        let next = MagicKeyText.cardTakenNext(trigger: "~", language: language)
-        let rest = MagicKeyText.sentences(["", next], language: language)
-        let head = ChordInlineText.fittingHead(name, before: rest, width: MagicKeyLayout.cardLineWidth, fontSize: callout) {
-            MagicKeyText.cardTaken(chord: taken.chord, takers: MagicChordTaker.renamingPrimary(of: [taken.taker(name)], to: $0), language: language)
-        }
-        return (head, rest, next)
-    }
-
-    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
-    func theTakenCardWithTheCharacterOnDrawsItsSecondSentenceOnceAndFitsTheLine(_ language: String) {
-        MagicKeyCoreCatalogSupport.withCatalog {
-            for taken in Self.takens() {
-                let (head, rest, next) = Self.card(taken, language: language)
-                let line = head + rest
-                let width = ChordInlineText.width(line, fontSize: Self.callout)
-                #expect(width <= MagicKeyLayout.cardLineWidth, "\(language) \(taken.label): \(width) pt wide: \(line)")
-                #expect(line.components(separatedBy: next).count - 1 == 1, "\(language) \(taken.label): the second sentence is not there exactly once: \(line)")
-                #expect(line.hasSuffix(rest) && !head.contains(next), "\(language) \(taken.label): \(line)")
-                #expect(!head.isEmpty, "\(language) \(taken.label)")
-            }
-        }
-    }
-
-    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
-    func theHeadIsTheFirstSentenceFittedIntoTheRoomTheSecondOneLeaves(_ language: String) {
-        MagicKeyCoreCatalogSupport.withCatalog {
-            for taken in Self.takens() {
-                let (head, rest, _) = Self.card(taken, language: language)
-                let name = taken.name(language)
-                let wanted = ChordInlineText.fitting(name, width: MagicKeyLayout.cardLineWidth - ChordInlineText.width(rest, fontSize: Self.callout), fontSize: Self.callout) {
-                    MagicKeyText.cardTaken(chord: taken.chord, takers: MagicChordTaker.renamingPrimary(of: [taken.taker(name)], to: $0), language: language)
-                }
-                #expect(head == wanted, "\(language) \(taken.label): \(head)")
-            }
-        }
-    }
-
-    @Test func theTakenCardWithTheCharacterOnIsDrawnFromTheHeadAndTheTailAndNotSplitByASuffix() throws {
+    @Test func theTakenCardIsOneFittedLineWhateverTheCharacter() throws {
         let card = try InputMenuWritesTests.source("MagicKeyCard.swift")
-        #expect(card.contains("ChordInlineText.fittingHead("), "the card does not fit the head into the room the tail leaves")
+        let taken = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func taken(", in: card)))
+        #expect(!taken.contains("trigger") && !taken.contains("commandTriggerOn"), "the taken card still depends on the character: \(taken)")
         #expect(!card.contains("hasSuffix(restText)") && !card.contains("dropLast(restText"), "the card still splits the fitted line by its suffix")
-        let fitted = try MagicKeyPopoverWiringAcceptanceTests.window(card, around: "ChordInlineText.fittingHead(", before: 80, after: 360)
-        #expect(fitted.contains("before: restText") && fitted.contains("MagicKeyLayout.cardLineWidth"), "\(fitted)")
-        #expect(card.contains("ChordInlineText.fitting("), "the character-off text is no longer fitted")
+        let fitted = try MagicKeyPopoverWiringAcceptanceTests.window(taken, around: "ChordInlineText.fitting(", before: 80, after: 360)
+        #expect(fitted.contains("MagicKeyText.cardTakenOff(") && fitted.contains("MagicKeyLayout.cardLineWidth"), "\(fitted)")
     }
 
     @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
-    func theCardTextWithTheCharacterOffKeepsTheChordAndFitsTheLine(_ language: String) {
+    func theTakenCardTextKeepsTheChordAndFitsTheLine(_ language: String) {
         MagicKeyCoreCatalogSupport.withCatalog {
             for taken in Self.takens() {
                 let name = taken.name(language)

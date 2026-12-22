@@ -14,12 +14,10 @@ struct MagicKeyPopoverTextRoundSevenAcceptanceTests {
         ("A key combination works anywhere.", "组合键在哪里都能用。", { MagicKeyPopoverText.footer }),
         ("Pick another", "换一个", { MagicKeyPopoverText.tryAnother }),
         ("Use anyway", "仍然使用", { MagicKeyPopoverText.useAnyway }),
-        ("None", "无", { MagicKeyPopoverText.noneChoice }),
         ("None", "无", { MagicKeyPopoverText.none }),
         ("Character", "字符", { MagicKeyPopoverText.character }),
         ("Key combination", "组合键", { MagicKeyPopoverText.combination }),
         ("at line start", "行首", { MagicKeyPopoverText.atLineStart }),
-        ("Don't open the commands with a character", "不用字符打开命令", { MagicKeyPopoverText.noneHelp }),
         ("Click, then type the new character", "点一下，再按新的字符", { MagicKeyPopoverText.characterHint }),
         ("Remove the key combination", "去掉组合键", { MagicKeyPopoverText.remove }),
         ("Click, then press the new key combination", "点一下，再按新的组合键", { MagicKeyPopoverText.fieldHint }),
@@ -34,15 +32,6 @@ struct MagicKeyPopoverTextRoundSevenAcceptanceTests {
         for entry in Self.texts { #expect(entry.text() == entry.english, "en: \(entry.english)") }
         UIText.choice = "zh"
         for entry in Self.texts { #expect(entry.text() == entry.chinese, "zh: \(entry.english)") }
-    }
-
-    @Test func theVoiceOverValueAndTheTileSayTheSameNone() {
-        let saved = UIText.choice
-        defer { UIText.choice = saved }
-        for choice in ["en", "zh"] {
-            UIText.choice = choice
-            #expect(MagicKeyPopoverText.none == MagicKeyPopoverText.noneChoice, "\(choice)")
-        }
     }
 
     @Test func theUnchangedConfirmationTextsStay() {

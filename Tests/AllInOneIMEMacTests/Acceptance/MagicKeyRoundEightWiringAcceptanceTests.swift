@@ -42,18 +42,18 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(card.contains("MagicKeyText.cardTakenOff("))
         let line = try Self.window(card, around: "MagicKeyText.cardLine(", before: 200, after: 400)
         #expect(line.contains("ChordInlineText.text("), "the card line is not drawn through ChordInlineText: \(line)")
-        let taken = try Self.window(card, around: "MagicKeyText.cardTaken(", before: 200, after: 700)
+        let taken = try Self.window(card, around: "MagicKeyText.cardTakenOff(", before: 200, after: 700)
         #expect(taken.contains("ChordInlineText.text("), "the taken text is not drawn through ChordInlineText: \(taken)")
         #expect(card.contains("HStack(alignment: .top, spacing: 16)"))
     }
 
-    @Test func theTakenCardWithTheCharacterOnShowsTheTakenTextThenTheNextTextAndOffShowsOnlyTheOffText() throws {
+    @Test func theTakenCardShowsOnlyTheOffText() throws {
         let card = try Self.source("MagicKeyCard.swift")
         let taken = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func taken(", in: card)))
-        #expect(taken.contains("commandTriggerOn"))
-        #expect(taken.contains("cardTakenOff(") && taken.contains("cardTaken(") && taken.contains("cardTakenNext(trigger:"))
-        #expect(!taken.contains("cardTakenNext(trigger: character"), "the next text still takes an optional character")
-        #expect(taken.contains("MagicKeyText.sentences("))
+        #expect(taken.contains("cardTakenOff("))
+        for gone in ["commandTriggerOn", "cardTaken(", "cardTakenNext(", "MagicKeyText.sentences("] {
+            #expect(!taken.contains(gone), "the taken card still has \(gone)")
+        }
         #expect(taken.contains("exclamationmark.triangle.fill") && taken.contains("MagicKeyPalette.warning") && !taken.contains(".orange"))
     }
 
@@ -80,7 +80,7 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
     @Test func theCardsSecondaryTextsUseThePalette() throws {
         let card = try Self.source("MagicKeyCard.swift")
         let example = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func example(", in: card)))
-        #expect(Self.occurrences(of: #"MagicKeyPalette\.secondaryText"#, in: example).count >= 2, "the e.g. and the also-character texts: \(example)")
+        #expect(Self.occurrences(of: #"MagicKeyPalette\.secondaryText"#, in: example).count >= 1, "the e.g. text: \(example)")
         #expect(!example.contains(".secondary)"), "\(example)")
     }
 
@@ -106,19 +106,7 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(popover.contains("MagicKeyLayout.caretWidth") && popover.contains("MagicKeyLayout.caretHeight"))
         let caret = try Self.window(popover, around: "MagicKeyLayout.caretWidth", before: 500, after: 500)
         #expect(popover.contains("accessibilityReduceMotion"), "the caret does not look at Reduce Motion")
-        #expect(popover.contains("KeyCap(symbol: \"\"") || popover.range(of: #"KeyCap\(symbol: recording \? \"\" : trigger"#, options: .regularExpression) != nil)
-    }
-
-    @Test func theSelectedNoneTileIsMediumPrimaryTextAndNeverAccentText() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let none = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var noneChoice", in: popover)))
-        #expect(none.contains(".fontWeight(.medium)"), "the selected None tile is not medium: \(none)")
-        #expect(none.contains("Color.primary"), "the None text is not the primary colour: \(none)")
-        for line in none.components(separatedBy: "\n") where line.contains("foregroundStyle") || line.contains("let ink") {
-            #expect(!line.contains("Color.accentColor"), "the None text is the accent colour: \(line)")
-        }
-        #expect(none.contains("Color.accentColor.opacity(0.15)"), "the selected fill is gone")
-        #expect(none.contains("strokeBorder"), "the selected border is gone")
+        #expect(popover.range(of: #"KeyCap\(symbol: characterOn && !recording \? trigger : """#, options: .regularExpression) != nil, "the keycap is not empty while the character records")
     }
 
     @Test func theProminentButtonUsesTheProminentFill() throws {

@@ -14,16 +14,6 @@ struct MagicKeyDialogWiringAcceptanceTests {
         return found
     }
 
-    @Test func theDialogCanTurnTheCharacterBackOn() throws {
-        let dialog = try Self.dialog()
-        let body = try #require(MagicChordWiringAcceptanceTests.braced(after: "func chooseCharacter()", in: dialog))
-        #expect(body.contains("settings.config.magicChord != nil"), "chooseCharacter() works with no chord")
-        #expect(body.contains("settings.config.commandTriggerOn"))
-        #expect(body.contains("commandTriggerOn = true"))
-        #expect(body.contains("settings.save()"))
-        #expect(body.contains("finished = true"))
-    }
-
     @Test func theDialogHoldsTheTakersOfOptionSpaceAndLooksThemUpOffTheMainThread() throws {
         let dialog = try Self.dialog()
         #expect(dialog.contains("@Published var recommendedTakers: [MagicChordTaker]?"))
@@ -177,13 +167,13 @@ struct MagicKeyDialogWiringAcceptanceTests {
 
 struct MagicKeyImagesWiringAcceptanceTests {
     static let states = [
-        "card-character", "card-chord", "card-chord-none", "card-chord-taken", "card-none-taken",
-        "popover-character", "popover-chord", "popover-chord-other", "popover-none", "popover-recording-character",
+        "card-character", "card-chord", "card-chord-taken",
+        "popover-character", "popover-chord", "popover-chord-other", "popover-recording-character",
         "popover-recording-chord", "popover-character-refused", "popover-taken", "popover-taken-app",
         "popover-command-letter", "popover-option-letter", "popover-control-letter", "popover-refused-no-hint",
         "popover-chord-other-taken", "popover-nothing-arrived", "popover-turn-off-failed", "card-chord-other",
-        "popover-taken-long-name", "card-chord-taken-long-name", "card-none-taken-long-name",
-        "popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name", "card-none-taken-longer-name",
+        "popover-taken-long-name", "card-chord-taken-long-name",
+        "popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name",
         "card-chord-taken-input-source",
     ]
 

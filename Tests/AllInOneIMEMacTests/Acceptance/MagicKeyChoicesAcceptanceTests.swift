@@ -11,8 +11,6 @@ struct MagicKeyChoicesAcceptanceTests {
     static let characterTexts: [(english: String, chinese: String, text: @Sendable () -> String)] = [
         ("at line start", "行首", { MagicKeyPopoverText.atLineStart }),
         ("Type a symbol…", "输入一个符号…", { MagicKeyPopoverText.pressCharacter }),
-        ("None", "无", { MagicKeyPopoverText.noneChoice }),
-        ("Don't open the commands with a character", "不用字符打开命令", { MagicKeyPopoverText.noneHelp }),
         ("Click, then type the new character", "点一下，再按新的字符", { MagicKeyPopoverText.characterHint }),
         ("None", "无", { MagicKeyPopoverText.none }),
     ]
@@ -31,8 +29,6 @@ struct MagicKeyChoicesAcceptanceTests {
         ("Key combination", "组合键"),
         ("at line start", "行首"),
         ("Type a symbol…", "输入一个符号…"),
-        ("None", "无"),
-        ("Don't open the commands with a character", "不用字符打开命令"),
         ("Click, then type the new character", "点一下，再按新的字符"),
         ("Click to record", "点按以录制"),
         ("Press up to two keys…", "按下组合键（最多两个键）…"),

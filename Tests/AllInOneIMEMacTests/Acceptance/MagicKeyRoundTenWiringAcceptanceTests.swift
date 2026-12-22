@@ -238,7 +238,7 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
 
     @Test func theRenderToolHasTheNewShotsAndTheLongerName() throws {
         let images = try Self.source("MagicKeyImages.swift")
-        for shot in ["popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name", "card-none-taken-longer-name"] {
+        for shot in ["popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name"] {
             #expect(images.contains("\"\(shot)\""), "no shot \(shot)")
         }
         #expect(images.contains("Contoso Remote Desktop Connection Manager Enterprise") && images.contains("com.contoso.remotedesktop"))

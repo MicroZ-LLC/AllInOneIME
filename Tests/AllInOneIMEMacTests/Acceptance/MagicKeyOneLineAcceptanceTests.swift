@@ -68,9 +68,6 @@ struct MagicKeyOneLineAcceptanceTests {
         var lines: [String] = []
         for (taker, chord) in takers(language: language) where taker.kind != .unknownApp {
             lines.append(MagicKeyText.cardTakenOff(chord: chord, takers: [taker], language: language))
-            let taken = MagicKeyText.cardTaken(chord: chord, takers: [taker], language: language)
-            let next = MagicKeyText.cardTakenNext(trigger: "~", language: language)
-            lines.append(MagicKeyText.sentences([taken, next], language: language))
         }
         return lines
     }
@@ -113,7 +110,7 @@ struct MagicKeyOneLineAcceptanceTests {
     func everyCardWarningFitsOneLine(_ language: String) {
         let size = NSFont.preferredFont(forTextStyle: .callout).pointSize
         let lines = MagicKeyCoreCatalogSupport.withCatalog { Self.cardWarnings(language: language) }
-        #expect(lines.count == 8, "\(lines.count) lines")
+        #expect(lines.count == 4, "\(lines.count) lines")
         for line in lines {
             let width = Self.width(line, fontSize: size)
             #expect(width <= Self.cardLimit, "\(language): \(width) pt wide, limit \(Self.cardLimit): \(line)")
@@ -143,16 +140,10 @@ struct MagicKeyOneLineAcceptanceTests {
     @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
     func theCardWarningOfSeveralTakersFitsOneLine(_ language: String) {
         let size = NSFont.preferredFont(forTextStyle: .callout).pointSize
-        let lines = MagicKeyCoreCatalogSupport.withCatalog { () -> [String] in
-            var lines: [String] = []
-            for (chord, takers) in Self.mixedLists(language: language) {
-                lines.append(MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language))
-                let taken = MagicKeyText.cardTaken(chord: chord, takers: takers, language: language)
-                lines.append(MagicKeyText.sentences([taken, MagicKeyText.cardTakenNext(trigger: "~", language: language)], language: language))
-            }
-            return lines
+        let lines = MagicKeyCoreCatalogSupport.withCatalog {
+            Self.mixedLists(language: language).map { MagicKeyText.cardTakenOff(chord: $0.0, takers: $0.1, language: language) }
         }
-        #expect(lines.count == 10)
+        #expect(lines.count == 5)
         for line in lines {
             let width = Self.width(line, fontSize: size)
             #expect(width <= Self.cardLimit, "\(language): \(width) pt wide, limit \(Self.cardLimit): \(line)")

@@ -39,7 +39,7 @@ struct MagicKeyRoundNineDocsAcceptanceTests {
 
     @Test func theChinesePageNamesTheNewTexts() throws {
         let text = try Self.squashed("docs/zh-CN/settings.md")
-        let parts = ["没有收到这个组合键。可能被 macOS 或别的 App 占用了。", "按下组合键（最多两个键）…", "也可在行首输入 ~", "仍可在行首输入 ~。", "按 Esc 取消。"]
+        let parts = ["没有收到这个组合键。可能被 macOS 或别的 App 占用了。", "按下组合键（最多两个键）…", "按 Esc 取消。"]
         for part in parts {
             #expect(text.contains(part.components(separatedBy: .whitespaces).joined()), "docs/zh-CN/settings.md does not say \"\(part)\"")
         }
@@ -49,6 +49,6 @@ struct MagicKeyRoundNineDocsAcceptanceTests {
 
     @Test func theChineseCardExampleOfATakenCombinationIsTheNewText() throws {
         let text = try Self.squashed("docs/zh-CN/settings.md")
-        #expect(text.range(of: "占用了[⌘⌥⌃⇧]+␣。仍可在行首输入~。", options: .regularExpression) != nil, "no zh card example of a taken combination")
+        #expect(text.range(of: "占用了[⌘⌥⌃⇧]+␣，魔法键现在不能用。请点『更换』。", options: .regularExpression) != nil, "no zh card example of a taken combination")
     }
 }
