@@ -5,7 +5,6 @@ import Testing
 struct LarkMarkedAncestorAcceptanceTests {
     static let markedRoles = ["AXLandmarkSearch", "AXSearchField", "AXDialog", "AXAlert", "AXStatus", "AXTooltip",
                               "AXLandmarkNavigation"]
-    static let plainRoles = ["AXGroup", "AXLandmarkMain", "AXLandmarkRegion"]
 
     static func treeWithAncestor(role: String) -> LarkTree {
         let tree = LarkTree.bare()
@@ -31,8 +30,8 @@ struct LarkMarkedAncestorAcceptanceTests {
         #expect(ConversationComposerRules.refuses(role: role, subrole: nil), "\(role) with no subrole is not refused")
     }
 
-    @Test(arguments: plainRoles)
-    func theComposerRulesDoNotRefuseAnOrdinaryRoleWithNoSubrole(role: String) {
-        #expect(!ConversationComposerRules.refuses(role: role, subrole: nil), "\(role) with no subrole is refused")
+    @Test(arguments: [nil, "AXLandmarkMain", "AXLandmarkRegion"] as [String?])
+    func theComposerRulesDoNotRefuseAGroupThatIsUnmarkedOrTheMainLandmarkOrARegion(subrole: String?) {
+        #expect(!ConversationComposerRules.refuses(role: kAXGroupRole as String, subrole: subrole), "AXGroup with subrole \(subrole ?? "nil") is refused")
     }
 }
