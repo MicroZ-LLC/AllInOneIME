@@ -204,7 +204,8 @@ extension WV {
         pump(0.5)
         _ = AllInOneIMEInputController.chromiumApps.isChromium(app)
         pump(0.5)
-        let probing = Mirror(reflecting: AllInOneIMEInputController.chromiumApps.branded).children.first { $0.label == "probing" }?.value as? Set<String>
+        let branded = Mirror(reflecting: AllInOneIMEInputController.chromiumApps).children.first { $0.label == "branded" }?.value
+        let probing = branded.flatMap { Mirror(reflecting: $0).children.first { $0.label == "probing" }?.value as? Set<String> }
         say("probeHeld", probing?.contains(app) ?? false)
         return gate
     }
