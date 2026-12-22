@@ -52,7 +52,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 - A browser gives the page. An Electron app gives its page. Finder gives the selected files. Any other app gives the
   window's title and visible text.
 - Electron apps (Slack, Discord) build their Accessibility tree only when asked. The input method asks for it.
-  Chromium browsers, apps built on Microsoft's Chromium web view (Teams), and apps built like Chrome under a name of
+  Chromium browsers, apps built on Microsoft's Chromium web view (Teams), and chat apps built like Chrome under a name of
   their own (Lark), are woken for the read and let go after it.
 
 | App | State | Notes |
@@ -176,7 +176,7 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 
 The window features work only where the app shows its text to Accessibility. Accessibility Inspector (in Xcode's
 developer tools) shows what an app gives: point it at the messages. Electron apps and Chromium browsers show their text
-only once their tree is woken; the input method wakes those two kinds, Teams, and apps built like Chrome under a name of their own (Lark), not other web views. Where the
+only once their tree is woken; the input method wakes those two kinds, Teams, and chat apps built like Chrome under a name of their own (Lark), not other web views. Where the
 app gives only buttons or nothing, as WeChat and Zoom do, use a screenshot or copied text with ⌃V. Everything in
 "Features that work in every app" works there either way.
 

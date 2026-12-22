@@ -3,7 +3,11 @@ import ApplicationServices
 import CoreGraphics
 import Foundation
 
-struct ConversationWebArea<Tree: AccessibilityTree> {
+public protocol FocusTellingTree: AccessibilityTree {
+    func answer(focusOf element: Element) -> AccessibilityAnswer<Bool>
+}
+
+public struct ConversationWebArea<Tree: FocusTellingTree> {
     struct Text {
         let element: Tree.Element
         let frame: CGRect
@@ -27,19 +31,19 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
 
     let tree: Tree
     let characters: Int, elements: Int
-    private(set) var refusal: ConversationWebAreaRefusal?
-    private(set) var cutShort = false
-    private(set) var web: Tree.Element?
-    private(set) var messageNodes = 0
-    private(set) var snapshot: ConversationListSnapshot<Tree.Element>?
+    public private(set) var refusal: ConversationWebAreaRefusal?
+    public private(set) var cutShort = false
+    public private(set) var web: Tree.Element?
+    public private(set) var messageNodes = 0
+    public private(set) var snapshot: ConversationListSnapshot<Tree.Element>?
     private var newestRead: (element: Tree.Element, value: String)?
     private var contributors: [Tree.Element] = []
 
-    init(tree: Tree, characters: Int, elements: Int) {
+    public init(tree: Tree, characters: Int, elements: Int) {
         (self.tree, self.characters, self.elements) = (tree, characters, elements)
     }
 
-    mutating func source(composer: Tree.Element) -> FrontContext.Source? {
+    public mutating func source(composer: Tree.Element) -> FrontContext.Source? {
         guard !tree.timeUp else { return stop(.notWhole) }
         guard allows(composer), let chain = ancestors(of: composer), let page = chain.last?.element else { return nil }
         web = page
@@ -136,7 +140,7 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         return refusal == nil ? stop(.notInPage) : nil
     }
 
-    mutating func dialog(in page: Tree.Element) -> Bool? {
+    public mutating func dialog(in page: Tree.Element) -> Bool? {
         if surveyed(page, chain: []) { return false }
         return refusal == .dialog ? true : nil
     }

@@ -52,7 +52,7 @@ extension ConversationWebArea {
         return only
     }
 
-    mutating func texts(of snapshot: ConversationListSnapshot<Tree.Element>) -> [Tree.Element]? {
+    public mutating func texts(of snapshot: ConversationListSnapshot<Tree.Element>) -> [Tree.Element]? {
         collected(snapshot.list, frame: snapshot.frame)?.texts.map(\.element)
     }
 

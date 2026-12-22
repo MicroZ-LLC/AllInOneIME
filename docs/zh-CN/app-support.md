@@ -46,7 +46,7 @@
 
 - 聊天 App：读你打字的那个对话里的消息。那个对话读不到时，什么都不读。窗口的其他部分（别的聊天）从不拿来代替。
 - 浏览器读网页。Electron App 读它的页面。访达读选中的文件。其他 App 读窗口的标题和看得见的文字。
-- Electron App（Slack、Discord）只在有人要时才建立「辅助功能」的树，输入法会去要。Chromium 浏览器、用微软 Chromium 网页视图做的 App（Teams），以及像 Chrome 一样构建、只是换了名字的 App（Lark），读之前叫醒，读完放开。
+- Electron App（Slack、Discord）只在有人要时才建立「辅助功能」的树，输入法会去要。Chromium 浏览器、用微软 Chromium 网页视图做的 App（Teams），以及像 Chrome 一样构建、只是换了名字的聊天 App（Lark），读之前叫醒，读完放开。
 
 | App | 状态 | 说明 |
 |---|---|---|
@@ -153,7 +153,7 @@ Outlook、Spark（正式语气；一条回复就是一封邮件的正文）。
 ## 没列出的 App 怎么判断
 
 窗口类的功能只在 App 把文字给「辅助功能」的地方能用。「辅助功能检查器」（Xcode 的开发者工具里）显示一个 App 给了什么：
-把它指向消息。Electron App 和 Chromium 浏览器要叫醒树之后才显示文字；输入法会叫醒这两类、Teams 和像 Chrome 一样构建、只是换了名字的 App（Lark），不叫醒其他网页视图。
+把它指向消息。Electron App 和 Chromium 浏览器要叫醒树之后才显示文字；输入法会叫醒这两类、Teams 和像 Chrome 一样构建、只是换了名字的聊天 App（Lark），不叫醒其他网页视图。
 App 只给按钮或什么都不给时，像微信和 Zoom，就截图或复制文字，再按 ⌃V。「在所有 App 里都能用的功能」在那里照样能用。
 
 要报告某个 App 不能用，打 `@reportissue` 加一句话，或用设置 →「关于」→「报告问题…」。两者都打开 GitHub 的新问题页并预先填好；
