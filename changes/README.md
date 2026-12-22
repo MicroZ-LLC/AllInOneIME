@@ -8,6 +8,7 @@ release writes the fragments into both changelogs and removes them.
 ```markdown
 ---
 section: Fixed
+guide: none
 ---
 
 ## en
@@ -21,6 +22,9 @@ section: Fixed
 
 - `section` is `Added`, `Changed` or `Fixed` (新增, 变更, 修复 in the Chinese changelog). A change with entries in two
   sections writes a fragment for each (`caps-lock.md`, `caps-lock-fixed.md`).
+- `guide` is what the change does to the user guide on allinoneime.com/guide: the pages you updated, in both languages
+  (`guide: commands/reply, features/voice-input` for `docs/guide/commands/reply.md` and `docs/zh-CN/guide/commands/reply.md`,
+  and so on), or `none` when no step, key or name in it changes. A new feature gets a page (`docs/guide/README.md`).
 - Under `## en` and `## zh-CN`, the same entries, each a `- ` list item, written like the changelog's: what the user
   sees and does, keys, commands and config names in backticks. A long entry may go on in lines indented by two spaces.
 - `python3 Scripts/changelog.py check` checks the fragments (`make lint` runs it, and fails a change that edits a

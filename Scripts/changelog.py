@@ -16,14 +16,17 @@
 #
 #   - 同一条，用中文。
 #
-# section is Added, Changed or Fixed; both languages have the same entries, each a `- ` list item (a long one may go on
+# section is Added, Changed or Fixed. guide: (docs/guide/README.md) names the user guide's pages this change updates, as
+# commands/reply, features/voice-input, or says none; a fragment new since REF needs it, and each page named has to have
+# changed too, in English (docs/guide/) and Chinese (docs/zh-CN/guide/). Both languages have the same entries, each a `- ` list item (a long one may go on
 # in lines indented by two spaces). A release writes the fragments into both changelogs, after the entries their
 # unreleased section already has (from before fragments), oldest commit first, and removes them. changes/README.md is
 # the guide, not a fragment. Python 3.9 (macOS's), nothing to install.
 #
 #   Scripts/changelog.py check [--base REF]        the fragments are well formed; with REF (make lint's LINT_BASE, CI's:
 #                                                  the PR's base), also that neither changelog's unreleased section
-#                                                  changed since this branch left REF (their merge base)
+#                                                  changed since this branch left REF (their merge base), and that the
+#                                                  new fragments say which pages of the user guide they changed
 #   Scripts/changelog.py preview                   what `release` would print: the next release's notes, unreleased
 #                                                  entries and fragments together; it changes nothing
 #   Scripts/changelog.py release X.Y.Z YYYY-MM-DD  dates the unreleased section X.Y.Z in both changelogs (adding one
@@ -44,6 +47,8 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parent.parent
 FRAGMENTS = "changes"
 GUIDE = "README.md"
+PAGES = ("docs/guide", "docs/zh-CN/guide")  # the user guide on the website, in each language
+PAGE = re.compile(r"[a-z0-9-]+(?:/[a-z0-9-]+)*")
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.md")
 SECTIONS = ("Added", "Changed", "Fixed")
 # Where a new subsection goes among a version's: in this order, and before any other (Development, Upgrading).
@@ -74,6 +79,7 @@ class Fragment(NamedTuple):
     name: str  # changes/<slug>.md
     section: str
     entries: dict  # a language's key → its entries, each a "- " item, its indented lines after "\n"
+    guide: list | None = None  # the user guide's pages it changed, [] for none, None where it doesn't say
 
 
 class Version(NamedTuple):
@@ -100,12 +106,18 @@ def parse(name: str, text: str) -> Fragment:
     fields = {}
     for line in filter(str.strip, lines[1:end]):
         key, colon, value = line.partition(":")
-        if not colon or key.strip() != "section":
-            raise Problem(f"{name}: the front matter has section: and nothing else, not {line.strip()!r}")
+        if not colon or key.strip() not in ("section", "guide"):
+            raise Problem(f"{name}: the front matter has section: and guide:, not {line.strip()!r}")
         fields[key.strip()] = value.strip()
     section = fields.get("section")
     if section not in SECTIONS:
         raise Problem(f"{name}: section is Added, Changed or Fixed, not {section!r}")
+    guide = None
+    if "guide" in fields:
+        guide = [] if fields["guide"] == "none" else [page.strip() for page in fields["guide"].split(",")]
+        if not all(PAGE.fullmatch(page) and page != "none" for page in guide):
+            raise Problem(f"{name}: guide is none, or the pages changed (commands/reply, features/voice-input), not "
+                          f"{fields['guide']!r}")
 
     keys = [language.key for language in LANGUAGES]
     entries: dict = {}
@@ -138,7 +150,7 @@ def parse(name: str, text: str) -> Fragment:
     if len(entries["en"]) != len(entries["zh-CN"]):
         raise Problem(f"{name}: ## en has {len(entries['en'])} entries and ## zh-CN {len(entries['zh-CN'])}: "
                       f"each entry is in both languages")
-    return Fragment(name, section, entries)
+    return Fragment(name, section, entries, guide)
 
 
 def committed(root: Path) -> dict:
@@ -262,6 +274,29 @@ def notes(versions: list) -> str:
     return "\n\n---\n\n".join(parts) + "\n"
 
 
+# MARK: the user guide
+
+def guide_problems(root: Path, fork: str, found: list) -> list:
+    """What the fragments new since `fork` leave unsaid or undone about the user guide."""
+    before = set(git(root, "ls-tree", "-r", "--name-only", fork, "--", FRAGMENTS).split("\n"))
+    changed = set(git(root, "diff", "--name-only", "--no-renames", fork, "--", *PAGES).split("\n"))
+    changed |= set(git(root, "ls-files", "--others", "--exclude-standard", "--", *PAGES).split("\n"))
+    problems = []
+    for fragment in found:
+        if fragment.name in before:
+            continue
+        if fragment.guide is None:
+            problems.append(f"{fragment.name}: say in its front matter what this change does to the user guide: guide: "
+                            f"commands/reply (the pages you updated, in {PAGES[0]}/ and {PAGES[1]}/), or guide: none "
+                            f"when no step, key or name in it changes")
+            continue
+        missing = [f"{folder}/{page}.md" for page in fragment.guide for folder in PAGES
+                   if f"{folder}/{page}.md" not in changed]
+        if missing:
+            problems.append(f"{fragment.name}: its guide: names pages this change doesn't touch: {', '.join(missing)}")
+    return problems
+
+
 # MARK: commands
 
 def check(root: Path, base: str | None) -> str:
@@ -282,6 +317,7 @@ def check(root: Path, base: str | None) -> str:
                 problems.append(f"{language.path}: its unreleased section ({now[0]}) was edited since {base}: write "
                                 f"the entry in a fragment instead, {FRAGMENTS}/<slug>.md ({FRAGMENTS}/{GUIDE} says "
                                 f"how), and leave the changelogs to the release")
+        problems += guide_problems(root, fork, found)
         said += f", and neither changelog's unreleased section edited since {base}"
     if problems:
         raise Problem("\n".join(problems))

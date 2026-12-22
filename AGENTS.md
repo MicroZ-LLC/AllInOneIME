@@ -73,12 +73,17 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     (`changes/README.md` shows one), written like the entries in `CHANGELOG.md`: what the user sees and does, keys,
     commands and config names in backticks. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` aren't edited by hand: the release
     writes the fragments into them (`Scripts/changelog.py release`) **(checked: `make lint`)**.
+    The fragment's `guide:` line says what the change does to the user guide on the website, which is built from
+    `docs/guide/` and `docs/zh-CN/guide/` at each release: the pages it updates, in both languages, or `none` when no
+    step, key or name a user reads there changes. A new feature or command gets a page of its own **(checked: `make
+    lint` for the line and the pages it names, UserGuidePagesTests for a command without a page)**.
     The page that describes it changes too: the README stays short and links to one page per feature under `docs/`
     (Chinese: `docs/zh-CN/`), and `docs/app-support.md` says in which apps each feature works (what was tested, or
     what the code does, marked as such). README.md and README.zh-CN.md change where they themselves describe it;
     English docs are English only. Leave `docs/readme/` (other languages) and the wiki: they're updated at release
     time. *Why: the changelog is the release notes, and one
-    file per change keeps parallel PRs from colliding in it.*
+    file per change keeps parallel PRs from colliding in it. The owner, 2026-12-22: releases come often, and a guide
+    nobody has to remember is the only one that stays right.*
 
 ## Process
 

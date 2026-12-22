@@ -1,0 +1,27 @@
+---
+title: Hand a task to a coding agent
+order: 5
+description: The job is bigger than a question: change code, look into a page, run something.
+---
+
+## When to use it
+
+The job is bigger than a question: change code, look into a page, run something.
+
+## How to use it
+
+1. Install a coding agent first: Claude Code, Gemini CLI or Kiro CLI. Pick it in **Settings → Commands → Agent**.
+2. Type `@agent` and the task, then press `⏎`.
+3. Claude Code works in the background and notifies you when it is done. The others open in Terminal.
+4. Click the notification to open the session and go on.
+
+## Example
+
+| You type | You get |
+|---|---|
+| `@agent why does this page say the build is blocked` | A notification when Claude Code is done |
+
+## Tips
+
+- In Google Chrome it takes the visible part of the page along, so “why is this blocked” is about the page in front of you. This needs Accessibility.
+- See running and finished tasks with `@tasks`.
