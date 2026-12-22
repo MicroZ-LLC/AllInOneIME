@@ -204,7 +204,7 @@ Raycast 的 mode 对应关系：`fullOutput` → `show`，`compact` 和 `silent`
 
 插件用 JavaScript 写，在单独的进程里运行：只能访问它声明的网站（HTTPS），读不到文件，也不能运行别的程序。
 插件来自[插件库](https://github.com/MicroZ-LLC/AllInOneIME-plugins)：它的索引有签名，每个文件都要和索引核对上才装。
-自己写的插件放进 `~/.config/allinoneime/plugins/`（设置 →「命令库」→「文件夹和来源…」→「打开插件文件夹」），算本地插件，标着「你自己的，未经审核」，插件库不会覆盖它。
+自己写的插件放进 `~/.config/allinoneime/plugins/`（设置 →「命令库」→「文件夹和来源」→「打开插件文件夹」），算本地插件，标着「你自己的，未经审核」，插件库不会覆盖它。
 也有不运行代码的「链接」插件：把内容填进网址，在浏览器里打开，比如 `@x 今天天气不错` 打开 X 的发帖框、文字已经填好，发不发由你在网页上决定。
 插件库里有 `@x`、`@threads`、`@bsky`、`@weibo` 四个。
 还有 `@xe` 换算汇率：`@xe 100 USD CNY`、`@xe 1000 日元 人民币`，一行结果带汇率日期（汇率来自 ExchangeRate-API）。

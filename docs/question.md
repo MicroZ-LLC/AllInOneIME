@@ -66,7 +66,7 @@ chat, as below. Any other model's answer goes to the first of the list below. Th
 the digits and the arrows do what they did, and its tooltip names ⌘⏎. The choices:
 
 - **The coding agents installed** on this Mac, each by its name: the one `@agent` hands to first (⌥1), then the others
-  (Claude Code, Gemini CLI, Kiro CLI, your own command from Settings → Commands → Hand to Agent). Each opens an interactive session in
+  (Claude Code, Gemini CLI, Kiro CLI, your own command from Settings → Commands → Hand to agent). Each opens an interactive session in
   Terminal, started as `@agent` starts it (Kiro CLI in the input method's own folder), beginning with the
   conversation and "Let's continue this discussion". One
   that isn't installed isn't shown.
@@ -76,7 +76,7 @@ the digits and the arrows do what they did, and its tooltip names ⌘⏎. The ch
 
 Which ones, and in which order (the first is the default): Settings → AI → AI Commands → "Continue a conversation in"
 (`questionContinueIn` in the config); with more than 5, ⌥6 … ⌥9 pick the rest. "@agent's agent" there is whichever
-agent Settings → Commands → Hand to Agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
+agent Settings → Commands → Hand to agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
 edit it. A conversation too long for the model's context still gets its answer: the first round and the latest rounds that
 fit are sent, those between left out, and the panel says "earlier rounds shortened". Apple Intelligence on this Mac has a
 small context (its oldest answers are shortened first); a Claude model is taken to hold 200,000 tokens, Gemini
