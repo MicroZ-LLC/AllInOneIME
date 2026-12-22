@@ -234,7 +234,9 @@ extension LarkLikeReader {
             if role == webAreaRole {
                 guard CFEqual(parent, read.web), onChain || CFEqual(parent, read.snapshot.parent),
                       kids.contains(where: { CFEqual($0, current) }) else { return .changed }
-                return listed(read.snapshot, in: tree)
+                var area = page(by: tree.deadline)
+                guard let covered = area.covered(parent) else { return .unsure }
+                return covered ? .refused : listed(read.snapshot, in: tree)
             }
             if ConversationComposerRules.refuses(role: role, subrole: subrole) { return .refused }
             guard kids.contains(where: { CFEqual($0, current) }) else { return .changed }

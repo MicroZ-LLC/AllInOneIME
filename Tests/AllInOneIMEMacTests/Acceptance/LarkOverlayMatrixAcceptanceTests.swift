@@ -169,4 +169,72 @@ struct LarkOverlayMatrixAcceptanceTests {
     func aMessageBoxThatMovesToAnotherColumnAsTheSecondReadEndsIsNotGivenTheOldList(what: Moved) throws {
         try Move(what).expectNone(onRead: 2, "\(what) moved during the second complete read")
     }
+
+    enum Above: Int, CaseIterable, CustomTestStringConvertible {
+        case directlyAroundTheWebArea = 10, aroundTheScrollArea = 9, severalGroupsHigher = 5, justInsideTheWindow = 1
+        var testDescription: String { "\(self)" }
+    }
+
+    static func ancestor(_ above: Above, in nodes: [LarkNode]) throws -> Int {
+        let web = try #require(nodes.firstIndex { $0.role == "AXWebArea" }, "premise: no page")
+        return try #require(nodes[...web].lastIndex { $0.depth == above.rawValue }, "premise: nothing at that depth")
+    }
+
+    static func window(_ kind: Kind, _ above: Above) throws -> [LarkNode] {
+        var nodes = LarkConversation.window(LarkParts.bare())
+        wrap(try ancestor(above, in: nodes), of: &nodes, in: kind)
+        return nodes
+    }
+
+    static func expectNoConversation(_ kind: Kind, _ above: Above) throws {
+        let report = try LarkRun.run(try window(kind, above))
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "the page is in a \(kind.testDescription), \(above)")
+    }
+
+    @Test(arguments: kinds)
+    func anOverlayThatIsTheParentOfTheWebAreaGivesNoConversation(kind: Kind) throws {
+        try Self.expectNoConversation(kind, .directlyAroundTheWebArea)
+    }
+
+    @Test(arguments: [Kind(role: "AXPopover"), Kind(subrole: "AXApplicationStatus")],
+          [Above.aroundTheScrollArea, .severalGroupsHigher, .justInsideTheWindow])
+    func anOverlayHigherAboveTheWebAreaGivesNoConversation(kind: Kind, above: Above) throws {
+        try Self.expectNoConversation(kind, above)
+    }
+
+    @Test(arguments: [
+        (Kind(), Above.directlyAroundTheWebArea), (Kind(role: "AXScrollArea"), .directlyAroundTheWebArea),
+        (Kind(role: "AXSplitGroup"), .directlyAroundTheWebArea), (Kind(role: "AXSplitGroup"), .aroundTheScrollArea),
+        (Kind(), .justInsideTheWindow),
+    ])
+    func plainContainersAboveTheWebAreaStillGiveTheConversation(kind: Kind, above: Above) throws {
+        let report = try LarkRun.run(try Self.window(kind, above))
+        LarkRun.expectRead(report, LarkConversation.transcript, "a \(kind.testDescription), \(above)")
+    }
+
+    @Test(arguments: ["AXDialog", "AXFloatingWindow", "AXStandardWindow"])
+    func theWindowsOwnSubroleIsNoOverlay(subrole: String) throws {
+        var nodes = LarkConversation.window(LarkParts.bare())
+        nodes[0].subrole = subrole
+        LarkRun.expectRead(try LarkRun.run(nodes), LarkConversation.transcript, "a window with subrole \(subrole)")
+    }
+
+    @Test(arguments: [Above.aroundTheScrollArea, .severalGroupsHigher])
+    func anElementAboveTheWebAreaThatDoesNotAnswerItsRoleGivesNoConversation(above: Above) throws {
+        let move = try Move(.theMessageBox)
+        let silent = LarkRun.name(try Self.ancestor(above, in: move.nodes))
+        let report = try LarkRun.run(move.nodes, script: [move.focusing, "failattr\t0.0\t\(silent)\tAXRole\t100000"])
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "the role of \(above) is not answered")
+    }
+
+    @Test(arguments: [(Above.aroundTheScrollArea, "AXRole", "AXPopover"), (.severalGroupsHigher, "AXSubrole", "AXApplicationStatus")])
+    func anOverlayThatAppearsAboveTheWebAreaAsTheSecondReadEndsGivesNoConversation(above: Above, attribute: String,
+                                                                                   value: String) throws {
+        let move = try Move(.theMessageBox)
+        let changed = LarkRun.name(try Self.ancestor(above, in: move.nodes))
+        let appear = ["nth", LarkRun.name(move.oldest), "AXValue", "2", changed, attribute, value].joined(separator: "\t")
+        let report = try LarkRun.run(move.nodes, script: [move.focusing, appear])
+        try #require(LarkRun.reads(report, of: move.oldest, "AXValue") >= 2, "premise: the overlay never appeared")
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "\(value) appeared \(above) during the second read")
+    }
 }
