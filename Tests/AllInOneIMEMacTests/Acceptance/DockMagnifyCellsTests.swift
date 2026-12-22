@@ -7,11 +7,11 @@ struct DockMagnifyCellsTests {
         try DockMagnifyCellsChild.child.run("slots")
     }
 
-    @Test func horizontalItemTextScalesAboutItsSlotsCentreInsideItsSlotAndClearOfTheKeycap() throws {
+    @Test func horizontalItemTextGrowsFromTheCellsLeftInsideItsSlotAndClearOfTheKeycap() throws {
         try DockMagnifyCellsChild.child.run("centre")
     }
 
-    @Test func horizontalItemKeycapsScaleAboutTheirSlotsCentre() throws {
+    @Test func horizontalItemKeycapsGrowFromTheCellsLeft() throws {
         try DockMagnifyCellsChild.child.run("keycap")
     }
 
@@ -63,7 +63,7 @@ private enum DockMagnifyCellsChild {
                     let peak = Rig.parts(view, index)
                     guard let slot = view.rowFrame(index) else { continue }
                     Check.near(peak.scale, 1.12, "item \(index) scale when selected")
-                    Check.near(peak.primary.midX - slot.midX, 1.12 * (resting.primary.midX - slot.midX), "item \(index) text from its slot's centre")
+                    Check.near(peak.primary.minX, Check.cellLeft(resting.primary.minX, slot, 1.12), "item \(index) text's left edge in the grown cell")
                     Check.inside(peak.primary, slot, "item \(index) text at peak inside its slot")
                     if let keycap = peak.keycap {
                         Check.expect(peak.primary.minX >= keycap.maxX, "item \(index) text at peak (minX \(peak.primary.minX)) overlaps its keycap (maxX \(keycap.maxX))")
@@ -73,9 +73,8 @@ private enum DockMagnifyCellsChild {
                         view.model.highlighted = Rig.far(other, count)
                         let alone = Rig.parts(view, other)
                         view.model.highlighted = index
-                        let middle = view.rowFrame(other)?.midX ?? 0
-                        Check.near(neighbour.primary.midX - middle, neighbour.scale * (alone.primary.midX - middle),
-                                   "item \(other) text from its slot's centre while item \(index) is selected")
+                        Check.near(neighbour.primary.minX, Check.cellLeft(alone.primary.minX, view.rowFrame(other) ?? .zero, neighbour.scale),
+                                   "item \(other) text's left edge while item \(index) is selected")
                     }
                 }
             }
@@ -93,7 +92,7 @@ private enum DockMagnifyCellsChild {
                         continue
                     }
                     let slot = view.rowFrame(index) ?? .zero
-                    Check.near(after.midX - slot.midX, 1.12 * (before.midX - slot.midX), "item \(index) keycap x from its slot's centre")
+                    Check.near(after.minX, Check.cellLeft(before.minX, slot, 1.12), "item \(index) keycap's left edge in the grown cell")
                     Check.near(after.midY - slot.midY, 1.12 * (before.midY - slot.midY), "item \(index) keycap y from its slot's centre")
                     Check.near(after.width, 1.12 * before.width, "item \(index) keycap width")
                     Check.near(after.height, 1.12 * before.height, "item \(index) keycap height")
@@ -104,14 +103,14 @@ private enum DockMagnifyCellsChild {
                 let plain = (0..<model.rows.count).map { Rig.rest(model).rowFrame($0) ?? .zero }
                 let base = Rig.rest(model)
                 base.model.highlighted = model.rows.count - 1
-                let centres = (0..<2).map { Rig.parts(base, $0).primary.midX - plain[$0].midX }
+                let lefts = (0..<2).map { Rig.parts(base, $0).primary.minX }
                 Rig.each(model, from: 0, to: 1) { view, step in
                     for index in plain.indices {
                         Check.same(view.rowFrame(index) ?? .zero, plain[index], "step \(step) slot \(index)")
                     }
                     for index in 0..<2 {
                         let parts = Rig.parts(view, index)
-                        Check.near(parts.primary.midX - plain[index].midX, parts.scale * centres[index], "step \(step) item \(index) text from its slot's centre")
+                        Check.near(parts.primary.minX, Check.cellLeft(lefts[index], plain[index], parts.scale), "step \(step) item \(index) text's left edge")
                         if let slot = view.rowFrame(index) { Check.inside(parts.primary, slot, "step \(step) item \(index) text inside slot") }
                     }
                 }

@@ -118,8 +118,18 @@ struct DockMagnifyChild: Sendable {
             }
             static func cell(_ selection: NSRect?, _ slot: NSRect?, _ scale: CGFloat, _ label: String) {
                 guard let selection, let slot else { return expect(false, "\(label): no selectionFrame or slot") }
-                let width = slot.width * scale / CGFloat(RowMagnification.peak), height = slot.height * scale
-                same(selection, NSRect(x: slot.midX - width / 2, y: slot.midY - height / 2, width: width, height: height), label, tolerance: 1)
+                same(selection, grownCell(slot, scale), label, tolerance: 1)
+            }
+            static func restingCell(_ slot: NSRect) -> NSRect {
+                NSRect(x: slot.minX + 3, y: slot.minY, width: slot.width / CGFloat(RowMagnification.peak), height: slot.height)
+            }
+            static func grownCell(_ slot: NSRect, _ scale: CGFloat) -> NSRect {
+                let share = (scale - 1) / CGFloat(RowMagnification.peak - 1)
+                let width = scale * restingCell(slot).width, height = scale * slot.height
+                return NSRect(x: slot.minX + 3 - 3 * share, y: slot.midY - height / 2, width: width, height: height)
+            }
+            static func cellLeft(_ resting: CGFloat, _ slot: NSRect, _ scale: CGFloat) -> CGFloat {
+                grownCell(slot, scale).minX + scale * (resting - restingCell(slot).minX)
             }
             static func band(_ row: NSRect, _ scale: CGFloat, in view: NSRect) -> NSRect {
                 NSRect(x: view.minX, y: row.midY - scale * row.height / 2, width: max(view.width, row.maxX), height: scale * row.height)

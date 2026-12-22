@@ -7,7 +7,7 @@ struct DockMagnifyWholeCellsTests {
         try DockMagnifyWholeCellsChild.child.run("slots")
     }
 
-    @Test func aHorizontalCellGrowsAsOneAboutItsSlotsCentre() throws {
+    @Test func aHorizontalCellGrowsAsOneFromItsLeft() throws {
         try DockMagnifyWholeCellsChild.child.run("cells")
     }
 
@@ -88,7 +88,7 @@ private enum DockMagnifyWholeCellsChild {
                         let width = name == "primary" ? Fixtures.width(model.rows[index], selected: index == view.model.highlighted) : before.width
                         Check.near(part.width, s * width, "\(tag) \(name) width at scale \(s)", tolerance: 1)
                         Check.near(part.height, s * before.height, "\(tag) \(name) height at scale \(s)", tolerance: 0.75)
-                        Check.near(part.midX - slot.midX, s * (before.midX - still.midX), "\(tag) \(name) x from the slot's centre", tolerance: 1)
+                        Check.near(part.minX, Check.cellLeft(before.minX, still, s), "\(tag) \(name) left edge in the grown cell", tolerance: 1)
                         Check.near(part.midY - slot.midY, s * (before.midY - still.midY), "\(tag) \(name) y from the slot's centre", tolerance: 0.75)
                     }
                 }
@@ -97,10 +97,7 @@ private enum DockMagnifyWholeCellsChild {
                     return
                 }
                 let s = view.magnifyScale(selected)
-                Check.near(selection.width, slot.width * s / Whole.peak, "\(label): selection width at scale \(s)", tolerance: 1)
-                Check.near(selection.height, s * slot.height, "\(label): selection height at scale \(s)")
-                Check.near(selection.midX, slot.midX, "\(label): selection midX")
-                Check.near(selection.midY, slot.midY, "\(label): selection midY")
+                Check.cell(selection, slot, s, "\(label): grown cell at scale \(s)")
                 for (name, part) in Whole.leading(view, selected) { Check.inside(part, selection, "\(label) \(name) in the grown cell") }
                 Check.inside(selection, view.bounds, "\(label) grown cell in the panel")
             }
