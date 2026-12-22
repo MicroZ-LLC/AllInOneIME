@@ -97,7 +97,7 @@ struct ExtensionSourcesSection: View {
         let bundle = model.extensionIndex.bundles.first { ExtensionSources.comparable($0.folder.path) == folder }
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
-                IconTile(icon: CommandIcons.scripts)
+                LightTile(IconToken(.symbol("terminal.fill", fallback: .terminal), color: .teal), size: 20)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(bundle?.title ?? source.repositoryName)
                     Text(source.url).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

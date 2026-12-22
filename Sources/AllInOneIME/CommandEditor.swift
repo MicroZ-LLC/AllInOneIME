@@ -149,7 +149,7 @@ struct CommandEditor: View {
                     LabeledContent(tr("图标", "Icon")) {
                         Button { pickingIcon = true } label: {
                             HStack(spacing: 6) {
-                                IconTile(icon: CandidateView.Icon(IconToken.custom(appearance)))
+                                LightTile(IconToken.custom(appearance), size: 20)
                                 if icon.map(IconToken.isEmoji) != true {
                                     Text(icon ?? tr("默认", "Default")).foregroundStyle(.secondary)
                                 }
@@ -483,7 +483,7 @@ struct CommandIconPicker: View {
                             icon = name
                             done()
                         } label: {
-                            IconTile(icon: tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
+                            LightTile(tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
                                 .frame(width: 30, height: 30)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(icon == name ? Color.accentColor.opacity(0.25) : .clear))
                         }
@@ -521,8 +521,8 @@ struct CommandIconPicker: View {
         .frame(width: 330)
     }
 
-    private func tile(_ glyph: IconToken.Glyph) -> CandidateView.Icon {
-        CandidateView.Icon(IconToken(glyph, color: IconToken.custom(CustomCommand(name: "", type: type, color: color)).color))
+    private func tile(_ glyph: IconToken.Glyph) -> IconToken {
+        IconToken(glyph, color: IconToken.custom(CustomCommand(name: "", type: type, color: color)).color)
     }
 
     private func take(_ typed: String) {

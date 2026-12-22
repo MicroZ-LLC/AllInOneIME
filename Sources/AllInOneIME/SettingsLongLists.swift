@@ -45,7 +45,7 @@ struct CustomCommandRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                IconTile(icon: CommandIcons.icon(for: command))
+                LightTile(IconToken.custom(command))
                 Text(command.shownName(trigger: model.config.commandTrigger)).font(.body.monospaced())
                 Text(UIText.customKind(command)).foregroundStyle(.secondary)
                 if let summary = command.summary {

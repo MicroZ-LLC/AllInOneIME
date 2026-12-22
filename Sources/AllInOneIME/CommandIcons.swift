@@ -52,6 +52,7 @@ extension CandidateView.Icon {
         case let .item(path, _):
             self.init(symbol: fallback, color: color, item: path)
         }
+        tone = token.color
     }
 }
 
@@ -61,19 +62,14 @@ extension CandidateView {
         var pointSize: CGFloat
         var color: NSColor
         var dark: Bool
-        var inked: Bool
     }
     private static var symbols: [SymbolKey: NSImage] = [:]
 
-    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, inked: Bool = false) -> NSImage? {
-        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, inked: inked)
+    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool) -> NSImage? {
+        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark)
         if let image = symbols[key] { return image }
-        var ink = color
-        if inked, let rgb = color.usingColorSpace(.sRGB) {
-            ink = (dark ? rgb.blended(withFraction: 0.15, of: .white) : rgb.blended(withFraction: 0.22, of: .black)) ?? rgb
-        }
         let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [ink]))
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
             return nil
         }
@@ -383,5 +379,24 @@ extension NSColor {
         case let .rgb(red, green, blue):
             return NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
         }
+    }
+}
+
+extension NSColor {
+    convenience init(_ rgb: IconTone.RGB) {
+        self.init(srgbRed: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
+    }
+}
+
+extension CandidateView.Icon {
+    func lightTone(dark: Bool) -> IconTone { (tone ?? Self.token(of: color)).tone(dark: dark) }
+
+    private static func token(of color: NSColor) -> IconToken.Color {
+        if let name = IconToken.Color.names.first(where: { IconToken.Color.named($0).map(NSColor.icon) == color }) {
+            return IconToken.Color.named(name) ?? .gray
+        }
+        guard let rgb = color.usingColorSpace(.sRGB) else { return .gray }
+        func byte(_ part: CGFloat) -> UInt8 { UInt8((min(max(part, 0), 1) * 255).rounded()) }
+        return .rgb(red: byte(rgb.redComponent), green: byte(rgb.greenComponent), blue: byte(rgb.blueComponent))
     }
 }

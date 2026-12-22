@@ -362,12 +362,11 @@ extension CandidateView {
             text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
             return
         }
-        let panel = NSColor(white: 0.995, alpha: 1)
-        let tile = dark ? icon.color.withAlphaComponent(0.26) : panel.blended(withFraction: 0.15, of: icon.color) ?? icon.color.withAlphaComponent(0.15)
-        tile.setFill()
+        let tone = icon.lightTone(dark: dark), ink = NSColor(tone.ink)
+        NSColor(tone.ground).setFill()
         NSBezierPath(roundedRect: frame, xRadius: frame.width * 0.28, yRadius: frame.height * 0.28).fill()
-        guard let image = symbol(icon.symbol, pointSize: frame.height * 0.52, color: icon.color, dark: dark, inked: true)
-                ?? symbol("command", pointSize: frame.height * 0.52, color: icon.color, dark: dark, inked: true) else { return }
+        guard let image = symbol(icon.symbol, pointSize: frame.height * 0.52, color: ink, dark: dark)
+                ?? symbol("command", pointSize: frame.height * 0.52, color: ink, dark: dark) else { return }
         let size = image.size
         let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
         image.draw(in: NSRect(origin: origin, size: size), from: .zero, operation: .sourceOver, fraction: 1,
