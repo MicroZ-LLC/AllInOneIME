@@ -161,4 +161,24 @@ struct RemovableVolumeAppAcceptanceTests {
             }
         }
     }
+
+    @Test(arguments: ["com.larksuite.larkApp", "com.electron.lark", "com.bytedance.macos.feishu"])
+    func larkOffTheInternalVolumeStaysUnsettledUnreadUntilItMovesToTheInternalVolume(_ id: String) throws {
+        let frameworks = ["Lark Framework.framework/Versions/1.2.3.4/Helpers/Lark Helper.app"]
+        try Self.withBundle(frameworks) { external in
+            try Self.withBundle(frameworks) { moved in
+                let world = World(external)
+                let known = world.known()
+                #expect(Self.told(known, id) == Told(unsettled: true, failed: true), "off the internal volume")
+                let slack = "com.tinyspeck.slackmacgap"
+                #expect(Self.told(known, slack) == Told(), "an app of no branded chat, off the internal volume")
+                #expect(world.listings == 0, "listed off the internal volume")
+                world.move(to: moved)
+                world.advance(ChromiumApps.Known.retry + 1)
+                _ = known.isChromium(id)
+                #expect(!known.isUnsettled(id), "unsettled on the internal volume, after the retry time")
+                #expect(!known.listingFailed(id), "told as failed on the internal volume, after the retry time")
+            }
+        }
+    }
 }
