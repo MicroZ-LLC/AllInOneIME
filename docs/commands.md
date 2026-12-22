@@ -249,6 +249,11 @@ AI → AI Commands, the presets first (marked Preset), and run in [one conversat
 - `@translate`: into the languages of Settings → Common → Translate to. The app adds them to its request, whatever its
   prompt says: with two or more, a row in each, in that order, labelled with the language; with one, three versions in it.
 
+`@improve`'s versions show what changed against what you typed: changed words are underlined. A number, amount, date,
+time, address or name that is different, missing or new is orange, with a short note such as `3pm → 4pm`, and VoiceOver
+says it. The marks are worked out on your Mac, with no extra request, and the inserted text is the plain version. They
+are a hint, not a guarantee: read before you send. No other command has them.
+
 Click a row to edit its name, its description and its prompt; Save keeps only what differs from the default, and an
 edited preset has Restore Default. A preset renamed answers to its new name only (letters only, at most 24, no other
 command's; `improve` and `translate` stay reserved); deleted, it's in no list and its name runs nothing until you add it

@@ -35,6 +35,7 @@ struct PartsKey: Hashable {
     var header: Bool
     var limit: CGFloat
     var truncating: Bool
+    var note: String
 }
 
 struct MadeParts {
@@ -55,6 +56,7 @@ extension CandidateView {
             text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
         } else {
             text.append(NSAttributedString(string: row.text, attributes: [.font: font, .foregroundColor: ink]))
+            Self.underline(text, of: row.text, marks: row.marks)
         }
         if !row.isComplete {
             text.append(NSAttributedString(string: row.text.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
@@ -80,6 +82,7 @@ extension CandidateView {
             let glued = "\u{00A0}\u{00A0}" + comment.map(String.init).joined(separator: "\u{2060}")
             text.append(NSAttributedString(string: glued, attributes: [.font: Fonts.comment, .foregroundColor: commentInk(selected: selected)]))
         }
+        if let note = Self.rewriteNote(row) { text.append(note) }
         if let second = secondText(row, header: header, selected: selected) {
             text.append(NSAttributedString(string: "\n"))
             text.append(second)
@@ -123,7 +126,8 @@ extension CandidateView {
     func rowParts(_ row: PanelModel.Row, header: Bool, limit: CGFloat, truncating: Bool) -> RowParts? {
         let comment = shownComment(row, header: header)
         let key = PartsKey(text: row.text, comment: comment, second: row.secondLine ?? "", lead: row.lead ?? "", kind: "\(row.kind)",
-                           isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating)
+                           isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating,
+                           note: row.marks?.note ?? "")
         if let known = Self.partsMade[key] { return known.parts }
         if Self.partsMade.count > 400 { Self.partsMade.removeAll(keepingCapacity: true) }
         let made = makeRowParts(row, comment: comment, header: header, limit: limit, truncating: truncating)
@@ -132,7 +136,7 @@ extension CandidateView {
     }
 
     private func makeRowParts(_ row: PanelModel.Row, comment: String, header: Bool, limit: CGFloat, truncating: Bool) -> RowParts? {
-        guard row.chatLine == nil, !row.text.contains(where: \.isNewline), !comment.contains(where: \.isNewline) else { return nil }
+        guard row.chatLine == nil, Self.rewriteNote(row) == nil, !row.text.contains(where: \.isNewline), !comment.contains(where: \.isNewline) else { return nil }
         let selected = primaryText(row, header: header, selected: true)
         let selectedWidth = selected.size().width
         let reserved = ceil(selectedWidth)
