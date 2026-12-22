@@ -130,4 +130,19 @@ struct LarkListPlaceAcceptanceTests {
         #expect(report["front"] != "read" || Self.order(old, in: report) == new,
                 "the rows swapped places, the read gave \(report["frontText"] ?? "")")
     }
+
+    @Test func aNewestMessageThatBecomesASecureFieldAfterTheSecondReadIsNeverAskedForOrGiven() throws {
+        let page = LastLook.Single(LastLook.parts())
+        let newest = page.index(LarkConversation.messages[3])
+        let outside = try #require(page.nodes.firstIndex { $0.frame == LastLook.elsewhere }, "premise: nothing outside the column")
+        let holder = LarkRun.name(outside)
+        let (control, report) = try LastLook.duringTheLastLook(page, hiding: [], sets: [
+            (LarkRun.name(newest), "AXSubrole", "AXSecureTextField"),
+        ])
+        let before = try LastLook.readsBeforeTheSecondLastValue(control, page, holder: holder)
+        let pieces = (report["axCallList"] ?? "").components(separatedBy: "copy|\(holder)|AXRole|")
+        let after = pieces.dropFirst(before + 1).joined()
+        #expect(!after.contains("copy|\(LarkRun.name(newest))|AXValue|"), "the value of the secure field was asked for")
+        LarkRun.expectNone(report, of: [LarkConversation.messages[3]], "the newest message became a secure field")
+    }
 }
