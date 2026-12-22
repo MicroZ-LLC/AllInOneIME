@@ -1,9 +1,11 @@
 import Darwin
 import Foundation
+import IOKit
 
 public struct Mounts: Sendable {
     let points: [(path: String, isLocal: Bool)]
     private let origins: [String: (mountPoint: String, source: String)]
+    private let imageFile: @Sendable (_ device: String) -> String?
 
     public init() {
         var mounts: UnsafeMutablePointer<statfs>?
@@ -14,10 +16,16 @@ public struct Mounts: Sendable {
             withUnsafeBytes(of: field) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         }
         self.init(points: list.map { (text($0.f_mntonname), $0.f_flags & UInt32(MNT_LOCAL) != 0) },
-                  sources: Dictionary(list.map { (text($0.f_mntonname), text($0.f_mntfromname)) }, uniquingKeysWith: { first, _ in first }))
+                  sources: Dictionary(list.map { (text($0.f_mntonname), text($0.f_mntfromname)) }, uniquingKeysWith: { first, _ in first }),
+                  imageFile: Self.diskImage)
     }
 
-    init(points: [(path: String, isLocal: Bool)], sources: [String: String] = [:]) {
+    init(points: [(path: String, isLocal: Bool)], sources: [String: String] = [:], images: [String: String] = [:]) {
+        self.init(points: points, sources: sources, imageFile: { images[$0] })
+    }
+
+    private init(points: [(path: String, isLocal: Bool)], sources: [String: String], imageFile: @escaping @Sendable (String) -> String?) {
+        self.imageFile = imageFile
         self.points = points.map { ($0.path.lowercased(), $0.isLocal) }
         origins = Dictionary(points.map { ($0.path.lowercased(), ($0.path, sources[$0.path] ?? "")) },
                              uniquingKeysWith: { first, _ in first })
@@ -44,12 +52,23 @@ public struct Mounts: Sendable {
     private func isInternal(_ path: String, sourcesLeft: Int) -> Bool {
         guard let point = point(holding: path), point.isLocal, let origin = origins[point.path] else { return false }
         if point.path == "/" || point.path.hasPrefix("/system/volumes/") { return true }
-        if origin.source.hasPrefix("/"), !origin.source.hasPrefix("/dev/") {
-            return sourcesLeft > 0 && isInternal(origin.source, sourcesLeft: sourcesLeft - 1)
-        }
+        let file = origin.source.hasPrefix("/dev/") ? imageFile(origin.source) : origin.source
+        if let file, file.hasPrefix("/") { return sourcesLeft > 0 && isInternal(file, sourcesLeft: sourcesLeft - 1) }
         let keys: Set<URLResourceKey> = [.volumeIsInternalKey, .volumeIsRemovableKey]
         let values = try? URL(fileURLWithPath: origin.mountPoint).resourceValues(forKeys: keys)
         return values?.volumeIsInternal == true && values?.volumeIsRemovable != true
+    }
+
+    private static func diskImage(_ device: String) -> String? {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOBSDNameMatching(kIOMainPortDefault, 0, String(device.dropFirst("/dev/".count))))
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        func property(_ name: String) -> CFTypeRef? {
+            IORegistryEntrySearchCFProperty(service, kIOServicePlane, name as CFString, kCFAllocatorDefault,
+                                            IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents))
+        }
+        if let url = property("DiskImageURL") as? String { return URL(string: url)?.path }
+        return (property("image-path") as? Data).map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 
     public func isLocal(_ path: String) -> Bool {
