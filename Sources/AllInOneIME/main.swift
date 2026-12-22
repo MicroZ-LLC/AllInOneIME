@@ -127,7 +127,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
         }
     }
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
-    MainActor.assumeIsolated { LanguagePackManager.shared.launch() }
+    MainActor.assumeIsolated { ChineseStart.shared.beginAndLaunchPacks(started: showStart) }
     MainActor.assumeIsolated { InputSourceStatus.shared.start() }
     MainActor.assumeIsolated { UpdateController.shared.start() }
     if UpdateLocations.runningIsInstalled {
