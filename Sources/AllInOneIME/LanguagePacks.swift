@@ -85,13 +85,27 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func usable(_ languages: [Language]) -> [Language] {
-        let usable = languages.filter(isUsable)
+        let usable = languages.filter { isUsable($0) && !(ChineseStart.isOff && LanguagePack.for($0) == .chinesePinyin) }
         return usable.isEmpty ? [.english] : usable
+    }
+
+    func turnedOff(_ pack: LanguagePack, why: String) {
+        states[pack.id] = .failed(why)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            MainActor.assumeIsolated { AllInOneIMEInputController.showLooseNotice(why, long: true) }
+        }
+    }
+
+    func failureTitle(_ pack: LanguagePack) -> String {
+        if ChineseStart.isOff, pack == .chinesePinyin {
+            return tr("\(pack.name.text(chinese: true))语言包已暂时停用", "The \(pack.name.en) language pack is off for now")
+        }
+        return tr("\(pack.name.text(chinese: true))语言包没有下载成功", "The \(pack.name.en) language pack didn't download")
     }
 
     func launch() {
         if isInstalled(.chinesePinyin) {
-            RimeStartup.start()
+            RimeStartup.start(by: .launch)
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
                 guard let self, !self.startedSilently else { return }
                 self.updateSilently()
@@ -192,12 +206,16 @@ enum RimeStartup {
     private static let deployedKey = "rimeDeployedPack"
 
     @MainActor
-    static func start() {
+    static func start(by asker: ChineseStart.Asker = .user) {
         guard let shared = RimeDirectories.shared else {
             log.fault("Chinese pack missing; pinyin input disabled")
             return
         }
         let store = LanguagePackStore()
+        let record = store.installed(.chinesePinyin)
+        let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
+        let start = RimeService.shared.isStarted ? .normal : ChineseStart.begin(pack: deployed, by: asker)
+        guard start != .skipped else { return }
         do {
             try store.linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)
         } catch {
@@ -227,8 +245,6 @@ enum RimeStartup {
             RimeFuzzy.write($0.fuzzyPinyin, characters: $0.typedChinese, scheme: $0.typedPinyin, shapeCode: $0.typedShapeCode)
         }
         let listed = fuzzy != nil && RimeFuzzy.schemaListWritten
-        let record = store.installed(.chinesePinyin)
-        let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
         let packChanged = UserDefaults.standard.string(forKey: deployedKey) != deployed
         if RimeService.shared.isStarted {
             RimeService.shared.redeploy()
@@ -236,10 +252,11 @@ enum RimeStartup {
             do {
                 try RimeService.shared.start(
                     sharedDataDir: shared, userDataDir: RimeDirectories.user, logDir: RimeDirectories.logs,
-                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || packChanged, openCCDir: RimeDirectories.openCC)
+                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || packChanged || start == .rebuilding, openCCDir: RimeDirectories.openCC)
                 RimeReadinessLogger.shared.start()
             } catch {
                 log.fault("could not start Rime: \(String(describing: error), privacy: .public)")
+                ChineseStart.endedWithoutCrash()
                 return
             }
         }

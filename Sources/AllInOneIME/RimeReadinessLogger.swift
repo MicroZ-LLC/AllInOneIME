@@ -24,6 +24,7 @@ final class RimeReadinessLogger: NSObject {
             timer.invalidate()
             log.info("Rime ready \(elapsed, format: .fixed(precision: 2))s after launch")
             RimeService.shared.prewarmSession()
+            ChineseStart.workedSoon()
             MainActor.assumeIsolated { LaunchWarmUp.run() }
         } else if elapsed > 300 {
             timer.invalidate()

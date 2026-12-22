@@ -83,7 +83,7 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
 private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
     guard QuitCleanup.begin() else { return }
     QuitCleanup.run([
-        { CommandRunner.stopAll() }, { sharedConverter.stopQuestionSessions() }, { RimeService.shutDownBeforeExit() },
+        { CommandRunner.stopAll() }, { sharedConverter.stopQuestionSessions() }, { ChineseStart.endBeforeExit() },
         { _ = SessionServices.englishWordsWriter.drain(within: 0.5) }, { _ = ClipboardHistoryStore.drain(within: 0.5) }
     ], snapshot: {
         let stats = WeekStatsShared.given
@@ -168,7 +168,7 @@ func prepareDictionaries() {
         return
     }
     let started = Date()
-    MainActor.assumeIsolated { RimeStartup.start() }
+    MainActor.assumeIsolated { RimeStartup.start(by: .commandLine) }
     guard RimeService.shared.isStarted else {
         printError("could not start Rime")
         return
