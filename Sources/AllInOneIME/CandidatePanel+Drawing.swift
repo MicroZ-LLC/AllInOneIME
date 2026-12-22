@@ -95,23 +95,25 @@ extension CandidateView {
     func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         if let chatLook, row.chatLine != nil { return chatLook.drawRow(self, row, index: index, layout: layout, dark: dark) }
         let highlighted = index == model.highlighted
-        let placed = placedRow(index)
-        drawLabel(row, layout: layout, highlighted: highlighted, scale: placed?.parts.scale ?? 1, dark: dark)
-        if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: dark) }
-        if let parts = layout.parts, let placed {
-            drawFirstLine(row, parts: parts, placed: placed, layout: layout, highlighted: highlighted)
-        } else {
-            drawWholeText(row, layout: layout, highlighted: highlighted)
+        let growth = growth(index)
+        growth.drawLeading {
+            drawLabel(row, layout: layout, highlighted: highlighted, dark: dark)
+            if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: dark) }
+            if layout.parts != nil, let rest = restParts(index) {
+                drawFirstLine(row, rest: rest, layout: layout, highlighted: highlighted)
+            } else {
+                drawWholeText(row, layout: layout, highlighted: highlighted)
+            }
         }
         guard !model.horizontal else { return }
-        drawTrailing(row, layout: layout, highlighted: highlighted, dark: dark)
+        growth.drawTrailing { drawTrailing(row, layout: layout, highlighted: highlighted, dark: dark) }
     }
 
     func drawnFrame(_ layout: RowLayout) -> NSRect {
         layout.header ? NSRect(x: layout.frame.minX, y: layout.frame.minY, width: layout.frame.width, height: layout.frame.height + Metrics.headerRowGap) : layout.frame
     }
 
-    private func drawLabel(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, scale: CGFloat, dark: Bool) {
+    private func drawLabel(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, dark: Bool) {
         if layout.header {
             if layout.labelFrame.width > 0 { Self.drawSymbol("arrow.turn.down.left", in: layout.labelFrame, pointSize: 11, color: .secondaryLabelColor, dark: dark) }
             let lineY = layout.frame.maxY + Metrics.headerRowGap / 2
@@ -119,31 +121,26 @@ extension CandidateView {
             return
         }
         guard !row.label.isEmpty else { return }
-        let centre = NSPoint(x: layout.labelFrame.midX, y: layout.labelFrame.midY)
-        Self.scaling(scale, about: centre) {
-            if Self.isKey(row.label) {
-                let fill = highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06)
-                Self.drawKeycap(row.label, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
-                                textColor: highlighted ? .white : .secondaryLabelColor)
-            } else {
-                let mark = NSAttributedString(string: row.label, attributes: [.font: Fonts.label, .foregroundColor: NSColor.secondaryLabelColor])
-                let size = mark.size()
-                mark.draw(at: NSPoint(x: centre.x - size.width / 2, y: centre.y - size.height / 2))
-            }
+        if Self.isKey(row.label) {
+            let fill = highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06)
+            Self.drawKeycap(row.label, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
+                            textColor: highlighted ? .white : .secondaryLabelColor)
+        } else {
+            let mark = NSAttributedString(string: row.label, attributes: [.font: Fonts.label, .foregroundColor: NSColor.secondaryLabelColor])
+            let size = mark.size()
+            mark.draw(at: NSPoint(x: layout.labelFrame.midX - size.width / 2, y: layout.labelFrame.midY - size.height / 2))
         }
     }
 
-    private func drawFirstLine(_ row: PanelModel.Row, parts: RowParts, placed: PlacedRow, layout: RowLayout, highlighted: Bool) {
+    private func drawFirstLine(_ row: PanelModel.Row, rest: MagnifiedParts, layout: RowLayout, highlighted: Bool) {
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
         let text = primaryText(row, header: layout.header, selected: highlighted)
-        let width = highlighted ? parts.selectedWidth : parts.regularWidth
-        let left = parts.centred ? placed.anchor.x - width / 2 : layout.textFrame.minX
-        let box = NSRect(x: left, y: layout.textFrame.minY, width: ceil(width) + 4, height: ceil(parts.line.height) + 4)
-        Self.scaling(placed.parts.scale, about: placed.anchor) { text.draw(with: box, options: options) }
-        if let rect = placed.parts.description, let shown = placed.parts.descriptionText {
+        let box = NSRect(x: rest.primary.minX, y: rest.primary.minY, width: ceil(rest.primary.width) + 4, height: ceil(rest.primary.height) + 4)
+        text.draw(with: box, options: options)
+        if let rect = rest.description, let shown = rest.descriptionText {
             commentText(shown, selected: highlighted).draw(with: NSRect(x: rect.minX, y: rect.minY, width: rect.width + 4, height: rect.height + 4), options: options)
         }
-        if let rect = placed.parts.secondLine, let second = secondText(layout.drawn ?? row, header: layout.header, selected: highlighted) {
+        if let rect = rest.secondLine, let second = secondText(layout.drawn ?? row, header: layout.header, selected: highlighted) {
             second.draw(with: NSRect(x: rect.minX, y: rect.minY, width: Metrics.maxTextWidth, height: rect.height + 4), options: options)
         }
     }

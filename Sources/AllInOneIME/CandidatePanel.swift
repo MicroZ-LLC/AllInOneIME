@@ -870,16 +870,10 @@ final class CandidateView: NSView {
         }
 
         NSGraphicsContext.saveGraphicsState()
-        if let rowsClip { NSBezierPath(rect: rowsClip).addClip() }
+        if let magnifyClip { NSBezierPath(rect: magnifyClip).addClip() }
         let fading = chatLook?.beginFade(self) ?? false
-        func radius(_ frame: NSRect) -> CGFloat { model.horizontal ? frame.height / 2 : Metrics.rowRadius }
-        if let index = hovered, index != model.highlighted, rowLayouts.indices.contains(index) {
-            let frame = rowLayouts[index].frame
-            Self.hoverFill(dark: dark).setFill()
-            NSBezierPath(roundedRect: frame, xRadius: radius(frame), yRadius: radius(frame)).fill()
-        }
-        if let frame = selectionFrame { drawSelection(frame, radius: radius(frame)) }
-        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(drawnFrame(layout)) {
+        drawHighlights(dark: dark)
+        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(shownArea(index)) {
             drawRow(model.rows[index], index: index, layout: layout, dark: dark)
         }
         for skeleton in skeletons {
@@ -958,11 +952,6 @@ final class CandidateView: NSView {
         rowLayouts.indices.contains(index) ? rowLayouts[index].frame : nil
     }
 
-    private func row(at point: NSPoint, clicked: Bool = false) -> Int? {
-        guard bounds.contains(point), rowsClip?.contains(point) ?? true else { return nil }
-        return CandidateLayout.row(at: point, frames: rowLayouts.map(\.frame), rows: model.rows, clicked: clicked)
-    }
-
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
@@ -1021,7 +1010,7 @@ extension CandidateView {
     override func accessibilityLabel() -> String? { PanelAccessibility.listLabel }
     override func accessibilityChildren() -> [Any]? {
         let footer = NSRect(x: 0, y: footerY, width: bounds.width, height: max(bounds.height - footerY, 0))
-        return accessibility.children(model, rowFrame: { [self] in rowFrame($0).flatMap { rowsClip?.intersects($0) ?? true ? $0 : nil } },
+        return accessibility.children(model, rowFrame: { [self] in shownRowFrame($0) },
                                       headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer)
     }
 
