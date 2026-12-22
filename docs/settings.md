@@ -238,7 +238,7 @@ one switch under it: Hidden words and recent questions. Learned words sync with 
 
 | What | What syncs | Default |
 | --- | --- | --- |
-| Settings | the settings in `config.json`: languages, the AI commands' presets (`presetCommands`), the action key, the magic key's character (a key combination, and the character being None, stay on each Mac), typing out, per-app settings, hiding sensitive information (its switches), the AI provider and model (never a key) … | on |
+| Settings | the settings in `config.json`: languages, the AI commands' presets (`presetCommands`), the action key, the magic key's character (a key combination stays on each Mac), typing out, per-app settings, hiding sensitive information (its switches), the AI provider and model (never a key) … | on |
 | Jargon and custom commands | your jargon list and `customCommands` | on |
 | Learned words | what pinyin learned from your choices (Rime's user dictionary, through librime's user-dictionary sync), words picked from a personal dictionary too, and your English words, added or learned (`englishWords`), and the candidates you removed (`removedCandidates`); your own Rime files, such as custom phrases, and the personal dictionaries themselves stay on the Mac | on |
 | Hidden words and recent questions (one switch) | the words you hide from the AI, and `@question`'s recent questions and answers (while "Remember recent questions" is on); iCloud Drive is end-to-end encrypted only with Advanced Data Protection | off |
