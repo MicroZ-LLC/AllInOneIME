@@ -175,7 +175,7 @@ extension CandidateView {
     }
 
     func row(at point: NSPoint, clicked: Bool = false) -> Int? {
-        guard bounds.contains(point), magnifyClip?.contains(point) ?? true else { return nil }
+        guard bounds.contains(point), !isOnSettings(point), magnifyClip?.contains(point) ?? true else { return nil }
         if let highlighted = model.highlighted, model.rows.indices.contains(highlighted), let frame = selectionFrame, frame.contains(point) {
             return CandidateLayout.row(at: point, frames: [frame], rows: [model.rows[highlighted]], clicked: clicked).map { _ in highlighted }
         }
