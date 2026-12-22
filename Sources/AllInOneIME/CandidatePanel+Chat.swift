@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 struct ChatPanelLook: CandidateChatLook {
@@ -37,6 +38,16 @@ extension CandidateView {
         static let indicatorWidth: CGFloat = 3
         static let indicatorMinHeight: CGFloat = 18
         static let earlierAlpha: CGFloat = 0.62
+    }
+
+    static let placeholderInk = NSColor(name: "AllInOneIMEFollowUpPlaceholder") { appearance in
+        if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .secondaryLabelColor }
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let white = dark ? 0.16 : 0.995, tint = dark ? 0.06 : 0.035
+        let field = white + ((dark ? 1 : 0) - white) * tint
+        let behind = MagicKeyPalette.RGB(red: field, green: field, blue: field)
+        let ink = MagicKeyPalette.legible(behind, on: [behind], minimum: 3.2, dark: dark)
+        return NSColor(srgbRed: ink.red, green: ink.green, blue: ink.blue, alpha: 1)
     }
 
     static var chatLabelColumn: CGFloat { max(ChatMetrics.badgeWidth, Metrics.keycapSize) + Metrics.labelGap }
@@ -187,7 +198,7 @@ extension CandidateView {
         if case .question? = row.chatLine { quiet = true } else { quiet = row.kind == .original }
         let text = NSMutableAttributedString(string: row.said, attributes: [
             .font: font, .foregroundColor: quiet ? Self.quietNow : NSColor.labelColor])
-        Self.underline(text, of: row.said, marks: row.marks)
+        underline(text, of: row.said, marks: row.marks, selected: selected)
         if let marked, let range = Self.utf16Range(marked, in: row.said) {
             text.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
         }
@@ -198,7 +209,7 @@ extension CandidateView {
             text.append(NSAttributedString(string: "\u{00A0}\u{00A0}" + row.comment,
                                            attributes: [.font: Fonts.comment, .foregroundColor: palette.rowComment]))
         }
-        if let note = Self.rewriteNote(row) { text.append(note) }
+        if let note = rewriteNote(row, selected: selected) { text.append(note) }
         return text
     }
 
@@ -227,7 +238,7 @@ extension CandidateView {
             }
         }
         if input.text.isEmpty, let placeholder = model.chat?.placeholder, !placeholder.isEmpty {
-            out.append(NSAttributedString(string: placeholder, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.placeholderTextColor]))
+            out.append(NSAttributedString(string: placeholder, attributes: [.font: Fonts.candidate, .foregroundColor: Self.placeholderInk]))
         }
         return out
     }

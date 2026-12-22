@@ -49,6 +49,7 @@ struct ChineseStartLineView: View {
         HStack(spacing: 8) {
             if line.action == .retry, let title = line.actionTitle {
                 Button(title) { start.retry() }
+                if let change = line.changeTitle { Menu(change) { changeItems }.fixedSize() }
             } else if line.action == .change, let title = line.actionTitle {
                 Menu(title) { changeItems }.fixedSize()
             } else if line.choices.count > 3 {
