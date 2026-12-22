@@ -68,8 +68,9 @@ CHINESE = """\
 """
 
 
-def fragment(section: str, english: list, chinese: list) -> str:
-    return (f"---\nsection: {section}\n---\n\n## en\n\n" + "\n".join(english)
+def fragment(section: str, english: list, chinese: list, guide: str | None = "none") -> str:
+    said = "" if guide is None else f"guide: {guide}\n"
+    return (f"---\nsection: {section}\n{said}---\n\n## en\n\n" + "\n".join(english)
             + "\n\n## zh-CN\n\n" + "\n".join(chinese) + "\n")
 
 
@@ -137,6 +138,72 @@ class ChangelogTests(unittest.TestCase):
                              "stray.md": "only `- ` list items", "Bad Name.md": "only fragments",
                              "notes.txt": "only fragments"}.items():
             self.assertRegex(err, f"changelog: changes/{name}.*{reason}".replace("(", r"\(").replace(")", r"\)"))
+
+    def test_a_new_fragment_says_what_it_does_to_the_user_guide(self):
+        self.write("changes/old.md", fragment("Fixed", ["- One."], ["- 一。"], guide=None))
+        self.commit("from before the rule")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.assertEqual(self.run_script("check", "--base", base)[0], 0)
+        self.write("changes/new.md", fragment("Fixed", ["- One."], ["- 一。"], guide=None))
+        self.assertEqual(self.run_script("check")[0], 0)
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertRegex(err, "changes/new.md: .*guide: none")
+        self.assertNotIn("old.md", err)
+
+    def test_the_guide_pages_a_fragment_names_changed_in_both_languages(self):
+        for page in ("docs/guide/commands/reply.md", "docs/zh-CN/guide/commands/reply.md"):
+            self.write(page, "before\n")
+        self.commit("pages")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("changes/reply.md", fragment("Added", ["- One."], ["- 一。"], guide="commands/reply, features/new"))
+        self.write("docs/guide/commands/reply.md", "after\n")
+        self.write("docs/guide/features/new.md", "new\n")
+        self.write("docs/zh-CN/guide/features/new.md", "新\n")
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertRegex(err, r"doesn't touch: docs/zh-CN/guide/commands/reply\.md$")
+        self.write("docs/zh-CN/guide/commands/reply.md", "之后\n")
+        self.assertEqual(self.run_script("check", "--base", base)[0], 0)
+        self.commit("done")
+        self.assertEqual(self.run_script("check", "--base", base)[0], 0)
+
+    def test_a_deleted_page_is_not_an_updated_one(self):
+        for page in ("docs/guide/features/old.md", "docs/zh-CN/guide/features/old.md"):
+            self.write(page, "before\n")
+        self.commit("pages")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.git("rm", "-q", "-r", "docs")
+        self.write("changes/old.md", fragment("Fixed", ["- One."], ["- 一。"], guide="features/old"))
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertIn("doesn't touch: docs/guide/features/old.md, docs/zh-CN/guide/features/old.md", err)
+
+    def test_a_page_in_one_language_or_a_commands_page_without_its_command_fails(self):
+        for page in ("docs/guide/commands/note.md", "docs/zh-CN/guide/commands/note.md"):
+            self.write(page, "note\n")
+        self.write("Package.swift", "pin 1\n")
+        self.commit("pages")
+        base = self.git("rev-parse", "HEAD").strip()
+        self.write("docs/guide/features/new.md", "new\n")
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertIn("docs/zh-CN/guide/features/new.md: the other language has this page", err)
+        self.write("docs/zh-CN/guide/features/new.md", "新\n")
+        self.assertEqual(self.run_script("check", "--base", base)[0], 0)
+        self.git("rm", "-q", "docs/guide/commands/note.md", "docs/zh-CN/guide/commands/note.md")
+        status, _, err = self.run_script("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertIn("commands/note.md: a command's page comes and goes with the command", err)
+        self.write("Package.swift", "pin 2\n")
+        self.assertEqual(self.run_script("check", "--base", base)[0], 0)
+
+    def test_a_guide_line_that_is_neither_none_nor_pages_fails(self):
+        for guide in ("", "maybe later", "none, commands/reply", "../privacy"):
+            self.write("changes/one.md", fragment("Fixed", ["- One."], ["- 一。"], guide=guide))
+            status, _, err = self.run_script("check")
+            self.assertEqual(status, 1, guide)
+            self.assertIn("guide is none, or the pages changed", err)
 
     def test_editing_an_unreleased_section_fails_against_the_base(self):
         self.write("CHANGELOG.zh-CN.md", CHINESE.replace("- 设置更轻了。", "- 设置更轻了。\n- 新的一条。"))

@@ -7,8 +7,7 @@ enum WeekStatsImages {
     static func run(output: URL) -> Never {
         NSApplication.shared.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let samples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-week-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: samples) }
+        let samples = output.appendingPathComponent(".samples-week-\(UUID().uuidString)")
         let full = WeekStatsSamples.store(in: samples.appendingPathComponent("full"))
         let first = WeekStatsSamples.store(in: samples.appendingPathComponent("first"), firstWeek: true)
         SettingsModel.looksUpKeys = false
@@ -29,6 +28,7 @@ enum WeekStatsImages {
                 share("week-share-first" + name, first, output, appearance, hideNames: false)
             }
         }
+        try? FileManager.default.removeItem(at: samples)
         exit(0)
     }
 
