@@ -11,7 +11,7 @@ extension CandidateView {
     var showsSettingsButton: Bool { model.showsSettings && model.chat == nil }
 
     var showsFooter: Bool {
-        showsSettingsButton || !model.footer.isEmpty || !model.hints.isEmpty || model.note != nil || model.detail != nil || model.more != nil
+        showsSettingsButton || !model.footer.isEmpty || !model.hints.isEmpty || model.note != nil || model.detail != nil
     }
 
     var settingsReserve: CGFloat {

@@ -831,7 +831,7 @@ final class CandidateView: NSView {
         var width = parts.plain.map { ceil(Self.width($0, Fonts.footer)) } ?? 0
         width += parts.note.map { ceil(Self.width($0, Fonts.footer)) + Metrics.hintGap } ?? 0
         width += parts.hints.map(Self.hintWidth).reduce(0, +) + CGFloat(max(parts.hints.count - 1, 0)) * Metrics.hintGap
-        width += (model.more.map(Self.hintWidth) ?? model.detail.map { ceil(Self.width($0, Fonts.detail)) }).map { $0 + 16 } ?? 0
+        width += (model.detailHint.map(Self.hintWidth) ?? model.detail.map { ceil(Self.width($0, Fonts.detail)) }).map { $0 + 16 } ?? 0
         return width + settingsReserve
     }
 

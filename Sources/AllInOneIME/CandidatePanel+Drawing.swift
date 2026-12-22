@@ -220,7 +220,7 @@ extension CandidateView {
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
         drawSettingsButton(dark: dark)
         var right = settingsFrame.map { $0.minX - SettingsButtonMetrics.gap } ?? bounds.width - inset
-        if let more = model.more {
+        if let more = model.detailHint {
             drawHint(more, at: NSPoint(x: right - Self.hintWidth(more), y: midY), dark: dark)
             right -= Self.hintWidth(more) + 16
         } else if let detail = model.detail {

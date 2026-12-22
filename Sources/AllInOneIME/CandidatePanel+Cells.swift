@@ -82,7 +82,7 @@ extension CandidateView {
         }
         let pages = model.lines.map { page in flow(Array(sizes[page.clamped(to: sizes.indices)])) }
         let lineCounts = pages.map { Set($0.map(\.minY)).count }
-        let window = CandidateWindow.visible(lines: lineCounts, current: model.line ?? 0, previous: openWindow)
+        let window = CandidateLayout.visiblePages(lines: lineCounts, current: model.line ?? 0, from: openWindow?.lowerBound ?? 0, limit: 5)
         openWindow = window
         let gap = window.contains { lineCounts[$0] > 1 } ? Metrics.pageGap : Metrics.cellLineSpacing
         let columns = columnStarts(sizes, lineCounts: lineCounts, maxWidth: maxWidth)
