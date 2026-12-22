@@ -192,7 +192,7 @@ enum SettingsPageImages {
         if model.config.codingLanguage == nil { model.config.codingLanguage = "python" }
         model.config.appProfiles = AppProfileSamples.profiles
         model.config.redaction = RedactionSettings(enabled: true, customWords: ["Project Atlas", "Phoenix"])
-        let learnedSamples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-learned-\(UUID().uuidString)")
+        let learnedSamples = output.appendingPathComponent(".samples-learned-\(UUID().uuidString)")
         useLearnedSamples(in: learnedSamples)
         model.config.extensionSources = ExtensionSourceSamples.sources
         for source in model.config.extensionSources { ExtensionSources.enable(source, in: &model.config) }
@@ -228,7 +228,7 @@ enum SettingsPageImages {
             default: updates.state = .upToDate
             }
         }
-        let samples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-assistant-\(UUID().uuidString)")
+        let samples = output.appendingPathComponent(".samples-assistant-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: samples, withIntermediateDirectories: true)
         let rig = SelfTest.AssistantRig(samples, name: "config.json", config: SelfTest.assistantSampleConfig)
         let shownChecks = doctor?.split(separator: ",") ?? []
