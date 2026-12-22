@@ -10,6 +10,7 @@ extension ConversationWebArea {
         func admits(_ frame: CGRect) -> Bool {
             !frame.isEmptyArea && 2 * frame.height >= room && frame.maxY <= branch.minY + 1 && frame.minX >= area.minX - 1 && frame.maxX <= area.maxX + 1
                 && frame.minX <= composer.midX && composer.midX <= frame.maxX && composer.maxY > frame.maxY
+                && branch.minX <= composer.midX && composer.midX <= branch.maxX
         }
     }
 
