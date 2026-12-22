@@ -182,7 +182,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline warnings-baseline swiftlint ratchet style warnings-list core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -636,16 +636,20 @@ test: test-mac
 # the pinned core (its checkout, built in CORE_TESTS_BUILD), then this package's tests (rime-ice's data is there after
 # `make deps`: a Rime test without it fails, not skips), told where the core is (ALLINONEIME_CORE_DIR: the tests that
 # read its files, Tests/AllInOneIMEMacTests/CoreCheckout.swift). This package's tests run even when the core's fail.
+# Scripts/check-warnings.py makes the debug build and compares its compiler warnings with Scripts/compiler-warnings.txt
+# (3: they changed). The tests still run then, and the target fails after them.
 test-mac: deps strings-check
 	python3 -B -m unittest Scripts/test_changelog.py
-	swift build --product $(APP_NAME)
-	@bin=$$(swift build --show-bin-path) || { echo "test-mac: swift build --show-bin-path failed" >&2; exit 1; }; \
+	@warnings=0; python3 -B Scripts/check-warnings.py -- swift build --product $(APP_NAME) || warnings=$$?; \
+	[ $$warnings -eq 0 ] || [ $$warnings -eq 3 ] || exit $$warnings; \
+	bin=$$(swift build --show-bin-path) || { echo "test-mac: swift build --show-bin-path failed" >&2; exit 1; }; \
 	binary="$$bin/$(APP_NAME)"; \
 	[ -f "$$binary" ] && [ -x "$$binary" ] || { echo "test-mac: no input method at $$binary to run the core's tests with" >&2; exit 1; }; \
 	with_app=$$(Scripts/core-tests-with-app.sh "$(CORE)") || exit; \
 	hosted=$$($(TEST_TMP) "$(CORE)/Scripts/hosted-runner-skips.sh" --check --package-path "$(CORE)" --scratch-path "$(CORE_TESTS_BUILD)") || exit; status=0; \
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_TEST_BINARY="$$binary" $(TEST_TMP) $(TEST_RETRY) swift test --package-path "$(CORE)" --scratch-path "$(CORE_TESTS_BUILD)" --filter "$$with_app|$$hosted" || status=$$?; \
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_CORE_DIR="$(CORE)" ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) $(TEST_RETRY) swift test $(if $(TEST_SKIP),--skip "$(TEST_SKIP)") || exit; \
+	[ $$warnings -eq 0 ] || { echo "test-mac: the compiler's warnings changed (check-warnings, before the tests)" >&2; exit $$warnings; }; \
 	exit $$status
 
 # The tests that need windows really drawn on screen (Scripts/on-screen-tests.txt), alone: on an unlocked Mac, when CI
@@ -659,7 +663,8 @@ test-screen: deps
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
 # against its table: Scripts/test-scope-test.sh); no Swift comment but a tool directive (Scripts/check-no-comments.py, after
-# its own tests); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
+# its own tests); the habits that make code hard to read, against today's (Scripts/check-style.py), and the list of the
+# compiler's warnings, which test-mac's build is held to (Scripts/check-warnings.py); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
 # gets a token, the issue's digest, the artifact and bundles it publishes and those it refuses, the branches and PRs it
 # never replaces, what it puts back, and its workflows' permissions; offline);
 # the core's pin (Scripts/check-core-pin.sh, after its own test: the pinned commit is on the Core repository's release
@@ -674,13 +679,21 @@ test-screen: deps
 # agent pipeline runs after its agents (the pin is the pipeline's: no agent changes it).
 lint: core-resolved core-pin lint-local
 
-lint-local: swiftlint ratchet strings-check changelog-check scope-check no-comments pr-rules pipeline-check
+lint-local: swiftlint ratchet style warnings-list strings-check changelog-check scope-check no-comments pr-rules pipeline-check
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
 
 ratchet:
 	"$(CORE)/Scripts/check-ratchet.sh" $(if $(LINT_BASE),--base $(LINT_BASE)) Sources
+
+style:
+	python3 -B Scripts/test_check_style.py
+	python3 -B Scripts/check-style.py $(if $(LINT_BASE),--base $(LINT_BASE))
+
+warnings-list:
+	python3 -B Scripts/test_check_warnings.py
+	$(if $(LINT_BASE),python3 -B Scripts/check-warnings.py --base $(LINT_BASE))
 
 core-pin:
 	Scripts/check-core-pin-test.sh
@@ -716,6 +729,12 @@ pipeline-check:
 lint-baseline:
 	"$(CORE)/Scripts/swiftlint.sh" --write-baseline
 	"$(CORE)/Scripts/check-ratchet.sh" --update Sources
+	python3 -B Scripts/check-style.py --update
+
+# Lowers Scripts/compiler-warnings.txt to today's warnings: apart from lint-baseline, as it builds, and with the Mac
+# mini's Xcode, as another one tells other warnings.
+warnings-baseline: deps
+	python3 -B Scripts/check-warnings.py --update -- swift build --product $(APP_NAME)
 
 check: lint test
 
