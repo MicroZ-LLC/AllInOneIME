@@ -25,7 +25,7 @@ public struct MagicKeyRecorder: Equatable, Sendable {
 
     public mutating func flagsChanged(_ modifiers: Modifiers) {
         guard state == .recording else { return }
-        chord.flagsChanged(modifiers == .shift ? [] : modifiers)
+        chord.flagsChanged(Self.isShiftAlone(modifiers) ? [] : modifiers)
         follow()
     }
 
@@ -49,7 +49,7 @@ public struct MagicKeyRecorder: Equatable, Sendable {
     }
 
     public mutating func heardBelow(keyCode: UInt16, usage: UInt16, modifiers: Modifiers, characters: String) {
-        guard state == .recording, modifiers != .shift else { return }
+        guard state == .recording, !Self.isShiftAlone(modifiers) else { return }
         chord.heardBelow(keyCode: keyCode, usage: usage, modifiers: modifiers, characters: characters)
     }
 
@@ -60,6 +60,10 @@ public struct MagicKeyRecorder: Equatable, Sendable {
         case let .unseen(shortcut): state = .unseen(shortcut)
         case .cancelled: state = .cancelled
         }
+    }
+
+    private static func isShiftAlone(_ modifiers: Modifiers) -> Bool {
+        modifiers.contains(.shift) && modifiers.isDisjoint(with: [.command, .control, .option, .function])
     }
 
     private static func isText(_ typed: String) -> Bool {

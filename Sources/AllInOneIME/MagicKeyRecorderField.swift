@@ -32,7 +32,7 @@ struct MagicKeyRecorderField: View {
 
     @ViewBuilder private var content: some View {
         if recording {
-            Text(MagicKeyPopoverText.pressRecording).font(.callout)
+            Text(MagicKeyPopoverText.pressRecording).font(.system(size: MagicKeyLayout.footerFontSize))
                 .foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText)).lineLimit(1).fixedSize()
         } else if let chord = dialog.shownChord {
             MagicKeyCaps(chord: chord, height: MagicKeyLayout.recorderKeyHeight)
