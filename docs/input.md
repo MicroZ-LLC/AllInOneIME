@@ -277,6 +277,13 @@ suggestions use, and puts in the one you choose.
   numbered afresh (↓ ↑ past the page's end show the rest); → puts the filter in as typed and gives the keys back
   (since 0.7.6: it no longer turns the filtered rows' page), ← hides the panel and goes on; Esc hides the panel. Nothing new is read: it searches only what the history keeps. In a
   command (⌃V after `@improve `), a key you type hides the panel and goes on as before.
+- **Clean paste:** when a row on the page has Markdown marks or a link with tracking parameters, the footer says
+  `⌥ remove formatting` (or `⌥ remove tracking`). Tap ⌥ (press and let go, no other key between) and those rows, and
+  the preview beside the panel, show the clean text; ⏎, Tab or a click puts in what shows. Tap ⌥ again for the
+  original. Each ⌃V starts with the originals, and neither the clipboard nor the history is changed. Heading, bold,
+  italic, strikethrough and code marks go, `[text](link)` becomes `text (link)`, list marks, quotes and tables stay,
+  and code is left as it is. Links lose `utm_*`, `fbclid`, `gclid` and a few others of that kind; any parameter not on
+  that short list stays. Without Accessibility, apps built on Chromium or Electron and terminals also see the ⌥.
 - **Several at once:** ⇧↓ and ⇧↑ choose more from the row you're on; the rows chosen are marked ✓, and ⏎ puts them all
   in, one per line, in the order you copied them (oldest first).
 - **What goes in:** the text as you copied it, typed in (the clipboard is unchanged), the way suggestion rows go in, so

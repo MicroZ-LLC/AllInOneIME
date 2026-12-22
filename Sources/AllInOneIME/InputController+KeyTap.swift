@@ -6,6 +6,10 @@ import InputMethodKit
 extension AllInOneIMEInputController {
     @MainActor
     func keyAtTap(_ event: CGEvent) -> Bool? {
+        if event.type == .flagsChanged {
+            guard let client = client(), let change = NSEvent(cgEvent: event) else { return nil }
+            return handleFlagsChanged(change, client: client)
+        }
         let flags = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]), isV = event.getIntegerValueField(.keyboardEventKeycode) == 0x09
         let commandV = isV && flags == .maskCommand && composer.pastesIntoCommand
         let controlV = isV && flags == .maskControl, chord = isChord(event, flags: flags)
@@ -48,6 +52,9 @@ extension AllInOneIMEInputController {
         let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
         return CandidatePanel.shared.isShowing || ghost || composer.isCommandDraft
     }
+
+    @MainActor
+    var clipboardAtTap: Bool { session.clipboardShown }
 
     @MainActor
     func passPasteKeyOnceDone(_ target: IMKTextInput?) {

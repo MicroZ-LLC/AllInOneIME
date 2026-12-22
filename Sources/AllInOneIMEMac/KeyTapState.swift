@@ -11,6 +11,8 @@ public struct KeyTapState: Sendable {
     public private(set) var generation: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
+    public var takesOption = false
+    public private(set) var takenOptions: Set<Int64> = []
     public var suggestionOnly = false
     public var chord: (keyCode: Int64, flags: UInt64)?
     public private(set) var takenKeys: Set<Int64> = []
@@ -19,6 +21,7 @@ public struct KeyTapState: Sendable {
     public private(set) var focusEpoch: UInt64 = 0
 
     static let v: Int64 = 9
+    private static let optionKeys: Set<Int64> = [58, 61]
     private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
                                         VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab].map(Int64.init))
     private static let focusKeys = Set([VirtualKey.tab, VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.escape].map(Int64.init))
@@ -30,6 +33,7 @@ public struct KeyTapState: Sendable {
         generation &+= 1
         attached = true
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         mainBehind = false
         focusMayMove()
@@ -37,6 +41,7 @@ public struct KeyTapState: Sendable {
 
     public mutating func detach() {
         (attached, wantsKeys, mainBehind, suggestionOnly) = (false, false, false, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         focusMayMove()
     }
@@ -73,6 +78,17 @@ public struct KeyTapState: Sendable {
         guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
         took(keyCode: keyCode)
         return .take
+    }
+
+    public mutating func routeModifier(keyCode: Int64, flags: UInt64) -> Route {
+        guard attached, Self.optionKeys.contains(keyCode) else { return .pass }
+        if takenOptions.remove(keyCode) != nil { return .askMain }
+        guard takesOption, !mainBehind, flags & Self.held == CGEventFlags.maskAlternate.rawValue else { return .pass }
+        return .askMain
+    }
+
+    public mutating func tookOption(keyCode: Int64) {
+        if attached { takenOptions.insert(keyCode) }
     }
 
     public mutating func took(keyCode: Int64) {
