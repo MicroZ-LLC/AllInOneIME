@@ -12,6 +12,7 @@ extension AllInOneIMEInputController {
         let controlV = isV && flags == .maskControl, chord = isChord(event, flags: flags)
         let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
         guard CandidatePanel.shared.isShowing || ghost || controlV || commandV || chord, let key = NSEvent(cgEvent: event) else { return nil }
+        UpdateController.shared.lastKey = ProcessInfo.processInfo.systemUptime
         atTap = true
         defer { atTap = false }
         return handleKeyDown(key, client: client)

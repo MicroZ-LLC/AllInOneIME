@@ -20,6 +20,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var seen: [AgentSession]?
     private var replies = AgentReplyCache()
     static let listed = 9
+    var hasRunningTask: Bool { !watch.isEmpty && !watch.allWaiting }
 
     private override init() {
         watch = UserDefaults.standard.data(forKey: Self.key)

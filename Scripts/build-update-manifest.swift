@@ -57,7 +57,7 @@ func option(_ name: String) -> String? {
     return arguments[index + 1]
 }
 
-let usage = "usage: build-update-manifest.swift [--test-key KEYFILE] --out DIR --zip ZIP --url URL --notes URL --summary-en TEXT --summary-zh TEXT\n"
+let usage = "usage: build-update-manifest.swift [--test-key KEYFILE] [--share 1-100] --out DIR --zip ZIP --url URL --notes URL --summary-en TEXT --summary-zh TEXT\n"
     + "       build-update-manifest.swift --create-key"
 guard let outPath = option("--out"), let zipPath = option("--zip"), let url = option("--url"), let notes = option("--notes"),
       let summaryEn = option("--summary-en"), let summaryZh = option("--summary-zh") else {
@@ -65,6 +65,14 @@ guard let outPath = option("--out"), let zipPath = option("--zip"), let url = op
     exit(2)
 }
 guard !summaryEn.isEmpty, !summaryZh.isEmpty else { fail("the summary is empty in English or Chinese (UPDATE_SUMMARY_EN, UPDATE_SUMMARY_ZH)") }
+var share: Int?
+if let index = arguments.firstIndex(of: "--share") {
+    let text = option("--share") ?? ""
+    guard !text.isEmpty, text.allSatisfy({ "0123456789".contains($0) }), let number = Int(text), (1...100).contains(number) else {
+        fail("--share takes a whole number from 1 to 100, not \(arguments.indices.contains(index + 1) ? "\"\(text)\"" : "nothing") (UPDATE_SHARE)")
+    }
+    share = number
+}
 let testKeyFile = option("--test-key")
 let local = url.hasPrefix("http://127.0.0.1") || url.hasPrefix("http://localhost")
 guard url.hasPrefix("https://github.com/MicroZ-LLC/AllInOneIME/releases/download/") || url.hasPrefix("https://allinoneime.com/")
@@ -118,12 +126,13 @@ if let testKeyFile {
     privateKey = key
 }
 
-let manifest: [String: Any] = [
+var manifest: [String: Any] = [
     "schema": 1, "generated": ISO8601DateFormatter().string(from: Date()),
     "version": version, "build": build, "minimumSystemVersion": minimumSystem,
     "url": url, "sha256": sha256, "size": archive.count,
     "notesURL": notes, "summary": ["en": summaryEn, "zh": summaryZh],
 ]
+if let share { manifest["share"] = share }
 var data = try! JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
 data.append(0x0A)
 let signature = try! privateKey.signature(for: data)
@@ -132,4 +141,4 @@ let out = URL(fileURLWithPath: outPath, isDirectory: true)
 try! FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 try! data.write(to: out.appendingPathComponent("update-v2.json"))
 try! Data((signature.base64EncodedString() + "\n").utf8).write(to: out.appendingPathComponent("update-v2.json.sig"))
-print("✓ \(out.path)/update-v2.json: AllInOneIME \(version) (\(build)), \(archive.count) bytes, sha256 \(sha256), signed into update-v2.json.sig")
+print("✓ \(out.path)/update-v2.json: AllInOneIME \(version) (\(build)), \(archive.count) bytes, sha256 \(sha256), signed into update-v2.json.sig\(share.map { ", share \($0)%" } ?? "")")

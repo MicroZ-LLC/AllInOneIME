@@ -308,7 +308,9 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
 6. Upload both to the GitHub release `v<version>` (on the tag of step 3) and publish it, with `build/release-notes.md` as its notes, a summary
    added atop each language (`**New:** …`, `**新功能：** …`) and the disk image's SHA-256 line at the end, as earlier
    releases have them.
-7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"` (a sentence or two each): writes
+7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"` (a sentence or two each; for a staged release also
+   `UPDATE_SHARE=25`, the percentage of Macs that install it by themselves: run it again with a larger number to raise it,
+   and leave it out for everyone): writes
    `public/update-v2.json` in the website's repository, MicroZ-LLC/AllInOneIME-site, checked out beside this one
    (`../AllInOneIME-site`, or where `SITE_DIR` says) (version, build and minimum macOS read from the apps, the asset's address, size and SHA-256,
    the release notes' address and the summary) and signs it into `update-v2.json.sig` with the key from the login keychain

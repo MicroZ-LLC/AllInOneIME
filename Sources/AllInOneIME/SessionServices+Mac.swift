@@ -161,7 +161,9 @@ extension SessionServices {
         services.startScriptInBackground = { script, arguments, prepare, say in
             MainActor.assumeIsolated { ScriptTasks.shared.startInBackground(script, arguments: arguments, prepare: prepare, say: say) }
         }
-        services.takeRenameNotice = { BuiltinRenames.takeNotice($0) }
+        services.takeRenameNotice = {
+            BuiltinRenames.takeNotice($0) ?? MainActor.assumeIsolated { UpdateController.shared.automaticNotice() }
+        }
         services.noteDestination = { settings in MainActor.assumeIsolated { NoteSaving.destination(settings) } }
         services.parseReminder = { ReminderParser().parse($0, now: Date()) }
         services.addReminder = { _ = try await RemindersBridge.add($0) }

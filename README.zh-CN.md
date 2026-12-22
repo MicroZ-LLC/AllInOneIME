@@ -224,7 +224,7 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
    `make dmg` 也一样）发现 App 里有任何 GPL 的文件就停下（`Scripts/check-bundle-licenses.sh`）。
 6. 把两个文件传到 GitHub 的 `v<版本>` release（第 3 步的标签上）并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
    （`**New:** …`、`**新功能：** …`），最后加上磁盘映像的 SHA-256 那一行，和以前的版本一样。
-7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出官网仓库 MicroZ-LLC/AllInOneIME-site 里的 `public/update-v2.json`
+7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句；分批发布再加 `UPDATE_SHARE=25`，即自己安装它的 Mac 的百分比：以后换更大的数再运行一次就是扩大，不写就是所有人）：写出官网仓库 MicroZ-LLC/AllInOneIME-site 里的 `public/update-v2.json`
    （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）
    （版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、更新说明的地址和摘要），再用登录钥匙串里的密钥
    （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交到官网仓库，先不要推送。0.7.1 及以后读
