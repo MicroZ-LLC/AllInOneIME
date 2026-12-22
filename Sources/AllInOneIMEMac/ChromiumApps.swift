@@ -14,6 +14,7 @@ public enum ChromiumApps {
     public static func isBrowser(_ bundleID: String) -> Bool { ChromiumBrowsers.contains(bundleID) }
 
     static let otherApps: Set<String> = ["com.tencent.xinWeChat"]
+    static let brandedChats: Set<String> = ["com.larksuite.larkapp", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu"]
 
     public static func frameworkNames(in bundle: URL) -> [String]? {
         let path = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path
@@ -156,7 +157,10 @@ public enum ChromiumApps {
             let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
-            } else if let bundle = locate(bundleID), onInternalVolume(bundle) {
+            } else if let bundle = locate(bundleID) {
+                guard onInternalVolume(bundle) else {
+                    return failed(bundleID, time, unsettled: ChromiumApps.brandedChats.contains(bundleID.lowercased()))
+                }
                 guard let names = listFrameworks(bundle) else {
                     return failed(bundleID, time)
                 }
@@ -174,11 +178,11 @@ public enum ChromiumApps {
             return settled(bundleID, stored)
         }
 
-        private func failed(_ bundleID: String, _ time: TimeInterval) -> Kind {
+        private func failed(_ bundleID: String, _ time: TimeInterval, unsettled: Bool = true) -> Kind {
             let cached = lock.withLock { () -> Kind? in
                 if let cached = apps[bundleID] { return cached }
                 missing[bundleID] = time
-                unlisted.insert(bundleID)
+                if unsettled { unlisted.insert(bundleID) } else { unlisted.remove(bundleID) }
                 return nil
             }
             return cached.map { settled(bundleID, $0) } ?? .neither
