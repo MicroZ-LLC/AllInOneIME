@@ -35,6 +35,7 @@ public struct ConversationListSnapshot<Element> {
     public let newestValue: String
     public let texts: [Element]
     public let contributors: [Element]
+    public let siblings: [(element: Element, frame: CGRect)]
 }
 
 public enum ConversationComposerRules {
