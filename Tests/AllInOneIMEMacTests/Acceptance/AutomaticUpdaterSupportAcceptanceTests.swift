@@ -165,3 +165,66 @@ struct UpdateReminderRhythmAcceptanceTests {
         }
     }
 }
+
+@MainActor
+struct TellAgainAcceptanceTests {
+    private let told = "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → About."
+    private let updated = "AllInOneIME updated itself to 0.7.9. Release notes: Settings → About."
+
+    @Test func theLineIsGivenOnceMore() throws {
+        let world = try AutomaticUpdateWorld()
+        defer { world.remove() }
+        let updater = world.updater()
+        #expect(world.tell(updater) == told)
+        #expect(world.tell(updater) == nil)
+        updater.tellAgain()
+        #expect(world.defaults.object(forKey: AutomaticUpdateKeys.told) == nil)
+        #expect(world.tell(updater) == told)
+        #expect(world.tell(updater) == nil)
+    }
+
+    @Test func nothingIsStagedUntilADayAfterTheSecondTelling() async throws {
+        let world = try AutomaticUpdateWorld()
+        defer { world.remove() }
+        let updater = world.updater()
+        world.ready(updater)
+        updater.tellAgain()
+        await updater.step()
+        #expect(world.stageCalls.isEmpty)
+        world.advance(2 * day)
+        await updater.step()
+        #expect(world.stageCalls.isEmpty)
+        #expect(world.tell(updater) == told)
+        world.advance(day - 1)
+        await updater.step()
+        #expect(world.stageCalls.isEmpty && world.installs.isEmpty)
+        world.advance(1)
+        await updater.step()
+        #expect(world.stageCalls == ["0.8.0"] && world.installs == ["staged 0.8.0"])
+    }
+
+    @Test func theUpdatedItselfLineIsNotGivenAgain() throws {
+        let world = try AutomaticUpdateWorld()
+        defer { world.remove() }
+        let updater = world.updater()
+        #expect(world.tell(updater) == told)
+        world.defaults.set("0.7.9", forKey: AutomaticUpdateKeys.installing)
+        updater.started(running: "0.7.9")
+        #expect(world.tell(updater) == updated)
+        updater.tellAgain()
+        #expect(world.tell(updater) == told)
+        #expect(world.tell(updater) == nil)
+    }
+
+    @Test func anUpdatedItselfLineNotYetTakenStays() throws {
+        let world = try AutomaticUpdateWorld()
+        defer { world.remove() }
+        let updater = world.updater()
+        #expect(world.tell(updater) == told)
+        world.defaults.set("0.7.9", forKey: AutomaticUpdateKeys.installing)
+        updater.started(running: "0.7.9")
+        updater.tellAgain()
+        #expect(world.tell(updater) == updated)
+        #expect(world.tell(updater) == told)
+    }
+}
