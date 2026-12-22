@@ -56,6 +56,19 @@ struct MagicChordOutsideFieldAcceptanceTests {
                       "Accessibility was asked without a reason")
     }
 
+    @Test func withoutALauncherOnTheCombinationItIsOursOutsideTextFields() throws {
+        let places = ["list", "outline", "buttons", "desktop"]
+        try expectAll("tap-outside-no-launcher",
+                      ["none", "otherCombination", "extraModifier"].flatMap { launcher in places.map { "\(launcher)-\($0)" } },
+                      "the chord was left to a launcher that isn't there")
+    }
+
+    @Test func aLauncherThatQuitsLeavesTheCombinationToUsFromTheNextFocusRead() throws {
+        try expectAll("tap-outside-launcher-quits",
+                      ["passedBeforeClick", "keptAfterQuitAndClick", "passedBeforeActivation", "keptAfterQuitAndActivation"],
+                      "the answer didn't follow the launcher")
+    }
+
     static let fakeAccessibility = #"""
     import AppKit
     import ApplicationServices
@@ -231,6 +244,7 @@ struct MagicChordOutsideFieldAcceptanceTests {
             field.app = "com.apple.finder"
             OffMain.controller.passwordField = { false }
             configure(TakeoverTap.config)
+            launcher([.option])
             switch way {
             case "tap-outside-passes": passes()
             case "tap-outside-kept-fields": keptFields()
@@ -239,6 +253,8 @@ struct MagicChordOutsideFieldAcceptanceTests {
             case "tap-outside-follow-pointer": followPointer()
             case "tap-outside-panel": panel()
             case "tap-outside-quiet": quiet()
+            case "tap-outside-no-launcher": noLauncher()
+            case "tap-outside-launcher-quits": launcherQuits()
             default: exit(3)
             }
             OffMain.say("onMain", FakeAX.onMain)
@@ -249,6 +265,13 @@ struct MagicChordOutsideFieldAcceptanceTests {
             OffMain.controller.applySettings()
         }
 
+
+        static func launcher(_ combinations: [Modifiers]) {
+            let running = combinations.map {
+                LauncherHotkey(bundleID: LauncherHotkeys.raycastID, name: "Raycast", keyCode: 49, modifiers: $0)
+            }
+            LauncherHotkeys.running.withLock { $0 = { running } }
+        }
 
         static func node(_ role: String, _ subrole: String? = nil, focused: Bool = false,
                          children: [FakeNode] = []) -> FakeNode {
@@ -456,6 +479,32 @@ struct MagicChordOutsideFieldAcceptanceTests {
             OffMain.say("wantsKeys", keyTap.state.withLock { $0.wantsKeys })
             let down = TakeoverTap.pressed(0, flags: []), up = TakeoverTap.pressed(0, down: false, flags: [])
             OffMain.say("letterKept", down && up)
+        }
+
+        static func noLauncher() {
+            let launchers: [(String, [Modifiers])] = [
+                ("none", []), ("otherCombination", [.command]), ("extraModifier", [[.option, .shift]])]
+            let places = [("list", list), ("outline", focused("AXOutline")), ("buttons", group()),
+                          ("desktop", desktop(icons: true))]
+            for (running, combinations) in launchers {
+                launcher(combinations)
+                for (place, tree) in places { keep("\(running)-\(place)", tree) }
+            }
+        }
+
+        static func launcherQuits() {
+            activate(list)
+            OffMain.say("passedBeforeClick", passesNow())
+            launcher([])
+            OffMain.controller.pointerDown()
+            wait(1.5)
+            OffMain.say("keptAfterQuitAndClick", keptNow())
+
+            launcher([.option])
+            activate(list)
+            OffMain.say("passedBeforeActivation", passesNow())
+            launcher([])
+            keep("keptAfterQuitAndActivation", list)
         }
 
         static func quiet() {
