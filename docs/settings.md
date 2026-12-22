@@ -44,12 +44,15 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   remembering recent questions (with Forget), their only place in Settings.
 - **This Week**: [this week's stats](#this-weeks-stats-new), with This Week / Last Week, the picture to copy or save, and
   "Hide my command names in the image".
-- **Commands**: your commands, the agent `@agent` hands to (and "On this Mac" when it isn't installed, or is your own
-  command), `@note`, plugins and script extensions; last,
-  "Folders and sources…", folded unless there is an extension source, an update or an error: the plugins folder, Find
+- **Commands**: every command you have. First the **Plugin Library** (how many plugins are installed, and how many have
+  an update once the library was opened), a page of its own: see [Plugins](own-commands.md#plugins). Then the built-in
+  commands, a row each; a row with an arrow has something to set: an AI command's prompt, `@question`'s conversations,
+  the agent `@agent` hands to (and "On this Mac" when it isn't installed, or is your own command), where `@note` saves.
+  Then the installed plugins (a click opens one in the library) and My Commands, your own commands and script
+  extensions; last, "Folders and sources…", folded unless there is an extension source, an update or an error: the plugins folder, Find
   Raycast scripts automatically, the extension folders (those that bring no new commands fold into one row), Add
-  Folder… and the extension sources. A plugin or script extension command with suggestions has their switch under it,
-  and **Show in the @ list** next to it.
+  Folder… and the extension sources. A script extension command with suggestions has their switch under it, and
+  **Show in the @ list** next to it; a plugin has them in the library, under its Settings.
 - **More Settings**: the settings you rarely change, in five groups, a row each with what's in it; a click opens the
   group as a page of its own, with a back button.
   - **Input and keys**: each input's options under its name (English's words; Chinese's language pack, fuzzy pinyin,
@@ -168,7 +171,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `installsUpdates` | A new version found that way is installed by itself while you aren't typing ([when](install.md)); off, only when you click Update. Only while `checkForUpdates` is on | `true` |
 | `notifiesUpdates` | A macOS notification reminds you of a new version that isn't installed automatically (when found, after 3 days, then weekly), with Update and Don't Show Again (which turns this off); only while `checkForUpdates` is on | `true` |
 | `sendsInstallID` | The update check's request for the manifest carries this Mac's random install ID, so installs can be counted (see Privacy); off deletes it. Never synced | `true` |
-| `agent` | The coding agent `@agent` hands the text to (Settings → Commands): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
+| `agent` | The coding agent `@agent` hands the text to (Settings → Commands → Hand to Agent): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
 | `agentCommand` | The custom agent's command, what you typed added as its last argument, e.g. `["muse", "--"]` | `[]` |
 | `agentPageContext` | `@agent` in Google Chrome takes the page along (the field, its form or section, the selection, the visible text, or, with the caret in a message or reply box, only that box's thread or pane; never a password) | `true` |
 | `yourName` | Your names as others see them, separated by commas (display names in Slack, WeChat, mail: `"Alex Chen, alexc"`): told to the AI only with a request that takes the window in front, so it can tell your messages there from the others' (see Privacy). Never synced | not set (nothing sent) |
@@ -182,13 +185,13 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `suggestionsInsert` | What a suggestion row inserts in every app without a choice of its own (Settings → More Settings → Suggestions → More… → Insert): `"title"`, `"titleAndLink"` or `"markdownLink"`; `"id"` still works but is no longer offered; absent: what its source says; syncs with the settings | absent |
 | `clipboardHistory` | Clipboard history (Settings → Common): `false` turns it off (⌃V as before 0.6.8) and deletes the history; this Mac's own, never synced (see Clipboard history) | absent (on) |
 | `clipboardHistoryLimit` | How many texts clipboard history keeps (shown under Settings → Common → Clipboard history, with Restore Default, when not 20), 5–100; a lower number drops the oldest at once; this Mac's own, never synced | absent (20) |
-| `completionSources` | The completion sources approved, each by `plugin` and `source` with what was approved: `hosts`, `query`, `scriptSHA256` (its script's) and `terms` (its `prefix`, `queryMinChars`, `compare`); a plugin's as it was installed (or first found by 0.6.7.2) or turned on in Settings → Commands → Plugins; `"lapsed": true` once an update changed one of them, off until turned on again. A script extension command's source too: `"plugin": "script-extensions"` and the command's id as `source`, approved as its extension source was added or turned on in Settings → Commands. One from an extension source is lapsed once a file of the source's repository (`scriptSHA256` is its digest), `query`, prefix, `queryMinChars` or `compare` changed; one of your own, or from a source marked Trust its updates, never lapses and nothing of it is read (`scriptSHA256` empty), and is on with no entry here. Written by Settings and as plugins and sources are added; this Mac's own, never synced | `[]` |
+| `completionSources` | The completion sources approved, each by `plugin` and `source` with what was approved: `hosts`, `query`, `scriptSHA256` (its script's) and `terms` (its `prefix`, `queryMinChars`, `compare`); a plugin's as it was installed (or first found by 0.6.7.2) or turned on in Settings → Commands → Plugin Library, under its Settings; `"lapsed": true` once an update changed one of them, off until turned on again. A script extension command's source too: `"plugin": "script-extensions"` and the command's id as `source`, approved as its extension source was added or turned on in Settings → Commands. One from an extension source is lapsed once a file of the source's repository (`scriptSHA256` is its digest), `query`, prefix, `queryMinChars` or `compare` changed; one of your own, or from a source marked Trust its updates, never lapses and nothing of it is read (`scriptSHA256` empty), and is on with no entry here. Written by Settings and as plugins and sources are added; this Mac's own, never synced | `[]` |
 | `completionSourcesOff` | The completion sources you turned off in Settings, each by `plugin` and `source` (as above): off whatever else, through updates and restarts, until you turn one on again; this Mac's own, never synced | `[]` |
 | `hiddenFromCommandList` | The plugins and script extension commands with suggestions you took out of the @ command list (**Show in the @ list** off under one in Settings → Commands): a plugin's name, a script extension command's id. Their suggestions are as before; one that no longer has a suggestion source is in the list again. This Mac's own, never synced (as `disabledExtensions`) | `[]` |
 | `pluginsSeen` | The plugins this Mac has found installed, by name: one found that isn't listed has its completion sources turned on as it is then; a source a later update adds stays off until you turn it on. Written by AllInOneIME; this Mac's own, never synced | `[]` |
 | `pluginPreferences` | Plugins' preferences other than passwords, by plugin and name: `{"github": {"repos": "octo-org/octo-repo"}}`; never synced through iCloud Drive (a password preference is in the keychain, and goes through iCloud Keychain only with "API keys and passwords" on) | `{}` |
 | `unconfirmedCommands` | The `suggestions` custom commands that came from another Mac through iCloud and still await Allow on this one, each by its `name` and the `argv` it came with: none of them runs here. Allow (or editing or deleting it here) takes it off the list; its program changed on another Mac puts it back. Written by sync and Settings; this Mac's own, never synced | `[]` |
-| `notes` | Where `@note` saves (Settings → Commands → Notes): `{"destination": "folder", "folder": "~/Vault/Inbox"}`, or `"notion"` with the page or database Test found; never synced through iCloud Drive (the token is in the keychain, and goes through iCloud Keychain only with "API keys and passwords" on) | `destination: "notes"` |
+| `notes` | Where `@note` saves (Settings → Commands → Take a Note): `{"destination": "folder", "folder": "~/Vault/Inbox"}`, or `"notion"` with the page or database Test found; never synced through iCloud Drive (the token is in the keychain, and goes through iCloud Keychain only with "API keys and passwords" on) | `destination: "notes"` |
 | `maxTokens` | The most output tokens an AI request may answer with, 200–4000; Settings shows it only when it isn't the default. A file's `1000`, the default before 0.6.7, reads as the new default | `2000` |
 | `redaction` | Hide sensitive information from the AI (see Privacy): `{"enabled": true, "phones": false, "customWords": ["Phoenix"]}`; each detector (`emails`, `phones`, `cards`, `keys`, `ips`) is on unless set to `false` (Settings then shows it, with Restore Default) | `enabled: true` for a new install; a config file without the key stays `enabled: false` |
 
@@ -287,7 +290,7 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
 - A file iCloud hasn't downloaded yet is waited for, never taken as empty; a `settings.json` that can't be read is set
   aside as `settings (unreadable …).json`, never overwritten. Settings of a newer version are kept as they are.
 - A custom `suggestions` command from another Mac runs nothing on this one until you allow it once in Settings → Commands
-  → Your Commands, which shows the program it would run (a notice says when one comes); a change of its program on another Mac
+  → My Commands, which shows the program it would run (a notice says when one comes); a change of its program on another Mac
   asks again. What you allowed stays on this Mac. `run` commands are as they were: they run only when you run them.
 - API keys and passwords go through iCloud Keychain, not iCloud Drive: with "API keys and passwords" on (in the ⋯ menu,
   while sync is on), a key saved or replaced on one Mac is there on the others. It's off by default: turning on sync alone moves no

@@ -2,7 +2,7 @@
 
 Commands come in three tiers: **built-in** (`@improve`, `@translate`, `@question`, `@agent`, `@open`, `@note`,
 `@reminder`, `@js`, `@tasks`, `@settings`, `@imessage`, `@reportissue`), **plugins** installed from the plugin
-library (what not everyone wants, like `@stock`), and the user's **custom** commands (Settings → Commands → Your Commands,
+library (what not everyone wants, like `@stock`), and the user's **custom** commands (Settings → Commands → My Commands,
 where Start from an Example adds `@py`, which runs a line of Python with the user's `python3`; built in before 0.7.5).
 When names clash: built-in > plugin > custom, so a plugin named like a built-in command never shows up.
 
@@ -22,7 +22,19 @@ A folder in `~/.config/allinoneime/plugins/<name>/`:
   ```
   `type` is `script` (JavaScript, below), `prompt` (an AI instruction in `prompt`, like a custom command) or
   `link` (a web address opened in the browser, below).
-  `icon` (an SF Symbol name) and `color` (`blue`, `green`, … or `#RRGGBB`) draw it in the command list.
+  `icon` (an SF Symbol name) and `color` (`blue`, `green`, … or `#RRGGBB`) draw it: a light ground in that colour with a
+  darker glyph, in dark mode a dim ground with a light one.
+  Two more, both optional and ignored by apps before 0.7.9, are for the plugin library's page:
+  ```json
+  { "category": "lookup",
+    "sample": {"en": [["AAPL", "AAPL 230.10 +1.2%"]], "zh": [["AAPL 600519", "AAPL 230.10 +1.2%"]]} }
+  ```
+  `category` is `calculate`, `lookup`, `text`, `developer` or `post` (anything else counts as none). `sample` is 1 to 3
+  pairs a language of what is typed, without the `@name`, and what comes out (a link plugin: only what is typed), each at
+  most 100 characters: the demo shown before the plugin is installed, and the examples to try after. One that breaks this
+  is left out, and the plugin still loads; without any, the page shows the summary.
+  The plugin's readable name there is its summary up to the first `：` or `:`, else up to its first `，` `,` `（` or `(`,
+  else its `name`: so start the summary with a short name ("Stock quotes: …").
 - `main.js` for a script plugin: `function run(input, context) { return "one line" }`. A `throw` is the error
   shown. `context` is below; `function run(input)` works too.
 - `install.json`, written when installed from the library: `{version, files: {name: sha256}, source: "registry"}`.
@@ -53,7 +65,7 @@ browser. Nothing is inserted; the draft is cleared, as when `@open` opens someth
   `@stock` first and opens the link with its output in the text.
 - Refused during secure input, like every command.
 - Custom commands have the same type (`{"name": "google", "type": "link", "url": "https://www.google.com/search?q={input}"}`,
-  or "Open a web page" in Settings → Commands → Your Commands).
+  or "Open a web page" in Settings → Commands → My Commands).
 
 [Plugins/](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Plugins) in the core's repository (MicroZ-LLC/AllInOneIME-Core) has `@x`, `@threads`, `@bsky` and `@weibo`, and a script plugin, `@xe`
 (currency conversion, `@xe 100 USD CNY`); the library publishes them.
@@ -126,7 +138,7 @@ main branch's files; 0.5.0 reads `raw.githubusercontent.com/…/main/` directly)
                   "author": "…", "homepage": "…", "icon": "…", "color": "green",
                   "base": "plugins/stock/1.0.0/", "files": {"main.js": "<sha256>", "plugin.json": "<sha256>"} }] }
   ```
-  A `link` plugin's entry also carries its `url`.
+  A `link` plugin's entry also carries its `url`, and one with a `category` or `sample` those.
 - `index.json.sig`: the Ed25519 signature (base64) of the exact bytes of `index.json`. The public key is built into
   the app (`PluginLibrary.publicKey`); the private key lives only in the maintainer's login keychain. Hashes alone
   aren't enough: whoever can push to the repo could change files and hashes together.
@@ -135,19 +147,20 @@ main branch's files; 0.5.0 reads `raw.githubusercontent.com/…/main/` directly)
   from the keychain. CI runs it with `--validate` on pull requests and `--check` on main (the index matches the
   plugins, the signature is valid); CI can't sign. Only the maintainer merges.
 
-In the app (`PluginLibrary`, Settings → Commands → Plugins → "Browse Library…"):
+In the app (`PluginLibrary`, Settings → Commands → Plugin Library):
 
-- Network only when the user opens or refreshes the library, or installs: no background polling.
+- Network only when the user opens the library or presses Retry, or installs: no background polling.
 - The signature is verified **before** the index is parsed; an unknown `schema` is refused. Offered is, per plugin,
   the newest version whose `api`, `minAppVersion` and `type` this app supports.
-- Installing first shows what the plugin contacts ("what you type after @stock goes to query1.finance.yahoo.com").
-  Then: names must be 1–24 lowercase letters, file names plain (no `/`, `..`, leading `.`, `install.json`), `base`
+- What the plugin contacts is always shown next to Install ("What you type after @stock goes to
+  query1.finance.yahoo.com"), so installing starts at once, without another question.
+  Names must be 1–24 lowercase letters, file names plain (no `/`, `..`, leading `.`, `install.json`), `base`
   a plain relative path under the library. Every file is downloaded into `<name>.tmp/` and checked against its sha256;
   `plugin.json` must match the entry (name, version, hosts) and be usable; `install.json` is written; then the folder
   is swapped into place in one step (`renamex_np` with `RENAME_SWAP`). Any failure removes the temporary folder and
   leaves the installed version as it was.
-- A library plugin with a newer version in the index gets an "Update" button (in the library list and next to the
-  installed plugin); updates are manual. A local plugin (no `install.json`) of the same name is never overwritten:
+- A library plugin with a newer version in the index gets an "Update" button (in the library, with the plugin
+  chosen); updates are manual. A local plugin (no `install.json`) of the same name is never overwritten:
   the library shows it as local.
 - Installing or removing a plugin rescans the plugins folder, so the command list has it at the next keystroke.
   Removing one moves its folder to the Trash, a local plugin's too (it may be the author's only copy): it can be put
@@ -244,7 +257,7 @@ user turned it on), and only while plugin.json still lists them (the hosts appro
 
 A plugin's sources are on once it is installed (0.6.7.2: from the library or put in the plugins folder, and one installed
 before the first time 0.6.7.2 finds it), approved as they are then: its hosts, `query`, script and terms. Each has a
-switch in Settings → Commands → Plugins, which says what it does and, for a source with `query`, where what is typed
+switch in Settings → Commands → Plugin Library, under the plugin's Settings, which says what it does and, for a source with `query`, where what is typed
 after the prefix goes; one the user turns off stays off (`completionSourcesOff`) until turned on again, also when the
 plugin is removed and installed again (removing it forgets its approvals, not that). An update that changes `hosts`,
 `query`, the script, or the source's `prefix`, `queryMinChars` or `compare` needs turning on again, and a source an
@@ -263,9 +276,9 @@ command's does, with no input for the list and, with `query`, what follows the p
 `{input}`, else last); `timeoutSeconds` is 20 at most, a query's 3 seconds. It may print the `{ items }` above, or lines
 `match⇥title⇥url` (a title is also `{title}`). It's the user's own: no approval and no `hosts` (it runs locally), on
 while it exists, but one that came from another Mac through iCloud runs nothing until the user allows it on this Mac
-once (Settings → Commands → Your Commands shows the program it would run; its program changed there asks again); rows, keys,
+once (Settings → Commands → My Commands shows the program it would run; its program changed there asks again); rows, keys,
 picks, the cache, back-off and pause are a plugin source's. An entry that breaks the rules
-isn't a source, and Settings → Commands → Your Commands says why. It is no @ command (0.6.8): it is used by its prefix
+isn't a source, and Settings → Commands → My Commands says why. It is no @ command (0.6.8): it is used by its prefix
 alone, never in the command list, and `@jira` typed is just text, as a name no command has is. Its name is still a
 custom command's: unique among them, the built-in commands and the plugins (it is its source's key), and a script
 extension of that name stays left out.

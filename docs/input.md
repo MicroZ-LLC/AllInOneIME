@@ -200,7 +200,7 @@ They take the place of [autocomplete](#autocomplete-beta-new)'s gray text while 
 - **Turning them on:** **Suggestions** in Settings → More Settings → Suggestions, on unless you turn it off, covers plugins', script
   extensions', Suggestions commands' and Code's rows; they show once there is a source (a plugin's completions, a script
   extension's, a Suggestions command, or Code). A plugin's completions are on once you install it, and one installed
-  before 0.6.7.2 the first time 0.6.7.2 finds it; each has a switch in Settings → Commands → Plugins (last refresh,
+  before 0.6.7.2 the first time 0.6.7.2 finds it; each has a switch in Settings → Commands → Plugin Library, under the plugin's Settings (last refresh,
   items, last error, Refresh now; its preferences, passwords in the keychain), and one you turn off stays off, through
   updates and restarts. A plugin update that changes the hosts it reaches, its prefix, whether it looks up what you type
   and from which character on, how it compares (`compare`) or its script turns them off until you turn them on again
