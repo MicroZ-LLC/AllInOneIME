@@ -18,12 +18,13 @@ struct LarkBrandedProbeAcceptanceTests {
         let app = try Recognition.brandedChromium("Acme", name: "Acme", version: "120.0.6099.71", in: folder)
         let known = Self.known(app)
         #expect(pthread_main_np() != 0, "premise: the test is not on the main thread")
-        let wokenAtOnce = known.wakesWithEnhancedUserInterface(Self.acme)
+        let wokenAtOnce = known.isBrandedChromium(Self.acme)
         #expect(!wokenAtOnce, "the first question on the main thread ran the branded probe: woken at once")
+        #expect(!known.wakesWithEnhancedUserInterface(Self.acme), "a branded app is woken by the release's rule")
         var settled = false
         for _ in 0..<100 where !settled {
             try await Task.sleep(for: .milliseconds(50))
-            settled = known.wakesWithEnhancedUserInterface(Self.acme)
+            settled = known.isBrandedChromium(Self.acme)
         }
         #expect(settled, "within 5 s the background probe did not make the app woken")
         #expect(known.isChromium(Self.acme), "after the probe the app is not Chromium")
@@ -45,6 +46,7 @@ struct LarkBrandedProbeAcceptanceTests {
         }
         #expect(cleared, "within 5 s the probe did not settle the bundle as not Chromium")
         #expect(!known.wakesWithEnhancedUserInterface(Self.acme), "a bundle that is not branded is woken")
+        #expect(!known.isBrandedChromium(Self.acme), "a bundle that is not branded is told as branded")
     }
 
     @MainActor
@@ -60,19 +62,19 @@ struct LarkBrandedProbeAcceptanceTests {
         let background = Task.detached {
             DispatchQueue.concurrentPerform(iterations: 48) { step in
                 _ = known.isChromium(ids[step % ids.count])
-                _ = known.wakesWithEnhancedUserInterface(ids[(step * 5) % ids.count])
+                _ = known.isBrandedChromium(ids[(step * 5) % ids.count])
             }
         }
-        for id in ids { _ = known.wakesWithEnhancedUserInterface(id) }
+        for id in ids { _ = known.isBrandedChromium(id) }
         await background.value
         var all = false
         for _ in 0..<100 where !all {
             try await Task.sleep(for: .milliseconds(50))
-            all = ids.allSatisfy { known.wakesWithEnhancedUserInterface($0) }
+            all = ids.allSatisfy { known.isBrandedChromium($0) }
         }
-        #expect(all, "within 5 s not every bundle ended woken: \(ids.filter { !known.wakesWithEnhancedUserInterface($0) })")
+        #expect(all, "within 5 s not every bundle ended woken: \(ids.filter { !known.isBrandedChromium($0) })")
         try await Task.sleep(for: .milliseconds(500))
-        #expect(ids.allSatisfy { known.wakesWithEnhancedUserInterface($0) && known.isChromium($0) }, "a stored kind was undone")
+        #expect(ids.allSatisfy { known.isBrandedChromium($0) && known.isChromium($0) }, "a stored kind was undone")
     }
 
     @Test func offTheMainThreadTheAnswerIsRightAtOnce() async throws {
@@ -80,7 +82,7 @@ struct LarkBrandedProbeAcceptanceTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = try Recognition.brandedChromium("Acme", name: "Acme", version: "120.0.6099.71", in: folder)
         let known = Self.known(app)
-        let answers = await Task.detached { (known.isChromium(Self.acme), known.wakesWithEnhancedUserInterface(Self.acme)) }.value
+        let answers = await Task.detached { (known.isChromium(Self.acme), known.isBrandedChromium(Self.acme)) }.value
         #expect(answers.0 && answers.1, "off the main thread the first answer was Chromium \(answers.0), woken \(answers.1)")
     }
 
@@ -102,6 +104,7 @@ struct LarkBrandedProbeAcceptanceTests {
         #expect(known.isChromium(id), "\(name): the kind was not told at once on the main thread")
         #expect(known.isElectron(id) == (kind == "electron"), "\(name): Electron answered wrongly")
         try await Task.sleep(for: .milliseconds(300))
+        #expect(!known.isBrandedChromium(id), "\(name): told as branded")
         #expect(!known.wakesWithEnhancedUserInterface(id), "\(name): told as branded and woken with AXEnhancedUserInterface")
     }
 
@@ -125,12 +128,12 @@ struct LarkBrandedProbeAcceptanceTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let app = try Recognition.brandedChromium("Acme", name: "Acme", version: "120.0.6099.71", in: folder)
         let clock = Clock()
-        let known = ChromiumApps.Known(retry: 30, now: { clock.now }, listFrameworks: { clock.listing(ChromiumApps.frameworkNames(in: $0) ?? []) },
+        let known = ChromiumApps.Known(retry: 30, now: { clock.now }, listFrameworks: { clock.listing(BrandedChromium.frameworkNames(in: $0) ?? []) },
                                        locate: { $0 == Self.acme ? app : nil })
         let first = await Task.detached { known.isChromium(Self.acme) }.value
         #expect(!first, "the first answer after a failed listing was Chromium")
         clock.advance(31)
-        let later = await Task.detached { (known.isChromium(Self.acme), known.wakesWithEnhancedUserInterface(Self.acme)) }.value
+        let later = await Task.detached { (known.isChromium(Self.acme), known.isBrandedChromium(Self.acme)) }.value
         #expect(later.0 && later.1, "after the retry the answer is Chromium \(later.0), woken \(later.1): the failed listing was stored as a kind")
     }
 
@@ -143,11 +146,12 @@ struct LarkBrandedProbeAcceptanceTests {
         let counter = Clock()
         let known = ChromiumApps.Known(retry: 30, now: { clock.now }, listFrameworks: { bundle in
             _ = counter.listing([])
-            return ChromiumApps.frameworkNames(in: bundle)
+            return BrandedChromium.frameworkNames(in: bundle)
         }, locate: { $0 == Self.acme ? app : nil })
         for _ in 0..<3 {
             let answer = await Task.detached { (known.isChromium(Self.acme), known.wakesWithEnhancedUserInterface(Self.acme)) }.value
             #expect(!answer.0 && !answer.1, "a bundle with no frameworks is Chromium \(answer.0), woken \(answer.1)")
+            #expect(!known.isBrandedChromium(Self.acme), "a bundle with no frameworks is told as branded")
             clock.advance(31)
         }
         #expect(counter.count == 1, "the bundle was listed \(counter.count) times: an app without a Frameworks folder is asked again every retry")

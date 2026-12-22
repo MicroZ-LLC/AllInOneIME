@@ -25,8 +25,9 @@ struct LarkListingRaceAcceptanceTests {
     }
 
     static func unlisted(_ known: ChromiumApps.Known) throws -> Set<String> {
-        let property = Mirror(reflecting: known).children.first { $0.label == "unlisted" }
-        return try #require(property?.value as? Set<String>, "ChromiumApps.Known has no stored property unlisted: Set<String>")
+        let property = Mirror(reflecting: known.branded).children.first { $0.label == "unlisted" }
+        let unlisted = try #require(property?.value as? [String: TimeInterval], "BrandedChromium has no stored property unlisted: [String: TimeInterval]")
+        return Set(unlisted.keys)
     }
 
     static func wait(_ semaphore: DispatchSemaphore, _ what: String) throws {
