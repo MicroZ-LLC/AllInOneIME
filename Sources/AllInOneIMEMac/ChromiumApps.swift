@@ -27,22 +27,28 @@ public enum ChromiumApps {
     }
 
     static func hasChromium(bundle: URL, frameworks names: [String]) -> Bool {
-        hasChromium(frameworks: names) || hasBrandedChromium(bundle: bundle, frameworks: names)
+        hasChromium(frameworks: names) || hasBrandedChromium(bundle: bundle, frameworks: names) == true
     }
 
-    static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool {
+    static func hasBrandedChromium(bundle: URL, frameworks names: [String]) -> Bool? {
         let directory = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
         let suffix = " Framework.framework"
-        return names.contains { name in
+        var allListed = true
+        let found = names.contains { name in
             guard name.hasSuffix(suffix), name.count > suffix.count else { return false }
             let helper = "Helpers/\(name.dropLast(suffix.count)) Helper.app"
             let versions = directory.appendingPathComponent(name).appendingPathComponent("Versions", isDirectory: true)
-            let entries = (try? FileManager.default.contentsOfDirectory(atPath: versions.path)) ?? []
+            guard FileManager.default.fileExists(atPath: versions.path) else { return false }
+            guard let entries = try? FileManager.default.contentsOfDirectory(atPath: versions.path) else {
+                allListed = false
+                return false
+            }
             return entries.contains { entry in
                 let helperApp = versions.appendingPathComponent(entry).appendingPathComponent(helper)
                 return isChromiumVersion(entry) && FileManager.default.fileExists(atPath: helperApp.path)
             }
         }
+        return found ? true : allListed ? false : nil
     }
 
     private static func isChromiumVersion(_ name: String) -> Bool {
@@ -204,16 +210,30 @@ public enum ChromiumApps {
         }
 
         private func claim(_ bundleID: String) -> Bool {
-            lock.withLock { apps[bundleID]?.unprobed != nil && probing.insert(bundleID).inserted }
+            let time = now()
+            return lock.withLock {
+                guard apps[bundleID]?.unprobed != nil, missing[bundleID].map({ time - $0 >= retry }) ?? true else { return false }
+                return probing.insert(bundleID).inserted
+            }
         }
 
         private func finishProbe(_ bundleID: String, _ cheap: Kind) -> Kind {
             guard let pending = cheap.unprobed else { return cheap }
+            guard let branded = ChromiumApps.hasBrandedChromium(bundle: pending.bundle, frameworks: pending.names) else {
+                let time = now()
+                lock.withLock {
+                    missing[bundleID] = time
+                    unlisted.insert(bundleID)
+                    probing.remove(bundleID)
+                }
+                return cheap
+            }
             var found = cheap
-            found.branded = ChromiumApps.hasBrandedChromium(bundle: pending.bundle, frameworks: pending.names)
-            (found.chromium, found.unprobed) = (found.branded, nil)
+            (found.branded, found.chromium, found.unprobed) = (branded, branded, nil)
             lock.withLock {
                 apps[bundleID] = found
+                missing[bundleID] = nil
+                unlisted.remove(bundleID)
                 probing.remove(bundleID)
             }
             return found

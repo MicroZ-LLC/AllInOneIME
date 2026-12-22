@@ -39,8 +39,13 @@ public struct ConversationListSnapshot<Element> {
 
 public enum ConversationComposerRules {
     public static func refuses(role: String, subrole: String?) -> Bool {
-        webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String || subrole.map(webAreaLeftOutSubroles.contains) == true
+        webAreaInputRoles.contains(role) || role == kAXStaticTextRole as String || webAreaLeftOutSubroles.contains(role)
+            || marksUnrelated(role) || subrole.map(webAreaLeftOutSubroles.contains) == true
     }
+
+    static func marksUnrelated(_ name: String) -> Bool { unrelatedWords.contains(where: name.contains) }
+
+    private static let unrelatedWords = ["Search", "Landmark", "Dialog", "Alert", "Status", "Tooltip"]
 
     public static func allows(role: String?, subrole: String?) -> Bool {
         role == kAXTextAreaRole as String && subrole.map(webAreaLeftOutSubroles.contains) != true

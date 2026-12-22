@@ -127,8 +127,8 @@ extension FrontContextReader {
             return nil
         }
         let read = CompleteRead(web: web, snapshot: snapshot, nodes: walk.messageNodes, lines: lines)
-        var checked = recheck(composer, read, checksNewest: wait.complete != nil, in: application, by: deadline)
-        if checked == .holds, wait.complete != nil { checked = withoutDialog(read.web, by: deadline) }
+        var checked = wait.complete == nil ? Recheck.holds : withoutDialog(read.web, by: deadline)
+        if checked == .holds { checked = recheck(composer, read, checksNewest: wait.complete != nil, in: application, by: deadline) }
         switch checked {
         case .holds: break
         case .unsure: return nil

@@ -97,11 +97,9 @@ extension ConversationWebArea {
 
     private static var anchorReach: CGFloat { 48 }
 
-    private static var unrelatedWords: [String] { ["Search", "Landmark", "Dialog", "Alert", "Status", "Tooltip"] }
-
     private static func apart(_ frame: CGRect?, role: String, subrole: String?, span: ClosedRange<CGFloat>, depth: Int) -> Bool {
         if let frame, frame.isEmptyArea { return true }
-        let marked = unrelatedWords.contains { role.contains($0) || subrole?.contains($0) == true }
+        let marked = ConversationComposerRules.marksUnrelated(role) || subrole.map(ConversationComposerRules.marksUnrelated) == true
         guard depth > 0 else {
             return marked && subrole != webAreaMainSubrole || frame.map { !$0.overlapsSpan(span) } ?? false
         }
