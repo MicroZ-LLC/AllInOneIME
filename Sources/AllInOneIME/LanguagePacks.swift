@@ -299,7 +299,7 @@ final class LanguagePackManager: ObservableObject {
 
     private func removeAddOn(_ addOn: LanguagePack) {
         cancel(addOn)
-        guard store.installed(addOn) != nil else { return }
+        guard FileManager.default.fileExists(atPath: store.folder(addOn).path) else { return }
         do {
             try store.remove(addOn)
             (states[addOn.id], sizes[addOn.id], measuring[addOn.id]) = (.notInstalled, nil, nil)
