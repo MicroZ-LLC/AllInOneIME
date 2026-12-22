@@ -188,10 +188,11 @@ extension LarkLikeReader {
     private static func reread(_ snapshot: ConversationListSnapshot<AXUIElement>, in tree: AXTree) -> Recheck? {
         guard let frame = tree.frame(of: snapshot.list) else { return .unsure }
         guard frame == snapshot.frame else { return .changed }
-        guard case let .told(newest) = tree.answer(snapshot.newest, kAXValueAttribute) else { return .unsure }
-        guard newest == snapshot.newestValue else { return .changed }
         var page = Self.page(by: tree.deadline)
         guard let texts = page.texts(of: snapshot) else { return .unsure }
+        guard texts.contains(where: { CFEqual($0, snapshot.newest) }) else { return .changed }
+        guard case let .told(newest) = tree.answer(snapshot.newest, kAXValueAttribute) else { return .unsure }
+        guard newest == snapshot.newestValue else { return .changed }
         return same(texts, snapshot.texts) ? nil : .incomplete
     }
 
