@@ -129,7 +129,7 @@ extension WV {
 
     static func settledKind(_ app: String) {
         let known = AllInOneIMEInputController.chromiumApps
-        pump(5) { known.isChromium(app) && (known.isElectron(app) || known.wakesWithEnhancedUserInterface(app) || known.isBrandedChromium(app)) }
+        pump(5) { known.isChromium(app) && (known.isElectron(app) || known.wakesWithEnhancedUserInterface(app) || controller.services.wakesTree(app)) }
         sayKind(app)
     }
 

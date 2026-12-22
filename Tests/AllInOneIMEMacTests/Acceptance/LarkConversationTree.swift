@@ -103,7 +103,7 @@ enum LarkConversation {
     }
 }
 
-struct LarkTree: FocusTellingTree {
+struct LarkTree: AccessibilityTree {
     private(set) var nodes: [LarkNode]
     private(set) var parents: [Int?] = []
     private(set) var kids: [[Int]] = []

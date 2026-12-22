@@ -5,6 +5,8 @@ import CoreGraphics
 import Foundation
 import Testing
 
+extension LarkTree: FocusTellingTree {}
+
 struct LarkOutcome {
     var lines: [String]
     var source: FrontContext.Source?
