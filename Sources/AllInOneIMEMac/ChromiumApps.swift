@@ -42,7 +42,7 @@ public enum ChromiumApps {
         }
     }
 
-    private static func isChromiumVersion(_ name: String) -> Bool {
+    static func isChromiumVersion(_ name: String) -> Bool {
         let parts = name.split(separator: ".", omittingEmptySubsequences: false)
         return parts.count == 4 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
     }
@@ -77,15 +77,17 @@ public enum ChromiumApps {
         private let lock = NSLock()
         private var apps: [String: Kind] = [:]
         private var missing: [String: TimeInterval] = [:]
+        public let branded: BrandedChromium
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
         private let retry: TimeInterval
         private let now: () -> TimeInterval
 
         public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                    listFrameworks: @escaping (_ bundle: URL) -> [String]? = ChromiumApps.frameworkNames(in:),
+                    listFrameworks: @escaping (_ bundle: URL) -> [String]? = BrandedChromium.frameworkNames(in:),
                     locate: @escaping (String) -> URL?) {
             (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
+            branded = BrandedChromium(retry: retry, now: now)
         }
 
         public func isChromium(_ bundleID: String?) -> Bool { kind(of: bundleID).chromium }
@@ -99,6 +101,11 @@ public enum ChromiumApps {
             return ChromiumApps.isBrowser(bundleID) || isWebViewHost(bundleID)
         }
 
+        func unnamed(_ bundleID: String?) -> String? {
+            _ = kind(of: bundleID)
+            return bundleID.flatMap { id in lock.withLock { apps[id] == nil } ? id : nil }
+        }
+
         private func kind(of bundleID: String?) -> Kind {
             guard let bundleID, !bundleID.isEmpty else { return .neither }
             let time = now()
@@ -108,16 +115,22 @@ public enum ChromiumApps {
                 return nil
             }
             if let known { return known }
+            if let chromium = branded.isChromium(bundleID) { return Kind(chromium: chromium, electron: false) }
             let found: Kind
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
-                let names = listFrameworks(bundle) ?? []
+                let listed = listFrameworks(bundle)
+                guard let names = listed, ChromiumApps.hasChromium(frameworks: names) else {
+                    return lock.withLock { apps[bundleID] }
+                        ?? Kind(chromium: branded.isChromium(bundleID, in: bundle, listed: listed, at: time), electron: false)
+                }
                 found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
                              electron: names.contains(ChromiumApps.electronFramework),
                              webView: ChromiumApps.hasWebView(frameworks: names))
             } else {
                 lock.withLock { missing[bundleID] = time }
+                branded.fail(bundleID, at: time)
                 return .neither
             }
             lock.withLock { (apps[bundleID], missing[bundleID]) = (found, nil) }

@@ -26,6 +26,7 @@ enum FrontContextReader {
 
     static func read(app: String, pid: pid_t, pointer: CGPoint) throws -> FrontContext? {
         guard !SecureInput.isOn else { throw FrontContextRefusal.privateField }
+        if let own = try ChatAppReaders.read(app: app, pid: pid) { return own.context }
         let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? app
         let pageTree = AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface(app)
         if pageTree { PageContextReader.wake(pid: pid) }

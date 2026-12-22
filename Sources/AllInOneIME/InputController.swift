@@ -200,7 +200,7 @@ final class AllInOneIMEInputController: IMKInputController {
             Self.activeController = self
             attachKeyGuard()
             let app = (sender as? IMKTextInput)?.bundleIdentifier()
-            if let app { recordApp(app) }
+            if let app { recordApp(app); Self.chromiumApps.warm(app) }
             let field = FieldInfo(app: app, terminal: Self.isTerminal(app: app))
             takeFocus(field, client: sender as? IMKTextInput)
             translateModeFollow(services.loadSettings())

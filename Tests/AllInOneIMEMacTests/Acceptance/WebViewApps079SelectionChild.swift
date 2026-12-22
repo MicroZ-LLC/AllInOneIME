@@ -399,12 +399,19 @@ enum WV {
         switch (parts.first, parts.count) {
         case ("select", 3): select(parts[1], parts[2])
         case ("front", 2): front(parts[1])
+        case ("front", 3) where parts[1] == "lark": lark(parts[2])
+        case ("front", 4) where parts[1] == "tree": tree(kind: parts[2], parts[3])
+        case ("front", 5) where parts[1] == "script": scripted(kind: parts[2], tree: parts[3], script: parts[4])
+        case ("wakes", 2): wakes(parts[1])
+        case ("coldwakes", 2): coldWakes(parts[1])
         default: fail("unknown way \(way)")
         }
         exit(0)
     }
 }
 
+\#(LarkFrontContextChild.source)
+\#(LarkWebAreaWaitChild.source)
 MainActor.assumeIsolated { WV.main() }
 exit(0)
 """#

@@ -110,6 +110,18 @@ static CFMutableDictionaryRef aio_sleeping;  // app element -> CFNumber: seconds
 static CFMutableDictionaryRef aio_awake_at;  // app element -> CFNumber: the uptime it is awake from
 static CFMutableSetRef aio_manual;           // app elements AXManualAccessibility was set true on
 static CFMutableArrayRef aio_calls;          // "kind|element|attribute|value|main or off"
+static CFTypeRef aio_hook_element, aio_hook_attribute, aio_hook_to_element, aio_hook_to_attribute, aio_hook_to_value;
+static CFMutableDictionaryRef aio_failing;   // "element\tattribute" -> CFNumber: copies still to fail with CannotComplete (< 0: all)
+static int aio_hook_armed = 0;               // off unless a test arms it: the first copy of one attribute moves another
+static CFTypeRef aio_nth_element, aio_nth_attribute;
+static CFMutableDictionaryRef aio_nth_sets; static int aio_nth_left = 0;
+void (*aio_after_copy)(CFTypeRef, CFTypeRef) = NULL;
+static void aio_nth_apply(const void *key, const void *value, void *context) {
+    if (CFGetTypeID(value) == CFNumberGetTypeID()) CFDictionarySetValue(aio_failing, key, value);
+    else if (CFEqual(key, CFSTR("hook\tarm"))) aio_hook_armed = 1;
+    else if (CFGetTypeID(value) == CFNullGetTypeID()) CFDictionaryRemoveValue(aio_values, key);
+    else CFDictionarySetValue(aio_values, key, value);
+}
 
 static double aio_now(void) { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; }
 
@@ -120,12 +132,29 @@ static void aio_init(void) {
     aio_awake_at = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     aio_manual = CFSetCreateMutable(NULL, 0, &kCFTypeSetCallBacks);
     aio_calls = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    aio_failing = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
 }
 
 static CFStringRef aio_cf(const char *s) { return CFStringCreateWithCString(NULL, s, kCFStringEncodingUTF8); }
 
 static CFStringRef aio_key(CFTypeRef element, CFStringRef attribute) {
     return CFStringCreateWithFormat(NULL, NULL, CFSTR("%@\t%@"), element, attribute);
+}
+
+// Under the lock: this copy fails while the element's attribute has failures left.
+static int aio_fails(CFTypeRef element, CFStringRef attribute) {
+    CFStringRef key = aio_key(element, attribute);
+    CFNumberRef left = CFDictionaryGetValue(aio_failing, key);
+    int count = 0;
+    if (left) CFNumberGetValue(left, kCFNumberIntType, &count);
+    if (count > 0) {
+        int next = count - 1;
+        CFNumberRef number = CFNumberCreate(NULL, kCFNumberIntType, &next);
+        CFDictionarySetValue(aio_failing, key, number);
+        CFRelease(number);
+    }
+    CFRelease(key);
+    return count != 0;
 }
 
 static CFStringRef aio_describe(CFTypeRef value) {
@@ -224,6 +253,8 @@ AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attrib
     AXError result = kAXErrorNoValue;
     if (!aio_trusted) {
         result = kAXErrorAPIDisabled;
+    } else if (attribute && aio_fails(element, attribute)) {
+        result = kAXErrorCannotComplete;
     } else if (attribute && CFEqual(attribute, CFSTR("AXManualAccessibility")) && CFDictionaryContainsKey(aio_sleeping, element)) {
         if (value) *value = CFRetain(CFSetContainsValue(aio_manual, element) ? kCFBooleanTrue : kCFBooleanFalse);
         result = kAXErrorSuccess;
@@ -235,6 +266,15 @@ AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attrib
             if (value) *value = CFRetain(found);
             result = kAXErrorSuccess;
         }
+    }
+    if (aio_nth_left > 0 && element && attribute && CFEqual(element, aio_nth_element) && CFEqual(attribute, aio_nth_attribute)
+        && --aio_nth_left == 0) CFDictionaryApplyFunction(aio_nth_sets, aio_nth_apply, NULL);
+    if (aio_after_copy) aio_after_copy(element, attribute);
+    if (aio_hook_armed && element && attribute && CFEqual(element, aio_hook_element) && CFEqual(attribute, aio_hook_attribute)) {
+        aio_hook_armed = 0;
+        CFStringRef moved = aio_key(aio_hook_to_element, aio_hook_to_attribute);
+        CFDictionarySetValue(aio_values, moved, aio_hook_to_value);
+        CFRelease(moved);
     }
     pthread_mutex_unlock(&aio_lock);
     return result;

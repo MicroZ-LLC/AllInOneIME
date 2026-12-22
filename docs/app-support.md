@@ -52,8 +52,8 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 - A browser gives the page. An Electron app gives its page. Finder gives the selected files. Any other app gives the
   window's title and visible text.
 - Electron apps (Slack, Discord) build their Accessibility tree only when asked. The input method asks for it.
-  Chromium browsers, and apps built on Microsoft's Chromium web view (Teams), are woken for the read and let go after
-  it.
+  Chromium browsers, apps built on Microsoft's Chromium web view (Teams), and chat apps built like Chrome under a name of
+  their own (Lark), are woken for the read and let go after it.
 
 | App | State | Notes |
 |---|---|---|
@@ -63,7 +63,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Notes | Tested | Window text read. |
 | Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Run on screen with the real feature in 0.7.7 and 0.7.8; not run again on 2026-12-17. |
 | Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read, if it was off, and back off after. In earlier versions nothing was read. |
-| Lark 8.11 | No | Tested 2026-12-19. Its chat shows to Accessibility only once the system accessibility switch that Teams needs is on; the input method does not turn it on for Lark, so only its sidebar is there. |
+| Lark 8.11 | Not tested | Conversation read, from what the code does after 2026-12-19, when it was tested and only its sidebar was there: Lark shows its chat only once the system accessibility switch that Teams needs is on, and the input method now turns it on for the read, if it was off, and back off after. Not run on screen since. |
 | Zoom 7.2.5 | No | Its chat view gives Accessibility no text (buttons only). Cannot be fixed on our side. |
 | WeChat 4.2 | No | It gives Accessibility no text. Cannot be fixed on our side. Use a screenshot (⌃⇧⌘4 or WeChat's own) or copied text, then ⌃V in `@reply`. |
 | Other Chromium browsers (Edge, Brave, Arc, Vivaldi, Opera, Chromium, Yandex, Whale) | By design | Read as Chrome is. |
@@ -176,7 +176,7 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 
 The window features work only where the app shows its text to Accessibility. Accessibility Inspector (in Xcode's
 developer tools) shows what an app gives: point it at the messages. Electron apps and Chromium browsers show their text
-only once their tree is woken; the input method wakes those two kinds and Teams, not other web views (Lark). Where the
+only once their tree is woken; the input method wakes those two kinds, Teams, and chat apps built like Chrome under a name of their own (Lark), not other web views. Where the
 app gives only buttons or nothing, as WeChat and Zoom do, use a screenshot or copied text with ⌃V. Everything in
 "Features that work in every app" works there either way.
 
