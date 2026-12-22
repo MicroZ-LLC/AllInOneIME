@@ -172,6 +172,7 @@ final class DraftKeeper {
 
     func typedIn(by controller: AllInOneIMEInputController) {
         let (box, session, read, app) = (WeakBox(controller), controller.fieldSession, readers.fieldIdentity, controller.fieldApp)
+        let caretBeforeMarkedText = controller.client()?.selectedRange()
         typing = Typing(by: box, session: session, told: false, element: nil, app: app)
         watching += 1
         DispatchQueue.global(qos: .userInitiated).async {
@@ -183,6 +184,7 @@ final class DraftKeeper {
                     self.typing?.told = true
                     self.typing?.element = read.field
                     self.typing?.noElement = !read.told
+                    controller.tellField(read, caret: caretBeforeMarkedText)
                     self.watchField(of: controller)
                 }
             }
@@ -298,10 +300,12 @@ final class DraftKeeper {
                           now.field?.secure != true, !controller.services.secureInputActive() else {
                         return controller.dropKeptDraft("another element has the focus, or none told")
                     }
+                    let keptCaret = self.caret
                     self.forget()
                     self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field,
                                          noElement: !now.told, app: app)
                     controller.showKeptDraft(client: held.value)
+                    controller.tellField(now, caret: keptCaret)
                     self.watchField(of: controller)
                 }
             }

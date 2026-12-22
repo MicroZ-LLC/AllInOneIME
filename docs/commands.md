@@ -35,7 +35,10 @@ focus lost without a click keeps it for the field, as above. ⌘V
 pastes into it in every app, terminals and Notes too. ⌘← ⌘→ move to the start or end of its text, pinyin you're typing
 picked first, as with Space. ⇧⏎ still inserts it as typed, and `@note` keeps what you wrote (see
 [Notes and reminders](#notes-and-reminders)). A command that has run (its results up, or still coming in) leaves
-nothing either when you leave the field: it stops and the panel goes.
+nothing either when you leave the field: it stops and the panel goes. A finished AI result is kept in memory for 10
+minutes, though: type the magic key in the same field and the second row, such as **Last @improve · 3 versions**, opens
+it again without asking the AI again. A password field, a locked or sleeping Mac, or "Forget All" clears it. To swap a
+version you already inserted, select it first (not in WeChat).
 
 The code for `@js` is typed in English letters, and full-width punctuation (from Chinese mode) becomes ASCII; write it on one line, with `;` between statements.
 It runs in a separate process, stopped after 10 seconds or with Esc at any time; on an error, the error's first line is shown, e.g. `ReferenceError: Can't find variable: x`.
