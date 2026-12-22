@@ -95,7 +95,7 @@ extension CandidateView {
         case let .loading(text):
             guard model.pending == 0 || model.transcript else { return nil }
             return NSAttributedString(string: text, attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.secondaryLabelColor,
+                .font: Fonts.status, .foregroundColor: Self.quietNow,
             ])
         case let .hint(text):
             return NSAttributedString(string: text, attributes: [

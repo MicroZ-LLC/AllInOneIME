@@ -48,11 +48,11 @@ extension CandidateView {
     static var partsMade: [PartsKey: MadeParts] = [:]
 
     func primaryText(_ row: PanelModel.Row, header: Bool, selected: Bool) -> NSAttributedString {
-        let ink: NSColor = header || row.kind == .original ? .secondaryLabelColor : .labelColor
+        let ink: NSColor = header || row.kind == .original ? Self.quietNow : .labelColor
         let font = Fonts.text(for: row.kind, selected: selected)
         let text = NSMutableAttributedString()
         if let lead = row.lead {
-            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: NSColor.secondaryLabelColor]))
+            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: Self.quietNow]))
             let value = row.text.hasPrefix("= ") ? String(row.text.dropFirst(2)) : row.text
             text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
         } else {

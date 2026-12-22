@@ -68,7 +68,7 @@ extension ImagePreviewView {
                                   height: CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY)
 
     static func footerText(_ footer: String) -> NSAttributedString {
-        let color: NSColor = CandidateView.increasesContrast ? .labelColor : .secondaryLabelColor
+        let color: NSColor = CandidateView.increasesContrast ? .labelColor : CandidateView.quietText
         return NSAttributedString(string: footer, attributes: [.font: CandidateView.Fonts.footer, .foregroundColor: color])
     }
 

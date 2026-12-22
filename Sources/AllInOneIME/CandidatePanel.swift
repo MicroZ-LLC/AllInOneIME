@@ -809,20 +809,20 @@ final class CandidateView: NSView {
     func chipStrings(_ chip: Chip) -> (source: NSAttributedString, arrow: NSAttributedString, target: NSAttributedString) {
         let attributes: [NSAttributedString.Key: Any] = [.font: Fonts.chip, .foregroundColor: NSColor.labelColor]
         return (NSAttributedString(string: chip.source, attributes: attributes),
-                NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: NSColor.secondaryLabelColor]),
+                NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: Self.quietNow]),
                 NSAttributedString(string: chip.target, attributes: attributes))
     }
 
     func inputString() -> NSAttributedString? { model.inputLine.map(Self.inputLine) }
 
     func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
-        NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
+        NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
     }
 
     func headerString() -> NSAttributedString? {
         if let chat = model.chat, let chatLook { return chatLook.header(self, chat) }
         return model.headerText.map {
-            NSAttributedString(string: $0, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
+            NSAttributedString(string: $0, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
         }
     }
 

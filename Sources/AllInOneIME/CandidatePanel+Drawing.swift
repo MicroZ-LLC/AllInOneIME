@@ -13,7 +13,24 @@ extension CandidateView {
         var selectedInk: NSColor
         var selectedComment: NSColor
         var selectedKeycapFill: NSColor
+        var quiet: NSColor
     }
+
+    static let quietText = NSColor(name: "AllInOneIMEQuietText") { appearance in
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        var secondary = NSColor.gray
+        appearance.performAsCurrentDrawingAppearance {
+            secondary = NSColor.secondaryLabelColor.usingColorSpace(.sRGB) ?? .gray
+        }
+        let white = dark ? 0.16 : 0.995, alpha = Double(secondary.alphaComponent)
+        let over = { (channel: CGFloat) in Double(channel) * alpha + white * (1 - alpha) }
+        let start = MagicKeyPalette.RGB(red: over(secondary.redComponent), green: over(secondary.greenComponent), blue: over(secondary.blueComponent))
+        let ink = MagicKeyPalette.legible(start, on: MagicKeyPalette.quietBackdrops(dark: dark), minimum: 4.5, dark: dark)
+        return NSColor(srgbRed: ink.red, green: ink.green, blue: ink.blue, alpha: 1)
+    }
+
+    static var quietProbe: NSColor?
+    static var quietNow: NSColor { quietProbe ?? (increasesContrast ? .secondaryLabelColor : quietText) }
 
     static func palette(appearance: NSAppearance, increaseContrast: Bool) -> Palette {
         let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -31,16 +48,18 @@ extension CandidateView {
         guard increaseContrast else {
             let highlight = panel.withAlphaComponent(1).blended(withFraction: tint.alpha, of: tint.color) ?? panel
             let comment = highlight.blended(withFraction: secondary.alphaComponent, of: secondary.withAlphaComponent(1)) ?? secondary
-            return Palette(rowComment: .secondaryLabelColor, pillNumber: .secondaryLabelColor, footerColor: .secondaryLabelColor,
+            let quiet = Self.quietProbe ?? quietText
+            return Palette(rowComment: quiet, pillNumber: quiet, footerColor: quiet,
                            selectedFill: tint.color.withAlphaComponent(tint.alpha), selectedBorder: nil, selectedBorderWidth: 0,
                            selectedInk: readableInk(ink, over: highlight, accent: accent, dark: dark),
                            selectedComment: shaded(comment, role: 1, accent: accent, dark: dark, step: 0.02) {
                                $0.contrastRatio(over: highlight) >= Metrics.selectedContrast
-                           }, selectedKeycapFill: keycap)
+                           }, selectedKeycapFill: keycap, quiet: quiet)
         }
         let solid = panel.withAlphaComponent(1).blended(withFraction: min(tint.alpha + 0.15, 0.7), of: tint.color) ?? tint.color
         return Palette(rowComment: .labelColor, pillNumber: .labelColor, footerColor: .labelColor, selectedFill: solid, selectedBorder: .controlAccentColor,
-                       selectedBorderWidth: 1, selectedInk: .labelColor, selectedComment: .labelColor, selectedKeycapFill: keycap)
+                       selectedBorderWidth: 1, selectedInk: .labelColor, selectedComment: .labelColor, selectedKeycapFill: keycap,
+                       quiet: .secondaryLabelColor)
     }
 
     static func selectionTint(accent: NSColor, background: NSColor, dark: Bool) -> (color: NSColor, alpha: CGFloat) {
@@ -115,7 +134,7 @@ extension CandidateView {
 
     private func drawLabel(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, dark: Bool) {
         if layout.header {
-            if layout.labelFrame.width > 0 { Self.drawSymbol("arrow.turn.down.left", in: layout.labelFrame, pointSize: 11, color: .secondaryLabelColor, dark: dark) }
+            if layout.labelFrame.width > 0 { Self.drawSymbol("arrow.turn.down.left", in: layout.labelFrame, pointSize: 11, color: Self.quietNow, dark: dark) }
             let lineY = layout.frame.maxY + Metrics.headerRowGap / 2
             Self.hairline(y: lineY - 0.25, from: layout.frame.minX + Metrics.rowInsetX, to: layout.frame.maxX - Metrics.rowInsetX)
             return
@@ -124,9 +143,9 @@ extension CandidateView {
         if Self.isKey(row.label) {
             let fill = highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06)
             Self.drawKeycap(row.label, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
-                            textColor: highlighted ? .white : .secondaryLabelColor)
+                            textColor: highlighted ? .white : Self.quietNow)
         } else {
-            let mark = NSAttributedString(string: row.label, attributes: [.font: Fonts.label, .foregroundColor: NSColor.secondaryLabelColor])
+            let mark = NSAttributedString(string: row.label, attributes: [.font: Fonts.label, .foregroundColor: Self.quietNow])
             let size = mark.size()
             mark.draw(at: NSPoint(x: layout.labelFrame.midX - size.width / 2, y: layout.labelFrame.midY - size.height / 2))
         }
@@ -158,7 +177,7 @@ extension CandidateView {
         let accent = NSColor.controlAccentColor
         let right = layout.frame.maxX - Metrics.rowInsetX
         if layout.header, let action = row.action {
-            let word = NSAttributedString(string: action, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
+            let word = NSAttributedString(string: action, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
             let size = word.size()
             word.draw(at: NSPoint(x: right - size.width, y: layout.lineMidY - size.height / 2))
             let keyWidth = Self.smallKeycapWidth(row.label)
@@ -166,7 +185,7 @@ extension CandidateView {
                              width: keyWidth, height: Metrics.smallKeycapHeight)
             Self.drawKeycap(row.label, in: key, font: Fonts.key, radius: 4.5,
                             fill: highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06),
-                            textColor: highlighted ? .white : .secondaryLabelColor)
+                            textColor: highlighted ? .white : Self.quietNow)
         } else if let tag = row.tag {
             let (fill, ink) = Self.tagColors(tag.tint, dark: dark)
             let label = NSAttributedString(string: tag.text, attributes: [.font: Fonts.tag, .foregroundColor: ink])
@@ -262,7 +281,7 @@ extension CandidateView {
 
     private static func drawSmallKeycap(_ key: String, in frame: NSRect, dark: Bool) {
         drawKeycap(key, in: frame, font: Fonts.key, radius: 4.5, fill: NSColor.labelColor.withAlphaComponent(dark ? 0.06 : 0.03),
-                   textColor: .secondaryLabelColor, stroke: NSColor.labelColor.withAlphaComponent(dark ? 0.28 : 0.2))
+                   textColor: Self.quietNow, stroke: NSColor.labelColor.withAlphaComponent(dark ? 0.28 : 0.2))
     }
 
     static func drawKeycap(_ key: String, in frame: NSRect, font: NSFont, radius: CGFloat, fill: NSColor, textColor: NSColor,
@@ -306,7 +325,7 @@ extension CandidateView {
         default: nil
         }
         guard let hue = hue?.usingColorSpace(.sRGB) else {
-            return (NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06), .secondaryLabelColor)
+            return (NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06), Self.quietNow)
         }
         let ink = dark ? hue.blended(withFraction: 0.3, of: .white) ?? hue : hue.blended(withFraction: 0.42, of: .black) ?? hue
         return (hue.withAlphaComponent(dark ? 0.24 : 0.14), ink)
