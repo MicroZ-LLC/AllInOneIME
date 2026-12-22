@@ -58,7 +58,7 @@ text: no list opens, in every app, terminals included. With a key combination se
 KEY COMBINATION: one of ⌘ ⌥ ⌃ ⇧ plus one key, such as ⌥␣), pressing it anywhere opens the list, even right after a word or
 a space; Esc then leaves what you typed, without the `@`. It is the same in every app and input mode; in a password field
 the key goes to the app. A key combination that macOS takes first (⌘␣ is Spotlight's) is named with its
-reason, and **Use anyway** turns that macOS shortcut off, after you confirm, before saving it. **Use anyway** is offered for one an app such as Raycast may use too: in text fields it opens AllInOneIME, elsewhere the other app (this needs Accessibility). Right after `@`, a space or a mark (`.`, `:`, `/`) closes the list and
+reason, and **Use anyway** turns that macOS shortcut off, after you confirm, before saving it. **Use anyway** is offered for one an app such as Raycast may use too: in text fields it opens AllInOneIME, elsewhere the other app while it is running (this needs Accessibility). Right after `@`, a space or a mark (`.`, `:`, `/`) closes the list and
 leaves the `@` as it is; in a terminal ← → on a lone `@` only close the list.
 
 ## Keys

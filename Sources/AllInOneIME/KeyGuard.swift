@@ -75,7 +75,8 @@ final class KeyGuard {
     }
 
     nonisolated private static func tellFocus(in app: String, epoch: UInt64) {
-        guard keyTap.state.withLock({ $0.attached && $0.focusEpoch == epoch }) else { return }
+        guard let chord = keyTap.state.withLock({ $0.attached && $0.focusEpoch == epoch ? $0.chord : nil }),
+              LauncherHotkeys.runningUses(keyCode: chord.keyCode, flags: chord.flags) else { return }
         let none = FocusedField.tellsNoTextField(in: app)
         keyTap.state.withLock { $0.focusTold(noTextField: none, epoch: epoch) }
     }
