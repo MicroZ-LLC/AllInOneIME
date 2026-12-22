@@ -180,7 +180,7 @@ try composite([
 ], to: "open.png")
 
 try composite([
-    Step(caption: tr("打拼音：候选词横排，← → 选，↑↓ 翻页", "Type pinyin: candidates side by side, ← → choose, ↑↓ turn the page"),
+    Step(caption: tr("打拼音：候选词横排，← → 选，↓ 展开五行", "Type pinyin: candidates side by side, ← → choose, ↓ opens five rows"),
          marked: marked("1b-pinyin-horizontal", "ni hao"), panel: load("1b-pinyin-horizontal")),
 ], to: "candidates-horizontal.png")
 try composite([

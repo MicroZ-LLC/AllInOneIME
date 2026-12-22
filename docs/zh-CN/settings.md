@@ -95,7 +95,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `presetCommands` | 预设 AI 命令和默认不同的部分，按 id，每一项都可以不写：`{"improve": {"name": "polish", "summary": "…", "prompt": "…", "deleted": true}, "translate": {…}}`；没有这一项就是默认（「恢复默认」去掉它） | `{}` |
 | `jargonFile` | 你自己的黑话词表文件 | `null`（即 `~/.config/allinoneime/jargon.txt`） |
 | `menuBarIcon` | 菜单栏图标和它的下拉面板 | `true` |
-| `candidateLayout` | 拼音和印地语的候选词：`"vertical"`（竖排）或 `"horizontal"`（横排；← → 选词，打拼音时先在拼音里移动光标，↑↓ 翻页） | `"horizontal"` |
+| `candidateLayout` | 拼音和印地语的候选词：`"vertical"`（竖排）或 `"horizontal"`（横排；← → 选词，打拼音时先在拼音里移动光标，↓ 展开五行，- = 翻页） | `"horizontal"` |
 | `keyHints` | 候选框底部的按键说明（⏎ 上屏、Esc 取消……）；`false` 不显示（正在做什么、页码和结果用的时间照样显示） | `true` |
 | `textReplacements` | 打中文时，用字母打出 macOS 文本替换（系统设置 > 键盘）里的缩写，就把全文作为候选（见「片段」）；`false` 关掉 | `true` |
 | `chineseCharacters` | 拼音打出的字形，AI 写你的中文也用它：`"simplified"`（简体）、`"taiwan"`（繁体，台湾的字和用词）或 `"hongkong"`（繁体，香港的字） | 不写（跟随这台 Mac 的首选语言） |
