@@ -34,18 +34,34 @@ struct SettingsImageMemoryTests {
         #expect(rows.allSatisfy { ($0["title"] as? String)?.isEmpty == false })
     }
 
-    static func draw(_ option: [String], language: [String] = [], until last: String?) async throws -> URL {
+    @Test(.timeLimit(.minutes(1)))
+    func aListOfSettingsThatCannotBeWrittenFailsTheRun() async throws {
         let folder = TestScratch.temporary("app-images-\(UUID().uuidString)", isDirectory: true)
-        let (home, pictures) = (folder.appendingPathComponent("home"), folder.appendingPathComponent("out"))
-        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let taken = folder.appendingPathComponent("out/settings.json")
+        try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
+        let process = try Self.start(["--settings-image", folder.appendingPathComponent("out").path], home: folder)
+        while process.isRunning { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(process.terminationReason == .exit && process.terminationStatus == 1)
+    }
+
+    static func start(_ arguments: [String], home: URL) throws -> Process {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: try #require(ExtensionSourceCommandLine.binary))
-        process.arguments = option + [pictures.path] + language
+        process.arguments = arguments
         process.environment = ProcessInfo.processInfo.environment
             .merging(["CFFIXED_USER_HOME": home.path, "HOME": home.path]) { $1 }
         (process.standardInput, process.standardOutput, process.standardError) =
             (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
         try process.run()
+        return process
+    }
+
+    static func draw(_ option: [String], language: [String] = [], until last: String?) async throws -> URL {
+        let folder = TestScratch.temporary("app-images-\(UUID().uuidString)", isDirectory: true)
+        let (home, pictures) = (folder.appendingPathComponent("home"), folder.appendingPathComponent("out"))
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let process = try start(option + [pictures.path] + language, home: home)
         var (peak, stopped): (UInt64, Bool) = (0, false)
         while process.isRunning {
             peak = max(peak, footprint(process.processIdentifier))

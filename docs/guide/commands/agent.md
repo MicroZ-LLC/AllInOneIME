@@ -1,7 +1,7 @@
 ---
 title: Hand a task to a coding agent
 order: 5
-description: The job is bigger than a question: change code, look into a page, run something.
+description: For jobs bigger than a question, such as changing code, looking into a page or running something.
 ---
 
 ## When to use it

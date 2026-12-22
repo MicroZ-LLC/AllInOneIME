@@ -238,7 +238,7 @@ enum SettingsPageImages {
                                  appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         useLongLists(lists, in: model)
-        try? SettingsList.write(to: output.appendingPathComponent("settings.json"))
+        SettingsList.writeOrExit(to: output.appendingPathComponent("settings.json"))
         for page in SettingsPage.allCases { render(page, page.rawValue) }
         let saved = model.config
         model.config.maxTokens = 3000

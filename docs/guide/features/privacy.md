@@ -13,11 +13,12 @@ You want to know what an input method with AI does with your text.
 - **Ordinary typing sends nothing.** Text goes to your AI provider when you run an AI command.
 - **The window in front** goes along only with commands that use it, such as “Ask AI · with what's in front”, `@reply` and `@agent`. The panel names it first.
 - **Autocomplete** is off by default. While it is on, each pause sends a little text around the cursor.
-- **Password fields** are never sent to the AI.
+- **Password fields**: while macOS protects a field with secure input, nothing is sent to the AI. A few apps and web pages do not use it. AllInOneIME recognizes those with the Accessibility permission.
 
 ## Tips
 
-- **Hide sensitive information before sending** replaces emails, numbers and keys with placeholders. Check that it is on, in **Settings → More Settings → Privacy**: installs from before 0.7.6 may have it off.
+- **Hide sensitive information before sending** replaces emails, numbers and keys with placeholders. Check that it is on, in **Settings → More Settings → Privacy**: installs from before 0.7.6 may have it off. It cannot recognize names or addresses: add those under **Words to hide**.
+- It covers requests to your AI provider. Do not count on it for `@agent`, for plugins that use a website, or for script extensions: they can send your text as typed.
 - **Apps without AI** turns AI off in the apps you choose.
 - The update check once a day carries a random install ID, so we can count installs. You can turn that off.
 - The full text is in the [privacy policy](https://allinoneime.com/privacy/).

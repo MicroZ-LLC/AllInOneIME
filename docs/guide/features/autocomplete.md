@@ -17,4 +17,4 @@ You want the rest of the sentence suggested as you write.
 ## Tips
 
 - `⌘Z` right after `Tab` takes it back.
-- While it is on, each pause sends the current line and a little text around it to your AI provider. It never runs in password fields, terminals or password managers.
+- While it is on, each pause sends the current line and a little text around it to your AI provider. It does not run in terminals, password managers or the password fields it can recognize. Without the Accessibility permission it cannot recognize a few of them, so allow it.
