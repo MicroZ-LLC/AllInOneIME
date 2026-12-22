@@ -146,11 +146,17 @@ extension RimeEngineTests {
             let start = typing.now, size = start.candidates.count
             typing.press(downKey, "↓")
             #expect(typing.now.page == 1 && typing.now.highlighted == 0 && typing.now.atTheEnd, "↓: the next page (\(typing.now))")
+            #expect(typing.composer.candidatesExpanded, "↓: the rows open")
             typing.press(R.left, "← on the next page's first")
             #expect(typing.now.page == 0 && typing.now.highlighted == size - 1 && typing.now.atTheEnd,
                     "← on the next page's first: the previous page's last (\(typing.now))")
             for _ in 0..<(size - 1) { typing.press(R.left, "← while browsing") }
             #expect(typing.now == start, "back on candidate 1 (\(typing.now))")
+            typing.press(R.left, "← on the first cell of the open rows")
+            #expect(typing.now == start && typing.composer.candidatesExpanded,
+                    "← on the first cell of the open rows changes nothing (\(typing.now))")
+            typing.press(escKey, "Esc: one row")
+            #expect(typing.now == start && !typing.composer.candidatesExpanded, "Esc: one row, still on candidate 1 (\(typing.now))")
             typing.press(R.left, "← on candidate 1")
             #expect(typing.now == one, "← on candidate 1: the caret a syllable back (\(typing.now)), librime's ⌥←: \(one)")
         }
@@ -240,6 +246,11 @@ extension RimeEngineTests {
             #expect(typing.now == nextPage && typing.now.page == 1, "↓: the next page (\(typing.now))")
             typing.press(upKey, "↑")
             #expect(typing.now == start, "↑: the page before (\(typing.now))")
+            typing.press(R.left, "← on the first cell of the open rows")
+            #expect(typing.now == start && typing.composer.candidatesExpanded,
+                    "← on the first cell of the open rows changes nothing (\(typing.now))")
+            typing.press(escKey, "Esc: one row")
+            #expect(typing.now == start && !typing.composer.candidatesExpanded, "Esc: one row (\(typing.now))")
             typing.press(R.left, "←")
             typing.press(R.left, "←")
             let moved = typing.now
@@ -338,7 +349,10 @@ extension RimeEngineTests {
                 let state = host.composer.engineState
                 #expect(host.document.isEmpty && state.isComposing && host.composer.engine?.rawInput == R.typed,
                         "\(name): nothing put in (\(host.document)), the pinyin as typed")
-                #expect(host.panel?.rows.map(\.text) == state.candidates.map(\.text) && host.panel?.highlighted == state.highlighted,
+                let rows = host.composer.candidateRows
+                let above = rows?.pages.prefix(rows?.current ?? 0).map(\.candidates.count).reduce(0, +) ?? 0
+                let shown = rows?.pages.flatMap(\.candidates).map(\.text) ?? state.candidates.map(\.text)
+                #expect(host.panel?.rows.map(\.text) == shown && host.panel?.highlighted == above + state.highlighted,
                         "\(name): the panel shows the engine's candidates (\(String(describing: host.panel?.rows.map(\.text))))")
             }
             pressed(R.left, "←")
@@ -349,6 +363,15 @@ extension RimeEngineTests {
                 (R.commandRight, "⌘→"), (R.home, "Home"), (R.end, "End"), (downKey, "↓"), (upKey, "↑"),
             ]
             for (event, name) in keys { pressed(event, name) }
+            try #require(host.composer.candidatesExpanded, "↓ ↑: the rows still open")
+            func now() -> R.Where { R.Where(host.composer.engineState) }
+            let first = now()
+            pressed(R.left, "← on the first cell of the open rows")
+            #expect(now() == first && host.composer.candidatesExpanded, "← on the first cell changes nothing (\(now()))")
+            pressed(escKey, "Esc: one row")
+            #expect(now() == first && !host.composer.candidatesExpanded, "Esc: one row (\(now()))")
+            pressed(R.left, "← after Esc")
+            #expect(now().cursor < first.cursor, "← after Esc: the caret moved back (\(now()))")
         }
     }
 }
