@@ -14,7 +14,7 @@ struct MagicKeyLayoutAcceptanceTests {
         ("popoverBottomPadding", MagicKeyLayout.popoverBottomPadding, 16),
         ("characterKeySize", MagicKeyLayout.characterKeySize, 34),
         ("tileGap", MagicKeyLayout.tileGap, 10),
-        ("noneTileMinWidth", MagicKeyLayout.noneTileMinWidth, 58),
+        ("characterTileMinWidth", MagicKeyLayout.characterTileMinWidth, 58),
         ("tileSidePadding", MagicKeyLayout.tileSidePadding, 12),
         ("recorderHeight", MagicKeyLayout.recorderHeight, 40),
         ("recorderKeyHeight", MagicKeyLayout.recorderKeyHeight, 26),

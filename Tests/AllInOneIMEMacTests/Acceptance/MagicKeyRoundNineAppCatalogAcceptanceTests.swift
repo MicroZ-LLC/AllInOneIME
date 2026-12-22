@@ -35,13 +35,10 @@ struct MagicKeyRoundNineAppCatalogAcceptanceTests {
         }
     }
 
-    @Test func theNoneTileKeepsItsKeyAndItsGermanKeins() throws {
-        let entry = try #require(try MagicKeyRoundSevenCatalog.liveEntry("None"))
-        #expect(MagicKeyRoundSevenCatalog.translations(entry)["de"] == "Keins", "\(MagicKeyRoundSevenCatalog.translations(entry)["de"] ?? "none")")
-        #expect(entry["comment"] as? String == "无")
+    @Test func theVoiceOverValueKeepsItsKeyIDAndTheNoneTilesTextIsGone() throws {
         let source = try InputMenuWritesTests.source("../AllInOneIMEMac/MagicKeyPopoverText.swift")
         #expect(source.contains(#"tr("无", "None", key: "magicKey.combination.none")"#), "the VoiceOver value is not the keyed entry")
-        #expect(source.contains(#"var noneChoice: String { tr("无", "None") }"#), "the None tile lost its key")
+        #expect(!source.contains(#"tr("无", "None")"#), "the None tile's text is still there")
     }
 
     @Test func theVoiceOverValueIsNoneInEnglishAndChinese() {

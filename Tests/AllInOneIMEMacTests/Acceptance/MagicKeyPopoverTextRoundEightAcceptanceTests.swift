@@ -8,7 +8,6 @@ import Testing
 struct MagicKeyPopoverTextRoundEightAcceptanceTests {
     static let rows: [(api: String, key: String, chinese: String, translations: [String: String])] = [
         (api: "escToCancel", key: "Press Esc to cancel.", chinese: "按 Esc 取消。", translations: ["zh-Hant": "按 Esc 取消。", "de": "Mit Esc abbrechen.", "es": "Pulsa Esc para cancelar.", "fr": "Appuyez sur Échap pour annuler.", "ja": "Esc でキャンセルします。", "ko": "취소하려면 Esc를 누르세요.", "pt-BR": "Pressione Esc para cancelar."]),
-        (api: "noneChoice", key: "None", chinese: "无", translations: ["zh-Hant": "無", "de": "Keins", "es": "Ninguno", "fr": "Aucun", "ja": "なし", "ko": "없음", "pt-BR": "Nenhum"]),
     ]
 
 
@@ -26,12 +25,7 @@ struct MagicKeyPopoverTextRoundEightAcceptanceTests {
         }
     }
 
-    @Test func noneIsKeinsInGermanAndKeineIsGone() throws {
-        let entry = try #require(try MagicKeyRoundSevenCatalog.liveEntry("None"))
-        #expect(MagicKeyRoundSevenCatalog.translations(entry)["de"] == "Keins")
-    }
-
-    static let keys = MagicKeyPopoverTextRoundSevenAcceptanceTests.texts.map { $0.english } + rows.map { $0.key } + [
+    static let keys = MagicKeyPopoverTextRoundSevenAcceptanceTests.texts.map { $0.english == "None" ? "magicKey.combination.none" : $0.english } + rows.map { $0.key } + [
         "Turn off %@ for %@?",
     ]
 

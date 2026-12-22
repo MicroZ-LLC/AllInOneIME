@@ -22,14 +22,12 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
     @Test func theBordersOfTheUnselectedTilesAndTheChipUseThePaletteBorder() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
         #expect(!popover.contains("Color.secondary.opacity(0.4)"), "a border is still Color.secondary.opacity(0.4)")
-        for marker in ["private var tile", "var noneChoice", "private var chip"] {
+        for marker in ["private var tile", "private var chip"] {
             let body = try Self.block(after: marker, in: popover)
             #expect(body.contains("MagicKeyPalette.border"), "\(marker) does not use MagicKeyPalette.border: \(body)")
         }
-        for marker in ["private var tile", "var noneChoice"] {
-            let body = try Self.block(after: marker, in: popover)
-            #expect(body.contains("Color.accentColor"), "\(marker) lost the accent border of the selected state")
-        }
+        let tile = try Self.block(after: "private var tile", in: popover)
+        #expect(tile.contains("Color.accentColor"), "the tile lost the accent border of the selected state")
     }
 
     @Test func theCaretIsDrawnInTheLegibleCaretColourOfTheResolvedAccent() throws {
@@ -58,11 +56,7 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
         #expect(card.contains("ChordInlineText.fitting("), "the card never fits a name")
         let fitted = try Self.window(card, around: "ChordInlineText.fitting(", before: 80, after: 320)
         #expect(fitted.contains("MagicKeyLayout.cardLineWidth"), "\(fitted)")
-        let head = try Self.window(card, around: "ChordInlineText.fittingHead(", before: 80, after: 360)
-        #expect(head.contains("MagicKeyLayout.cardLineWidth"), "\(head)")
-        for call in ["MagicKeyText.cardTakenOff(", "MagicKeyText.cardTaken(", "MagicKeyText.cardTakenNext("] {
-            #expect(card.contains(call), "the card lost \(call)")
-        }
+        #expect(card.contains("MagicKeyText.cardTakenOff("), "the card lost MagicKeyText.cardTakenOff(")
     }
 
     @Test func theListenerReportsOnlyTheRecordersState() throws {
@@ -121,7 +115,7 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
         let images = try Self.source("MagicKeyImages.swift")
         #expect(images.contains("private struct FixedChordTakers: MagicChordTakers"), "FixedChordTakers is not a private struct of MagicKeyImages.swift")
         #expect(images.contains("MagicKeyDialog(settings: model, chordTakers: FixedChordTakers("), "the shots' dialog is not built with FixedChordTakers")
-        for shot in ["popover-taken-long-name", "card-chord-taken-long-name", "card-none-taken-long-name"] {
+        for shot in ["popover-taken-long-name", "card-chord-taken-long-name"] {
             #expect(images.contains("\"\(shot)\""), "no shot \(shot)")
         }
         #expect(!images.contains("suggesting:"), "a shot still has a hint")

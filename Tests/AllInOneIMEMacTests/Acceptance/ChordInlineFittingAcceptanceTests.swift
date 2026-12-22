@@ -126,20 +126,6 @@ struct ChordInlineFittingAcceptanceTests {
         }
     }
 
-    @Test func theHeadIsFittedIntoTheRoomTheTailLeavesAndTheTailIsNeverShortened() {
-        let tail = " At line start, ~ still works."
-        for name in [Self.outlook, Self.contoso, "Raycast"] {
-            for limit in [392, 300, 220] as [CGFloat] {
-                let head = ChordInlineText.fittingHead(name, before: tail, width: limit, fontSize: 12, sentence: Self.sentence)
-                let room = limit - Self.width(tail)
-                #expect(head == ChordInlineText.fitting(name, width: room, fontSize: 12, sentence: Self.sentence), "\(name) at \(limit): \(head)")
-                #expect(Self.width(head) <= room, "\(head) is wider than \(room)")
-            }
-        }
-        let whole = ChordInlineText.fittingHead("Raycast", before: " tail", width: 412, fontSize: 12, sentence: Self.sentence)
-        #expect(whole == Self.sentence("Raycast"), "\(whole)")
-    }
-
     @Test func theLayoutHasTheLineWidths() {
         #expect(MagicKeyLayout.popoverLineWidth == MagicKeyLayout.popoverWidth - 2 * MagicKeyLayout.popoverPadding)
         #expect(MagicKeyLayout.popoverLineWidth == 412 && MagicKeyLayout.cardLineWidth == 392)
