@@ -7,6 +7,7 @@
 2	Sources/AllInOneIME/AIPicker.swift	line_over_140
 2	Sources/AllInOneIME/AIPickerSelfTest.swift	line_over_140
 2	Sources/AllInOneIME/AWSCredentialsSelfTest.swift	line_over_140
+1	Sources/AllInOneIME/AWSProfileSettings.swift	four_values_assigned
 2	Sources/AllInOneIME/AWSProfileSettings.swift	line_over_140
 1	Sources/AllInOneIME/AccessibilityCaretOffset.swift	line_over_140
 2	Sources/AllInOneIME/AgentMonitor.swift	line_over_140
@@ -20,9 +21,10 @@
 12	Sources/AllInOneIME/AssistantSelfTest.swift	line_over_140
 1	Sources/AllInOneIME/AtSignSelfTest.swift	four_values_assigned
 9	Sources/AllInOneIME/AtSignSelfTest.swift	line_over_140
+1	Sources/AllInOneIME/AutocompleteOverlay.swift	four_values_assigned
 3	Sources/AllInOneIME/AutocompleteOverlay.swift	line_over_140
 1	Sources/AllInOneIME/AutocompleteSelfTest.swift	chained_ternary
-3	Sources/AllInOneIME/AutocompleteSelfTest.swift	four_values_assigned
+4	Sources/AllInOneIME/AutocompleteSelfTest.swift	four_values_assigned
 17	Sources/AllInOneIME/AutocompleteSelfTest.swift	line_over_140
 1	Sources/AllInOneIME/CandidatePanel+Cells.swift	line_over_140
 1	Sources/AllInOneIME/CandidatePanel+Chat.swift	chained_ternary
@@ -54,6 +56,7 @@
 8	Sources/AllInOneIME/ExtensionSourceCommands.swift	line_over_140
 4	Sources/AllInOneIME/ExtensionSourceController.swift	line_over_140
 39	Sources/AllInOneIME/ExtensionSourcesSelfTest.swift	line_over_140
+1	Sources/AllInOneIME/ExtensionSourcesSettings.swift	four_values_assigned
 16	Sources/AllInOneIME/ExtensionSourcesSettings.swift	line_over_140
 5	Sources/AllInOneIME/FloatingPanel.swift	four_values_assigned
 1	Sources/AllInOneIME/FloatingPanel.swift	line_over_140
@@ -67,9 +70,10 @@
 5	Sources/AllInOneIME/ImagePreview.swift	line_over_140
 1	Sources/AllInOneIME/InputController+Composing.swift	chained_ternary
 2	Sources/AllInOneIME/InputController+Composing.swift	line_over_140
-2	Sources/AllInOneIME/InputController+KeptDraft.swift	four_values_assigned
+5	Sources/AllInOneIME/InputController+KeptDraft.swift	four_values_assigned
 2	Sources/AllInOneIME/InputController+KeyCopies.swift	line_over_140
 3	Sources/AllInOneIME/InputController+KeyTap.swift	line_over_140
+3	Sources/AllInOneIME/InputController+PanelAnchor.swift	four_values_assigned
 2	Sources/AllInOneIME/InputController+PanelAnchor.swift	line_over_140
 1	Sources/AllInOneIME/InputController+Pictures.swift	line_over_140
 2	Sources/AllInOneIME/InputController+TypeOut.swift	line_over_140
@@ -91,7 +95,7 @@
 1	Sources/AllInOneIME/MagicKeyPopover.swift	chained_ternary
 3	Sources/AllInOneIME/MagicKeyPopover.swift	line_over_140
 1	Sources/AllInOneIME/MenuBarIcon.swift	chained_ternary
-1	Sources/AllInOneIME/NoteDestinationsSelfTest.swift	four_values_assigned
+2	Sources/AllInOneIME/NoteDestinationsSelfTest.swift	four_values_assigned
 2	Sources/AllInOneIME/NoteDestinationsSelfTest.swift	line_over_140
 7	Sources/AllInOneIME/PageContextReader.swift	line_over_140
 9	Sources/AllInOneIME/PanelShowcase.swift	line_over_140

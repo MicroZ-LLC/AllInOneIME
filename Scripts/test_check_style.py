@@ -58,8 +58,9 @@ class FourValues(unittest.TestCase):
         self.assertEqual(self.found("(a, b, c) = (1, 2, 3)\n"), [])
         self.assertEqual(self.found(WIDE), [1])
         self.assertEqual(self.found("init() { (self.a, b, c[0, 1], d) =\n    (1, 2, 3, 4) }\n"), [1])
+        self.assertEqual(self.found("let " + WIDE + "x.map { v in (a, b, c, d) = (v, 1, 2, 3) }\n"), [1, 2])
 
-    def test_not_a_comparison_a_call_or_a_declaration(self):
+    def test_not_a_comparison_a_call_or_a_returned_tuple(self):
         for src in ("(a, b, c, d) == (1, 2, 3, 4)\n", "f(a, b, c, d)\n", "let (a, b, c, d) = f()\n",
                     "(f(a, b, c, d), e) = (1, 2)\n"):
             self.assertEqual(self.found(src), [], src)

@@ -14,7 +14,8 @@ The habits:
                          characters or more in it: `tr` needs its texts whole, so such a line can't always be broken.
   chained_ternary        a `? :` directly in a branch of another: use `switch`, `if` or a function. Each one past the
                          chain's first counts. (One inside a call's arguments isn't directly in the branch.)
-  four_values_assigned   `(a, b, c, d) = (…)`: four or more variables set in one line: one line each, or a type.
+  four_values_assigned   `(a, b, c, d) = (…)`, with `let` or `var` too: four or more variables set in one line: one
+                         line each, or a type. (Not a tuple that a function returned: that is SwiftLint's large_tuple.)
 
 It is a script of its own, not SwiftLint rules: the size of SwiftLint's baseline can only go down (the core's
 Scripts/check-ratchet.sh), so a new rule there would have to be met everywhere at once. The code is read with
@@ -118,7 +119,7 @@ def values_in(code, start, end):
 
 
 def wide_assignments(code):
-    for m in re.finditer(r"(?:^|[;{])[ \t]*(\()", code, re.MULTILINE):
+    for m in re.finditer(r"(?:^|[;{]|\bin\b)[ \t]*(?:(?:let|var)[ \t]+)?(\()", code, re.MULTILINE):
         end = closing(code, m.start(1))
         if end and re.match(r"\s*=\s*\(", code[end + 1:end + 200]) and values_in(code, m.start(1), end) >= VALUES:
             yield m.start(1)
