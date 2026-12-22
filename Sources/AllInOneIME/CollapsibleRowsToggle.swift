@@ -10,7 +10,7 @@ struct CollapsibleRowsToggle: View {
     var body: some View {
         Button(action: flip) {
             HStack {
-                Text(rows.toggleTitle(kind)).foregroundStyle(Color.accentColor).fontWeight(.medium)
+                Text(rows.toggleTitle(kind)).foregroundStyle(Color.accentText).fontWeight(.medium)
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())

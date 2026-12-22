@@ -2365,7 +2365,7 @@ struct SectionTitle: View {
 func titled(_ title: String, _ note: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
         Text(title)
-        Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(note).font(.callout).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -2426,11 +2426,9 @@ extension SettingsView {
     var myCommandsSection: some View {
         Section {
             ForEach(model.config.customCommands.filter { $0.type == .prompt }, id: \.name) { command in
-                CommandRow(model: model, row: .aiCommand(command.name), icon: IconToken.custom(command),
-                           title: command.shownName(trigger: model.config.commandTrigger),
-                           detail: command.summary ?? UIText.customKind(command)) {
-                    open(.ai, SettingsRoute(aiCommand: command.name, cameFrom: .aiCommand(command.name)))
-                }
+                CustomCommandRow(model: model, command: command,
+                                 edit: { open(.ai, SettingsRoute(aiCommand: command.name, cameFrom: .aiCommand(command.name))) },
+                                 remove: { commandToDelete = command })
             }
             let commands = model.config.customCommands.filter { $0.type != .prompt }
             let rows = model.rows(.commands, total: commands.count,
@@ -2444,12 +2442,12 @@ extension SettingsView {
             ForEach(Array(model.config.refusedCustomCommands.enumerated()), id: \.offset) { _, refused in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).frame(width: 20)
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.warningText).frame(width: 20)
                         Text(model.config.commandTrigger + (refused.name ?? "?")).font(.body.monospaced())
                         Spacer()
                         Button(tr("移除…", "Remove…")) { refusedToDelete = refused }
                     }
-                    Text(UIText.describe(refused)).font(.caption).foregroundStyle(.orange).padding(.leading, 36)
+                    Text(UIText.describe(refused)).font(.caption).foregroundStyle(Color.warningText).padding(.leading, 36)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -2457,22 +2455,24 @@ extension SettingsView {
                 commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run))
             }
             .modifier(RowMark(model: model, row: .newCommand))
-            scriptExtensionRows
         } header: {
-            CommandsHeader(SettingsSpot.customCommands.title).settingsRow(.customCommands, shown: model.spot)
+            CommandsHeader(.customCommands, shown: model.spot)
         } footer: {
             ChordText(model.config.magicChord.map { MagicKeyText.customCommandsFooter(chord: $0, language: UIText.language) }
                     ?? tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
                           "Once saved, type @ and its name at the start of any text field, like @improve.").replacingOccurrences(of: "@", with: model.config.commandTrigger),
-                      style: .caption1).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                      style: .caption1).foregroundStyle(Color.quietText).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave)
     }
 
-    @ViewBuilder var scriptExtensionRows: some View {
-        SectionTitle(SettingsSpot.scriptExtensions.title, icon: CommandIcons.scripts)
-            .settingsRow(.scriptExtensions, shown: model.spot)
+    var scriptExtensionsSection: some View {
+        Section { scriptExtensionRows } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
+        .disabled(!model.canSave)
+    }
+
+    @ViewBuilder private var scriptExtensionRows: some View {
         let (bundles, loose) = (model.extensionIndex.bundles, model.extensionIndex.commands.filter { $0.source.bundleName == nil })
         let rows = model.rows(.extensions, total: bundles.count + loose.count)
         ForEach(rows.shown(bundles), id: \.name) { bundle in bundleRow(bundle) }
@@ -2484,18 +2484,18 @@ extension SettingsView {
                 : skipped.file.lastPathComponent
             Label(tr("没有加载 \(file)：", "Not loaded, \(file): ") + UIText.describe(skipped.problem, file: skipped.file),
                   systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(.orange)
+                .font(.caption).foregroundStyle(Color.warningText)
         }
         if model.extensionIndex.commands.isEmpty, model.skippedExtensions.isEmpty {
             Text(tr("还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源…」里的文件夹就行。",
                     "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources…”."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Color.quietText)
         }
-        if let error = model.extensionError { Text(error).foregroundStyle(.red) }
+        if let error = model.extensionError { Text(error).foregroundStyle(Color.errorText) }
         Text(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
                 "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")
                 .replacingOccurrences(of: "@", with: model.config.commandTrigger))
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(Color.quietText)
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -2516,7 +2516,7 @@ extension SettingsView {
             Label(identical.count == 1 ? tr("跳过了 1 个完全相同的副本", "Skipped 1 identical copy")
                       : tr("跳过了 \(identical.count) 个完全相同的副本", "Skipped \(identical.count) identical copies"),
                   systemImage: "doc.on.doc")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Color.quietText)
                 .help(identical.map { ExtensionStore.abbreviated($0.path) }.joined(separator: "\n"))
         }
     }
@@ -2525,9 +2525,9 @@ extension SettingsView {
         let on = model.isEnabled(bundle.name)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Image(systemName: "shippingbox.fill").foregroundStyle(.secondary).frame(width: 20)
+                Image(systemName: "shippingbox.fill").foregroundStyle(Color.quietText).frame(width: 20)
                 Text(bundle.title).fontWeight(.medium)
-                Text([bundle.version, bundle.author].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                Text([bundle.version, bundle.author].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.quietText)
                 Spacer()
                 Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.switch)
                     .controlSize(.small)
@@ -2559,20 +2559,20 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 2) {
             HStack {
                 LightTile(IconToken.script(command))
-                Text(model.config.commandTrigger + name).font(.body.monospaced()).foregroundStyle(on ? .primary : .secondary)
-                Text(command.title).lineLimit(1).foregroundStyle(on ? .primary : .secondary)
-                if command.source == .raycast { Text("Raycast").font(.caption).foregroundStyle(.secondary) }
+                Text(model.config.commandTrigger + name).font(.body.monospaced()).foregroundStyle(on ? .primary : Color.quietText)
+                Text(command.title).lineLimit(1).foregroundStyle(on ? .primary : Color.quietText)
+                if command.source == .raycast { Text("Raycast").font(.caption).foregroundStyle(Color.quietText) }
                 Spacer()
-                Text(traits).font(.caption).foregroundStyle(.secondary)
+                Text(traits).font(.caption).foregroundStyle(Color.quietText)
                 Toggle("", isOn: Binding(get: { model.isEnabled(command.id) }, set: { model.setEnabled(command.id, $0) }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
             }
             if let description = command.description {
-                Text(description).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 28)
+                Text(description).font(.caption).foregroundStyle(Color.quietText).lineLimit(2).padding(.leading, 28)
             }
             if let hidden {
                 Label(tr("没有加载：", "Not loaded: ") + UIText.describe(hidden, file: command.file), systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange).padding(.leading, 28)
+                    .font(.caption).foregroundStyle(Color.warningText).padding(.leading, 28)
             }
             if command.completion != nil, model.isEnabled(command.id) {
                 ScriptCompletionView(model: model, command: command).padding(.top, 2)
@@ -2628,7 +2628,7 @@ private struct PreferenceField: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(preference.title + (preference.required ? " *" : ""))
                 if let description = preference.description {
-                    Text(description).font(.caption).foregroundStyle(.secondary)
+                    Text(description).font(.caption).foregroundStyle(Color.quietText)
                 }
             }
         }

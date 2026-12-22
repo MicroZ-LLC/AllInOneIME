@@ -45,26 +45,25 @@ struct CustomCommandRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                LightTile(IconToken.custom(command))
-                Text(command.shownName(trigger: model.config.commandTrigger)).font(.body.monospaced())
-                Text(UIText.customKind(command)).foregroundStyle(.secondary)
-                if let summary = command.summary {
-                    Text(summary).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                Button(tr("编辑", "Edit"), action: edit)
-                Button(tr("移除…", "Remove…"), action: remove)
+                let trigger = model.config.commandTrigger
+                let summary = command.summary ?? UIText.customKind(command)
+                let title = PluginTitle.of(name: command.name, summary: command.summary)
+                CommandRow(model: model, row: .aiCommand(command.name), icon: IconToken.custom(command), title: title,
+                           detail: BuiltinRow.line(command.shownName(trigger: trigger), summary, title: title, model),
+                           tooltip: UIText.customKind(command))
+                Button(tr("编辑", "Edit"), action: edit).accessibilityLabel(tr("编辑", "Edit") + " " + title)
+                Button(tr("移除…", "Remove…"), action: remove).accessibilityLabel(tr("移除…", "Remove…") + " " + title)
             }
             if SettingsView.hiddenByBuiltIn(command) {
                 Label(tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it"),
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(.caption).foregroundStyle(Color.warningText)
             }
             if model.config.awaitsConfirmation(command) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(UIText.fromAnotherMac(command), systemImage: "desktopcomputer").foregroundStyle(.orange)
-                        Text(UIText.runsNothingUntilAllowed()).foregroundStyle(.secondary)
+                        Label(UIText.fromAnotherMac(command), systemImage: "desktopcomputer").foregroundStyle(Color.warningText)
+                        Text(UIText.runsNothingUntilAllowed()).foregroundStyle(Color.quietText)
                     }
                     Spacer()
                     Button(tr("允许", "Allow")) { model.allowCommand(command) }

@@ -8,6 +8,7 @@ extension SettingsView {
         builtinSection
         installedPluginsSection
         myCommandsSection
+        scriptExtensionsSection
         ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
     }
 
@@ -37,7 +38,7 @@ extension SettingsView {
                 BuiltinRow(model: model, command: command, open: builtinSettings(command))
             }
         } header: {
-            CommandsHeader(tr("自带", "Built In"))
+            CommandsHeader(tr("自带", "Built in"))
         }
     }
 
@@ -57,17 +58,15 @@ extension SettingsView {
     @ViewBuilder private var installedPluginsSection: some View {
         if !model.plugins.isEmpty || !model.skippedPlugins.isEmpty || model.pluginError != nil {
             Section {
-                let rows = model.rows(.plugins, total: model.plugins.count)
-                ForEach(rows.shown(model.plugins), id: \.name) { plugin in pluginRow(plugin) }
-                if rows.needsToggle { CollapsibleRowsToggle(rows: rows, kind: .plugins) { model.toggleList(.plugins) } }
+                ForEach(model.plugins, id: \.name) { plugin in pluginRow(plugin) }
                 ForEach(model.skippedPlugins, id: \.folder) { skipped in
                     Label(tr("没有加载 \(skipped.folder)：", "Not loaded, \(skipped.folder): ") + skipped.reason,
                           systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange)
+                        .font(.caption).foregroundStyle(Color.warningText)
                 }
-                if let error = model.pluginError { Text(error).foregroundStyle(.red) }
+                if let error = model.pluginError { Text(error).foregroundStyle(Color.errorText) }
             } header: {
-                CommandsHeader(tr("已安装的插件", "Installed Plugins"))
+                CommandsHeader(tr("已安装的插件", "Installed plugins"))
             }
         }
     }
@@ -86,8 +85,18 @@ extension SettingsView {
 
 struct CommandsHeader: View {
     let title: String
+    var spot: SettingsSpot?
+    var shown: SettingsSpot?
 
     init(_ title: String) { self.title = title }
 
-    var body: some View { Text(title).font(.headline).foregroundStyle(.primary).padding(.top, 6).accessibilityAddTraits(.isHeader) }
+    init(_ spot: SettingsSpot, shown: SettingsSpot?) { (title, self.spot, self.shown) = (spot.title, spot, shown) }
+
+    var body: some View {
+        if let spot { label.settingsRow(spot, shown: shown) } else { label }
+    }
+
+    private var label: some View {
+        Text(title).font(.headline).foregroundStyle(.primary).padding(.top, 6).accessibilityAddTraits(.isHeader)
+    }
 }
