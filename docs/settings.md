@@ -153,7 +153,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `presetCommands` | What of the preset AI commands differs from their defaults, by id, each field optional: `{"improve": {"name": "polish", "summary": "…", "prompt": "…", "deleted": true}, "translate": {…}}`; no entry is the default (Restore Default removes it) | `{}` |
 | `jargonFile` | Your own jargon list file | `null` (i.e. `~/.config/allinoneime/jargon.txt`) |
 | `menuBarIcon` | The menu bar icon and its drop-down panel | `true` |
-| `candidateLayout` | Pinyin and Hindi candidates: `"vertical"` (one under the other) or `"horizontal"` (side by side; ← → choose, in pinyin moving the caret in it first, ↑↓ turn the page) | `"horizontal"` |
+| `candidateLayout` | Pinyin and Hindi candidates: `"vertical"` (one under the other) or `"horizontal"` (side by side; ← → choose, in pinyin moving the caret in it first, ↓ opens five rows, - = turn the page) | `"horizontal"` |
 | `keyHints` | The keys explained at the bottom of the candidate box (⏎ inserts, Esc cancels…); `false` leaves them out (what is going on, the page and the time a result took still show) | `true` |
 | `textReplacements` | While typing Chinese, a shortcut from macOS's Text Replacements (System Settings > Keyboard) typed in letters offers its full text as a candidate (see Snippets); `false` turns that off | `true` |
 | `chineseCharacters` | The characters pinyin types and the AI writes your Chinese in: `"simplified"`, `"taiwan"` (Traditional, Taiwan's characters and words) or `"hongkong"` (Traditional, Hong Kong's characters) | absent (follows the Mac's preferred languages) |
