@@ -24,13 +24,13 @@ struct FieldNumbers {
 
 extension AllInOneIMEInputController {
     @MainActor
-    func tellField(_ read: FieldRead, caret: NSRange?) {
+    func tellField(_ read: FieldRead, in app: FieldApp, caret: NSRange?) {
         let ticket: FieldTicket?
         if let element = read.field {
             if element.secure { SharedKeptResults.store.clear() }
             ticket = element.secure ? nil
                 : FieldTicket(element: FieldNumbers.shared.number(of: element, keeping: SharedKeptResults.store.element))
-        } else if read.told {
+        } else if read.told || !DraftKeeper.shared.caretMayNameTheField(app) {
             ticket = nil
         } else {
             let known = caret.flatMap { $0.location == NSNotFound ? nil : $0.location ..< $0.location + $0.length }

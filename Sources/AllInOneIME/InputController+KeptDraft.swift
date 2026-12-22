@@ -172,7 +172,7 @@ final class DraftKeeper {
 
     func typedIn(by controller: AllInOneIMEInputController) {
         let (box, session, read, app) = (WeakBox(controller), controller.fieldSession, readers.fieldIdentity, controller.fieldApp)
-        let caretBeforeMarkedText = controller.client()?.selectedRange()
+        let caretBeforeMarkedText = caretMayNameTheField(app) ? controller.client()?.selectedRange() : nil
         typing = Typing(by: box, session: session, told: false, element: nil, app: app)
         watching += 1
         DispatchQueue.global(qos: .userInitiated).async {
@@ -184,7 +184,7 @@ final class DraftKeeper {
                     self.typing?.told = true
                     self.typing?.element = read.field
                     self.typing?.noElement = !read.told
-                    controller.tellField(read, caret: caretBeforeMarkedText)
+                    controller.tellField(read, in: app, caret: caretBeforeMarkedText)
                     self.watchField(of: controller)
                 }
             }
@@ -252,6 +252,14 @@ final class DraftKeeper {
         DispatchQueue.main.asyncAfter(deadline: .now() + life, execute: expiry)
     }
 
+    private func isSilent(_ field: FieldInfo, _ app: FieldApp, noElement: Bool, told: Bool) -> Bool {
+        field.tellsNoField || (app.chromium || app.chromiumPage) && noElement && !told
+    }
+
+    func caretMayNameTheField(_ app: FieldApp) -> Bool {
+        isSilent(FieldInfo(app: app.id), app, noElement: true, told: false) && readers.trusted()
+    }
+
     func caretIsKnownAndSame(as now: NSRange?) -> Bool {
         guard let left = caret, let now, left.location != NSNotFound, now.location != NSNotFound else { return false }
         return NSEqualRanges(left, now)
@@ -292,7 +300,7 @@ final class DraftKeeper {
                     self.waited = nil
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
-                    let silent = field.tellsNoField || (app.chromium || app.chromiumPage) && self.noElement && !now.told
+                    let silent = self.isSilent(field, app, noElement: self.noElement, told: now.told)
                     if silent, self.noElement, !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
                         return controller.dropKeptDraft("no element is told and the caret is not known to be the same")
                     }
@@ -305,7 +313,7 @@ final class DraftKeeper {
                     self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field,
                                          noElement: !now.told, app: app)
                     controller.showKeptDraft(client: held.value)
-                    controller.tellField(now, caret: keptCaret)
+                    controller.tellField(now, in: app, caret: keptCaret)
                     self.watchField(of: controller)
                 }
             }
