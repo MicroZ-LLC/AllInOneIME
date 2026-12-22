@@ -9,7 +9,7 @@ description: Install it, connect an AI and use @ once.
 4. Now ask something: type `@how do I undo my last commit` and press `⏎`. Press `⇧⏎` to insert the answer.
 
 :::tip
-Without `@`, it stays out of the way: English letters are typed as usual and nothing is sent.
+Without `@`, it stays out of the way: English letters are typed as usual. Ordinary typing is not sent anywhere, unless you turn on autocomplete or Translate as You Type.
 :::
 
 :::note[It is not in the input menu?]

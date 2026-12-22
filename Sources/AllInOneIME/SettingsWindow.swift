@@ -2845,10 +2845,7 @@ enum SettingsImage {
         }
         var last = 0
         for y in stride(from: h - 1, through: 0, by: -1) {
-            let hasContent = autoreleasepool {
-                stride(from: x0, to: w - 30, by: 3).contains { differs(rep.colorAt(x: $0, y: y)) }
-            }
-            if hasContent { last = y; break }
+            if autoreleasepool(invoking: { stride(from: x0, to: w - 30, by: 3).contains { differs(rep.colorAt(x: $0, y: y)) } }) { last = y; break }
         }
         let height = min(h, max(Int(560 * scale), last + Int(24 * scale)))
         guard let cg = rep.cgImage?.cropping(to: CGRect(x: 0, y: 0, width: w, height: height)) else { return nil }

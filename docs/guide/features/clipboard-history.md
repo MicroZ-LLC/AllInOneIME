@@ -21,4 +21,4 @@ You need something you copied a while ago.
 - Put in several at once: choose them with `⇧↓`, then press `⏎`.
 - Images and screenshots are kept too.
 - If nothing is recorded, set AllInOneIME to **Allow** in **System Settings → Privacy & Security → Paste from Other Apps**.
-- It stays on this Mac and is never sent anywhere. What password managers mark as hidden is not kept.
+- The history stays on this Mac and is not sent anywhere. An item you paste into an AI command goes with that command. What password managers mark as hidden is not kept.

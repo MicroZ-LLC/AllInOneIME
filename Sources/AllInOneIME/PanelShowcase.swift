@@ -173,6 +173,11 @@ enum SettingsPageImages {
             width: value("width").flatMap(Double.init).map { CGFloat($0) } ?? 880)
     }
 
+    private static func useLearnedSamples(in folder: URL) {
+        LearnedShared.store = LearnedSamples.store(in: folder)
+        WeekStatsShared.use(WeekStatsSamples.store(in: folder.appendingPathComponent("week-stats")), icons: WeekStatsSamples.icon)
+    }
+
     static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
                     agent: String? = nil, doctor: String? = nil, lists: [String] = [], width: CGFloat = 880) -> Never {
         let app = NSApplication.shared
@@ -188,8 +193,7 @@ enum SettingsPageImages {
         model.config.appProfiles = AppProfileSamples.profiles
         model.config.redaction = RedactionSettings(enabled: true, customWords: ["Project Atlas", "Phoenix"])
         let learnedSamples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-learned-\(UUID().uuidString)")
-        LearnedShared.store = LearnedSamples.store(in: learnedSamples)
-        WeekStatsShared.use(WeekStatsSamples.store(in: learnedSamples.appendingPathComponent("week-stats")), icons: WeekStatsSamples.icon)
+        useLearnedSamples(in: learnedSamples)
         model.config.extensionSources = ExtensionSourceSamples.sources
         for source in model.config.extensionSources { ExtensionSources.enable(source, in: &model.config) }
         ExtensionSourceController.shared.show(ExtensionSourceSamples.statuses())
