@@ -244,7 +244,7 @@ extension CandidateView {
         let left = layout.textFrame.minX, top = layout.textFrame.minY, baseline = top + parts.line.baseline
         let primary = NSRect(x: left, y: top, width: selected ? parts.selectedWidth : parts.regularWidth, height: parts.line.height)
         let description = parts.description.map { _ in
-            NSRect(x: left + parts.reserved + Metrics.descriptionGap, y: baseline - parts.descriptionLine.baseline,
+            NSRect(x: left + (parts.followsText ? ceil(primary.width) : parts.reserved) + parts.gap, y: baseline - parts.descriptionLine.baseline,
                    width: parts.descriptionWidth, height: parts.descriptionLine.height)
         }
         let second = parts.secondHeight > 0

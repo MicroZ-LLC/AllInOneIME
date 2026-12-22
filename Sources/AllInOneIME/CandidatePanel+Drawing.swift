@@ -153,7 +153,8 @@ extension CandidateView {
 
     private func drawFirstLine(_ row: PanelModel.Row, rest: MagnifiedParts, layout: RowLayout, highlighted: Bool) {
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
-        let text = primaryText(row, header: layout.header, selected: highlighted)
+        let whole = primaryText(row, header: layout.header, selected: highlighted)
+        let text = layout.cut.map { Self.fitted(whole, width: $0) } ?? whole
         let box = NSRect(x: rest.primary.minX, y: rest.primary.minY, width: ceil(rest.primary.width) + 4, height: ceil(rest.primary.height) + 4)
         text.draw(with: box, options: options)
         if let rect = rest.description, let shown = rest.descriptionText {
