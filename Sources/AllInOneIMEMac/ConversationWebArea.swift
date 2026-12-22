@@ -136,6 +136,11 @@ struct ConversationWebArea<Tree: AccessibilityTree> {
         return refusal == nil ? stop(.notInPage) : nil
     }
 
+    mutating func dialog(in page: Tree.Element) -> Bool? {
+        if surveyed(page, chain: []) { return false }
+        return refusal == .dialog ? true : nil
+    }
+
     private mutating func surveyed(_ page: Tree.Element, chain: [Link]) -> Bool {
         var seen = 0
         return survey(page, depth: 0, seen: &seen, chain: chain)

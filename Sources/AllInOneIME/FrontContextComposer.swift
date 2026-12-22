@@ -127,7 +127,9 @@ extension FrontContextReader {
             return nil
         }
         let read = CompleteRead(web: web, snapshot: snapshot, nodes: walk.messageNodes, lines: lines)
-        switch recheck(composer, read, checksNewest: wait.complete != nil, in: application, by: deadline) {
+        var checked = recheck(composer, read, checksNewest: wait.complete != nil, in: application, by: deadline)
+        if checked == .holds, wait.complete != nil { checked = withoutDialog(read.web, by: deadline) }
+        switch checked {
         case .holds: break
         case .unsure: return nil
         case .changed:
@@ -186,6 +188,12 @@ extension FrontContextReader {
         let walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: PageContextReader.elementLimit)
         guard let texts = walk.texts(of: snapshot) else { return .unsure }
         return same(texts, snapshot.texts) ? nil : .incomplete
+    }
+
+    private static func withoutDialog(_ page: AXUIElement, by deadline: TimeInterval) -> Recheck {
+        let walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
+                                    elements: PageContextReader.elementLimit)
+        return walk.dialog(in: page).map { $0 ? .refused : .holds } ?? .unsure
     }
 
     private static func recheck(_ composer: AXUIElement, _ read: CompleteRead, checksNewest: Bool, in application: AXUIElement,

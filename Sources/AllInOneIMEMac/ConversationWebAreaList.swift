@@ -101,9 +101,12 @@ extension ConversationWebArea {
 
     private static func apart(_ frame: CGRect?, role: String, subrole: String?, span: ClosedRange<CGFloat>, depth: Int) -> Bool {
         if let frame, frame.isEmptyArea { return true }
-        guard depth > 0 else { return frame.map { !$0.overlapsSpan(span) } ?? false }
+        let marked = unrelatedWords.contains { role.contains($0) || subrole?.contains($0) == true }
+        guard depth > 0 else {
+            return marked && subrole != webAreaMainSubrole || frame.map { !$0.overlapsSpan(span) } ?? false
+        }
         if let frame, frame.minX < span.lowerBound - 1 || frame.maxX > span.upperBound + 1 { return true }
-        return unrelatedWords.contains { role.contains($0) || subrole?.contains($0) == true }
+        return marked
     }
 
     private static func leftOutInList(_ subrole: String, depth: Int) -> Bool {
