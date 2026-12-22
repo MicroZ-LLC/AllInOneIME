@@ -44,11 +44,19 @@ public enum ConversationComposerRules {
             || marksUnrelated(role) || subrole.map(webAreaLeftOutSubroles.contains) == true
     }
 
+    static func overlays(role: String, subrole: String?) -> Bool {
+        webAreaOverlayRoles.contains(role) || [role, subrole ?? ""].contains { name in
+            marksDialog(name) || overlayWords.contains(where: name.contains)
+        }
+    }
+
     static func marksUnrelated(_ name: String) -> Bool { unrelatedWords.contains(where: name.contains) }
 
     static func marksDialog(_ name: String) -> Bool { name.contains("Dialog") || name == kAXSheetRole as String }
 
-    private static let unrelatedWords = ["Search", "Landmark", "Dialog", "Alert", "Status", "Tooltip"]
+    private static let unrelatedWords = ["Search", "Landmark", "Dialog"] + overlayWords
+
+    private static let overlayWords = ["Alert", "Status", "Tooltip"]
 
     public static func allows(role: String?, subrole: String?) -> Bool {
         role == kAXTextAreaRole as String && subrole.map(webAreaLeftOutSubroles.contains) != true

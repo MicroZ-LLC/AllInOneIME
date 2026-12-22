@@ -47,7 +47,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
         guard !tree.timeUp else { return stop(.notWhole) }
         guard allows(composer), let chain = ancestors(of: composer), let page = chain.last?.element else { return nil }
         web = page
-        guard surveyed(page, chain: chain), let list = list(above: composer, chain: chain) else { return nil }
+        guard standsFree(page), surveyed(page, chain: chain), let list = list(above: composer, chain: chain) else { return nil }
         guard let lines = newest(in: list.texts), holdsFocus(composer) else { return nil }
         guard !tree.timeUp else { return stop(.notWhole) }
         messageNodes = list.visited
@@ -138,6 +138,28 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
             current = parent
         }
         return refusal == nil ? stop(.notInPage) : nil
+    }
+
+    public mutating func covered(_ page: Tree.Element) -> Bool? {
+        if standsFree(page) { return false }
+        return refusal == .leftOut ? true : nil
+    }
+
+    private mutating func standsFree(_ page: Tree.Element) -> Bool {
+        var current = page
+        for _ in 0..<Self.levels {
+            guard !tree.timeUp else { return halt(.notWhole) }
+            guard let parent = tree.parent(of: current) else {
+                cutShort = true
+                return halt(.unanswered)
+            }
+            guard let role = roleOf(parent) else { return false }
+            if role == kAXWindowRole as String { return true }
+            guard let subrole = read(parent, kAXSubroleAttribute) else { return false }
+            if ConversationComposerRules.overlays(role: role, subrole: subrole) { return halt(.leftOut) }
+            current = parent
+        }
+        return halt(.notWhole)
     }
 
     public mutating func dialog(in page: Tree.Element) -> Bool? {
