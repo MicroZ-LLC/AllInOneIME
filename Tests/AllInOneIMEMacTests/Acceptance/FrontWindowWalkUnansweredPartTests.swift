@@ -56,7 +56,7 @@ struct FrontWindowWalkUnansweredPartTests {
     func textReadElsewhereStaysWhenAPartDidNotAnswer(timeUp: Bool) throws {
         var tree = FixtureTree("""
         AXWindow (0,0,800,600)
-          AXStaticText (0,0,800,20) val=T12|nl=0
+          AXStaticText (0,60,800,20) val=T12|nl=0
           AXGroup (0,200,800,100)
           AXStaticText (0,400,800,20) val=T12|nl=0
         """)
