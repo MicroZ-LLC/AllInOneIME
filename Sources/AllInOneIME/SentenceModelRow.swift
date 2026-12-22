@@ -29,16 +29,16 @@ struct LanguagePackInfoRows: View {
 struct SentenceModelRow: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject private var packs = LanguagePackManager.shared
-    @State private var heldBack = false
+    @State private var heldBackFile: String?
     @State private var confirmsRemoval = false
     private let pack = LanguagePack.chineseSentences
 
     var body: some View {
         if SentenceModel.showsRow(typing: model.config.typedPinyin, installed: packs.isInstalled(pack)) {
             row
-                .task(id: packs.isInstalled(pack)) {
-                    let user = RimeDirectories.user
-                    heldBack = await Task.detached { SentenceModel.isHeldBack(userDirectory: user) }.value
+                .task(id: "\(packs.isInstalled(pack)) \(model.config.typedPinyin.rawValue)") {
+                    let (user, scheme) = (RimeDirectories.user, model.config.typedPinyin)
+                    heldBackFile = await Task.detached { SentenceModel.heldBackFile(userDirectory: user, scheme: scheme) }.value
                 }
                 .confirmationDialog(tr("移除\(pack.name.text(chinese: true))", "Remove \(pack.name.en)"),
                                     isPresented: $confirmsRemoval) {
@@ -76,7 +76,7 @@ struct SentenceModelRow: View {
                 Button(tr("移除…", "Remove…")) { confirmsRemoval = true }
             } label: {
                 titled(UIText.sentenceModelTitle,
-                       heldBack ? UIText.sentenceModelHeldBack : "\(record.version) · \(packs.sizeText(pack))")
+                       heldBackFile.map(UIText.sentenceModelHeldBack) ?? "\(record.version) · \(packs.sizeText(pack))")
             }
         }
     }
