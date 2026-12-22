@@ -87,10 +87,9 @@ enum MagicKeyImages {
             Shot(name: "popover-chord", chord: MagicChord.recommended),
             Shot(name: "popover-chord-other", chord: optionF5),
             Shot(name: "popover-chord-other-taken", chord: optionF5, takers: [raycast]),
-            Shot(name: "popover-recording-character", chord: nil, stage: .recordingCharacter),
+            Shot(name: "popover-recording", chord: nil, stage: .recording),
             Shot(name: "popover-recording-chord", chord: MagicChord.recommended, stage: .recording),
-            Shot(name: "popover-recording-chord-empty", chord: nil, stage: .recording),
-            Shot(name: "popover-character-refused", chord: nil, stage: .characterRefused(notASymbol)),
+            Shot(name: "popover-refused", chord: nil, stage: .refused(notASymbol)),
         ]
     }
 
@@ -128,6 +127,7 @@ enum MagicKeyImages {
         model.config.magicChord = shot.chord
         MagicChordStatus.shared.check = shot.status
         let dialog = MagicKeyDialog(settings: model, chordTakers: FixedChordTakers(answer: shot.takers))
+        dialog.recordsWhenShown = false
         dialog.stage = shot.stage
         dialog.recommendedTakers = shot.takers
         if shot.card {

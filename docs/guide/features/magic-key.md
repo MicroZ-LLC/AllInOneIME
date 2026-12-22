@@ -11,9 +11,9 @@ description: The key that opens the commands, and how to change it.
 ## How to use it
 
 1. Open **Settings → Common → Magic key** and click **Change**.
-2. For another character, click the one shown and type the new one, such as `~`.
-3. For a key combination, click **Recommended** to use `⌥Space`, or press one of your own: a modifier key and one more key.
-4. Press the combination anywhere, even right after a word. The commands open.
+2. Press the key you want: a character such as `~`, or a modifier key and one more key.
+3. Or click **Recommended** to use `⌥Space`.
+4. Press a combination anywhere, even right after a word. The commands open.
 
 ## Tips
 

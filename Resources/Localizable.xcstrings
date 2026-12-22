@@ -4771,49 +4771,49 @@
         }
       }
     },
-    "A key combination works anywhere." : {
+    "A symbol works at line start, a key combination anywhere." : {
       "comment" : "组合键在哪里都能用。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Tastenkombination funktioniert überall."
+            "value" : "Ein Symbol funktioniert am Zeilenanfang, eine Tastenkombination überall."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una combinación de teclas funciona en cualquier sitio."
+            "value" : "Un símbolo funciona al inicio de línea; una combinación de teclas, en cualquier sitio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une combinaison de touches fonctionne partout."
+            "value" : "Un symbole fonctionne en début de ligne, une combinaison de touches partout."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キーの組み合わせはどこでも使えます。"
+            "value" : "記号は行頭で、キーの組み合わせはどこでも使えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "키 조합은 어디서든 쓸 수 있습니다."
+            "value" : "기호는 줄 시작에서, 키 조합은 어디서든 쓸 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma combinação de teclas funciona em qualquer lugar."
+            "value" : "Um símbolo funciona no início da linha; uma combinação de teclas, em qualquer lugar."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "組合鍵在哪裡都能用。"
+            "value" : "符號在行首能用，組合鍵在哪裡都能用。"
           }
         }
       }
@@ -9313,53 +9313,6 @@
         }
       }
     },
-    "at line start" : {
-      "comment" : "行首",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "am Zeilenanfang"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "al inicio de línea"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "en début de ligne"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行頭"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "줄 시작"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "no início da linha"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "行首"
-          }
-        }
-      }
-    },
     "at line start or after a space" : {
       "comment" : "行首或空格后",
       "extractionState" : "stale",
@@ -11350,53 +11303,6 @@
         }
       }
     },
-    "Character" : {
-      "comment" : "字符",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeichen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carácter"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caractère"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文字"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "문자"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Caractere"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "字元"
-          }
-        }
-      }
-    },
     "Check" : {
       "comment" : "检查",
       "localizations" : {
@@ -12811,53 +12717,6 @@
         }
       }
     },
-    "Click to record" : {
-      "comment" : "点按以录制",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zum Aufnehmen klicken"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz clic para grabar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquez pour enregistrer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックして記録"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "클릭하여 기록"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clique para gravar"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點按以錄製"
-          }
-        }
-      }
-    },
     "Click to record another key" : {
       "comment" : "点一下录制新的键",
       "localizations" : {
@@ -13093,96 +12952,49 @@
         }
       }
     },
-    "Click, then press the new key combination" : {
+    "Click, then press the new magic key" : {
       "comment" : "点一下，再按新的组合键",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke und drücke dann die neue Tastenkombination"
+            "value" : "Klicke und drücke dann die neue magische Taste"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz clic y pulsa la nueva combinación de teclas"
+            "value" : "Haz clic y pulsa la nueva tecla mágica"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez, puis appuyez sur la nouvelle combinaison de touches"
+            "value" : "Cliquez, puis appuyez sur la nouvelle touche magique"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリックしてから、新しいキーの組み合わせを押します"
+            "value" : "クリックしてから、新しいマジックキーを押します"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "클릭한 다음 새 키 조합을 누르세요"
+            "value" : "클릭한 다음 새 매직 키를 누르세요"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clique e depois pressione a nova combinação de teclas"
+            "value" : "Clique e depois pressione a nova tecla mágica"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點一下，再按新的組合鍵"
-          }
-        }
-      }
-    },
-    "Click, then type the new character" : {
-      "comment" : "点一下，再按新的字符",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicken, dann das neue Zeichen tippen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz clic y escribe el nuevo carácter"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquez, puis tapez le nouveau caractère"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックして、新しい文字を入力"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "클릭한 다음 새 문자를 입력하세요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clique e digite o novo caractere"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點一下，再按新的字元"
+            "value" : "點一下，再按新的魔法鍵"
           }
         }
       }
@@ -21971,53 +21783,6 @@
         }
       }
     },
-    "Key combination" : {
-      "comment" : "组合键",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tastenkombination"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Combinación de teclas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Combinaison de touches"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーの組み合わせ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "키 조합"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Combinação de teclas"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "組合鍵"
-          }
-        }
-      }
-    },
     "Keyboard layout" : {
       "comment" : "键盘布局",
       "localizations" : {
@@ -23081,59 +22846,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "魔法鍵："
-          }
-        }
-      }
-    },
-    "magicKey.combination.none" : {
-      "comment" : "无",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "None"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ninguna"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "なし"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "없음"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無"
           }
         }
       }
@@ -31364,96 +31076,49 @@
         }
       }
     },
-    "Press Esc to cancel." : {
-      "comment" : "按 Esc 取消。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit Esc abbrechen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulsa Esc para cancelar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appuyez sur Échap pour annuler."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esc でキャンセルします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "취소하려면 Esc를 누르세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pressione Esc para cancelar."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按 Esc 取消。"
-          }
-        }
-      }
-    },
-    "Press up to two keys…" : {
+    "Press a symbol or a key combination…" : {
       "comment" : "按下组合键（最多两个键）…",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bis zu zwei Tasten drücken …"
+            "value" : "Symbol oder Tastenkombination drücken …"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa hasta dos teclas…"
+            "value" : "Pulsa un símbolo o una combinación de teclas…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyez sur deux touches au plus…"
+            "value" : "Appuyez sur un symbole ou une combinaison de touches…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キーを2つまで押してください…"
+            "value" : "記号またはキーの組み合わせを押してください…"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "키를 두 개까지 누르세요…"
+            "value" : "기호나 키 조합을 누르세요…"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pressione até duas teclas…"
+            "value" : "Pressione um símbolo ou uma combinação de teclas…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按下組合鍵（最多兩個鍵）…"
+            "value" : "按一個符號或組合鍵…"
           }
         }
       }
@@ -33579,53 +33244,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要從 iCloud 移除隱藏的詞嗎？"
-          }
-        }
-      }
-    },
-    "Remove the key combination" : {
-      "comment" : "去掉组合键",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tastenkombination entfernen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar la combinación de teclas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer la combinaison de touches"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーの組み合わせを外す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "키 조합 제거"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remover a combinação de teclas"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "去掉組合鍵"
           }
         }
       }
@@ -43938,53 +43556,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打幾個字母，以它們開頭的英文詞就會出現在拼音的候選裡，例如 bedr → Bedrock。除了你的，行話詞庫裡的英文詞和 %@ 個常用的產品與技術詞（Bedrock、SageMaker…）也會出現；rime-ice 內建的英文詞照舊。"
-          }
-        }
-      }
-    },
-    "Type a symbol…" : {
-      "comment" : "输入一个符号…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Symbol tippen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escribe un símbolo…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tapez un symbole…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記号を入力…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기호를 입력하세요…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Digite um símbolo…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸入一個符號…"
           }
         }
       }

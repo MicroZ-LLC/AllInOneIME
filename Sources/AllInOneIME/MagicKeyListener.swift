@@ -4,12 +4,12 @@ import AppKit
 import CoreGraphics
 
 @MainActor
-final class MagicChordListener {
-    private var recorder = MagicChordRecorder(hearsBelow: false)
+final class MagicKeyListener {
+    private var recorder = MagicKeyRecorder(hearsBelow: false)
     private var monitor: Any?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private var report: ((MagicChordRecorder.State) -> Void)?
+    private var report: ((MagicKeyRecorder.State) -> Void)?
 
     deinit {
         if let monitor { NSEvent.removeMonitor(monitor) }
@@ -20,10 +20,10 @@ final class MagicChordListener {
         }
     }
 
-    func start(report: @escaping (MagicChordRecorder.State) -> Void) {
+    func start(report: @escaping (MagicKeyRecorder.State) -> Void) {
         stop()
         self.report = report
-        recorder = MagicChordRecorder(hearsBelow: openTap())
+        recorder = MagicKeyRecorder(hearsBelow: openTap())
         recorder.start()
         KeyGuard.shared.recordingChord = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
@@ -47,7 +47,8 @@ final class MagicChordListener {
             return event
         }
         let taken = recorder.keyDown(keyCode: event.keyCode, usage: MacKeyboard.usage(event.keyCode), modifiers: modifiers,
-                                     characters: event.charactersIgnoringModifiers ?? "", isRepeat: event.isARepeat)
+                                     typed: event.characters ?? "", characters: event.charactersIgnoringModifiers ?? "",
+                                     isRepeat: event.isARepeat)
         publish()
         return taken ? nil : event
     }
@@ -73,7 +74,7 @@ final class MagicChordListener {
         guard CGPreflightListenEventAccess() else { return false }
         let callback: CGEventTapCallBack = { _, type, event, info in
             if type == .keyDown, let info {
-                let listener = Unmanaged<MagicChordListener>.fromOpaque(info).takeUnretainedValue()
+                let listener = Unmanaged<MagicKeyListener>.fromOpaque(info).takeUnretainedValue()
                 let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)), flags = event.flags
                 MainActor.assumeIsolated { listener.heard(keyCode: code, flags: flags) }
             }
