@@ -53,7 +53,6 @@ struct SettingsImageMemoryTests {
             if stopped || peak > limit { kill(process.processIdentifier, SIGKILL) }
             try await Task.sleep(for: .milliseconds(100))
         }
-        process.waitUntilExit()
         #expect(peak > 0 && peak < limit, "\(peak / 1_000_000) MB")
         #expect(stopped || (process.terminationReason == .exit && process.terminationStatus == 0))
         return pictures
