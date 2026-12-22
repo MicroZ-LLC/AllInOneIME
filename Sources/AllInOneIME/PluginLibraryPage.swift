@@ -103,7 +103,9 @@ struct PluginLibraryPage: View {
     }
 
     private func current(in shelf: PluginShelf) -> PluginShelf.Item? {
-        shelf.items.first { $0.id == chosen } ?? shelf.available.first ?? shelf.installed.first
+        shelf.items.first { $0.id == chosen }
+            ?? shelf.available.first { item in item.samples.contains { $0.result != nil } }
+            ?? shelf.available.first ?? shelf.installed.first
     }
 
     private func icon(_ item: PluginShelf.Item) -> IconToken {

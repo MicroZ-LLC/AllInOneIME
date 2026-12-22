@@ -26842,49 +26842,49 @@
         }
       }
     },
-    "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources…”." : {
-      "comment" : "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源…」里的文件夹就行。",
+    "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources”." : {
+      "comment" : "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源」里的文件夹就行。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Erweiterungen. Lege Skripte, Erweiterungs-Bundles oder Raycast Script Commands in einen der Ordner unter „Ordner und Quellen …“."
+            "value" : "Noch keine Erweiterungen. Lege Skripte, Erweiterungs-Bundles oder Raycast Script Commands in einen der Ordner unter „Ordner und Quellen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aún no hay extensiones. Pon scripts, paquetes de extensiones o Script Commands de Raycast en una de las carpetas de «Carpetas y orígenes…»."
+            "value" : "Aún no hay extensiones. Pon scripts, paquetes de extensiones o Script Commands de Raycast en una de las carpetas de «Carpetas y orígenes»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas encore d’extensions. Placez des scripts, des paquets d’extension ou des Script Commands Raycast dans un dossier de « Dossiers et sources… »."
+            "value" : "Pas encore d’extensions. Placez des scripts, des paquets d’extension ou des Script Commands Raycast dans un dossier de « Dossiers et sources »."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "拡張機能はまだありません。スクリプト、拡張機能バンドル、またはRaycast Script Commandsを「フォルダとソース…」のフォルダに入れてください。"
+            "value" : "拡張機能はまだありません。スクリプト、拡張機能バンドル、またはRaycast Script Commandsを「フォルダとソース」のフォルダに入れてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아직 확장 프로그램이 없습니다. ‘폴더 및 소스…’의 폴더에 스크립트, 확장 프로그램 번들 또는 Raycast Script Commands를 넣으세요."
+            "value" : "아직 확장 프로그램이 없습니다. ‘폴더 및 소스’의 폴더에 스크립트, 확장 프로그램 번들 또는 Raycast Script Commands를 넣으세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhuma extensão ainda. Coloque scripts, pacotes de extensão ou Script Commands do Raycast em uma pasta de “Pastas e fontes…”."
+            "value" : "Nenhuma extensão ainda. Coloque scripts, pacotes de extensão ou Script Commands do Raycast em uma pasta de “Pastas e fontes”."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進「資料夾和來源⋯」裡的資料夾即可。"
+            "value" : "還沒有擴充功能。把腳本、擴充套件或 Raycast 腳本指令放進「資料夾和來源」裡的資料夾即可。"
           }
         }
       }
