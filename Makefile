@@ -61,7 +61,7 @@ CORE = $(eval CORE := $(or $(shell Scripts/core-dir.sh),$(error the core's packa
 LIBRIME_VERSION := 1.16.1
 LIBRIME_TARBALL := rime-de4700e-macOS-universal.tar.bz2
 LIBRIME_SHA256  := 147dc220d20bcf2650889c98f943f1792b3c675dbef91f42f9151a216ad2c372
-# OpenCC's data (Apache-2.0) for Traditional characters (Settings → Input → Chinese → Characters): the conversions the
+# OpenCC's data (Apache-2.0) for Traditional characters (Settings → Common → Chinese → Characters): the conversions the
 # app offers and their dictionaries, from librime's own build of its dependencies for the same release. The .ocd2
 # format follows the OpenCC linked into librime, so never OpenCC's own releases or master. The t2* ones are Zhuyin's:
 # its dictionary is in Traditional characters, made Taiwan's, Hong Kong's or Simplified.
@@ -70,7 +70,7 @@ RIME_DEPS_SHA256  := 087e753056f092f644cc4a470f64ecf2cd9de18e684b220e0588f86f6b9
 OPENCC_FILES      := s2twp.json s2hk.json s2tw.json STPhrases.ocd2 STCharacters.ocd2 TWPhrases.ocd2 TWVariants.ocd2 HKVariants.ocd2 \
                      t2tw.json t2hk.json t2s.json TSPhrases.ocd2 TSCharacters.ocd2
 
-# Zhuyin (Settings → Input → Chinese → Typing), LGPL-3.0, each repository at a pinned commit: rime-bopomofo's
+# Zhuyin (Settings → Common → Chinese → Typing), LGPL-3.0, each repository at a pinned commit: rime-bopomofo's
 # `bopomofo` schema (the Standard/Daqian keys) and its spelling rules (zhuyin.yaml), the dictionary it types from
 # (rime-terra-pinyin's terra_pinyin.dict.yaml), the dictionary its reverse lookup by strokes reads (rime-stroke's) and the
 # word list that weighs the words of both (rime-essay's essay.txt). The app carries them (Contents/SharedSupport/
@@ -86,7 +86,7 @@ RIME_ESSAY_COMMIT        := 054920de4f54c9e5994276a96a4fc2a35cb51aa3
 RIME_ESSAY_SHA256        := 3339b40aae91b0216d393aeccc6a8f7daad56a1f3a5e1ffcf464c80690d1b6ce
 ZHUYIN_FILES := bopomofo.schema.yaml zhuyin.yaml terra_pinyin.dict.yaml stroke.schema.yaml stroke.dict.yaml essay.txt
 
-# Shape codes (辅助码, Settings → Input → Chinese → Typing: `ShapeCode`): HowcanoeWang/rime-lua-aux-code (MIT) at a pinned
+# Shape codes (辅助码, Settings → Common → Chinese → Typing: `ShapeCode`): HowcanoeWang/rime-lua-aux-code (MIT) at a pinned
 # commit, its filter (lua/aux_code.lua; never its updater, which downloads) and the tables of it the app may carry: 墨奇
 # (from gaboolic/moqima-tables, MIT), 鹤形 (the repository's own, MIT) and 五笔 86 (from rime/rime-wubi, LGPL-3.0). Not its
 # 自然码 table (copperay/ZRM_Aux-code: no license, "禁止商用"). The app carries them, not the pack: the filter with its
@@ -104,7 +104,7 @@ RIME_WUBI_COMMIT     := 152a0d3f3efe40cae216d1e3b338242446848d07
 RIME_WUBI_LICENSE_SHA256 := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
 RIME_WUBI_AUTHORS_SHA256 := 4e4ca0e3ae6763a7cd5913f92c3b28091a7ec97d5cf4fc96c8f1a294e43f2839
 
-# Wubi 86 (Settings → Input → Chinese → Typing), LGPL-3.0: rime-wubi's `wubi86` schema and its dictionary, unmodified, at
+# Wubi 86 (Settings → Common → Chinese → Typing), LGPL-3.0: rime-wubi's `wubi86` schema and its dictionary, unmodified, at
 # the commit the shape codes' table is from (RIME_WUBI_COMMIT), each file checked against its sha256, LICENSE and AUTHORS
 # beside them (the same files as the table's). The app carries them (Contents/SharedSupport/rime-wubi, linked into the
 # Chinese pack: `LanguagePackStore.linkData`), not the pack; librime compiles them where Wubi is picked (a couple of
@@ -114,7 +114,7 @@ WUBI_FILES := wubi86.schema.yaml wubi86.dict.yaml
 RIME_WUBI_SCHEMA_SHA256 := cdb5aac1a9aa071552d5fdffdfe5a6618b429b19358b8b1e003130e835d5a166
 RIME_WUBI_DICT_SHA256   := f833d86b72341fe82e069a425b6625f29ef85f1bc0f34f6fb7975fe514888b5a
 
-# The Chinese language pack, which the tests type with. It is not in the app: users download it in Settings → Input. The
+# The Chinese language pack, which the tests type with. It is not in the app: users download it in Settings → Common. The
 # repository MicroZ-LLC/AllInOneIME-languages builds, checks and publishes the packs (its README says how); this one only
 # pins a published pack. For a newer one, publish it there first, then change the version and the SHA-256 here. The
 # release pipeline reads the version from its line: keep that line once, in this form. PACK_ID is `make test-pack`'s.
