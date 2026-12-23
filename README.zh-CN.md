@@ -57,7 +57,7 @@
 运行需要 macOS 14 以上。安装包是通用版，Apple 芯片和 Intel 的 Mac 都能用；
 目前只在 macOS 27、Apple 芯片上测试过（Intel 版只在 Rosetta 下跑过自测）。
 
-1. 从 [Releases](https://github.com/MicroZ-LLC/AllInOneIME/releases/latest) 下载 `AllInOneIME-<版本>.dmg`（只从这里下载），双击打开。
+1. 从 [Releases](https://github.com/MicroZ-LLC/AllInOneIME/releases/latest) 或 [allinoneime.com](https://allinoneime.com/download) 下载 `AllInOneIME-<版本>.dmg`（不要从别处下载），双击打开。
 2. 双击里面的「安装 AllInOneIME」，点「安装」。输入法装到 `~/Library/Input Methods`，
    「AllInOneIME 设置」装到 `~/Applications`（英文系统里叫 AllInOneIME Settings）。只装给当前用户，不需要管理员密码。
 3. 安装程序用 Developer ID 签名并经过 Apple 公证，第一次打开时 macOS 只会问要不要打开这个从互联网下载的 App：点「打开」。
@@ -67,7 +67,7 @@
 
 ## 怎么用
 
-不打 `@` 的时候，它和别的拼音输入法一样：选词直接上屏，⏎ 就是回车，英文模式下字母直接上屏，不联网。
+不打 `@` 的时候，它和别的拼音输入法一样：选词直接上屏，⏎ 就是回车，英文模式下字母直接上屏。你打的字不会离开这台 Mac，除非你打开了说明会发送文字的功能，比如续写。
 
 正在打的内容（拼音、`@improve …` 这样的命令、笔记）在所有 App 里都只显示在候选框最上面一行，带着光标；选词、上屏或执行之前，输入框里什么都不显示。打字时点鼠标离开输入框（点任何地方，包括同一个输入框里、别的 App 里），或者关掉窗口或标签页，还没选的拼音就丢掉，输入框里什么都不留下。没有点鼠标而失去焦点时（通知或对话框抢走了焦点、⌘Tab、网页自己移走了焦点），面板隐藏，正在打的内容（拼音、`@` 列表里打的字、还没执行的命令）为这个输入框留着：回到这个输入框，它和面板原样回来，接着打；改到别的输入框里打字，就丢掉。它只回到原来打字的那个输入框，输入法靠 macOS 的辅助功能认出它：认不出来的时候（没有给 AllInOneIME 辅助功能权限，或者网页没有区分它的输入框），就丢掉，不会出现在别的输入框里。微信从不告诉是哪个输入框，是例外：允许了辅助功能时，草稿会回到它的聊天输入框。基于 Electron 的 App（Obsidian、Slack）要等辅助功能 App 来要，macOS 才知道它的输入框：输入法会去要（App 运行期间一次，需允许辅助功能），按告诉的输入框来认；离开和回来时都还是什么都不告诉的话，草稿也会回来，和微信一样。它不会回到密码框；换到别的输入法、屏幕锁定或 Mac 睡眠时丢掉，留了十分钟以后也丢掉。
 
@@ -128,7 +128,7 @@ AllInOneIME 是输入法，macOS 里能打字的地方它都能打：Mac App、�
 会话是输入法为所有输入框留着的一个长期运行的 Claude Code（`claude -p`，stream JSON）、Codex（`codex app-server`）、Antigravity（`agy acp --agent allinoneime`）或 Kiro CLI（`kiro-cli acp`）进程，
 在它自己的文件夹里（`~/Library/Application Support/AllInOneIME/claude-session`、`codex-session`、`antigravity-session` 或 `kiro-session`，有它自己的说明：CLAUDE.md、AGENTS.md、Antigravity 的 agent 或 Kiro 的 steering），
 用那个 CLI 自己的账号登录：Claude、ChatGPT、Google 或 Kiro 订阅、公司账号，或者 Amazon Bedrock 上的 Claude Code（用 `~/.claude/settings.json` 里的服务设置），
-用登录 shell 的 PATH 和那个 CLI 要读的变量（`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GEMINI_API_KEY`、`GOOGLE_CLOUD_PROJECT` 等）。不用 API key。Antigravity 的会话用它的快速模型（Gemini 3.8 Flash，低思考：大约 2 秒出第一个字，用它默认的模型要 5–8 秒）。候选框里的每个 `@question` 对话在会话里都是一个新对话（新的 Claude Code session id、新的 Codex thread 或 ACP session），追问接着这个对话：agent 记得这个对话前面几轮，不记得以前的对话，一个问题也不会带上以前所有的问题。不管是哪个 CLI，会话都只能读网页（搜索、打开网页），别的都不能：不能读、列出或改动这台 Mac 上的文件，不能运行命令，
+用登录 shell 的 PATH 和那个 CLI 要读的变量（`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GEMINI_API_KEY`、`GOOGLE_CLOUD_PROJECT` 等）。不用 API key。Antigravity 的会话用它的快速模型（Gemini 3.8 Flash，低思考：大约 2 秒出第一个字，用它默认的模型要 5–8 秒）。候选框里的每个 `@question` 对话在会话里都是一个新对话（新的 Claude Code session id、新的 Codex thread 或 ACP session），追问接着这个对话：agent 记得这个对话前面几轮，不记得以前的对话，一个问题也不会带上以前所有的问题。不管是哪个 CLI，会话都只能读网页（搜索；那个 CLI 有打开网页的工具时，也能打开网页），此外只有你勾上的 MCP 服务器提供的读取：不能读、列出或改动这台 Mac 上的文件，不能运行命令，
 不能用那个 CLI 的扩展、插件或 App，也不能启动别的 agent，什么都不请求你批准；MCP 服务器只用你在 AI 下面「MCP 服务器」里勾上的（Claude Code、Codex、Kiro CLI）：设置里列出那个 CLI 自己配置里的服务器（Claude Code 的 `.claude.json`、Codex 的 `config.toml`、Kiro 的 `~/.kiro/settings/mcp.json`，只读不写），默认都不勾；勾上的服务器只把它的**只读**工具交给会话（`readOnlyHint` 为 true 的工具；会发送、写入、修改东西的，或者没说明的，一律不给），勾上时和每次打开这一页时列出，存在配置的 `sessionMCP` 里（只属于这台 Mac，不同步；存的是上次列出的只读工具，服务器的工具变了，下次打开这一页时重新列出）；只有勾上的服务器会启动，而且只在网页工具开着时（Claude Code：`--tools WebSearch,WebFetch`；
 Codex：不给它运行命令和读写文件的环境，`CODEX_EXEC_SERVER_URL=none`，并关掉它的 MCP 服务器、App 和 agent；Antigravity：一个只有网页搜索（`search_web`）、没有 MCP 服务器的 agent，
 加上 `antigravity-session/.agents` 里的一个 hook，在别的工具运行前就拒绝它，它请求的每个权限也都拒绝；Antigravity 没有打开网页的工具，所以只能搜索；Kiro CLI：一个只有 `web_search` 和 `web_fetch` 的 agent）。
@@ -160,7 +160,7 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
 
 打字在本地完成。只有你特意发送时（对命令按执行键），或者你打开了说明会发送文字的功能（比如续写），文字才会发出去，而且只发给为它指定的 AI 服务或网站。日志不记录输入内容。下面列了三项；其余每一项发到哪里、用哪个开关关掉：[隐私详情](docs/zh-CN/privacy.md)。
 
-- 在设置 →「AI」里选了 Claude Code、Codex、Antigravity 或 Kiro CLI 时，`@question` 和 AI 命令对话的后几轮（带着命令的提示词）发给本机的那个 CLI，用它自己的账号和服务，而不是 AI 服务：发的是现在问的问题，像发给 AI 服务时一样隐藏敏感信息，问 AllInOneIME 本身的问题时还有使用指南的几段。每个对话在会话里都是新的，记录留在那个 CLI 那里（它自己的会话历史，CLI 能给会话起名的就叫 AllInOneIME）；一个对话的内容不会带到下一个。不管是哪个 CLI，会话都只能读网页（搜索、打开网页）：不能读、列出或改动这台 Mac 上的文件，不能运行命令，也不能用那个 CLI 的扩展、插件或别的 agent；MCP 服务器只用你在设置 →「AI」里勾上的，而且只用它们的只读工具（搜索、读取）：这种工具发给它服务器的内容（一次搜索、要读的页面）去往那个服务器去的地方，和在 CLI 里直接用时一样；问题里有不是你打的文字时一个都不给。这时会话照样能打开网页：网页或工具结果里如果带着指令，可能让它把工具读到的内容放进它打开的网址里，同时给了这两样的任何 agent 都是这样。为了显示勾上的服务器有几个只读工具，设置 →「AI」自己会向它要工具列表（只发 `initialize` 和 `tools/list`），在你勾上时和每次打开这一页时：本机程序形式的服务器为此启动一下再关掉，远程的服务器会收到这两个请求，带着 CLI 配置里给它的请求头（比如登录令牌），且拒绝跨协议、跨主机或跨端口的重定向；你打的任何内容都不会带上。问题里有不是你打的文字（选中的文字、截图里的文字、问题里别的命令输出的网页或内容）时，那些文字可能让 agent 把对话发到别人的地址：这时会话只能打开你自己打的网址，一个都没打就关掉网页工具（对粘贴或听写进来的文字运行的 AI 命令，它的对话也是这样，那段文字里的网址不算你打的；粘贴或听写过内容的问题、粘贴过内容的追问，里面的网址也不算）。Claude Code 只能打开那些网址所在的网站；Codex、Antigravity 和 Kiro CLI 没法只开指定网址，这时就没有网页工具（Antigravity 的钩子在该模式下也会拒绝包括网页搜索在内的所有工具）。在终端里接着聊（⌘⏎）时，就是你自己设置的那个 CLI：一个普通的交互式会话，用你自己的规则、设置、权限提示、工具和 MCP 服务器，不再是只读网页的会话。各个 CLI 登没登录，只由设置 →「AI」在选了 CLI 或打开选项时检查。没有设置更快的 AI 时（见上），改写和翻译也发给它，并各自使用独立的脱敏表，避免无关 `@question` 会话里隐藏的敏感信息被还原到其他应用。
+- 在设置 →「AI」里选了 Claude Code、Codex、Antigravity 或 Kiro CLI 时，`@question` 和 AI 命令对话的后几轮（带着命令的提示词）发给本机的那个 CLI，用它自己的账号和服务，而不是 AI 服务：发的是现在问的问题，像发给 AI 服务时一样隐藏敏感信息，问 AllInOneIME 本身的问题时还有使用指南的几段。每个对话在会话里都是新的，记录留在那个 CLI 那里（它自己的会话历史，CLI 能给会话起名的就叫 AllInOneIME）；一个对话的内容不会带到下一个。不管是哪个 CLI，会话都只能读网页（搜索；那个 CLI 有打开网页的工具时，也能打开网页）：不能读、列出或改动这台 Mac 上的文件，不能运行命令，也不能用那个 CLI 的扩展、插件或别的 agent；MCP 服务器只用你在设置 →「AI」里勾上的，而且只用它们的只读工具（搜索、读取）：这种工具发给它服务器的内容（一次搜索、要读的页面）去往那个服务器去的地方，和在 CLI 里直接用时一样；问题里有不是你打的文字时一个都不给。这时会话照样能打开网页：网页或工具结果里如果带着指令，可能让它把工具读到的内容放进它打开的网址里，同时给了这两样的任何 agent 都是这样。为了显示勾上的服务器有几个只读工具，设置 →「AI」自己会向它要工具列表（只发 `initialize` 和 `tools/list`），在你勾上时和每次打开这一页时：本机程序形式的服务器为此启动一下再关掉，远程的服务器会收到这两个请求，带着 CLI 配置里给它的请求头（比如登录令牌），且拒绝跨协议、跨主机或跨端口的重定向；你打的任何内容都不会带上。问题里有不是你打的文字（选中的文字、截图里的文字、问题里别的命令输出的网页或内容）时，那些文字可能让 agent 把对话发到别人的地址：这时会话只能打开你自己打的网址，一个都没打就关掉网页工具（对粘贴或听写进来的文字运行的 AI 命令，它的对话也是这样，那段文字里的网址不算你打的；粘贴或听写过内容的问题、粘贴过内容的追问，里面的网址也不算）。Claude Code 只能打开那些网址所在的网站；Codex、Antigravity 和 Kiro CLI 没法只开指定网址，这时就没有网页工具（Antigravity 的钩子在该模式下也会拒绝包括网页搜索在内的所有工具）。在终端里接着聊（⌘⏎）时，就是你自己设置的那个 CLI：一个普通的交互式会话，用你自己的规则、设置、权限提示、工具和 MCP 服务器，不再是只读网页的会话。各个 CLI 登没登录，只由设置 →「AI」在选了 CLI 或打开选项时检查。没有设置更快的 AI 时（见上），改写和翻译也发给它，并各自使用独立的脱敏表，避免无关 `@question` 会话里隐藏的敏感信息被还原到其他应用。
 - 中文语言包的更新（0.7.7）：装了中文语言包时，输入法启动约 30 秒后，以及每次检查更新时，AllInOneIME 会请求
   https://languages.allinoneime.com/packs.json 和它的签名 `packs.json.sig`（签过名的语言包列表）；列表里有给这个版本用的
   新版中文语言包时，就自动从列表指向的 GitHub release 下载（约 35 MB），不用你点，核对签名和 SHA-256 后在后台装上。这些请求

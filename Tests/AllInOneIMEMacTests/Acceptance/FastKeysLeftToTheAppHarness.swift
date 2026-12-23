@@ -325,22 +325,29 @@ enum FastKeysLeftToTheAppHarness {
         }
 
         static func wordTypedOnce(_ keys: [Typed], every pace: TimeInterval, handedOverAfter delay: TimeInterval, _ engine: KeyOrderEngine) -> String? {
+            let controller = OffMain.controller!
             engine.clearComposition()
             log.clear()
             page = KeyOrderPage(selected: "")
-            OffMain.controller.activateServer(page)
+            controller.passwordField = { false }
+            controller.activateServer(page)
             AllInOneIMEInputController.pointerOwner = nil
-            defer { OffMain.controller.deactivateServer(page) }
+            defer { controller.deactivateServer(page) }
             OffMain.pump(0.05)
+            controller.passwordField = nil
             page.whileMarking = {
+                while MainQueueAsk.asked.wait(timeout: .now()) == .success {}
                 Thread { pressInBatches(Array(keys.dropFirst()), every: pace, handedOverAfter: delay) }.start()
+                if MainQueueAsk.asked.wait(timeout: .now() + 0.3) == .success { log.add("asked") }
                 Thread.sleep(forTimeInterval: 0.04)
             }
             guard !keptAtTap(keys[0].characters, keys[0].code) else { return "the first letter was kept at the tap" }
             comeFromTheApp(keys[0].characters, UInt16(keys[0].code))
             guard OffMain.pump(8, until: { log.count("done") > 0 && log.count("sent") == log.count("came") }) else { return "keys are missing" }
             OffMain.pump(0.05)
-            return log.count("late") > 0 ? nil : "\(engine.rawInput)|\(page.document)"
+            guard log.count("late") == 0 else { return nil }
+            guard log.count("asked") == 1, log.count("left") == 1 else { return "the second letter was not left to the app while the first was marked" }
+            return "\(engine.rawInput)|\(page.document)"
         }
 
         nonisolated static func pressInBatches(_ keys: [Typed], every pace: TimeInterval, handedOverAfter delay: TimeInterval) {
@@ -352,7 +359,9 @@ enum FastKeysLeftToTheAppHarness {
                 var goOn: [Typed] = [], free = due(next)
                 repeat {
                     let key = keys[next], began = now
-                    if !keptAtTap(key.characters, key.code, pressed: due(next)) { goOn.append(key) }
+                    let kept = keptAtTap(key.characters, key.code, pressed: due(next))
+                    if !kept { goOn.append(key) }
+                    if next == 0 { log.add(kept ? "kept" : "left") }
                     if began - free > 0.05 || now - began > 0.4 { log.add("late") }
                     free = now
                     next += 1
