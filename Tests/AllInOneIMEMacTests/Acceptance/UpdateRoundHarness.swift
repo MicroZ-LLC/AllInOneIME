@@ -20,10 +20,15 @@ enum UpdateRoundHarness {
             case "round-agent-rule": QuietRound.agentRule()
             case "round-agent-new": QuietRound.agentTold(hours: 1)
             case "round-agent-old": QuietRound.agentTold(hours: 25)
+            case "round-results-run": ResultsRound.finishedRun()
+            case "round-results-keep": ResultsRound.keep()
+            case "round-results-open": ResultsRound.openLater()
+            case "round-results-memory": ResultsRound.openFromMemory()
+            case "round-results-age": ResultsRound.age()
             default: exit(3)
             }
         }
     }
 
-    """ + AutomaticUpdateQuietAcceptanceTests.harness
+    """ + AutomaticUpdateQuietAcceptanceTests.harness + ScriptResultsAcceptanceTests.harness
 }
