@@ -8,6 +8,8 @@ struct LarkLikeReader: ChatAppReader {
 
     func wakes(_ app: String) -> Bool { known.isUnsettled(app) && !known.listingFailed(app) || known.isBrandedChromium(app) }
 
+    func hasButtonsBesideTheText(_ app: String) -> Bool { known.isBrandedChromium(app) }
+
     func claim(_ app: String, by limit: TimeInterval) -> ChatAppClaim {
         while known.isUnsettled(app) {
             guard !known.listingFailed(app), ProcessInfo.processInfo.systemUptime + 0.1 < limit else { return .undecided }
