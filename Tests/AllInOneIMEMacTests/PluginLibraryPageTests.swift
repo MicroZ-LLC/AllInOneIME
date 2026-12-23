@@ -12,6 +12,8 @@ struct PluginLibraryPageTests {
         #expect(lines[..<clicked].contains("OPENING"), "\(lines)")
         #expect(!lines[..<clicked].contains { $0.hasPrefix("ASKED /index") }, "asked before the click: \(lines)")
         #expect(lines[clicked...].contains { $0.hasPrefix("ASKED /index") }, "not asked on the click: \(lines)")
+        let again = try #require(lines.firstIndex { $0.hasPrefix("REFRESHING fetched=") && $0 != "REFRESHING fetched=nil" }, "no button after a fetch: \(lines)")
+        #expect(lines[again...].contains { $0.hasPrefix("ASKED /index") }, "not asked again: \(lines)")
         #expect(lines.contains("FAILURE shown=true installed=true"), "\(lines)")
         #expect(lines.last == "DONE", "\(lines)")
     }
@@ -100,6 +102,11 @@ struct PluginLibraryPageTests {
                 settings.commandsPlace.open(.plugins)
                 pump(2)
                 say("BROWSING")
+                settings.refreshLibrary()
+                pump(2)
+                settings.showLibrary([], status: [:])
+                let fetched = settings.libraryFetchTitle ?? "nil"
+                say("REFRESHING fetched=\(fetched)")
                 settings.refreshLibrary()
                 pump(2)
                 say("FAILURE shown=\(settings.libraryError != nil) installed=\(settings.plugins.count == 1)")

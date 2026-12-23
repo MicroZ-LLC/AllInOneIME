@@ -36,6 +36,14 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "\(output)")
     }
 
+    @Test func anUpdateKeepsAUsedAddonOnceAndNeverPutsARemovedOneBack() throws {
+        let output = try Self.run("addons")
+        let lines = output.split(separator: "\n").map(String.init)
+        #expect(lines.contains("ADDONS used first=true again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unused first=false again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unreadable first=error again=error"), "\(output)")
+    }
+
     @Test func eachModelAWindowObservesIsWatchedOffTheMainThread() throws {
         let output = try Self.run("watched")
         let lines = output.split(separator: "\n").map(String.init)
@@ -181,6 +189,8 @@ struct SettingsOffMainTests {
                     PluginLibraryChild.run(model)
                 case "watched":
                     watched(model)
+                case "addons":
+                    usedAddons()
                 default:
                     say("FAIL unknown way \(way)")
                     _exit(2)
@@ -195,6 +205,29 @@ struct SettingsOffMainTests {
         }
 
         extension SettingsOffMainChild {
+            @MainActor static func usedAddons() {
+                var used = CommandUsage()
+                used.record("imessage")
+                for (name, usage, text) in [("used", used, "{}"), ("unused", CommandUsage(), "{}"), ("unreadable", used, "{")] {
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent("addons-\(UUID().uuidString).json")
+                    let suite = "addons-\(UUID().uuidString)"
+                    guard let defaults = UserDefaults(suiteName: suite), (try? Data(text.utf8).write(to: url)) != nil else { return say("FAIL no store") }
+                    func settle() { CommandNames.keepUsedAddons(configURL: url, defaults: defaults, usage: usage) }
+                    func has() -> String { (try? Config.load(from: url)).map { String($0.addonCommands?.contains("imessage") == true) } ?? "error" }
+                    settle()
+                    let first = has()
+                    if first == "true" {
+                        let store = SettingsStore(configURL: url)
+                        store.config.setAddon("imessage", installed: false)
+                        store.save()
+                    }
+                    settle()
+                    say("ADDONS \(name) first=\(first) again=\(has())")
+                    defaults.removePersistentDomain(forName: suite)
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+
             /// `SettingsWindow.concerns`, then the config file changed by something else: another window becoming key
             /// reads nothing, Settings' own window becoming key reads it again.
             @MainActor static func becomingKey(_ model: SettingsModel) {
