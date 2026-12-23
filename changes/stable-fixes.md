@@ -11,6 +11,7 @@ guide: none
   key on, which sent it in chat apps.
 - Starting voice input while a microphone or headset is plugged in or out no longer risks a crash.
 - A `config.json` or jargon file that is a symbolic link is read again after a change.
+- Reading an MCP server's tools in Settings no longer leaves a pipe open each time.
 - When macOS reports a layout error from a background thread, AllInOneIME restarts itself instead of staying stuck.
 
 ## zh-CN
@@ -20,4 +21,5 @@ guide: none
 - 命令列表开着时，`⌘⏎` 和 `⏎` 一样执行高亮的那一行。以前会把命令名打进去，再把按键交给应用，在聊天软件里就发出去了。
 - 开始语音输入时插拔麦克风或耳机，不再有崩溃的风险。
 - `config.json` 或术语文件是符号链接时，修改后会重新读取。
+- 在设置里读取 MCP 服务器的工具后，不再每次留下一根没关的管道。
 - 系统在后台线程报告布局错误时，AllInOneIME 会自动重启，不再卡住。
