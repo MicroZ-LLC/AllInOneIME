@@ -25,10 +25,12 @@ enum UpdateRoundHarness {
             case "round-results-open": ResultsRound.openLater()
             case "round-results-memory": ResultsRound.openFromMemory()
             case "round-results-age": ResultsRound.age()
+            case "round-settings": SettingsRound.run()
             default: exit(3)
             }
         }
     }
 
     """ + AutomaticUpdateQuietAcceptanceTests.harness + ScriptResultsAcceptanceTests.harness
+        + SettingsFileMagicKeyAcceptanceTests.harness
 }
