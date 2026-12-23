@@ -73,6 +73,11 @@ struct AutocompleteChatReaderAcceptanceTests {
         #expect(partly != "0", "premise: no speed cut the read short")
     }
 
+    @Test func r5_stoppedBeforeItStartsTheReadDoesNotEvenLookForTheApp() throws {
+        #expect(try value("stopped.lookups") == "0")
+        #expect(try value("whole.lookups") == "1")
+    }
+
     @Test func r5_onceStoppedTheReadAsksNoMoreWhereverItIs() throws {
         #expect(try value("stoppedAnywhere") == "")
     }

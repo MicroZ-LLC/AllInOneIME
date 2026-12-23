@@ -60,7 +60,7 @@ enum AutocompleteChatReaderChild {
         nonisolated(unsafe) static var used: [(kind: RecentInput.Kind, at: Double)] = []
         nonisolated(unsafe) static var asked: [(kinds: [RecentInput.Kind], within: Double)] = []
         nonisolated(unsafe) static var calls: [String] = [], timeouts: [Double] = [], looks: [(by: Double, perCall: Double)] = []
-        nonisolated(unsafe) static var changes = 0, perCall: Double = 0, onCall: (Int) -> Void = { _ in }
+        nonisolated(unsafe) static var changes = 0, lookups = 0, perCall: Double = 0, onCall: (Int) -> Void = { _ in }
 
         static func token(_ node: Int) -> AXUIElement { AXUIElementCreateApplication(Int32(1000 + node)) }
         static func node(_ element: AXUIElement) -> Int? {
@@ -104,7 +104,10 @@ enum AutocompleteChatReaderChild {
     enum ChatAppReaders { static func wakes(_ app: String?) -> Bool { app == "com.example.wakes" } }
     enum SecureInput { static var isOn: Bool { Fake.secure } }
     enum FocusedField {
-        static func process(of app: String?) -> pid_t? { Fake.process }
+        static func process(of app: String?) -> pid_t? {
+            Fake.lookups += 1
+            return Fake.process
+        }
         static func isOwn(_ pid: pid_t) -> Bool { pid == 1 }
     }
     enum AllInOneIMEInputController {
@@ -182,7 +185,7 @@ enum AutocompleteChatReaderChild {
     func fresh() {
         (Fake.focus, Fake.trusted, Fake.secure, Fake.process) = (field, true, false, 77)
         (Fake.used, Fake.asked, Fake.calls, Fake.timeouts, Fake.looks) = ([], [], [], [], [])
-        (Fake.changes, Fake.perCall, Fake.onCall) = (0, 0, { _ in })
+        (Fake.changes, Fake.lookups, Fake.perCall, Fake.onCall) = (0, 0, 0, { _ in })
         clock.systemUptime = 100
     }
 
@@ -194,6 +197,7 @@ enum AutocompleteChatReaderChild {
         let messages = reader(stopped)
         say(name, messages.map(\.text).joined(separator: "|"))
         say(name + ".calls", Fake.calls.count)
+        say(name + ".lookups", Fake.lookups)
     }
 
     fresh()
