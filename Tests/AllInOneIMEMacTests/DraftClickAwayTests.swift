@@ -24,10 +24,12 @@ struct DraftClickAwayTests {
 
     @Test func aClickInAnotherAppThatLeavesTheFocusLeavesTheDraftLive() throws {
         let report = try Self.run("focus-stays")
+        let unclicked = try Self.run("no-click")
         #expect(report["inputBefore"] == "q" && report["told"] == "true", "premise, a draft in a field that is told: \(report)")
         #expect(report["composingAfterClick"] == "true" && report["kept"] == "false" && report["panel"] == "true",
                 "the draft is no longer live: \(report)")
-        #expect(report["inputAfterKey"] == "qw", "the next key did not go on with the draft: \(report)")
+        #expect(unclicked["inputAfterKey"]?.hasSuffix("qw") == true, "premise, a key that goes on with the draft: \(unclicked)")
+        #expect(report["inputAfterKey"] == unclicked["inputAfterKey"], "the next key did not go on with the draft: \(report)")
         #expect(report["typed"] == "", "something of the draft went into the field: \(report)")
     }
 
@@ -97,7 +99,8 @@ struct DraftClickAwayTests {
             case "kept-click-another-app-pinyin": leaveByClick(in: anotherApp, front: app, pinyin: true)
             case "kept-click-back-click-first": comeBackByClick(clickFirst: true)
             case "kept-click-back-focus-first": comeBackByClick(clickFirst: false)
-            case "kept-click-focus-stays": focusStays()
+            case "kept-click-focus-stays": focusStays(clicked: true)
+            case "kept-click-no-click": focusStays(clicked: false)
             case "kept-click-same-app": leaveByClick(in: app, front: app)
             case "kept-click-same-app-behind": leaveByClick(in: app, front: 303)
             case "kept-click-unknown": leaveByClick(in: nil, front: app)
@@ -186,9 +189,9 @@ struct DraftClickAwayTests {
             settle(field)
         }
 
-        static func focusStays() {
+        static func focusStays(clicked: Bool) {
             let field = draft(front: app)
-            click(in: anotherApp)
+            if clicked { click(in: anotherApp) }
             OffMain.say("composingAfterClick", controller.composer.isComposing)
             OffMain.say("kept", controller.session.keepsDraft)
             OffMain.say("panel", KeptDrafts.panel)
