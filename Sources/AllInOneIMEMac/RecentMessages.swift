@@ -9,6 +9,7 @@ public enum RecentMessages {
         walk.tellsSides = ConversationRows.isBubbleChat(app)
         walk.looksForName = false
         walk.isMessageRow = ConversationRows.messageRow(in: app)
+        walk.catalystList = CatalystChatList.list(in: app)
         let messages = walk.lastMessages(above: field)
         guard !refused() else { return [] }
         if walk.endedByTime { fieldLog.notice("recent messages: the time ended the read") }
