@@ -120,8 +120,9 @@ language pack updates (a download that can bring code that runs on this Mac), an
   For each synced list (your commands, words to hide, English words, removed candidates, languages) the file also says when each
   item last changed, when and by which Mac (a random number) the last uploads were made, and, for an item you removed, a
   hash of it with the time, never its text. Whoever can read the file could test a guess against that hash. A removal
-  older than 180 days no longer counts. Never: API keys, tokens or passwords, extension sources, extension folders and plugins, what
+  older than 180 days no longer counts. For the jargon list it says when each Mac last uploaded it. Never: API keys, tokens or passwords, extension sources, extension folders and plugins, what
   the input method learned on this Mac, clipboard history and its settings, the recent apps, window state, the sync switches. iCloud Drive is end-to-end encrypted only with
   Advanced Data Protection. This Mac's own record of what it synced is in
-  `~/Library/Application Support/AllInOneIME/iCloudSync/state.json`.
+  `~/Library/Application Support/AllInOneIME/iCloudSync/state.json`; while the jargon list syncs, its last versions are
+  kept beside that file in `jargon-base.json` (readable only by your user account), to merge the lists of two Macs.
 - Logs don't record what you type. For every third-party input method, macOS warns "The developer can access anything you type with this input source"; it's a generic system warning.
