@@ -27,7 +27,10 @@ final class MagicKeyListener {
         recorder.start()
         KeyGuard.shared.recordingChord = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
-            MainActor.assumeIsolated { self?.handle(event) ?? event }
+            MainActor.assumeIsolated {
+                guard let self else { return event }
+                return self.handle(event)
+            }
         }
     }
 
