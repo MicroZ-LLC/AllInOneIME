@@ -13,7 +13,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
 
     static let name = "Microsoft Outlook (Work Profile)"
     static let strippedName = "Microsoft Outlook"
-    static let longerName = "Contoso Remote Desktop Connection Manager Enterprise"
+    static let longerName = "Contoso Remote Desktop Connection Manager Enterprise Edition for Managed Work Devices"
     static let callout = NSFont.preferredFont(forTextStyle: .callout).pointSize
 
     static func taker(_ name: String) -> MagicChordTaker { MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: name) }
@@ -67,9 +67,10 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
     @Test func inEnglishThePopoverLineDropsTheParentheticalAndNothingElse() {
         MagicKeyCoreCatalogSupport.withCatalog {
             let entry = Self.cases(language: "en")[0]
-            #expect(ChordInlineText.width(entry.sentence(Self.name), fontSize: entry.fontSize) > entry.limit, "the whole line would fit: the test shortens nothing")
-            let line = ChordInlineText.fitting(Self.name, width: entry.limit, fontSize: entry.fontSize, sentence: entry.sentence)
-            #expect(line == "Microsoft Outlook uses ⌥␣. Change it there, or pick another.", "\(line)")
+            let limit = ChordInlineText.width(entry.sentence(Self.strippedName), fontSize: entry.fontSize)
+            #expect(ChordInlineText.width(entry.sentence(Self.name), fontSize: entry.fontSize) > limit, "the whole line would fit: the test shortens nothing")
+            let line = ChordInlineText.fitting(Self.name, width: limit, fontSize: entry.fontSize, sentence: entry.sentence)
+            #expect(line == "Microsoft Outlook may use ⌥␣.", "\(line)")
             #expect(!line.contains("…"))
         }
     }
@@ -113,7 +114,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
             let line = ChordInlineText.fitting("Raycast", width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.takenReason(chord: Lines.optionSpace, takers: [Self.taker($0)], language: "en")
             }
-            #expect(line == "Raycast uses ⌥␣. Change it there, or pick another.", "\(line)")
+            #expect(line == "Raycast may use ⌥␣.", "\(line)")
         }
     }
 
