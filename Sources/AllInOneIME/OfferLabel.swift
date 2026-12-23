@@ -94,13 +94,17 @@ extension AllInOneIMEInputController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
             guard let self, token == self.ghostToken else { return }
             self.placeOffer(offer, in: client)
+            guard token == self.ghostToken else { return }
             PanelAccessibility.announce(offer.text)
         }
     }
 
     @MainActor
     func placeOffer(_ offer: SessionOffer, in client: IMKTextInput) {
-        if let place = Self.ghostPlace(Self.caretRects(client), in: client.bundleIdentifier()) {
+        let token = ghostToken
+        let place = Self.ghostPlace(Self.caretRects(client), in: client.bundleIdentifier())
+        guard token == ghostToken else { return }
+        if let place {
             if ghostInPanel { hidePanelLine() }
             if ghostField == nil { askGhostField(client) }
             GhostOverlay.shared.owner = self

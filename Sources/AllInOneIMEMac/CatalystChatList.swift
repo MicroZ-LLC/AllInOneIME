@@ -22,7 +22,9 @@ public struct CatalystChatList: Equatable, Sendable {
         guard text.unicodeScalars.contains(where: ownMarks.contains) else { return [text] }
         var parts = text.split { ",，、،".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { part in part.unicodeScalars.first.map { !ownMarks.contains($0) } == true }
-        if parts.last?.range(of: "[0-9][:.][0-9]{2}", options: .regularExpression) != nil { parts.removeLast() }
+        if let clock = parts.lastIndex(where: { $0.range(of: "[0-9][:.][0-9]{2}", options: .regularExpression) != nil }) {
+            parts.removeSubrange(clock...)
+        }
         guard let day = parts.popLast() else { return [] }
         return parts.isEmpty ? [day] : [parts.joined(separator: ", "), day]
     }
