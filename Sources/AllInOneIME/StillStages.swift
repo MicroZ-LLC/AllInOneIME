@@ -122,5 +122,5 @@ enum AddCommand {
 struct AddCommandButton: View {
     let add: () -> Void
 
-    var body: some View { StageMainButton(AddCommand.title, of: "", action: add) }
+    var body: some View { StageMainButton(tr("添加…", "Add…"), of: tr("命令", "Command"), action: add) }
 }

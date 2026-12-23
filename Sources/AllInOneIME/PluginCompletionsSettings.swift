@@ -130,7 +130,7 @@ extension SettingsModel {
         if preference.kind == .password {
             guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             let error = await KeychainPassword.save(value, account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name),
-                                                    label: "AllInOneIME: \(plugin.name) – \(preference.title.text(chinese: UIText.chinese))")
+                                                    label: "AllInOneIME: \(plugin.name) – \(preference.title.text(in: UIText.words))")
             if let error { return error }
         } else {
             var values = config.pluginPreferences[plugin.name] ?? [:]
@@ -200,7 +200,7 @@ struct PluginCompletionsView: View {
         let approval = model.config.approval(of: source, in: plugin)
         let changed = approval.map { !$0.holds(for: source, of: plugin) } ?? false
         let on = approval != nil && !changed
-        let title = source.title.text(chinese: UIText.chinese)
+        let title = source.title.text(in: UIText.words)
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(title).fontWeight(.medium)
@@ -278,7 +278,7 @@ private struct PluginPreferenceField: View {
     private static let width: CGFloat = 220
 
     var body: some View {
-        let title = preference.title.text(chinese: UIText.chinese)
+        let title = preference.title.text(in: UIText.words)
         GridRow {
             Text(title)
             switch preference.kind {

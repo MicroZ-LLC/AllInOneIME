@@ -65,7 +65,7 @@ struct CommandsContents {
     private static func plugins(_ model: SettingsModel, query: String, filter: PluginFilter) -> PluginShelf {
         let category: PluginCategory? = if case let .category(category) = filter { category } else { nil }
         return PluginShelf.build(installed: model.plugins, entries: model.libraryEntries ?? [], status: model.libraryStatus,
-                                 chinese: UIText.chinese, query: query, category: category, installedOnly: filter == .installed)
+                                 chinese: UIText.chinese, language: UIText.language, query: query, category: category, installedOnly: filter == .installed)
     }
 
     var categories: [PluginCategory] {
