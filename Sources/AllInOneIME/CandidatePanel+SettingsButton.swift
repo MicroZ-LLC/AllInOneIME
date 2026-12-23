@@ -47,7 +47,7 @@ extension CandidateView {
         guard let frame = settingsFrame, let icon = settingsIconFrame else { return }
         if hoveredSettings {
             NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.07).setFill()
-            NSBezierPath(roundedRect: frame, xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()
+            NSBezierPath(roundedRect: frame.insetBy(dx: 1, dy: 1), xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()
         }
         guard let ink = palette.footerColor.usingColorSpace(.sRGB),
               let image = Self.symbol("gearshape", pointSize: 13, color: ink.withAlphaComponent(1), dark: dark) else { return }
