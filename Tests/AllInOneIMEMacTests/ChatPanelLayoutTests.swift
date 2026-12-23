@@ -343,8 +343,9 @@ struct ChatPanelLayoutTests {
             model.input?.selection = 0..<7
             panel.show(model, anchor: anchor)
             let resting = view.rowsShift
-            if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
-                .flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
+            wheel?.flags = []
+            if let event = wheel.flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
             let scrolled = view.rowsShift
             model.input?.selection = nil
             model.chat?.selection = ChatTextSelection(row: 1, range: 0..<4, text: "Here")
@@ -512,8 +513,9 @@ struct ChatPanelLayoutTests {
             // The wheel moves them; typing brings the current round back.
             panel.show(chat(rounds: 3), anchor: anchor)
             let resting = view.rowsShift
-            if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
-                .flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
+            wheel?.flags = []
+            if let event = wheel.flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
             let scrolled = view.rowsShift
             panel.show(chat(rounds: 3, typed: "shorter"), anchor: anchor)
             expect(scrolled < resting && view.rowsShift == resting, "scrolled up \(resting) → \(scrolled), typing brings it back: \(view.rowsShift)")

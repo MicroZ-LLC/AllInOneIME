@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AllInOneIMERime
 import AppKit
 import SwiftUI
@@ -174,7 +175,7 @@ struct PersonalDictionariesSection: View {
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Text(dictionaries.kept.joined(separator: "\n")).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                     Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) {
-                        NSWorkspace.shared.open(RimeDirectories.user.appendingPathComponent("allinoneime_personal"))
+                        NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user.appendingPathComponent("allinoneime_personal"))
                     }
                 }
             }
@@ -187,8 +188,8 @@ struct PersonalDictionariesSection: View {
             if let error = dictionaries.error {
                 Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
                 HStack {
-                    Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) { NSWorkspace.shared.open(RimeDirectories.user) }
-                    Button(tr("打开 Rime 日志", "Open Rime Logs")) { NSWorkspace.shared.open(RimeDirectories.logs) }
+                    Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user) }
+                    Button(tr("打开 Rime 日志", "Open Rime Logs")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.logs) }
                 }
             }
         } header: {

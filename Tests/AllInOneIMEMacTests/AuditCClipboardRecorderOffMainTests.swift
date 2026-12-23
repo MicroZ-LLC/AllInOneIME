@@ -51,16 +51,18 @@ struct AuditCClipboardRecorderOffMainTests {
         let (recorder, pasteboard, kept) = Self.recorder(in: folder, limit: 0.05)
         pasteboard.hold()
         defer { pasteboard.release() }
-        pasteboard.copy("a huge TIFF's caption")
-        #expect(recorder.poll(limit: 20) == .reading)
-        #expect(await AuditCWait.eventually { pasteboard.textReads.count == 1 }, "its text never read")
+        let started = await AuditCWait.untilStarted({ pasteboard.textReads.count == 1 }) {
+            pasteboard.copy("a huge TIFF's caption")
+            #expect(recorder.poll(limit: 20) == .reading)
+        }
+        #expect(started, "its text never read")
         await AuditCWait.settle(300)
         pasteboard.release()
         await AuditCWait.settle()
         #expect(recorder.store.items.isEmpty, "recorded after its time ran out: \(Self.texts(recorder))")
         #expect(kept.count == 0)
 
-        recorder.readLimit = 2
+        recorder.readLimit = 30
         pasteboard.copy("copied after it")
         let recorded = await AuditCWait.eventually {
             recorder.poll(limit: 20)

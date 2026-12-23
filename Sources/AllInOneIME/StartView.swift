@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import SwiftUI
 
 struct StartView: View {
@@ -79,7 +80,7 @@ struct StartView: View {
                   tr("在「键盘」设置的「输入法」里点「编辑…」，再点左下角的 +，选「英语」下的 AllInOneIME，点「添加」。加好以后，这里自己往下走。",
                      "In Keyboard settings, under Input Sources, click Edit…, then + at the bottom left, choose AllInOneIME under English and click Add. Once you have, this goes on by itself."))
             Button(InputSourceStatus.button) {
-                if let url = Self.keyboardSettings { NSWorkspace.shared.open(url) }
+                if let url = Self.keyboardSettings { NSWorkspace.shared.openWithoutWaiting(url) }
             }
             .controlSize(.large).keyboardShortcut(.defaultAction)
             Text(InputSourceStatus.steps).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

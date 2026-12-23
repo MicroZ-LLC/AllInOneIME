@@ -104,6 +104,7 @@ public struct ExceptionBudget: Sendable {
 
     public static func isMainThreadOnly(reason: String) -> Bool {
         let reason = reason.lowercased()
+        if reason.range(of: #"\bmust not be\b.*\bfrom a background thread\b"#, options: .regularExpression) != nil { return true }
         guard reason.contains("main thread") else { return false }
         return reason.contains("should only be") || reason.contains("must be")
             || reason.range(of: #"\bonly\b.*\b(on|from)\b"#, options: .regularExpression) != nil
