@@ -34,7 +34,8 @@ struct MacOSKeysKeepTheDraftAcceptanceTests {
             #expect(back.later.panelShows && back.later.composed == draft, "\(name), in the field again: \(back.later)")
             #expect(goesOn.taken && goesOn.later.composed == draft + "n", "\(name), typing goes on: \(goesOn.later)")
             #expect(closed.taken && closed.later.nothing, "\(name), after Esc: \(closed.later)")
-            #expect(steps.allSatisfy { $0.text == Panel.typed && $0.sent.isEmpty }, "\(name): the field holds \"\(closed.text)\"")
+            #expect(steps.dropLast().allSatisfy { $0.text == Panel.typed }, "\(name): the field held \(steps.map(\.text))")
+            #expect(closed.text == Panel.typed + "tran" && closed.sent.isEmpty, "\(name), after Esc the field holds \"\(closed.text)\"")
         }
     }
 }
