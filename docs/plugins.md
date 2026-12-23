@@ -151,7 +151,7 @@ main branch's files; 0.5.0 reads `raw.githubusercontent.com/…/main/` directly)
 
 In the app (`PluginLibrary`, Settings → Commands → Plugins):
 
-- Network only when the user opens Plugins, searches the Commands page, presses Retry or installs: no background polling.
+- Network only when the user clicks Browse Library…, Refresh Library or Retry, or installs or updates a plugin: no background polling.
 - The signature is verified **before** the index is parsed; an unknown `schema` is refused. Offered is, per plugin,
   the newest version whose `api`, `minAppVersion` and `type` this app supports.
 - What the plugin contacts is always shown next to Install ("What you type after @stock goes to

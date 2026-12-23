@@ -45,8 +45,8 @@ final class PluginStageModel: ObservableObject {
     func leave() {
         asksBeforeAI = false
         stop()
-        guard let item = stage?.item else { return }
-        _ = stage?.choose(item)
+        guard let left = stage, left.running else { return }
+        stage = PluginStage(left.item)
     }
 
     private func stop() {
