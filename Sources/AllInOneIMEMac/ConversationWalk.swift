@@ -59,19 +59,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         let onlyRow = Set(pieces.map(\.row)).count == 1
         if let unfinishedRow, !(onlyRow && count >= characters) { pieces.removeAll { $0.row == unfinishedRow } }
         guard pieces.contains(where: { $0.row.map(rowsBesideField.contains) == true }) else { return [] }
-        return newest(ConversationRows.spoken(pieces, list: listFrame))
-    }
-
-    private func newest(_ messages: [ChatTranscript.Message]) -> [ChatTranscript.Message] {
-        guard var last = messages.last else { return [] }
-        last.text = String(last.text.suffix(characters))
-        var kept = [last], left = characters - last.text.count
-        for message in messages.dropLast().reversed() {
-            left -= message.text.count
-            guard left >= 0 else { break }
-            kept.append(message)
-        }
-        return kept.reversed()
+        return ConversationRows.newest(ConversationRows.spoken(pieces, list: listFrame), characters: characters)
     }
 
     private mutating func readPieces(above field: Tree.Element) -> Bool {
@@ -223,7 +211,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         }
         guard case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
               subrole != kAXSecureTextFieldSubrole as String else { return }
-        if depth == 0, endsPane(element, role: role, subrole: subrole, inPage: inPage) {
+        if depth == 0, tree.endsPane(element, role: role, subrole: subrole, inPage: inPage) {
             paneEnded = true
             return
         }
@@ -391,13 +379,6 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private mutating func domID(_ item: Tree.Element) -> String? {
         visited += 1
         return string(item, "AXDOMIdentifier")
-    }
-
-    private func endsPane(_ element: Tree.Element, role: String, subrole: String?, inPage: Bool) -> Bool {
-        if ConversationShape.endsPane(role) { return true }
-        guard inPage else { return false }
-        if role == kAXSliderRole as String { return (tree.frame(of: element)?.width ?? 0) <= conversationResizerWidth }
-        return subrole.map(conversationBesideSubroles.contains) == true
     }
 
     private mutating func add(_ text: String, _ place: Place, label: Bool = false, of element: Tree.Element? = nil) {

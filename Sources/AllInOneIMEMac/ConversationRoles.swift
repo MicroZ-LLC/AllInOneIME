@@ -27,4 +27,25 @@ extension AccessibilityTree {
         children(of: balloon).first { string($0, kAXRoleAttribute) == kAXTextAreaRole as String }
             .flatMap { string($0, kAXValueAttribute) }
     }
+
+    func endsPane(_ element: Element, role: String, subrole: String?, inPage: Bool) -> Bool {
+        if ConversationShape.endsPane(role) { return true }
+        guard inPage else { return false }
+        if role == kAXSliderRole as String { return (frame(of: element)?.width ?? 0) <= conversationResizerWidth }
+        return subrole.map(conversationBesideSubroles.contains) == true
+    }
+}
+
+extension ConversationRows {
+    static func newest(_ messages: [ChatTranscript.Message], characters: Int) -> [ChatTranscript.Message] {
+        guard var last = messages.last else { return [] }
+        last.text = String(last.text.suffix(characters))
+        var kept = [last], left = characters - last.text.count
+        for message in messages.dropLast().reversed() {
+            left -= message.text.count
+            guard left >= 0 else { break }
+            kept.append(message)
+        }
+        return kept.reversed()
+    }
 }
