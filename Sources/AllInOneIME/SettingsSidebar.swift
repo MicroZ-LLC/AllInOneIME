@@ -198,6 +198,7 @@ struct SettingsSidebarRow: View {
     let worst: Doctor.Status?
     let updates: Int
     let full: Bool
+    var language = UIText.language
 
     var body: some View {
         HStack(spacing: 0) {
