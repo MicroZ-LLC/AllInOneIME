@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelWidgetsStateTests {
     private func report() throws -> [String: String] { try PanelWidgetsStateChild.report.get() }
 
@@ -234,7 +234,7 @@ exit(0)
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-widgets-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-widgets-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let home = fm.temporaryDirectory.appendingPathComponent("panel-widgets-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)

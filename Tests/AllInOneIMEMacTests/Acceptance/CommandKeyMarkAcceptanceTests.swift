@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CommandKeyMarkAcceptanceTests {
     typealias Report = CommandKeyMarkChild.Report
 

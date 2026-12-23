@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct StartFieldSettleTests {
     @Test func anEscapeSeenThenTheFieldQuietSettles() throws {
         try SettleChild.run("escape")

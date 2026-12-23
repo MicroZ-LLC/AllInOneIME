@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct ChatPanelLayoutTests {
     @Test func theChatIsSizedToItsCurrentRoundWithTheEarlierOnesAbove() throws {
         try Self.run("sizes")

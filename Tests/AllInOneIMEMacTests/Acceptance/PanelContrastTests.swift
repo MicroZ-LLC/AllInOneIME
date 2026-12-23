@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelContrastTests {
     @Test func rowCommentsAndPinyinNumbersUseAccessibleSemanticColors() throws {
         try PanelContrastChild.run("text")
@@ -33,7 +33,7 @@ private enum PanelContrastChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-contrast-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-contrast-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)

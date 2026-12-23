@@ -21,7 +21,7 @@ enum BundleAuditRig {
     }
 
     static func run(_ executable: URL, _ arguments: [String], in directory: URL = root, environment extra: [String: String] = [:]) throws -> Run {
-        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("gpl-audit-run-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("gpl-audit-run-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: scratch.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: scratch) }
         let handle = try FileHandle(forWritingTo: scratch)
