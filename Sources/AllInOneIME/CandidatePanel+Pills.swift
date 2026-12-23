@@ -80,7 +80,5 @@ extension CandidateView {
 }
 
 extension PanelModel {
-    var holdsOnlyChip: Bool {
-        chip != nil && rows.isEmpty && status == .none && input == nil && candidates == nil && header.isEmpty && footer.isEmpty && chat == nil
-    }
+    var holdsOnlyChip: Bool { chip != nil && self == PanelModel(chip: chip) }
 }
