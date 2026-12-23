@@ -161,7 +161,11 @@ enum WV {
     /// (`FocusedField.process(of:)`), as it finds Teams's on screen. Nothing is asked of the Dock itself: its pid only
     /// names the stand-ins' application element ("app:<pid>"), and no Accessibility call reaches it.
     static let dock: NSRunningApplication = {
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+        var running: [NSRunningApplication] = []
+        WVClock.really(5) {
+            running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+            return running.count == 1
+        }
         guard running.count == 1, let dock = running.first else { fail("no single process runs the Dock (\(running.count))") }
         return dock
     }()
@@ -410,6 +414,7 @@ enum WV {
     }
 }
 
+\#(LarkClockChild.source)
 \#(LarkFrontContextChild.source)
 \#(LarkWebAreaWaitChild.source)
 MainActor.assumeIsolated { WV.main() }
