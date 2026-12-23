@@ -31123,6 +31123,53 @@
         }
       }
     },
+    "Press Ctrl+Space to switch to it. In any text field, press %@, then type whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account." : {
+      "comment" : "按 Ctrl+空格 切换到它。在任意输入框按 %@，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsle mit Ctrl+Leertaste zu ihm. Drücke in einem beliebigen Textfeld %@, tippe dann, was du willst, und wähle in der Liste, was geschehen soll; Return führt es aus. Melde dich beim ersten Mal bei AllInOneIME Cloud an (200 kostenlose Anfragen pro Tag) oder nutze es auf einem Mac mit Apple Intelligence ohne Konto."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Ctrl+Espacio para cambiar a él. En cualquier campo de texto, pulsa %@, escribe luego lo que quieras y elige qué hacer en la lista; Retorno lo hace. La primera vez, inicia sesión en AllInOneIME Cloud (200 solicitudes gratis al día) o, en un Mac con Apple Intelligence, úsalo sin cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Ctrl+Espace pour y passer. Dans n’importe quel champ de texte, appuyez sur %@, puis tapez ce que vous voulez, et choisissez quoi faire dans la liste ; Retour le fait. La première fois, connectez-vous à AllInOneIME Cloud (200 requêtes gratuites par jour) ou, sur un Mac avec Apple Intelligence, utilisez-le sans compte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+Space で切り替えます。どの入力欄でも %@ を押し、続けて言いたいことを入力して、一覧からやりたいことを選びます。Return で実行。初回は AllInOneIME Cloud にサインイン（1 日 200 回まで無料）。Apple Intelligence に対応した Mac なら、アカウントなしでも使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+Space로 전환하세요. 아무 입력란에서나 %@ 키를 누르고, 이어서 원하는 말을 입력한 뒤 목록에서 할 일을 고르세요. Return으로 실행합니다. 처음에는 AllInOneIME Cloud에 로그인하세요(하루 200회 무료). Apple Intelligence를 지원하는 Mac에서는 계정 없이도 쓸 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione Ctrl+Espaço para mudar para ele. Em qualquer campo de texto, pressione %@, depois digite o que quiser, e escolha o que fazer na lista; Return executa. Na primeira vez, entre no AllInOneIME Cloud (200 solicitações grátis por dia) ou, num Mac com Apple Intelligence, use-o sem conta."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框按 %@，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME Cloud（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
+          }
+        }
+      }
+    },
     "Press a symbol or a key combination…" : {
       "comment" : "按一个符号或组合键…",
       "localizations" : {

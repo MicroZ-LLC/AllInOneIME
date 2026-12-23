@@ -69,7 +69,7 @@ struct DashboardSources {
     var autocompleteModel: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).model }
     var autocompleteAvailable: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).available }
     var autocompleteDestination: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).line }
-    var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandTrigger }
+    var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
     var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
         WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
     }
