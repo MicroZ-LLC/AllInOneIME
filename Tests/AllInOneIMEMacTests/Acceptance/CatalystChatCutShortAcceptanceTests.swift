@@ -18,7 +18,7 @@ struct CatalystChatCutShortAcceptanceTests {
         }
 
         var typed: Set<String> {
-            let texts = rows.filter { $0.side != nil || app == A.app }.map { app == A.app ? $0.told : $0.words }
+            let texts = rows.filter { $0.side != nil || app == A.app }.map { app == A.app ? $0.typedInWhatsApp : $0.words }
             return Set(texts.flatMap { $0.split(whereSeparator: \.isWhitespace).map(String.init) })
         }
     }
@@ -38,6 +38,11 @@ struct CatalystChatCutShortAcceptanceTests {
         Scene("WhatsApp", A(rows: [
             A.theirs("Are you at home").wide(210), A.mine("Not yet").wide(120), A.day("Mon, Dec. 21"), A.mine("A long one of mine").wide(562),
             A.theirs("Is the room free").wide(530),
+        ])),
+        Scene("WhatsApp with notes", A(rows: [
+            A.note("Messages and calls are end-to-end encrypted"), A.theirs("Are you at home").wide(210), A.mine("Not yet").wide(120),
+            A.note("Ben created this group").wide(190), A.theirs("Is the room free").wide(530), A.mine("It is").wide(84),
+            A.day("Tue, Dec. 22"), A.note("Ben left", as: "AXStaticText").wide(80),
         ])),
     ]
 

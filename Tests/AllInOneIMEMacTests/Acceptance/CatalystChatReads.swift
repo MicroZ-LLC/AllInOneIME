@@ -17,7 +17,13 @@ extension Never {
     static func list(in app: String?) -> Never? { nil }
 }
 
-extension ConversationWalk: WithoutAKnownList {}
+protocol WithoutTheNewestSide {}
+
+extension WithoutTheNewestSide {
+    var newestIsYours: Bool { false }
+}
+
+extension ConversationWalk: WithoutAKnownList, WithoutTheNewestSide {}
 
 enum ChatReads {
     static func reply<Tree: AccessibilityTree>(_ tree: Tree, above field: Tree.Element, in app: String?) -> FrontContext.Source? {
@@ -25,6 +31,13 @@ enum ChatReads {
         walk.tellsSides = app.map(ConversationRows.isBubbleChat) ?? false
         walk.catalystList = .list(in: app)
         return walk.source(above: field)
+    }
+
+    static func newestIsYours<Tree: AccessibilityTree>(_ tree: Tree, above field: Tree.Element, in app: String?) -> Bool {
+        var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
+        walk.tellsSides = app.map(ConversationRows.isBubbleChat) ?? false
+        walk.catalystList = .list(in: app)
+        return walk.source(above: field) != nil && walk.newestIsYours
     }
 
     static func typing<Tree: AccessibilityTree>(_ tree: Tree, above field: Tree.Element, in app: String?) -> (name: String?, messages: String?) {
@@ -40,6 +53,11 @@ extension ChatElement {
     func reply(in app: String?) throws -> FrontContext.Source? {
         let tree = tree
         return ChatReads.reply(tree, above: try #require(tree.focused), in: app)
+    }
+
+    func newestIsYours(in app: String?) throws -> Bool {
+        let tree = tree
+        return ChatReads.newestIsYours(tree, above: try #require(tree.focused), in: app)
     }
 
     func typing(in app: String?) throws -> (name: String?, messages: String?) {

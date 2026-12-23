@@ -24,6 +24,9 @@ final class UpdateController {
     static let shared = UpdateController()
     var available: Available? = nil
 }
+enum AppProfileText {
+    static func codingTitle(_ language: String) -> String { CodingLanguagePack.title(of: language) }
+}
 @objc final class AllInOneIMEInputController: NSObject {
     var services = AcceptanceMenuServices()
     var activeApp: String? = nil

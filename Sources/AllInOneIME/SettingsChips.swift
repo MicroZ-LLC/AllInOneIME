@@ -10,8 +10,7 @@ struct SettingsChips<Item: Hashable>: View {
     let reorder: ([Item]) -> Void
     let remove: (Item) -> Void
     var move: ((Item, Int) -> Void)? = nil
-    @State private var frames: [Item: CGRect] = [:]
-    @State private var framesAtRest: [Item: CGRect] = [:]
+    @State private var places = ChipPlaces<Item>()
     @State private var dragging: Item?
     @State private var offset = CGSize.zero
 
@@ -29,7 +28,7 @@ struct SettingsChips<Item: Hashable>: View {
         }
         .padding(1)
         .onPreferenceChange(ChipFrames.self) { all in
-            frames = Dictionary(uniqueKeysWithValues: all.compactMap { key, frame in (key.base as? Item).map { ($0, frame) } })
+            places.now = Dictionary(uniqueKeysWithValues: all.compactMap { key, frame in (key.base as? Item).map { ($0, frame) } })
         }
         .animation(.easeOut(duration: 0.15), value: items)
     }
@@ -42,11 +41,11 @@ struct SettingsChips<Item: Hashable>: View {
                 .overlay {
                     if items.count > 1 {
                         DragHandle(onChanged: { moved in
-                            if dragging == nil { framesAtRest = frames }
+                            if dragging == nil { places.atRest = places.now }
                             dragging = item
                             offset = moved
                         }, onEnded: { point in
-                            let moved = ChipOrder.moved(item, in: items, to: point) { framesAtRest[$0] }
+                            let moved = ChipOrder.moved(item, in: items, to: point) { places.atRest[$0] }
                             dragging = nil
                             offset = .zero
                             if moved != items { reorder(moved) }
@@ -143,6 +142,11 @@ private struct DragHandle: NSViewRepresentable {
             window?.invalidateCursorRects(for: self)
         }
     }
+}
+
+private final class ChipPlaces<Item: Hashable> {
+    var now: [Item: CGRect] = [:]
+    var atRest: [Item: CGRect] = [:]
 }
 
 private struct ChipFrames: PreferenceKey {

@@ -38,12 +38,18 @@ struct CatalystChatOtherAppsAcceptanceTests {
 
     @Test(arguments: others)
     func m6_aWindowLikeTheOneOfWhatsAppInAnotherAppIsReadAsBefore(app: String?) throws {
-        let told = [
-            "message, Yes, 3:33 PM, Received from Anna Brown", "Your message, It is, 3:33 PM, Sent to Anna Brown", "Mon, Dec. 21",
-            "message, Good, 3:33 PM, Received from Anna Brown",
-        ]
-        try expect(Self.whatsApp.element, in: app, isReadAs: .conversation(name: "Anna Brown", messages: told, rows: false),
-                   typing: told.joined(separator: "\n"), name: "Anna Brown")
+        for rows in [Self.whatsApp.rows, Self.whatsApp.rows.map(\.unmarked)] {
+            let told = rows.map(\.told)
+            try expect(A(rows: rows).element, in: app, isReadAs: .conversation(name: "Anna Brown", messages: told, rows: false),
+                       typing: String(told.joined(separator: "\n").suffix(AutoLanguage.scanned)), name: "Anna Brown")
+        }
+    }
+
+    @Test(arguments: others)
+    func m6_notesInAWindowLikeTheOneOfWhatsAppInAnotherAppAreReadAsBefore(app: String?) throws {
+        let rows = [WhatsAppNotesAcceptanceTests.encrypted, A.theirs("Yes"), A.mine("It is"), WhatsAppNotesAcceptanceTests.left]
+        try expect(A(rows: rows).element, in: app, isReadAs: .conversation(name: "Anna Brown", messages: rows.map(\.told), rows: false),
+                   typing: String(rows.map(\.told).joined(separator: "\n").suffix(AutoLanguage.scanned)), name: "Anna Brown")
     }
 
     static let words = ["Good morning", "Good morning to you", "Today, 3:33 PM", "Thank you", "Delivered"]
@@ -62,6 +68,15 @@ struct CatalystChatOtherAppsAcceptanceTests {
         window.realList = .list(role, window.window, id: id, texts)
         try expect(window.element, in: M.app, isReadAs: .conversation(name: M.name, messages: Self.words),
                    typing: Self.words.joined(separator: "\n"), name: M.name)
+    }
+
+    @Test(arguments: ["AXTable", "AXList", "AXOutline"], ["", "ChatMessagesTableView"])
+    func m6_aRowInTheMiddleOfARealListInWhatsAppIsReadAsBefore(role: String, id: String) throws {
+        var window = Self.whatsApp
+        window.realList = .list(role, window.pane, id: id, Self.texts([(622, 120), (1334, 120), (1003, 70), (1003, 70)]))
+        try expect(window.element, in: A.app, isReadAs: .conversation(name: A.name, messages: [
+            "them: Good morning", "me: Good morning to you", "Today, 3:33 PM", "Thank you",
+        ]), typing: Self.words.prefix(4).joined(separator: "\n"), name: A.name)
     }
 
     @Test(arguments: ["AXTable", "AXList", "AXOutline"], ["", "ChatMessagesTableView"])

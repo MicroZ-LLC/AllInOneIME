@@ -42,7 +42,7 @@ enum PackSwitchChild {
     private static let scenes = [
         PackWaitsForQuietReproTests.scenes, PackQuietAcceptanceTests.scenes, PackTrialAcceptanceTests.scenes,
         PackSettlesAtStartAcceptanceTests.scenes, PackTurnsAcceptanceTests.scenes, PackAsksNobodyAcceptanceTests.scenes,
-        PackNeighboursAcceptanceTests.scenes, PackRoomAcceptanceTests.scenes,
+        PackNeighboursAcceptanceTests.scenes, PackRoomAcceptanceTests.scenes, PackSwitchClockTests.scenes,
     ]
 
     private static func compile() throws -> URL {
