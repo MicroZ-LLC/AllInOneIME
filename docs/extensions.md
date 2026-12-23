@@ -525,7 +525,7 @@ text is (the token, prefix and all, taken out and the text put in, one change yo
 the next elsewhere (terminals). The token is taken out only where the field still holds it when the row goes in (read
 back first): where it holds other text there by then, what wasn't typed of the next template that starts with the token
 goes in at the caret instead, or nothing; after a click elsewhere in the text, Tab, Return and the arrows are the app's.
-Its `insert` is the default: Settings → General → Suggestions → More… → Insert (With title, With title and
+Its `insert` is the default: Settings → More Settings → Suggestions → More… → Insert (With title, With title and
 link, Markdown link) and each app's own choice apply to it, as to every source.
 
 **Trust.** On by default (0.6.7.2), so you needn't turn each one on: your own extension's (a bundle or a single script)
