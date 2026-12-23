@@ -214,7 +214,7 @@ enum HandoffChild {
     }
 
     _ = ShellEnvironment.current
-    let kiroFolder = ACPBackend.kiro.directory.path
+    let kiroFolder = CorePaths.dataDir.appendingPathComponent("kiro-continue", isDirectory: true).path
     guard kiroFolder.hasPrefix(ProcessInfo.processInfo.environment["HOME"]! + "/") else {
         printError("nothing handed off: the kiro folder is outside the temporary home")
         exit(1)
