@@ -86,7 +86,8 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
   包括固定版本的核心里要用到输入法或这台 Mac 的那些测试。pull request 只在它改的文件可能影响到测试时才跑
   （`Scripts/test-scope.sh`：只改 docs/ 的不用跑）；推到 `mainline` 或 `release-*` 时总是跑。改动涉及更新器、
   安装器、核心的固定版本或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac 上还会跑更新器的端到端测试
-  （`make update-test`，不联网）。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
+  （`make update-test`，不联网）；同样的改动和推送，GitHub 的机器还会用发布流水线的 Xcode 构建一遍流水线要构建的东西
+  （`make release-parts`），目前只给警告。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
   里跑，以 macOS 的结果为准，Linux 和 Windows 也跑、暂时不作数（那边的 `make check`，或者 `Scripts/test.sh`，它在 Linux 上也能跑）。
 - **review**（单独的工作流 `.github/workflows/review.yml`，在 Mac mini 上，第二台 runner 空闲时与 mac-test 并行；pull request 新开、推送、
   重新打开或标为可审阅时跑，改正文或标签时不跑；草稿和 fork 不跑）：另一个模型（Codex CLI，没有时用 Claude Code）按 AGENTS.md

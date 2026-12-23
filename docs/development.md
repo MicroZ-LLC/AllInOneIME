@@ -125,7 +125,8 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   only when its files can affect them (`Scripts/test-scope.sh`: `docs/` alone doesn't); a push to `mainline`
   or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
   maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
-  on every push to `release-*`. CI's full test runs on that Mac and those of the jobs handed to its main user take one lock
+  on every push to `release-*`. On the same changes and pushes, GitHub's machine builds what the release pipeline does
+  (`make release-parts`, with the pipeline's Xcode); that only warns yet. CI's full test runs on that Mac and those of the jobs handed to its main user take one lock
   (`Scripts/mac-build-lock.sh <command>`), so they run one at a time (the agent pipeline's builds run as another macOS user
   and don't take it). Run `make check` before you push. The core's own tests run in
   [its repository](https://github.com/MicroZ-LLC/AllInOneIME-Core)'s Quality gate: macOS decides it, Linux and Windows run too and don't yet (`make check` there,
