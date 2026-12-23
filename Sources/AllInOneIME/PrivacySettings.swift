@@ -62,9 +62,9 @@ struct PrivacySection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     titled(.pageContext)
                     if model.config.autocomplete, let fast = model.fastConfig, Autocomplete.sendsMessages(fast) {
-                        Text(tr("续写打开时，每次停顿还会发送聊天 App 里最近的几条消息。关掉这个开关就不发。",
-                                "While autocomplete is on, each pause also sends a chat app's last messages. Turn this off to stop that."))
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(tr("续写打开时，每次停顿还会发送聊天 App 里最近的几条消息，包括别人发的。关掉这个开关就不发。",
+                                "While autocomplete is on, each pause also sends a chat app's last messages, other people's included. Turn this off to stop that."))
+                            .font(.callout).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

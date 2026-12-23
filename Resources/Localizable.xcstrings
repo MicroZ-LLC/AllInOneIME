@@ -50664,49 +50664,49 @@
         }
       }
     },
-    "While autocomplete is on, each pause also sends a chat app's last messages. Turn this off to stop that." : {
-      "comment" : "续写打开时，每次停顿还会发送聊天 App 里最近的几条消息。关掉这个开关就不发。",
+    "While autocomplete is on, each pause also sends a chat app's last messages, other people's included. Turn this off to stop that." : {
+      "comment" : "续写打开时，每次停顿还会发送聊天 App 里最近的几条消息，包括别人发的。关掉这个开关就不发。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solange Autovervollständigen an ist, sendet jede Pause auch die letzten Nachrichten einer Chat-App. Schalte dies aus, um das zu beenden."
+            "value" : "Solange Autovervollständigen an ist, sendet jede Pause auch die letzten Nachrichten einer Chat-App, auch die von anderen. Schalte dies aus, um das zu beenden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mientras Autocompletar está activado, cada pausa también envía los últimos mensajes de una app de chat. Desactiva esto para evitarlo."
+            "value" : "Mientras Autocompletar está activado, cada pausa también envía los últimos mensajes de una app de chat, también los de otras personas. Desactiva esto para evitarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tant que la complétion automatique est activée, chaque pause envoie aussi les derniers messages d’une app de messagerie. Désactivez ceci pour l’éviter."
+            "value" : "Tant que la complétion automatique est activée, chaque pause envoie aussi les derniers messages d’une app de messagerie, y compris ceux des autres. Désactivez ceci pour l’éviter."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オートコンプリートがオンの間は、手を止めるたびにチャットアプリの直近のメッセージも送られます。これをオフにすると送られません。"
+            "value" : "オートコンプリートがオンの間は、手を止めるたびにチャットアプリの直近のメッセージも、ほかの人のものを含めて送られます。これをオフにすると送られません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "자동 완성이 켜져 있는 동안에는 멈출 때마다 채팅 앱의 최근 메시지도 전송됩니다. 이것을 끄면 전송되지 않습니다."
+            "value" : "자동 완성이 켜져 있는 동안에는 멈출 때마다 채팅 앱의 최근 메시지도 다른 사람의 것까지 전송됩니다. 이것을 끄면 전송되지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enquanto o Autocompletar está ativado, cada pausa também envia as últimas mensagens de um app de chat. Desative isto para impedir."
+            "value" : "Enquanto o Autocompletar está ativado, cada pausa também envia as últimas mensagens de um app de chat, inclusive as de outras pessoas. Desative isto para impedir."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "續寫開啟時，每次停頓還會傳送聊天 App 裡最近的幾則訊息。關掉這個開關就不傳。"
+            "value" : "續寫開啟時，每次停頓還會傳送聊天 App 裡最近的幾則訊息，包括別人傳的。關掉這個開關就不傳。"
           }
         }
       }
