@@ -5,12 +5,13 @@ import InputMethodKit
 extension AllInOneIMEInputController {
     @MainActor
     func placeGhostInPanel(_ text: String, in client: IMKTextInput) {
+        let token = ghostToken
         GhostOverlay.shared.hide()
         let panel = CandidatePanel.shared
         panel.take(by: self, .session({ [weak self] in self?.received($0) }))
         var line = PanelModel.autocomplete(text, language: UIText.language)
         if let notice { line.status = .hint(notice) }
-        guard show(line, anchoredIn: client) else { return }
+        guard show(line, anchoredIn: client, while: { self.ghostToken == token && !self.composer.wantsPanel }) else { return }
         (ghostInPanel, ghostPanelText) = (true, text)
         PanelLinePointer.shared.watch { [weak self] in
             guard let self, ghostInPanel else { return PanelLinePointer.shared.stop() }
@@ -33,7 +34,8 @@ extension AllInOneIMEInputController {
         PanelLinePointer.shared.stop()
         let panel = CandidatePanel.shared
         guard panel.owner === self, !composer.wantsPanel, panel.view.model.rows == line else { return }
-        guard let notice, let client = clientOverride ?? client(), show(.notice(notice), anchoredIn: client) else { return panel.hide() }
+        guard let notice, let client = clientOverride ?? client() else { return panel.hide() }
+        if !show(.notice(notice), anchoredIn: client), panel.owner === self, panel.view.model.rows == line { panel.hide() }
     }
 }
 
