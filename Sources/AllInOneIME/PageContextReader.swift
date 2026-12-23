@@ -63,29 +63,37 @@ enum PageContextReader {
         }
     }
 
+    private static func releaseLeftOver(_ pids: [pid_t], looks: Int) {
+        let apps = AllInOneIMEInputController.chromiumApps
+        let found = LeftOverPages(pids.filter { !owned.contains($0) }, app: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
+                                  wakes: { apps.wakesWithEnhancedUserInterface($0) || ChatAppReaders.wakes($0) },
+                                  unsettled: { apps.isUnsettled($0) }, inUse: wantedNow)
+        boundCalls()
+        for pid in found.off {
+            _ = turnOff(pid)
+            log.notice("page context: the page's accessibility tree turned off again (left on by an earlier run)")
+        }
+        leftOver = Set(found.later)
+        remember()
+        guard !found.later.isEmpty, looks > 1 else { return }
+        queue.asyncAfter(deadline: .now() + ChromiumApps.Known.retry + 1) { releaseLeftOver(found.later, looks: looks - 1) }
+    }
+
     static func releaseLeftOver() {
         let pids = (UserDefaults.standard.array(forKey: ownedKey) as? [Int]) ?? []
         guard !pids.isEmpty else { return }
-        UserDefaults.standard.removeObject(forKey: ownedKey)
-        queue.async {
-            boundCalls()
-            for pid in pids.map(pid_t.init) where NSRunningApplication(processIdentifier: pid).map({
-                AllInOneIMEInputController.chromiumApps.wakesWithEnhancedUserInterface($0.bundleIdentifier)
-                    || ChatAppReaders.wakes($0.bundleIdentifier)
-            }) == true {
-                _ = turnOff(pid)
-                log.notice("page context: the page's accessibility tree turned off again (left on by an earlier run)")
-            }
-        }
+        queue.async { releaseLeftOver(pids.map(pid_t.init), looks: leftOverLooks) }
     }
 
     private static let enhanced = "AXEnhancedUserInterface" as CFString
     private static let ownedKey = "pageContextChromeTreeOn"
+    private static let leftOverLooks = 5
     private static let queue = DispatchQueue(label: "AllInOneIME.pageTree")
     private static let lock = NSLock()
     nonisolated(unsafe) private static var wanted: [pid_t: Int] = [:]
     nonisolated(unsafe) private static var owned: Set<pid_t> = []
     nonisolated(unsafe) private static var leftAlone: Set<pid_t> = []
+    nonisolated(unsafe) private static var leftOver: Set<pid_t> = []
 
     private static func turnOff(_ pid: pid_t) -> Bool {
         let app = AXUIElementCreateApplication(pid)
@@ -103,7 +111,8 @@ enum PageContextReader {
     }
 
     private static func remember() {
-        if owned.isEmpty { UserDefaults.standard.removeObject(forKey: ownedKey) } else { UserDefaults.standard.set(owned.map(Int.init), forKey: ownedKey) }
+        let on = owned.union(leftOver)
+        if on.isEmpty { UserDefaults.standard.removeObject(forKey: ownedKey) } else { UserDefaults.standard.set(on.map(Int.init), forKey: ownedKey) }
     }
 
     static func runningPID(_ app: String) -> pid_t? {
