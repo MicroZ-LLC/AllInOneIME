@@ -41,8 +41,8 @@ final class SettingsSidebarModel: ObservableObject {
     func pagePicked() { if compact { endSearch() } }
 
     func endSearch() {
-        query = ""
-        searching = false
+        if !query.isEmpty { query = "" }
+        if searching { searching = false }
     }
 }
 

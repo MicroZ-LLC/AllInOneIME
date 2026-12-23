@@ -14,12 +14,14 @@ struct PluginLibraryPage<Extensions: View>: View {
     @State private var removingAddon: Addon?
     @State private var columns = 6
     @State private var scrolled = false
+    @State private var picked: CommandShelf.Tab
     @FocusState private var focus: CommandsFocus?
 
     init(model: SettingsModel, actions: CommandActions, banners: AnyView?, @ViewBuilder extensions: @escaping (String) -> Extensions) {
         (self.model, self.actions, self.banners, self.extensions) = (model, actions, banners, extensions)
         let shown = CommandsShown.forImage
         _query = State(initialValue: shown.query)
+        _picked = State(initialValue: model.commandsPlace.tab)
         _stage = StateObject(wrappedValue: PluginStageModel(run: shown.run ?? PluginStageModel.runPlugin))
     }
 
@@ -149,13 +151,16 @@ struct PluginLibraryPage<Extensions: View>: View {
     private var pickerRow: some View {
         HStack(spacing: 10) {
             if !searching {
-                Picker(SettingsPage.commands.title, selection: Binding(get: { tab }, set: { tab in
-                    model.spot = nil
-                    model.commandsPlace.open(tab)
-                })) {
+                Picker(SettingsPage.commands.title, selection: $picked) {
                     ForEach(CommandShelf.Tab.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .onChange(of: picked) {
+                    guard picked != tab else { return }
+                    if model.spot != nil { model.spot = nil }
+                    model.commandsPlace.open(picked)
+                }
+                .onChange(of: tab, initial: true) { picked = tab }
             }
             Spacer(minLength: 0)
             searchField
