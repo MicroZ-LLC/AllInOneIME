@@ -115,7 +115,7 @@ extension UpdateController {
             || ScriptTasks.shared.runs.contains { $0.outcome == .running }
         quiet.agentRunning = AgentMonitor.shared.hasRunningTask
         quiet.recording = composer.map { $0.voice != .off } ?? false
-        quiet.settingsOpen = SettingsWindow.shared.isOpen
+        quiet.settingsOpen = SettingsWindow.shared.isVisible
         quiet.transferring = transferring
         return quiet
     }
