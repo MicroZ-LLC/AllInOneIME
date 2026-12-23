@@ -95,9 +95,9 @@ On @improve's versions and a rewrite as typed, changed words are underlined (not
 @improve 的版本和打字改写的结果里，改过的词画线（只差大小写、撇号或空格的不画）；变了、少了或多出来的数字、日期、地址、名字标橙色。改动过半时只标橙色。仅供提醒，发送前请看一遍。
 
 ## Spaces between Chinese and English / 中英文之间的空格
-Learned from you: type a space between Chinese and English by hand three times in a row, and AllInOneIME says so once, then adds it as you pick words in Chinese pinyin. Delete an added space and go on without it twice in a row, and it stops; forgetting it in Learned… does too. Not at a line's start, beside punctuation, in terminals, code or password fields.
+Learned from you: type a space between Chinese and English by hand three times in a row, and AllInOneIME says so once, then adds it as you pick words in Chinese pinyin. Press ⌫ back over an added space and type the rest again, twice in a row, and it stops; forgetting it in Learned… does too. Not at a line's start, beside punctuation, in terminals, code or password fields.
 
-从你的习惯学：连续三次在中文和英文之间手动打空格，AllInOneIME 提示一次，之后用拼音选词时自动加。连续两次删掉加的空格接着打，就停止；在「学到的内容…」里忘掉也行。行首、标点旁、终端、代码和密码框里不加。
+从你的习惯学：连续三次在中文和英文之间手动打空格，AllInOneIME 提示一次，之后用拼音选词时自动加。连续两次用 ⌫ 删过加上的空格、再把后面的字重打，就停止；在「学到的内容…」里忘掉也行。行首、标点旁、终端、代码和密码框里不加。
 
 ## Emoji, amounts and dates by name / 按名字找表情、金额和日期
 After the magic key, a name finds an emoji or symbol (@party, @箭头), an amount gives Chinese capitals (@12345.6), a day gives its date in several forms (@today). ⏎ inserts the chosen row.
