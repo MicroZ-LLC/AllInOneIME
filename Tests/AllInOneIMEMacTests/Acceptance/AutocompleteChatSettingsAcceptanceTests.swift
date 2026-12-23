@@ -34,9 +34,11 @@ struct AutocompleteChatSettingsAcceptanceTests {
             return language == "en" ? sentences.joined(separator: ". ") + "." : sentences.joined(separator: "。") + "。"
         }
 
+        var cardText: String { switchText.replacingOccurrences(of: " · claude-haiku-5-5", with: "") }
+
         var privacyLine: String {
-            language == "en" ? "While autocomplete is on, each pause also sends a chat app's last messages. Turn this off to stop that."
-                             : "续写打开时，每次停顿还会发送聊天 App 里最近的几条消息。关掉这个开关就不发。"
+            language == "en" ? "While autocomplete is on, each pause also sends a chat app's last messages, other people's included. Turn this off to stop that."
+                             : "续写打开时，每次停顿还会发送聊天 App 里最近的几条消息，包括别人发的。关掉这个开关就不发。"
         }
 
         var config: Config {
@@ -64,6 +66,8 @@ struct AutocompleteChatSettingsAcceptanceTests {
 
     @Test func p23_theWholeTextIsTheSpecs() {
         #expect(State(language: "en").switchText == "Each pause sends the text near the caret to Claude API · claude-haiku-5-5. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
+        #expect(State(language: "en").cardText == "Each pause sends the text near the caret to Claude API. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
+        #expect(State(language: "zh").cardText == "每次停顿会把光标附近的文字发给 Claude API。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。")
         #expect(State(language: "zh").switchText == "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。")
     }
 
@@ -79,10 +83,11 @@ struct AutocompleteChatSettingsAcceptanceTests {
     }
 
     @Test(arguments: cloud)
-    func p23_theMenuBarCardShowsTheWholeTextUncut(state: State) throws {
+    func p23_theMenuBarCardShowsTheWholeTextUncutWithoutTheModel(state: State) throws {
         let card = try told(state).card
-        let shown = card.filter { $0.text == state.switchText }
+        let shown = card.filter { $0.text == state.cardText }
         #expect(shown.count == 1, "\(card)")
+        #expect(card.map(\.text).filter { $0.contains("claude-haiku-5-5") } == ["Claude API · claude-haiku-5-5"], "only the tooltip names the model: \(card)")
         #expect(shown.allSatisfy { $0.lines == nil }, "cut after \(shown.first?.lines ?? 0) lines")
         #expect(card.contains { $0.lines != nil }, "premise: a limit on the lines of another text of the card isn't seen")
     }
