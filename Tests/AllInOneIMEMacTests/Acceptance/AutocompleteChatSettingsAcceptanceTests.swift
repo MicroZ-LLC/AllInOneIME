@@ -72,8 +72,9 @@ struct AutocompleteChatSettingsAcceptanceTests {
         for autocomplete in [true, false] {
             var state = state
             state.autocomplete = autocomplete
-            let shown = try told(state).common.filter { $0.text == state.switchText }
-            #expect(shown.count == 1 && shown.allSatisfy { $0.lines == nil }, "\(try told(state).common)")
+            let common = try told(state).common
+            let shown = common.filter { $0.text == state.switchText }
+            #expect(shown.count == 1 && shown.allSatisfy { $0.lines == nil }, "\(common)")
         }
     }
 
@@ -91,13 +92,13 @@ struct AutocompleteChatSettingsAcceptanceTests {
         let menu = try told(state).menu
         #expect(menu.filter(\.destination).map(\.title) == state.sentences, "\(menu.map(\.title))")
         #expect(menu.filter(\.destination).allSatisfy { !$0.enabled })
-        #expect(menu.dropFirst().prefix(state.sentences.count).allSatisfy(\.destination), "not under the switch: \(menu.map(\.title))")
+        #expect(menu.dropFirst().prefix(state.sentences.count).allSatisfy { $0.destination }, "not under the switch: \(menu.map(\.title))")
     }
 
     @Test(arguments: cloud)
     func p23_theSettingsSearchsChangeRowSaysTheWholeText(state: State) throws {
-        let row = AIConfig.checkAutocomplete(.bool(true), in: state.config, text: AIConfig.Text(language: state.language))
-        let new = try #require(try #require(row).new)
+        let row = try #require(AIConfig.checkAutocomplete(.bool(true), in: state.config, text: AIConfig.Text(language: state.language)))
+        let new = try #require(row.new)
         #expect(new.hasSuffix((state.language == "en" ? ". " : "。") + state.switchText), "\(new)")
         let page = try AuditCSource.code("Sources/AllInOneIME/AssistantPage.swift")
         let rows = try AuditCSource.block(page, "private func previewRow(")
