@@ -2,6 +2,11 @@ import AllInOneIMECore
 import SwiftUI
 
 extension SettingsView {
+    var pageID: String {
+        let key = model.config.magicChord.map { "\($0)" } ?? model.config.commandTrigger
+        return "\(page.rawValue)-\(UIText.language)" + (page == .common ? "" : "-\(key)")
+    }
+
     @ViewBuilder var pageContent: some View {
         switch page {
         case .week, .commands: EmptyView()

@@ -1578,9 +1578,9 @@ struct SettingsView: View {
             sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar))
         } detail: {
             if page == .week {
-                WeekStatsPage().id("\(page.rawValue)-\(UIText.language)")
+                WeekStatsPage().id(pageID)
             } else if page == .commands {
-                commandsPage.id("\(page.rawValue)-\(UIText.language)")
+                commandsPage.id(pageID)
             } else {
             ScrollViewReader { proxy in
                 packDialogs(Form {
@@ -1595,7 +1595,7 @@ struct SettingsView: View {
                 .onAppear { scroll(proxy) }
                 .onChange(of: model.spotIDs) { scroll(proxy) }
                 .onChange(of: model.route.aiCommand) { scroll(proxy) }
-                .id("\(page.rawValue)-\(UIText.language)"))
+                .id(pageID))
             }
             }
         }
@@ -1645,10 +1645,7 @@ struct SettingsView: View {
         .onChange(of: model.config.voiceInput) { model.save() }
         .onChange(of: model.config.useSelection) { model.save() }
         .onChange(of: model.config.actionKey) { model.save() }
-        .onChange(of: model.config.commandTrigger) {
-            (UIText.commandTrigger, UIText.magicChord) = (model.config.commandTrigger, model.config.magicChord)
-            model.save()
-        }
+        .onChange(of: model.config.commandTrigger) { model.save() }
         .onChange(of: model.config.claudeInBackground) { model.save() }
         .onChange(of: model.config.agent) { model.save() }
         .onChange(of: model.config.agentCommand) { model.save() }
