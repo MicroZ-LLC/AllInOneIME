@@ -31,3 +31,27 @@ extension KnownBefore where Self == ChromiumApps.Known {
 }
 
 extension ChromiumApps.Known: KnownBefore {}
+
+protocol PieceBefore {}
+
+extension PieceBefore where Self == ConversationRows.Piece {
+    init(text: String, row: Int? = nil, link: Bool = false, label: Bool = false, frame: CGRect? = nil, sent: Date?) {
+        self = ConversationRows.Piece(text: text, row: row, link: link, label: label, frame: frame)
+    }
+
+    var sent: Date? { nil }
+}
+
+extension ConversationRows.Piece: PieceBefore {}
+
+protocol RowsBefore {}
+
+extension RowsBefore where Self == ConversationRows {
+    static func sent(_ id: String?) -> Date? { nil }
+
+    static func messages(_ pieces: [ConversationRows.Piece], list: CGRect? = nil, timeZone: TimeZone) -> [String] {
+        ConversationRows.messages(pieces, list: list)
+    }
+}
+
+extension ConversationRows: RowsBefore {}
