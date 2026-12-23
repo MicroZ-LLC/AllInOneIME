@@ -23,7 +23,7 @@ enum LaunchWarmUp {
         AutocompleteSwitch.lookUp(config)
         DispatchQueue.global(qos: .utility).async {
             let url = config.jargonURL
-            let date = FileDate.own(url.path)
+            let date = FileDate.followingLink(url.path)
             let jargon = date == nil ? [] : JargonLibrary.load(from: url)
             EnglishWordsEngine.Words.prepare(config, jargon: jargon)
             EnglishWordsEngine.Words.prepareLearning()
