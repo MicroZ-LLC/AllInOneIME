@@ -331,7 +331,16 @@ enum CommandKeyMarkChild {
             controller.clientOverride = field
             controller.activateServer(field)
             pump(0.3)
+            let deadline = Date().addingTimeInterval(10)
+            while !selectionMayBeRead(in: field.app), Date() < deadline { pump(0.005) }
             controller.composer.setInputMode(.english)
+        }
+
+        static func selectionMayBeRead(in app: String) -> Bool {
+            let typed = controller.services.loadSettings().commandTrigger
+            let trigger = KeyEvent(keyCode: typed == "~" ? 50 : 19, characters: typed, modifiers: .shift)
+            let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+            return controller.session.fieldWants(for: trigger, given: context).contains(.selection)
         }
 
         static let codes: [Character: UInt16] = ["b": 11, "o": 31, "l": 37, "d": 2]

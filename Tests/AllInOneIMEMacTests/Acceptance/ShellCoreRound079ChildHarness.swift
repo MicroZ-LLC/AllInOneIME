@@ -378,9 +378,16 @@ enum L2 {
         let subroleRead = { calls().contains { $0.count == 5 && $0[0] == "copy" && $0[1] == fieldElement && $0[2] == "AXSubrole" } }
         pump(3, until: subroleRead)
         pump(0.3)
+        pump(10) { selectionMayBeRead(in: app) }
         say("passwordAsked", focus)
         say("subroleReadsAtFocus", calls().filter { $0.count == 5 && $0[0] == "copy" && $0[1] == fieldElement && $0[2] == "AXSubrole" }.count)
         controller.composer.setInputMode(.english)
+    }
+
+    static func selectionMayBeRead(in app: String) -> Bool {
+        let trigger = KeyEvent(keyCode: 0x32, characters: "~", modifiers: .shift)
+        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+        return controller.session.fieldWants(for: trigger, given: context).contains(.selection)
     }
 
     /// What the app is told to be (`AllInOneIMEInputController.chromiumApps`, as shipped, over the bundle told).

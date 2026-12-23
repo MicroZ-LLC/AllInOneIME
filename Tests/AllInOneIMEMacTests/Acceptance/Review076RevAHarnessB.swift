@@ -80,12 +80,7 @@ extension RevA {
             case .soon: start = 0.02
             case .late: start = 0.3
             }
-            for key in 0..<count {
-                let delay: TimeInterval = start + Double(key) * 0.005
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                    MainActor.assumeIsolated { if !RevA.keysGoElsewhere { RevA.field.selectCharactersBefore(1) } }
-                }
-            }
+            if !RevA.keysGoElsewhere { RevA.field.keysPosted(count, startingIn: start) }
         }
         // `keysReach` as the Mac has it with Accessibility: keys posted reach the field, unless a key is being answered
         // that the app handed over (it has that key too); at the tap, or with no key, they do. Without it, the Mac's own.
@@ -226,7 +221,7 @@ extension RevA {
         follow = .late
         command("bold")
         let before = field.calls.count
-        press("\r", VirtualKey.returnKey)
+        press("\r", VirtualKey.returnKey, turnsRunLoop: false)
         say("beforeInterrupt", "\(field.text)|\(RevAField.shown(field.selection))|typing \(controller.isTypingOut)")
         let interrupted = field.calls.count
         switch what {
@@ -243,6 +238,7 @@ extension RevA {
         case "letter": press("a", SelfTest.keyCodes["a"] ?? 0)
         case "focus":
             keysGoElsewhere = true
+            field.dropKeysDue()
             controller.deactivateServer(field)
         default:
             say("FAIL", "unknown interruption \(what)")
