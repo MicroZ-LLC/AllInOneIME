@@ -141,6 +141,9 @@ struct PluginLibraryPage<Extensions: View>: View {
             Text(SettingsPage.commands.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             if model.libraryBusy { ProgressView().controlSize(.small) }
             Spacer()
+            if !searching, tab == .plugins, model.libraryEntries == nil, model.libraryError == nil {
+                Button(tr("浏览插件库…", "Browse Library…")) { model.refreshLibrary() }.disabled(model.libraryBusy)
+            }
             if !searching, tab == .plugins { PluginFilterMenu(filter: $filter, count: contents.pluginCount, categories: contents.categories) }
         }
         .frame(height: 24)
