@@ -5,37 +5,77 @@ import Testing
 
 @MainActor
 struct BlankSelectionReadingTests {
+    struct Place: Sendable, CustomTestStringConvertible {
+        let before: String
+        let selected: String
+        let after: String
+
+        init(_ before: String, _ selected: String, _ after: String) {
+            (self.before, self.selected, self.after) = (before, selected, after)
+        }
+
+        var text: String { before + selected + after }
+        var range: NSRange { NSRange(location: (before as NSString).length, length: (selected as NSString).length) }
+        var told: Range<Int> { range.location..<NSMaxRange(range) }
+        var testDescription: String { "\(told) in \(text.debugDescription)" }
+    }
+
     nonisolated static let profiles = HostProfile.allCases.filter { $0 != .tellsnothing }
+    nonisolated static let blanks = [Place("Hello\n", "\n", "Bye"), Place("", "\n\n", "Bye"), Place("Hello", " ", "Bye"),
+                                     Place("Hello", " \n\t", "Bye"), Place("", "\n", "")]
+    nonisolated static let words = [Place("Hello\n\n", "Bye", ""), Place("Hello", " a ", "Bye"), Place("", "a", "")]
+    nonisolated static let caret = Place("Hello", "", "Bye")
 
-    func reading(_ client: ProfiledTextClient) -> FieldReading {
-        FieldReading(isTerminal: { _ in false }, secureInputActive: { false },
-                     chromiumApp: { [profile = client.profile] _ in profile.isChromium })
+    func field(_ profile: HostProfile, _ place: Place) -> ProfiledTextClient {
+        ProfiledTextClient(profile, text: place.text, selection: place.range)
     }
 
-    func field(_ profile: HostProfile, selecting text: String) -> ProfiledTextClient {
-        ProfiledTextClient(profile, text: text, selection: NSRange(location: 0, length: (text as NSString).length))
+    func reading(_ client: ProfiledTextClient, mayTellLate: ((_ chromium: Bool) -> Bool)? = nil) -> FieldReading {
+        var reading = FieldReading(isTerminal: { _ in false }, secureInputActive: { false },
+                                   chromiumApp: { [profile = client.profile] _ in profile.isChromium })
+        if let mayTellLate { reading.selectionMayBeUntold = { _, chromium in mayTellLate(chromium) } }
+        return reading
     }
 
-    @Test(arguments: profiles, ["\n", " ", " \n\t"])
-    func aBlankSelectionIsNotRead(_ profile: HostProfile, _ blank: String) {
-        let client = field(profile, selecting: blank)
-        let length = (blank as NSString).length
-        #expect(client.selectedRange() == NSRange(location: 0, length: length), "the field tells it selected")
+    func expectRead(_ place: Place, in profile: HostProfile, sourceLocation: SourceLocation = #_sourceLocation) {
+        let client = field(profile, place)
         let read = FieldReading.selection(in: client)
-        #expect(read == nil, "\(String(reflecting: blank)) read as \(String(reflecting: read?.text))")
-        let context = reading(client).context(in: client) { _ in [.selection] }
-        #expect(context.read.contains(.selection))
-        #expect(context.selection == nil, "told the session: \(String(reflecting: context.selection?.text))")
+        #expect(read?.text == place.selected && read?.range == place.range, "read: \(String(describing: read))", sourceLocation: sourceLocation)
+        let context = reading(client).context(in: client) { _ in [.selectedRange, .selection] }
+        #expect(context.read.isSuperset(of: [.selectedRange, .selection]), sourceLocation: sourceLocation)
+        #expect(context.selection == Composer.Selection(text: place.selected, range: place.told),
+                "told the session: \(String(describing: context.selection))", sourceLocation: sourceLocation)
+        #expect(context.selectedRange == place.told, "told the session: \(String(describing: context.selectedRange))", sourceLocation: sourceLocation)
     }
 
-    @Test(arguments: profiles, ["a", " a "])
-    func aSelectionWithTextIsReadAsBefore(_ profile: HostProfile, _ text: String) {
-        let client = field(profile, selecting: text)
-        let length = (text as NSString).length
-        let read = FieldReading.selection(in: client)
-        #expect(read?.text == text && read?.range == NSRange(location: 0, length: length),
-                "\(String(reflecting: read?.text))")
-        let context = reading(client).context(in: client) { _ in [.selection] }
-        #expect(context.selection == Composer.Selection(text: text, range: 0..<length))
+    @Test(arguments: profiles, blanks)
+    func aBlankSelectionIsReadWithItsTextAndItsRange(_ profile: HostProfile, _ place: Place) {
+        expectRead(place, in: profile)
+    }
+
+    @Test(arguments: profiles, words)
+    func aSelectionWithTextIsReadAsBefore(_ profile: HostProfile, _ place: Place) {
+        expectRead(place, in: profile)
+    }
+
+    @Test(arguments: HostProfile.allCases, [nil, false, true] as [Bool?])
+    func whetherTheSelectionIsReadAgainAfterTheKeyIsAsBefore(_ profile: HostProfile, _ mayTellLate: Bool?) {
+        for place in Self.blanks + Self.words + [Self.caret] {
+            let client = field(profile, place)
+            var asked: [Bool] = []
+            let answer = mayTellLate.map { late in
+                { (chromium: Bool) -> Bool in
+                    asked.append(chromium)
+                    return late
+                }
+            }
+            let context = reading(client, mayTellLate: answer).context(in: client) { _ in [.selection] }
+            let hasText = profile != .tellsnothing && place.selected.contains { !$0.isWhitespace }
+            #expect(context.selectionFollows == (mayTellLate == true && !hasText), "\(place.testDescription)")
+            #expect(asked == (mayTellLate == nil || hasText ? [] : [profile.isChromium]), "\(place.testDescription): \(asked)")
+            if place.selected.isEmpty || profile == .tellsnothing {
+                #expect(context.selection == nil, "\(place.testDescription): \(String(describing: context.selection))")
+            }
+        }
     }
 }

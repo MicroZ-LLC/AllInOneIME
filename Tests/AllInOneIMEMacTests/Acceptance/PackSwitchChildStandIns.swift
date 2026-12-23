@@ -16,8 +16,7 @@ enum PackSwitchStandIns {
         private struct Sleeper {
             let id: UUID
             let due: TimeInterval
-            let isTask: Bool
-            let wake: @Sendable () -> Void
+            let wakesATask: @Sendable () -> Bool
         }
 
         static let shared = ChildClock()
@@ -31,8 +30,8 @@ enum PackSwitchStandIns {
 
         func closeTheLid(for seconds: TimeInterval) { lock.withLock { asleep += seconds } }
 
-        func wake(after delay: TimeInterval, id: UUID = UUID(), isTask: Bool = false, _ wake: @escaping @Sendable () -> Void) {
-            lock.withLock { sleepers.append(Sleeper(id: id, due: uptime + delay, isTask: isTask, wake: wake)) }
+        func wake(after delay: TimeInterval, id: UUID = UUID(), _ wakesATask: @escaping @Sendable () -> Bool) {
+            lock.withLock { sleepers.append(Sleeper(id: id, due: uptime + delay, wakesATask: wakesATask)) }
             Trace.touch()
         }
 
@@ -42,8 +41,7 @@ enum PackSwitchStandIns {
             let end = now + seconds
             var tasks = 0
             while let next = next(until: end) {
-                next.wake()
-                if next.isTask { tasks += 1 }
+                if next.wakesATask() { tasks += 1 }
             }
             lock.withLock { uptime = max(uptime, end) }
             return tasks
@@ -93,7 +91,10 @@ enum PackSwitchStandIns {
 
         func asyncAfter(deadline: DispatchTime, execute work: @escaping @MainActor () -> Void) {
             let ahead = (Double(deadline.uptimeNanoseconds) - Double(DispatchTime.now().uptimeNanoseconds)) / 1_000_000_000
-            ChildClock.shared.wake(after: (ahead * 10).rounded(.up) / 10) { Task { @MainActor in work() } }
+            ChildClock.shared.wake(after: (ahead * 10).rounded(.up) / 10) {
+                Task { @MainActor in work() }
+                return false
+            }
         }
     }
 
@@ -102,37 +103,42 @@ enum PackSwitchStandIns {
         private var sleeping: CheckedContinuation<Void, Never>?
         private var over = false
 
-        func begin(_ continuation: CheckedContinuation<Void, Never>) {
+        func begin(_ continuation: CheckedContinuation<Void, Never>, setTheClock: () -> Void) {
             let isOver = lock.withLock { () -> Bool in
-                if !over { sleeping = continuation }
+                if !over {
+                    sleeping = continuation
+                    setTheClock()
+                }
                 return over
             }
             if isOver { continuation.resume() }
         }
 
-        func end() {
+        @discardableResult
+        func end() -> Bool {
             let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
                 defer { (sleeping, over) = (nil, true) }
                 return sleeping
             }
             waiting?.resume()
+            return waiting != nil
         }
     }
 
     extension Task where Success == Never, Failure == Never {
-        static func sleep(for duration: Duration, tolerance: Duration) async throws {
+        @MainActor static func sleep(for duration: Duration, tolerance: Duration) async throws {
             let parts = duration.components
             let seconds = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
             let (sleep, id) = (ChildSleep(), UUID())
             await withTaskCancellationHandler {
                 await withCheckedContinuation { continuation in
-                    sleep.begin(continuation)
-                    ChildClock.shared.wake(after: seconds, id: id, isTask: true) { sleep.end() }
+                    sleep.begin(continuation) { ChildClock.shared.wake(after: seconds, id: id) { sleep.end() } }
                 }
             } onCancel: {
-                ChildClock.shared.drop(id)
                 sleep.end()
+                ChildClock.shared.drop(id)
             }
+            Trace.touch()
             try checkCancellation()
         }
 

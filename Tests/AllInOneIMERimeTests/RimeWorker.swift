@@ -30,6 +30,8 @@ enum RimeWorker {
         .merging(LuaStandInRimeTests.scenarios) { first, _ in first }
         .merging(Audit078ARimeSchemaTests.scenarios) { first, _ in first }
         .merging(RimeEndedBeforeExitAcceptanceTests.scenarios) { first, _ in first }
+        .merging(PackTrialRimeAcceptanceTests.scenarios) { first, _ in first }
+        .merging(RimeRestartAcceptanceTests.scenarios) { first, _ in first }
 
     static func run(_ scenario: String, root: URL) throws {
         try finish(launch(scenario, root: root))
