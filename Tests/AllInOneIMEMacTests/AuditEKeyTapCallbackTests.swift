@@ -392,6 +392,7 @@ struct AuditEKeyTapCallbackTests {
             OffMain.say("panelKey", took(36) && took(36, down: false))
             panel.hide()
             OffMain.say("panelHidden", !took(36))
+            press("\r", code: 36, into: OffMainField())
             ghost.owner = OffMain.controller
             OffMain.say("ghost", ghost.show("suggestion", at: .init(line: line, x: line.minX, font: nil)))
             OffMain.say("ghostKey", took(48) && took(48, down: false))
