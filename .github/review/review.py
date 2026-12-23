@@ -55,6 +55,11 @@ def gh(*args: str, body: dict | None = None):
     return json.loads(out) if out.strip().startswith(("{", "[")) else out
 
 
+def in_checkout(path: Path) -> bool:
+    """By the folders themselves, not by their names: the Mac's volume ignores letter case."""
+    return any(folder.exists() and folder.samefile(ROOT) for folder in (path, *path.parents))
+
+
 def fixed_prompt(base: str) -> str:
     """The base commit's prompt, or the file REVIEW_PROMPT names: a repository without a prompt of its own (the core)
     has its workflow take it from a clone it trusts. Never a file of the checkout, which the PR writes."""
@@ -63,7 +68,8 @@ def fixed_prompt(base: str) -> str:
         fixed, where = sh("git", "show", f"{base}:.github/review/prompt.md", check=False), f"at the base {base}"
     else:
         path, where = Path(named).resolve(), f"at REVIEW_PROMPT ({named})"
-        if not named or path.is_relative_to(ROOT.resolve()):
+        # As named too, not only where it leads: a link in the checkout is the PR's, wherever it points.
+        if not named or in_checkout(path) or in_checkout(Path(os.path.abspath(named))):
             raise RuntimeError(f"REVIEW_PROMPT must name a file outside the checkout, not {named!r}")
         try:
             fixed = path.read_text(encoding="utf-8")
