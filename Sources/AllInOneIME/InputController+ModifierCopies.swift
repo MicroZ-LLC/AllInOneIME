@@ -16,6 +16,7 @@ extension AllInOneIMEInputController {
     func handleFlagsChanged(_ event: NSEvent, client: IMKTextInput?) -> Bool {
         commitRow()
         guard !Self.isModifierCopy(event) else { return Self.modifiersTaken.took(at: event.timestamp) }
+        RecentInput.shared.handedOver(event, atTap: KeyGuard.shared.isAnswering)
         guard !KeyGuard.shared.recordingChord else { return false }
         let target: IMKTextInput? = client ?? clientOverride ?? self.client()
         let change = MacKeyEvents.modifierChange(event, now: ProcessInfo.processInfo.systemUptime)

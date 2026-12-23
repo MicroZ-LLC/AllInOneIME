@@ -56,6 +56,8 @@ final class KeyGuard {
         if tap != nil { keyTap.enable() }
     }
 
+    var isAnswering: Bool { answering != nil }
+
     var field: UInt64? { answering ?? keyTap.state.withLock { $0.attached ? $0.generation : nil } }
 
     func isField(_ field: UInt64?) -> Bool {
@@ -197,6 +199,7 @@ private final class KeyTap: @unchecked Sendable {
         if type == .flagsChanged { return takes(modifier: event) ? nil : pass }
         let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags.rawValue
         let keyDown = type == .keyDown
+        if keyDown { RecentInput.shared.seen(.key) }
         let (route, generation, moved) = state.withLock { state -> (KeyTapState.Route, UInt64, Bool) in
             let route = state.route(keyDown: keyDown, keyCode: code, flags: flags)
             if keyDown, route == .pass { state.wentOn(keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime) }

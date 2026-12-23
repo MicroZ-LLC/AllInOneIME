@@ -83,15 +83,10 @@ extension SessionServices {
         services.loadRecentHandles = { RecentRecipients.handles }
         services.saveRecentHandles = { RecentRecipients.handles = $0 }
         services.secureInputActive = { SecureInput.isOn }
-        let buttons: [CGEventType] = [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp,
-                                      .rightMouseDragged, .otherMouseDown, .otherMouseUp, .otherMouseDragged]
-        let used = { (kinds: [CGEventType], seconds: TimeInterval) in
-            kinds.contains { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < seconds }
-        }
-        services.pointerUsedWithin = { used(buttons + [.scrollWheel], $0) }
-        services.buttonUsedWithin = { used(buttons, $0) }
-        services.keyPressedWithin = { used([.keyDown], $0) }
-        services.pointerMovedWithin = { used([.mouseMoved], $0) }
+        services.pointerUsedWithin = { RecentInput.shared.used([.button, .wheel], within: $0) }
+        services.buttonUsedWithin = { RecentInput.shared.used([.button], within: $0) }
+        services.keyPressedWithin = { RecentInput.shared.used([.key], within: $0) }
+        services.pointerMovedWithin = { RecentInput.shared.used([.move], within: $0) }
         services.isVoiceKeyHeld = macVoiceKeyHeld
         services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
