@@ -173,8 +173,11 @@ enum ControllerOffMainChild {
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in
-                file.lastPathComponent == "KeyGuard.swift"
-                    ? try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch) : file.path
+                switch file.lastPathComponent {
+                case "KeyGuard.swift": try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch)
+                case "MagicChordSharing.swift": try SharedCombinationHarness.copySharing(file, to: scratch)
+                default: file.path
+                }
             }.sorted()
         let executable = scratch.appendingPathComponent("offmain")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path, fake.path] + others,
