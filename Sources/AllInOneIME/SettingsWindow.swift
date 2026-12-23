@@ -1005,7 +1005,7 @@ struct SettingsView: View {
                               name: {
                                   SessionText.shortName($0, picked: model.config.agent, custom: model.config.agentCommand, language: UIText.language)
                               },
-                              firstNote: tr("默认", "default"), wraps: true,
+                              firstNote: tr("默认", "default"),
                               reorder: { model.setContinueIn($0) }, remove: { model.removeContinueIn($0) })
             }
             .settingsRow(.questionContinueIn, shown: model.spot)

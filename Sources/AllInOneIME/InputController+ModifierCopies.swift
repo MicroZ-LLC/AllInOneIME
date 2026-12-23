@@ -19,7 +19,7 @@ extension AllInOneIMEInputController {
         RecentInput.shared.handedOver(event, atTap: KeyGuard.shared.isAnswering)
         guard !KeyGuard.shared.recordingChord else {
             let locks = event.keyCode == CapsLockKey.keyCode && event.modifierFlags.contains(.capsLock)
-            if locks, (config ?? .default).switchKey == .capsLock { setCapsLock(false) }
+            if locks, services.loadSettings().switchKey == .capsLock { setCapsLock(false) }
             return false
         }
         let target: IMKTextInput? = client ?? clientOverride ?? self.client()
