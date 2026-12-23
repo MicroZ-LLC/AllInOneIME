@@ -188,7 +188,7 @@ enum FileDate {
 
     static func size(_ path: String) -> Int64? {
         var info = stat()
-        guard lstat(path, &info) == 0 else { return nil }
+        guard stat(path, &info) == 0 || lstat(path, &info) == 0 else { return nil }
         return Int64(info.st_size)
     }
 }
