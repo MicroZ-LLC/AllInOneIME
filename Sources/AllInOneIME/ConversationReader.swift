@@ -21,6 +21,7 @@ enum ConversationReader {
             guard !isSecure(focused, by: deadline) else { return read }
             var walk = ConversationWalk(tree: AXTree(deadline: deadline))
             walk.tellsSides = false
+            walk.catalystList = CatalystChatList.list(in: app)
             read.messages = walk.messages(above: focused)
             read.name = walk.name
             read.titleIsSpecific = !walk.noConversation && (walk.inPage || read.name != nil)

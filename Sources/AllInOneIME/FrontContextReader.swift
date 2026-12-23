@@ -92,6 +92,7 @@ enum FrontContextReader {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
         walk.tellsSides = ConversationRows.isBubbleChat(app)
+        walk.catalystList = CatalystChatList.list(in: app)
         let source = walk.source(above: focused)
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
         if walk.cutShort { log.notice("front context: a read not answered in time cut the conversation's read short") }

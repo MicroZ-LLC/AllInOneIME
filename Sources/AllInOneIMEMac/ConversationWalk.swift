@@ -8,6 +8,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var pieces: [ConversationRows.Piece] = []
     private var listFrame: CGRect?
     public var tellsSides = true
+    public var catalystList: CatalystChatList?
+    private var besideList: Tree.Element?
     private var sides: Bool { tellsSides && !inPage }
     private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
     private var shape = ConversationShape(role: nil)
@@ -77,7 +79,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 continue
             }
             let before = pieces.count
-            fieldsMet = 0
+            (fieldsMet, besideList) = (0, child)
             guard case let .told(siblings) = heed(tree.answer(childrenOf: parent)) else { continue }
             let at = siblings.firstIndex { tree.same($0, child) }
             if inPage, let at, role.map(conversationListRoles.contains) == true {
@@ -169,13 +171,13 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         let goesInto = inPage ? collectPage(element, role: role, subrole: subrole, depth: depth, in: place)
             : collectNative(element, role: role, subrole: subrole, depth: depth, in: place)
         guard goesInto else { return }
-        if place.row == nil, conversationListRoles.contains(role) {
+        if place.row == nil, conversationListRoles.contains(role) || !inPage && isCatalystList(element, role: role) {
             guard !readBeforeList else {
                 paneEnded = true
                 return
             }
             guard case let .told(items) = heed(tree.answer(childrenOf: element)) else { return }
-            if sides { listFrame = tree.frame(of: element) }
+            if sides { listFrame = frame(ofList: element) }
             return collectRows(items, depth: depth, inPage: inPage)
         }
         guard case let .told(children) = heed(tree.answer(childrenOf: element)) else { return }
@@ -223,11 +225,46 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             guard message || thread, tree.string(items[index], kAXRoleAttribute) != kAXColumnRole as String else { continue }
             rowsMet += 1
             let before = pieces.count
-            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread, sent: ConversationRows.sent(id)))
+            let place = Place(row: rowsMet, thread: thread, sent: ConversationRows.sent(id))
+            if catalystList?.rowsHoldBalloons == true {
+                collectBalloons(in: items[index], depth: depth + 1, in: place)
+            } else {
+                collect(items[index], depth: depth + 1, inPage: inPage, in: place)
+            }
             if fieldMet || !message || thread && cutShort { drop(from: before) }
             read = read || pieces.count > before
         }
         listRead = read
+    }
+
+    private func isCatalystList(_ element: Tree.Element, role: String) -> Bool {
+        guard let catalystList, role == kAXGroupRole as String else { return false }
+        return tree.string(element, kAXIdentifierAttribute) == catalystList.identifier
+    }
+
+    private func frame(ofList list: Tree.Element) -> CGRect? {
+        guard catalystList?.rowsHoldBalloons == true, let besideList else { return tree.frame(of: list) }
+        return tree.frame(of: besideList)
+    }
+
+    private mutating func collectBalloons(in row: Tree.Element, depth: Int, in place: Place) {
+        visited += 1
+        guard case let .told(children) = heed(tree.answer(childrenOf: row)) else { return }
+        for child in children.reversed() where !done {
+            visited += 1
+            if !tellsSides {
+                if let words = words(inBalloon: child) { add(words, place) }
+            } else if let text = tree.string(child, kAXDescriptionAttribute) {
+                add(text, place, label: CatalystChatList.isNote(tree.string(child, kAXRoleAttribute)), of: child)
+            } else {
+                collect(child, depth: depth + 1, inPage: false, in: place)
+            }
+        }
+    }
+
+    private func words(inBalloon balloon: Tree.Element) -> String? {
+        tree.children(of: balloon).first { tree.string($0, kAXRoleAttribute) == kAXTextAreaRole as String }
+            .flatMap { tree.string($0, kAXValueAttribute) }
     }
 
     private mutating func messageIDs(_ items: [Tree.Element], inPage: Bool) -> (ids: [Int: String], scanned: Int)? {
