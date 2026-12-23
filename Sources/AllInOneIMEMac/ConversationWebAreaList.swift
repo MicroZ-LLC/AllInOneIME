@@ -17,6 +17,7 @@ extension ConversationWebArea {
     mutating func list(above composer: Tree.Element, chain: [Link]) -> List? {
         guard let composerFrame = tree.frame(of: composer), !composerFrame.isEmptyArea else { return stop(.framesUnknown) }
         var (branch, branchFrame) = (composer, composerFrame)
+        var boxes: [CGRect] = []
         for link in chain {
             guard let area = framed(link.element) else { return nil }
             if branchFrame.minY - area.minY > branchFrame.height {
@@ -25,20 +26,29 @@ extension ConversationWebArea {
                     return stop(.changed)
                 }
                 guard let ownFrame = holdsTheBoxsButtons(again, besides: branch, branchFrame) else { return nil }
-                if ownFrame {
-                    (branch, branchFrame) = (link.element, area)
-                    continue
+                if !ownFrame {
+                    guard var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame)) else {
+                        return nil
+                    }
+                    guard boxes.allSatisfy({ list.frame.minX < $0.minX - 1 && list.frame.maxX > $0.maxX + 1 }) else { return stop(.noList) }
+                    (list.parent, list.parentChildren) = (link.element, again)
+                    return list
                 }
-                guard var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame)) else {
-                    return nil
-                }
-                (list.parent, list.parentChildren) = (link.element, again)
-                return list
             }
+            if !boxes.isEmpty || somethingStands(above: branchFrame, in: area, among: link.children) { boxes.append(area) }
             (branch, branchFrame) = (link.element, area)
         }
         return stop(.noList)
     }
+
+    private func somethingStands(above branch: CGRect, in area: CGRect, among kids: [Tree.Element]) -> Bool {
+        guard branch.minY - area.minY >= Self.leastLine else { return false }
+        return kids.contains { kid in
+            tree.frame(of: kid).map { !$0.isEmptyArea && $0.height >= Self.leastLine && $0.maxY <= branch.minY + 1 } ?? true
+        }
+    }
+
+    private static var leastLine: CGFloat { 14 }
 
     private mutating func holdsTheBoxsButtons(_ kids: [Tree.Element], besides branch: Tree.Element, _ branchFrame: CGRect) -> Bool? {
         for kid in kids where !tree.same(kid, branch) {

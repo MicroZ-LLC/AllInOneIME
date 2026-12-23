@@ -78,3 +78,7 @@ extension CandidateView {
         Self.hairline(y: y - 0.25, from: lineInset, to: bounds.width - lineInset)
     }
 }
+
+extension PanelModel {
+    var holdsOnlyChip: Bool { chip != nil && self == PanelModel(chip: chip) }
+}
