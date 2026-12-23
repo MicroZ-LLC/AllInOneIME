@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 extension SettingsModel {
@@ -67,7 +68,7 @@ extension SettingsModel {
     static func createAndOpen(_ folder: URL) {
         Task {
             await create(folder)
-            NSWorkspace.shared.open(folder)
+            NSWorkspace.shared.openWithoutWaiting(folder)
         }
     }
 

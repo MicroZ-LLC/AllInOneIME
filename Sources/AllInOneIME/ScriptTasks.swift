@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import UserNotifications
 
@@ -57,7 +58,7 @@ final class ScriptTasks {
 
     var resultsFolder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent(Bundle.main.bundleIdentifier ?? "AllInOneIME").appendingPathComponent("ScriptResults")
-    var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    var open: (URL) -> Void = { NSWorkspace.shared.openWithoutWaiting($0) }
 
     var background: [Run] { runs.filter(\.detached).reversed() }
 

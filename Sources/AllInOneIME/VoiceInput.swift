@@ -295,7 +295,7 @@ final class DictationSession: @unchecked Sendable {
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceError.noMicrophone }
             lock.withLock { audio.input(format) }
-            input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
+            input.installTap(onBus: 0, bufferSize: 2048, format: nil) { [weak self] buffer, _ in
                 self?.feed(buffer)
             }
             tapInstalled = true

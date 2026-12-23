@@ -120,6 +120,7 @@ public final class Spotlight: @unchecked Sendable {
             let center = CFNotificationCenterGetLocalCenter()
             let observer = Unmanaged.passRetained(self).toOpaque()
             let object = UnsafeRawPointer(Unmanaged.passUnretained(query).toOpaque())
+            runs?(self)
             queue.async { [self] in
                 guard !state.withLock({ $0.over }) else { return }
                 for name in [kMDQueryProgressNotification, kMDQueryDidFinishNotification] {
@@ -131,7 +132,6 @@ public final class Spotlight: @unchecked Sendable {
                 }
                 if !MDQueryExecute(query, 0) { ended.signal() }
             }
-            runs?(self)
             _ = ended.wait(timeout: deadline)
             let found = state.withLock { state -> [FileSearchRanking.Found]? in
                 state.over = true
