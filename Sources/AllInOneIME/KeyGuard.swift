@@ -215,7 +215,7 @@ private final class KeyTap: @unchecked Sendable {
             if type == .keyDown, code == 9, held == .maskCommand { answerLater(event, generation: generation) }
             return nil
         case .askMain:
-            waitForHandOver()
+            guard mayAsk(code, flags: flags) else { return pass }
             return ask(event, code: code, generation: generation) ? nil : pass
         }
     }
@@ -228,9 +228,14 @@ private final class KeyTap: @unchecked Sendable {
         if awaited { handOver.signal() }
     }
 
-    private func waitForHandOver() {
-        while let seconds = state.withLock({ $0.waitForHandOver(at: ProcessInfo.processInfo.systemUptime) }) {
-            _ = handOver.wait(timeout: .now() + seconds)
+    private func mayAsk(_ code: Int64, flags: UInt64) -> Bool {
+        let came = ProcessInfo.processInfo.systemUptime
+        while true {
+            switch state.withLock({ $0.order(keyCode: code, flags: flags, since: came, at: ProcessInfo.processInfo.systemUptime) }) {
+            case .ask: return true
+            case .follow: return false
+            case let .wait(seconds): _ = handOver.wait(timeout: .now() + seconds)
+            }
         }
     }
 
