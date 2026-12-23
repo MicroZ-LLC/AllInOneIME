@@ -263,11 +263,10 @@ struct ExtensionSourcesSection: View {
             Divider()
             Button(tr("移除…", "Remove…"), role: .destructive) { removing = source }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis.circle").accessibilityLabel(tr("更多", "More"))
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .accessibilityLabel(tr("更多", "More"))
     }
 
     private func change(_ source: ExtensionSource, _ edit: (inout ExtensionSource) -> Void) {

@@ -267,11 +267,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return false
         }
         if conversationTextRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = text(of: element) {
-            guard findsNotes, !sides else {
-                add(text, place, of: element)
-                return false
-            }
-            for (line, words) in CatalystChatList.typedLines(in: text, role: role).enumerated().reversed() {
+            let lines = findsNotes && !sides ? CatalystChatList.typedLines(in: text, role: role) : [text]
+            for (line, words) in lines.enumerated().reversed() {
                 var own = place
                 if line > 0 { own.row = place.row.map { -$0 } }
                 add(words, own, of: element)
