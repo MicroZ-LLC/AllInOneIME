@@ -255,8 +255,7 @@ Folder", under Commands → "Folders and sources"): local plugins, marked "your 
 "Link" plugins run no code: they put the text into a web address and open it in the browser, like `@x nice weather
 today`, which opens X's composer with the text filled in; posting is up to you on the page. The library has four
 (`@x`, `@threads`, `@bsky`, `@weibo`). `@xe` converts currencies: `@xe 100 USD CNY`, `@xe 1000 JPY EUR`, one line
-with the date of the rate (rates by ExchangeRate-API). `@calculator` is a calculator that works offline,
-`@calculator 23*17` → `391` (the built-in `@calculate` before 0.6.5), and `@days` does dates: `@days +10` →
+with the date of the rate (rates by ExchangeRate-API). `@days` does dates: `@days +10` →
 "Tue, Oct 27 · in 10 days". Writing one: [docs/plugins.md](plugins.md).
 
 Plugins can also complete what you type (new): `@github`'s issues come up as rows as soon as you type `#12`, and Tab
@@ -268,5 +267,5 @@ Commands that fetch something (plugins and programs) also work inside a sentence
 The inner ones run first, their output takes their place, and the outer command works on the result. The argument is
 the word after the command, plus the uppercase codes or numbers right after it (`@stock AAPL TSLA`, `@stock 600519 700`);
 a lowercase word ends it (`@stock SNDK is good to buy` looks up SNDK). Quotes mark it exactly: `@stock "aapl tsla"`.
-The `@calculator` plugin works there too: `@reply the total is @calculator 23*17 dollars`.
+For a sum there, use `@js`: `@reply the total is @js 23*17 dollars`.
 Inside `@agent` and terminal commands they aren't run: those get the text as written (typing `@` there doesn't open the command list).
