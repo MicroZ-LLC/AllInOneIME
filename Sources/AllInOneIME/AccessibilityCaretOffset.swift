@@ -18,7 +18,7 @@ extension AllInOneIMEInputController {
             return
         }
         DispatchQueue.main.async {
-            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.1) {
+            Self.onceTheButtonIsUp {
                 guard !SecureInput.isOn else { return DispatchQueue.main.async { told(nil) } }
                 let started = ProcessInfo.processInfo.systemUptime
                 let offset = FocusedField.accessibilityCaretOffset(in: app)
@@ -26,6 +26,14 @@ extension AllInOneIMEInputController {
                 log.notice("magic key: accessibility caret \(offset.map(String.init) ?? "nil", privacy: .public) in a stale host (\(milliseconds, privacy: .public) ms)")
                 DispatchQueue.main.async { told(offset) }
             }
+        }
+    }
+
+    private static func onceTheButtonIsUp(looks: Int = 100, wasDown: Bool = false, _ read: @escaping @Sendable () -> Void) {
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.1) {
+            let down = CGEventSource.buttonState(.combinedSessionState, button: .left)
+            guard looks > 0, down || wasDown else { return read() }
+            onceTheButtonIsUp(looks: looks - 1, wasDown: down, read)
         }
     }
 

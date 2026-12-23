@@ -26,11 +26,11 @@ struct CommandTiles: View {
 
     private var tileSize: CGFloat { compact ? 40 : 48 }
 
-    private static let headingHeight: CGFloat = 28
+    private static let headingHeight: CGFloat = 28, spacing: CGFloat = 8
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing, alignment: .top)],
-                  alignment: .leading, spacing: 8, pinnedViews: .sectionHeaders) {
+                  alignment: .leading, spacing: Self.spacing, pinnedViews: .sectionHeaders) {
             ForEach(shelf.sections, id: \.heading) { section in part(section) }
         }
     }
@@ -43,12 +43,12 @@ struct CommandTiles: View {
     private func part(_ section: CommandShelf.Section) -> some View {
         Section {
             ForEach(section.tiles) { tile in
-                view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - 8).id(TileUnderHeading(id: tile.id)) }
+                view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id)) }
             }
         } header: {
             Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
-                .background(Color(nsColor: .textBackgroundColor))
+                .background { Color(nsColor: .textBackgroundColor).padding(.bottom, -Self.spacing) }
         }
     }
 

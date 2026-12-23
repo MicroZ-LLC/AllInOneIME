@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 extension SettingsModel {
@@ -76,6 +77,11 @@ extension SettingsModel {
     }
 
     var libraryHost: String { library.host }
+
+    var libraryFetchTitle: String? {
+        guard libraryError == nil else { return nil }
+        return libraryEntries == nil ? tr("浏览插件库…", "Browse Library…") : tr("刷新插件库", "Refresh Library")
+    }
 
     func refreshLibrary() {
         guard persists, !libraryBusy else { return }

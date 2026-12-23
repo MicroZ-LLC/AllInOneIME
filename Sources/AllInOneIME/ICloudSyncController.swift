@@ -46,7 +46,7 @@ final class ICloudSyncController: ObservableObject {
             log.notice("iCloud sync: copied from another Mac; Rime gets an installation id of its own")
         }
     }
-    var secondsSinceKey: () -> TimeInterval = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) }
+    var secondsSinceKey: () -> TimeInterval = { RecentInput.shared.secondsSinceKey }
     var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing ?? false }
     var applyChanges: @MainActor (ICloudSyncEngine.Report) -> Void = { ICloudSyncController.applyLive($0) }
     var keys: KeySync.Stores? = KeySync.system

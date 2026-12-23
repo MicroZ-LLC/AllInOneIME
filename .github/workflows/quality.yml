@@ -144,6 +144,7 @@ jobs:
     # failed only because two long test runs were before it (2026-12-23).
     env:
       MAC_BUILD_LOCK_WAIT: "5400"
+      MAC_BUILD_LOCK_POLL: "0.5"
     permissions:
       contents: read
     outputs:

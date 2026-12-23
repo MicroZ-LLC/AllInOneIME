@@ -120,11 +120,11 @@ final class GhostView: NSView {
     var ascent: CGFloat { Self.baselineOffset(font) }
 
     private var attributes: [NSAttributedString.Key: Any] {
-        [.font: font, .foregroundColor: NSColor.placeholderTextColor]
+        [.font: font, .foregroundColor: NSColor.suggestionGray]
     }
 
     private var keyAttributes: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.6, 8), weight: .medium), .foregroundColor: NSColor.tertiaryLabelColor]
+        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.6, 8), weight: .medium), .foregroundColor: NSColor.suggestionGray]
     }
 
     private var keySize: NSSize {
@@ -152,7 +152,7 @@ final class GhostView: NSView {
         let keyRect = NSRect(x: min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
                              height: key.height)
         let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
-        NSColor.tertiaryLabelColor.setStroke()
+        NSColor.suggestionGray.withAlphaComponent(0.6).setStroke()
         cap.lineWidth = 1
         cap.stroke()
         let label = NSAttributedString(string: "Tab", attributes: keyAttributes)

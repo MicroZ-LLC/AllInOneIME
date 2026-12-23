@@ -254,19 +254,13 @@ by `revision:` to the end: the pipeline refuses `exact:`.
    its `release-<version>` bumps `Sources/AllInOneIMECore/AppVersion.swift`; merge it once its Quality gate passes
    (with a merge commit). That commit, the branch's tip, is the core the release ships. Don't tag it yet: a tag is never
    moved, so it waits until the release is out (step 8).
-2. When the Chinese pack's data changed (`PACK_VERSION` raised in the Makefile), publish the pack **before** the app, by
-   hand (the pipeline only checks that its release is there): `make deps && make pack` builds
-   `build/packs/zh-pinyin-<version>.tar.xz`, its `.sha256` and its `packs.json` entry (`.json`, whose minimum app version
-   is `PACK_MIN_APP`); check it (`tar -tJf` lists `lua/date_translator.lua`, `lua/lunar.db`, `lua/LICENSE`,
-   `quick5.schema.yaml` and `aux_code/cangjie5_quick_code.txt`, and no `bopomofo` or `wubi86` file); upload the archive
-   to a new release `zh-pinyin-<version>` of MicroZ-LLC/AllInOneIME-languages (the address `PACK_URL` names); then
-   `swift Scripts/build-packs-index.swift <languages repo> <entries>…` with the new entry and every one `packs.json` lists
-   now (each saved as a file; zh-pinyin 1.0.0's too: 0.7.6 and earlier keep getting it, since 1.1.0's minimum app
-   version hides it from them, and they would refuse its `lua/` and lose the Moqi, Xiaohe and Wubi tables) writes
-   `packs.json` and signs it into `packs.json.sig`; commit and push both there. Check that
-   `AllInOneIME --install-pack zh-pinyin --packs-dir <an empty folder>` installs the new version. Once the app is out, it
-   updates an older pack it finds by itself (`LanguagePackAutoUpdate`); an app published first would lack what the new
-   pack brings until the pack is.
+2. When the app needs a newer Chinese pack, publish the pack **before** the app, in
+   [MicroZ-LLC/AllInOneIME-languages](https://github.com/MicroZ-LLC/AllInOneIME-languages) (its README says how: it builds,
+   tests, publishes and signs `packs.json`). Then raise the pin here: `PACK_VERSION` and `PACK_SHA256` in the Makefile, for
+   the published `zh-pinyin-<version>.tar.xz`. `make deps` downloads it and the tests type with it; if it is made from
+   another rime-ice release, `make deps` stops and says how to renew `Scripts/rime-ice-files.sha256`. The pipeline checks
+   that the pinned pack's release is there. Once the app is out, it updates an older pack it finds by itself
+   (`LanguagePackAutoUpdate`); an app published first would lack what the new pack brings until the pack is.
 3. The release commit, here, on a branch `<version>/release` off `release-<version>`:
    - Pin the core's commit of step 1, by revision as during the cycle: `coreRevision` in `Package.swift` takes it, then
      `swift package resolve`.
@@ -353,5 +347,5 @@ read it, change it and share it for anything but a competing product. Each versi
 its release. Versions up to 0.6.1 were released under the GPL-3.0 and stay available under it.
 
 Third-party components (librime and its plugins under BSD-3-Clause; the Chinese language pack, rime-ice's data and Lua
-scripts, under GPL-3.0, none of it in the app; Zhuyin's data, rime-bopomofo, rime-terra-pinyin, rime-stroke and rime-essay, Wubi's, rime-wubi, and Quick's, rime-quick and rime-cangjie, under LGPL-3.0) are listed in
+scripts under GPL-3.0 and Quick's data under LGPL-3.0, none of it in the app; Zhuyin's data, rime-bopomofo, rime-terra-pinyin, rime-stroke and rime-essay, and Wubi's, rime-wubi, under LGPL-3.0) are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

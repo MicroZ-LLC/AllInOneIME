@@ -71,6 +71,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func handedOver(_ event: NSEvent) {
+        RecentInput.shared.handedOver(event)
         if KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) } else { attachKeyGuard() }
     }
 

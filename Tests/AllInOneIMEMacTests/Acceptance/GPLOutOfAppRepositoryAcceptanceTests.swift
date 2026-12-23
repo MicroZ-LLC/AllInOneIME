@@ -317,11 +317,10 @@ struct GPLOutOfAppRepositoryAcceptanceTests {
     }
 
     @Test func theDiskImageCarriesNoRimeIceLicence() throws {
-        let script = try read("Scripts/make-dmg.sh")
-        let copies = script.components(separatedBy: "\n").filter {
-            $0.trimmingCharacters(in: .whitespaces).hasPrefix("cp ") && ($0.contains("rime-data/LICENSE") || $0.contains("LICENSE-rime-ice"))
+        for (name, copies) in try DiskImageScripts.copies() {
+            let rimeIce = copies.filter { $0.contains("rime-data/LICENSE") || $0.contains("LICENSE-rime-ice") }
+            #expect(rimeIce.isEmpty, "\(name) still copies rime-ice's licence: \(rimeIce)")
         }
-        #expect(copies.isEmpty, "Scripts/make-dmg.sh still copies rime-ice's licence: \(copies)")
         let readme = try read("Resources/DMG-ReadMe.txt")
         let names = readme.contains("LICENSE-rime-ice") || readme.contains("rime-ice's Lua scripts")
         #expect(!names, "Resources/DMG-ReadMe.txt still names rime-ice's Lua scripts or their licence file")

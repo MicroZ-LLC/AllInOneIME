@@ -1154,12 +1154,16 @@ class MacBuildLockTests(unittest.TestCase):
         self.assertEqual(lines[1:-1], [line.replace("HOLD", hold) for line in expected])
         self.assertEqual(lines[-1], f"free {hold}")
 
-    def test_the_job_waits_at_most_30_minutes_per_step_within_its_time_limit(self):
+    def test_the_job_waits_at_most_90_minutes_per_step_and_three_waits_leave_two_hours_for_the_tests(self):
         head = self.job.split("\n    steps:\n", 1)[0]
         env = re.search(r"(?m)^    env:\n((?:      .*\n)+)", head + "\n")
         self.assertIsNotNone(env, "mac-test has no job-level env")
-        self.assertRegex(env.group(1), r'(?m)^      MAC_BUILD_LOCK_WAIT: "1800"')
-        self.assertRegex(head, r"(?m)^    timeout-minutes: 150$")
+        wait, = re.findall(r'(?m)^      MAC_BUILD_LOCK_WAIT: "(\d+)"', env.group(1))
+        limit, = re.findall(r"(?m)^    timeout-minutes: (\d+)$", head)
+        waiting = [step for step in steps(self.job) if "mac-build-lock.sh" in (run_script(step) or "")]
+        self.assertEqual(len(waiting), 3, "the steps that wait for the lock")
+        self.assertLessEqual(len(waiting) * int(wait) / 60 + 120, int(limit), "three waits and two hours of tests")
+        self.assertEqual((wait, limit), ("5400", "420"))
 
     def test_the_screen_is_checked_under_the_same_hold_right_before_make_test_mac(self):
         for screen, skip, record in (("unlocked", "", "ran"), ("locked", "TestA|TestB", "skipped")):

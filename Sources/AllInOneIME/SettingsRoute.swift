@@ -14,7 +14,7 @@ extension SettingsView {
     }
 
     func leave(to page: SettingsPage) {
-        model.route = SettingsRoute()
+        if model.route != SettingsRoute() { model.route = SettingsRoute() }
         self.page = page
     }
 

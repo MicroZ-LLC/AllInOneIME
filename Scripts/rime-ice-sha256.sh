@@ -1,10 +1,12 @@
 #!/bin/bash
 # Writes Scripts/rime-ice-files.sha256, the list Scripts/check-bundle-licenses.sh stops rime-ice's files by (by their
 # content, so a copy under another name is stopped too): the SHA-256 of every file, but empty ones, of rime-ice's release
-# zip the Makefile pins (RIME_ICE_ZIP, which `make deps` downloads into ThirdParty and checks), with its path in the zip.
-# Run it again when the Makefile pins another release:
+# zip, with its path in the zip. The Chinese language pack is built from that zip in MicroZ-LLC/AllInOneIME-languages:
+# versions.mk there names the release (RIME_ICE_TAG) and the zip's SHA-256. Run this again when the pack the Makefile pins
+# (PACK_VERSION) is made from another release; `make deps` stops until then. Name the zip rime-ice-<tag>-full.zip, since
+# `make deps` reads the tag from the list's second line:
 #
-#   Scripts/rime-ice-sha256.sh "${ALLINONEIME_THIRDPARTY:-ThirdParty}/rime-ice-<tag>-full.zip" > Scripts/rime-ice-files.sha256
+#   Scripts/rime-ice-sha256.sh rime-ice-<tag>-full.zip > Scripts/rime-ice-files.sha256
 #
 # Usage: Scripts/rime-ice-sha256.sh ZIP
 set -eu

@@ -223,7 +223,7 @@ something, never naming them.
   in English from now on"). Only such switches count, never one in the middle of typing; Code counts like a language.
   Learning never changes the default input (the first chip). To change what an app learned, do the same with another
   input; to forget it, the input menu's This App shows "Starts in English (learned)" with Forget, as does Settings →
-  Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
+  More Settings → Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
 - **Spaces between Chinese and English** are learned the same way, one habit for every app (see [Input](input.md)):
   Learned lists a row while it is on, and forgetting it, or Forget All, turns it off.
 - **Previous per-app settings.** What an earlier version set for an app, and Settings doesn't set any more, still works

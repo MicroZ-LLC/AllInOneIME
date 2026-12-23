@@ -34,9 +34,6 @@ let usage = """
       --install-pack ID [--library URL] [--key BASE64] [--packs-dir DIR]
                         download and install a language pack (zh-pinyin) as Settings does; plain http
                         is allowed to this Mac only, for a test server
-      --adopt-pack DATA [VERSION]
-                        install the Chinese pack from a Rime data folder (ThirdParty/rime-data, or an
-                        older app's Contents/SharedSupport/rime) without downloading
       --version         print this bundle's version
       --check-update [--manifest-url URL] [--key BASE64]
                         check for a new version as Settings → About does (signed update-v2.json); plain
@@ -129,8 +126,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
     MainActor.assumeIsolated { ChineseStart.shared.beginAndLaunchPacks(started: showStart) }
-    MainActor.assumeIsolated { InputSourceStatus.shared.start() }
-    MainActor.assumeIsolated { UpdateController.shared.start() }
+    MainActor.assumeIsolated { InputSourceStatus.shared.start(); UpdateController.shared.start() }
     if UpdateLocations.runningIsInstalled {
         IdentityFinish.system(say: { line in log.notice("\(line, privacy: .public)") }).start()
     }
@@ -165,7 +161,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
 
 func prepareDictionaries() {
     guard RimeDirectories.shared != nil else {
-        print("dictionaries: no Chinese pack (English only; Chinese is added in Settings → Input with +)")
+        print("dictionaries: no Chinese pack (English only; Chinese is added in Settings → Common with Add…)")
         return
     }
     let started = Date()
@@ -330,22 +326,6 @@ func installPack(_ arguments: [String]) -> Int32 {
     }
 }
 
-func adoptPack(_ arguments: [String]) -> Int32 {
-    guard let path = arguments.first else {
-        printError("usage: --adopt-pack DATA [VERSION]")
-        return 2
-    }
-    do {
-        let record = try LanguagePackStore().adopt(.chinesePinyin, from: URL(fileURLWithPath: path),
-                                                   version: arguments.count > 1 ? arguments[1] : "0.0.0", withLua: true)
-        print("pack:        \(LanguagePack.chinesePinyin.id) \(record.version) (\(record.source.rawValue))")
-        return 0
-    } catch {
-        printError("✗ \((error as? LocalizedError)?.errorDescription ?? "\(error)")")
-        return 1
-    }
-}
-
 signal(SIGPIPE, SIG_IGN)
 
 Platform.current = .mac
@@ -420,8 +400,6 @@ case "--page-context":
     PageContextReader.releaseThenExit(pid: chrome.processIdentifier, status: 0)
 case "--install-pack":
     exit(installPack(Array(arguments.dropFirst())))
-case "--adopt-pack":
-    exit(adoptPack(Array(arguments.dropFirst())))
 case "--check-update":
     exit(UpdateCommands.check(Array(arguments.dropFirst())))
 case "--install-update":

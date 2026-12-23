@@ -45,7 +45,7 @@ final class KeyGuard {
 
     func isAttached(_ owner: AnyObject) -> Bool { disabled || self.owner === owner }
 
-    func handedOver(_ event: NSEvent) { keyTap.handedOver(Int64(event.keyCode)) }
+    func handedOver(_ event: NSEvent) { keyTap.handedOver(Int64(event.keyCode), flags: UInt64(event.modifierFlags.rawValue)) }
 
     func detach(_ owner: AnyObject) {
         guard self.owner === owner else { return }
@@ -55,6 +55,8 @@ final class KeyGuard {
         keyTap.state.withLock { $0.detach() }
         if tap != nil { keyTap.enable() }
     }
+
+    var isAnswering: Bool { answering != nil }
 
     var field: UInt64? { answering ?? keyTap.state.withLock { $0.attached ? $0.generation : nil } }
 
@@ -197,6 +199,7 @@ private final class KeyTap: @unchecked Sendable {
         if type == .flagsChanged { return takes(modifier: event) ? nil : pass }
         let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags.rawValue
         let keyDown = type == .keyDown
+        if keyDown { RecentInput.shared.seen(.key) }
         let (route, generation, moved) = state.withLock { state -> (KeyTapState.Route, UInt64, Bool) in
             let route = state.route(keyDown: keyDown, keyCode: code, flags: flags)
             if keyDown, route == .pass { state.wentOn(keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime) }
@@ -212,22 +215,27 @@ private final class KeyTap: @unchecked Sendable {
             if type == .keyDown, code == 9, held == .maskCommand { answerLater(event, generation: generation) }
             return nil
         case .askMain:
-            waitForHandOver()
+            guard mayAsk(code, flags: flags, pressedAt: event.timestamp) else { return pass }
             return ask(event, code: code, generation: generation) ? nil : pass
         }
     }
 
-    func handedOver(_ keyCode: Int64) {
+    func handedOver(_ keyCode: Int64, flags: UInt64) {
         let awaited = state.withLock { state in
-            state.handedOver(keyCode: keyCode)
+            state.handedOver(keyCode: keyCode, flags: flags)
             return state.handOverAwaited
         }
         if awaited { handOver.signal() }
     }
 
-    private func waitForHandOver() {
-        while let seconds = state.withLock({ $0.waitForHandOver(at: ProcessInfo.processInfo.systemUptime) }) {
-            _ = handOver.wait(timeout: .now() + seconds)
+    private func mayAsk(_ code: Int64, flags: UInt64, pressedAt time: UInt64) -> Bool {
+        let pressed = KeyTapState.pressed(eventTime: time, now: ProcessInfo.processInfo.systemUptime)
+        while true {
+            switch state.withLock({ $0.order(keyCode: code, flags: flags, since: pressed, at: ProcessInfo.processInfo.systemUptime) }) {
+            case .ask: return true
+            case .follow: return false
+            case let .wait(seconds): _ = handOver.wait(timeout: .now() + seconds)
+            }
         }
     }
 
@@ -305,8 +313,7 @@ private final class KeyTap: @unchecked Sendable {
         let answer = answerFromMain(event, generation: generation), flags = event.flags.rawValue
         let took = state.withLock { state in
             guard state.attached, state.generation == generation else { return true }
-            if answer != false { state.took(keyCode: code) } else { state.passed(flags: flags) }
-            return answer != false
+            return state.answered(answer, keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime)
         }
         if answer == nil { log.error("the key tap kept a key: no answer in \(KeyGuard.askLimit, privacy: .public) s") }
         return took
