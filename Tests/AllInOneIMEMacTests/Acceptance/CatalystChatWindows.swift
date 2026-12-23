@@ -83,6 +83,17 @@ struct ChatRow: Sendable {
         row.shift = shift
         return row
     }
+
+    var unmarked: ChatRow {
+        var row = self
+        row.told = told.replacingOccurrences(of: WhatsAppWindow.mark, with: "")
+        return row
+    }
+
+    var typedInWhatsApp: String {
+        guard told.contains(WhatsAppWindow.mark) else { return told }
+        return words + (told.contains(WhatsAppWindow.date) ? "\n" + WhatsAppWindow.date : "")
+    }
 }
 
 extension [ChatRow] {
@@ -203,12 +214,22 @@ struct WhatsAppWindow: ChatWindow {
     var rows: [ChatRow]
     var realList: ChatElement?
 
-    static func theirs(_ words: String) -> ChatRow {
-        ChatRow(words: words, told: "message, \(words), 3:33 PM, Received from Anna Brown", side: "them")
+    static let mark = "\u{200E}", date = "March 23", earlier = date + ", at 10:36\u{202F}PM", today = "3:33\u{202F}PM"
+
+    static func theirs(_ words: String, at time: String = earlier) -> ChatRow {
+        ChatRow(words: words, told: "\(mark)message, \(words), \(time), \(mark)Received from Anna Brown", side: "them")
     }
 
-    static func mine(_ words: String) -> ChatRow {
-        ChatRow(words: words, told: "Your message, \(words), 3:33 PM, Sent to Anna Brown", side: "me")
+    static func mine(_ words: String, at time: String = earlier) -> ChatRow {
+        ChatRow(words: words, told: "\(mark)Your message, \(words), \(time), \(mark)Sent to Anna Brown, \(mark)Red", side: "me")
+    }
+
+    static func photo(at time: String = earlier) -> ChatRow {
+        ChatRow(words: "", told: "\(mark)Your photo, \(time), \(mark)Sent to Anna Brown, \(mark)Red", side: "me", width: 240)
+    }
+
+    static func voice(_ length: String) -> ChatRow {
+        ChatRow(words: "", told: "\(mark)Your voice message, \(length), \(mark)Sent to Anna Brown", side: "me", width: 240, role: "AXButton")
     }
 
     static func day(_ text: String) -> ChatRow { ChatRow(kind: .note, words: text, told: text, width: 70) }
@@ -227,7 +248,9 @@ struct WhatsAppWindow: ChatWindow {
 
     private func element(_ row: ChatRow, at y: CGFloat) -> ChatElement {
         let id = "WAMessageBubbleTableViewCell"
-        guard row.side == nil else { return ChatElement(role: "AXStaticText", id: id, description: row.told, frame: bubble(row, at: y)) }
+        guard row.side == nil else {
+            return ChatElement(role: row.role.isEmpty ? "AXStaticText" : row.role, id: id, description: row.told, frame: bubble(row, at: y))
+        }
         let middle = CGRect(x: pane.midX - row.width / 2 + row.shift, y: y + 10, width: row.width, height: 14)
         guard row.role.isEmpty else { return ChatElement(role: row.role, id: id, description: row.told, frame: middle) }
         let date = ChatElement(role: headings, description: row.told, frame: middle)

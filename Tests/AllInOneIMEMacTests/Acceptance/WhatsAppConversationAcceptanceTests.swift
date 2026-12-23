@@ -19,13 +19,13 @@ struct WhatsAppConversationAcceptanceTests {
         window.headings = headings
         let read = try window.reply()
         #expect(read.messages == [
-            "them: message, Are you at home, 3:33 PM, Received from Anna Brown",
-            "me: Your message, Not yet, 3:33 PM, Sent to Anna Brown",
+            "them: \u{200E}message, Are you at home, March 23, at 10:36\u{202F}PM, \u{200E}Received from Anna Brown",
+            "me: \u{200E}Your message, Not yet, March 23, at 10:36\u{202F}PM, \u{200E}Sent to Anna Brown, \u{200E}Red",
             "Mon, Dec. 21",
-            "them: message, Yes, 3:33 PM, Received from Anna Brown",
-            "me: Your message, \(Self.long), 3:33 PM, Sent to Anna Brown",
-            "them: message, Is the room free at noon now, 3:33 PM, Received from Anna Brown",
-            "me: Your message, It is, 3:33 PM, Sent to Anna Brown",
+            "them: \u{200E}message, Yes, March 23, at 10:36\u{202F}PM, \u{200E}Received from Anna Brown",
+            "me: \u{200E}Your message, \(Self.long), March 23, at 10:36\u{202F}PM, \u{200E}Sent to Anna Brown, \u{200E}Red",
+            "them: \u{200E}message, Is the room free at noon now, March 23, at 10:36\u{202F}PM, \u{200E}Received from Anna Brown",
+            "me: \u{200E}Your message, It is, March 23, at 10:36\u{202F}PM, \u{200E}Sent to Anna Brown, \u{200E}Red",
         ])
         #expect(read.latestIsYours)
     }
@@ -63,6 +63,6 @@ struct WhatsAppConversationAcceptanceTests {
         let rows = [W.theirs("Yes"), W.mine("It is"), W.day("Mon, Dec. 21"), W.theirs("Good")]
         let typing = try W(rows: rows).element.typing(in: W.app)
         #expect(typing.name == "Anna Brown")
-        #expect(typing.messages == String(rows.filter { $0.side != nil }.map(\.told).joined(separator: "\n").suffix(AutoLanguage.scanned)))
+        #expect(typing.messages == "Yes\nMarch 23\nIt is\nMarch 23\nGood\nMarch 23")
     }
 }

@@ -38,19 +38,18 @@ struct CatalystChatOtherAppsAcceptanceTests {
 
     @Test(arguments: others)
     func m6_aWindowLikeTheOneOfWhatsAppInAnotherAppIsReadAsBefore(app: String?) throws {
-        let told = [
-            "message, Yes, 3:33 PM, Received from Anna Brown", "Your message, It is, 3:33 PM, Sent to Anna Brown", "Mon, Dec. 21",
-            "message, Good, 3:33 PM, Received from Anna Brown",
-        ]
-        try expect(Self.whatsApp.element, in: app, isReadAs: .conversation(name: "Anna Brown", messages: told, rows: false),
-                   typing: told.joined(separator: "\n"), name: "Anna Brown")
+        for rows in [Self.whatsApp.rows, Self.whatsApp.rows.map(\.unmarked)] {
+            let told = rows.map(\.told)
+            try expect(A(rows: rows).element, in: app, isReadAs: .conversation(name: "Anna Brown", messages: told, rows: false),
+                       typing: String(told.joined(separator: "\n").suffix(AutoLanguage.scanned)), name: "Anna Brown")
+        }
     }
 
     @Test(arguments: others)
     func m6_notesInAWindowLikeTheOneOfWhatsAppInAnotherAppAreReadAsBefore(app: String?) throws {
         let rows = [WhatsAppNotesAcceptanceTests.encrypted, A.theirs("Yes"), A.mine("It is"), WhatsAppNotesAcceptanceTests.left]
         try expect(A(rows: rows).element, in: app, isReadAs: .conversation(name: "Anna Brown", messages: rows.map(\.told), rows: false),
-                   typing: rows.map(\.told).joined(separator: "\n"), name: "Anna Brown")
+                   typing: String(rows.map(\.told).joined(separator: "\n").suffix(AutoLanguage.scanned)), name: "Anna Brown")
     }
 
     static let words = ["Good morning", "Good morning to you", "Today, 3:33 PM", "Thank you", "Delivered"]

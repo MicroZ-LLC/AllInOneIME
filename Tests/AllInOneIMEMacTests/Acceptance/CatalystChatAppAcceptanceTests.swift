@@ -21,6 +21,15 @@ struct CatalystChatAppAcceptanceTests {
         #expect(read.typingName == MessagesWindow.name, "\(read)")
     }
 
+    @Test func theAppTakesTheTypingLanguageInWhatsAppFromWhatPeopleWrote() throws {
+        typealias Texts = WhatsAppTypedWordsAcceptanceTests
+        for (texts, language) in [(Texts.chinese, Language.chinese), (Texts.english, .english)] {
+            let read = try CatalystChatChild.read(WhatsAppWindow(rows: Texts.chat(texts)))
+            #expect(read.typing.map(Texts.words) == texts.flatMap { Texts.words($0) + Texts.words(WhatsAppWindow.date) }, "\(read)")
+            #expect(MessagesTypingLanguageAcceptanceTests.language(of: read.typing) == language, "\(read)")
+        }
+    }
+
     @Test func theAppReadsWhatsAppForAReplyWithEveryMessageUnderItsSide() throws {
         let window = WhatsAppConversationAcceptanceTests.measured
         let read = try CatalystChatChild.read(window)

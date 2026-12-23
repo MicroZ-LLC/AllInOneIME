@@ -26,12 +26,12 @@ struct WhatsAppNotesAcceptanceTests {
         #expect(read.messages == [
             "Messages and calls are end-to-end encrypted",
             "Sun, Dec. 20",
-            "them: message, Are you at home, 3:33 PM, Received from Anna Brown",
-            "me: Your message, Not yet, 3:33 PM, Sent to Anna Brown",
+            "them: \u{200E}message, Are you at home, March 23, at 10:36\u{202F}PM, \u{200E}Received from Anna Brown",
+            "me: \u{200E}Your message, Not yet, March 23, at 10:36\u{202F}PM, \u{200E}Sent to Anna Brown, \u{200E}Red",
             "Ben created this group",
             "Mon, Dec. 21",
-            "them: message, Yes, 3:33 PM, Received from Anna Brown",
-            "me: Your message, It is, 3:33 PM, Sent to Anna Brown",
+            "them: \u{200E}message, Yes, March 23, at 10:36\u{202F}PM, \u{200E}Received from Anna Brown",
+            "me: \u{200E}Your message, It is, March 23, at 10:36\u{202F}PM, \u{200E}Sent to Anna Brown, \u{200E}Red",
         ])
         #expect(read.latestIsYours, "\(read.messages)")
         #expect(read.name == "Anna Brown")
@@ -58,7 +58,7 @@ struct WhatsAppNotesAcceptanceTests {
     }
 
     static func typed(_ rows: [ChatRow]) -> String {
-        String(rows.filter { $0.side != nil }.map(\.told).joined(separator: "\n").suffix(AutoLanguage.scanned))
+        String(rows.filter { $0.side != nil }.map(\.typedInWhatsApp).joined(separator: "\n").suffix(AutoLanguage.scanned))
     }
 
     @Test(arguments: notes.indices, ["AXHeading", "AXStaticText"])

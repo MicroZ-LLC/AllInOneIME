@@ -19,7 +19,7 @@ struct CatalystShortChatAcceptanceTests {
             }
         }
         func window(_ rows: [ChatRow]) -> any ChatWindow { self == .messages ? M(rows: rows) : A(rows: rows) }
-        func typed(_ row: ChatRow) -> String { self == .messages ? row.words : row.told }
+        func typed(_ row: ChatRow) -> String { self == .messages ? row.words : row.typedInWhatsApp }
     }
 
     static let long = String(repeating: "今天晚上一起吃饭吧", count: 30)
@@ -77,7 +77,7 @@ struct CatalystShortChatAcceptanceTests {
         }
         let told = rows.map(\.told)
         #expect(try A(rows: rows).element.reply(in: app) == .conversation(name: A.name, messages: told, rows: false))
-        #expect(try A(rows: rows).element.typing(in: app).messages == told.joined(separator: "\n"))
+        #expect(try A(rows: rows).element.typing(in: app).messages == String(told.joined(separator: "\n").suffix(AutoLanguage.scanned)))
         #expect(try A(rows: rows + [A.mine(Self.long)]).element.typing(in: app).messages == nil)
     }
 

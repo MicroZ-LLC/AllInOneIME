@@ -18,7 +18,7 @@ struct CatalystChatCutShortAcceptanceTests {
         }
 
         var typed: Set<String> {
-            let texts = rows.filter { $0.side != nil || app == A.app }.map { app == A.app ? $0.told : $0.words }
+            let texts = rows.filter { $0.side != nil || app == A.app }.map { app == A.app ? $0.typedInWhatsApp : $0.words }
             return Set(texts.flatMap { $0.split(whereSeparator: \.isWhitespace).map(String.init) })
         }
     }
