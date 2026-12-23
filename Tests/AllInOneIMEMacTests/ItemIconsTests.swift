@@ -88,8 +88,9 @@ struct ItemIconsTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let image = try #require(ItemIcons.finderIcon(folder.path))
         #expect(image.size == NSSize(width: ItemIcons.size, height: ItemIcons.size))
-        let pixels = image.representations.first.map { NSSize(width: $0.pixelsWide, height: $0.pixelsHigh) }
-        #expect(pixels == NSSize(width: ItemIcons.size * 2, height: ItemIcons.size * 2), "\(String(describing: pixels))")
+        let bitmap = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let pixels = Int(ItemIcons.size * ItemIcons.scale)
+        #expect(bitmap.width == pixels && bitmap.height == pixels, "\(bitmap.width) x \(bitmap.height), not \(pixels) x \(pixels)")
         #expect(ItemIcons.finderIcon(folder.appendingPathComponent("gone.txt").path) == nil)
     }
 
