@@ -48,7 +48,6 @@ struct PluginLibraryPage<Extensions: View>: View {
         }
         .onChange(of: model.config) { stage.config = model.config }
         .onChange(of: model.spot, initial: true) { if let tab = model.spot?.commandsTab { show(tab) } }
-        .onChange(of: tab == .plugins || searching, initial: true) { _, needsLibrary in if needsLibrary { model.refreshLibrary() } }
         .onChange(of: searching) { if !searching { model.commandsPlace.searchEnded() } }
         .onDisappear { stage.leave() }
         .onExitCommand { query = "" }
