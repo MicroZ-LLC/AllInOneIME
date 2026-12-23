@@ -12,14 +12,6 @@ enum CodeInputSettings {
         }
     }
 
-    static func languages(_ config: Config, installed: [CodingLanguagePack]) -> [(language: String, title: String)] {
-        var all = CodingLanguagePack.offered
-        for language in installed.map(\.language) + [config.codingLanguage].compactMap({ $0 }) where !all.contains(where: { $0.language == language }) {
-            all.append((language, CodingLanguagePack.title(of: language, installed: installed)))
-        }
-        return all
-    }
-
     static func summary(_ key: SwitchKey) -> String {
         key == .capsLock
             ? tr("在输入语言后面，按大写锁定键切到它：列出这种编程语言的关键字和代码片段",
@@ -84,7 +76,7 @@ struct CodeOptions: View {
         if let language = model.config.codingLanguage {
             Section {
                 Picker(selection: Binding(get: { language }, set: { CodeInputSettings.pick($0, model: model) })) {
-                    ForEach(CodeInputSettings.languages(model.config, installed: packs.installed), id: \.language) { offered in
+                    ForEach(CodingLanguagePack.choices(model.config, installed: packs.installed), id: \.language) { offered in
                         Text(offered.title + (packs.installed.contains { $0.language == offered.language }
                                               ? "" : tr("（下载语言包）", " (downloads a language pack)")))
                             .tag(offered.language)

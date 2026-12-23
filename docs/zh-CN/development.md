@@ -5,6 +5,7 @@
 ```sh
 make test         # 单元测试，加上用真实 Rime 引擎跑的测试（和 make strings-check）：就是 make test-mac
 make test-mac     # Mac App 的测试，包括 Rime 的，以及固定版本的核心里要运行输入法的那些测试
+make test-pack    # 从一个语言包库安装语言包，再用它打字（PACK_LIBRARY、PACK_KEY、PACK_ID）
 make lint         # 每个改动都要过的静态检查：SwiftLint 和文件大小棘轮（只拦新问题）、make strings-check、核心的固定版本
 make check        # 先 make lint 再 make test：CI 对每个 pull request 的要求
 make strings      # 把新的界面文字加进 Resources/Localizable.xcstrings，不再用的标成 stale

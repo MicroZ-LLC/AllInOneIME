@@ -187,7 +187,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen test-pack all deps pack packs coding-packs install-pack build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -715,6 +715,11 @@ test-mac: deps strings-check
 # skipped them because the Mac mini's screen was locked (TEST_SKIP, a regular expression of test names).
 test-screen: deps
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) swift test --filter "$$(paste -sd'|' - < Scripts/on-screen-tests.txt)"
+
+# A language pack from a library, installed and typed with (Scripts/test-pack.sh): the languages repository runs it at
+# release tags before it publishes a pack. PACK_LIBRARY: the library's address; PACK_KEY: its public key, base64.
+test-pack: deps
+	$(TEST_AWS) $(TEST_THREADS) Scripts/test-pack.sh "$(PACK_LIBRARY)" "$(PACK_KEY)" "$(PACK_ID)" "$(ZHUYIN_FILES)" "$(WUBI_FILES)"
 
 # The static checks, the gate every change passes before it merges (AGENTS.md; CI's quality.yml runs it on each PR):
 # SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/oversized-files.txt), both against this repository's
