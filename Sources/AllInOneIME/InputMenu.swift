@@ -57,7 +57,7 @@ extension AllInOneIMEInputController {
         outputItem.submenu = outputs
         menu.addItem(outputItem)
 
-        let coding = current.codingLanguage.map { CodingLanguagePack.title(of: $0) }
+        let coding = current.codingLanguage.map(AppProfileText.codingTitle)
         let inputNames = current.inputs.map {
             SessionText.inputName($0, language: UIText.language, coding: coding, chinese: current.typedChinese)
         }
@@ -220,7 +220,7 @@ extension AllInOneIMEInputController {
             }
             let packs = CodingPackManager.shared
             if !packs.installed.contains(where: { $0.language == language }) {
-                let title = CodingLanguagePack.title(of: language)
+                let title = AppProfileText.codingTitle(language)
                 showNotice(tr("正在下载 \(title) 编程语言包，好了就切到代码（\(title)）", "Downloading the \(title) coding pack: Code is in \(title) once it's in"),
                            client: nil)
             }
