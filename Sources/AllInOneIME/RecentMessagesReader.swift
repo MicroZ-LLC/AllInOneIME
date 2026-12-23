@@ -31,6 +31,6 @@ enum RecentMessagesReader {
     }
 
     private static func touched(since made: TimeInterval) -> Bool {
-        InputEvents.used(InputEvents.buttons + [.keyDown], within: ProcessInfo.processInfo.systemUptime - made)
+        RecentInput.shared.used([.button, .key], within: ProcessInfo.processInfo.systemUptime - made)
     }
 }
