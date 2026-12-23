@@ -133,12 +133,14 @@ struct DraftKeeperReaders {
     var sourceIsOurs: @MainActor () -> Bool = { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID }
     var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
     var frontmostProcess: @Sendable () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    var clickedProcess: @MainActor (CGPoint) -> pid_t? = { ClickedApp.process(at: $0) }
     var distributed: NotificationCenter = DistributedNotificationCenter.default()
 }
 
 struct TypedIn {
     let identity: FieldIdentity?
     var noElement = false
+    var front: pid_t?
 }
 
 @MainActor
@@ -165,6 +167,7 @@ final class DraftKeeper {
         var element: FieldIdentity?
         var noElement = false
         let app: FieldApp
+        var front: pid_t?
     }
     private var expiry: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
@@ -183,6 +186,7 @@ final class DraftKeeper {
                     self.typing?.told = true
                     self.typing?.element = read.field
                     self.typing?.noElement = !read.told
+                    self.typing?.front = self.readers.frontmostProcess()
                     self.watchField(of: controller)
                 }
             }
@@ -193,7 +197,7 @@ final class DraftKeeper {
         guard let typing, let element = typing.element, typing.by.value === controller else { return }
         watching += 1
         askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element,
-                       front: readers.frontmostProcess(), app: typing.app))
+                       front: typing.front, app: typing.app))
     }
 
     private struct Watch: Sendable {
@@ -236,7 +240,7 @@ final class DraftKeeper {
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
               typing.element?.secure != true else { return nil }
-        return TypedIn(identity: typing.element, noElement: typing.noElement)
+        return TypedIn(identity: typing.element, noElement: typing.noElement, front: typing.front)
     }
 
     func keep(for controller: AllInOneIMEInputController, element: TypedIn, caret: NSRange?) {
@@ -304,7 +308,7 @@ final class DraftKeeper {
                     }
                     self.forget()
                     self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field,
-                                         noElement: !now.told, app: app)
+                                         noElement: !now.told, app: app, front: self.readers.frontmostProcess())
                     controller.showKeptDraft(client: held.value)
                     self.watchField(of: controller)
                 }

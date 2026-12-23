@@ -152,11 +152,13 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 
-- **A draft kept for its field.** When a field loses the focus without a click, what you were typing is kept and comes
-  back in that field only. The input method tells the field through Accessibility: where it cannot (Accessibility not
-  allowed, or a page that does not tell its fields apart), the draft is dropped. WeChat is the exception: its draft comes
-  back to its chat box. So does an app built on Chromium that tells Accessibility no field at all, as Lark (not
-  the browsers the input method knows, not Teams), with the caret where it was (by code).
+- **A draft kept for its field.** When a field loses the focus to another app (⌘Tab, or a click there) or without a
+  click, what you were typing is kept and comes back in that field only. A click in the same app drops it, and so does
+  one where the input method cannot tell the app clicked, such as in an open or save panel (by code). The input method
+  tells the field through Accessibility: where it cannot (Accessibility not allowed, or a page that does not tell its
+  fields apart), the draft is dropped. WeChat is the exception: its draft comes back to its chat box. So does an app
+  built on Chromium that tells Accessibility no field at all, as Lark (not the browsers the input method knows, not
+  Teams), with the caret where it was (by code).
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open

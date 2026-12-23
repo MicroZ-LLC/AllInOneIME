@@ -561,7 +561,8 @@ enum ControllerOffMainChild {
         case "untrusted": OffMain.untrusted()
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")
         default:
-            guard KeptDrafts.run(arguments.first ?? "") || Stable079KeptDrafts.run(arguments.first ?? "") else {
+            guard KeptDrafts.run(arguments.first ?? "") || Stable079KeptDrafts.run(arguments.first ?? "")
+                || DraftClickAway.run(arguments.first ?? "") else {
                 print("FAIL way \(arguments.first ?? "")")
                 exit(3)
             }
