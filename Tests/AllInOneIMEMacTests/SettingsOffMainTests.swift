@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct SettingsOffMainTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -34,6 +34,14 @@ struct SettingsOffMainTests {
         #expect(lines.contains("READ other=false"), "read again as another window became key:\n\(output)")
         #expect(lines.contains("READ own=true"), "not read again as Settings became key:\n\(output)")
         #expect(lines.last == "DONE", "\(output)")
+    }
+
+    @Test func anUpdateKeepsAUsedAddonOnceAndNeverPutsARemovedOneBack() throws {
+        let output = try Self.run("addons")
+        let lines = output.split(separator: "\n").map(String.init)
+        #expect(lines.contains("ADDONS used first=true again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unused first=false again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unreadable first=error again=error"), "\(output)")
     }
 
     @Test func eachModelAWindowObservesIsWatchedOffTheMainThread() throws {
@@ -94,9 +102,11 @@ struct SettingsOffMainTests {
         try childSource.write(to: child, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
+        let library = scratch.appendingPathComponent("PluginLibraryChild.swift")
+        try PluginLibraryPageTests.childSource.write(to: library, atomically: true, encoding: .utf8)
         let executable = scratch.appendingPathComponent("settings-off-main")
         let swift = try SourceCompiler.compile(repository: repository,
-                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path] + others,
+                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
             let errors = swift.output.split(separator: "\n").filter { $0.contains("error:") }
@@ -155,6 +165,7 @@ struct SettingsOffMainTests {
                                    HostedService.host ?? "", nil, Date())
                 APIKeys.keychain = keychain
                 let model = SettingsWindow.shared.settings
+                model.library = PluginLibraryChild.stubbed
                 watch(model, "SettingsModel")
                 watch(model.aws, "AWSProfileModel")
                 watch(AssistantModel.shared, "AssistantModel")
@@ -174,8 +185,12 @@ struct SettingsOffMainTests {
                     SettingsWindow.shared.show(page: .common)
                     pump(2)
                     becomingKey(model)
+                case "library":
+                    PluginLibraryChild.run(model)
                 case "watched":
                     watched(model)
+                case "addons":
+                    usedAddons()
                 default:
                     say("FAIL unknown way \(way)")
                     _exit(2)
@@ -190,6 +205,29 @@ struct SettingsOffMainTests {
         }
 
         extension SettingsOffMainChild {
+            @MainActor static func usedAddons() {
+                var used = CommandUsage()
+                used.record("imessage")
+                for (name, usage, text) in [("used", used, "{}"), ("unused", CommandUsage(), "{}"), ("unreadable", used, "{")] {
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent("addons-\(UUID().uuidString).json")
+                    let suite = "addons-\(UUID().uuidString)"
+                    guard let defaults = UserDefaults(suiteName: suite), (try? Data(text.utf8).write(to: url)) != nil else { return say("FAIL no store") }
+                    func settle() { CommandNames.keepUsedAddons(configURL: url, defaults: defaults, usage: usage) }
+                    func has() -> String { (try? Config.load(from: url)).map { String($0.addonCommands?.contains("imessage") == true) } ?? "error" }
+                    settle()
+                    let first = has()
+                    if first == "true" {
+                        let store = SettingsStore(configURL: url)
+                        store.config.setAddon("imessage", installed: false)
+                        store.save()
+                    }
+                    settle()
+                    say("ADDONS \(name) first=\(first) again=\(has())")
+                    defaults.removePersistentDomain(forName: suite)
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+
             /// `SettingsWindow.concerns`, then the config file changed by something else: another window becoming key
             /// reads nothing, Settings' own window becoming key reads it again.
             @MainActor static func becomingKey(_ model: SettingsModel) {

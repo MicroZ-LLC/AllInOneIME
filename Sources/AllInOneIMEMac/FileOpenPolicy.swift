@@ -70,7 +70,7 @@ public enum FileOpenPolicy {
     @MainActor
     public static func open(_ path: String) {
         if let web = SearchResult(name: "", path: path).webURL {
-            NSWorkspace.shared.open(web)
+            NSWorkspace.shared.openWithoutWaiting(web)
             return
         }
         let url = URL(fileURLWithPath: path)
@@ -79,7 +79,7 @@ public enum FileOpenPolicy {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     if own, let opensOwnApp { return opensOwnApp() }
-                    if action == .reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { _ = NSWorkspace.shared.open(url) }
+                    if action == .reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { NSWorkspace.shared.openWithoutWaiting(url) }
                 }
             }
         }

@@ -18,7 +18,7 @@ struct AICommandsList: View {
     var body: some View {
         ForEach(rows) { row in
             HStack(spacing: 10) {
-                Text(model.config.commandTrigger + row.name).font(.body.weight(.semibold)).frame(minWidth: 92, alignment: .leading)
+                Text(model.config.commandPrefix + row.name).font(.body.weight(.semibold)).frame(minWidth: 92, alignment: .leading)
                 Text(row.summary).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if let preset = row.preset, preset.deleted {
@@ -29,6 +29,7 @@ struct AICommandsList: View {
                         .padding(.horizontal, 6).padding(.vertical, 1).background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
                 }
             }
+            .id(row.id)
             .opacity(row.preset?.deleted == true ? 0.55 : 1)
             .contentShape(Rectangle())
             .onTapGesture { if row.preset?.deleted != true { edit(row) } }
@@ -38,7 +39,7 @@ struct AICommandsList: View {
         Button(tr("＋ 新的 AI 命令", "＋ New AI Command")) { edit(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
             .buttonStyle(.link)
             .onAppear {
-                if open == nil, let id = Self.openedForImage, let row = rows.first(where: { $0.id == id }) { edit(row) }
+                if open == nil, let id = model.route.aiCommand ?? Self.openedForImage, let row = rows.first(where: { $0.id == id }) { edit(row) }
             }
             .confirmationDialog(tr("移除这个命令？", "Remove this command?"),
                                 isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {
@@ -47,7 +48,7 @@ struct AICommandsList: View {
                     (toDelete, open) = (nil, nil)
                 }
             } message: {
-                if let command = toDelete { Text(command.shownName(trigger: model.config.commandTrigger)) }
+                if let command = toDelete { Text(command.shownName(trigger: model.config.commandPrefix)) }
             }
         if open == "" { editor(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
     }

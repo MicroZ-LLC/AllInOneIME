@@ -274,10 +274,7 @@ final class ImagePreviewView: NSView {
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let radius = CandidateView.Metrics.cornerRadius
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: radius - 0.25, yRadius: radius - 0.25)
-        if drawsBackground || dark {
-            (drawsBackground ? CandidateView.background : CandidateView.glassBase).setFill()
-            shape.fill()
-        }
+        CandidateView.fillGround(shape, solid: drawsBackground, dark: dark)
         if let image {
             let frame = bounds.insetBy(dx: CandidateView.Metrics.padding, dy: CandidateView.Metrics.padding)
             let corners = NSBezierPath(roundedRect: frame, xRadius: CandidateView.Metrics.rowRadius, yRadius: CandidateView.Metrics.rowRadius)

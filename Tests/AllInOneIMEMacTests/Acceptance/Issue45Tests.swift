@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue45Tests {
     static let copied = "copied on the iPhone"
     static let answer = "first line\nsecond line"
@@ -141,7 +141,7 @@ enum Issue45Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue45-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue45-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let harness = scratch.appendingPathComponent("Harness.swift")
         try Issue45Harness.swift.replacingOccurrences(of: "CAN_PASTE_IN_TERMINAL", with: try canPasteInTerminal())

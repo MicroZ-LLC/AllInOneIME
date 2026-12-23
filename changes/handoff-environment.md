@@ -5,8 +5,8 @@ guide: none
 
 ## en
 
-- The session "Continue in …" opens in Terminal no longer takes over the process number, effort and other session
-  variables of a Claude Code or other agent that Terminal was started from. Settings you set yourself, such as
+- A conversation that you continue in Terminal ("Continue in …") no longer takes over the process number, effort and
+  other session variables of the Claude Code or other agent that Terminal was started from. Settings you set yourself, such as
   `CLAUDE_CONFIG_DIR` or `CLAUDE_CODE_USE_BEDROCK`, are kept.
 
 ## zh-CN

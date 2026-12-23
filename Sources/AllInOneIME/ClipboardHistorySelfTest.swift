@@ -14,6 +14,7 @@ extension SelfTest {
         controller.applySettings()
         testClipboardHistory(controller, client, snapshotDirectory: snapshotDirectory)
         testClipboardTextPreview(controller, client, snapshotDirectory: snapshotDirectory)
+        testClipboardCleanPaste(controller, snapshotDirectory: snapshotDirectory)
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()

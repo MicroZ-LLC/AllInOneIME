@@ -1,5 +1,6 @@
 import AllInOneIMECore
 import CoreGraphics
+import Foundation
 
 public enum ConversationRows {
     public struct Piece: Equatable, Sendable {
@@ -8,13 +9,16 @@ public enum ConversationRows {
         public var link = false
         public var label = false
         public var frame: CGRect?
+        public var sent: Date?
 
-        public init(text: String, row: Int? = nil, link: Bool = false, label: Bool = false, frame: CGRect? = nil) {
+        public init(text: String, row: Int? = nil, link: Bool = false, label: Bool = false, frame: CGRect? = nil,
+                    sent: Date? = nil) {
             (self.text, self.row, self.link, self.label, self.frame) = (text, row, link, label, frame)
+            self.sent = sent
         }
     }
 
-    public static func messages(_ pieces: [Piece], list: CGRect? = nil) -> [String] {
+    public static func messages(_ pieces: [Piece], list: CGRect? = nil, timeZone: TimeZone = .current) -> [String] {
         var rows: [[Piece]] = []
         var current: Int?
         for piece in pieces.reversed() {
@@ -25,9 +29,32 @@ public enum ConversationRows {
         }
         let sides = rows.map { side(of: $0, in: list) }
         let labelled = sides.contains(.them) && sides.contains(.me)
-        return zip(rows, sides).compactMap { row, side in
-            message(row).map { labelled && side != .unknown ? "\(side.rawValue): \($0)" : $0 }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var day: String?
+        return zip(rows, sides).flatMap { row, side -> [String] in
+            guard let text = message(row) else { return [] }
+            let line = labelled && side != .unknown ? "\(side.rawValue): \(text)" : text
+            guard let its = row.first?.sent.map({ dayLine($0, calendar) }), its != day else { return [line] }
+            day = its
+            return [its, line]
         }
+    }
+
+    private static let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    private static func dayLine(_ date: Date, _ calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        guard let year = parts.year, let month = parts.month, let day = parts.day, let weekday = parts.weekday else { return "" }
+        return weekdays[weekday - 1] + String(format: " %04d-%02d-%02d", year, month, day)
+    }
+
+    private static let sentTimes: Range<TimeInterval> = 1_000_000_000..<4_102_444_800
+
+    public static func sent(_ id: String?) -> Date? {
+        guard isMessageID(id), let stamp = id?.split(separator: "_").last?.split(separator: ".").first,
+              let seconds = TimeInterval(stamp), sentTimes.contains(seconds) else { return nil }
+        return Date(timeIntervalSince1970: seconds)
     }
 
     static func side(of row: [Piece], in list: CGRect?) -> ChatTranscript.Speaker {

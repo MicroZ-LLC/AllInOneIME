@@ -62,8 +62,8 @@ struct MagicKeyCard: View {
     }
 
     private var card: some View {
-        HStack(alignment: .top, spacing: 16) {
-            bigKey.frame(width: MagicKeyLayout.cardKeyArea)
+        HStack(alignment: .center, spacing: MagicKeyLayout.cardGap) {
+            bigKey.fixedSize()
             summary
         }
     }
@@ -87,7 +87,7 @@ struct MagicKeyCard: View {
     }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .trailing, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(SettingsSpot.magicKey.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
                     .accessibilityHidden(true)
@@ -95,7 +95,7 @@ struct MagicKeyCard: View {
                     .buttonStyle(.link).font(.callout)
                     .transaction { $0.animation = nil }
             }
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .trailing, spacing: 3) {
                 if let chord, case let .taken(takers)? = status.check {
                     taken(chord, takers)
                 } else {
@@ -109,8 +109,8 @@ struct MagicKeyCard: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .padding(.top, MagicKeyLayout.cardTextTop)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.trailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func example(_ chord: KeyShortcut) -> some View {

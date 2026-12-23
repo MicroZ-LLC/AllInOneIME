@@ -85,7 +85,7 @@ enum Issue35Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue35-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue35-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let harness = scratch.appendingPathComponent("Harness.swift")
         try Issue35Harness.swift.write(to: harness, atomically: true, encoding: .utf8)

@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct KeptDraftOtherAppFieldAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try KeptDraftOtherAppFieldChild.run(way, in: .focus) }
     static func poll(_ way: String) throws -> [String: String] { try KeptDraftOtherAppFieldChild.run(way, in: .poll) }

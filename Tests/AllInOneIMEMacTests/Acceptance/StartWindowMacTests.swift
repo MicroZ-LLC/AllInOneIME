@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct StartWindowMacTests {
     typealias Child = StartWindowChild
 
@@ -239,7 +239,7 @@ enum StartWindowChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("start122-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("start122-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -367,7 +367,7 @@ enum StartInstallerChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("start122-installer-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("start122-installer-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIMEInstaller")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

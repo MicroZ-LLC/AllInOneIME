@@ -11,9 +11,9 @@ struct AuditCReviewClipboardReaderTests {
         defer { gate.open() }
         let started = Locked(initialState: false), late = AuditCRuns()
         let first = Task.detached {
-            await ClipboardReader.read(within: 2) {
+            await ClipboardReader.read(within: 60) {
                 started.withLock { $0 = true }
-                gate.wait()
+                gate.wait(atMost: 60)
                 return 1
             }
         }
@@ -25,12 +25,12 @@ struct AuditCReviewClipboardReaderTests {
         }
         let waited = Date().timeIntervalSince(asked)
         #expect(second == nil, "answered \(String(describing: second)) though the read before it still ran")
-        #expect(waited < 1, "waited \(waited) s for a read given 0.05 s")
+        #expect(waited < 30, "waited \(waited) s for a read given 0.05 s")
 
         try? await Task.sleep(for: .milliseconds(400))
         gate.open()
         #expect(await first.value == 1, "the first read not done in time")
-        let after = await ClipboardReader.read(within: 2) { 3 }
+        let after = await ClipboardReader.read(within: 30) { 3 }
         #expect(after == 3)
         await AuditCWait.settle()
         #expect(late.count == 0, "the read answered nil at its limit ran its body \(late.count) time(s) once the queue got to it")

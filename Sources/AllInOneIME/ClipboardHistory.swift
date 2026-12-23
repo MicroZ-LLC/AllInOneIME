@@ -89,6 +89,6 @@ enum ClipboardHistoryShared {
     }
 
     static func openPrivacyPage() {
-        NSWorkspace.shared.open(privacyPage)
+        NSWorkspace.shared.openWithoutWaiting(privacyPage)
     }
 }

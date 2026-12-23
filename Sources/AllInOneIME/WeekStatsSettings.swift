@@ -51,7 +51,7 @@ enum WeekStatsShared {
         let index = LiveExtensions.current(config)
         let catalog = Command.catalog(config.customCommands, plugins: LivePlugins.current(),
                                       scripts: index.enabled(config.disabledExtensions),
-                                      snippets: index.enabledSnippets(config.disabledExtensions))
+                                      snippets: index.enabledSnippets(config.disabledExtensions), absent: config.absentAddons)
         let byName = Dictionary(catalog.map { (CommandName(id: $0.name, source: WeekStats.CommandSource($0)), $0) },
                                 uniquingKeysWith: { first, _ in first })
         return { command in

@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelSettingsButtonAcceptanceTests {
     @Test func withoutShowsSettingsThereIsNoGearAndTheLayoutIsUnchanged() throws {
         try SettingsButtonChild.run("absent")

@@ -4,6 +4,7 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEMac
 
+@Suite(.removesItsScratch)
 struct InstantFilesTests {
     let root: URL
 
@@ -486,15 +487,20 @@ struct InstantFilesTests {
 
     @Test func aNameSearchEndsAtOnceWhenCancelledWhileSpotlightLooks() async throws {
         try await againstSpotlight {
-            let spotlight = Spotlight(until: .now() + 60)
-            let found = timedNames(spotlight, "", in: ["/System/Library"])
-            #expect(await Timing.eventually { spotlight.isAsking })
-            try await Task.sleep(for: .milliseconds(5))
-            let cancelling = Date()
-            spotlight.cancel()
-            let (names, returned) = await found.value
-            #expect(names == nil)
-            #expect(returned.timeIntervalSince(cancelling) < 1, "\(returned.timeIntervalSince(cancelling)) s")
+            let spotlight = Spotlight(until: .now() + .seconds(Timing.longSleep))
+            let cancelledAt = Locked<Date?>(initialState: nil)
+            spotlight.queryRuns = { query in
+                query.queue.async {
+                    query.queue.async {
+                        cancelledAt.withLock { $0 = Date() }
+                        spotlight.cancel()
+                    }
+                }
+            }
+            let (names, returned) = await timedNames(spotlight, "", in: ["/System/Library"]).value
+            let cancelling = try #require(cancelledAt.withLock { $0 }, "the search ended before its cancel")
+            #expect(names == nil, "\(names?.count ?? 0) found")
+            #expect(returned.timeIntervalSince(cancelling) < Timing.wellBeforeLongSleep, "\(returned.timeIntervalSince(cancelling)) s")
             #expect(!spotlight.isAsking)
         }
         let cancelled = Spotlight(until: .now() + 10)

@@ -15,6 +15,20 @@ description: The key that opens the commands, and how to change it.
 3. Or click **Recommended** to use `⌥Space`.
 4. Press a combination anywhere, even right after a word. The commands open.
 
+## Open the last AI result again
+
+You left the field and want the answer back. You have 10 minutes.
+
+1. Go to the field you asked in.
+2. Type `@` and nothing after it.
+3. Choose the second row, such as **Last @improve · 3 versions**. It opens without asking the AI again.
+
+Nothing you typed or inserted is replaced by itself.
+
+- In chat apps where the input method cannot tell one chat from another, such as WeChat, the row is not shown.
+- In Slack it shows only in the chat you asked in.
+- A password field, a locked or sleeping Mac, or **Forget All** clears the result.
+
 ## Tips
 
 - The character opens the commands only at the start of a line, so `@` in an email address is typed as usual.

@@ -17,7 +17,7 @@ final class LanguagePackManager: ObservableObject {
     @Published private(set) var states: [String: State] = [:]
     var store = LanguagePackStore()
     var library = LanguagePackLibrary()
-    private var downloads: [String: Task<Void, Never>] = [:]
+    private var downloads: [String: (turn: UUID, task: Task<Void, Never>)] = [:]
     private var silentUpdate: Task<Void, Never>?
     private var startedSilently = false
     private var waitsForQuiet = false
@@ -134,50 +134,60 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func download(_ pack: LanguagePack, done: (@MainActor () -> Void)? = nil) {
-        guard downloads[pack.id] == nil else { return }
-        if silentUpdate != nil, states[pack.id] == .notInstalled, store.installed(pack) != nil {
-            states[pack.id] = nil
-            done?()
-            return
-        }
+        let earlier = downloads[pack.id]?.task
+        guard earlier?.isCancelled != false else { return }
+        let (turn, takesBackARemoval) = (UUID(), states[pack.id] == .notInstalled && store.installed(pack) != nil)
         states[pack.id] = .downloading(nil)
-        let (library, shell) = (library, shell(pack))
-        downloads[pack.id] = Task { [weak self] in
+        downloads[pack.id] = (turn, Task { [weak self] in
+            await earlier?.value
             await self?.silentUpdateStopped(pack)
-            if let self, case .installed = self.states[pack.id] {
-                self.downloads[pack.id] = nil
-                done?()
-                return
-            }
+            guard let self else { return }
             do {
-                let record = try await LanguagePackAutoUpdate.install(pack, library: library, shell: shell) { share in
-                    Task { @MainActor in
-                        guard let self, case .downloading = self.states[pack.id] else { return }
-                        self.states[pack.id] = .downloading(share)
-                    }
-                }
-                guard let self else { return }
-                self.downloads[pack.id] = nil
-                self.states[pack.id] = .installed(record)
-                log.notice("language pack \(pack.id, privacy: .public) \(record.version, privacy: .public) installed")
-                NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-                done?()
+                let record = try await installed(pack, orKept: takesBackARemoval)
+                if ended(pack, turn, .success(record)) { done?() }
             } catch {
-                guard let self else { return }
-                self.downloads[pack.id] = nil
-                let cancelled = Task.isCancelled || (error as? LanguagePackError) == .cancelled
-                if self.states[pack.id] != .notInstalled { self.states[pack.id] = cancelled ? nil : .failed(error.localizedDescription) }
-                log.error("language pack \(pack.id, privacy: .public) not installed: \(String(describing: error), privacy: .public)")
+                ended(pack, turn, .failure(error))
             }
+        })
+    }
+
+    private func installed(_ pack: LanguagePack, orKept kept: Bool) async throws -> LanguagePackRecord {
+        if case let .installed(record) = states[pack.id] { return record }
+        if kept, let record = store.installed(pack) { return record }
+        try Task.checkCancellation()
+        return try await LanguagePackAutoUpdate.install(pack, library: library, shell: shell(pack)) { share in
+            Task { @MainActor in
+                let packs = LanguagePackManager.shared
+                if case .downloading = packs.states[pack.id] { packs.states[pack.id] = .downloading(share) }
+            }
+        }
+    }
+
+    @discardableResult
+    private func ended(_ pack: LanguagePack, _ turn: UUID, _ result: Result<LanguagePackRecord, Error>) -> Bool {
+        let (isLast, isWanted) = (downloads[pack.id]?.turn == turn, states[pack.id] != .notInstalled)
+        if isLast { downloads[pack.id] = nil }
+        switch result {
+        case let .success(record):
+            log.notice("language pack \(pack.id, privacy: .public) \(record.version, privacy: .public) installed")
+            guard isWanted else { return false }
+            states[pack.id] = .installed(record)
+            NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+            return isLast
+        case let .failure(error):
+            let cancelled = Task.isCancelled || (error as? LanguagePackError) == .cancelled
+            if isLast, isWanted { states[pack.id] = cancelled ? nil : .failed(error.localizedDescription) }
+            log.error("language pack \(pack.id, privacy: .public) not installed: \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 
     func cancel(_ pack: LanguagePack) {
-        downloads[pack.id]?.cancel()
+        downloads[pack.id]?.task.cancel()
     }
 
     var isTransferring: Bool {
-        (silentUpdate != nil && !waitsForQuiet) || states.values.contains { if case .downloading = $0 { true } else { false } }
+        (silentUpdate != nil && !waitsForQuiet) || !downloads.isEmpty
     }
 
     func updateSilently() {
@@ -258,10 +268,11 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func remove(_ pack: LanguagePack) {
-        downloads[pack.id]?.cancel()
-        guard silentUpdate != nil, Self.silentPacks.contains(pack) else { return removeNow(pack) }
+        downloads[pack.id]?.task.cancel()
+        guard downloads[pack.id] != nil || silentUpdate != nil && Self.silentPacks.contains(pack) else { return removeNow(pack) }
         states[pack.id] = .notInstalled
         Task {
+            while let running = downloads[pack.id]?.task { await running.value }
             await silentUpdateStopped(pack)
             if states[pack.id] == .notInstalled { removeNow(pack) }
         }

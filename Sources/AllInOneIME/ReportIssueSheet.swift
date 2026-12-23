@@ -63,7 +63,7 @@ final class SettingsReportDraft: ObservableObject {
     func open() {
         guard let report else { return }
         ReportPictures.copyOwnWindow(SettingsWindow.shared.window?.contentView)
-        NSWorkspace.shared.open(report.url)
+        NSWorkspace.shared.openWithoutWaiting(report.url)
         cancel()
     }
 

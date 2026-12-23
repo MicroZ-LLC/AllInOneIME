@@ -6,9 +6,9 @@ extension KeyState {
     func label(missing: String) -> Text {
         switch self {
         case .saved, .shell:
-            return Text("✓").foregroundColor(.green) + Text(text(missing: missing).dropFirst()).foregroundColor(.primary)
+            return Text("✓").foregroundColor(.doneText) + Text(text(missing: missing).dropFirst()).foregroundColor(.primary)
         case .missing:
-            return Text(missing).foregroundColor(.orange)
+            return Text(missing).foregroundColor(.warningText)
         case .loading:
             return Text("")
         }
@@ -21,6 +21,7 @@ struct KeyRowContent: View {
     let prompt: String
     let removeTitle: (_ everywhere: Bool) -> String
     var removeMessage: String? = nil
+    var formFieldWidth: CGFloat? = nil
     let save: (String) -> Void
     let remove: (() -> Void)?
     @Binding var editing: Bool
@@ -33,17 +34,20 @@ struct KeyRowContent: View {
     var body: some View {
         Group {
             if state == .missing || editing {
-                VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: formFieldWidth == nil ? .trailing : .leading, spacing: 4) {
                     HStack {
-                        SecureField("", text: $text, prompt: Text(prompt))
+                        SecureField("", text: $text, prompt: formFieldWidth == nil ? Text(prompt) : nil)
                             .labelsHidden()
+                            .quietPrompt(prompt, shown: formFieldWidth != nil && text.isEmpty, inset: 8)
+                            .accessibilityLabel(prompt)
+                            .frame(maxWidth: formFieldWidth)
                             .focused($focused)
                             .onSubmit(commit)
                             .onExitCommand(perform: cancel)
                         Button(tr("保存", "Save"), action: commit).disabled(blank)
                         if state != .missing { Button(tr("取消", "Cancel"), action: cancel) }
                     }
-                    if state == .missing { state.label(missing: missing).font(.callout) }
+                    if state == .missing { state.label(missing: missing).font(formFieldWidth == nil ? .callout : .caption) }
                 }
             } else {
                 HStack(spacing: 8) {

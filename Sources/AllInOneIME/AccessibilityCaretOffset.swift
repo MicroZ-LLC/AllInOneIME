@@ -13,6 +13,7 @@ extension AllInOneIMEInputController {
         }
         let app = (client ?? clientOverride ?? self.client())?.bundleIdentifier()
         guard let app, AllInOneIMEInputController.chromiumApps.isWebViewHost(app), !services.secureInputActive() else {
+            if let app, services.emptiedUnseen(app), !services.secureInputActive() { return Self.readWhetherEmptied(app, told) }
             DispatchQueue.main.async { told(nil) }
             return
         }
@@ -24,6 +25,24 @@ extension AllInOneIMEInputController {
                 let milliseconds = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
                 log.notice("magic key: accessibility caret \(offset.map(String.init) ?? "nil", privacy: .public) in a stale host (\(milliseconds, privacy: .public) ms)")
                 DispatchQueue.main.async { told(offset) }
+            }
+        }
+    }
+
+    private static let emptiedReads: [TimeInterval] = [0.1, 0.4, 1]
+    @MainActor private static var emptiedAsks = 0
+
+    @MainActor
+    private static func readWhetherEmptied(_ app: String, _ told: @escaping @Sendable (Int?) -> Void) {
+        emptiedAsks += 1
+        let ask = emptiedAsks
+        for delay in emptiedReads {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                guard ask == emptiedAsks else { return }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    guard !SecureInput.isOn, let empty = FocusedField.tellsEmpty(in: app) else { return }
+                    DispatchQueue.main.async { told(empty ? 0 : nil) }
+                }
             }
         }
     }

@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct KeptDraftAppSwitchAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try KeptDraftAppSwitchChild.run(way) }
 

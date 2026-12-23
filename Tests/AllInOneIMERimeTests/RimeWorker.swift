@@ -29,6 +29,7 @@ enum RimeWorker {
         .merging(BracketKeysEnglishCandidateRimeTests.scenarios) { first, _ in first }
         .merging(LuaStandInRimeTests.scenarios) { first, _ in first }
         .merging(Audit078ARimeSchemaTests.scenarios) { first, _ in first }
+        .merging(RimeEndedBeforeExitAcceptanceTests.scenarios) { first, _ in first }
         .merging(PackTrialRimeAcceptanceTests.scenarios) { first, _ in first }
         .merging(RimeRestartAcceptanceTests.scenarios) { first, _ in first }
 

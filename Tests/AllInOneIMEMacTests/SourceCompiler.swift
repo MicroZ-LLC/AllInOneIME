@@ -31,7 +31,7 @@ public enum SourceCompiler {
         arguments += ["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]
         arguments += withCompanions(sources) + (try atStart(for: sources, repository: repository)) + extraObjects
             + (try libraryObjects(in: products)) + ["-o", executable.path]
-        Scratch.removeAtExit(executable)
+        TestScratch.removeWithSuite(executable.deletingLastPathComponent())
         try copyCoreResources(from: products, besides: executable)
         let asked = Date()
         turns.wait()
@@ -43,7 +43,7 @@ public enum SourceCompiler {
         guard let panel = sources.first(where: { $0.hasSuffix("/Sources/AllInOneIME/CandidatePanel.swift") }) else { return sources }
         let folder = URL(fileURLWithPath: panel).deletingLastPathComponent()
         let companions = ["CandidatePanel+Magnify.swift", "CandidatePanel+RowParts.swift", "CandidatePanel+Drawing.swift", "CandidatePanel+Pills.swift",
-                          "CandidatePanel+SettingsButton.swift"]
+                          "CandidatePanel+SettingsButton.swift", "CandidatePanel+Ground.swift"]
             .map { folder.appendingPathComponent($0).path }
             .filter { FileManager.default.fileExists(atPath: $0) && !sources.contains($0) }
         return sources + companions
@@ -93,7 +93,7 @@ public enum SourceCompiler {
             let source = folder.appendingPathComponent("\(name).swift")
             let initializer = folder.appendingPathComponent("\(name).c")
             let object = folder.appendingPathComponent("\(name).o")
-            Scratch.removeAtExit(object)
+            TestScratch.removeWithRun(folder)
             try swift.write(to: source, atomically: true, encoding: .utf8)
             try """
                 void allinoneime_tests_\(name)(void);
@@ -176,6 +176,7 @@ public enum SourceCompiler {
                             waited: TimeInterval = 0) throws -> (status: Int32, output: String) {
         let log = FileManager.default.temporaryDirectory
             .appendingPathComponent("source-compiler-\(UUID().uuidString).log")
+        TestScratch.removeWithRun(log)
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
         defer {
@@ -184,6 +185,7 @@ public enum SourceCompiler {
         }
         let driverTemp = FileManager.default.temporaryDirectory
             .appendingPathComponent("source-compiler-\(UUID().uuidString)", isDirectory: true)
+        TestScratch.removeWithRun(driverTemp)
         try FileManager.default.createDirectory(at: driverTemp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: driverTemp) }
         let process = Process()
@@ -205,33 +207,6 @@ public enum SourceCompiler {
                                + ((try? String(contentsOf: log, encoding: .utf8)) ?? ""))
         }
         return (process.terminationStatus, (try? String(contentsOf: log, encoding: .utf8)) ?? "")
-    }
-
-    private final class Scratch: @unchecked Sendable {
-        static let shared = Scratch()
-        private let lock = NSLock()
-        private var folders: Set<String> = []
-        private var registered = false
-
-        static func removeAtExit(_ executable: URL) {
-            let folder = executable.deletingLastPathComponent().standardizedFileURL
-            let temporary = FileManager.default.temporaryDirectory.standardizedFileURL
-            guard folder.deletingLastPathComponent().path == temporary.path, folder.path != temporary.path else { return }
-            shared.lock.lock()
-            defer { shared.lock.unlock() }
-            shared.folders.insert(folder.path)
-            if !shared.registered {
-                shared.registered = true
-                atexit { Scratch.shared.removeAll() }
-            }
-        }
-
-        private func removeAll() {
-            lock.lock()
-            let all = folders
-            lock.unlock()
-            for folder in all { try? FileManager.default.removeItem(atPath: folder) }
-        }
     }
 
     private struct CompileError: Error, CustomStringConvertible {

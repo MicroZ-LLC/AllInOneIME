@@ -350,6 +350,76 @@ while time.monotonic() < end:
         self.waiters(lambda: self.hold(None, age=120), rounds=1)
 
 
+class BootTests(LockCase):
+    """The file `boot` beside `pid`: a lock from before a restart is stale whatever process has its PID now."""
+
+    EARLIER = "00000000-0000-4000-8000-000000000000"
+
+    def this_boot(self):
+        shown = subprocess.run(["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True)
+        if shown.returncode or not shown.stdout.strip():
+            self.skipTest("no kern.bootsessionuuid here")
+        return shown.stdout.strip()
+
+    def hold_from(self, boot, pid):
+        shutil.rmtree(self.lock, True)
+        self.ran.unlink(missing_ok=True)
+        self.hold(pid)
+        if boot is not None:
+            (self.lock / "boot").write_text(boot)
+
+    def judged_by_the_pid(self):
+        return (("this start", self.this_boot() + "\n"), ("no boot", None), ("empty", ""), ("blank", "\n"))
+
+    def test_a_lock_names_this_start_of_the_computer_beside_the_same_pid_file(self):
+        proc = self.run_locked("sh", "-c", 'ls "$1"; cat "$1/boot"; cp "$1/pid" "$2"', "sh", str(self.lock), str(self.tmp / "pid"))
+        self.assert_ran(proc)
+        self.assertEqual(proc.stdout_text.split(), ["boot", "pid", self.this_boot()])
+        self.assertEqual((self.tmp / "pid").read_text(), f"{proc.pid}\n")
+
+    def test_a_lock_from_another_start_is_taken_over_at_once_though_its_pid_lives(self):
+        self.this_boot()
+        for name, pid in (("the test itself", os.getpid()), ("another process", self.holder().pid), ("no PID", None)):
+            with self.subTest(pid=name):
+                self.hold_from(self.EARLIER + "\n", pid)
+                proc = self.run_locked("cat", str(self.lock / "pid"), str(self.lock / "boot"), MAC_BUILD_LOCK_WAIT="0")
+                self.assert_ran(proc)
+                self.assertEqual(proc.stdout_text.split(), [str(proc.pid), self.this_boot()], "it ran without a lock of its own")
+                self.assertNotIn("waiting", proc.stderr_text)
+                self.assertFalse(self.lock.exists())
+
+    def test_a_live_pid_is_waited_for_when_the_boot_file_tells_no_other_start(self):
+        for name, boot in self.judged_by_the_pid():
+            with self.subTest(boot=name):
+                other = self.holder()
+                self.hold_from(boot, other.pid)
+                self.assert_gave_up(self.mark(MAC_BUILD_LOCK_WAIT="0"))
+                self.assertEqual(self.pid_in_lock(), str(other.pid))
+                self.assertEqual((self.lock / "boot").read_text() if boot is not None else None, boot)
+                proc = self.locked("touch", str(self.ran))
+                self.until(lambda: str(other.pid) in proc.err.read_text(), "the wait to start")
+                self.assertFalse(self.ran.exists())
+                self.stop(other)
+                self.assert_ran(self.finish(proc))
+                self.assertTrue(self.ran.exists())
+
+    def test_a_dead_pid_is_taken_over_when_the_boot_file_tells_no_other_start(self):
+        for name, boot in self.judged_by_the_pid():
+            with self.subTest(boot=name):
+                self.hold_from(boot, self.dead_pid())
+                proc = self.run_locked("cat", str(self.lock / "pid"), MAC_BUILD_LOCK_WAIT="0")
+                self.assert_ran(proc)
+                self.assertEqual(proc.stdout_text.strip(), str(proc.pid))
+                self.assertFalse(self.lock.exists())
+
+    def test_the_whole_lock_directory_is_gone_when_the_command_ends(self):
+        for code in (0, 7):
+            with self.subTest(code=code):
+                proc = self.run_locked("sh", "-c", 'test -f "$1/pid" && test -f "$1/boot" || exit 9; exit "$2"', "sh", str(self.lock), str(code))
+                self.assert_ran(proc, code)
+                self.assertEqual(os.listdir(self.lock.parent), [self.lock.name + ".guard"])
+
+
 class OrphanTests(LockCase):
     """A waiting script whose parent process is gone, as after a cancelled GitHub Actions job."""
 

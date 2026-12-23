@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelLayoutTests {
     @Test func belowTheCaretThePinyinCandidatesAreOnTopAndTheRowsUnderThem() throws {
         try LayoutChild.run("below")
@@ -260,8 +260,9 @@ private enum LayoutChild {
             // The wheel over the candidates' line moves the list as anywhere on the panel.
             var steps: [Int] = []
             panel.take(by: panel, .init(select: nil, delete: nil, scroll: { steps.append($0) }, chip: nil, handoff: nil))
-            if let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0),
-               let event = NSEvent(cgEvent: wheel) {
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0)
+            wheel?.flags = []
+            if let event = wheel.flatMap(NSEvent.init(cgEvent:)) {
                 view.scrollWheel(with: event)
                 expect(steps.count == 1 && steps[0] != 0, "the wheel moves the list: \(steps)")
             }
