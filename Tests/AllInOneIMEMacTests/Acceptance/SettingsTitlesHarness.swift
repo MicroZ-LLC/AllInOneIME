@@ -132,6 +132,14 @@ extension NamesChild {
         repeat { pump(0.1) } while assistant.checking && Date() < deadline
     }
 
+    static func answered(_ model: SettingsModel) {
+        let deadline = Date().addingTimeInterval(20)
+        func isKnown() -> Bool {
+            (!Features.voiceInput || model.installedModels.count == 2) && model.aws.status(for: model.config.awsProfile) != nil
+        }
+        while !isKnown(), Date() < deadline { pump() }
+    }
+
     static func turn(to page: SettingsPage) {
         NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": page.rawValue])
     }
@@ -167,6 +175,7 @@ extension NamesChild {
         prepare(model)
         let view = SettingsView(model: model, page: page, assistant: assistant), window = window(view)
         checked(assistant)
+        answered(model)
         let elsewhere = ["page", "checking"].contains(way) && page != .interface, old = problems(assistant)
         var last = settled(window)
         tell("\(place).window.before", last)
