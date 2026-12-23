@@ -1,5 +1,6 @@
 ---
 section: Added
+guide: features/clipboard-history
 ---
 
 ## en

@@ -1,5 +1,6 @@
 ---
 section: Changed
+guide: features/typing-chinese
 ---
 
 ## en

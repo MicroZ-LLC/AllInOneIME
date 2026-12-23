@@ -1,5 +1,6 @@
 ---
 section: Changed
+guide: commands/imessage, features/plugin-library
 ---
 
 ## en

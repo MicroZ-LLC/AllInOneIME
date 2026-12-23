@@ -1,0 +1,50 @@
+---
+title: Add or remove commands
+order: 13
+description: You want a new @ command, or to remove one you do not use.
+---
+
+## When to use it
+
+You want a new `@` command, or want to remove one you do not use.
+
+## Install a plugin
+
+1. Open **Settings → Commands**.
+2. Choose the **Plugins** tab.
+3. Click a tile. It shows at the top, with an **Example** if the plugin has one.
+4. Read the line that says where your text goes.
+5. Click **Install**.
+
+## Try it
+
+1. Choose the installed plugin.
+2. Under **Try it**, type in the box, or click an example.
+3. If the page says to press `⏎`, press it. Some plugins run as you type.
+
+The result shows only there. Nothing is inserted. A plugin that uses AI asks you before it runs. A plugin that opens a web page only says what it would open.
+
+## Remove a plugin
+
+1. Choose the installed plugin.
+2. Click **Remove…**, then **Remove**.
+
+A plugin's folder goes to the Trash, so you can put it back. `@imessage` leaves the command list, and you can install it here again.
+
+## The three tabs
+
+- **Plugins**: commands you can install, and those you have.
+- **Built-in**: commands that come with AllInOneIME.
+- **My Commands**: commands you make yourself.
+
+The search box looks in all three.
+
+## Plugins that work offline
+
+Plugins such as `@zone`, `@timestamp`, `@uuid`, `@json` and `@base64` need no network. Their page says **No network: it stays on this Mac**. Each page shows what to type.
+
+## Tips
+
+- Plugins from the library are reviewed and signed.
+- The library is fetched only when you open **Plugins** or search on this page.
+- For a sum you need no plugin: type it right after `@`, such as `@23*17`.
