@@ -23,27 +23,31 @@ enum CatalystChatChild {
         var description: String { "\(messages)\nfor the typing language: \(typing ?? "nothing")\n\(refusal ?? "not refused")" }
     }
 
-    private static let compiled = Result { try compile() }
+    private static let compiled = Result { try compile(program, named: "catalyst-chat") }
 
     static func read<Window: ChatWindow>(_ window: Window, unanswered: Int32 = 0) throws -> Report {
         let asked = Request(app: Window.app, nodes: window.element.nodes, unanswered: unanswered)
+        return try ask(try compiled.get(), asked)
+    }
+
+    static func ask<Asked: Encodable, Told: Decodable>(_ child: URL, _ asked: Asked) throws -> Told {
         let request = try JSONEncoder().encode(asked).base64EncodedString()
-        let home = TestScratch.temporary("catalyst-chat-home-\(UUID().uuidString)", isDirectory: true)
+        let home = TestScratch.temporary("\(child.lastPathComponent)-home-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let settings = ["HOME=\(home.path)", "CFFIXED_USER_HOME=\(home.path)", "AWS_CONFIG_FILE=/nonexistent", "AWS_SHARED_CREDENTIALS_FILE=/nonexistent"]
-        let result = try PinyinLineRender.command(URL(fileURLWithPath: "/usr/bin/env"), settings + [try compiled.get().path, request], timeout: 90)
+        let result = try PinyinLineRender.command(URL(fileURLWithPath: "/usr/bin/env"), settings + [child.path, request], timeout: 90)
         guard result.status == 0, let line = result.output.split(separator: "\n").first(where: { $0.hasPrefix("READ ") }) else {
             throw Failure(description: "the app's reader told nothing (\(result.status)):\n\(result.output)")
         }
-        return try JSONDecoder().decode(Report.self, from: Data(line.dropFirst("READ ".count).utf8))
+        return try JSONDecoder().decode(Told.self, from: Data(line.dropFirst("READ ".count).utf8))
     }
 
-    private static func compile() throws -> URL {
+    static func compile(_ program: String, named name: String) throws -> URL {
         let files = FileManager.default, sources = AuditCSource.root.appendingPathComponent("Sources/AllInOneIME")
-        let folder = TestScratch.temporary("catalyst-chat-child-\(UUID().uuidString)", isDirectory: true)
+        let folder = TestScratch.temporary("\(name)-child-\(UUID().uuidString)", isDirectory: true)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
-        let main = folder.appendingPathComponent("main.swift"), executable = folder.appendingPathComponent("catalyst-chat")
+        let main = folder.appendingPathComponent("main.swift"), executable = folder.appendingPathComponent(name)
         let standIns = folder.appendingPathComponent("StandIns.c"), object = folder.appendingPathComponent("StandIns.o")
         try program.write(to: main, atomically: true, encoding: .utf8)
         try (ObsidianChild.stubs + LarkWebAreaWaitChild.stubs).write(to: standIns, atomically: true, encoding: .utf8)
