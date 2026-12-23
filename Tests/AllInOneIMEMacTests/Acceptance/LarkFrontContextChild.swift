@@ -31,26 +31,9 @@ void aio_ax_put_frame(const char *element, double x, double y, double width, dou
 @_silgen_name("aio_ax_put_frame") func wvPutFrame(_ element: UnsafePointer<CChar>, _ x: Double, _ y: Double, _ width: Double, _ height: Double)
 
 func wvTellFocusLater(app: String, field: String, after seconds: TimeInterval, then later: String = "") {
-    let switched = "set|\(app)|AXEnhancedUserInterface|true|"
-    Thread.detachNewThread {
-        let deadline = Date().addingTimeInterval(60)
-        while Date() < deadline {
-            if let pointer = wvCalls() {
-                let calls = String(cString: pointer)
-                free(pointer)
-                if calls.contains(switched) {
-                    Thread.sleep(forTimeInterval: seconds)
-                    wvPutString(app, "AXFocusedUIElement", field)
-                    if !later.isEmpty {
-                        Thread.sleep(forTimeInterval: 1.5)
-                        wvPutString(app, "AXFocusedUIElement", later)
-                    }
-                    return
-                }
-            }
-            Thread.sleep(forTimeInterval: 0.002)
-        }
-    }
+    WVClock.shared.onceSwitched(after: seconds) { wvPutString(app, "AXFocusedUIElement", field) }
+    guard !later.isEmpty else { return }
+    WVClock.shared.onceSwitched(after: seconds + 1.5) { wvPutString(app, "AXFocusedUIElement", later) }
 }
 
 extension WV {
@@ -190,6 +173,7 @@ extension WV {
         tell(larkID, bundle: bundle(kind, entry.frameworks))
         wvTrusted(1)
         let app = appElement
+        useTestClock(for: larkID)
         wvPutBool(app, "AXEnhancedUserInterface", 0)
         wvPutString("sys", "AXFocusedApplication", app)
         let focused = putLarkTree(nodes)
@@ -202,6 +186,7 @@ extension WV {
         guard let reader = controller.services.frontContext?(larkID) else { fail("no reader of the window in front for \(larkID)") }
         let outcome = WVBox<String>(), text = WVBox<String>(), took = WVBox<Double>()
         DispatchQueue.global(qos: .userInitiated).async {
+            WVClock.shared.startReader()
             let started = ProcessInfo.processInfo.systemUptime
             do {
                 let context = try reader()
@@ -213,13 +198,12 @@ extension WV {
             took.value = ProcessInfo.processInfo.systemUptime - started
         }
         pump(15) { outcome.value != nil && took.value != nil }
-        pump(0.8)
+        pumpUntilThePageIsLetGo()
         sayKind(larkID)
         say("front", outcome.value ?? "not done in 15 s")
         say("frontText", text.value ?? "")
         say("frontSeconds", took.value ?? 15)
         sayCalls(since: 0)
-        pump(0.3)
         sayLarkTree(focused)
     }
 }

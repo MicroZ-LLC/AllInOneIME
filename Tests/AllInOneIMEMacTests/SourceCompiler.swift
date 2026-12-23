@@ -1,42 +1,58 @@
 import Foundation
 
 public enum SourceCompiler {
-    private static let turns = DispatchSemaphore(value: 2)
-
     public static func compile(repository: URL, sources: [String], extraObjects: [String] = [],
                                executable: URL, parseAsLibrary: Bool = false,
                                timeout: TimeInterval) throws -> (status: Int32, output: String) {
         let products = try productsDirectory(repository: repository)
+        TestScratch.removeWithSuite(executable.deletingLastPathComponent())
+        try copyCoreResources(from: products, besides: executable)
+        let mode = parseAsLibrary ? ["-parse-as-library"] : ["-j", AppModule.jobs]
+        let start = try atStart(for: sources, repository: repository)
+        let end = extraObjects + (try libraryObjects(in: products)) + ["-o", executable.path]
+        let link = try linking(repository: repository)
+        let language = try language(repository: repository, products: products)
+        guard let split = AppModule.split(sources, repository: repository) else {
+            let files = withCompanions(sources) + start.swift
+            let whole = files.count >= AppModule.manyFiles
+            let batches = whole ? try AppModule.batches(of: files) : nil
+            defer { batches.map { try? FileManager.default.removeItem(at: $0.folder) } }
+            return try CompilerTurns.of(whole ? .whole : .small).take { waited in
+                try run(language + mode + (batches?.arguments ?? []) + link + files + start.objects + end,
+                        repository: repository, timeout: timeout, waited: waited)
+            }
+        }
+        let app = try AppModule.compiled(split, with: start.swift, language: language, repository: repository)
+        guard app.status == 0 else { return (app.status, app.output) }
+        let own = try AppModule.importing(split.own)
+        defer { try? FileManager.default.removeItem(at: own.folder) }
+        return try CompilerTurns.of(.small).take { waited in
+            try run(language + split.flags + mode + ["-I", app.folder.path] + link + own.files + app.objects + start.objects + end,
+                    repository: repository, timeout: timeout, waited: waited)
+        }
+    }
+
+    private static func language(repository: URL, products: URL) throws -> [String] {
         let modules = FileManager.default.fileExists(atPath: products.appendingPathComponent("Modules").path)
             ? products.appendingPathComponent("Modules") : products
+        return ["swiftc", "-swift-version", "5", "-I", modules.path, "-I", try CoreCheckout.file("Sources/CRime").path,
+                "-F", try testingFrameworks(repository: repository).path]
+    }
+
+    private static func linking(repository: URL) throws -> [String] {
         let thirdParty = ProcessInfo.processInfo.environment["ALLINONEIME_THIRDPARTY"]
             .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
             ?? repository.appendingPathComponent("ThirdParty")
         let rimeLib = thirdParty.appendingPathComponent("librime/dist/lib")
-        let testingFrameworks = URL(fileURLWithPath: try platformPath(repository: repository))
-            .appendingPathComponent("Developer/Library/Frameworks")
-        var arguments = ["swiftc", "-swift-version", "5"]
-        if parseAsLibrary {
-            arguments.append("-parse-as-library")
-        } else {
-            arguments += ["-j", "\(max(2, ProcessInfo.processInfo.activeProcessorCount))"]
-        }
-        arguments += ["-I", modules.path, "-I", try CoreCheckout.file("Sources/CRime").path,
-                      "-L", rimeLib.path, "-lrime", "-Xlinker", "-rpath", "-Xlinker", rimeLib.path,
-                      "-F", testingFrameworks.path, "-Xlinker", "-rpath", "-Xlinker", testingFrameworks.path]
+        let testing = try testingFrameworks(repository: repository)
         let frameworks = ["AppKit", "InputMethodKit", "Carbon", "AVFoundation", "Speech", "EventKit", "SwiftUI", "Testing"]
-        for framework in frameworks {
-            arguments += ["-framework", framework]
-        }
-        arguments += ["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]
-        arguments += withCompanions(sources) + (try atStart(for: sources, repository: repository)) + extraObjects
-            + (try libraryObjects(in: products)) + ["-o", executable.path]
-        TestScratch.removeWithSuite(executable.deletingLastPathComponent())
-        try copyCoreResources(from: products, besides: executable)
-        let asked = Date()
-        turns.wait()
-        defer { turns.signal() }
-        return try run(arguments, repository: repository, timeout: timeout, waited: Date().timeIntervalSince(asked))
+        return ["-L", rimeLib.path, "-lrime", "-Xlinker", "-rpath", "-Xlinker", rimeLib.path,
+                "-Xlinker", "-rpath", "-Xlinker", testing.path]
+            + frameworks.flatMap { ["-framework", $0] } + ["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"]
+    }
+
+    private static func testingFrameworks(repository: URL) throws -> URL {
+        URL(fileURLWithPath: try platformPath(repository: repository)).appendingPathComponent("Developer/Library/Frameworks")
     }
 
     static func withCompanions(_ sources: [String]) -> [String] {
@@ -61,7 +77,7 @@ public enum SourceCompiler {
     }
     private static let platform = Remembered<String>()
 
-    private static func atStart(for sources: [String], repository: URL) throws -> [String] {
+    private static func atStart(for sources: [String], repository: URL) throws -> Initializers {
         var files = try initializer("no_saved_state", repository: repository, """
             import Foundation
 
@@ -75,16 +91,23 @@ public enum SourceCompiler {
 
             """)
         if sources.contains(where: { $0.hasSuffix("/Sources/AllInOneIME/SecureInput.swift") }) {
-            files += try initializer("secure_input_off", repository: repository, """
+            let secureInput = try initializer("secure_input_off", repository: repository, """
                 @_cdecl("allinoneime_tests_secure_input_off")
                 public func allinoneimeTestsSecureInputOff() { SecureInput.probe = { nil } }
 
                 """)
+            files.swift += secureInput.swift
+            files.objects += secureInput.objects
         }
         return files
     }
 
-    private static func initializer(_ name: String, repository: URL, _ swift: String) throws -> [String] {
+    private struct Initializers {
+        var swift: [String]
+        var objects: [String]
+    }
+
+    private static func initializer(_ name: String, repository: URL, _ swift: String) throws -> Initializers {
         try initializers.withLock { made in
             if let files = made?[name] { return files }
             let folder = FileManager.default.temporaryDirectory
@@ -105,11 +128,12 @@ public enum SourceCompiler {
             guard clang.status == 0 else {
                 throw CompileError("compiling \(initializer.lastPathComponent):\n\(clang.output)")
             }
-            made = (made ?? [:]).merging([name: [source.path, object.path]]) { $1 }
-            return [source.path, object.path]
+            let files = Initializers(swift: [source.path], objects: [object.path])
+            made = (made ?? [:]).merging([name: files]) { $1 }
+            return files
         }
     }
-    private static let initializers = Remembered<[String: [String]]>()
+    private static let initializers = Remembered<[String: Initializers]>()
 
     private final class Remembered<Value>: @unchecked Sendable {
         private let lock = NSLock()
@@ -172,8 +196,8 @@ public enum SourceCompiler {
         return objects
     }
 
-    private static func run(_ arguments: [String], repository: URL, timeout: TimeInterval,
-                            waited: TimeInterval = 0) throws -> (status: Int32, output: String) {
+    static func run(_ arguments: [String], repository: URL, timeout: TimeInterval,
+                    waited: TimeInterval = 0) throws -> (status: Int32, output: String) {
         let log = FileManager.default.temporaryDirectory
             .appendingPathComponent("source-compiler-\(UUID().uuidString).log")
         TestScratch.removeWithRun(log)

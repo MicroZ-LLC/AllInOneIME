@@ -27,11 +27,14 @@ enum UpdateRoundHarness {
             case "round-results-memory": ResultsRound.openFromMemory()
             case "round-results-age": ResultsRound.age()
             case "round-settings": SettingsRound.run()
+            case "round-coding": CodingRound.run()
+            case "round-pack-failure": PackFailureRound.run()
             default: exit(3)
             }
         }
     }
 
     """ + AutomaticUpdateQuietAcceptanceTests.harness + ScriptResultsAcceptanceTests.harness
-        + SettingsFileMagicKeyAcceptanceTests.harness
+        + SettingsFileMagicKeyAcceptanceTests.harness + CodingLanguageListsAcceptanceTests.harness
+        + PackFailureRowAcceptanceTests.harness
 }
