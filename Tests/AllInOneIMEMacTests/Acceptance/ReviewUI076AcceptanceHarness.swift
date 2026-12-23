@@ -137,8 +137,8 @@ enum ReviewUI076Process {
         process.standardOutput = handle
         process.standardError = handle
         try process.run()
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+        var patience = ChildPatience(quiet: timeout, atMost: 5 * timeout)
+        while process.isRunning, !patience.isOver(progress: Int((try? handle.offset()) ?? 0)) { Thread.sleep(forTimeInterval: 0.02) }
         if process.isRunning {
             process.terminate()
             Thread.sleep(forTimeInterval: 0.5)

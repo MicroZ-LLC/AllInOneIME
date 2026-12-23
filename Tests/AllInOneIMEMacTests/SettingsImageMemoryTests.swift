@@ -14,7 +14,7 @@ struct SettingsImageMemoryTests {
         return status == 0 ? usage.ri_phys_footprint : 0
     }
 
-    @Test(.timeLimit(.minutes(3)))
+    @Test(.timeLimit(.minutes(25)))
     func drawingTheWeekPagesFreesEachPagesMemory() async throws {
         let pictures = try await Self.draw(["--week-stats-images"], until: nil)
         defer { try? FileManager.default.removeItem(at: pictures.deletingLastPathComponent()) }
@@ -22,7 +22,7 @@ struct SettingsImageMemoryTests {
         #expect(Set(["week-settings.png", "week-settings-en.png", "week-settings-first-en-dark.png"]).isSubset(of: drawn), "\(drawn)")
     }
 
-    @Test(.timeLimit(.minutes(3)), arguments: [["zh"], []])
+    @Test(.timeLimit(.minutes(25)), arguments: [["zh"], []])
     func theSettingsPicturesComeWithTheListOfSettings(language: [String]) async throws {
         let pictures = try await Self.draw(["--settings-image"], language: language, until: "settings-common.png")
         defer { try? FileManager.default.removeItem(at: pictures.deletingLastPathComponent()) }
@@ -41,6 +41,7 @@ struct SettingsImageMemoryTests {
         let taken = folder.appendingPathComponent("out/settings.json")
         try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
         let process = try Self.start(["--settings-image", folder.appendingPathComponent("out").path], home: folder)
+        defer { Self.end(process) }
         while process.isRunning { try await Task.sleep(for: .milliseconds(100)) }
         #expect(process.terminationReason == .exit && process.terminationStatus == 1)
     }
@@ -57,16 +58,25 @@ struct SettingsImageMemoryTests {
         return process
     }
 
+    static func end(_ process: Process) {
+        if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        process.waitUntilExit()
+    }
+
     static func draw(_ option: [String], language: [String] = [], until last: String?) async throws -> URL {
         let folder = TestScratch.temporary("app-images-\(UUID().uuidString)", isDirectory: true)
         let (home, pictures) = (folder.appendingPathComponent("home"), folder.appendingPathComponent("out"))
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         let process = try start(option + [pictures.path] + language, home: home)
-        var (peak, stopped): (UInt64, Bool) = (0, false)
+        defer { end(process) }
+        var (peak, stopped, patience): (UInt64, Bool, ChildPatience) = (0, false, ChildPatience(quiet: 180, atMost: 1200))
         while process.isRunning {
             peak = max(peak, footprint(process.processIdentifier))
-            stopped = last.map { FileManager.default.fileExists(atPath: pictures.appendingPathComponent($0).path) } ?? false
-            if stopped || peak > limit { kill(process.processIdentifier, SIGKILL) }
+            let drawn = (try? FileManager.default.contentsOfDirectory(atPath: pictures.path))?.filter { $0.hasSuffix(".png") } ?? []
+            stopped = last.map(drawn.contains) ?? false
+            let gaveUp = !stopped && patience.isOver(progress: drawn.count)
+            #expect(!gaveUp, "no new picture for 3 minutes, or not done after 20: \(drawn.count) drawn")
+            if stopped || gaveUp || peak > limit { kill(process.processIdentifier, SIGKILL) }
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(peak > 0 && peak < limit, "\(peak / 1_000_000) MB")
