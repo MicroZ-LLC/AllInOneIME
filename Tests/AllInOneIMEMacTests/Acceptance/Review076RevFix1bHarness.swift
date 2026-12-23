@@ -29,21 +29,21 @@ extension RevA {
         follow = .late
         command("bold")
         let before = field.calls.count
-        press("\r", VirtualKey.returnKey, turnsRunLoop: false)
+        press("\r", VirtualKey.returnKey)
         say("beforeKeys", "\(RevAField.shown(field.selection))|waiting \(controller.pendingReplace != nil)")
         if parts[1] == "letter" {
             press("a", SelfTest.keyCodes["a"] ?? 0)
         } else if parts[1] == "none" {
             say("waitingAfterShiftLeft", controller.pendingReplace != nil)
         } else {
-            for index in 0..<5 {
-                if index > 0 { pump(0.1) }
+            for _ in 0..<5 {
+                pump(0.1)
                 press("\u{F702}", VirtualKey.left, .shift)
                 say("waitingAfterShiftLeft", controller.pendingReplace != nil)
             }
         }
         say("textLength", text.utf16.count)
-        settle(from: before, expecting: parts[1] == "letter" ? text + "a" : "**\(text)**", wait: 30)
+        settle(from: before, expecting: parts[1] == "letter" ? text + "a" : "**\(text)**", wait: 6)
     }
 }
 """#

@@ -81,7 +81,6 @@ final class ReselectField: NSObject, IMKTextInput {
     }
 
     func insertText(_ string: Any!, replacementRange: NSRange) {
-        takeKeysDue()
         let s = Self.plain(string)
         record("insert", s, replacementRange)
         let range = place(for: replacementRange)
@@ -91,7 +90,6 @@ final class ReselectField: NSObject, IMKTextInput {
     }
 
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
-        takeKeysDue()
         let s = Self.plain(string)
         record("mark", s, replacementRange)
         let range = place(for: replacementRange)
@@ -99,21 +97,6 @@ final class ReselectField: NSObject, IMKTextInput {
         let length = (s as NSString).length
         marked = length == 0 ? nil : NSRange(location: range.location, length: length)
         selection = NSRange(location: range.location + min(max(selectionRange.location, 0), length), length: 0)
-    }
-
-    private(set) var keysDue: [Date] = []
-
-    func keysPosted(_ count: Int, startingIn start: TimeInterval) {
-        let posted = Date()
-        keysDue += (0..<count).map { posted.addingTimeInterval(start + Double($0) * 0.005) }
-    }
-
-    private func takeKeysDue() {
-        let now = Date()
-        let arrived = keysDue.prefix { $0 <= now }.count
-        guard arrived > 0 else { return }
-        keysDue.removeFirst(arrived)
-        selectCharactersBefore(arrived)
     }
 
     func selectCharactersBefore(_ count: Int) {
@@ -124,7 +107,6 @@ final class ReselectField: NSObject, IMKTextInput {
     }
 
     func selectedRange() -> NSRange {
-        takeKeysDue()
         if !honoursRanges, text.isEmpty { return NSRange(location: NSNotFound, length: NSNotFound) }
         return selection
     }
@@ -275,7 +257,11 @@ enum Reselect {
         controller.selectBackwards = { count in
             Reselect.backwards.append(count)
             guard Reselect.fieldFollowsKeys else { return }
-            Reselect.field.keysPosted(count, startingIn: 0.02)
+            for key in 0..<count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02 + Double(key) * 0.005) {
+                    MainActor.assumeIsolated { Reselect.field.selectCharactersBefore(1) }
+                }
+            }
         }
         // Without Accessibility: the controller's own check (`keysReach`), not the test's say that keys reach the field.
         if !accessibility { controller.keysReachField = nil }
@@ -286,14 +272,7 @@ enum Reselect {
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
         pump(0.3)
-        pump(10) { selectionMayBeRead(in: app) }
         controller.composer.setInputMode(.english)
-    }
-
-    static func selectionMayBeRead(in app: String) -> Bool {
-        let trigger = KeyEvent(keyCode: 0x32, characters: "~", modifiers: .shift)
-        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
-        return controller.session.fieldWants(for: trigger, given: context).contains(.selection)
     }
 
     /// The trigger and `name`, as typed on screen; what the field got for the trigger and the rows shown then.
@@ -319,9 +298,9 @@ enum Reselect {
         pump(0.05)
     }
 
-    /// What the field got since `before`, once it holds `expected` with nothing marked (or 30 s), and a little after.
+    /// What the field got since `before`, once it holds `expected` with nothing marked (or 4 s), and a little after.
     static func settle(from before: Int, expecting expected: String) {
-        pump(30) { field.marked == nil && field.text == expected }
+        pump(4) { field.marked == nil && field.text == expected }
         pump(0.4)
         let calls = field.calls.indices.dropFirst(before)
         say("pickCalls", calls.map { field.calls[$0] }.joined(separator: " | "))
@@ -360,7 +339,7 @@ enum Reselect {
             command("improve")
             press("\r", VirtualKey.returnKey)
             if !controller.composer.isLevelTwo { press("\r", VirtualKey.returnKey) }
-            say("choosing", pump(30) { controller.composer.phase == .choosing })
+            say("choosing", pump(5) { controller.composer.phase == .choosing })
             let rows = controller.panelModel().rows
             say("choices", rows.map(\.text).joined(separator: " | "))
             let index = rows.firstIndex { $0.text == clipboard && $0.choice != nil } ?? -1

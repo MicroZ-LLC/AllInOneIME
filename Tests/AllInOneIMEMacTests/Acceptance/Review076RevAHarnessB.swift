@@ -80,7 +80,12 @@ extension RevA {
             case .soon: start = 0.02
             case .late: start = 0.3
             }
-            if !RevA.keysGoElsewhere { RevA.field.keysPosted(count, startingIn: start) }
+            for key in 0..<count {
+                let delay: TimeInterval = start + Double(key) * 0.005
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    MainActor.assumeIsolated { if !RevA.keysGoElsewhere { RevA.field.selectCharactersBefore(1) } }
+                }
+            }
         }
         // `keysReach` as the Mac has it with Accessibility: keys posted reach the field, unless a key is being answered
         // that the app handed over (it has that key too); at the tap, or with no key, they do. Without it, the Mac's own.
@@ -93,15 +98,8 @@ extension RevA {
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
         pump(0.3)
-        pump(10) { selectionMayBeRead(in: app) }
         controller.composer.setInputMode(.english)
         say("tapClient", controller.client() != nil)
-    }
-
-    static func selectionMayBeRead(in app: String) -> Bool {
-        let trigger = KeyEvent(keyCode: 0x32, characters: "~", modifiers: .shift)
-        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
-        return controller.session.fieldWants(for: trigger, given: context).contains(.selection)
     }
 
     static func kind(_ name: String) -> (String, RangeHandling) {
@@ -221,7 +219,7 @@ extension RevA {
         follow = .late
         command("bold")
         let before = field.calls.count
-        press("\r", VirtualKey.returnKey, turnsRunLoop: false)
+        press("\r", VirtualKey.returnKey)
         say("beforeInterrupt", "\(field.text)|\(RevAField.shown(field.selection))|typing \(controller.isTypingOut)")
         let interrupted = field.calls.count
         switch what {
@@ -238,7 +236,6 @@ extension RevA {
         case "letter": press("a", SelfTest.keyCodes["a"] ?? 0)
         case "focus":
             keysGoElsewhere = true
-            field.dropKeysDue()
             controller.deactivateServer(field)
         default:
             say("FAIL", "unknown interruption \(what)")
