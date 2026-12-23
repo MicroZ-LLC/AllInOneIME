@@ -19,7 +19,7 @@ extension ConversationWebArea {
         var (branch, branchFrame) = (composer, composerFrame)
         for link in chain {
             guard let area = framed(link.element) else { return nil }
-            if branchFrame.minY - area.minY > branchFrame.height {
+            if branchFrame.minY - area.minY > max(branchFrame.height, Self.leastListRoom) {
                 guard let again = children(of: link.element) else { return nil }
                 guard again.count == link.children.count, zip(again, link.children).allSatisfy({ tree.same($0, $1) }) else {
                     return stop(.changed)
@@ -98,6 +98,7 @@ extension ConversationWebArea {
     }
 
     private static var anchorReach: CGFloat { 48 }
+    private static var leastListRoom: CGFloat { 120 }
 
     private static func apart(_ frame: CGRect?, role: String, subrole: String?, span: ClosedRange<CGFloat>, depth: Int) -> Bool {
         if let frame, frame.isEmptyArea { return true }
