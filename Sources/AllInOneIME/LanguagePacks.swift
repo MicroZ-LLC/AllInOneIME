@@ -19,6 +19,7 @@ final class LanguagePackManager: ObservableObject {
     var library = LanguagePackLibrary()
     private var downloads: [String: (turn: UUID, task: Task<Void, Never>)] = [:]
     private var silentUpdate: Task<Void, Never>?
+    private var silentTurn: (pack: LanguagePack, task: Task<Void, Never>)?
     private var startedSilently = false
     private var waitsForQuiet = false
     private nonisolated static let silentPacks = [LanguagePack.chinesePinyin, .koreanHangul, .hindiPhonetic]
@@ -198,23 +199,25 @@ final class LanguagePackManager: ObservableObject {
         silentUpdate = Task.detached(priority: .utility) {
             let packs = LanguagePackManager.shared
             if UpdateLocations.runningIsInstalled {
-                for pack in Self.silentPacks where !Task.isCancelled {
-                    guard let (library, config, shell) = await packs.silentTurn(pack) else { continue }
-                    let outcome = await LanguagePackAutoUpdate.run(pack, library: library, config: config, shell: shell)
-                    await packs.updatedSilently(pack, outcome)
-                }
+                for pack in Self.silentPacks { await packs.startSilentTurn(pack)?.value }
             }
             await packs.silentUpdateEnded()
         }
     }
 
-    private func silentTurn(_ pack: LanguagePack) -> (LanguagePackLibrary, Config, LanguagePackShell)? {
+    private func startSilentTurn(_ pack: LanguagePack) -> Task<Void, Never>? {
         guard downloads[pack.id] == nil, let config = LiveConfig.currentIfValid else { return nil }
-        return (library, config, shell(pack))
+        let (library, shell) = (library, shell(pack))
+        let task = Task.detached(priority: .utility) {
+            let outcome = await LanguagePackAutoUpdate.run(pack, library: library, config: config, shell: shell)
+            await LanguagePackManager.shared.updatedSilently(pack, outcome)
+        }
+        silentTurn = (pack, task)
+        return task
     }
 
     private func updatedSilently(_ pack: LanguagePack, _ outcome: LanguagePackAutoUpdate.Outcome) {
-        waitsForQuiet = false
+        (silentTurn, waitsForQuiet) = (nil, false)
         guard case let .installed(record) = outcome, states[pack.id] != .notInstalled else { return }
         states[pack.id] = .installed(record)
     }
@@ -224,9 +227,9 @@ final class LanguagePackManager: ObservableObject {
     }
 
     private func silentUpdateStopped(_ pack: LanguagePack) async {
-        guard Self.silentPacks.contains(pack), let running = silentUpdate else { return }
-        running.cancel()
-        await running.value
+        guard let running = silentTurn, running.pack == pack else { return }
+        running.task.cancel()
+        await running.task.value
     }
 
     private func shell(_ pack: LanguagePack) -> LanguagePackShell {
@@ -271,7 +274,7 @@ final class LanguagePackManager: ObservableObject {
 
     func remove(_ pack: LanguagePack) {
         downloads[pack.id]?.task.cancel()
-        guard downloads[pack.id] != nil || silentUpdate != nil && Self.silentPacks.contains(pack) else { return removeNow(pack) }
+        guard downloads[pack.id] != nil || silentTurn?.pack == pack else { return removeNow(pack) }
         states[pack.id] = .notInstalled
         Task {
             while let running = downloads[pack.id]?.task { await running.value }
