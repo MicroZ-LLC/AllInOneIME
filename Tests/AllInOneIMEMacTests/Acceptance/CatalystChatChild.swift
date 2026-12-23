@@ -7,6 +7,7 @@ enum CatalystChatChild {
     struct Request: Codable {
         var app: String
         var nodes: [ChatElement.Node]
+        var unanswered: Int32
     }
 
     struct Report: Codable, CustomStringConvertible {
@@ -16,14 +17,17 @@ enum CatalystChatChild {
         var latestIsYours: Bool
         var typingName: String?
         var typing: String?
+        var seconds: TimeInterval
+        var budget: TimeInterval
 
         var description: String { "\(messages)\nfor the typing language: \(typing ?? "nothing")\n\(refusal ?? "not refused")" }
     }
 
     private static let compiled = Result { try compile() }
 
-    static func read<Window: ChatWindow>(_ window: Window) throws -> Report {
-        let request = try JSONEncoder().encode(Request(app: Window.app, nodes: window.element.nodes)).base64EncodedString()
+    static func read<Window: ChatWindow>(_ window: Window, unanswered: Int32 = 0) throws -> Report {
+        let asked = Request(app: Window.app, nodes: window.element.nodes, unanswered: unanswered)
+        let request = try JSONEncoder().encode(asked).base64EncodedString()
         let home = TestScratch.temporary("catalyst-chat-home-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
@@ -42,7 +46,7 @@ enum CatalystChatChild {
         let main = folder.appendingPathComponent("main.swift"), executable = folder.appendingPathComponent("catalyst-chat")
         let standIns = folder.appendingPathComponent("StandIns.c"), object = folder.appendingPathComponent("StandIns.o")
         try program.write(to: main, atomically: true, encoding: .utf8)
-        try ObsidianChild.stubs.write(to: standIns, atomically: true, encoding: .utf8)
+        try (ObsidianChild.stubs + LarkWebAreaWaitChild.stubs).write(to: standIns, atomically: true, encoding: .utf8)
         let clang = try PinyinLineRender.command(URL(fileURLWithPath: "/usr/bin/xcrun"), ["clang", "-c", "-w", standIns.path, "-o", object.path], timeout: 60)
         guard clang.status == 0 else { throw Failure(description: "compiling the stand-ins for Accessibility:\n\(clang.output)") }
         let app = try files.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
@@ -61,6 +65,7 @@ enum CatalystChatChild {
 
     @_silgen_name("aio_ax_put_value") func putValue(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ value: CFTypeRef?)
     @_silgen_name("aio_ax_put_pid") func putPid(_ element: UnsafePointer<CChar>, _ pid: Int32)
+    @_silgen_name("aio_ax_fail") func leaveUnanswered(_ element: UnsafePointer<CChar>, _ attribute: UnsafePointer<CChar>, _ times: Int32)
 
     struct Node: Codable {
         var depth: Int
@@ -74,6 +79,7 @@ enum CatalystChatChild {
     struct Request: Codable {
         var app: String
         var nodes: [Node]
+        var unanswered: Int32
     }
 
     struct Report: Codable {
@@ -83,6 +89,8 @@ enum CatalystChatChild {
         var latestIsYours = false
         var typingName: String?
         var typing: String?
+        var seconds: TimeInterval = 0
+        var budget = FrontContextReader.budget
     }
 
     func fail(_ why: String) -> Never {
@@ -90,12 +98,31 @@ enum CatalystChatChild {
         exit(3)
     }
 
-    func holdTheClock() {
-        let uptime = #selector(getter: ProcessInfo.systemUptime), now = ProcessInfo.processInfo.systemUptime
-        guard let method = class_getInstanceMethod(object_getClass(ProcessInfo.processInfo), uptime) else { fail("no clock to hold") }
-        let told: @convention(block) (AnyObject) -> TimeInterval = { _ in now }
-        method_setImplementation(method, imp_implementationWithBlock(told))
-        guard ProcessInfo.processInfo.systemUptime == now else { fail("the clock goes on") }
+    final class HeldClock: @unchecked Sendable {
+        static let shared = HeldClock(), reader = "the reader"
+        private let lock = NSLock()
+        private var time = ProcessInfo.processInfo.systemUptime
+
+        var now: TimeInterval { lock.withLock { time } }
+
+        func hold() {
+            let uptime = #selector(getter: ProcessInfo.systemUptime), sleep = #selector(Thread.sleep(forTimeInterval:))
+            guard let telling = class_getInstanceMethod(object_getClass(ProcessInfo.processInfo), uptime),
+                  let sleeping = class_getClassMethod(Thread.self, sleep) else { fail("no clock to hold") }
+            let told: @convention(block) (AnyObject) -> TimeInterval = { _ in HeldClock.shared.now }
+            let slept: @convention(block) (AnyObject, TimeInterval) -> Void = { _, seconds in HeldClock.shared.sleep(seconds) }
+            method_setImplementation(telling, imp_implementationWithBlock(told))
+            method_setImplementation(sleeping, imp_implementationWithBlock(slept))
+            guard ProcessInfo.processInfo.systemUptime == now else { fail("the clock goes on") }
+        }
+
+        private func sleep(_ seconds: TimeInterval) {
+            guard Thread.current.name == Self.reader else {
+                usleep(UInt32(max(0, seconds) * 1_000_000))
+                return
+            }
+            lock.withLock { time += max(0, seconds) }
+        }
     }
 
     func dock() -> NSRunningApplication {
@@ -141,15 +168,17 @@ enum CatalystChatChild {
         }
     }
 
-    func report(_ app: String, _ reader: () throws -> FrontContext?) -> Report {
+    func report(_ app: String, _ read: () throws -> FrontContext?) -> Report {
         var report = Report()
+        let start = HeldClock.shared.now
         do {
-            if let context = try reader(), case let .conversation(name, messages, _) = context.source {
+            if let context = try read(), case let .conversation(name, messages, _) = context.source {
                 (report.name, report.messages, report.latestIsYours) = (name, messages, context.latestIsYours)
             }
         } catch {
             report.refusal = "\(error)"
         }
+        report.seconds = HeldClock.shared.now - start
         let typing = ConversationReader.read(app: app, parts: [.title, .messages])
         (report.typingName, report.typing) = (typing.name, typing.messages)
         return report
@@ -159,15 +188,18 @@ enum CatalystChatChild {
           let request = try? JSONDecoder().decode(Request.self, from: data) else { fail("no chat given") }
     MainActor.assumeIsolated {
         let process = dock()
-        holdTheClock()
+        HeldClock.shared.hold()
         tell(request.app, runsAs: process)
         put(request.nodes, pid: process.processIdentifier)
-        guard let reader = FrontContextReader.reader(for: request.app) else { fail("no reader for \(request.app)") }
-        DispatchQueue.global(qos: .userInitiated).async {
-            guard let told = try? JSONEncoder().encode(report(request.app, reader)) else { fail("the report can't be told") }
+        leaveUnanswered("app:\(process.processIdentifier)", "AXFocusedUIElement", request.unanswered)
+        guard let read = FrontContextReader.reader(for: request.app) else { fail("no reader for \(request.app)") }
+        let thread = Thread {
+            guard let told = try? JSONEncoder().encode(report(request.app, read)) else { fail("the report can't be told") }
             print("READ " + String(decoding: told, as: UTF8.self))
             exit(0)
         }
+        (thread.name, thread.qualityOfService) = (HeldClock.reader, .userInitiated)
+        thread.start()
         RunLoop.main.run(until: Date().addingTimeInterval(60))
         fail("not read within a minute")
     }

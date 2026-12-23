@@ -28,4 +28,20 @@ struct CatalystChatAppAcceptanceTests {
         #expect(read.latestIsYours, "\(read)")
         #expect(read.name == WhatsAppWindow.name, "\(read)")
     }
+
+    @Test(arguments: [1, 2, 5] as [Int32])
+    func theFirstReplyAfterAStartHasTheWholeChatThoughTheAppCanNotAnswerAtOnce(unanswered: Int32) throws {
+        let whatsApp = WhatsAppConversationAcceptanceTests.measured, messages = MessagesConversationAcceptanceTests.measured
+        let first = try CatalystChatChild.read(whatsApp, unanswered: unanswered)
+        #expect(first.messages == whatsApp.rows.lines, "\(first)")
+        let other = try CatalystChatChild.read(messages, unanswered: unanswered)
+        #expect(other.messages == messages.rows.upToTheNewestMessage.lines, "\(other)")
+    }
+
+    @Test func anAppThatNeverTellsItsFieldIsLeftWhenTheTimeIsOver() throws {
+        let read = try CatalystChatChild.read(WhatsAppConversationAcceptanceTests.measured, unanswered: -1)
+        #expect(read.messages.isEmpty, "\(read)")
+        #expect(read.refusal != nil, "\(read)")
+        #expect(read.seconds <= read.budget + 0.101, "left after \(read.seconds) s")
+    }
 }
