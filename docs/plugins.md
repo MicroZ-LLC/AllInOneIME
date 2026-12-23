@@ -1,10 +1,12 @@
 # Plugins: plan
 
 Commands come in three tiers: **built-in** (`@improve`, `@translate`, `@question`, `@agent`, `@open`, `@note`,
-`@reminder`, `@js`, `@tasks`, `@settings`, `@imessage`, `@reportissue`), **plugins** installed from the plugin
-library (what not everyone wants, like `@stock`), and the user's **custom** commands (Settings → Commands → My commands,
+`@reminder`, `@js`, `@tasks`, `@settings`, `@reportissue`), **plugins** installed from the plugin
+library (what not everyone wants, like `@stock`), and the user's **custom** commands (Settings → Commands → My Commands,
 where Start from an Example adds `@py`, which runs a line of Python with the user's `python3`; built in before 0.7.5).
-When names clash: built-in > plugin > custom, so a plugin named like a built-in command never shows up.
+`@imessage` is an add-on: its code is in the app (a plugin can't read Contacts or drive Messages), and it is offered
+among the plugins with Install and Remove… (`Addon` in the core, `addonCommands` in the config); while it isn't installed
+its name is free. When names clash: built-in > plugin > custom, so a plugin named like a built-in command never shows up.
 
 ## What a plugin is
 
@@ -65,7 +67,7 @@ browser. Nothing is inserted; the draft is cleared, as when `@open` opens someth
   `@stock` first and opens the link with its output in the text.
 - Refused during secure input, like every command.
 - Custom commands have the same type (`{"name": "google", "type": "link", "url": "https://www.google.com/search?q={input}"}`,
-  or "Open a web page" in Settings → Commands → My commands).
+  or "Open a web page" in Settings → Commands → My Commands).
 
 [Plugins/](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Plugins) in the core's repository (MicroZ-LLC/AllInOneIME-Core) has `@x`, `@threads`, `@bsky` and `@weibo`, and a script plugin, `@xe`
 (currency conversion, `@xe 100 USD CNY`); the library publishes them.
@@ -147,9 +149,9 @@ main branch's files; 0.5.0 reads `raw.githubusercontent.com/…/main/` directly)
   from the keychain. CI runs it with `--validate` on pull requests and `--check` on main (the index matches the
   plugins, the signature is valid); CI can't sign. Only the maintainer merges.
 
-In the app (`PluginLibrary`, Settings → Commands → Plugin Library):
+In the app (`PluginLibrary`, Settings → Commands → Plugins):
 
-- Network only when the user opens the library or presses Retry, or installs: no background polling.
+- Network only when the user opens Plugins, searches the Commands page, presses Retry or installs: no background polling.
 - The signature is verified **before** the index is parsed; an unknown `schema` is refused. Offered is, per plugin,
   the newest version whose `api`, `minAppVersion` and `type` this app supports.
 - What the plugin contacts is always shown next to Install ("What you type after @stock goes to
@@ -257,7 +259,7 @@ user turned it on), and only while plugin.json still lists them (the hosts appro
 
 A plugin's sources are on once it is installed (0.6.7.2: from the library or put in the plugins folder, and one installed
 before the first time 0.6.7.2 finds it), approved as they are then: its hosts, `query`, script and terms. Each has a
-switch in Settings → Commands → Plugin Library, under the plugin's Settings, which says what it does and, for a source with `query`, where what is typed
+switch in Settings → Commands → Plugins, under the plugin's Settings, which says what it does and, for a source with `query`, where what is typed
 after the prefix goes; one the user turns off stays off (`completionSourcesOff`) until turned on again, also when the
 plugin is removed and installed again (removing it forgets its approvals, not that). An update that changes `hosts`,
 `query`, the script, or the source's `prefix`, `queryMinChars` or `compare` needs turning on again, and a source an
@@ -276,9 +278,9 @@ command's does, with no input for the list and, with `query`, what follows the p
 `{input}`, else last); `timeoutSeconds` is 20 at most, a query's 3 seconds. It may print the `{ items }` above, or lines
 `match⇥title⇥url` (a title is also `{title}`). It's the user's own: no approval and no `hosts` (it runs locally), on
 while it exists, but one that came from another Mac through iCloud runs nothing until the user allows it on this Mac
-once (Settings → Commands → My commands shows the program it would run; its program changed there asks again); rows, keys,
+once (Settings → Commands → My Commands shows the program it would run; its program changed there asks again); rows, keys,
 picks, the cache, back-off and pause are a plugin source's. An entry that breaks the rules
-isn't a source, and Settings → Commands → My commands says why. It is no @ command (0.6.8): it is used by its prefix
+isn't a source, and Settings → Commands → My Commands says why. It is no @ command (0.6.8): it is used by its prefix
 alone, never in the command list, and `@jira` typed is just text, as a name no command has is. Its name is still a
 custom command's: unique among them, the built-in commands and the plugins (it is its source's key), and a script
 extension of that name stays left out.
@@ -322,7 +324,7 @@ the order: whoever needs that much opens a session (`@agent`) or Terminal. This 
 predictable and one request's worth of cost.
 
 Commands that **send** something run last, on the final text, only after the user confirms in the candidate panel.
-The first one is built in: `@imessage` picks the recipient from Contacts in the panel, runs the commands inside the
+The first one is an add-on in the app: `@imessage` picks the recipient from Contacts in the panel, runs the commands inside the
 message, shows "Send to 张三 (…): …" and sends only on a second ⏎ (Esc goes back to editing); nothing is inserted.
 The recipient model and the sender (`Recipient`, `MessageSender`) are meant for more of them. Next: plugins that send
 (`@slack 张三`), with stored credentials (keychain) and their own targets (person, thread) to pick from the candidates.

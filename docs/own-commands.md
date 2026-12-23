@@ -2,7 +2,7 @@
 
 # Your own commands
 
-In Settings → Commands, under "My commands", click "Add Command…": give it a name and choose what it does (an AI
+In Settings → Commands, under "My Commands", click "Add Command…": give it a name and choose what it does (an AI
 instruction, a program, a program in Terminal, a web page, a text to insert, or suggestions from a program as you type), or start from an example (Start from an Example → `@py` runs a line of Python with your `python3`, as the built-in `@py` did). Your commands come after the built-in
 ones; names are English letters only and can't be a built-in command's; they work from the next sentence.
 They're kept in `customCommands` in the config file (`~/.config/allinoneime/config.json`), which you can also edit:
@@ -52,7 +52,7 @@ They're kept in `customCommands` in the config file (`~/.config/allinoneime/conf
 A `suggestions` command ("Suggestions" in the editor) makes a program of yours a source of suggestions, like a plugin's
 completions but without writing a plugin: type its prefix (`#`, `PROJ-`) in any text field and the rows that match show
 under the caret; Tab inserts one. You use it by its prefix alone: it isn't in the @ command list, and `@issues` typed is
-just text, as a name no command has is; you manage it in Settings → Commands → My commands. The program runs as a
+just text, as a name no command has is; you manage it in Settings → Commands → My Commands. The program runs as a
 `run` command's does (in your home folder, with your login shell's PATH, never through a shell unless `argv` starts
 one). Run with no input, it prints every item, one a line, `match⇥title⇥url` (a tab between them; title and url may be
 left out), or the plugins' JSON (`{"items": [...]}`, [docs/plugins.md](plugins.md#completions-suggestions)). A line
@@ -98,7 +98,7 @@ fi
 - Its name is a custom command's as before: letters only, and no other custom command, built-in command or plugin may
   have it (a script extension of that name stays left out, as before).
 - Custom commands sync through iCloud as they do; a program missing on another Mac is that source's error there. One
-  that comes from another Mac runs nothing on this Mac until you allow it here once: Settings → Commands → My commands shows it
+  that comes from another Mac runs nothing on this Mac until you allow it here once: Settings → Commands → My Commands shows it
   as from another Mac, with the program it would run, and **Allow** or **Remove** (a notice says when one comes).
   Allowing is this Mac's own, never synced; its program changed on another Mac asks again; one you make or edit on this
   Mac never asks.
@@ -235,7 +235,7 @@ The config keeps them as `extensionSources`; the repository layout is in [docs/e
 Plugins are ready-made `@` commands for things not everyone needs, like `@stock AAPL 600519 700` for stock quotes.
 Installed, they work like any command.
 
-Settings → Commands → **Plugin Library** shows them all, the installed ones first. Click one, or move with the arrow
+Settings → Commands → **Plugins** shows them all, the installed ones first. Click one, or move with the arrow
 keys, and it is at the top of the page, with where it sends your text, its version and its author:
 
 - Not installed, it plays a short demo; nothing is sent. **Install** starts at once.
@@ -245,8 +245,13 @@ keys, and it is at the top of the page, with where it sends your text, its versi
 - **Update** shows when there is a newer version; nothing updates by itself. **Remove…** asks first, and the plugin's
   folder goes to the Trash. **Settings** has its preferences and the switches of its suggestions.
 
-The search field finds plugins by name, `@name`, what they do and category, and says when a built-in command does it already.
-The library is fetched only when you open that page or press Retry; the installed plugins work without it.
+The search field finds commands in all three tabs at once, Plugins, Built-in and My Commands, by name, `@name` and what they
+do. The library is fetched only when you open Plugins, search there or press Retry; the installed plugins work without it. A
+plugin that isn't loaded has a warning mark, and choosing it says why.
+
+`@imessage` is offered there too, as a part of the app: nothing is downloaded, it works offline, and **Install** and
+**Remove…** put it in the `@` list and take it out (`addonCommands` in the config file). If you used it before, it stays
+installed. See [@imessage](commands.md#commands).
 
 Plugins are JavaScript run in a separate process: they can reach only the websites they declare
 (HTTPS), and can't read files or run other programs. They come from the
@@ -259,7 +264,7 @@ with the date of the rate (rates by ExchangeRate-API). `@days` does dates: `@day
 "Tue, Oct 27 · in 10 days". Writing one: [docs/plugins.md](plugins.md).
 
 Plugins can also complete what you type (new): `@github`'s issues come up as rows as soon as you type `#12`, and Tab
-inserts `#1234 Fix login`. Each plugin's completions are on once you install it (0.6.7.2); in the Plugin Library, under
+inserts `#1234 Fix login`. Each plugin's completions are on once you install it (0.6.7.2); in Plugins, under
 its Settings, a switch for each says what they do and, for one that looks things up as you type, where what you type after `#`
 goes, and one you turn off there stays off. See [Suggestions and Code](input.md#suggestions-and-code-new).
 
