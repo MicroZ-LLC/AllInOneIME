@@ -20,6 +20,8 @@ enum LarkSuggestion {
         case wheel = "the wheel", left = "the left button", right = "the right button", other = "another button"
     }
 
+    enum Second: String, Codable { case french, zhuyin, korean, code }
+
     enum Act: Codable {
         case press(Press)
         case tapShift
@@ -38,6 +40,7 @@ enum LarkSuggestion {
         var acts: [Act]
         var atTheKeyTap = false
         var lookedAtAfterAKey: TimeInterval = 1
+        var second = Second.french
     }
 
     struct Request: Codable {
@@ -54,6 +57,7 @@ enum LarkSuggestion {
         var panel: [String] = []
         var footer = ""
         var notice: String?
+        var composed: String?
         var panelCoversTheLine = false
         var watchedOnThePanel = 0
         var watchedElsewhere = 0
@@ -62,8 +66,10 @@ enum LarkSuggestion {
 
         var description: String {
             let text = afterTheText.map { "\"\($0)\" after the text\(atTheCaret ? "" : ", not at the caret")" }
-            let rows = panelShows ? "the panel with \(panel), \"\(footer)\"\(panelCoversTheLine ? ", over the line of the text" : "")" : nil
-            let now = [text, notice.map { "the notice \"\($0)\"" } ?? rows].compactMap { $0 }.joined(separator: " and ")
+            let (said, typed) = (notice.map { "the notice \"\($0)\"" }, composed.map { "what is composed, \"\($0)\"" })
+            let rows = "the panel with \(panel), \"\(footer)\"\(panelCoversTheLine ? ", over the line of the text" : "")"
+            let shown = panelShows && (!panel.isEmpty || said == nil && typed == nil) ? rows : nil
+            let now = [text, shown, said, typed].compactMap { $0 }.joined(separator: " and ")
             return (now.isEmpty ? "nothing" : now) + (wasAfterTheText && text == nil ? " (it was after the text before)" : "")
         }
     }
