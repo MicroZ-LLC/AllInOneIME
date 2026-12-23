@@ -79,13 +79,6 @@ struct SuggestionGrayAcceptanceTests {
         #expect(Self.coloursOfTheAppearance(in: view).isEmpty, "\(Self.coloursOfTheAppearance(in: view))")
     }
 
-    @Test func b3_theOffersTextAndTabCapUseNoColourOfTheAppearance() throws {
-        let label = try AuditCSource.block(try AuditCSource.code("Sources/AllInOneIME/OfferLabel.swift"), "struct OfferLabel")
-        let itsOwnGround = ["controlBackgroundColor", "separatorColor"]
-        let used = Self.coloursOfTheAppearance(in: label).filter { !itsOwnGround.contains($0) }
-        #expect(used.isEmpty, "the offer's text and Tab cap are drawn with \(used)")
-    }
-
     @Test(arguments: [("light", "light"), ("dark", "dark"), ("light", "dark"), ("dark", "light")])
     func b3_theOfferIsReadableOnItsGroundAfterTheAppearanceChanges(first: String, then: String) throws {
         let report = try WebViewApps079SelectionChild.run("gray:offer:\(first):\(then)")

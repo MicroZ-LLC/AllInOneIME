@@ -32,8 +32,9 @@ enum SettingsChipsChild {
 
     \#(lines)
     \#(drops)
+    \#(names)
 
-    run(lineScenarios.merging(dropScenarios) { $1 })
+    run(lineScenarios.merging(dropScenarios) { $1 }.merging(nameScenarios) { $1 })
     """#
 
     private static let lines = #"""
@@ -121,7 +122,7 @@ enum SettingsChipsChild {
                     wanted.insert(item, at: others.filter { (frame($0)?.midX ?? .infinity) < x }.count)
                     let older = ChipOrder.moved(item, in: items, to: x) { frame($0)?.midX }
                     expect(older == wanted, "\(item) to x \(x), the older function: \(String(older)), not \(String(wanted))")
-                    for y in [CGFloat(1), 10, 19] {
+                    for y in [CGFloat(-500), -12, -1, 0, 1, 10, 19, 20, 21, 32, 500] {
                         let order = ChipOrder.moved(item, in: items, to: CGPoint(x: x, y: y), frame: frame)
                         expect(order == wanted, "\(item) to (\(x), \(y)): \(String(order)), not \(String(wanted))")
                     }
@@ -130,12 +131,13 @@ enum SettingsChipsChild {
         },
         "any-lines": { seed in
             var dice = Dice(state: UInt64(seed)!)
-            for round in 0..<300 {
+            for round in 0..<600 {
                 let items = Array(0..<Int(dice.point(2...12)))
                 let sizes = items.map { _ in CGSize(width: dice.point(20...110), height: 20) }
-                let frames = ChipLines.lines(sizes, width: dice.point(120...260), spacing: 6).frames
-                let line = Array(Set(frames.map(\.minY))).randomElement(using: &dice)!, item = items.randomElement(using: &dice)!
-                let point = CGPoint(x: dice.point(-20...280), y: line + dice.point(1...19)), others = items.filter { $0 != item }
+                let frames = ChipLines.lines(sizes, width: dice.point(120...260), spacing: 6).frames, lines = Array(Set(frames.map(\.minY))).sorted()
+                let line = [lines.randomElement(using: &dice)!, lines.first!, lines.last!][round % 3], item = items.randomElement(using: &dice)!
+                let y = round % 3 == 0 ? line + dice.point(1...19) : round % 3 == 1 ? line - dice.point(1...200) : line + 20 + dice.point(1...200)
+                let point = CGPoint(x: dice.point(-20...280), y: y), others = items.filter { $0 != item }
                 var wanted = others.filter { frames[$0].minY < line } + others.filter { frames[$0].minY == line && frames[$0].midX < point.x }
                 wanted.append(item)
                 wanted += others.filter { !wanted.contains($0) }
@@ -143,6 +145,81 @@ enum SettingsChipsChild {
                 expect(order == wanted, "round \(round): \(item) to \(point) among \(frames): \(order), not \(wanted)")
             }
         },
+        "own-place": { seed in
+            var dice = Dice(state: UInt64(seed)!)
+            for round in 0..<100 {
+                let items = Array(0..<Int(dice.point(2...12)))
+                let frames = ChipLines.lines(items.map { _ in CGSize(width: dice.point(20...110), height: 20) }, width: dice.point(120...260), spacing: 6).frames
+                for item in items {
+                    let place = frames[item]
+                    for point in [CGPoint(x: place.minX, y: place.minY), CGPoint(x: place.maxX, y: place.maxY), CGPoint(x: place.midX, y: place.midY),
+                                  CGPoint(x: dice.point(Int(place.minX)...Int(place.maxX)), y: dice.point(Int(place.minY)...Int(place.maxY)))] {
+                        let order = ChipOrder.moved(item, in: items, to: point) { frames[$0] }
+                        expect(order == items, "round \(round): \(item) let go at \(point) on its own place \(place): \(order)")
+                    }
+                }
+            }
+        },
+        "between": { _ in
+            for item in "abcdef" {
+                for x in stride(from: CGFloat(5), through: 165, by: 10) {
+                    let upper = drop(item, among: "abcdef", at: CGPoint(x: x, y: 10)), lower = drop(item, among: "abcdef", at: CGPoint(x: x, y: 40))
+                    for y in [CGFloat(21), 23, 25, 27, 29] {
+                        let order = drop(item, among: "abcdef", at: CGPoint(x: x, y: y))
+                        expect([upper, lower].contains(order), "\(item) let go at (\(x), \(y)) between two lines: \(order), not \(upper) or \(lower)")
+                    }
+                }
+            }
+        },
     ]
+    """#
+
+    private static let names = #"""
+    @MainActor
+    enum Shown {
+        static let languages = ["Chinese", "English", "Japanese", "Korean", "Traditional Chinese", "French"]
+
+        static func handles(_ view: NSView) -> [NSView] {
+            (String(describing: type(of: view)) == "HandleView" ? [view] : []) + view.subviews.flatMap(handles)
+        }
+
+        static func texts(_ names: [String], note: String?, width: CGFloat?) -> [NSRect] {
+            let list = SettingsChips(items: names, name: { $0 }, firstNote: note, reorder: { _ in }, remove: { _ in })
+            let host = NSHostingView(rootView: width.map { AnyView(list.frame(width: $0, alignment: .leading)) } ?? AnyView(list.fixedSize()))
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.alphaValue = 0
+            window.contentView = host
+            window.orderBack(nil)
+            defer { window.close() }
+            let deadline = Date().addingTimeInterval(10)
+            while handles(host).count < names.count || handles(host).contains(where: \.frame.isEmpty), Date() < deadline {
+                host.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            }
+            return handles(host).map { host.convert($0.bounds, from: $0) }.sorted { abs($0.midY - $1.midY) > 4 ? $0.midY < $1.midY : $0.minX < $1.minX }
+        }
+
+        static func readInFull(_ told: String) {
+            NSApplication.shared.setActivationPolicy(.accessory)
+            let width = CGFloat(Double(told)!), font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+            for (names, note) in [(languages, "default"), (languages, nil), (Array(languages.prefix(2)), "default")] as [([String], String?)] {
+                let labels = names.enumerated().map { $0.offset == 0 ? $0.element + (note.map { " · " + $0 } ?? "") : $0.element }
+                let wide = texts(names, note: note, width: nil), narrow = texts(names, note: note, width: width), when = "\(names) in \(width)"
+                expect(wide.count == names.count && narrow.count == names.count, "\(when): \(wide.count) and \(narrow.count) names shown")
+                guard wide.count == names.count, narrow.count == names.count else { continue }
+                expect(wide.last!.midY < wide[0].midY + 4, "\(when): with room for all they are on several lines: \(wide)")
+                expect((narrow.last!.midY > narrow[0].midY + 10) == (wide.last!.maxX > width), "\(when): on the lines \(narrow), with room for all \(wide)")
+                for (index, label) in labels.enumerated() {
+                    let needed = (label as NSString).size(withAttributes: [.font: font]).width
+                    expect(abs(wide[index].width - needed) < 3, "premise: \(label) takes \(needed), with room for all it has \(wide[index].width)")
+                    expect(narrow[index].width > wide[index].width - 0.6, "\(when): \(label) is cut to \(narrow[index].width) of \(wide[index].width)")
+                    expect(narrow[index].minX >= -0.5 && narrow[index].maxX <= width + 0.5, "\(when): \(label) goes past the width: \(narrow[index])")
+                }
+            }
+        }
+    }
+
+    let nameScenarios: [String: (String) -> Void] = ["names": { width in MainActor.assumeIsolated { Shown.readInFull(width) } }]
     """#
 }

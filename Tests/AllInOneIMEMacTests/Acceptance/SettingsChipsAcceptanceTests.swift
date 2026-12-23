@@ -35,13 +35,27 @@ struct SettingsChipsAcceptanceTests {
     @Test(arguments: ["abcdef a 400 40 bcdefa", "abcdef e 400 10 abcedf", "abcdefghi a 400 40 bcdefaghi", "abcdefghi i 400 10 abcidefgh"])
     func d2_aDropAfterTheLastChipOfALine(drop: String) throws { try holds("drop", drop) }
 
-    @Test(arguments: ["abcdef b 5 90 acdefb", "abcdef b 400 90 acdefb", "abcdef f 5 600 abcdef", "abcdefghi a 70 100 bcdefghia"])
-    func d2_aDropBelowAllLinesPutsItLast(drop: String) throws { try holds("drop", drop) }
+    @Test(arguments: ["abcdef b 5 90 acbdef", "abcdef b 100 62 acdebf", "abcdef b 400 90 acdefb", "abcdef f 5 600 abcfde",
+                      "abcdef f 145 600 abcdef", "abcdefghi a 70 100 bcdefgahi"])
+    func d2_aDropBelowAllLinesGoesByThePlaceInTheLastLine(drop: String) throws { try holds("drop", drop) }
 
-    @Test(arguments: ["abcdef e 400 -10 eabcdf", "abcdef e 5 -10 eabcdf", "abcdef a 400 -300 abcdef", "abcdefghi i 100 -1 iabcdefgh"])
-    func d2_aDropAboveAllLinesPutsItFirst(drop: String) throws { try holds("drop", drop) }
+    @Test(arguments: ["abcdef e 5 -10 eabcdf", "abcdef e 70 -300 aebcdf", "abcdef e 400 -12 abcedf", "abcdef a 400 -300 bcadef",
+                      "abcdef a 20 -300 abcdef", "abcdefghi i 100 -1 abicdefgh"])
+    func d2_aDropAboveAllLinesGoesByThePlaceInTheFirstLine(drop: String) throws { try holds("drop", drop) }
 
-    @Test func d2_onOneLineItIsTheOlderOrder() throws { try holds("one-line") }
+    @Test(arguments: ["abc a 25 32 abc", "abc a 25 500 abc", "abc a 100 32 bac", "abc c 145 -12 abc", "abc c 145 -500 abc",
+                      "abc c 70 -12 acb", "abc b 85 33 abc", "abc b 5 33 bac"])
+    func d2_onOneLineAHeightAboveOrBelowItDoesNotCount(drop: String) throws { try holds("drop", drop) }
+
+    @Test func d2_onOneLineItIsTheOlderOrderAtAnyHeight() throws { try holds("one-line") }
+
+    @Test(arguments: ["1", "2", "3"])
+    func d2_letGoOnItsOwnPlaceNothingChanges(seed: String) throws { try holds("own-place", seed) }
+
+    @Test func d2_aDropBetweenTwoLinesGoesByThePlaceInOneOfThem() throws { try holds("between") }
+
+    @Test(arguments: ["170", "240", "320"])
+    func d3_aListTooLongForOneLineGoesOnAndShowsEveryNameInFull(width: String) throws { try holds("names", width) }
 
     @Test(arguments: ["1", "2", "3"])
     func d2_onAnyLinesTheDropGoesByItsLineAndTheMiddles(seed: String) throws { try holds("any-lines", seed) }

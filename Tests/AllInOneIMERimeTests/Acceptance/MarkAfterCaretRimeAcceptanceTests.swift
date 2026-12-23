@@ -100,8 +100,9 @@ extension RimeEngineTests {
             }
         }
 
-        private func isHeld(_ mark: String, learns: Bool) throws {
-            let session = try CaretMark.session(learns: learns)
+        @Test(arguments: [".", ",", ":"])
+        func e1_withoutThatLibrimeHoldsTheMarkAfterADigit(mark: String) throws {
+            let session = try CaretMark.session()
             #expect(!CaretMark.press("5", session))
             #expect(CaretMark.press(Character(mark), session))
             let put = session.takeCommit(), after = session.snapshot()
@@ -113,13 +114,16 @@ extension RimeEngineTests {
         func e1_theChineseMarkGoesInAtOnceWhenTheDigitIsForgotten(mark: String) throws { try goesInAtOnce(mark, learns: true) }
 
         @Test(arguments: [".", ",", ":"])
-        func e1_withoutThatLibrimeHoldsTheMarkAfterADigit(mark: String) throws { try isHeld(mark, learns: true) }
-
-        @Test(arguments: [".", ",", ":"])
         func e3_inPrivateModeTooTheChineseMarkGoesInAtOnce(mark: String) throws { try goesInAtOnce(mark, learns: false) }
 
         @Test(arguments: [".", ",", ":"])
-        func e3_inPrivateModeTooLibrimeHoldsTheMarkWithoutThat(mark: String) throws { try isHeld(mark, learns: false) }
+        func e3_inPrivateModeWithoutThatTheMarkGoesInAsASCII(mark: String) throws {
+            let session = try CaretMark.session(learns: false)
+            #expect(!CaretMark.press("5", session))
+            #expect(CaretMark.press(Character(mark), session))
+            let put = session.takeCommit(), after = session.snapshot()
+            #expect(put == mark && !after.isComposing && session.rawInput.isEmpty, "5, then \(mark): \(put ?? "nothing put in"), \(after)")
+        }
 
         @Test(arguments: ["", "n", "nihao", "N2024", "ni hao", "nihao ", "nihao1"])
         func e2_withNoDigitTypedForgettingItChangesNothing(typed: String) throws {
