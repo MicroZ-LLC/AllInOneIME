@@ -19,6 +19,7 @@ final class KeyGuard {
     private weak var owner: AnyObject?
     private var presenting = false
     private var publisher: CFRunLoopObserver?
+    private var launches: NSObjectProtocol?
     private var answering: UInt64?
 
     var disabled = false
@@ -122,7 +123,17 @@ final class KeyGuard {
         keyTap.port = made
         keyTap.start(CFMachPortCreateRunLoopSource(nil, made, 0))
         publishEachRound()
+        watchLaunchers()
         log.notice("the key tap is on, on a thread of its own: keys a panel takes are kept from every app")
+    }
+
+    private func watchLaunchers() {
+        launches = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
+                                                                     object: nil, queue: .main) { note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard LauncherHotkeys.isLauncher(app?.bundleIdentifier) else { return }
+            MainActor.assumeIsolated { KeyGuard.shared.focusMayMove() }
+        }
     }
 
     private func publishEachRound() {

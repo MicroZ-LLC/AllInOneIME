@@ -13,6 +13,14 @@ enum AIConfigSession {
     static var service = AIConfigService()
     static var lastApplied: AIConfig.Applied?
     static var now: () -> Date = Date.init
+    static var recheckMagicKey: (Config?) -> Void = { MagicChordStatus.shared.recheck(config: $0) }
+
+    static func changed(by edits: [AIConfig.Edit]) {
+        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+        guard edits.contains(where: { if case .commandTrigger = $0 { true } else { false } }) else { return }
+        recheckMagicKey(try? Config.load(from: url))
+    }
+
     static var environment: (_ typed: String) async -> AIConfig.Environment = { await liveEnvironment(typed: $0) }
     static var openKeyField: (Provider) -> Void = { provider in
         SettingsWindow.shared.show(page: .ai, card: .provider(provider), activating: true)

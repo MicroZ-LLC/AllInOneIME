@@ -21,6 +21,8 @@ public enum LauncherHotkeys {
     public static let raycastID = "com.raycast.macos"
     public static let alfredID = "com.runningwithcrayons.Alfred"
 
+    public static func isLauncher(_ bundleID: String?) -> Bool { bundleID == raycastID || bundleID == alfredID }
+
     public static let running = OSAllocatedUnfairLock<@Sendable () -> [LauncherHotkey]>(initialState: {
         installed().filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
     })

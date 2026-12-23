@@ -233,7 +233,9 @@ it printed in the default text editor. At most 4 run in the background at once, 
 while it runs: a `background` command started then says so instead, and a `show` left running then is stopped.
 
 When the input method quits (an update, logging out), what's running for extensions is stopped, with what it
-started. (If the input method crashes, they can't be.)
+started. (If the input method crashes, they can't be.) What the finished background commands printed is then kept for 7
+days in `~/Library/Caches/com.allinoneime.inputmethod.AllInOneIME/ScriptResults/`, so that clicking their notifications
+still opens it.
 
 ## 6. Bundles and preferences
 

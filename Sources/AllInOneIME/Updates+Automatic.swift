@@ -102,12 +102,13 @@ extension UpdateController {
     func quiet() -> UpdateQuiet {
         let controller = AllInOneIMEInputController.activeController
         let composer = controller?.composer
-        activity.look(uptime: ProcessInfo.processInfo.systemUptime, asleep: Self.timeAsleep())
-        var quiet = UpdateQuiet(lastKey: max(activity.last, lastKey ?? activity.last))
+        let uptime = ProcessInfo.processInfo.systemUptime
+        activity.look(uptime: uptime, asleep: Self.timeAsleep())
+        var quiet = UpdateQuiet(lastKey: max(activity.last, lastKey ?? activity.last, uptime - secondsSinceAnyKey()))
         quiet.composing = composer?.isComposing == true || controller?.hasMarkedText == true
-            || controller?.typingTask != nil || controller?.pendingReplace != nil
+            || controller?.typingTask != nil || controller?.pendingReplace != nil || TranslateModeShared.state.isOn
         quiet.draft = DraftKeeper.shared.owner != nil || SettingsReportDraft.shared.report != nil
-        quiet.panelOpen = CandidatePanel.shared.isShowing || FloatingPanel.shared.isShowing
+        quiet.panelOpen = CandidatePanel.shared.isShowing || FloatingPanel.shared.isShowing || NSApp.isHidden
             || NSApp.windows.contains { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.titled) }
             || RunLoop.main.currentMode == .eventTracking || RunLoop.main.currentMode == .modalPanel
         if case .translating = composer?.phase { quiet.answering = true }
