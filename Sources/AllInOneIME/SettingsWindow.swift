@@ -2299,7 +2299,6 @@ extension SettingsView {
                       "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want."))
         }
         ExtensionFolderRows(model: model, showsOthers: $showsOtherFolders)
-        Button(tr("添加文件夹…", "Add Folder…")) { model.addExtensionFolder() }
         if !model.extensionIndex.identical.isEmpty {
             let identical = model.extensionIndex.identical
             Label(identical.count == 1 ? tr("跳过了 1 个完全相同的副本", "Skipped 1 identical copy")

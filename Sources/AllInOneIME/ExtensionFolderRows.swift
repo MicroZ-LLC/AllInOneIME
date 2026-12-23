@@ -67,7 +67,8 @@ struct ExtensionFolderRows: View {
                 }
                 .disclosureGroupStyle(RowDisclosureStyle())
             }
-            Color.clear.frame(height: 0).listRowSeparator(.hidden).task(id: shown) { folded = await Self.fold(shown) }
+            Button(tr("添加文件夹…", "Add Folder…")) { model.addExtensionFolder() }
+                .task(id: shown) { folded = await Self.fold(shown) }
         }
     }
 
