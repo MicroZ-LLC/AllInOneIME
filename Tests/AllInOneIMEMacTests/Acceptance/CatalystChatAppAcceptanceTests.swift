@@ -29,6 +29,29 @@ struct CatalystChatAppAcceptanceTests {
         #expect(read.name == WhatsAppWindow.name, "\(read)")
     }
 
+    @Test func theAppTakesTheNotesOfWhatsAppForNoMessages() throws {
+        let window = WhatsAppNotesAcceptanceTests.measured
+        let read = try CatalystChatChild.read(window)
+        #expect(read.messages == window.rows.upToTheNewestMessage.lines, "\(read)")
+        #expect(read.latestIsYours, "\(read)")
+        #expect(read.typing == WhatsAppNotesAcceptanceTests.typed(window.rows), "\(read)")
+        for notes in [WhatsAppNotesAcceptanceTests.notes, [WhatsAppNotesAcceptanceTests.encrypted]] {
+            let empty = try CatalystChatChild.read(WhatsAppWindow(rows: notes))
+            #expect(empty.messages.isEmpty, "\(empty)")
+            #expect(empty.typing == nil, "\(empty)")
+        }
+    }
+
+    @Test(arguments: CatalystShortChatAcceptanceTests.App.allCases)
+    func theAppReadsAChatOfOneMessageHoweverLongItIs(app: CatalystShortChatAcceptanceTests.App) throws {
+        for words in ["Shall we meet", CatalystShortChatAcceptanceTests.long] {
+            let message = app.message(words, mine: false)
+            let read = try CatalystChatChild.read(app.window([message]))
+            #expect(read.messages == [message.told], "\(read)")
+            #expect(read.typing == String(app.typed(message).suffix(AutoLanguage.scanned)), "\(read)")
+        }
+    }
+
     @Test(arguments: [1, 2, 5] as [Int32])
     func theFirstReplyAfterAStartHasTheWholeChatThoughTheAppCanNotAnswerAtOnce(unanswered: Int32) throws {
         let whatsApp = WhatsAppConversationAcceptanceTests.measured, messages = MessagesConversationAcceptanceTests.measured

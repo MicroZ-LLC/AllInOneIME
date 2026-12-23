@@ -69,10 +69,18 @@ struct ChatRow: Sendable {
     var told: String
     var side: String?
     var width: CGFloat = 120
+    var role = ""
+    var shift: CGFloat = 0
 
     func wide(_ width: CGFloat) -> ChatRow {
         var row = self
         row.width = width
+        return row
+    }
+
+    func moved(_ shift: CGFloat) -> ChatRow {
+        var row = self
+        row.shift = shift
         return row
     }
 }
@@ -203,7 +211,11 @@ struct WhatsAppWindow: ChatWindow {
         ChatRow(words: words, told: "Your message, \(words), 3:33 PM, Sent to Anna Brown", side: "me")
     }
 
-    static func day(_ text: String) -> ChatRow { ChatRow(kind: .note, words: text, told: text) }
+    static func day(_ text: String) -> ChatRow { ChatRow(kind: .note, words: text, told: text, width: 70) }
+
+    static func note(_ text: String, as role: String = "AXButton") -> ChatRow {
+        ChatRow(kind: .note, words: text, told: text, width: 542, role: role)
+    }
 
     var pane: CGRect {
         CGRect(x: window.minX + chats, y: window.minY, width: window.width - chats, height: window.height)
@@ -214,11 +226,12 @@ struct WhatsAppWindow: ChatWindow {
     }
 
     private func element(_ row: ChatRow, at y: CGFloat) -> ChatElement {
-        guard row.side != nil else {
-            let date = ChatElement(role: headings, description: row.told, frame: CGRect(x: pane.midX - 35, y: y + 10, width: 70, height: 14))
-            return ChatElement(role: "AXHeading", frame: CGRect(x: pane.minX, y: y, width: pane.width, height: 34), children: [date])
-        }
-        return ChatElement(role: "AXStaticText", id: "WAMessageBubbleTableViewCell", description: row.told, frame: bubble(row, at: y))
+        let id = "WAMessageBubbleTableViewCell"
+        guard row.side == nil else { return ChatElement(role: "AXStaticText", id: id, description: row.told, frame: bubble(row, at: y)) }
+        let middle = CGRect(x: pane.midX - row.width / 2 + row.shift, y: y + 10, width: row.width, height: 14)
+        guard row.role.isEmpty else { return ChatElement(role: row.role, id: id, description: row.told, frame: middle) }
+        let date = ChatElement(role: headings, description: row.told, frame: middle)
+        return ChatElement(role: "AXHeading", frame: CGRect(x: pane.minX, y: y, width: pane.width, height: 34), children: [date])
     }
 
     var element: ChatElement {
