@@ -841,7 +841,6 @@ final class CandidateView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let dark = isDark
-        let accent = NSColor.controlAccentColor
         palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
         let shape = NSBezierPath(
             roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: Metrics.cornerRadius - 0.25, yRadius: Metrics.cornerRadius - 0.25)
