@@ -11,6 +11,13 @@ struct Stable079LinkedSettingsTests {
         #expect(report["second"] == "two", "the written target was not read again: \(report)")
     }
 
+    @Test(arguments: ["config", "jargon"]) func aTargetReplacedByAnOlderFileIsReadAgain(_ file: String) throws {
+        let report = try Stable079LinkedSettingsChild.run("target-older", file)
+        #expect(report["first"] == "one", "premise, the target read through the link: \(report)")
+        #expect(report["linkDateKept"] == "true", "premise, the link's own date did not change: \(report)")
+        #expect(report["second"] == "older", "the older file in the target's place was not read: \(report)")
+    }
+
     @Test(arguments: ["config", "jargon"]) func aLinkReplacedByOneToAnOlderTargetIsReadAgain(_ file: String) throws {
         let report = try Stable079LinkedSettingsChild.run("link-replaced", file)
         #expect(report["first"] == "one" && report["second"] == "older", "\(report)")
@@ -91,6 +98,7 @@ private enum Stable079LinkedSettingsChild {
             Config.selfTestURL = folder.appendingPathComponent("config.json")
             switch CommandLine.arguments[1] {
             case "target-written": try targetWritten()
+            case "target-older": try targetOlder()
             case "link-replaced": try linkReplaced()
             case "dangling": try dangling()
             case "plain": try plain()
@@ -107,6 +115,17 @@ private enum Stable079LinkedSettingsChild {
             try write("two", to: target, at: 300)
             say("linkDateKept", FileDate.own(read.path) == before)
             say("second", value(expecting: "two"))
+        }
+
+        static func targetOlder() throws {
+            let target = folder.appendingPathComponent("target")
+            try write("one", to: target, at: 100)
+            try link(to: target, at: 200)
+            say("first", value(expecting: "one"))
+            let before = FileDate.own(read.path)
+            try write("older", to: target, at: 50)
+            say("linkDateKept", FileDate.own(read.path) == before)
+            say("second", value(expecting: "older"))
         }
 
         static func linkReplaced() throws {

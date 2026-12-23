@@ -178,7 +178,7 @@ enum FileDate {
         guard lstat(path, &info) == 0 else { return nil }
         let own = modified(info)
         guard info.st_mode & S_IFMT == S_IFLNK, stat(path, &info) == 0 else { return own }
-        return max(own, modified(info))
+        return own.addingTimeInterval(modified(info).timeIntervalSince1970)
     }
 
     private static func modified(_ info: stat) -> Date {
