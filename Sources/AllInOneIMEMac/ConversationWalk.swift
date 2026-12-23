@@ -21,6 +21,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var fieldFrame: CGRect?
     private var rowsBesideField: Set<Int> = []
     private var unfinishedRow: Int?
+    private var editsRow = false
+    var isMessageRow: ((String?) -> Bool)?
     public private(set) var endedByTime = false
     public private(set) var rows: [String]?
     public private(set) var name: String?
@@ -211,6 +213,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             fieldMet = true
             return
         }
+        if wholeRows, inPage, place.row != nil, conversationThreadFieldRoles.contains(role) {
+            editsRow = true
+            return
+        }
         guard case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
               subrole != kAXSecureTextFieldSubrole as String else { return }
         if depth == 0, endsPane(element, role: role, subrole: subrole, inPage: inPage) {
@@ -269,17 +275,21 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
 
     private mutating func collectRows(_ items: [Tree.Element], depth: Int, inPage: Bool, thread: Bool = false) {
         let known = messageIDs(items, inPage: inPage)
-        var read = false
+        guard !wholeRows || !thread || known != nil else { return }
+        var read = false, messageMet = false
         for index in items.indices.reversed() where !done {
             let id = known.flatMap { index >= $0.scanned ? $0.ids[index] : domID(items[index]) }
-            let message = known == nil || ConversationRows.isMessageID(id)
+            let message = isMessageRow.map { $0(id ?? domID(items[index])) } ?? (known == nil || ConversationRows.isMessageID(id))
+            if wholeRows, thread, !message, messageMet { break }
             guard message || thread, string(items[index], kAXRoleAttribute) != kAXColumnRole as String else { continue }
+            messageMet = messageMet || message
             rowsMet += 1
             let before = pieces.count
             let beside = wholeRows && rowsBesideField.isEmpty && isBesideField(items[index])
             collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread, sent: ConversationRows.sent(id)))
             let ended = wholeRows && done
-            if fieldMet || !message || thread && cutShort { drop(from: before) }
+            if fieldMet || !message || editsRow || thread && cutShort { drop(from: before) }
+            editsRow = false
             read = read || pieces.count > before
             if beside, pieces.count > before { rowsBesideField.insert(rowsMet) }
             if ended {
@@ -294,7 +304,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
 
     private func isBesideField(_ row: Tree.Element) -> Bool {
         guard let fieldFrame, let frame = tree.frame(of: row) else { return false }
-        return min(frame.maxX, fieldFrame.maxX) > max(frame.minX, fieldFrame.minX)
+        return frame.minY < fieldFrame.minY && min(frame.maxX, fieldFrame.maxX) > max(frame.minX, fieldFrame.minX)
     }
 
     private mutating func messageIDs(_ items: [Tree.Element], inPage: Bool) -> (ids: [Int: String], scanned: Int)? {

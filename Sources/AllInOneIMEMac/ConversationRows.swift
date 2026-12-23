@@ -85,6 +85,14 @@ public enum ConversationRows {
 
     public static func isBubbleChat(_ app: String) -> Bool { bubbleChats.contains(app.lowercased()) }
 
+    static func messageRow(in app: String) -> ((String?) -> Bool)? {
+        switch app.lowercased() {
+        case "com.tinyspeck.slackmacgap": isMessageID
+        case "com.hnc.discord", "com.hnc.discordptb", "com.hnc.discordcanary": { $0?.hasPrefix("chat-messages-") == true }
+        default: nil
+        }
+    }
+
     static let bubbleChats: Set<String> = [
         "com.tencent.xinwechat", "com.apple.mobilesms", "net.whatsapp.whatsapp", "ru.keepcoder.telegram",
         "org.telegram.desktop", "com.tdesktop.telegram",
