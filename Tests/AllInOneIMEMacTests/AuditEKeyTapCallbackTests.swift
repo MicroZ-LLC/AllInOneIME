@@ -78,7 +78,8 @@ struct AuditEKeyTapCallbackTests {
             .replacingOccurrences(of: "guard AXIsProcessTrusted() else {", with: "guard tapTrusted() else {")
             .replacingOccurrences(of: "if AXIsProcessTrusted() {", with: "if tapTrusted() {")
         try (code + "\n" + harness + "\n" + MagicChordTakeoverKeyTapAcceptanceTests.harness
-            + "\n" + MagicChordOutsideFieldAcceptanceTests.harness).write(to: copy, atomically: true, encoding: .utf8)
+            + "\n" + MagicChordOutsideFieldAcceptanceTests.harness
+            + "\n" + SharedCombinationHarness.swift).write(to: copy, atomically: true, encoding: .utf8)
         return copy.path
     }
 
@@ -179,6 +180,7 @@ struct AuditEKeyTapCallbackTests {
             case "tap-de-enable-thread": FollowUpDETap.enableThread()
             case let name where name.hasPrefix("tap-takeover-"): TakeoverTap.run(name)
             case let name where name.hasPrefix("tap-outside-"): OutsideTap.run(name)
+            case let name where name.hasPrefix("tap-shared-"): SharedCombination.run(name)
             default: exit(3)
             }
         }
