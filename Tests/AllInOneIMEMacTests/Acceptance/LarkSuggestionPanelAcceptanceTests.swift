@@ -53,14 +53,18 @@ struct LarkSuggestionPanelAcceptanceTests {
         return Array(zip(apps, placed))
     }
 
-    static func rounds(_ presses: [[Press]], after typed: String = typed, _ way: Way) throws -> [LarkSuggestion.Round] {
+    static func play(_ rounds: [LarkSuggestion.Round], watchesThePointer: Bool = false) throws -> [LarkSuggestion.Played] {
         let folder = try Recognition.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let host = LarkSuggestion.Host(app: lark.id, bundle: try bundle(of: lark, in: folder).path)
-        let request = LarkSuggestion.Request(hosts: [host], typed: typed, rounds: presses, atTheKeyTap: way == .keyTap)
-        let rounds = try LarkSuggestionChild.run(request).rounds
-        try #require(rounds.map(\.steps.count) == presses.map(\.count))
-        return rounds
+        let request = LarkSuggestion.Request(hosts: [host], rounds: rounds, watchesThePointer: watchesThePointer)
+        let played = try LarkSuggestionChild.run(request).rounds
+        try #require(played.map(\.steps.count) == rounds.map(\.acts.count))
+        return played
+    }
+
+    static func rounds(_ presses: [[Press]], after typed: String = typed, _ way: Way) throws -> [LarkSuggestion.Played] {
+        try play(presses.map { LarkSuggestion.Round(typed: typed, acts: $0.map { .press($0) }, atTheKeyTap: way == .keyTap) })
     }
 
     static func isInThePanel(_ shown: Shown, _ text: String) -> Bool {

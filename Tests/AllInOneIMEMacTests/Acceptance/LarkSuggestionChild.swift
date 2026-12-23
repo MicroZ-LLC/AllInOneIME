@@ -12,7 +12,7 @@ enum LarkSuggestionChild {
         defer { try? FileManager.default.removeItem(at: home) }
         let settings = ["HOME=\(home.path)", "CFFIXED_USER_HOME=\(home.path)", "AWS_CONFIG_FILE=/nonexistent", "AWS_SHARED_CREDENTIALS_FILE=/nonexistent"]
         let asked = try JSONEncoder().encode(request).base64EncodedString()
-        let result = try PinyinLineRender.command(URL(fileURLWithPath: "/usr/bin/env"), settings + [try compiled.get().path, asked], timeout: 90)
+        let result = try PinyinLineRender.command(URL(fileURLWithPath: "/usr/bin/env"), settings + [try compiled.get().path, asked], timeout: 240)
         guard result.status == 0, let line = result.output.split(separator: "\n").first(where: { $0.hasPrefix("SHOWN ") }) else {
             throw Failure(description: "the input method told nothing (\(result.status)):\n\(result.output)")
         }
@@ -59,24 +59,100 @@ enum LarkSuggestionChild {
         method_setImplementation(method, imp_implementationWithBlock(block))
     }
 
+    struct Watcher {
+        let token = NSObject()
+        let events: NSEvent.EventTypeMask
+        var elsewhere: ((NSEvent) -> Void)?
+        var own: ((NSEvent) -> NSEvent?)?
+    }
+
+    enum Mouse {
+        nonisolated(unsafe) static var watchers: [Watcher] = []
+        nonisolated(unsafe) static var wheelAt = -TimeInterval.infinity
+        nonisolated(unsafe) static var buttonAt = -TimeInterval.infinity
+
+        static var watching: [Watcher] { watchers.filter { !$0.events.contains(.leftMouseUp) } }
+
+        static func standIn() {
+            let elsewhere: @convention(block) (AnyObject, UInt64, @escaping @convention(block) (NSEvent) -> Void) -> AnyObject? = { _, events, told in
+                watchers.append(Watcher(events: NSEvent.EventTypeMask(rawValue: events), elsewhere: told))
+                return watchers.last?.token
+            }
+            let own: @convention(block) (AnyObject, UInt64, @escaping @convention(block) (NSEvent) -> NSEvent?) -> AnyObject? = { _, events, told in
+                watchers.append(Watcher(events: NSEvent.EventTypeMask(rawValue: events), own: told))
+                return watchers.last?.token
+            }
+            let removed: @convention(block) (AnyObject, AnyObject) -> Void = { _, token in watchers.removeAll { $0.token === token } }
+            let others = #selector(NSEvent.addGlobalMonitorForEvents(matching:handler:)), ours = #selector(NSEvent.addLocalMonitorForEvents(matching:handler:))
+            replace(class_getClassMethod(NSEvent.self, others), "watch of the other apps' events", with: elsewhere)
+            replace(class_getClassMethod(NSEvent.self, ours), "watch of the own events", with: own)
+            replace(class_getClassMethod(NSEvent.self, #selector(NSEvent.removeMonitor(_:))), "end of a watch", with: removed)
+        }
+
+        @MainActor
+        static func use(_ pointer: LarkSuggestion.Pointer, onThePanel: Bool) {
+            let panel = CandidatePanel.shared, event = event(of: pointer, in: panel)
+            if pointer == .wheel { wheelAt = Times.session } else { buttonAt = Times.session }
+            Times.session += 0.01
+            let telling = watchers.filter { $0.events.contains(NSEvent.EventTypeMask(type: event.type)) }
+            guard onThePanel else { return telling.forEach { $0.elsewhere?(event) } }
+            guard let event = telling.compactMap(\.own).reduce(event as NSEvent?, { given, told in given.flatMap(told) }) else { return }
+            switch pointer {
+            case .wheel: panel.view.scrollWheel(with: event)
+            case .left: panel.view.mouseDown(with: event)
+            case .right: panel.view.rightMouseDown(with: event)
+            case .other: panel.view.otherMouseDown(with: event)
+            }
+        }
+
+        @MainActor
+        private static func event(of pointer: LarkSuggestion.Pointer, in panel: CandidatePanel) -> NSEvent {
+            let row = panel.view.rowFrame(0) ?? .zero, place = panel.view.convert(NSPoint(x: row.midX, y: row.midY), to: nil)
+            let made: NSEvent? = switch pointer {
+            case .wheel: CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -1, wheel2: 0, wheel3: 0).flatMap(NSEvent.init(cgEvent:))
+            case .other:
+                CGEvent(mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: .zero, mouseButton: .center).flatMap(NSEvent.init(cgEvent:))
+            case .left, .right: NSEvent.mouseEvent(
+                with: pointer == .left ? .leftMouseDown : .rightMouseDown, location: place, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            }
+            guard let made else { fail("no event of \(pointer.rawValue)") }
+            return made
+        }
+    }
+
     @MainActor
     enum Stage {
         static let field = HarnessTextClient()
+        nonisolated(unsafe) static var settings = Config.default
         static var sent: [String] = []
         static var reminders = 0
         static var wasAfterTheText = false
+        static var lines: [String] = []
+        static var left: [AllInOneIMEInputController] = []
+
+        static var line: String? {
+            let panel = CandidatePanel.shared
+            return GhostOverlay.shared.isVisible ? GhostOverlay.shared.text : panel.isShowing ? panel.view.model.rows.first?.text : nil
+        }
+
+        static var notice: String? {
+            guard CandidatePanel.shared.isShowing, case let .hint(text) = CandidatePanel.shared.view.model.status else { return nil }
+            return text
+        }
 
         static var isAnythingShown: Bool { GhostOverlay.shared.isVisible || CandidatePanel.shared.isShowing }
 
-        static func prepare(_ hosts: [LarkSuggestion.Host]) {
+        static func prepare(_ hosts: [LarkSuggestion.Host], watchesThePointer: Bool) {
             _ = NSApplication.shared
             Platform.current = .mac
             UIText.choice = "en"
             guard UIText.language == "en" else { fail("the interface speaks \(UIText.language)") }
             standIn(for: hosts)
+            Mouse.standIn()
             KeyGuard.shared.disabled = true
             UpdateController.shared.checksInBackground = false
-            (GhostOverlay.invisible, GhostOverlay.watchesPointer, CandidatePanel.invisible) = (true, false, true)
+            (GhostOverlay.invisible, GhostOverlay.watchesPointer, CandidatePanel.invisible) = (true, watchesThePointer, true)
             (CandidatePanel.shared.alphaValue, CandidatePanel.shared.ignoresMouseEvents) = (0, true)
             LiveExtensions.shownFound = []
             LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
@@ -105,6 +181,7 @@ enum LarkSuggestionChild {
             let end = Date().addingTimeInterval(seconds)
             while !done() {
                 if GhostOverlay.shared.isVisible { wasAfterTheText = true }
+                if let line, lines.last != line { lines.append(line) }
                 guard Date() < end else { return false }
                 RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005))
             }
@@ -124,10 +201,12 @@ enum LarkSuggestionChild {
             if panel.isShowing {
                 shown.panelShows = true
                 shown.panel = panel.view.model.rows.map { "\($0.label)  \($0.text)" }
-                shown.footer = panel.view.model.footer
+                (shown.footer, shown.notice) = (panel.view.model.footer, notice)
                 shown.panelCoversTheLine = panel.frame.minY < line.maxY && panel.frame.maxY > line.minY
             }
             shown.wasAfterTheText = wasAfterTheText
+            shown.watchedOnThePanel = Mouse.watching.count { $0.own != nil }
+            shown.watchedElsewhere = Mouse.watching.count { $0.elsewhere != nil }
             return shown
         }
 
@@ -139,29 +218,29 @@ enum LarkSuggestionChild {
             return known.isUnsettled(app) ? "not known yet" : known.isBrandedChromium(app) ? "like Chrome, under its own name" : "another build"
         }
 
-        static func controller(in app: String) -> AllInOneIMEInputController {
+        static func controller(in app: String, typed text: String = "") -> AllInOneIMEInputController {
             guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { fail("no input controller") }
-            var config = Config.default
-            config.setOrder([Language.english])
-            (config.autocomplete, config.typeOut, config.provider, config.findRaycastScripts) = (true, false, .apple, false)
-            let settings = config
+            settings = Config.default
+            settings.setOrder([Language.english, .french])
+            (settings.autocomplete, settings.typeOut, settings.provider, settings.findRaycastScripts) = (true, false, .apple, false)
+            settings.magicChord = KeyShortcut(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space")
             var services = made.services
             services.loadSettings = { settings }
             services.converter = Converter(loadConfig: { settings }, appleModel: AutocompleteStubModel())
             (services.autocomplete, services.suggestions) = (AutocompleteStore(), SuggestionsServices())
             services.uptime = { Times.session }
             services.secureInputActive = { false }
-            (services.pointerUsedWithin, services.buttonUsedWithin) = ({ _ in false }, { _ in false })
-            (services.takeRenameNotice, services.loadExtensions) = ({ _ in nil }, { _, _ in .empty })
+            services.pointerUsedWithin = { Times.session - max(Mouse.wheelAt, Mouse.buttonAt) < $0 }
+            services.buttonUsedWithin = { Times.session - Mouse.buttonAt < $0 }
+            (services.keyPressedWithin, services.pointerMovedWithin) = ({ _ in false }, { _ in false })
+            (services.takeRenameNotice, services.loadExtensions, services.plugins) = ({ _ in nil }, { _, _ in .empty }, { _ in [] })
             services.addReminder = { _ in await MainActor.run { reminders += 1 } }
             made.services = services
             (made.recordApp, made.warmsUpVision, made.selectionByAccessibility) = ({ _ in }, false, false)
             (made.passwordField, made.fieldFrame, made.clientOverride) = ({ false }, { nil }, field)
-            (field.bundleID, field.text) = (app, "")
+            (field.bundleID, field.text) = (app, text)
             made.activateServer(field)
             made.applySettings()
-            pump(0.1)
-            guard pump(10, until: { !isAnythingShown }) else { fail("before anything was typed in \(app): \(look())") }
             return made
         }
 
@@ -171,8 +250,8 @@ enum LarkSuggestionChild {
         }
 
         static func placed(_ host: LarkSuggestion.Host) -> LarkSuggestion.Placed {
-            let known = learn(host.app), controller = controller(in: host.app)
-            field.text = "Hello wor"
+            let known = learn(host.app), controller = controller(in: host.app, typed: "Hello wor")
+            pump(0.1)
             func shown(_ output: SessionOutput) -> LarkSuggestion.Shown {
                 wasAfterTheText = false
                 controller.apply([output], client: field)
@@ -188,23 +267,70 @@ enum LarkSuggestionChild {
             return LarkSuggestion.Placed(app: host.app, known: known, suggestion: suggestion, reminder: reminder)
         }
 
-        static func round(_ presses: [LarkSuggestion.Press], in app: String, after typed: String, atTheKeyTap: Bool) -> LarkSuggestion.Round {
-            let controller = controller(in: app)
+        static func play(_ round: LarkSuggestion.Round, in app: String) -> LarkSuggestion.Played {
+            Times.session += 100
+            var controller = controller(in: app)
+            pump(0.1)
+            guard !isAnythingShown else { fail("before anything was typed in \(app): \(look())") }
             (sent, reminders, wasAfterTheText) = ([], 0, false)
-            SelfTest.harnessType(typed, controller, field)
-            pump(5) { isAnythingShown }
+            round.first.forEach { _ = act($0, in: &controller, atTheKeyTap: round.atTheKeyTap) }
+            SelfTest.harnessType(round.typed, controller, field)
+            pump(5) { line != nil }
             pump(0.2)
             let start = look()
-            let steps = presses.map { key in
-                Times.session += 0.5
-                let taken = press(key, in: controller, atTheKeyTap: atTheKeyTap)
-                if !taken { appActs(on: key) }
+            let steps = round.acts.map { act in
+                (Times.session, lines) = (Times.session + 0.5, [])
+                let taken = self.act(act, in: &controller, atTheKeyTap: round.atTheKeyTap)
                 let atOnce = look()
-                pump(1)
-                return LarkSuggestion.Step(taken: taken, text: field.text, sent: sent, reminders: reminders, atOnce: atOnce, later: look())
+                settle(act, afterAKey: round.lookedAtAfterAKey)
+                return LarkSuggestion.Step(taken: taken, text: field.text, sent: sent, reminders: reminders, lines: lines, atOnce: atOnce, later: look())
             }
             leave(controller)
-            return LarkSuggestion.Round(start: start, steps: steps)
+            return LarkSuggestion.Played(start: start, steps: steps)
+        }
+
+        private static func act(_ act: LarkSuggestion.Act, in controller: inout AllInOneIMEInputController, atTheKeyTap: Bool) -> Bool {
+            switch act {
+            case let .press(key):
+                let taken = press(key, in: controller, atTheKeyTap: atTheKeyTap)
+                if !taken { appActs(on: key) }
+                return taken
+            case .tapShift:
+                [NSEvent.ModifierFlags.shift, []].forEach { shift($0, in: controller) }
+            case let .notice(text, seconds): controller.showNotice(text, client: nil, lasting: seconds)
+            case let .pointer(pointer, onThePanel): Mouse.use(pointer, onThePanel: onThePanel)
+            case let .turnAutocompleteOff(seconds):
+                settings.autocomplete = false
+                controller.applySettings()
+                controller.showNotice("Autocomplete off", client: nil, lasting: seconds)
+            case .leaveTheField: controller.deactivateServer(field)
+            case .goToAnotherApp:
+                left.append(controller)
+                controller = self.controller(in: "com.apple.TextEdit")
+                left.last?.deactivateServer(field)
+            case .untilTheNoticeIsOver, .wait: break
+            }
+            return false
+        }
+
+        private static func settle(_ act: LarkSuggestion.Act, afterAKey seconds: TimeInterval) {
+            switch act {
+            case .press: pump(seconds)
+            case let .wait(seconds): pump(seconds)
+            case .untilTheNoticeIsOver:
+                guard pump(15, until: { notice == nil }) else { fail("the notice \(notice ?? "") stays") }
+                pump(0.3)
+            default: pump(0.2)
+            }
+        }
+
+        private static func shift(_ flags: NSEvent.ModifierFlags, in controller: AllInOneIMEInputController) {
+            Times.ahead += 0.05
+            guard let event = NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: VirtualKey.leftShift)
+            else { fail("no Shift") }
+            _ = controller.handle(event, client: field)
         }
 
         private static func press(_ key: LarkSuggestion.Press, in controller: AllInOneIMEInputController, atTheKeyTap: Bool) -> Bool {
@@ -235,6 +361,8 @@ enum LarkSuggestionChild {
                 }
                 field.insertText("\n", replacementRange: field.selectedRange())
             case VirtualKey.tab, VirtualKey.escape: break
+            case VirtualKey.left: field.textView.moveLeft(nil)
+            case VirtualKey.delete: field.textView.deleteBackward(nil)
             default: field.insertText(key.characters, replacementRange: field.selectedRange())
             }
         }
@@ -243,7 +371,7 @@ enum LarkSuggestionChild {
     guard let text = CommandLine.arguments.last, let data = Data(base64Encoded: text),
           let request = try? JSONDecoder().decode(LarkSuggestion.Request.self, from: data), let first = request.hosts.first else { fail("nothing asked") }
     MainActor.assumeIsolated {
-        Stage.prepare(request.hosts)
+        Stage.prepare(request.hosts, watchesThePointer: request.watchesThePointer)
         var report = LarkSuggestion.Report()
         if request.rounds.isEmpty {
             for host in request.hosts {
@@ -256,7 +384,7 @@ enum LarkSuggestionChild {
         } else {
             let known = Stage.learn(first.app)
             guard known == "like Chrome, under its own name" else { fail("\(first.app) is taken for: \(known)") }
-            report.rounds = request.rounds.map { Stage.round($0, in: first.app, after: request.typed, atTheKeyTap: request.atTheKeyTap) }
+            report.rounds = request.rounds.map { Stage.play($0, in: first.app) }
         }
         guard let told = try? JSONEncoder().encode(report) else { fail("the report can't be told") }
         print("SHOWN " + String(decoding: told, as: UTF8.self))

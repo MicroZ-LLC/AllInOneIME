@@ -16,11 +16,34 @@ enum LarkSuggestion {
         var flags: UInt = 0
     }
 
+    enum Pointer: String, Codable, CaseIterable {
+        case wheel = "the wheel", left = "the left button", right = "the right button", other = "another button"
+    }
+
+    enum Act: Codable {
+        case press(Press)
+        case tapShift
+        case notice(String, seconds: TimeInterval)
+        case untilTheNoticeIsOver
+        case wait(TimeInterval)
+        case pointer(Pointer, onThePanel: Bool)
+        case turnAutocompleteOff(noticeFor: TimeInterval)
+        case leaveTheField
+        case goToAnotherApp
+    }
+
+    struct Round: Codable {
+        var first: [Act] = []
+        var typed: String
+        var acts: [Act]
+        var atTheKeyTap = false
+        var lookedAtAfterAKey: TimeInterval = 1
+    }
+
     struct Request: Codable {
         var hosts: [Host]
-        var typed = ""
-        var rounds: [[Press]] = []
-        var atTheKeyTap = false
+        var rounds: [Round] = []
+        var watchesThePointer = false
     }
 
     struct Shown: Codable, CustomStringConvertible {
@@ -30,14 +53,17 @@ enum LarkSuggestion {
         var panelShows = false
         var panel: [String] = []
         var footer = ""
+        var notice: String?
         var panelCoversTheLine = false
+        var watchedOnThePanel = 0
+        var watchedElsewhere = 0
 
         var nothing: Bool { afterTheText == nil && !panelShows }
 
         var description: String {
             let text = afterTheText.map { "\"\($0)\" after the text\(atTheCaret ? "" : ", not at the caret")" }
             let rows = panelShows ? "the panel with \(panel), \"\(footer)\"\(panelCoversTheLine ? ", over the line of the text" : "")" : nil
-            let now = [text, rows].compactMap { $0 }.joined(separator: " and ")
+            let now = [text, notice.map { "the notice \"\($0)\"" } ?? rows].compactMap { $0 }.joined(separator: " and ")
             return (now.isEmpty ? "nothing" : now) + (wasAfterTheText && text == nil ? " (it was after the text before)" : "")
         }
     }
@@ -54,17 +80,18 @@ enum LarkSuggestion {
         var text: String
         var sent: [String]
         var reminders: Int
+        var lines: [String]
         var atOnce: Shown
         var later: Shown
     }
 
-    struct Round: Codable {
+    struct Played: Codable {
         var start: Shown
         var steps: [Step]
     }
 
     struct Report: Codable {
         var placed: [Placed] = []
-        var rounds: [Round] = []
+        var rounds: [Played] = []
     }
 }
