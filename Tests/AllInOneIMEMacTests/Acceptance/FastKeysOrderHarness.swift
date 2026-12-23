@@ -1,5 +1,5 @@
 enum FastKeysOrderHarness {
-    static let swift = tap + "\n" + FastKeysLeftToTheAppHarness.swift
+    static let swift = tap + "\n" + FastKeysLeftToTheAppHarness.swift + "\n" + FastKeysHeldKeyHarness.swift
 
     private static let tap = #"""
 
@@ -92,6 +92,9 @@ enum FastKeysOrderHarness {
             case "tap-order-refused": behindARefusedKey()
             case "tap-order-word": aWordInAPage()
             case "tap-order-word-end": aWordAndAPanelKeyInAPage()
+            case "tap-order-held-key": heldArrow()
+            case "tap-order-paste": backspacesAndPaste()
+            case "tap-order-behind-shortcut": behindAShortcut()
             case let name where name.hasPrefix("tap-box-"): EmptiedBox.run(name)
             default: exit(3)
             }

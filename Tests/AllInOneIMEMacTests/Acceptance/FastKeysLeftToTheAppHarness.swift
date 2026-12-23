@@ -252,9 +252,11 @@ enum FastKeysLeftToTheAppHarness {
             return "\(page.document) \(page.selection.location)+\(page.selection.length), list \(open ? "open" : "closed")"
         }
 
-        nonisolated static func keptAtTap(_ characters: String, _ code: CGKeyCode, _ flags: CGEventFlags = []) -> Bool {
+        nonisolated static func keptAtTap(_ characters: String, _ code: CGKeyCode, _ flags: CGEventFlags = [],
+                                          pressed: TimeInterval? = nil) -> Bool {
             guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { exit(3) }
             event.flags = flags
+            if let pressed { event.timestamp = CGEventTimestamp(pressed * 1_000_000_000) }
             let units = Array(characters.utf16)
             event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
             return keyTap.callback(.keyDown, event) == nil
@@ -350,7 +352,7 @@ enum FastKeysLeftToTheAppHarness {
                 var goOn: [Typed] = [], free = due(next)
                 repeat {
                     let key = keys[next], began = now
-                    if !keptAtTap(key.characters, key.code) { goOn.append(key) }
+                    if !keptAtTap(key.characters, key.code, pressed: due(next)) { goOn.append(key) }
                     if began - free > 0.05 || now - began > 0.4 { log.add("late") }
                     free = now
                     next += 1

@@ -232,7 +232,8 @@ enum EmptiedBoxHarness {
         }
 
         static func moreUnseen() {
-            let boxes = [("zeroWidthSpaces", "\u{200B}\u{200B}\u{200B}"), ("lineBreaks", "\n\n\n"), ("mixed", "\u{FEFF}\u{200B}\n")]
+            let boxes = [("zeroWidthSpaces", "\u{200B}\u{200B}\u{200B}"), ("lineBreaks", "\n\n\n"), ("mixed", "\u{FEFF}\u{200B}\n"),
+                         ("64", String(repeating: "\u{200B}", count: 64)), ("65", String(repeating: "\u{200B}", count: 65))]
             for (name, text) in boxes {
                 send(box(text))
                 answered()
@@ -300,7 +301,7 @@ enum EmptiedBoxHarness {
 
         static func unread() {
             var unread: [(String, FakeBox.Shown)] = [("noFocus", .init(focused: false))]
-            for name in ["AXSubrole", "AXSelectedTextRange", "AXPosition", "AXSize", "AXNumberOfCharacters"] {
+            for name in ["AXSubrole", "AXSelectedTextRange", "AXPosition", "AXSize", "AXNumberOfCharacters", "AXDOMClassList"] {
                 unread.append((name, .init(failing: [name])))
             }
             unread.append(("AXValue", .init(text: "\n", failing: ["AXValue"])))

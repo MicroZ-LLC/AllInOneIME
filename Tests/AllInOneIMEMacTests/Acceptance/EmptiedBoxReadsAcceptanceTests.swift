@@ -78,7 +78,7 @@ struct EmptiedBoxReadsAcceptanceTests {
     }
 
     @Test(arguments: ["noFocus", "AXSubrole", "AXSelectedTextRange", "AXPosition", "AXSize", "AXNumberOfCharacters", "AXValue",
-                      "selectedSpace", "codeEditor"])
+                      "AXDOMClassList", "selectedSpace", "codeEditor"])
     func whatCouldNotBeReadIsNotTold(_ part: String) throws {
         let report = try Self.unread.get()
         #expect(report["never.\(part)"] == "character", "told as emptied, though \(part) couldn't be read: \(report)")
@@ -104,11 +104,12 @@ struct EmptiedBoxReadsAcceptanceTests {
         #expect(report["not.\(box)"] == "character", "\(box): \(report)")
     }
 
-    @Test func howeverManyCharactersNobodySeesLeaveABoxEmpty() throws {
+    @Test func upTo64CharactersNobodySeesLeaveABoxEmpty() throws {
         let report = try ControllerOffMainChild.run("tap-box-more-unseen")
-        for box in ["zeroWidthSpaces", "lineBreaks", "mixed"] {
-            #expect(report[box] == "list", "three characters nobody sees (\(box)): \(report)")
+        for box in ["zeroWidthSpaces", "lineBreaks", "mixed", "64"] {
+            #expect(report[box] == "list", "characters nobody sees (\(box)): \(report)")
         }
+        #expect(report["65"] == "character", "65 characters nobody sees: \(report)")
     }
 
     private func body(of function: String, in file: String, sourceLocation: SourceLocation = #_sourceLocation) throws -> String {
@@ -137,7 +138,8 @@ struct EmptiedBoxReadsAcceptanceTests {
 
     @Test func aPasswordFieldIsRefusedBeforeAnythingIsCounted() throws {
         let body = try body(of: "tellsEmpty", in: "FocusedField.swift")
-        let refused = try #require(body.range(of: "accessibilityCaretOffset(in:"), "the caret's read refuses a password field: \(body)")
+        let refused = try #require(body.range(of: "aretOffset("), "the caret's read refuses a password field: \(body)")
+        #expect(body.ranges(of: "element(in:").count == 1, "one element is asked for, and read to the end: \(body)")
         for counted in ["kAXNumberOfCharactersAttribute", "kAXValueAttribute"] {
             let range = try #require(body.range(of: counted), "\(counted): \(body)")
             #expect(refused.upperBound <= range.lowerBound, "\(counted) is read before a password field is refused: \(body)")

@@ -34,11 +34,29 @@ struct TeamsAtAccessibilityCaretSourceTests {
             for mark in text.ranges(of: "func ") {
                 let function = text[mark.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "_" }
                 guard function.contains("readCaretOffset"), let body = balanced(in: text, from: mark.upperBound) else { continue }
-                found.append((name, text, body))
+                found.append((name, text, try withItsHelper(body, in: text)))
             }
         }
         try #require(found.count == 1, "exactly one function whose name contains readCaretOffset is needed: \(found.map(\.file))")
         return found[0]
+    }
+
+    private static func withItsHelper(_ body: String, in text: String) throws -> String {
+        guard let call = body.firstMatch(of: #/Self\.(\w+) \{/#), let mark = text.range(of: "func \(call.output.1)(") else { return body }
+        let helper = try #require(balanced(in: text, from: mark.upperBound), "\(call.output.1) has no body")
+        let reads = helper.ranges(of: "read()")
+        try #require(reads.count == 1, "\(call.output.1) must run what it is given in one place: \(helper)")
+        return body.replacingCharacters(in: call.range, with: helper[..<reads[0].lowerBound])
+    }
+
+    private static func caretOffsetFunctions() throws -> String {
+        let text = try read("FocusedField.swift")
+        let bodies = text.ranges(of: "func ").compactMap { mark -> String? in
+            let name = text[mark.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+            return name.lowercased().contains("caretoffset") ? balanced(in: text, from: mark.upperBound) : nil
+        }
+        try #require(!bodies.isEmpty, "FocusedField.swift needs a function whose name contains CaretOffset (accessibilityCaretOffset)")
+        return bodies.joined(separator: "\n")
     }
 
     @Test func theSynchronousHookIsGone() throws {
@@ -73,13 +91,7 @@ struct TeamsAtAccessibilityCaretSourceTests {
     }
 
     @Test func theReadTakesTheSelectedRangeLocationNotTheValueLength() throws {
-        let text = try Self.read("FocusedField.swift")
-        var function: String?
-        for mark in text.ranges(of: "func ") {
-            let name = text[mark.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "_" }
-            if name.lowercased().contains("caretoffset") { function = Self.balanced(in: text, from: mark.upperBound) }
-        }
-        let body = try #require(function, "FocusedField.swift needs a function whose name contains CaretOffset (accessibilityCaretOffset)")
+        let body = try Self.caretOffsetFunctions()
         #expect(body.contains("kAXSelectedTextRangeAttribute"), "it must read the selected range: \(body)")
         #expect(body.contains("location"), "it must return the range's location: \(body)")
         for forbidden in ["kAXValueAttribute", "kAXNumberOfCharactersAttribute"] {
@@ -120,13 +132,7 @@ struct TeamsAtAccessibilityCaretSourceTests {
     }
 
     @Test func aPasswordFieldIsAnsweredNilBeforeTheRangeIsRead() throws {
-        let text = try Self.read("FocusedField.swift")
-        var function: String?
-        for mark in text.ranges(of: "func ") {
-            let name = text[mark.upperBound...].prefix { $0.isLetter || $0.isNumber || $0 == "_" }
-            if name.lowercased().contains("caretoffset") { function = Self.balanced(in: text, from: mark.upperBound) }
-        }
-        let body = try #require(function, "FocusedField.swift needs a function whose name contains CaretOffset (accessibilityCaretOffset)")
+        let body = try Self.caretOffsetFunctions()
         let subrole = try #require(body.range(of: "kAXSubroleAttribute"), "it must read the element's subrole to refuse a password field: \(body)")
         #expect(body.contains("kAXSecureTextFieldSubrole"), "it must compare the subrole to kAXSecureTextFieldSubrole: \(body)")
         let range = try #require(body.range(of: "kAXSelectedTextRangeAttribute"), "it must read the selected range: \(body)")
