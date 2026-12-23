@@ -116,7 +116,7 @@ final class FloatingPanel: ObservableObject {
     static let shared = OffMainPublishLog.watched(FloatingPanel(sources: .live))
 
     static let width = FloatingPanelView.width
-    static let maxHeight: CGFloat = 600
+    static let maxHeight: CGFloat = 640
     static let notesShown = 5
     static let remindersShown = 8
     static let reminderReadLimit = 100
