@@ -111,6 +111,7 @@ struct FieldIdentity: Equatable, @unchecked Sendable {
 struct FieldRead: Sendable {
     var field: FieldIdentity?
     var told: Bool
+    var place: FieldPlace?
 }
 
 struct FieldApp: Sendable {

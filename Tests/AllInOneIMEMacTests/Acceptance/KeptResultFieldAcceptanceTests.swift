@@ -16,10 +16,10 @@ struct KeptResultFieldAcceptanceTests {
         #expect(report["ticket"] == "none", "\(report)")
     }
 
-    @Test func weChatWithAccessibilityTrustedIsKnownByItsCaret() throws {
+    @Test func weChatTellsNoChatSoItGivesNoTicket() throws {
         let report = try KeptResultFieldChild.run("wechat")
         #expect(report["composing"] == "true", "premise: \(report)")
-        #expect(report["ticket"] == "caret", "the draft's rule allows this one: \(report)")
+        #expect(report["ticket"] == "none", "the caret is the same in every empty chat, so another chat would show the result: \(report)")
     }
 
     static let harness = #"""

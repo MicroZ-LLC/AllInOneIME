@@ -25,17 +25,19 @@ struct FieldNumbers {
 extension AllInOneIMEInputController {
     @MainActor
     func tellField(_ read: FieldRead, in app: FieldApp, caret: NSRange?) {
-        let ticket: FieldTicket?
+        var ticket: FieldTicket?
         if let element = read.field {
             if element.secure { SharedKeptResults.store.clear() }
             ticket = element.secure ? nil
-                : FieldTicket(element: FieldNumbers.shared.number(of: element, keeping: SharedKeptResults.store.element))
+                : FieldTicket(element: FieldNumbers.shared.number(of: element, keeping: SharedKeptResults.store.element),
+                              place: read.place)
         } else if read.told || !DraftKeeper.shared.caretMayNameTheField(app) {
             ticket = nil
         } else {
             let known = caret.flatMap { $0.location == NSNotFound ? nil : $0.location ..< $0.location + $0.length }
             ticket = FieldTicket(caret: known)
         }
+        if !FieldPlace.tellsConversationsApart(read.place, app: app.id) { ticket = nil }
         apply(session.fieldTold(ticket), client: client())
     }
 }
