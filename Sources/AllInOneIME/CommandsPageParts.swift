@@ -65,11 +65,7 @@ struct CommandsBelowTiles<Extensions: View>: View {
                     .fixedSize(horizontal: false, vertical: true)
                 AddCommandButton(add: add).disabled(!model.canSave)
             } else {
-                ChordText(model.config.magicChord.map { MagicKeyText.customCommandsFooter(chord: $0, language: UIText.language) }
-                            ?? tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
-                                  "Once saved, type @ and its name at the start of any text field, like @improve.")
-                                .replacingOccurrences(of: "@", with: model.config.commandTrigger), style: .caption1)
-                    .foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
+                OwnCommandsFooter(config: model.config)
             }
             extensions("")
         }

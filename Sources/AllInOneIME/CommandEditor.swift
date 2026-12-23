@@ -119,8 +119,7 @@ struct CommandEditor: View {
         }
         guard let draft else { return Self.describe(.unbalancedQuote) }
         if let takenOnSave, draft.name == takenOnSave { return Self.describe(.nameTaken) }
-        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.commandTrigger,
-                             absent: config.absentAddons).map(Self.describe)
+        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.commandTrigger, absent: config.absentAddons).map(Self.describe)
     }
 
     var body: some View {

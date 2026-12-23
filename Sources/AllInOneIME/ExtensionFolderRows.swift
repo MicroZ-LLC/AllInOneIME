@@ -2,6 +2,8 @@ import AllInOneIMECore
 import SwiftUI
 
 extension SettingsModel {
+    func isEnabled(_ id: String) -> Bool { store.isEnabled(id) }
+
     func setPreference(_ bundle: ExtensionBundle, _ preference: ExtensionBundle.Preference, _ value: String) {
         guard persists else { return }
         guard preference.kind == .password else {

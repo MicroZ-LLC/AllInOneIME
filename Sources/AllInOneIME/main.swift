@@ -115,8 +115,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     RimeService.exitWaitLimit = 1
     MainActor.assumeIsolated { SessionServices.wireUI() }
     ShellEnvironment.warmUp()
-    CommandUsageStore.keepUsedAddons()
-    BuiltinRenames.apply()
+    CommandNames.settle()
     MainActor.assumeIsolated { LearnedShared.moveInWhatWasLearnedBefore() }
     for key in ["sentenceMode", "aiEnabled"] { UserDefaults.standard.removeObject(forKey: key) }
     MainActor.assumeIsolated { AgentMonitor.shared.setUp(); FocusedField.trackOwnKeyWindow() }

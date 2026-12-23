@@ -76,14 +76,6 @@ enum CommandUsageStore {
         usage = new
         if let data = try? JSONEncoder().encode(new) { UserDefaults.standard.set(data, forKey: key) }
     }
-
-    private static let addonsKeptKey = "usedAddonsKept"
-
-    static func keepUsedAddons(configURL: URL = Config.defaultURL, defaults: UserDefaults = .standard, usage: CommandUsage? = nil) {
-        guard !defaults.bool(forKey: addonsKeptKey) else { return }
-        let kept = SettingsStore(configURL: configURL).keepUsedAddons(usage ?? Self.usage)
-        if kept { defaults.set(true, forKey: addonsKeptKey) } else { log.error("could not keep the add-on commands used before") }
-    }
 }
 
 enum LiveConfig {
