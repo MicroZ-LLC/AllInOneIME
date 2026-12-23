@@ -7,7 +7,7 @@ struct RuleChild: Sendable {
 
     private let compiled: Result<URL, Error>
 
-    init(of source: String, program: String) { compiled = Result { try Self.compile(source, program) } }
+    init(of sources: String..., program: String) { compiled = Result { try Self.compile(sources, program) } }
 
     func holds(_ scenario: String, _ argument: String = "-", sourceLocation: SourceLocation = #_sourceLocation) throws {
         let result = try PinyinLineRender.command(try compiled.get(), [scenario, argument], timeout: 60)
@@ -19,14 +19,14 @@ struct RuleChild: Sendable {
         #expect(misses.isEmpty, "\(misses.joined(separator: "\n"))", sourceLocation: sourceLocation)
     }
 
-    private static func compile(_ name: String, _ program: String) throws -> URL {
+    private static func compile(_ names: [String], _ program: String) throws -> URL {
         let folder = TestScratch.temporary("rule-child-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let main = folder.appendingPathComponent("main.swift"), executable = folder.appendingPathComponent("child")
         try program.write(to: main, atomically: true, encoding: .utf8)
-        let source = AuditCSource.root.appendingPathComponent("Sources/AllInOneIME/\(name)").path
-        let built = try SourceCompiler.compile(repository: AuditCSource.root, sources: [source, main.path], executable: executable, timeout: 300)
-        guard built.status == 0 else { throw Failure(description: "compiling \(name):\n\(built.output)") }
+        let sources = names.map { AuditCSource.root.appendingPathComponent("Sources/AllInOneIME/\($0)").path }
+        let built = try SourceCompiler.compile(repository: AuditCSource.root, sources: sources + [main.path], executable: executable, timeout: 300)
+        guard built.status == 0 else { throw Failure(description: "compiling \(names.joined(separator: ", ")):\n\(built.output)") }
         return executable
     }
 
