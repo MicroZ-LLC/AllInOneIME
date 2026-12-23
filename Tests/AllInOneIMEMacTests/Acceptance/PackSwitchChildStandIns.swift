@@ -262,12 +262,14 @@ enum PackSwitchStandIns {
         var checksInBackground = true
         var lastKey = ChildClock.shared.now
         private(set) var asks = 0
+        var onAsk: @MainActor () -> Void = {}
 
         func quiet() -> UpdateQuiet {
             asks += 1
             Trace.touch()
             var quiet = UpdateQuiet(lastKey: lastKey)
             quiet.transferring = LanguagePackManager.shared.isTransferring
+            onAsk()
             return quiet
         }
     }
