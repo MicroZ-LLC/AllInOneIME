@@ -43,7 +43,8 @@ struct CommandNamesInSettingsAcceptanceTests {
         let told = try Names.runs.pages.get()
         for language in Names.languages {
             let shown = told.texts(Names.chord, language, place), key = MagicChord.name(Names.optionSpace, language: language)
-            let expected = told.texts(Names.at, language, place).filter { Names.names($0, "@") }.map { Self.withCombination($0, language) }
+            let today = told.texts(Names.at, language, place)
+            let expected = today.filter { Names.names($0, "@") }.map { Self.title(thatSays: $0, among: today) ?? Self.withCombination($0, language) }
             let missing = expected.filter { wanted in !shown.contains { $0 == wanted || wanted.contains(key) && $0.contains(wanted) } }
             #expect(missing.isEmpty, "\(language): \(missing)\nshown: \(shown)")
         }
@@ -60,8 +61,12 @@ struct CommandNamesInSettingsAcceptanceTests {
         }
     }
 
+    static func title(thatSays name: String, among texts: [String]) -> String? {
+        texts.first { title in "@" + title.lowercased() == name && texts.contains { ($0 + ", ").hasPrefix("\(title), \(name), ") } }
+    }
+
     static func withCombination(_ text: String, _ language: String) -> String {
-        let once = text.replacingOccurrences(of: "^([a-z-]+)(?:, |，)@\\1(?=$|, |，)", with: "$1", options: .regularExpression)
+        let once = text.replacingOccurrences(of: "^([A-Za-z-]+)(?:, |，)@(?i:\\1)(?=$|, |，)", with: "$1", options: .regularExpression)
         return Names.withCombination(SettingsNamesExpected.aboutTheKey.reduce(once) { $0.replacingOccurrences(of: $1.0, with: $1.1) }, in: language)
     }
 
@@ -69,8 +74,8 @@ struct CommandNamesInSettingsAcceptanceTests {
     func theTextsAreTodaysWithTheAtSignAndFollowTheMagicKey(_ expected: SettingsNamesText) throws {
         let told = try Names.runs.pages.get()
         for language in Names.languages {
-            let text = expected.text(language)
-            for (item, wanted) in [(Names.at, text), (Names.tilde, Names.written(text, with: "~")), (Names.chord, Self.withCombination(text, language))] {
+            let text = expected.text(language), alone = (language == "en" ? expected.title : nil) ?? Self.withCombination(text, language)
+            for (item, wanted) in [(Names.at, text), (Names.tilde, Names.written(text, with: "~")), (Names.chord, alone)] {
                 let shown = told.texts(item, language, expected.place)
                 #expect(shown.contains { $0.contains(wanted) }, "\(item), \(language), wanted: \(wanted)\nshown: \(shown)")
             }
