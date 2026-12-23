@@ -63,6 +63,6 @@ struct WhatsAppConversationAcceptanceTests {
         let rows = [W.theirs("Yes"), W.mine("It is"), W.day("Mon, Dec. 21"), W.theirs("Good")]
         let typing = try W(rows: rows).element.typing(in: W.app)
         #expect(typing.name == "Anna Brown")
-        #expect(typing.messages == String(rows.map(\.told).joined(separator: "\n").suffix(AutoLanguage.scanned)))
+        #expect(typing.messages == String(rows.filter { $0.side != nil }.map(\.told).joined(separator: "\n").suffix(AutoLanguage.scanned)))
     }
 }
