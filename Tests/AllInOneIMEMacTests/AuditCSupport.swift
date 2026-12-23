@@ -105,6 +105,14 @@ enum AuditCWait {
         return true
     }
 
+    static func untilStarted(_ started: () -> Bool, _ start: () -> Void) async -> Bool {
+        for _ in 0..<40 {
+            start()
+            if await eventually(within: 1, started) { return true }
+        }
+        return false
+    }
+
     static func settle(_ milliseconds: Int = 200) async {
         try? await Task.sleep(for: .milliseconds(milliseconds))
     }

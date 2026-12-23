@@ -12,14 +12,17 @@ struct FollowupCClipboardHangTests {
     static func texts(_ recorder: ClipboardRecorder) -> [String] { recorder.store.items.map(\.text) }
 
     static func hangARead(_ hold: FollowupCHold) async throws {
-        let first = Task.detached {
-            await ClipboardReader.read(within: Self.limit) {
-                hold.wait()
-                return 1
+        var first: Task<Int?, Never>?
+        let started = await AuditCWait.untilStarted({ hold.isWaiting }) {
+            first = Task.detached {
+                await ClipboardReader.read(within: Self.limit) {
+                    hold.wait()
+                    return 1
+                }
             }
         }
-        #expect(await AuditCWait.eventually { hold.isWaiting }, "the read never started")
-        let answer = await first.value
+        #expect(started, "the read never started")
+        let answer = await first?.value
         #expect(answer == nil, "a read that hangs answered \(String(describing: answer)) at its limit")
         await AuditCWait.settle(200)
         try #require(hold.isWaiting, "the read was let go before its time was up")
@@ -36,9 +39,11 @@ struct FollowupCClipboardHangTests {
         recorder.readLimit = Self.limit
         recorder.imageWork = { prepare, done in done(prepare()) }
 
-        pasteboard.copy("copied in a frozen app", hangs: true)
-        #expect(recorder.poll(limit: 20) == .reading)
-        try #require(await AuditCWait.eventually { pasteboard.isHanging }, "its text never read")
+        let started = await AuditCWait.untilStarted({ pasteboard.isHanging }) {
+            pasteboard.copy("copied in a frozen app", hangs: true)
+            #expect(recorder.poll(limit: 20) == .reading)
+        }
+        try #require(started, "its text never read")
         await AuditCWait.settle(Int(Self.limit * 1_000) + 300)
         try #require(pasteboard.isHanging, "the read was let go before its time was up")
 
