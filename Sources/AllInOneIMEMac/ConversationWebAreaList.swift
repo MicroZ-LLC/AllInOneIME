@@ -35,7 +35,7 @@ extension ConversationWebArea {
                     return list
                 }
             }
-            if somethingStands(above: branchFrame, in: area, among: link.children) { boxes.append(area) }
+            if !boxes.isEmpty || somethingStands(above: branchFrame, in: area, among: link.children) { boxes.append(area) }
             (branch, branchFrame) = (link.element, area)
         }
         return stop(.noList)
@@ -44,7 +44,7 @@ extension ConversationWebArea {
     private func somethingStands(above branch: CGRect, in area: CGRect, among kids: [Tree.Element]) -> Bool {
         guard branch.minY - area.minY >= Self.leastLine else { return false }
         return kids.contains { kid in
-            tree.frame(of: kid).map { !$0.isEmptyArea && $0.height >= Self.leastLine && $0.maxY <= branch.minY + 1 } ?? false
+            tree.frame(of: kid).map { !$0.isEmptyArea && $0.height >= Self.leastLine && $0.maxY <= branch.minY + 1 } ?? true
         }
     }
 
