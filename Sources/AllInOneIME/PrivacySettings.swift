@@ -59,7 +59,14 @@ struct PrivacySection: View {
         .disabled(!model.canSave)
         Section {
             Toggle(isOn: $model.config.agentPageContext) {
-                titled(.pageContext)
+                VStack(alignment: .leading, spacing: 2) {
+                    titled(.pageContext)
+                    if model.config.autocomplete, let fast = model.fastConfig, Autocomplete.sendsMessages(fast) {
+                        Text(tr("续写打开时，每次停顿还会发送聊天 App 里最近的几条消息。关掉这个开关就不发。",
+                                "While autocomplete is on, each pause also sends a chat app's last messages. Turn this off to stop that."))
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
             }
             .settingsRow(.pageContext, shown: model.spot)
             TextField(text: Binding(get: { nameField ?? model.config.yourName }, set: { nameField = $0 }),

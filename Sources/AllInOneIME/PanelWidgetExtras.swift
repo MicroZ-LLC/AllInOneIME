@@ -69,7 +69,7 @@ struct AutocompleteWidget: View {
                 if let destination = panel.autocompleteDestination {
                     Text(destination).font(.system(size: 11))
                         .foregroundStyle(panel.autocompleteModel == nil ? Color.orange : Color.secondary)
-                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
                     .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true)

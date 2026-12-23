@@ -230,7 +230,7 @@ extension SelfTest {
         let bedrock = "Amazon Bedrock · " + ((try? Config.load())?.modelId ?? "")
         check(menuItem(toggle)?.title == tr("续写（Beta） · \(bedrock)", "Autocomplete (Beta) · \(bedrock)") && menuItem(toggle)?.state == .off,
               "the input menu has 续写, off, with the provider and its model (\(menuItem(toggle)?.title ?? "none"))")
-        check(line()?.title.hasPrefix(tr("每次停顿会把光标所在行和它前面同一语言的最多 200 字", "Each pause sends the caret's line and up to 200 characters before it in the same language")) == true
+        check(line()?.title.hasPrefix(tr("每次停顿会把光标附近的文字发给", "Each pause sends the text near the caret to")) == true
               && line()?.title.contains(bedrock) == true && line()?.isEnabled == false,
               "under it, what each pause sends there (\(line()?.title ?? "none"))")
         let visible = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
