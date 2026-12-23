@@ -7,11 +7,12 @@ private func edges(x left: CGFloat, _ right: CGFloat, y top: CGFloat, _ bottom: 
 }
 
 struct LarkQuote: Sendable {
-    static let about = ["Quote: reply to", "Quote: Dana Example", "Quote: their message"]
-    static let lines = ["Quote: you said the noodle shop", "Quote: its second line", "Quote: its third line", "Quote: its fourth line"]
+    static let line = ["Quote: Dana Example", "Quote: wrote", "Quote: you said the noodle shop"]
+    static let more = (2...7).map { "Quote: its line \($0)" }
+    static let columns = [edges(x: 771, 890, y: 5, 21), edges(x: 889, 893, y: 5, 21), edges(x: 893, 949, y: 5, 21)]
 
     static let oneLine = text(26)
-    static let oneLineInAGroup24High = LarkQuote(height: 26, texts: oneLine.texts, inset: 1)
+    static let oneLineInAGroup24High = LarkQuote(height: 26, texts: line, inset: 1)
     static let twoLines = text(62)
     static let threeLines = text(88)
     static let fourLines = text(114)
@@ -22,21 +23,27 @@ struct LarkQuote: Sendable {
     var above: CGFloat = 11
     var below: CGFloat = 12
 
-    static func text(_ height: CGFloat) -> LarkQuote { LarkQuote(height: height, texts: about + lines.prefix(Int(height / 26))) }
+    static func text(_ height: CGFloat) -> LarkQuote { LarkQuote(height: height, texts: line + more.prefix(Int(height / 26) - 1)) }
     static func image(_ height: CGFloat) -> LarkQuote { LarkQuote(height: height, texts: []) }
 
     func nodes(at depth: Int, in frame: CGRect) -> [LarkNode] {
         let group = LarkConversation.group(at: depth, frame: frame)
         guard !texts.isEmpty else { return [group, LarkNode(depth: depth + 1, role: "AXImage", frame: frame)] }
-        return [group] + texts.enumerated().map { index, text -> LarkNode in
-            let column = CGFloat(min(index, 3)), line = CGFloat(max(index - 3, 0))
-            let place = CGRect(x: frame.minX + 150 * column, y: frame.minY + 3 + 28 * line, width: 150, height: 20)
-            return LarkConversation.text(text, at: depth + 1, frame: place)
+        let icon = LarkConversation.group(at: depth + 1, frame: CGRect(x: frame.minX, y: frame.minY + 1, width: 23, height: 23))
+        return [group, icon] + texts.enumerated().map { index, text -> LarkNode in
+            let place = index < 3 ? Self.columns[index] : edges(x: 771, 1171, y: 5, 21).offsetBy(dx: 0, dy: 26 * CGFloat(index - 2))
+            return LarkConversation.text(text, at: depth + 1, frame: place.offsetBy(dx: 0, dy: frame.minY))
         }
     }
 }
 
 struct LarkQuotedBox: CustomTestStringConvertible, Sendable {
+    static let buttons: [(frame: CGRect, groups: Int)] = [
+        (edges(x: 1108, 1134, y: 762, 788), 1), (edges(x: 1138, 1164, y: 762, 788), 2), (edges(x: 1168, 1194, y: 762, 788), 1),
+        (edges(x: 1198, 1232, y: 762, 788), 1), (edges(x: 1236, 1262, y: 762, 788), 2), (edges(x: 1266, 1292, y: 762, 788), 1),
+        (edges(x: 1300, 1336, y: 762, 788), 0), (edges(x: 1336, 1356, y: 762, 788), 0),
+    ]
+
     let testDescription: String
     let quote: LarkQuote?
     let typed: Int
@@ -44,6 +51,7 @@ struct LarkQuotedBox: CustomTestStringConvertible, Sendable {
     let wrapper: CGRect
     let quoteFrame: CGRect?
     let toolbar: CGRect
+    let empty: CGRect
     let list: CGRect
 
     init(_ description: String, quote: LarkQuote? = nil, typed: Int = 1) {
@@ -54,6 +62,7 @@ struct LarkQuotedBox: CustomTestStringConvertible, Sendable {
         wrapper = typed == 1 ? edges(x: 740, 1108, y: 764, 798) : edges(x: 740, 1364, y: top, 752)
         quoteFrame = quote.map { edges(x: 744, 1356, y: top - $0.below - $0.height, top - $0.below).insetBy(dx: 0, dy: $0.inset) }
         toolbar = edges(x: 731, 1367, y: above, 799)
+        empty = CGRect(x: 732, y: above + 1, width: wrapper.width - 4, height: wrapper.height)
         list = edges(x: 711, 1387, y: 151, above)
     }
 
@@ -66,25 +75,28 @@ struct LarkQuotedBox: CustomTestStringConvertible, Sendable {
         var nodes = LarkConversation.page(at: 11, parts)
         let start = try #require(nodes.firstIndex { $0.frame == toolbar }, "premise: nothing around the message box and its buttons")
         let end = LarkOverlayMatrixAcceptanceTests.end(of: start, in: nodes)
-        nodes.replaceSubrange(start..<end, with: boxAndButtons(at: nodes[start].depth))
+        nodes.replaceSubrange(start..<end, with: aroundTheBox(at: nodes[start].depth))
         return nodes
     }
 
-    private func boxAndButtons(at depth: Int) -> [LarkNode] {
+    func aroundTheBox(at depth: Int) -> [LarkNode] {
         var nodes = [LarkConversation.group(at: depth, frame: toolbar)]
         if let quote, let quoteFrame { nodes += quote.nodes(at: depth + 1, in: quoteFrame) }
         nodes.append(LarkConversation.group(at: depth + 1, frame: wrapper))
         nodes.append(LarkNode(depth: depth + 2, role: kAXTextAreaRole as String, value: draft.joined(separator: "\n"),
                               focused: true, axFocused: true, frame: box))
         for (index, line) in draft.enumerated() {
-            let top = box.minY + 22 * CGFloat(index)
-            nodes.append(LarkConversation.text(line, at: depth + 3, frame: edges(x: box.minX, box.maxX, y: top, top + 22)))
+            let row = CGRect(x: box.minX, y: box.minY + 22 * CGFloat(index), width: box.width, height: 22)
+            nodes += [LarkConversation.group(at: depth + 3, frame: row), LarkConversation.text(line, at: depth + 4, frame: row.insetBy(dx: 0, dy: 3))]
         }
-        for index in 0..<9 {
-            let left = 1112 + 28 * CGFloat(index), top: CGFloat = typed == 1 ? 764 : 765
-            nodes.append(LarkNode(depth: depth + 1, role: kAXButtonRole as String, frame: edges(x: left, left + 20, y: top, top + 20)))
+        for (frame, groups) in Self.buttons {
+            nodes += (0..<groups).map { LarkConversation.group(at: depth + 1 + $0, frame: frame) }
+            nodes += [LarkNode(depth: depth + 1 + groups, role: kAXButtonRole as String, frame: frame),
+                      LarkNode(depth: depth + 2 + groups, role: "AXImage", frame: frame.insetBy(dx: 4, dy: 4))]
         }
-        return nodes
+        let inside = CGRect(x: 744, y: wrapper.minY, width: empty.width, height: empty.height)
+        nodes.append(LarkConversation.group(at: depth + 1, frame: empty))
+        return nodes + [LarkConversation.group(at: depth + 2, frame: inside), LarkConversation.group(at: depth + 3, frame: inside)]
     }
 }
 
@@ -95,9 +107,10 @@ struct LarkQuoteInTheBoxAcceptanceTests {
     static let plain = LarkQuotedBox("no quote, one line typed")
     static let quoted = LarkQuotedBox("a quote, one line typed", quote: .oneLine)
     static let quotedWithThreeLinesTyped = LarkQuotedBox("a quote, three lines typed", quote: .oneLine, typed: 3)
+    static let quotedWithFiveLinesTyped = LarkQuotedBox("a quote, five lines typed", quote: .oneLine, typed: 5)
     static let quotedFourLines = LarkQuotedBox("a quote of four lines", quote: .fourLines)
     static let boxes: [LarkQuotedBox] = [
-        quoted, quotedWithThreeLinesTyped,
+        quoted, quotedWithThreeLinesTyped, quotedWithFiveLinesTyped,
         LarkQuotedBox("a quote whose group is 24 points high", quote: .oneLineInAGroup24High),
         LarkQuotedBox("a quote of two lines", quote: .twoLines),
         LarkQuotedBox("a quote of three lines", quote: .threeLines),
@@ -120,17 +133,19 @@ struct LarkQuoteInTheBoxAcceptanceTests {
         let wrapper: CGRect
         let toolbar: CGRect
         let quote: CGRect?
+        let empty: CGRect
         let list: CGRect
         var testDescription: String { shape.testDescription }
     }
 
     static let measured: [Measured] = [
-        Measured(shape: plain, box: edges(x: 744, 1097, y: 764, 786), wrapper: edges(x: 740, 1108, y: 764, 798),
-                 toolbar: edges(x: 731, 1367, y: 751, 799), quote: nil, list: edges(x: 711, 1387, y: 151, 751)),
-        Measured(shape: quoted, box: edges(x: 744, 1097, y: 764, 786), wrapper: edges(x: 740, 1108, y: 764, 798),
-                 toolbar: edges(x: 731, 1367, y: 715, 799), quote: edges(x: 744, 1356, y: 726, 752), list: edges(x: 711, 1387, y: 151, 715)),
-        Measured(shape: quotedWithThreeLinesTyped, box: edges(x: 744, 1353, y: 686, 752), wrapper: edges(x: 740, 1364, y: 686, 752),
-                 toolbar: edges(x: 731, 1367, y: 637, 799), quote: edges(x: 744, 1356, y: 648, 674), list: edges(x: 711, 1387, y: 151, 637)),
+        Measured(shape: plain, box: edges(x: 744, 1097, y: 764, 786), wrapper: edges(x: 740, 1108, y: 764, 798), toolbar: edges(x: 731, 1367, y: 751, 799),
+                 quote: nil, empty: edges(x: 732, 1096, y: 752, 786), list: edges(x: 711, 1387, y: 151, 751)),
+        Measured(shape: quoted, box: edges(x: 744, 1097, y: 764, 786), wrapper: edges(x: 740, 1108, y: 764, 798), toolbar: edges(x: 731, 1367, y: 715, 799),
+                 quote: edges(x: 744, 1356, y: 726, 752), empty: edges(x: 732, 1096, y: 716, 750), list: edges(x: 711, 1387, y: 151, 715)),
+        Measured(shape: quotedWithFiveLinesTyped, box: edges(x: 744, 1353, y: 642, 752), wrapper: edges(x: 740, 1364, y: 642, 752),
+                 toolbar: edges(x: 731, 1367, y: 593, 799), quote: edges(x: 744, 1356, y: 604, 630), empty: edges(x: 732, 1352, y: 594, 704),
+                 list: edges(x: 711, 1387, y: 151, 593)),
     ]
 
     @Test(arguments: measured)
@@ -141,13 +156,13 @@ struct LarkQuoteInTheBoxAcceptanceTests {
         #expect(frames == [real.box, real.wrapper, real.toolbar, LarkReal.column], "the message box and its parents are at \(frames)")
         let column = tree.kids[path[3]].compactMap { tree.nodes[$0].frame }
         #expect(column == [real.list, real.toolbar, LarkReal.hint], "the parts of the chat's column are at \(column)")
-        let inToolbar = tree.kids[path[2]]
-        #expect(inToolbar.count == (real.quote == nil ? 10 : 11), "\(inToolbar.count) parts beside the message box's branch, itself included")
-        let first = try #require(inToolbar.first)
-        let expected = real.quote ?? real.wrapper
-        #expect(tree.nodes[first].frame == expected, "the first of them is not at \(expected)")
-        let texts = tree.kids[first].filter { tree.nodes[$0].role == kAXStaticTextRole as String }
-        #expect(texts.count == (real.quote == nil ? 0 : 4), "the first of them has \(texts.count) texts")
+        let around = tree.kids[path[2]], quote = real.quote.map { [$0] } ?? []
+        let expected = quote + [real.wrapper] + LarkQuotedBox.buttons.map(\.frame) + [real.empty]
+        #expect(around.compactMap { tree.nodes[$0].frame } == expected, "the parts around the message box are not at \(expected)")
+        let direct = around.filter { tree.nodes[$0].role == kAXButtonRole as String }.compactMap { tree.nodes[$0].frame }
+        #expect(direct == LarkQuotedBox.buttons.suffix(2).map(\.frame), "the buttons directly beside the message box are at \(direct)")
+        let roles = quote.isEmpty ? [] : tree.kids[around[0]].map { tree.nodes[$0].role }
+        #expect(quote.isEmpty || roles == ["AXGroup"] + [String](repeating: kAXStaticTextRole as String, count: 3), "the quote's parts are \(roles)")
     }
 
     @Test(arguments: boxes)
@@ -183,7 +198,7 @@ struct LarkQuoteInTheBoxAcceptanceTests {
 
     @Test func aQuotedMessageThatIsAlsoInTheListIsGivenOnceAndInItsPlaceThere() throws {
         for message in LarkConversation.transcript {
-            let quote = LarkQuote(height: 26, texts: LarkQuote.about + [message])
+            let quote = LarkQuote(height: 26, texts: LarkQuote.line.prefix(2) + [message])
             Self.expectConversation(try Self.outcome(LarkQuotedBox("a quote", quote: quote)), "a quote of '\(message)'")
         }
     }
@@ -199,59 +214,48 @@ struct LarkQuoteInTheBoxAcceptanceTests {
         }
     }
 
-    static func leaving(_ points: CGFloat, typed: Int = 1, image: Bool = false) throws -> LarkQuotedBox {
-        let name = "a quoted \(image ? "image" : "text") that leaves \(points) points above the box in its wrapper, lines typed: \(typed)"
-        let shape = LarkQuotedBox(name, quote: image ? .image(points - 23) : .text(points - 23), typed: typed)
-        try #require(shape.wrapper.minY - shape.toolbar.minY == points, "premise: not \(points) points above the box in its wrapper")
-        return shape
-    }
-
-    @Test(arguments: [49, 85, 111, 119, 120] as [CGFloat])
-    func aQuoteThatLeavesUpTo120PointsAboveTheBoxDoesNotEndTheSearch(points: CGFloat) throws {
-        let shape = try Self.leaving(points)
-        Self.expectConversation(try Self.outcome(shape), shape.testDescription)
-    }
-
-    @Test(arguments: [121, 137, 200] as [CGFloat], [1, 3])
-    func aQuoteThatLeavesMoreThan120PointsAboveTheBoxDoesNotEndTheSearchEither(points: CGFloat, typed: Int) throws {
-        for image in [false, true] {
-            let shape = try Self.leaving(points, typed: typed, image: image)
-            Self.expectConversation(try Self.outcome(shape), shape.testDescription)
+    @Test(arguments: [1, 3, 5])
+    func everyHeightOfAQuoteFrom26To200PointsGivesTheConversation(typed: Int) throws {
+        let quotes = (26...200).flatMap { [LarkQuote.text(CGFloat($0)), LarkQuote.image(CGFloat($0))] }
+        let shapes = quotes.map { LarkQuotedBox("\($0.texts.isEmpty ? "an image" : "a text") \($0.height) points high", quote: $0, typed: typed) }
+            .filter { $0.list.height > $0.toolbar.height }
+        #expect(typed > 1 || shapes.count == 350, "premise: only \(shapes.count) of 350 quotes leave the room for a list")
+        let wrong = try shapes.compactMap { shape -> String? in
+            let outcome = try Self.outcome(shape)
+            return outcome.lines == LarkConversation.transcript ? nil : "\(shape): \(outcome.refusal ?? "read") \(outcome.lines)"
         }
+        #expect(wrong.isEmpty, "\(wrong.count) of \(shapes.count) quotes, lines typed: \(typed): \(wrong.prefix(3))")
     }
 
-    @Test(arguments: [49, 120, 121, 137, 200] as [CGFloat])
+    @Test(arguments: [26, 62, 114, 200] as [CGFloat])
     func aQuoteAsHighAsTheRoomAboveTheBoxItselfDoesNotEndTheSearch(points: CGFloat) throws {
         let quote = LarkQuote(height: points, texts: LarkQuote.text(points).texts, above: 0, below: 0)
-        let shape = LarkQuotedBox("a quote that fills the \(points) points above the box in its wrapper", quote: quote)
+        let shape = LarkQuotedBox("a quote that fills the \(points) points above the box in its frame", quote: quote)
         let room = edges(x: 744, 1356, y: shape.toolbar.minY, shape.wrapper.minY)
         try #require(shape.quoteFrame == room && room.height == points, "premise: the quote does not fill the room above the box")
         Self.expectConversation(try Self.outcome(shape), shape.testDescription)
     }
 
-    static func outcome(_ shape: LarkQuotedBox, buttons frames: [CGRect?]) throws -> LarkOutcome {
+    static func outcome(_ shape: LarkQuotedBox, directButtons frames: [CGRect?]) throws -> LarkOutcome {
         var nodes = try shape.page()
-        let buttons = nodes.indices.filter { nodes[$0].role == kAXButtonRole as String }
-        try #require(buttons.count == 9, "premise: \(buttons.count) buttons")
-        for (place, button) in buttons.enumerated() { nodes[button].frame = place < frames.count ? frames[place] : nil }
+        let around = try #require(nodes.first { $0.frame == shape.toolbar }, "premise: nothing around the message box and its buttons")
+        let direct = nodes.indices.filter { nodes[$0].role == kAXButtonRole as String && nodes[$0].depth == around.depth + 1 }
+        try #require(direct.count == frames.count, "premise: \(direct.count) buttons directly beside the message box's part")
+        for (button, frame) in zip(direct, frames) { nodes[button].frame = frame }
         return LarkPane.outcome(nodes)
     }
 
-    @Test(arguments: [49, 120, 121, 137, 200] as [CGFloat])
-    func buttonsWithoutFramesChangeNothingAndTheQuoteIsNeverGivenAsTheConversation(points: CGFloat) throws {
-        let shape = try Self.leaving(points)
-        let outcome = try Self.outcome(shape, buttons: [])
-        if points > 120 {
-            LarkPane.expectNothing(outcome, "\(shape.testDescription), no button has a frame", because: LarkReason.framesUnknown)
-        } else {
-            Self.expectConversation(outcome, "\(shape.testDescription), no button has a frame")
-        }
+    @Test(arguments: [26, 62, 114, 200] as [CGFloat])
+    func aQuoteBesideButtonsWithoutFramesIsNeverGivenAsTheConversation(height: CGFloat) throws {
+        let outcome = try Self.outcome(LarkQuotedBox("a quote", quote: .text(height)), directButtons: [nil, nil])
+        LarkPane.expectNothing(outcome, "a quote \(height) points high, no frame for the buttons", because: LarkReason.framesUnknown)
     }
 
-    @Test(arguments: [-19, 0, 67] as [CGFloat])
-    func oneButtonThatEndsLowerThanTheTopOfTheBoxsPartIsEnoughToLeaveATallQuoteOut(top: CGFloat) throws {
-        let shape = try Self.leaving(137, typed: 3), start = shape.wrapper.minY + top
-        let outcome = try Self.outcome(shape, buttons: [edges(x: 1112, 1132, y: start, start + 20)])
+    @Test(arguments: [62, 114] as [CGFloat], [-19, 0, 67] as [CGFloat])
+    func oneButtonThatEndsLowerThanTheTopOfTheBoxsPartIsEnoughToLeaveTheQuoteOut(height: CGFloat, top: CGFloat) throws {
+        let shape = LarkQuotedBox("a quote \(height) points high, three lines typed", quote: .text(height), typed: 3)
+        let start = shape.wrapper.minY + top
+        let outcome = try Self.outcome(shape, directButtons: [nil, edges(x: 1336, 1356, y: start, start + 20)])
         Self.expectConversation(outcome, "\(shape.testDescription), one button \(top) points below the top of the box's part")
     }
 
@@ -299,13 +303,14 @@ struct LarkQuoteInTheBoxAcceptanceTests {
     }
 
     static let rooms: [Room] = [
-        Room(shape: quoted, points: 120, isEnough: false), Room(shape: quoted, points: 121, isEnough: true),
+        Room(shape: plain, points: 48, isEnough: false), Room(shape: plain, points: 49, isEnough: true),
+        Room(shape: quoted, points: 84, isEnough: false), Room(shape: quoted, points: 85, isEnough: true),
         Room(shape: quotedWithThreeLinesTyped, points: 162, isEnough: false),
         Room(shape: quotedWithThreeLinesTyped, points: 163, isEnough: true),
     ]
 
     @Test(arguments: rooms)
-    func aListIsOnlyLookedForWhereTheRoomAboveTheBoxsPartIsMoreThanItsHeightAndMoreThan120Points(room: Room) throws {
+    func aListIsOnlyLookedForWhereTheRoomAboveTheBoxsPartIsMoreThanItsHeight(room: Room) throws {
         let outcome = LarkPane.outcome(try room.page())
         if room.isEnough {
             Self.expectConversation(outcome, room.testDescription)
@@ -338,7 +343,7 @@ struct LarkQuoteInTheBoxAcceptanceTests {
             switch self {
             case .aSmallCard: parts.besideList = Lists.profileCard(LarkReal.aboveBox)
             case .aLowBarRightAboveTheBox: parts.besideList = Lists.profileCard(edges(x: 711, 1387, y: edge - 40, edge))
-            case .aLargeCardThatEndsHigher: parts.besideList = Lists.profileCard(LarkReal.competitor)
+            case .aLargeCardThatEndsHigher: parts.besideList = Lists.profileCard(edges(x: 800, 1100, y: 160, edge - 60))
             case .aLargeCardAfterTheBoxInTheTree: parts.afterBranch = Lists.profileCard(edges(x: 800, 1100, y: edge - 400, edge))
             }
         }
