@@ -155,8 +155,9 @@ private struct ChipFrames: PreferenceKey {
 enum ChipOrder {
     static func moved<Item: Equatable>(_ item: Item, in items: [Item], to point: CGPoint, frame: (Item) -> CGRect?) -> [Item] {
         var result = items.filter { $0 != item }
-        let places = items.compactMap(frame), top = places.map(\.minY).min() ?? point.y, bottom = places.map(\.maxY).max() ?? point.y
-        let y = min(max(point.y, top), bottom)
+        func away(_ place: CGRect) -> CGFloat { max(place.minY - point.y, point.y - place.maxY, 0) }
+        let nearest = items.compactMap(frame).min { away($0) < away($1) }
+        let y = nearest.map { min(max(point.y, $0.minY), $0.maxY) } ?? point.y
         let index = result.filter { other in
             guard let place = frame(other) else { return false }
             return place.maxY < y || place.minY <= y && place.midX < point.x
