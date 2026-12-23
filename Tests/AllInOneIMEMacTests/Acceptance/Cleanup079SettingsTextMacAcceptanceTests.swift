@@ -17,8 +17,8 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
     }
 
     @Test func r5_8_noExtensionsYetQuotesTheButtonsName() throws {
-        let english = "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources…”."
-        let chinese = "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源…」里的文件夹就行。"
+        let english = "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources”."
+        let chinese = "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源」里的文件夹就行。"
         let source = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
         T.expectHas(source, english, "SettingsWindow.swift")
         T.expectHas(source, chinese, "SettingsWindow.swift")
