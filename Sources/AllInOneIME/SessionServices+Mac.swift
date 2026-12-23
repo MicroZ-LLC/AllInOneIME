@@ -83,20 +83,16 @@ extension SessionServices {
         services.loadRecentHandles = { RecentRecipients.handles }
         services.saveRecentHandles = { RecentRecipients.handles = $0 }
         services.secureInputActive = { SecureInput.isOn }
-        let buttons: [CGEventType] = [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp,
-                                      .rightMouseDragged, .otherMouseDown, .otherMouseUp, .otherMouseDragged]
-        let used = { (kinds: [CGEventType], seconds: TimeInterval) in
-            kinds.contains { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < seconds }
-        }
-        services.pointerUsedWithin = { used(buttons + [.scrollWheel], $0) }
-        services.buttonUsedWithin = { used(buttons, $0) }
-        services.keyPressedWithin = { used([.keyDown], $0) }
-        services.pointerMovedWithin = { used([.mouseMoved], $0) }
+        services.pointerUsedWithin = { InputEvents.used(InputEvents.buttons + [.scrollWheel], within: $0) }
+        services.buttonUsedWithin = { InputEvents.used(InputEvents.buttons, within: $0) }
+        services.keyPressedWithin = { InputEvents.used([.keyDown], within: $0) }
+        services.pointerMovedWithin = { InputEvents.used([.mouseMoved], within: $0) }
         services.isVoiceKeyHeld = macVoiceKeyHeld
         services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
         services.frontContextAllowed = { AXIsProcessTrusted() }
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
+        services.recentMessages = { RecentMessagesReader.reader(for: $0) }
         services.wakesTree = { app in
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
         }
