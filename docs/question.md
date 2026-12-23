@@ -57,7 +57,8 @@ nothing more, and opens nothing). A question about selected text, a screenshot o
 (a screenshot's as it was read, the window's as the question sent it, named as there: "Context (Slack: conversation)"),
 quoted as a block of its own. With the mouse, one click on the button at the right end of the title line
 ("↗ Continue in Claude Code", naming the place) goes straight on, without the list: in the input method's own session,
-resumed in Terminal, when the questions went to it (see below); after an AI provider's answer, in the coding CLI of the
+resumed in Terminal, when the questions went to it (see below; a question asked with the window starts afresh there, with
+that AI's maker); after an AI provider's answer, in the coding CLI of the
 model's maker, in Terminal, interactive, the conversation its first message: Claude Code for a Claude model (the Claude
 API, Bedrock's Claude), Codex for a GPT model, Gemini CLI for a Gemini model, with your CLI's own
 model. Without that CLI, the maker's desktop app (found by its bundle id): Claude's Claude Code view, or the Codex app,
