@@ -194,7 +194,7 @@ final class ScriptTasks {
     func openResult(file name: String) {
         if let run = runs.first(where: { $0.resultFile == name }) { return openResult(run.id) }
         let file = resultsFolder.appendingPathComponent((name as NSString).lastPathComponent)
-        if FileManager.default.fileExists(atPath: file.path) { open(file) }
+        if file.pathExtension == "txt", FileManager.default.fileExists(atPath: file.path) { open(file) }
     }
 
     func keepResults(now: Date = Date()) -> @Sendable () -> Void {
