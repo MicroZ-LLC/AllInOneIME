@@ -72,7 +72,8 @@ struct FollowUpFront078SidesReviewTests {
     """
 
     @Test func aSlackThreadInAPageIsNeverToldBySides() throws {
-        let (source, messages) = try read(Self.slackThread)
+        let (source, lines) = try read(Self.slackThread)
+        let messages = DayLines.without(lines)
         #expect(messages.count == 4, "the thread's messages: \(messages)")
         #expect(messages.allSatisfy { Self.side($0) == "none" }, "labelled in a page: \(messages)")
         #expect(!FrontContext(app: "Slack", source: source).latestIsYours, "B's last message taken for the user's: \(messages)")

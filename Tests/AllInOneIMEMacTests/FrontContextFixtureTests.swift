@@ -40,10 +40,11 @@ struct FrontContextFixtureTests {
         let (tree, field, _, rows) = try Self.slack()
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
         let source = walk.source(above: field)
-        guard case let .conversation(_, messages, _) = source else {
+        guard case let .conversation(_, lines, _) = source else {
             Issue.record("not a conversation")
             return
         }
+        let messages = DayLines.without(lines)
         try #require(messages.count == rows.count)
         for (message, row) in zip(messages, rows) {
             let sender = try #require(tree.nodes.indices.first { tree.numbers(in: row).contains($0 + 1) && tree.nodes[$0].role == "AXButton" })
