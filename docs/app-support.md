@@ -154,7 +154,7 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 
 - **A draft kept for its field.** When a field loses the focus to another app (⌘Tab, or a click there) or without a
   click, what you were typing is kept and comes back in that field only. A click in the same app drops it, and so does
-  one where the input method cannot tell the app clicked, such as in an open or save panel (by code). The input method
+  one in a menu, or where the input method cannot tell the app clicked, such as an open or save panel (by code). The input method
   tells the field through Accessibility: where it cannot (Accessibility not allowed, or a page that does not tell its
   fields apart), the draft is dropped. WeChat is the exception: its draft comes back to its chat box. So does an app
   built on Chromium that tells Accessibility no field at all, as Lark (not the browsers the input method knows, not

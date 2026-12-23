@@ -28,18 +28,23 @@ enum ClickedApp {
     @MainActor
     static func process(at location: CGPoint) -> pid_t? {
         let point = NSPoint(x: location.x, y: FocusedField.screenTop - location.y)
-        guard let clicked = owner(ofWindow: NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)),
-              !FocusedField.isOwn(clicked), let program = UpdateRelaunch.executablePath(of: clicked),
-              !showsWindowsForOtherApps(program) else { return nil }
+        guard let window = described(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)),
+              let clicked = owner(of: window), !FocusedField.isOwn(clicked),
+              let program = UpdateRelaunch.executablePath(of: clicked), !showsWindowsForOtherApps(program) else { return nil }
         return clicked
     }
 
-    private static func owner(ofWindow number: Int) -> pid_t? {
+    private static func owner(of window: [String: Any]) -> pid_t? {
+        guard let layer = window[kCGWindowLayer as String] as? NSNumber,
+              layer.int32Value < CGWindowLevelForKey(.mainMenuWindow) else { return nil }
+        return (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+    }
+
+    private static func described(_ number: Int) -> [String: Any]? {
         guard number > 0 else { return nil }
         var ids: [UnsafeRawPointer?] = [UnsafeRawPointer(bitPattern: UInt(number))]
-        guard let list = CFArrayCreate(nil, &ids, 1, nil),
-              let windows = CGWindowListCreateDescriptionFromArray(list) as? [[String: Any]] else { return nil }
-        return (windows.first?[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+        guard let list = CFArrayCreate(nil, &ids, 1, nil) else { return nil }
+        return (CGWindowListCreateDescriptionFromArray(list) as? [[String: Any]])?.first
     }
 
     private static func showsWindowsForOtherApps(_ program: String) -> Bool {
