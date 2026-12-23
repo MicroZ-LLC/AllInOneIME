@@ -17,7 +17,11 @@ extension AllInOneIMEInputController {
         commitRow()
         guard !Self.isModifierCopy(event) else { return Self.modifiersTaken.took(at: event.timestamp) }
         RecentInput.shared.handedOver(event, atTap: KeyGuard.shared.isAnswering)
-        guard !KeyGuard.shared.recordingChord else { return false }
+        guard !KeyGuard.shared.recordingChord else {
+            let locks = event.keyCode == CapsLockKey.keyCode && event.modifierFlags.contains(.capsLock)
+            if locks, (config ?? .default).switchKey == .capsLock { setCapsLock(false) }
+            return false
+        }
         let target: IMKTextInput? = client ?? clientOverride ?? self.client()
         let change = MacKeyEvents.modifierChange(event, now: ProcessInfo.processInfo.systemUptime)
         let context = fieldReading.context(in: target) { session.fieldWants(forModifiers: change, given: $0) }
