@@ -137,16 +137,20 @@ extension RimeEngineTests {
         }
 
         @Test(arguments: ["n", "nihao", "ni hao"], [".", ",", ":"])
-        func e2_aDigitBeforeThePinyinChangesNothingForAMarkTypedInIt(pinyin: String, mark: String) throws {
-            let digit = try CaretMark.Page("好"), plain = try CaretMark.Page("好")
-            digit.type("5" + pinyin)
-            plain.type(pinyin)
-            try #require(digit.session.snapshot().isComposing && digit.session.snapshot() == plain.session.snapshot())
-            let taken = (digit.press(CaretMark.event(Character(mark))), plain.press(CaretMark.event(Character(mark))))
-            #expect(taken.0 == taken.1 && digit.text == plain.text.replacingOccurrences(of: "好", with: "好5", options: .anchored),
-                    "5\(pinyin), then \(mark): \(digit.text), without the 5: \(plain.text)")
-            #expect(digit.session.snapshot() == plain.session.snapshot() && digit.session.rawInput == plain.session.rawInput,
-                    "5\(pinyin), then \(mark): \(digit.session.snapshot()), without the 5: \(plain.session.snapshot())")
+        func e2_aDigitTypedBeforeThePinyinChangesNothingForAMarkTypedInIt(pinyin: String, mark: String) throws {
+            for moved in [false, true] {
+                let digit = try CaretMark.Page("好"), plain = try CaretMark.Page("好"), told = "5, \(moved ? "back behind 好, " : "")\(pinyin), then \(mark)"
+                digit.type("5")
+                if moved { digit.caret(behind: 1) }
+                digit.type(pinyin)
+                plain.type(pinyin)
+                try #require(digit.session.snapshot().isComposing && digit.session.snapshot() == plain.session.snapshot())
+                let taken = (digit.press(CaretMark.event(Character(mark))), plain.press(CaretMark.event(Character(mark))))
+                let expected = moved ? plain.text + "5" : "好5" + plain.text.dropFirst()
+                #expect(taken.0 == taken.1 && digit.text == expected, "\(told): \(digit.text), without the 5: \(plain.text)")
+                #expect(digit.session.snapshot() == plain.session.snapshot() && digit.session.rawInput == plain.session.rawInput,
+                        "\(told): \(digit.session.snapshot()), without the 5: \(plain.session.snapshot())")
+            }
         }
 
         @Test(arguments: [("gongshi", "no digit"), ("yishi", "a digit after it"), ("jishi", "a digit before it")])
