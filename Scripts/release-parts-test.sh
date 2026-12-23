@@ -72,6 +72,8 @@ case "\$1 \$*" in
     while [ "\$1" != --product ]; do shift; done
     mkdir -p "$bin/AllInOneIME-Core_AllInOneIMECore.bundle/Contents/Resources"
     echo words >"$bin/AllInOneIME-Core_AllInOneIMECore.bundle/Contents/Resources/RedactionWords.txt"
+    echo glyphs >"$bin/AllInOneIME-Core_AllInOneIMECore.bundle/Contents/Resources/NamedGlyphs.txt"
+    echo glyphs >"$bin/AllInOneIME-Core_AllInOneIMECore.bundle/Contents/Resources/NamedGlyphsOwn.txt"
     echo "\$2" >"$bin/\$2" && chmod +x "$bin/\$2" ;;
 "package "*--merge*)
     while [ "\$1" != --merge ]; do shift; done
