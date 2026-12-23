@@ -5,11 +5,11 @@
 ```sh
 make test         # 单元测试，加上用真实 Rime 引擎跑的测试（和 make strings-check）：就是 make test-mac
 make test-mac     # Mac App 的测试，包括 Rime 的，以及固定版本的核心里要运行输入法的那些测试
+make test-pack    # 从一个语言包库安装语言包，再用它打字（PACK_LIBRARY、PACK_KEY、PACK_ID）
 make lint         # 每个改动都要过的静态检查：SwiftLint 和文件大小棘轮（只拦新问题）、make strings-check、核心的固定版本
 make check        # 先 make lint 再 make test：CI 对每个 pull request 的要求
 make strings      # 把新的界面文字加进 Resources/Localizable.xcstrings，不再用的标成 stale
-make pack         # 中文语言包：build/packs/zh-pinyin-<版本>.tar.xz、它的 sha256 和 packs.json 里的条目
-make packs        # 所有语言包：中文，以及核心的 LanguagePacks/ 里的韩语和印地语（ko-hangul、hi-phonetic）
+make deps         # 下载编译和测试要用的东西，包括已经发布的中文语言包（给测试用）
 make selftest     # 用模拟文本框驱动输入法：真实 Bedrock 调用
 make realtest     # 在真实 App 的文本框里打字测试（需要屏幕已解锁，会占用前台约 1 分钟）
 make screenshots  # 重新生成 docs/ 里的截图
@@ -48,6 +48,13 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 - `Sources/AllInOneIME`：InputMethodKit 输入法、候选框、设置窗口
 - `Sources/AllInOneIMESettings`：「AllInOneIME 设置」启动器
 - `Sources/AllInOneIMEInstaller`：DMG 里的「安装 AllInOneIME」：安装、更新和卸载
+
+语言包有自己的库，和插件分开：仓库 [MicroZ-LLC/AllInOneIME-languages](https://github.com/MicroZ-LLC/AllInOneIME-languages)，
+地址是 https://languages.allinoneime.com/ ，用自己的密钥签名。语言包在那里编译、测试和发布（做法见它的 README），这个仓库不编译语言包。
+Makefile 固定一个已经发布的中文语言包（`PACK_VERSION`、`PACK_SHA256`），`make deps` 下载它给测试用；编译 App 用不到它。App 读
+https://languages.allinoneime.com/packs.json ，先核对签名，再核对压缩包的大小和 SHA-256。要用本机的服务器试一个语言包（索引用测试密钥
+签名）：`make test-pack`，或者
+`AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <测试公钥> --packs-dir <文件夹>`。
 
 App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给

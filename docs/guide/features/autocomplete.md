@@ -18,7 +18,6 @@ You want the rest of the sentence suggested as you write.
 
 Type one of these, then press `Tab` to put the gray answer in:
 
-- `3+5=` gives `8`. A sum needs the `=`.
 - `in 3 days` gives the date.
 - `3pm PST` gives the time where you are.
 - `5 miles` gives kilometers.

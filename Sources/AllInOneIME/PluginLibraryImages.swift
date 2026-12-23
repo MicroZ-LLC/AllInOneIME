@@ -80,6 +80,7 @@ enum PluginLibraryImages {
                 State(name: "installing", plugin: "xe", installing: "xe"),
                 State(name: "failed", plugin: "xe", fails: true),
                 State(name: "offline", entries: nil, fails: true),
+                State(name: "not-fetched", entries: nil), State(name: "not-fetched-small", entries: nil, small: true),
                 State(name: "scrolled", plugin: "x", small: true), State(name: "scrolled-first-row", plugin: "bsky", small: true),
                 State(name: "settings-small", plugin: "stock", shown: CommandsShown(settings: true), small: true),
                 State(name: "prompt-small", plugin: "emoji", small: true),

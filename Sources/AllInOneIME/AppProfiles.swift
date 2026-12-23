@@ -57,8 +57,11 @@ enum AppProfileText {
     }
 
     static func inputName(_ input: Input, _ config: Config) -> String {
-        SessionText.inputName(input, language: UIText.language, coding: config.codingLanguage.map { CodingLanguagePack.title(of: $0) },
-                              chinese: config.typedChinese)
+        SessionText.inputName(input, language: UIText.language, coding: config.codingLanguage.map(codingTitle), chinese: config.typedChinese)
+    }
+
+    static func codingTitle(_ language: String) -> String {
+        CodingLanguagePack.title(of: language, installed: CodingPackManager.shared.installed)
     }
 
     static func insertEverywhere(_ config: Config) -> String {

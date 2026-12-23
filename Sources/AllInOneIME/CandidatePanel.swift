@@ -100,7 +100,7 @@ final class CandidatePanel: NSPanel {
         pendingHide?.cancel()
         pendingHide = nil
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
-        view.minimumWidth = appearing ? 0 : frame.width
+        view.minimumWidth = appearing || model.holdsOnlyChip ? 0 : frame.width
         view.model = model
         view.voiceBarsShown(true)
         let (nextFrame, side) = placement(at: anchor)

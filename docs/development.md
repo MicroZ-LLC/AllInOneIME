@@ -5,11 +5,11 @@
 ```sh
 make test         # unit tests, plus tests that run the real Rime engine (and make strings-check): make test-mac
 make test-mac     # the Mac app's tests, the Rime ones among them, and the pinned core's tests that run the input method
+make test-pack    # installs a language pack from a library and types with it (PACK_LIBRARY, PACK_KEY, PACK_ID)
 make lint         # the static checks every change passes: SwiftLint and the file size ratchet (new problems only), make strings-check, the core's pin
 make check        # make lint, then make test: what CI requires of a pull request
 make strings      # adds new interface text to Resources/Localizable.xcstrings, marks what's unused stale
-make pack         # the Chinese language pack: build/packs/zh-pinyin-<version>.tar.xz, its sha256, its packs.json entry
-make packs        # all the language packs: Chinese, and Korean and Hindi from the core's LanguagePacks/ (ko-hangul, hi-phonetic)
+make deps         # downloads what a build and the tests need, the published Chinese language pack (for the tests) among it
 make selftest     # drives the input method through a simulated text field: real Bedrock calls
 make realtest     # types into a real app's text field (needs the screen unlocked; takes over the foreground for about 1 minute)
 make screenshots  # regenerates the screenshots in docs/
@@ -67,11 +67,11 @@ MicroZ-LLC/AllInOneIME-Windows, on the core's tags.
 
 Language packs have their own library, apart from the plugins: the repository
 [MicroZ-LLC/AllInOneIME-languages](https://github.com/MicroZ-LLC/AllInOneIME-languages), served at
-https://languages.allinoneime.com/, signed with their own key. `make pack` builds the archive; it's published as a
-release asset there (release `zh-pinyin-<version>`, `ko-hangul-<version>`, `hi-phonetic-<version>`), and `swift Scripts/build-packs-index.swift <languages repo>
-build/packs/*.tar.xz.json` writes `packs.json` there and signs it into `packs.json.sig` with the language packs' key
-from the keychain (`allinoneime-languages-signing`). The app reads https://languages.allinoneime.com/packs.json, checks
-the signature, then the archive's size and SHA-256. To try a pack from a local server: `--test-key` signs with a test key, and
+https://languages.allinoneime.com/, signed with their own key. The packs are built, tested and published there (its README
+says how); this repository builds none. The Makefile pins one published Chinese pack (`PACK_VERSION`, `PACK_SHA256`), which
+`make deps` downloads for the tests; a build of the app doesn't need it. The app reads
+https://languages.allinoneime.com/packs.json, checks the signature, then the archive's size and SHA-256. To try a pack from a
+local server, with an index signed by a test key: `make test-pack`, or
 `AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <its public key> --packs-dir <folder>`.
 
 The app checks the manifest's signature with the public key built into it before reading it, never installs a version that

@@ -6,17 +6,17 @@ struct SettingsChips<Item: Hashable>: View {
     let items: [Item]
     let name: (Item) -> String
     let firstNote: String?
-    var keepsOne = true, wraps = false
+    var keepsOne = true
     let reorder: ([Item]) -> Void
     let remove: (Item) -> Void
     var move: ((Item, Int) -> Void)? = nil
     @State private var frames: [Item: CGRect] = [:]
+    @State private var framesAtRest: [Item: CGRect] = [:]
     @State private var dragging: Item?
     @State private var offset = CGSize.zero
 
     var body: some View {
-        let layout = wraps ? AnyLayout(ChipLines(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
+        ChipLines(spacing: 6) {
             ForEach(items, id: \.self) { item in
                 chip(item)
                     .background(GeometryReader { geometry in
@@ -42,10 +42,11 @@ struct SettingsChips<Item: Hashable>: View {
                 .overlay {
                     if items.count > 1 {
                         DragHandle(onChanged: { moved in
+                            if dragging == nil { framesAtRest = frames }
                             dragging = item
                             offset = moved
                         }, onEnded: { point in
-                            let moved = ChipOrder.moved(item, in: items, to: point) { frames[$0] }
+                            let moved = ChipOrder.moved(item, in: items, to: point) { framesAtRest[$0] }
                             dragging = nil
                             offset = .zero
                             if moved != items { reorder(moved) }
@@ -154,9 +155,12 @@ private struct ChipFrames: PreferenceKey {
 enum ChipOrder {
     static func moved<Item: Equatable>(_ item: Item, in items: [Item], to point: CGPoint, frame: (Item) -> CGRect?) -> [Item] {
         var result = items.filter { $0 != item }
+        func away(_ place: CGRect) -> CGFloat { max(place.minY - point.y, point.y - place.maxY, 0) }
+        let nearest = items.compactMap(frame).min { away($0) < away($1) }
+        let y = nearest.map { min(max(point.y, $0.minY), $0.maxY) } ?? point.y
         let index = result.filter { other in
             guard let place = frame(other) else { return false }
-            return place.maxY < point.y || place.minY <= point.y && place.midX < point.x
+            return place.maxY < y || place.minY <= y && place.midX < point.x
         }.count
         result.insert(item, at: index)
         return result

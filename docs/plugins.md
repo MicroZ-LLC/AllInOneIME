@@ -110,8 +110,8 @@ fetch([url, …], {headers}) → [{status, ok, text, json()} | {ok: false, error
 - No file system, processes, environment, timers or clipboard: neither engine has them, as the app makes it.
 - Secure input (password fields) refuses plugins like any command.
 - The text goes to the plugin's hosts as typed: "Hide sensitive information before sending" (Settings →
-  Privacy) covers requests to the AI, so a `prompt` plugin, but not what a script or link plugin sends. Likewise an
-  app in "Apps without AI" (Settings → Privacy) refuses `prompt` plugins and still runs script and link plugins.
+  More Settings → Privacy) covers requests to the AI, so a `prompt` plugin, but not what a script or link plugin sends.
+  Likewise an app in "Apps without AI" (Settings → More Settings → Privacy) refuses `prompt` plugins and still runs script and link plugins.
 
 `run(input, context)` gets the text (trimmed) and a plain object, `context`:
 

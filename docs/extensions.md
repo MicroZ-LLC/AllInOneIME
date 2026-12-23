@@ -165,8 +165,8 @@ export (in `.zshrc`, say) don't arrive: a bundle's preferences are the way to pa
 - An extension doesn't run inside another command's text (`@question … @flights …` leaves it as text).
 - It gets the text as typed. With text selected in the field, it doesn't use the selection: its arguments are what's
   typed after its name, and the selection stays as it is. "Hide sensitive information before sending" (Settings →
-  Privacy) applies to requests to the AI only, not to what an extension gets. An app in "Apps without AI" (Settings →
-  Privacy) still runs extensions: they aren't the AI.
+  More Settings → Privacy) applies to requests to the AI only, not to what an extension gets. An app in "Apps without
+  AI" (Settings → More Settings → Privacy) still runs extensions: they aren't the AI.
 - Color codes and other terminal escapes are removed from what it prints.
 
 **Exit status.** Non-zero is a failure: the last line of standard error with words in it (else of standard output)

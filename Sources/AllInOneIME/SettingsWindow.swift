@@ -937,7 +937,7 @@ struct SettingsView: View {
             if !codeAdded {
                 Divider()
                 Section(tr("代码", "Code")) {
-                    ForEach(CodingLanguagePack.offered, id: \.language) { offered in
+                    ForEach(CodingLanguagePack.choices(model.config, installed: codingPacks.installed), id: \.language) { offered in
                         let download = !codingPacks.installed.contains { $0.language == offered.language }
                         Button(offered.title + (download ? tr("（下载语言包）", " (downloads a language pack)") : "")) {
                             CodeInputSettings.pick(offered.language, model: model)
@@ -1005,7 +1005,7 @@ struct SettingsView: View {
                               name: {
                                   SessionText.shortName($0, picked: model.config.agent, custom: model.config.agentCommand, language: UIText.language)
                               },
-                              firstNote: tr("默认", "default"), wraps: true,
+                              firstNote: tr("默认", "default"),
                               reorder: { model.setContinueIn($0) }, remove: { model.removeContinueIn($0) })
             }
             .settingsRow(.questionContinueIn, shown: model.spot)
@@ -1578,9 +1578,9 @@ struct SettingsView: View {
             sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar))
         } detail: {
             if page == .week {
-                WeekStatsPage().id("\(page.rawValue)-\(UIText.language)")
+                WeekStatsPage().id(pageID)
             } else if page == .commands {
-                commandsPage.id("\(page.rawValue)-\(UIText.language)")
+                commandsPage.id(pageID)
             } else {
             ScrollViewReader { proxy in
                 packDialogs(Form {
@@ -1595,7 +1595,7 @@ struct SettingsView: View {
                 .onAppear { scroll(proxy) }
                 .onChange(of: model.spotIDs) { scroll(proxy) }
                 .onChange(of: model.route.aiCommand) { scroll(proxy) }
-                .id("\(page.rawValue)-\(UIText.language)"))
+                .id(pageID))
             }
             }
         }
@@ -1645,10 +1645,7 @@ struct SettingsView: View {
         .onChange(of: model.config.voiceInput) { model.save() }
         .onChange(of: model.config.useSelection) { model.save() }
         .onChange(of: model.config.actionKey) { model.save() }
-        .onChange(of: model.config.commandTrigger) {
-            (UIText.commandTrigger, UIText.magicChord) = (model.config.commandTrigger, model.config.magicChord)
-            model.save()
-        }
+        .onChange(of: model.config.commandTrigger) { model.save() }
         .onChange(of: model.config.claudeInBackground) { model.save() }
         .onChange(of: model.config.agent) { model.save() }
         .onChange(of: model.config.agentCommand) { model.save() }
@@ -1775,7 +1772,7 @@ struct SettingsView: View {
             LabeledContent {
                 Button(tr("重试", "Retry")) { if packs.isInstalled(pack) { packs.download(pack) } else { addInputLanguage(pack.language) } }
             } label: {
-                titled(tr("\(pack.name.text(chinese: true))语言包没有下载成功", "The \(pack.name.en) language pack didn't download"), message)
+                titled(LanguagePackManager.failedTitle(pack, installed: packs.isInstalled(pack)), message)
             }
         case .notInstalled, .installed:
             EmptyView()

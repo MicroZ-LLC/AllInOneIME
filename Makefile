@@ -53,18 +53,15 @@ SWIFT_BUILD = swift build -c $(CONFIG)$(if $(SWIFT_BUILD_FLAGS), $(SWIFT_BUILD_F
 # The core, the package every platform's shell shares (this one is macOS's): the Core repository
 # (MicroZ-LLC/AllInOneIME-Core) at the commit Package.swift pins, in SwiftPM's checkout of it, or the folder a `swift
 # package edit allinoneime-core --path <clone>` put in its place (Scripts/core-dir.sh says which; ALLINONEIME_CORE_DIR
-# overrides it). Its scripts this Makefile runs (SwiftLint, the size ratchet, the test retry, the hosted runner's skips)
-# and its coding and language packs are read from there. Looked up once, by the first rule that uses it.
+# overrides it). The core's scripts this Makefile runs (SwiftLint, the size ratchet, the test retry, the hosted runner's
+# skips) are read from there. Looked up once, by the first rule that uses it.
 CORE = $(eval CORE := $(or $(shell Scripts/core-dir.sh),$(error the core's package isn't there: swift package resolve)))$(CORE)
 
-# Level one: official librime release build (BSD-3) and the rime-ice dictionaries (GPL-3.0).
+# librime, the Rime engine: its official release build (BSD-3).
 LIBRIME_VERSION := 1.16.1
 LIBRIME_TARBALL := rime-de4700e-macOS-universal.tar.bz2
 LIBRIME_SHA256  := 147dc220d20bcf2650889c98f943f1792b3c675dbef91f42f9151a216ad2c372
-RIME_ICE_TAG    := 2026.06.30
-RIME_ICE_ZIP    := rime-ice-$(RIME_ICE_TAG)-full.zip
-RIME_ICE_SHA256 := 675d23b070be00e1b800f9a6db033ef98f4493cd5b568ed8aa3b3541769c46ac
-# OpenCC's data (Apache-2.0) for Traditional characters (Settings → Input → Chinese → Characters): the conversions the
+# OpenCC's data (Apache-2.0) for Traditional characters (Settings → Common → Chinese → Characters): the conversions the
 # app offers and their dictionaries, from librime's own build of its dependencies for the same release. The .ocd2
 # format follows the OpenCC linked into librime, so never OpenCC's own releases or master. The t2* ones are Zhuyin's:
 # its dictionary is in Traditional characters, made Taiwan's, Hong Kong's or Simplified.
@@ -73,7 +70,7 @@ RIME_DEPS_SHA256  := 087e753056f092f644cc4a470f64ecf2cd9de18e684b220e0588f86f6b9
 OPENCC_FILES      := s2twp.json s2hk.json s2tw.json STPhrases.ocd2 STCharacters.ocd2 TWPhrases.ocd2 TWVariants.ocd2 HKVariants.ocd2 \
                      t2tw.json t2hk.json t2s.json TSPhrases.ocd2 TSCharacters.ocd2
 
-# Zhuyin (Settings → Input → Chinese → Typing), LGPL-3.0, each repository at a pinned commit: rime-bopomofo's
+# Zhuyin (Settings → Common → Chinese → Typing), LGPL-3.0, each repository at a pinned commit: rime-bopomofo's
 # `bopomofo` schema (the Standard/Daqian keys) and its spelling rules (zhuyin.yaml), the dictionary it types from
 # (rime-terra-pinyin's terra_pinyin.dict.yaml), the dictionary its reverse lookup by strokes reads (rime-stroke's) and the
 # word list that weighs the words of both (rime-essay's essay.txt). The app carries them (Contents/SharedSupport/
@@ -89,27 +86,25 @@ RIME_ESSAY_COMMIT        := 054920de4f54c9e5994276a96a4fc2a35cb51aa3
 RIME_ESSAY_SHA256        := 3339b40aae91b0216d393aeccc6a8f7daad56a1f3a5e1ffcf464c80690d1b6ce
 ZHUYIN_FILES := bopomofo.schema.yaml zhuyin.yaml terra_pinyin.dict.yaml stroke.schema.yaml stroke.dict.yaml essay.txt
 
-# Shape codes (辅助码, Settings → Input → Chinese → Typing: `ShapeCode`): HowcanoeWang/rime-lua-aux-code (MIT) at a pinned
+# Shape codes (辅助码, Settings → Common → Chinese → Typing: `ShapeCode`): HowcanoeWang/rime-lua-aux-code (MIT) at a pinned
 # commit, its filter (lua/aux_code.lua; never its updater, which downloads) and the tables of it the app may carry: 墨奇
 # (from gaboolic/moqima-tables, MIT), 鹤形 (the repository's own, MIT) and 五笔 86 (from rime/rime-wubi, LGPL-3.0). Not its
 # 自然码 table (copperay/ZRM_Aux-code: no license, "禁止商用"). The app carries them, not the pack: the filter with its
 # other Lua (Contents/SharedSupport/rime-lua), the tables in Contents/SharedSupport/rime-aux-code/aux_code, linked into
 # the Chinese pack's aux_code file by file (`LanguagePackStore.linkData`, `ShapeCode.appTables`), each source's license
-# beside them (rime-aux-code/LICENSE, rime-aux-code/<repository>/), fetched at a pinned commit. Its 仓颉 table
-# (AUX_CODE_PACK_TABLE, made from rime/rime-cangjie's cangjie5.dict.yaml, whose header says "License: GPL") is the
-# Chinese pack's, with Quick's data (QUICK_DATA), never the app's (owner, 2026-12-05: no file with a GPL header in the
-# app).
+# beside them (rime-aux-code/LICENSE, rime-aux-code/<repository>/), fetched at a pinned commit. The 仓颉 table
+# (AUX_CODE_PACK_TABLE) comes with the Chinese pack, never with the app: it is made from a file whose header says
+# "License: GPL" (owner, 2026-12-05: no file with a GPL header in the app).
 AUX_CODE_COMMIT := f9780033396f8998697c2a004d40bd543c46308b
 AUX_CODE_SHA256 := 863cda2fe0266af8af3d66a06ebd00a1d65f3bf6a3945ae386d29ba5cf40b762
 AUX_CODE_TABLES := moqi_aux_code.txt flypy_full.txt wubi86-code.txt
 AUX_CODE_PACK_TABLE := cangjie5_quick_code.txt
 MOQIMA_TABLES_COMMIT := 6d8ba8f1c57466f358e682baefe11bbd0fe389ab
 RIME_WUBI_COMMIT     := 152a0d3f3efe40cae216d1e3b338242446848d07
-RIME_CANGJIE_COMMIT  := fcb3d7dd94ac1304663d575727d24d8107f6b082
 RIME_WUBI_LICENSE_SHA256 := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
 RIME_WUBI_AUTHORS_SHA256 := 4e4ca0e3ae6763a7cd5913f92c3b28091a7ec97d5cf4fc96c8f1a294e43f2839
 
-# Wubi 86 (Settings → Input → Chinese → Typing), LGPL-3.0: rime-wubi's `wubi86` schema and its dictionary, unmodified, at
+# Wubi 86 (Settings → Common → Chinese → Typing), LGPL-3.0: rime-wubi's `wubi86` schema and its dictionary, unmodified, at
 # the commit the shape codes' table is from (RIME_WUBI_COMMIT), each file checked against its sha256, LICENSE and AUTHORS
 # beside them (the same files as the table's). The app carries them (Contents/SharedSupport/rime-wubi, linked into the
 # Chinese pack: `LanguagePackStore.linkData`), not the pack; librime compiles them where Wubi is picked (a couple of
@@ -119,79 +114,51 @@ WUBI_FILES := wubi86.schema.yaml wubi86.dict.yaml
 RIME_WUBI_SCHEMA_SHA256 := cdb5aac1a9aa071552d5fdffdfe5a6618b429b19358b8b1e003130e835d5a166
 RIME_WUBI_DICT_SHA256   := f833d86b72341fe82e069a425b6625f29ef85f1bc0f34f6fb7975fe514888b5a
 
-# Quick (速成, Settings → Common → Chinese typing), LGPL-3.0: rime-quick's `quick5` schema, its dictionary and the
-# characters that dictionary adds (quick5.supplement), and rime-cangjie's Cangjie table it imports
-# (cangjie5.base.dict.yaml, at the commit the shape codes' table is from: RIME_CANGJIE_COMMIT), unmodified, each file
-# checked against its sha256. The table's header says "License: GPL" while rime-cangjie's LICENSE is the LGPL-3.0
-# (THIRD_PARTY_NOTICES.md says so): they are the Chinese pack's (its top, librime's shared data, since its 1.1.0), never
-# the app's (owner, 2026-12-05: no file with a GPL header in the app), with the Cangjie shape codes' table
-# (aux_code/AUX_CODE_PACK_TABLE), which is made from rime-cangjie's too. librime compiles them where Quick is picked (a
-# couple of seconds), their words weighed by rime-essay's essay.txt (Zhuyin's data, the app's). Each repository's
-# LICENSE and AUTHORS go with them (rime-quick/<repository>/ in the pack). What the schema takes from other repositories
-# (luna_pinyin's dictionary for its reverse lookup after "`") its patch takes from rime-ice's data instead
-# (`PinyinScheme.ownPatch`): nothing more.
-RIME_QUICK_COMMIT := 207d1efcc0dc9574510b61be861544edcf993736
-QUICK_FILES := quick5.schema.yaml quick5.dict.yaml quick5.supplement.dict.yaml cangjie5.base.dict.yaml
-RIME_QUICK_SCHEMA_SHA256     := f890706cde4776e2fdc800cf1d7ba40f24a33d33ae814fd03564dc5f773b82ed
-RIME_QUICK_DICT_SHA256       := 47dee37657c75afce60b3c65e650dbcbd4df39e4a7aecba7153ab56649632cd0
-RIME_QUICK_SUPPLEMENT_SHA256 := c7e38622084f4be1c64a240f64e41ec5571da22563e60ea14028945e3f76a4b7
-RIME_QUICK_LICENSE_SHA256    := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
-RIME_QUICK_AUTHORS_SHA256    := b6b8569734aa9f2363bfad23d4f848ca88aee2aca8e592188202eca52676f5c0
-RIME_CANGJIE_BASE_SHA256     := 0b7a801720bbf04cea06c55577c159e2e67b9bbb763bf00026a8520497772799
-RIME_CANGJIE_LICENSE_SHA256  := da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768
-RIME_CANGJIE_AUTHORS_SHA256  := fdc15be409ae8776d516385da6f9e021b49f98fa58d3c610c11227f0d8ba35bb
+# The Chinese language pack, which the tests type with. It is not in the app: users download it in Settings → Common. The
+# repository MicroZ-LLC/AllInOneIME-languages builds, checks and publishes the packs (its README says how); this one only
+# pins a published pack. For a newer one, publish it there first, then change the version and the SHA-256 here. The
+# release pipeline reads the version from its line: keep that line once, in this form. PACK_ID is `make test-pack`'s.
+PACK_ID      := zh-pinyin
+PACK_VERSION := 1.1.0
+PACK_SHA256  := ef44ed9f1b007d2a3c87dfabbace07d1401c1b1f93e878856d8c0148ac358e67
+PACK_ARCHIVE := zh-pinyin-$(PACK_VERSION).tar.xz
+PACK_URL     := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download/zh-pinyin-$(PACK_VERSION)/$(PACK_ARCHIVE)
 
 # Where they go, ThirdParty: $ALLINONEIME_THIRDPARTY if it is set (an absolute path, a folder several checkouts share,
-# say), else ThirdParty here. The one setting: Package.swift (librime's folder), the Rime tests (rime-ice's data) and
+# say), else ThirdParty here. The one setting: Package.swift (librime's folder), the Rime tests (the Chinese pack) and
 # Scripts/stage-dmg-files.sh read the same variable, in the environment or on make's command line (make passes it on). DEPS is
 # only its value here, not a setting of its own.
 override DEPS := $(or $(ALLINONEIME_THIRDPARTY),ThirdParty)
 RIME_DIST  := $(DEPS)/librime/dist
 RIME_LIB   := $(RIME_DIST)/lib/librime.1.dylib
 RIME_DATA  := $(DEPS)/rime-data
-RIME_BUILT := $(RIME_DATA)/build/rime_ice.table.bin
-# The settings RIME_DATA was built with. A checkout gives every file a new time, so the copy here changes only with the
-# content: a folder that several checkouts share is not built again by each of them.
-RIME_CUSTOM := $(DEPS)/rime-default.custom.yaml
+RIME_BUILT := $(RIME_DATA)/pack.json
 OPENCC_DATA := $(DEPS)/opencc
 # The last of them: a folder from before one was added is unpacked again.
 OPENCC_BUILT := $(OPENCC_DATA)/$(lastword $(OPENCC_FILES))
 ZHUYIN_DATA  := $(DEPS)/rime-zhuyin
-ZHUYIN_BUILT := $(RIME_DATA)/bopomofo.schema.yaml
+# The last file its rule writes.
+ZHUYIN_BUILT := $(ZHUYIN_DATA)/rime-essay/AUTHORS
 WUBI_DATA  := $(DEPS)/rime-wubi
-WUBI_BUILT := $(RIME_DATA)/wubi86.dict.yaml
-QUICK_DATA  := $(DEPS)/rime-quick
-# The Cangjie shape codes' table, the last file of the Chinese pack's own data (a folder from before it had it, Quick's
-# alone as the app carried it, is made again).
-QUICK_BUILT := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
+WUBI_BUILT := $(WUBI_DATA)/AUTHORS
 # The shape codes' (its sources' licenses last).
 AUX_CODE_DATA  := $(DEPS)/rime-aux-code
 AUX_CODE_BUILT := $(AUX_CODE_DATA)/rime-wubi/AUTHORS
 
-# The Chinese language pack (the core's Sources/AllInOneIMECore/LanguagePack.swift): rime-ice's data, prebuilt, and, since
-# 1.1.0, rime-ice's Lua scripts and lunar database (its lua/, rime-ice's LICENSE beside them: GPL-3.0, never the app's
-# since 0.7.7), Quick's data and the Cangjie shape codes' table (QUICK_DATA: what has a GPL header, or only goes with it).
-# The app ships English only; users download the pack in Settings → Input.
-# Its archive is a release asset of the language library repository (MicroZ-LLC/AllInOneIME-languages), listed in
-# its signed packs.json. PACK_MIN_APP: the first app version that reads this pack's layout (its own aux_code folder and
-# lua/, the app's tables and Lua linked in file by file); an earlier one refuses a pack with lua/, and links aux_code
-# whole (it would keep the pack's folder and lose the Moqi, Xiaohe and Wubi tables), so the library offers it 1.0.0 still.
-PACK_ID      := zh-pinyin
-PACK_VERSION := 1.1.0
-PACK_MIN_APP := 0.7.7
-PACK_NAME    := $(PACK_ID)-$(PACK_VERSION)
-PACK         := $(BUILD_DIR)/packs/$(PACK_NAME).tar.xz
-PACK_URL     := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download/$(PACK_NAME)/$(PACK_NAME).tar.xz
-# Korean and Hindi: their tables, kept in the core's repository (its LanguagePacks/<id>/), the same way.
-KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
-HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
-PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
+# Two folders the tests read, made from the pack: Quick's data and the Cangjie table, and that table beside the app's.
+QUICK_DATA    := $(DEPS)/rime-quick
+QUICK_BUILT   := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
+CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen test-pack all deps build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
-deps: $(RIME_LIB) $(RIME_BUILT) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(QUICK_BUILT) $(AUX_CODE_BUILT)
+# What ships in the app. A build needs nothing else.
+APP_DEPS := $(RIME_LIB) $(OPENCC_BUILT) $(ZHUYIN_BUILT) $(WUBI_BUILT) $(AUX_CODE_BUILT)
+
+# That, and the Chinese pack, for the tests.
+deps: $(APP_DEPS) $(RIME_BUILT) $(QUICK_BUILT) $(CANGJIE_BUILT)
 
 $(RIME_LIB):
 	mkdir -p $(DEPS)
@@ -202,32 +169,54 @@ $(RIME_LIB):
 	tar xjf $(DEPS)/$(LIBRIME_TARBALL) -C $(DEPS)/librime
 	touch $@
 
-$(RIME_CUSTOM): FORCE
-	mkdir -p $(DEPS)
-	cmp -s Resources/rime/default.custom.yaml $@ || cp Resources/rime/default.custom.yaml $@
+# $(call pack-field,NAME,FILE): prints a field of a pack.json.
+pack-field = sed -n 's/.*"$(1)" *: *"\([^"]*\)".*/\1/p' $(2)
 
-# Unpacks rime-ice and prebuilds its dictionaries, so deployment on the user's machine is quick. It is made in a folder
-# beside RIME_DATA, with what Zhuyin and Wubi had put there, and swapped in at the end: a test that reads RIME_DATA
-# while another checkout builds it never finds it empty.
-$(RIME_BUILT): $(RIME_LIB) $(RIME_CUSTOM)
-	[ -f $(DEPS)/$(RIME_ICE_ZIP) ] || curl -fsSL -o $(DEPS)/$(RIME_ICE_ZIP) \
-		https://github.com/iDvel/rime-ice/releases/download/$(RIME_ICE_TAG)/full.zip
-	echo "$(RIME_ICE_SHA256)  $(DEPS)/$(RIME_ICE_ZIP)" | shasum -a 256 -c -
+# The rime-ice release whose files must never be in the app (line 2 of the list the licence audit reads). The pack has to
+# be made from the same one, or the audit would miss files.
+RIME_ICE_LISTED := $(shell sed -n '2s/.*rime-ice-\(.*\)-full\.zip.*/\1/p' Scripts/rime-ice-files.sha256 2>/dev/null)
+
+# The pack is unpacked again when the one in RIME_DATA is another version, is made from another rime-ice, or has no
+# pack.json (this repository built it, before 0.7.9). File times don't count: each checkout has its own, and several may
+# share the folder.
+PACK_HERE := $(shell [ ! -f $(RIME_BUILT) ] || { $(call pack-field,version,$(RIME_BUILT)); $(call pack-field,upstream,$(RIME_BUILT)); })
+ifneq ($(PACK_HERE),$(PACK_VERSION) rime-ice $(RIME_ICE_LISTED))
+$(RIME_BUILT): FORCE
+endif
+
+# The pack in RIME_DATA, with the app's Zhuyin and Wubi files, which the Rime tests and the self-test read there. It is
+# made in a folder beside RIME_DATA and takes its place at the end, so a run that stops keeps the old one. tar keeps the
+# files' times: librime compares them with those in the prebuilt tables. pack.json alone gets a new time, for the two
+# folders made from the pack.
+$(RIME_BUILT): | $(ZHUYIN_BUILT) $(WUBI_BUILT)
+	[ -f $(DEPS)/$(PACK_ARCHIVE) ] || { curl -fsSL -o $(DEPS)/$(PACK_ARCHIVE).part $(PACK_URL) \
+		&& mv $(DEPS)/$(PACK_ARCHIVE).part $(DEPS)/$(PACK_ARCHIVE); }
+	echo "$(PACK_SHA256)  $(DEPS)/$(PACK_ARCHIVE)" | shasum -a 256 -c - \
+		|| { echo "error: $(DEPS)/$(PACK_ARCHIVE) isn't the pack the Makefile pins (PACK_SHA256); delete it to download it again" >&2; exit 1; }
 	rm -rf $(RIME_DATA).new && mkdir -p $(RIME_DATA).new
-	unzip -q $(DEPS)/$(RIME_ICE_ZIP) -d $(RIME_DATA).new
-	cp Resources/rime/default.custom.yaml $(RIME_DATA).new/
-	DYLD_LIBRARY_PATH="$(abspath $(RIME_DIST))/lib" $(RIME_DIST)/bin/rime_deployer --build \
-		$(RIME_DATA).new $(RIME_DATA).new $(RIME_DATA).new/build > $(DEPS)/rime-prebuild.log 2>&1
-	rm -f $(RIME_DATA).new/user.yaml $(RIME_DATA).new/installation.yaml
-	rm -rf $(RIME_DATA).new/*.userdb
-	test -f $(RIME_DATA).new/build/$(@F)
-	for file in $(addprefix $(ZHUYIN_DATA)/,$(ZHUYIN_FILES)) $(addprefix $(WUBI_DATA)/,$(WUBI_FILES)); do \
-		[ ! -f "$$file" ] || cp -p "$$file" $(RIME_DATA).new/ || exit 1; done
+	tar xJf $(DEPS)/$(PACK_ARCHIVE) -C $(RIME_DATA).new
+	@version=$$($(call pack-field,version,$(RIME_DATA).new/pack.json)); [ "$$version" = "$(PACK_VERSION)" ] \
+		|| { echo "error: $(PACK_ARCHIVE) holds version '$$version', not PACK_VERSION" >&2; exit 1; }
+	@upstream=$$($(call pack-field,upstream,$(RIME_DATA).new/pack.json)); [ "$$upstream" = "rime-ice $(RIME_ICE_LISTED)" ] \
+		|| { echo "error: the pack is made from $$upstream, but Scripts/rime-ice-files.sha256 lists the files of rime-ice $(RIME_ICE_LISTED)." >&2; \
+			echo "Run Scripts/rime-ice-sha256.sh on the zip that versions.mk of MicroZ-LLC/AllInOneIME-languages names, and write its output to that file." >&2; exit 1; }
+	cp $(addprefix $(ZHUYIN_DATA)/,$(ZHUYIN_FILES)) $(addprefix $(WUBI_DATA)/,$(WUBI_FILES)) $(RIME_DATA).new/
+	touch $(RIME_DATA).new/pack.json
 	rm -rf $(RIME_DATA).old
 	[ ! -e $(RIME_DATA) ] || mv $(RIME_DATA) $(RIME_DATA).old
-	mv $(RIME_DATA).new $(RIME_DATA)
+	mv $(RIME_DATA).new $(RIME_DATA) || { mv $(RIME_DATA).old $(RIME_DATA); exit 1; }
 	rm -rf $(RIME_DATA).old
-	test -f $@
+
+# Quick's data in QUICK_DATA, from the pack: its files, each repository's LICENSE and AUTHORS, and the Cangjie table.
+$(QUICK_BUILT): $(RIME_BUILT)
+	rm -rf $(QUICK_DATA) && mkdir -p $(@D)
+	cp -R $(RIME_DATA)/rime-quick $(RIME_DATA)/rime-cangjie $(QUICK_DATA)/
+	cp $(RIME_DATA)/quick5.* $(RIME_DATA)/cangjie5.base.dict.yaml $(QUICK_DATA)/
+	cp $(RIME_DATA)/aux_code/$(@F) $@
+
+# The Cangjie table beside the app's shape code tables, from the pack.
+$(CANGJIE_BUILT): $(RIME_BUILT) $(AUX_CODE_BUILT)
+	cp $(RIME_DATA)/aux_code/$(@F) $@
 
 # $(call zhuyin-repo,NAME,COMMIT,SHA256,FILES): rime/NAME's archive at COMMIT, checked; its FILES into ZHUYIN_DATA, its
 # LICENSE and AUTHORS into ZHUYIN_DATA/NAME.
@@ -239,15 +228,13 @@ define zhuyin-repo
 	tar xzf $(DEPS)/$(1)-$(2).tar.gz -C $(ZHUYIN_DATA)/$(1) --strip-components 1 $(1)-$(2)/LICENSE $(1)-$(2)/AUTHORS
 endef
 
-# Zhuyin's data in ZHUYIN_DATA, as the app carries it, and beside rime-ice's, where the Rime tests and the self-test read
-# it (`make pack` leaves it out).
-$(ZHUYIN_BUILT): $(RIME_BUILT)
+# Zhuyin's data in ZHUYIN_DATA, as the app carries it.
+$(ZHUYIN_BUILT):
 	rm -rf $(ZHUYIN_DATA) && mkdir -p $(ZHUYIN_DATA)
 	$(call zhuyin-repo,rime-bopomofo,$(RIME_BOPOMOFO_COMMIT),$(RIME_BOPOMOFO_SHA256),bopomofo.schema.yaml zhuyin.yaml)
 	$(call zhuyin-repo,rime-terra-pinyin,$(RIME_TERRA_PINYIN_COMMIT),$(RIME_TERRA_PINYIN_SHA256),terra_pinyin.dict.yaml)
 	$(call zhuyin-repo,rime-stroke,$(RIME_STROKE_COMMIT),$(RIME_STROKE_SHA256),stroke.schema.yaml stroke.dict.yaml)
 	$(call zhuyin-repo,rime-essay,$(RIME_ESSAY_COMMIT),$(RIME_ESSAY_SHA256),essay.txt)
-	cp $(addprefix $(ZHUYIN_DATA)/,$(ZHUYIN_FILES)) $(RIME_DATA)/
 
 # $(call raw-file,OWNER/NAME,COMMIT,FILE,SHA256,FOLDER): FILE of the repository at COMMIT (downloaded once, into DEPS),
 # checked, into FOLDER.
@@ -263,37 +250,16 @@ endef
 # AUX_CODE_DATA/NAME.
 aux-code-license = $(call raw-file,$(1),$(2),$(3),$(4),$(AUX_CODE_DATA)/$(notdir $(1)))
 
-# Wubi's data in WUBI_DATA, as the app carries it, and beside rime-ice's, where the Rime tests and the self-test read it
-# (`make pack` leaves it out).
-$(WUBI_BUILT): $(RIME_BUILT)
+# Wubi's data in WUBI_DATA, as the app carries it.
+$(WUBI_BUILT):
 	rm -rf $(WUBI_DATA) && mkdir -p $(WUBI_DATA)
 	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),wubi86.schema.yaml,$(RIME_WUBI_SCHEMA_SHA256),$(WUBI_DATA))
 	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),wubi86.dict.yaml,$(RIME_WUBI_DICT_SHA256),$(WUBI_DATA))
 	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),LICENSE,$(RIME_WUBI_LICENSE_SHA256),$(WUBI_DATA))
 	$(call raw-file,rime/rime-wubi,$(RIME_WUBI_COMMIT),AUTHORS,$(RIME_WUBI_AUTHORS_SHA256),$(WUBI_DATA))
-	cp $(addprefix $(WUBI_DATA)/,$(WUBI_FILES)) $(RIME_DATA)/
 
-# The Chinese pack's own data beyond rime-ice's in QUICK_DATA, as the pack has it: Quick's (each repository's LICENSE
-# and AUTHORS in a folder of its name) and the Cangjie shape codes' table (aux_code/, as rime-lua-aux-code's archive has
-# it). Never put in RIME_DATA: `make pack` merges the two in a folder of its own (PACK_DATA), and the Rime tests read it
-# here.
-$(QUICK_BUILT): $(AUX_CODE_BUILT)
-	rm -rf $(QUICK_DATA) && mkdir -p $(QUICK_DATA)
-	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.schema.yaml,$(RIME_QUICK_SCHEMA_SHA256),$(QUICK_DATA))
-	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.dict.yaml,$(RIME_QUICK_DICT_SHA256),$(QUICK_DATA))
-	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),quick5.supplement.dict.yaml,$(RIME_QUICK_SUPPLEMENT_SHA256),$(QUICK_DATA))
-	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),LICENSE,$(RIME_QUICK_LICENSE_SHA256),$(QUICK_DATA)/rime-quick)
-	$(call raw-file,rime/rime-quick,$(RIME_QUICK_COMMIT),AUTHORS,$(RIME_QUICK_AUTHORS_SHA256),$(QUICK_DATA)/rime-quick)
-	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),cangjie5.base.dict.yaml,$(RIME_CANGJIE_BASE_SHA256),$(QUICK_DATA))
-	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),LICENSE,$(RIME_CANGJIE_LICENSE_SHA256),$(QUICK_DATA)/rime-cangjie)
-	$(call raw-file,rime/rime-cangjie,$(RIME_CANGJIE_COMMIT),AUTHORS,$(RIME_CANGJIE_AUTHORS_SHA256),$(QUICK_DATA)/rime-cangjie)
-	mkdir -p $(QUICK_DATA)/aux_code
-	cp $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE) $(QUICK_DATA)/aux_code/
-	touch $@
-
-# The shape codes' filter and tables in AUX_CODE_DATA (lua/aux_code.lua, aux_code/*.txt), the Rime tests' folder of
-# them; the app takes its own (AUX_CODE_TABLES) by name, the Chinese pack the Cangjie table (QUICK_BUILT). Its sources'
-# licenses last (AUX_CODE_BUILT), but rime-cangjie's, which go with the pack's.
+# The shape codes' filter and the app's tables in AUX_CODE_DATA (lua/aux_code.lua, aux_code/*.txt), then their sources'
+# licenses (AUX_CODE_BUILT is the last).
 $(AUX_CODE_BUILT):
 	mkdir -p $(DEPS)
 	[ -f $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz ] || curl -fsSL -o $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz \
@@ -301,7 +267,7 @@ $(AUX_CODE_BUILT):
 	echo "$(AUX_CODE_SHA256)  $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz" | shasum -a 256 -c -
 	rm -rf $(AUX_CODE_DATA) && mkdir -p $(AUX_CODE_DATA)
 	tar xzf $(DEPS)/rime-lua-aux-code-$(AUX_CODE_COMMIT).tar.gz -C $(AUX_CODE_DATA) --strip-components 1 \
-		$(addprefix rime-lua-aux-code-$(AUX_CODE_COMMIT)/,LICENSE lua/aux_code.lua $(addprefix aux_code/,$(AUX_CODE_TABLES) $(AUX_CODE_PACK_TABLE)))
+		$(addprefix rime-lua-aux-code-$(AUX_CODE_COMMIT)/,LICENSE lua/aux_code.lua $(addprefix aux_code/,$(AUX_CODE_TABLES)))
 	$(call aux-code-license,gaboolic/moqima-tables,$(MOQIMA_TABLES_COMMIT),LICENSE,38df95976ee2af13c6782bbddbb6048d5a4ac0496505591a1e3abfcac3a430cc)
 	$(call aux-code-license,rime/rime-wubi,$(RIME_WUBI_COMMIT),LICENSE,$(RIME_WUBI_LICENSE_SHA256))
 	$(call aux-code-license,rime/rime-wubi,$(RIME_WUBI_COMMIT),AUTHORS,$(RIME_WUBI_AUTHORS_SHA256))
@@ -316,7 +282,7 @@ $(OPENCC_BUILT):
 	tar xjf $(DEPS)/$(RIME_DEPS_TARBALL) -C $(OPENCC_DATA) --strip-components 2 $(addprefix share/opencc/,$(OPENCC_FILES))
 	touch $@
 
-build: deps
+build: $(APP_DEPS)
 	$(SWIFT_BUILD) --product $(APP_NAME)
 
 # The core's resources (the core's Package.swift: AllInOneIMECore's RedactionWords.txt), in the bundle SwiftPM builds
@@ -389,12 +355,12 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	printf 'APPL????' > "$(APP)/Contents/PkgInfo"
 	cp $(RIME_LIB) "$(APP)/Contents/Frameworks/"
 	cp -R $(RIME_DIST)/lib/rime-plugins "$(APP)/Contents/Frameworks/"
-	# The app's own Lua alone (`LanguagePackStore.appLua`), linked into the Chinese pack's lua/ file by file: our filter of
-	# the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds) and the shape codes'
-	# filter (MIT), unmodified. Nothing of rime-ice's (its Lua scripts and lunar.db, GPL-3.0, are the pack's since its
-	# 1.1.0). The shape codes' tables in rime-aux-code (linked into the Chinese pack, `LanguagePackStore.linkData`), with
-	# each source's license; the notices are in THIRD_PARTY_NOTICES.md. The tables by name: never the Cangjie one, the
-	# pack's, which a ThirdParty from before may still have.
+# The app's own Lua alone (`LanguagePackStore.appLua`), linked into the Chinese pack's lua/ file by file: our filter of
+# the candidates removed (lua_filter@*allinoneime_removed, which rime_ice.custom.yaml adds) and the shape codes'
+# filter (MIT), unmodified. Nothing of rime-ice's (its Lua scripts and lunar.db, GPL-3.0, are the pack's since its
+# 1.1.0). The shape codes' tables in rime-aux-code (linked into the Chinese pack, `LanguagePackStore.linkData`), with
+# each source's license; the notices are in THIRD_PARTY_NOTICES.md. The tables by name: never the Cangjie one, the
+# pack's, which `make deps` puts beside them for the tests.
 	mkdir -p "$(APP)/Contents/SharedSupport/rime-lua"
 	cp Resources/rime/lua/allinoneime_removed.lua "$(APP)/Contents/SharedSupport/rime-lua/"
 	cp $(AUX_CODE_DATA)/lua/aux_code.lua "$(APP)/Contents/SharedSupport/rime-lua/"
@@ -410,7 +376,7 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	# Zhuyin's data (LGPL-3.0, each repository's LICENSE and AUTHORS in a folder of its name), linked into the Chinese
 	# pack (`LanguagePackStore.linkData`); its notice is in THIRD_PARTY_NOTICES.md.
 	ditto $(ZHUYIN_DATA) "$(APP)/Contents/SharedSupport/rime-zhuyin"
-	# Wubi's (LGPL-3.0, rime-wubi's LICENSE and AUTHORS beside), the same way. Not Quick's: the Chinese pack's (QUICK_DATA).
+# Wubi's (LGPL-3.0, rime-wubi's LICENSE and AUTHORS beside), the same way. Not Quick's: it comes with the Chinese pack.
 	ditto $(WUBI_DATA) "$(APP)/Contents/SharedSupport/rime-wubi"
 	# Hardened runtime: library validation then only loads code signed by the same team, and
 	# DYLD_* injection is ignored. Ad-hoc signing (no identity) can't use it. The entitlements
@@ -693,7 +659,7 @@ test: test-mac
 # The macOS shell's tests: the input method's debug build, then the core's tests that run it as their child process
 # (Scripts/core-tests-with-app.sh) and those GitHub's hosted runner is too slow for (the core's
 # Scripts/hosted-runner-skips.txt: the Core repository's CI skips them; checked to name those tests and no others), from
-# the pinned core (its checkout, built in CORE_TESTS_BUILD), then this package's tests (rime-ice's data is there after
+# the pinned core (its checkout, built in CORE_TESTS_BUILD), then this package's tests (the Chinese pack is there after
 # `make deps`: a Rime test without it fails, not skips), told where the core is (ALLINONEIME_CORE_DIR: the tests that
 # read its files, Tests/AllInOneIMEMacTests/CoreCheckout.swift). This package's tests run even when the core's fail.
 # First of all Scripts/held-modifiers.swift: a modifier key that stands as pressed on this Mac (left so by an earlier
@@ -715,6 +681,11 @@ test-mac: deps strings-check
 # skipped them because the Mac mini's screen was locked (TEST_SKIP, a regular expression of test names).
 test-screen: deps
 	$(TEST_AWS) $(TEST_THREADS) ALLINONEIME_REQUIRE_RIME_DATA=1 $(TEST_TMP) swift test --filter "$$(paste -sd'|' - < Scripts/on-screen-tests.txt)"
+
+# A language pack from a library, installed and typed with (Scripts/test-pack.sh): the languages repository runs it at
+# release tags before it publishes a pack. PACK_LIBRARY: the library's address; PACK_KEY: its public key, base64.
+test-pack: deps
+	$(TEST_AWS) $(TEST_THREADS) Scripts/test-pack.sh "$(PACK_LIBRARY)" "$(PACK_KEY)" "$(PACK_ID)" "$(ZHUYIN_FILES)" "$(WUBI_FILES)"
 
 # The static checks, the gate every change passes before it merges (AGENTS.md; CI's quality.yml runs it on each PR):
 # SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/oversized-files.txt), both against this repository's
@@ -787,74 +758,6 @@ lint-baseline:
 
 check: lint test
 
-# The Chinese pack's data as the pack has it, in this checkout's build folder: rime-ice's (RIME_DATA, cloned: on APFS
-# it takes no room: its lua/, the scripts and lunar.db, with rime-ice's LICENSE put beside them) with the pack's own
-# (QUICK_DATA) over it. Made anew each time, never in RIME_DATA itself: a ThirdParty several checkouts share
-# (ALLINONEIME_THIRDPARTY) is read by other branches too, whose `make pack` takes RIME_DATA as it is (a 1.0.x pack must
-# not get Quick's data).
-PACK_DATA := $(BUILD_DIR)/packs/$(PACK_ID)-data
-define pack-data
-	rm -rf $(PACK_DATA) && mkdir -p $(dir $(PACK_DATA))
-	cp -cR $(RIME_DATA) $(PACK_DATA)
-	cp $(RIME_DATA)/LICENSE $(PACK_DATA)/lua/LICENSE
-	ditto $(QUICK_DATA) $(PACK_DATA)
-endef
-
-# build/packs/zh-pinyin-<version>.tar.xz, its .sha256, and its packs.json entry (.json) for
-# Scripts/build-packs-index.swift: rime-ice's data and Lua (lua/) with the pack's own beside it (PACK_DATA), not the
-# app's Zhuyin and Wubi data. The minimum app version is PACK_MIN_APP.
-pack: $(RIME_BUILT) $(QUICK_BUILT)
-	$(pack-data)
-	EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh $(PACK_DATA) $(PACK_ID) $(PACK_VERSION) $(PACK_MIN_APP) "rime-ice $(RIME_ICE_TAG)" "$(PACK_URL)" $(PACK)
-
-# Every pack: Chinese, Korean, Hindi.
-packs: pack $(KO_PACK) $(HI_PACK)
-
-# The coding language packs (the core's CodingPacks/, the Code input's: Settings → Input), each one JSON file: build/coding-packs/
-# <language>-<version>.json, a release asset of the language library like the input languages' packs, and its entry for
-# the signed coding-packs.json (.json.entry; `swift Scripts/build-packs-index.swift --coding OUT_DIR
-# build/coding-packs/*.entry`). The minimum app version is this one.
-CODING_PACKS_DIR := $(BUILD_DIR)/coding-packs
-coding-packs:
-	rm -rf $(CODING_PACKS_DIR) && mkdir -p $(CODING_PACKS_DIR)
-	for pack in "$(CORE)"/CodingPacks/*.json; do \
-		language=$$(/usr/bin/plutil -extract language raw "$$pack") && version=$$(/usr/bin/plutil -extract version raw "$$pack") \
-		&& title=$$(/usr/bin/plutil -extract title raw "$$pack") && name="$$language-$$version" \
-		&& cp "$$pack" "$(CODING_PACKS_DIR)/$$name.json" \
-		&& sha=$$(shasum -a 256 "$$pack" | cut -d' ' -f1) && size=$$(stat -f %z "$$pack") \
-		&& printf '{"language":"%s","minAppVersion":"%s","sha256":"%s","size":%s,"title":"%s","url":"%s","version":"%s"}\n' \
-			"$$language" "$(VERSION)" "$$sha" "$$size" "$$title" "$(PACK_RELEASES)/coding-$$name/$$name.json" "$$version" \
-			> "$(CODING_PACKS_DIR)/$$name.json.entry" \
-		&& echo "Built $(CODING_PACKS_DIR)/$$name.json ($$size bytes), sha256 $$sha" || exit 1; \
-	done
-
-# The Korean and Hindi packs, from the core's LanguagePacks/<id>/ (in the folder the build uses): its table has to be
-# there and not empty, or the rule fails. Made again when the folder's content changed or the archive is gone (a hash
-# of the folder is written beside the archive, OUT.source, only once it is built): not each time, since an archive
-# made again has another SHA-256 than the one published for its version.
-# $(call language-pack,ID,TABLE)
-define language-pack
-	@data="$(CORE)/LanguagePacks/$(1)"; \
-	test -s "$$data/$(2)" || { echo "error: no $$data/$(2), or it is empty (the core's $(1) table)" >&2; exit 1; }; \
-	source=$$(cd "$$data" && find . -type f -print | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -d' ' -f1) || exit; \
-	if [ -f "$@" ] && [ "$$(cat "$@.source" 2>/dev/null)" = "$$source" ]; then echo "$@: up to date"; exit 0; fi; \
-	rm -f "$@.source" \
-	&& Scripts/make-language-pack.sh "$$data" $(1) 1.0.0 $(VERSION) "AllInOneIME" "$(PACK_RELEASES)/$(1)-1.0.0/$(1)-1.0.0.tar.xz" "$@" \
-	&& echo "$$source" > "$@.source"
-endef
-
-$(KO_PACK): FORCE
-	$(call language-pack,ko-hangul,hangul.json)
-
-$(HI_PACK): FORCE
-	$(call language-pack,hi-phonetic,hindi.json)
-
-# The Chinese pack from this checkout's data, into the installed input method's packs folder, without a
-# download (a developer's Mac before the pack is published).
-install-pack: $(RIME_BUILT) $(QUICK_BUILT)
-	$(pack-data)
-	"$$($(INSTALLED_APP))/Contents/MacOS/$(APP_NAME)" --adopt-pack "$(abspath $(PACK_DATA))" $(PACK_VERSION)
-
 # Stops the running IME (macOS relaunches it on next use), replaces the bundle, registers it
 # (--register also keeps it in the user's input sources, so Ctrl+Space reaches it).
 # The bundle is moved, not copied: macOS launches input methods by bundle ID, and with a second
@@ -900,7 +803,7 @@ uninstall:
 status:
 	"$$($(INSTALLED_APP))/Contents/MacOS/$(APP_NAME)" --status
 
-# Drives the input controller (real Rime engine on this checkout's data, live Bedrock call) with a fake text field.
+# Drives the input controller (real Rime engine on the Chinese pack in RIME_DATA, live Bedrock call) with a fake text field.
 # ELECTRON_HARNESS: the Electron harness's folder (`make electron-harness`), run by the self-test too; without it, those
 # checks are skipped (what the harness recorded is played anyway). The self-test's exit status: 0 when every check ran
 # and passed, 1 when one failed, 2 when none failed but some were skipped or couldn't run (a locked screen, secure input,
@@ -911,7 +814,7 @@ status:
 # coding pack) goes to it as ALLINONEIME_CORE_DIR.
 OUT ?= /tmp/allinoneime-selftest
 ELECTRON_HARNESS ?=
-selftest: app
+selftest: app deps
 	@status=0; $(if $(ELECTRON_HARNESS),ALLINONEIME_ELECTRON_HARNESS="$(abspath $(ELECTRON_HARNESS))") ALLINONEIME_CORE_DIR="$(CORE)" \
 		"$(APP)/Contents/MacOS/$(APP_NAME)" --selftest "$(OUT)" --rime-data "$(abspath $(RIME_DATA))" || status=$$?; \
 	case $$status in \

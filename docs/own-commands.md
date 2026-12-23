@@ -246,7 +246,7 @@ keys, and it is at the top of the page, with where it sends your text, its versi
   folder goes to the Trash. **Settings** has its preferences and the switches of its suggestions.
 
 The search field finds commands in all three tabs at once, Plugins, Built-in and My Commands, by name, `@name` and what they
-do. The library is fetched only when you open Plugins, search there or press Retry; the installed plugins work without it. A
+do. The library is fetched only when you click Browse Library…, Refresh Library or Retry in Plugins; the installed plugins work without it. A
 plugin that isn't loaded has a warning mark, and choosing it says why.
 
 `@imessage` is offered there too, as a part of the app: nothing is downloaded, it works offline, and **Install** and

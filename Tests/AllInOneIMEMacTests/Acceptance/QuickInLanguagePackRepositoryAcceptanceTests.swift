@@ -512,7 +512,7 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         let sandbox = try Self.sandbox()
         defer { try? FileManager.default.removeItem(at: sandbox) }
         let replay = try Self.replay("deps", sandbox: sandbox)
-        let script = try read("Scripts/make-dmg.sh")
+        let script = try DiskImageScripts.copies().flatMap { $0.copies }.joined(separator: "\n")
         let copy = try NSRegularExpression(pattern: #"cp "\$thirdparty/([^"]+)" "\$stage/([^"]+)""#)
         let range = NSRange(script.startIndex..., in: script)
         let thirdParty = sandbox.appendingPathComponent("ThirdParty").path
