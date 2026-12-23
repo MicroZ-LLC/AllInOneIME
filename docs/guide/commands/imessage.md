@@ -17,6 +17,6 @@ You want to text someone without opening Messages.
 
 ## Tips
 
-- If you used `@imessage` before, it stays installed.
+- If you used `@imessage` in the weeks before you updated to 0.7.9, it stays installed. If it is gone, install it again here; nothing else changes.
 - To remove it, see [Add or remove commands](../features/plugin-library.md). Its name is then free for a command of your own.
 - The first time, macOS asks for access to Contacts and Messages: allow both.

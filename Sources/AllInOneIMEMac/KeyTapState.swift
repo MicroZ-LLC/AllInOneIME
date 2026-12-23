@@ -27,7 +27,7 @@ public struct KeyTapState: Sendable {
     public private(set) var noTextField = false
     public private(set) var focusEpoch: UInt64 = 0
     public private(set) var handOverAwaited = false
-    private var onTheWay: [(keyCode: Int64, until: TimeInterval)] = []
+    private var onTheWay: [(keyCode: Int64, held: UInt64, until: TimeInterval)] = []
     public static let handOverLimit: TimeInterval = 0.15
 
     static let v: Int64 = 9
@@ -126,10 +126,12 @@ public struct KeyTapState: Sendable {
         if attached { takenKeys.insert(keyCode) }
     }
 
+    private static func isShortcut(_ flags: UInt64) -> Bool { flags & CGEventFlags([.maskCommand, .maskControl]).rawValue != 0 }
+
     public mutating func wentOn(keyCode: Int64, flags: UInt64, at now: TimeInterval) {
-        guard attached, flags & CGEventFlags([.maskCommand, .maskControl]).rawValue == 0 else { return }
+        guard attached, !Self.isShortcut(flags) else { return }
         onTheWay.removeAll { $0.until <= now }
-        onTheWay.append((keyCode, now + Self.handOverLimit))
+        onTheWay.append((keyCode, flags & Self.held, now + Self.handOverLimit))
     }
 
     public mutating func answered(_ answer: Bool?, keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
@@ -142,8 +144,8 @@ public struct KeyTapState: Sendable {
         return false
     }
 
-    public mutating func handedOver(keyCode: Int64) {
-        guard let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
+    public mutating func handedOver(keyCode: Int64, flags: UInt64 = 0) {
+        guard !Self.isShortcut(flags), let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
         onTheWay.removeSubrange(...index)
     }
 
@@ -152,15 +154,22 @@ public struct KeyTapState: Sendable {
         handOverAwaited = false
         guard let last = onTheWay.last else { return .ask }
         let shortcut = flags & CGEventFlags([.maskCommand, .maskControl, .maskAlternate]).rawValue != 0
-        if last.until > now, shortcut || Self.waitingKeys.contains(keyCode) {
+        let repeats = last.keyCode == keyCode && last.held == flags & Self.held
+        if last.until > now, !repeats, shortcut || Self.waitingKeys.contains(keyCode) {
             handOverAwaited = true
             return .wait(last.until - now)
         }
         guard !shortcut else { return .ask }
         passed(flags: flags)
-        onTheWay.append((keyCode, now + Self.handOverLimit))
+        onTheWay.append((keyCode, flags & Self.held, now + Self.handOverLimit))
         return .follow
     }
+
+    public static func pressed(eventTime: UInt64, now: TimeInterval) -> TimeInterval {
+        eventTime == 0 ? now : min(max(TimeInterval(eventTime) / 1_000_000_000, now - longestDelay), now)
+    }
+
+    private static let longestDelay: TimeInterval = 1
 
     public mutating func mainDidNotAnswer() { mainBehind = true }
 

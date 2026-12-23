@@ -11,7 +11,7 @@ struct OfferLabel {
     let text: String
     let lineHeight: CGFloat
 
-    private static let ink = NSColor.labelColor.withAlphaComponent(0.72)
+    private static var ink: NSColor { .labelColor.withAlphaComponent(0.72) }
     private static let gap: CGFloat = 10
     private static let inset: CGFloat = 7
     private static let spacing: CGFloat = 5

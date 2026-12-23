@@ -112,8 +112,9 @@ enum FocusedField {
         return AXUIElementGetPid(element, &told) == .success && told == pid ? element : nil
     }
 
-    static func accessibilityCaretOffset(in app: String?) -> Int? {
-        guard let element = element(in: app) else { return nil }
+    static func accessibilityCaretOffset(in app: String?) -> Int? { element(in: app).flatMap(caretOffset) }
+
+    private static func caretOffset(of element: AXUIElement) -> Int? {
         var subrole: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) {
         case .success where subrole as? String != kAXSecureTextFieldSubrole as String: break
@@ -130,21 +131,25 @@ enum FocusedField {
     }
 
     private static let smallestBox = CGSize(width: 40, height: 12)
+    private static let mostUnseen = 64
 
-    private static func hidesItsText(_ element: AXUIElement) -> Bool {
+    private static func hidesItsText(_ element: AXUIElement) -> Bool? {
         var classes: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, "AXDOMClassList" as CFString, &classes) == .success else { return false }
-        return (classes as? [String])?.contains("native-edit-context") == true
+        switch AXUIElementCopyAttributeValue(element, "AXDOMClassList" as CFString, &classes) {
+        case .success: return (classes as? [String])?.contains("native-edit-context") == true
+        case .noValue, .attributeUnsupported: return false
+        default: return nil
+        }
     }
 
     static func tellsEmpty(in app: String?) -> Bool? {
-        guard let caret = accessibilityCaretOffset(in: app) else { return nil }
+        guard let element = element(in: app), let caret = caretOffset(of: element) else { return nil }
         guard caret == 0 else { return false }
         var characters: CFTypeRef?, value: CFTypeRef?
-        guard let element = element(in: app), !hidesItsText(element), let box = frame(of: element, top: 0)?.size,
+        guard hidesItsText(element) == false, let box = frame(of: element, top: 0)?.size,
               AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &characters) == .success,
               let count = characters as? Int else { return nil }
-        guard count <= 2, box.width >= smallestBox.width, box.height >= smallestBox.height else { return false }
+        guard count <= mostUnseen, box.width >= smallestBox.width, box.height >= smallestBox.height else { return false }
         guard count > 0 else { return true }
         guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success, let text = value as? String else { return nil }
         return text.unicodeScalars.allSatisfy { $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint }

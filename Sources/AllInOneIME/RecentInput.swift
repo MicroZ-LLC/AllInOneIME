@@ -18,14 +18,14 @@ final class RecentInput: Sendable {
 
     private struct Record {
         var last: [Kind: TimeInterval] = [:]
-        var places: [(time: TimeInterval, place: CGPoint)] = []
+        var stays: [(until: TimeInterval, place: CGPoint)] = []
         var missed = 0
         var countersStopped = false
     }
 
     private static let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "RecentInput")
     static let shared = RecentInput(watchPointer: { on in DispatchQueue.main.async { PointerWatch.set(on) } })
-    private static let lag: TimeInterval = 1, slack: TimeInterval = 0.05, missesBeforeStopped = 2, placesKept = 8
+    private static let lag: TimeInterval = 1, slack: TimeInterval = 0.05, missesBeforeStopped = 2
 
     private let uptime: @Sendable () -> TimeInterval
     private let sinceLast: @Sendable (CGEventType) -> TimeInterval
@@ -46,8 +46,9 @@ final class RecentInput: Sendable {
         return record.withLock { record in
             guard record.countersStopped else { return false }
             if kinds.contains(where: { kind in record.last[kind].map { now - $0 < seconds } ?? false }) { return true }
-            guard let place, let start = record.places.firstIndex(where: { $0.time >= now - seconds - Self.slack }) else { return false }
-            return record.places[start...].contains { $0.place != record.places[start].place } || place != record.places[start].place
+            guard let place else { return false }
+            let stays = record.stays.filter { $0.until >= now - seconds - Self.slack }
+            return stays.count > 1 || stays.last.map { $0.place != place } ?? false
         }
     }
 
@@ -63,7 +64,8 @@ final class RecentInput: Sendable {
         let now = uptime(), counted = sinceLast(type), place = pointer()
         let turned = record.withLock { record -> Bool? in
             if type == .keyDown { record.last[.key] = max(record.last[.key] ?? time, time) }
-            record.places = record.places.suffix(Self.placesKept - 1) + [(time, place)]
+            if record.stays.last?.place == place { record.stays.removeLast() }
+            record.stays = record.stays.suffix(1) + [(time, place)]
             guard wasCounted else { return nil }
             let stopped = counted > max(now - time, 0) + Self.lag
             record.missed = stopped ? record.missed + 1 : 0

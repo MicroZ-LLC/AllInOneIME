@@ -161,7 +161,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
 
 func prepareDictionaries() {
     guard RimeDirectories.shared != nil else {
-        print("dictionaries: no Chinese pack (English only; Chinese is added in Settings → Input with +)")
+        print("dictionaries: no Chinese pack (English only; Chinese is added in Settings → Common with Add…)")
         return
     }
     let started = Date()
