@@ -79,5 +79,6 @@
   （一个随机编号）；删掉的内容只记它的哈希值和时间，不记原文。能读到这个文件的人，可以拿猜的词和哈希值比对。超过 180 天的删除不再算数。
   从不放进去：API 密钥、令牌和密码，扩展来源，扩展文件夹和插件，输入法在这台 Mac 上学到的，剪贴板历史和它的设置，最近用过的 App，
   窗口状态，同步开关。只有开了「高级数据保护」，iCloud 云盘才是端到端加密的。这台 Mac 自己同步过什么，记在
-  `~/Library/Application Support/AllInOneIME/iCloudSync/state.json`。
+  `~/Library/Application Support/AllInOneIME/iCloudSync/state.json`；黑话库同步时，它最近的几份内容存在旁边的 `jargon-base.json`
+  里（只有你的用户能读），用来合并两台 Mac 的列表。
 - 日志不记录输入内容。macOS 对所有第三方输入法都会提示"开发者能获取你输入的内容"，这是系统的通用提示。
