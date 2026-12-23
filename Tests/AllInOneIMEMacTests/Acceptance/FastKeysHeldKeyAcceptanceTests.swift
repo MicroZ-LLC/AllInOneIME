@@ -13,6 +13,9 @@ struct FastKeysHeldKeyAcceptanceTests {
     static let modifiers: [(name: String, flags: UInt64)] = [
         ("no modifier", 0), ("⇧", Keys.shift), ("⌥", Keys.option), ("⇧⌥", Keys.shift | Keys.option),
     ]
+    static let shortcuts = modifiers.dropFirst(2) + [
+        ("⌘", Keys.command), ("⌃", Keys.control), ("⇧⌘", Keys.shift | Keys.command), ("⌃⌥", Keys.control | Keys.option),
+    ]
 
     private func attached() -> KeyTapState { Keys.attached(wantsKeys: true) }
 
@@ -37,7 +40,7 @@ struct FastKeysHeldKeyAcceptanceTests {
 
     @Test func theSameKeyAgainFollowsTheOneOnItsWayAtOnce() {
         for (name, key, _) in Fast.waiting + Fast.typed {
-            for (held, flags) in Self.modifiers where flags & Keys.option == 0 {
+            for (held, flags) in Self.modifiers.prefix(2) {
                 for seconds in [0, 0.03, 0.149] {
                     let seen = again(key, flags, at: seconds)
                     #expect(seen == .follow, "\(name) with \(held), again after \(seconds) s: \(seen)")
@@ -48,22 +51,48 @@ struct FastKeysHeldKeyAcceptanceTests {
         }
     }
 
-    @Test func theSameKeyWithOptionAgainDoesNotWait() {
+    @Test func theSameShortcutAgainIsAskedForAtOnce() {
         for (name, key, _) in Fast.waiting + Fast.typed {
-            for (held, flags) in Self.modifiers where flags & Keys.option != 0 {
+            for (held, flags) in Self.shortcuts {
                 for seconds in [0, 0.03, 0.149] {
                     let seen = again(key, flags, at: seconds)
-                    #expect(seen == .follow || seen == .ask, "\(name) with \(held), again after \(seconds) s: \(seen)")
+                    #expect(seen == .ask, "\(name) with \(held), again after \(seconds) s: \(seen)")
                 }
+                let seen = again(key, flags, and: Keys.capsLock | Fast.arrowBits, at: 0.03)
+                #expect(seen == .ask, "\(name) with \(held), again with bits of no held modifier: \(seen)")
             }
         }
     }
 
-    @Test func theSameKeyWithOptionAgainFollowsLikeAnyOther() {
-        for (name, key, flags) in [("⌥⌫", Self.backspace, Keys.option), ("⌥←", Self.left, Keys.option), ("⌥1", 18, Keys.option)] {
-            let seen = again(key, flags, at: 0.03)
-            #expect(seen == .follow, "\(name) again: \(seen)")
+    @Test func aHeldShortcutBehindALetterWaitsForTheLetterOnceAndNeverForItself() {
+        for (held, flags) in Self.shortcuts {
+            var state = attached()
+            leftToTheApp(Keys.a, in: &state)
+            #expect(waits(order(Self.backspace, flags, at: 0.01, in: &state), 0.14), "\(held)⌫ behind a letter")
+            #expect(order(Self.backspace, flags, at: 0.01, seen: 0.151, in: &state) == .ask, "\(held)⌫: the letter's time is over")
+            leftToTheApp(Self.backspace, flags, at: 0.152, in: &state)
+            for index in 1...4 {
+                let pressed = 0.01 + Double(index) * 0.03, seen = 0.152 + Double(index) * 0.001
+                let asked = order(Self.backspace, flags, at: pressed, seen: seen, in: &state)
+                #expect(asked == .ask, "\(held)⌫ again, pressed at \(pressed) s while the first waited: \(asked)")
+                leftToTheApp(Self.backspace, flags, at: seen, in: &state)
+            }
         }
+    }
+
+    @Test func aKeyPressedAfterRepeatsWithOptionFindsTheNewestOfThem() {
+        var state = attached()
+        for index in 0...4 {
+            let seconds = Double(index) * 0.03
+            #expect(order(Self.backspace, Keys.option, at: seconds, in: &state) == .ask, "⌥⌫, press \(index)")
+            leftToTheApp(Self.backspace, Keys.option, at: seconds, in: &state)
+        }
+        #expect(waits(order(Keys.escape, at: 0.13, in: &state), 0.14), "Esc: until 0.15 s after the newest ⌥⌫")
+        #expect(waits(order(Self.backspace, at: 0.13, in: &state), 0.14), "⌫ alone is another key than ⌥⌫")
+        for _ in 0...3 { state.handedOver(keyCode: Self.backspace, flags: Keys.option) }
+        #expect(waits(order(Keys.escape, at: 0.14, in: &state), 0.13), "Esc: one ⌥⌫ has not come")
+        state.handedOver(keyCode: Self.backspace, flags: Keys.option)
+        #expect(order(Keys.escape, at: 0.14, in: &state) == .ask, "Esc: every ⌥⌫ has come")
     }
 
     @Test func anotherKeyForThePanelStillWaits() {
@@ -203,6 +232,8 @@ struct FastKeysHeldKeyAcceptanceTests {
         }
     }
 
+    private static let heldKeys = Result { try ControllerOffMainChild.run("tap-order-held-key") }
+
     private static let apps: [(name: String, handedOverAfter: TimeInterval?)] = [
         ("15 ms", 0.015), ("40 ms", 0.04), ("0.1 s", 0.1), ("0.4 s", 0.4), ("an app that hands nothing over", nil),
     ]
@@ -215,7 +246,8 @@ struct FastKeysHeldKeyAcceptanceTests {
         for (name, handedOverAfter) in Self.apps {
             for grow in [false, true] {
                 for (key, flags) in [(Self.left, 0), (Self.left, Keys.shift), (Keys.down, Fast.arrowBits), (Self.backspace, 0),
-                                     (Self.backspace, Keys.option), (117, 0), (121, 0)] as [(Int64, UInt64)] {
+                                     (Self.backspace, Keys.option), (Self.left, Keys.shift | Keys.option), (Self.backspace, Keys.command),
+                                     (Keys.down, Keys.control), (117, 0), (121, 0)] as [(Int64, UInt64)] {
                     for pause in [0.015, 0.03, 0.09] {
                         var tap = Tap(handedOverAfter: handedOverAfter, batchesGrow: grow)
                         let longest = tap.held(hold(key, flags, presses: Int(2 / pause), every: pause)).max() ?? .infinity
@@ -253,11 +285,22 @@ struct FastKeysHeldKeyAcceptanceTests {
         try #require(report[key].flatMap(Double.init), "no \(key): \(report)", sourceLocation: sourceLocation)
     }
 
-    @Test func throughTheTapAHeldArrowIsNotHeldUp() throws {
-        let report = try ControllerOffMainChild.run("tap-order-held-key")
+    @Test(arguments: ["left", "backspace", "optionBackspace"])
+    func throughTheTapAHeldKeyIsNotHeldUp(_ key: String) throws {
+        let report = try Self.heldKeys.get()
         for app in ["quick", "never"] {
-            #expect(report["\(app).kept"] == "0", "the panel, which leaves arrows to the app, kept one (\(app)): \(report)")
-            #expect(try number("\(app).longest", in: report) < 0.1, "← held for 2 s, a repeat every 30 ms, the app hands over: \(app): \(report)")
+            #expect(report["\(key).\(app).kept"] == "0", "the panel, which leaves \(key) to the app, kept one (\(app)): \(report)")
+            #expect(try number("\(key).\(app).longest", in: report) < 0.1,
+                    "\(key) held for 2 s, a repeat every 30 ms, the app hands over: \(app): \(report)")
+        }
+    }
+
+    @Test func throughTheTapEveryRepeatOfAShortcutIsAskedFor() throws {
+        let report = try Self.heldKeys.get()
+        let presses = try number("presses", in: report)
+        for app in ["quick", "never"] {
+            #expect(try number("optionBackspace.\(app).asked", in: report) == presses, "⌥⌫ went on unasked (\(app)): \(report)")
+            #expect(try number("left.\(app).asked", in: report) < presses, "every ← was asked for (\(app)): \(report)")
         }
     }
 

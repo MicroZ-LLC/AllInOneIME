@@ -92,7 +92,7 @@ enum FastKeysOrderHarness {
             case "tap-order-refused": behindARefusedKey()
             case "tap-order-word": aWordInAPage()
             case "tap-order-word-end": aWordAndAPanelKeyInAPage()
-            case "tap-order-held-key": heldArrow()
+            case "tap-order-held-key": heldKeys()
             case "tap-order-paste": backspacesAndPaste()
             case "tap-order-behind-shortcut": behindAShortcut()
             case let name where name.hasPrefix("tap-box-"): EmptiedBox.run(name)
