@@ -8,7 +8,9 @@ extension AllInOneIMEInputController {
         GhostOverlay.shared.hide()
         let panel = CandidatePanel.shared
         panel.take(by: self, .session({ [weak self] in self?.received($0) }))
-        guard show(.autocomplete(text, language: UIText.language), anchoredIn: client) else { return }
+        var line = PanelModel.autocomplete(text, language: UIText.language)
+        if let notice { line.status = .hint(notice) }
+        guard show(line, anchoredIn: client) else { return }
         (ghostInPanel, ghostPanelText) = (true, text)
         PanelLinePointer.shared.watch { [weak self] in
             guard let self, ghostInPanel else { return PanelLinePointer.shared.stop() }
@@ -26,10 +28,12 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func hidePanelLine() {
+        let line = PanelModel.autocomplete(ghostPanelText, language: UIText.language).rows
         (ghostInPanel, ghostPanelText) = (false, "")
         PanelLinePointer.shared.stop()
         let panel = CandidatePanel.shared
-        if panel.owner === self, !composer.wantsPanel { panel.hide() }
+        guard panel.owner === self, !composer.wantsPanel, panel.view.model.rows == line else { return }
+        guard let notice, let client = clientOverride ?? client(), show(.notice(notice), anchoredIn: client) else { return panel.hide() }
     }
 }
 

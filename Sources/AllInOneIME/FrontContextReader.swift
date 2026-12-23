@@ -44,9 +44,9 @@ enum FrontContextReader {
         case true: throw FrontContextRefusal.passwordField
         case nil: throw FrontContextRefusal.privateField
         }
-        var source: FrontContext.Source?
+        var source: FrontContext.Source?, newestIsYours = false
         if AppClass(app: app) == .chat {
-            source = conversation(above: focused, app: app, deadline: deadline)
+            (source, newestIsYours) = conversation(above: focused, app: app, deadline: deadline)
         } else if pageTree || app == safari || electron {
             source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
                                                     windowFocus: focused).map(FrontContext.Source.page)
@@ -54,7 +54,7 @@ enum FrontContextReader {
             source = files(in: application, deadline: deadline)
         }
         var refusal: FrontContextRefusal?, walked = false
-        let context = FrontContextWays.context(app: app, name: name, read: source, mayReadWindow: {
+        var context = FrontContextWays.context(app: app, name: name, read: source, mayReadWindow: {
             do {
                 _ = try PageContextReader.checkedFocus(application, expected: focused)
                 return true
@@ -71,6 +71,7 @@ enum FrontContextReader {
         }
         if let refusal { throw refusal }
         if walked { _ = try PageContextReader.checkedFocus(application, expected: focused) }
+        context?.newestIsYours = newestIsYours
         return context
     }
 
@@ -88,7 +89,8 @@ enum FrontContextReader {
         passwordState(element, by: deadline) == false
     }
 
-    static func conversation(above focused: AXUIElement, app: String, deadline: TimeInterval) -> FrontContext.Source? {
+    static func conversation(above focused: AXUIElement, app: String,
+                             deadline: TimeInterval) -> (source: FrontContext.Source?, newestIsYours: Bool) {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
         walk.tellsSides = ConversationRows.isBubbleChat(app)
@@ -96,7 +98,7 @@ enum FrontContextReader {
         let source = walk.source(above: focused)
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
         if walk.cutShort { log.notice("front context: a read not answered in time cut the conversation's read short") }
-        return source
+        return (source, walk.newestIsYours)
     }
 
     static func focusedElement(of application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
