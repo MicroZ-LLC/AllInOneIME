@@ -31,6 +31,7 @@ enum NamesChild {
     static let home = NamesSamples.home
     static var item = namedCases[0]
     static var language = "en"
+    static var checkIsHeld = false, heldIn: String?
 
     static func pump(_ seconds: TimeInterval = 0.05) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
 
@@ -172,7 +173,11 @@ enum NamesChild {
         var facts = Doctor.Facts()
         (facts.config, facts.accessibility) = (read, .denied)
         let told = facts
-        DoctorSession.probe = { _ in told }
+        DoctorSession.probe = { _ in
+            if checkIsHeld { heldIn = UIText.language }
+            while checkIsHeld { try? await Task.sleep(for: .milliseconds(20)) }
+            return told
+        }
         let model = SettingsModel(configURL: url, persists: persists)
         model.config.unconfirmedCommands = [CustomCommand.Unconfirmed(name: "tickets", argv: ["~/bin/tickets"])]
         model.sessionAvailability = [.claude: .ready, .codex: .ready, .antigravity: .signedOut, .kiro: .ready]

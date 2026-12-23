@@ -6,13 +6,14 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public let tree: Tree
     public let characters: Int, elements: Int
     private var pieces: [ConversationRows.Piece] = []
-    private var listFrame: CGRect?
+    private var listFrame: CGRect?, noteList: CGRect?
     public var tellsSides = true
     public var looksForName = true
     public var catalystList: CatalystChatList?
     private var besideList: Tree.Element?
     private var ownListMet = false, inOwnList = false
     private var sides: Bool { tellsSides && !inPage }
+    private var findsNotes: Bool { inOwnList && catalystList?.rowsHoldBalloons == false }
     private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
     private var shape = ConversationShape(role: nil)
     private var fieldsMet = 0, paneEnded = false
@@ -254,7 +255,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return
         }
         guard case let .told(items) = heed(tree.answer(childrenOf: list)) else { return }
-        if sides { listFrame = frame(ofList: list) }
+        measure(list)
         collectRows(items, depth: depth, inPage: inPage)
         paneEnded = paneEnded || own && !listRead
     }
@@ -303,7 +304,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 collectBalloons(in: items[index], depth: depth + 1, in: place)
             } else {
                 collect(items[index], depth: depth + 1, inPage: inPage, in: place)
-                if inOwnList { markNote(from: before) }
+                if findsNotes { markNote(from: before) }
             }
             let ended = wholeRows && done
             let left = isOnlyNote(role, from: before) || standsBelowTheMessages
@@ -331,7 +332,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     private mutating func markNote(from start: Int) {
-        guard let listFrame, ConversationRows.standsInTheMiddle(pieces[start...], of: listFrame) else { return }
+        guard let noteList, ConversationRows.standsInTheMiddle(pieces[start...], of: noteList) else { return }
+        guard sides else { return drop(from: start) }
         for index in start..<pieces.count { pieces[index].label = true }
     }
 
@@ -341,6 +343,11 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         guard let catalystList, role == kAXGroupRole as String,
               case let .told(identifier) = heed(tree.answer(element, kAXIdentifierAttribute)) else { return false }
         return identifier == catalystList.identifier
+    }
+
+    private mutating func measure(_ list: Tree.Element) {
+        if sides { listFrame = frame(ofList: list) }
+        if findsNotes { noteList = listFrame ?? tree.frame(of: list) }
     }
 
     private func frame(ofList list: Tree.Element) -> CGRect? {
@@ -394,7 +401,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     private mutating func add(_ text: String, _ place: Place, label: Bool = false, of element: Tree.Element? = nil) {
-        let frame = place.row == nil || label || place.link || !sides ? nil : element.flatMap { tree.frame(of: $0) }
+        let framed = place.row != nil && !label && !place.link && (sides || findsNotes)
+        let frame = framed ? element.flatMap { tree.frame(of: $0) } : nil
         pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label, frame: frame,
                                              sent: place.sent))
         count += text.count

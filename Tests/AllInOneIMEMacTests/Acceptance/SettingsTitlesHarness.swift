@@ -111,10 +111,30 @@ extension NamesChild {
         repeat { pump(0.1) } while assistant.checking && Date() < deadline
     }
 
-    static func go(to page: SettingsPage, _ window: NSWindow) {
-        let before = texts(window)
+    static func turn(to page: SettingsPage) {
         NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": page.rawValue])
-        _ = settled(window, after: before)
+    }
+
+    static func problems(_ assistant: AssistantModel) -> Set<String> {
+        Set(assistant.issues.map(\.element).flatMap { [$0.title, $0.summary ?? $0.detail ?? $0.title] })
+    }
+
+    static func followed(_ window: NSWindow, after before: [String], without old: Set<String>) -> [String] {
+        var last: [String] = []
+        for _ in 0..<10 {
+            pump(0.2)
+            let now = texts(window)
+            if now == last, now != before, old.isDisjoint(with: now) { return now }
+            last = now
+        }
+        return last
+    }
+
+    static func holdACheck(_ assistant: AssistantModel) {
+        let deadline = Date().addingTimeInterval(10)
+        (checkIsHeld, heldIn) = (true, nil)
+        assistant.probe(now: true)
+        while heldIn == nil, Date() < deadline { pump() }
     }
 
     static func languageChange(_ way: String, on page: SettingsPage, as place: String, _ prepare: (SettingsModel) -> Void = { _ in }) {
@@ -126,15 +146,26 @@ extension NamesChild {
         prepare(model)
         let view = SettingsView(model: model, page: page, assistant: assistant), window = window(view)
         checked(assistant)
-        let before = settled(window), elsewhere = way == "page" && page != .interface
-        tell("\(place).window.before", before)
+        let elsewhere = ["page", "checking"].contains(way) && page != .interface, old = problems(assistant)
+        var last = settled(window)
+        tell("\(place).window.before", last)
         inOrder("\(place).before", sidebar(of: window))
-        if elsewhere { go(to: .interface, window) }
+        if elsewhere {
+            turn(to: .interface)
+            last = settled(window, after: last)
+        }
+        if way == "checking" { holdACheck(assistant) }
         changeLanguage(way, to: other, model, view)
-        _ = settled(window, after: before, atMost: 5)
-        if elsewhere { go(to: page, window) }
-        checked(assistant)
-        tell("\(place).window.after", settled(window))
+        if elsewhere {
+            last = settled(window, after: last)
+            turn(to: page)
+        }
+        if way == "checking" {
+            last = settled(window, after: last)
+            inOrder("\(place).during", [assistant.checking ? heldIn ?? "not begun" : "no check"] + old.intersection(last).sorted())
+            checkIsHeld = false
+        }
+        tell("\(place).window.after", followed(window, after: last, without: old))
         inOrder("\(place).after", sidebar(of: window))
         close(window)
         speak(language)
@@ -142,7 +173,8 @@ extension NamesChild {
 
     static func languageChanges() {
         for way in ["sync", "shownAgain", "page"] { languageChange(way, on: .interface, as: "interface.\(way)") }
-        for way in ["sync", "page"] { languageChange(way, on: .common, as: "common.\(way)") }
+        for way in ["sync", "page", "checking"] { languageChange(way, on: .common, as: "common.\(way)") }
+        languageChange("page", on: .privacy, as: "privacy.page")
         languageChange("sync", on: .ai, as: "ai.sync")
         for (name, tile) in [("plugins", CommandShelf.Tile.plugin("define")), ("mine", .own("lunch"))] {
             languageChange("sync", on: .commands, as: "\(name).sync") { $0.commandsPlace.land(on: tile) }

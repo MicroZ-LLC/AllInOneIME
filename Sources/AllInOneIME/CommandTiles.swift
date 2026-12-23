@@ -13,7 +13,7 @@ struct CommandTileLook {
     var badge = Badge.none
     var faded = false
 
-    var nameBelow: String { name == title ? "" : name }
+    var nameBelow: String { name.caseInsensitiveCompare(title) == .orderedSame ? "" : name }
 }
 
 struct CommandTiles: View {
