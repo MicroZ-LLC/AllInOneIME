@@ -6,8 +6,8 @@ guide: features/magic-key, commands/improve
 ## en
 
 - The last AI result can be opened again for 10 minutes: type the magic key in the field you asked in, and the second
-  row (such as `Last @improve · 3 versions`) shows it, without asking the AI again. Nothing typed or inserted is
-  replaced by itself. Where the input method cannot tell one chat from another (chat apps such as WeChat, and web
+  row (such as `Last @improve · 3 versions`) shows it, without asking the AI again. Text you already typed or inserted
+  is never replaced automatically. Where the input method cannot tell one chat from another (chat apps such as WeChat, and web
   browsers) the row is not shown, and in Slack it shows only in the chat you asked in.
 
 ## zh-CN
