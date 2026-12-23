@@ -308,8 +308,7 @@ private final class KeyTap: @unchecked Sendable {
         let answer = answerFromMain(event, generation: generation), flags = event.flags.rawValue
         let took = state.withLock { state in
             guard state.attached, state.generation == generation else { return true }
-            if answer != false { state.took(keyCode: code) } else { state.passed(flags: flags) }
-            return answer != false
+            return state.answered(answer, keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime)
         }
         if answer == nil { log.error("the key tap kept a key: no answer in \(KeyGuard.askLimit, privacy: .public) s") }
         return took
