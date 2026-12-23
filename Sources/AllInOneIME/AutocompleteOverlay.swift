@@ -49,7 +49,7 @@ final class GhostOverlay: NSPanel {
 
     @discardableResult
     func show(_ text: String, at place: Place, field: NSRect? = nil) -> Bool {
-        ghost.text = text
+        (ghost.text, ghost.offer) = (text, nil)
         ghost.font = Self.font(place.font, lineHeight: place.line.height)
         let line = place.line
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: line.midY)) } ?? NSScreen.main
@@ -62,13 +62,17 @@ final class GhostOverlay: NSPanel {
         let baseline = line.minY + ghost.descent
         frame.origin.y = line.minY
         frame.size.height = max(line.height, baseline - line.minY + ghost.ascent)
-        setFrame(frame, display: true)
         ghost.baseline = baseline - line.minY
+        present(in: frame)
+        return true
+    }
+
+    func present(in frame: NSRect) {
+        setFrame(frame, display: true)
         ghost.needsDisplay = true
         alphaValue = Self.invisible ? 0 : 1
         showWindow()
         watchPointer()
-        return true
     }
 
     private func showWindow() {
@@ -82,7 +86,7 @@ final class GhostOverlay: NSPanel {
         guard isVisible || monitor != nil || !ghost.text.isEmpty else { return }
         orderOut(nil)
         CandidatePanel.publishKeys?(false)
-        ghost.text = ""
+        (ghost.text, ghost.offer) = ("", nil)
         monitor.map(NSEvent.removeMonitor)
         monitor = nil
     }
@@ -102,6 +106,7 @@ final class GhostOverlay: NSPanel {
 
 final class GhostView: NSView {
     var text = ""
+    var offer: (shown: SessionOffer, label: OfferLabel)?
     var font = NSFont.systemFont(ofSize: 13)
     var baseline: CGFloat = 3
 
@@ -137,6 +142,7 @@ final class GhostView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        if let offer { return offer.label.draw(in: bounds) }
         let string = NSAttributedString(string: text, attributes: attributes)
         let size = string.size()
         let key = keySize
@@ -337,6 +343,11 @@ extension AllInOneIMEInputController {
             }
             return
         }
+        placeGhostInPanel(text, in: client)
+    }
+
+    @MainActor
+    func placeGhostInPanel(_ text: String, in client: IMKTextInput) {
         GhostOverlay.shared.hide()
         let panel = CandidatePanel.shared
         panel.take(by: self, .session({ [weak self] in self?.received($0) }))
@@ -358,7 +369,9 @@ extension AllInOneIMEInputController {
                     guard let self = box.value, self.ghostFieldAsked == asked, self.ghostField == .some(nil),
                           GhostOverlay.shared.owner === self, let text = GhostOverlay.shared.text else { return }
                     self.ghostField = .some(frame)
-                    if frame != nil { self.placeGhost(text, in: held.value) }
+                    guard frame != nil else { return }
+                    if let offer = GhostOverlay.shared.ghost.offer { return self.placeOffer(offer.shown, in: held.value) }
+                    self.placeGhost(text, in: held.value)
                 }
             }
         }
@@ -372,7 +385,7 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    private func hidePanelLine() {
+    func hidePanelLine() {
         ghostInPanel = false
         let panel = CandidatePanel.shared
         if panel.owner === self, !composer.wantsPanel { panel.hide() }

@@ -501,8 +501,8 @@ final class AllInOneIMEInputController: IMKInputController {
             case let .readConversation(focus, parts): readConversation(focus: focus, parts: parts, in: target)
             case let .readSelection(id):
                 readSelectionAfterKey(id: id, in: target)
-            case let .ghost(text):
-                showGhost(text, in: target)
+            case let .ghost(text): showGhost(text, in: target)
+            case let .offer(offer): showOffer(offer, in: target)
             case let .startTimer(.notice(token), seconds):
                 let box = WeakBox(self)
                 let timer = Timer(timeInterval: seconds, repeats: false) { _ in
