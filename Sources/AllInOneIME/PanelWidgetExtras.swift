@@ -38,7 +38,7 @@ struct WeekWidget: View {
             }
             Text(percent).font(.system(size: 11, weight: .semibold).monospacedDigit())
         }
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(Color.panelAccent)
         .padding(.horizontal, 6).padding(.vertical, 2)
         .background(Capsule().fill(Color.accentColor.opacity(0.14)))
     }
