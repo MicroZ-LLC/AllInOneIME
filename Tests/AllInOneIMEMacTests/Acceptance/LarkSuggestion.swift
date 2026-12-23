@@ -24,6 +24,7 @@ enum LarkSuggestion {
 
     enum Act: Codable {
         case press(Press)
+        case macOSKey(Press)
         case tapShift
         case notice(String, seconds: TimeInterval)
         case untilTheNoticeIsOver
