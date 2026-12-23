@@ -136,7 +136,8 @@ jobs:
     # runs here, from the pinned core.
     runs-on: [self-hosted, macmini-ci]
     timeout-minutes: 150
-    # The Mac mini's agent jobs and this one take turns at full test runs (Scripts/mac-build-lock.sh). Three steps here
+    # This job and the jobs handed to the Mac mini's main user take turns at full test runs (Scripts/mac-build-lock.sh;
+    # the agent pipeline's builds run as another macOS user and don't take that lock). Three steps here
     # may each wait, and 3 x 30 minutes stay well under timeout-minutes.
     env:
       MAC_BUILD_LOCK_WAIT: "1800"
@@ -255,8 +256,9 @@ jobs:
           mkdir -p "${ON_SCREEN_FILE%/*}"
           echo "ON_SCREEN_FILE=$ON_SCREEN_FILE" >> "$GITHUB_ENV"
           # One hold of the lock for the screen check and the tests: the screen can lock during the wait. The file is
-          # written after `make test-mac` passed (a failed run says nothing about them).
-          Scripts/mac-build-lock.sh bash -e -c '
+          # written after `make test-mac` passed (a failed run says nothing about them). exec: a cancelled job signals
+          # only this shell, and the lock script has to get that to stop waiting.
+          exec Scripts/mac-build-lock.sh bash -e -c '
             on_screen=ran
             if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
               on_screen=skipped
@@ -284,7 +286,7 @@ jobs:
             unset "$name"
           done
           export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
-          Scripts/mac-build-lock.sh make update-test
+          exec Scripts/mac-build-lock.sh make update-test
       - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
         if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:

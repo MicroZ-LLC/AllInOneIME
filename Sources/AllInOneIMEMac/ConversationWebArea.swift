@@ -56,7 +56,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
             snapshot = ConversationListSnapshot(list: list.root, parent: parent, parentChildren: list.parentChildren,
                                                 listChildren: list.rootChildren, frame: list.frame,
                                                 newest: newest.element, newestValue: newest.value,
-                                                texts: list.texts.map(\.element), contributors: contributors.reversed(), siblings: list.siblings)
+                                                texts: Self.onScreen(list.texts).map(\.element), contributors: contributors.reversed(), siblings: list.siblings)
         }
         let text = String(lines.joined(separator: "\n").suffix(characters))
         return .conversation(name: nil, messages: text.components(separatedBy: "\n"), rows: false)
@@ -148,7 +148,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
 
     private mutating func standsFree(_ page: Tree.Element) -> Bool {
         guard let own = read(page, kAXSubroleAttribute) else { return false }
-        if ConversationComposerRules.overlays(role: webAreaRole, subrole: own) { return halt(.leftOut) }
+        if ConversationComposerRules.refusesPage(role: webAreaRole, subrole: own) { return halt(.leftOut) }
         var current = page
         for _ in 0..<Self.levels {
             guard !tree.timeUp else { return halt(.notWhole) }
@@ -159,7 +159,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
             guard let role = roleOf(parent) else { return false }
             if role == kAXWindowRole as String { return true }
             guard let subrole = read(parent, kAXSubroleAttribute) else { return false }
-            if ConversationComposerRules.overlays(role: role, subrole: subrole) { return halt(.leftOut) }
+            if ConversationComposerRules.refusesPage(role: role, subrole: subrole) { return halt(.leftOut) }
             if role == webAreaRole, !surveyed(parent, chain: []) { return false }
             current = parent
         }
@@ -206,7 +206,7 @@ public struct ConversationWebArea<Tree: FocusTellingTree> {
         return lines.isEmpty ? stop(.noText) : lines.reversed()
     }
 
-    private static func onScreen(_ texts: [Text]) -> [Text] {
+    static func onScreen(_ texts: [Text]) -> [Text] {
         texts.enumerated().sorted { left, right in
             let (one, other) = (left.element.frame, right.element.frame)
             if one.minY != other.minY { return one.minY < other.minY }

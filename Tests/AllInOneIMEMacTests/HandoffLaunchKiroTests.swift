@@ -15,7 +15,7 @@ import Testing
         let handoffs = try HandoffChild.handOff("continue", ["kiro-cli", "chat"], prompt: Self.prompt, times: 2, in: home)
         #expect(!handoffs.kiroFolderExisted)
         #expect(HandoffChild.real(handoffs.kiroFolder).hasPrefix(HandoffChild.real(home.home.path) + "/"))
-        #expect(handoffs.kiroFolder.hasSuffix("/kiro-session"))
+        #expect(handoffs.kiroFolder.hasSuffix("/kiro-continue"))
         try #require(handoffs.scripts.count == 2)
         for (turn, script) in handoffs.scripts.enumerated() {
             let started = try HandoffChild.start(script, fake: "kiro-cli", in: home)
@@ -23,6 +23,10 @@ import Testing
             #expect(started.arguments.first == "chat")
             #expect(started.arguments.last == Self.prompt)
         }
+        var isFolder: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: handoffs.kiroFolder, isDirectory: &isFolder) && isFolder.boolValue,
+                "the folder isn't there after the hand-off")
+        #expect(!FileManager.default.fileExists(atPath: handoffs.kiroFolder + "/.kiro"), "the folder holds a .kiro folder")
     }
 
     @Test(arguments: ["claude", "codex"])

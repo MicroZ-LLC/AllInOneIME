@@ -30,7 +30,7 @@ extension AllInOneIMEInputController {
     @MainActor
     var chordAtTap: (keyCode: Int64, flags: UInt64)? {
         guard let chord = composer.magicChord, let flags = Self.tapFlags(chord.modifiers) else { return nil }
-        return (Int64(MacKeyboard.keyCode(usage: chord.usage) ?? chord.keyCode), flags)
+        return (Self.tapKeyCode(chord), flags)
     }
 
     @MainActor
@@ -41,7 +41,11 @@ extension AllInOneIMEInputController {
         return app
     }
 
-    private static func tapFlags(_ modifiers: Modifiers) -> UInt64? {
+    nonisolated static func tapKeyCode(_ chord: KeyShortcut) -> Int64 {
+        Int64(MacKeyboard.keyCode(usage: chord.usage) ?? chord.keyCode)
+    }
+
+    nonisolated static func tapFlags(_ modifiers: Modifiers) -> UInt64? {
         let pairs: [(Modifiers, CGEventFlags)] = [(.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand)]
         let flags = pairs.filter { modifiers.contains($0.0) }.map(\.1)
         return flags.count == 1 ? flags[0].rawValue : nil

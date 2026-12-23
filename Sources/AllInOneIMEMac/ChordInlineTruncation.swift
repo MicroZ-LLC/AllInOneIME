@@ -68,11 +68,6 @@ extension ChordInlineText {
         return tailTruncated(sentence(short), width: limit, fontSize: fontSize)
     }
 
-    public static func fittingHead(_ name: String, before tail: String, width limit: CGFloat, fontSize: CGFloat,
-                                   sentence: (String) -> String) -> String {
-        fitting(name, width: limit - width(tail, fontSize: fontSize), fontSize: fontSize, sentence: sentence)
-    }
-
     private static func widthBeforeMoreText(_ line: String, fontSize: CGFloat) -> CGFloat {
         let alone = width(line, fontSize: fontSize)
         guard let last = line.last, closingPunctuation.contains(last) else { return alone }

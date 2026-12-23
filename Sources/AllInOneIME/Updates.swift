@@ -428,7 +428,7 @@ final class UpdateController: ObservableObject {
     var checksInBackground = true
     private(set) var task: Task<Void, Never>?
     var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
-    var lastKey: TimeInterval?
+    var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
     var quietTimer: Timer?
     lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {

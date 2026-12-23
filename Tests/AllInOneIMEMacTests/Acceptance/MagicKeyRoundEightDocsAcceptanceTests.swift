@@ -24,7 +24,7 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
 
     @Test func theEnglishSettingsPageNamesTheNewTexts() throws {
         let text = try Self.flat("docs/settings.md")
-        for part in ["Press up to two keys…", "Press Esc to cancel.", "At line start, ~ still works.", "so the magic key doesn't work"] {
+        for part in ["Press a symbol or a key combination…", "so the magic key doesn't work"] {
             #expect(text.contains(part), "docs/settings.md does not say \"\(part)\"")
         }
         #expect(text.contains("Raycast may use ⌥␣"), "the taken example is gone")
@@ -34,7 +34,7 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
 
     @Test func theChineseSettingsPageNamesTheNewTexts() throws {
         let text = try Self.flat("docs/zh-CN/settings.md")
-        for part in ["按下组合键（最多两个键）…", "按 Esc 取消。", "仍可在行首输入 ~。", "魔法键现在不能用", "⌃A 是文本编辑和终端的快捷键。"] {
+        for part in ["按一个符号或组合键…", "魔法键现在不能用", "⌃A 是文本编辑和终端的快捷键。"] {
             #expect(text.contains(part), "docs/zh-CN/settings.md does not say \"\(part)\"")
         }
         #expect(!text.contains("在文本框和终端里有用"))

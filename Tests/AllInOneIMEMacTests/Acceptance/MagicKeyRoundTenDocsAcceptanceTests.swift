@@ -11,7 +11,7 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
     }
 
     static let englishTexts = [
-        "Click to record", "Press up to two keys…", "Press Esc to cancel.", "A key combination works anywhere.",
+        "Press a symbol or a key combination…", "A symbol works at line start, a key combination anywhere.",
         "Raycast may use ⌥␣.",
         "In text fields it opens AllInOneIME; elsewhere, the other app.",
         "Without Accessibility, it opens the other app in text fields too.",
@@ -21,7 +21,7 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
     ]
 
     static let chineseTexts = [
-        "点按以录制", "按下组合键（最多两个键）…", "按 Esc 取消。", "组合键在哪里都能用。",
+        "按一个符号或组合键…", "符号在行首能用，组合键在哪里都能用。",
         "Raycast 可能占用了 ⌥␣。",
         "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
         "没有『辅助功能』权限，在文本框里它也打开那个 App。",
@@ -66,9 +66,8 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
         }
     }
 
-    @Test func theEnglishPageDescribesTheDimmedGroupsTheWarningTheLongNameAndTheWideSpaceKey() throws {
+    @Test func theEnglishPageDescribesTheWarningTheLongNameAndTheWideSpaceKey() throws {
         let text = try Self.flat("docs/settings.md")
-        #expect(text.contains("dimmed"), "the dimmed group is not described")
         #expect(text.contains("in the middle") && text.contains("VoiceOver"), "the shortened long name and VoiceOver are not described")
         #expect(text.contains("16"), "the 16 characters that stay are not named")
         #expect(text.contains("parenthes"), "the dropped parenthetical is not described")

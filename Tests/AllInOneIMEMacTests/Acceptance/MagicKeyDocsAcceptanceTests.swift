@@ -33,7 +33,7 @@ struct MagicKeyDocsAcceptanceTests {
 
     @Test func theCommandsPageNamesUseAnywayAndTheOpenBoxChords() throws {
         let commands = try Self.read("docs/commands.md")
-        let paragraph = try #require(Self.lines(commands, containing: "KEY").first { $0.contains("COMBINATION") }, "no key combination line")
+        let paragraph = try #require(Self.lines(commands, containing: "plus one key").first { $0.contains("⌘ ⌥ ⌃ ⇧") }, "no key combination line")
         #expect(paragraph.contains("such as ⌥␣"), "\(paragraph)")
         #expect(!paragraph.contains("⌥Space"), "\(paragraph)")
         #expect(commands.contains("**Use anyway**"))
@@ -67,7 +67,7 @@ struct MagicKeyDocsAcceptanceTests {
     }
 
     @Test func theSettingsPagesNameThePopoversFooter() throws {
-        #expect(try Self.read("docs/settings.md").contains("A key combination works anywhere."))
-        #expect(try Self.read("docs/zh-CN/settings.md").contains("组合键在哪里都能用。"))
+        #expect(try Self.read("docs/settings.md").contains("A symbol works at line start, a key combination anywhere."))
+        #expect(try Self.read("docs/zh-CN/settings.md").contains("符号在行首能用，组合键在哪里都能用。"))
     }
 }

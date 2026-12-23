@@ -34,11 +34,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
             Case(label: "turn-off-failed line", limit: warning, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.turnOffFailed(chord: Lines.commandSpace, names: $0, language: language)
             },
-            Case(label: "card taken text, character on", limit: card, fontSize: callout) {
-                let taken = MagicKeyText.cardTaken(chord: Lines.optionSpace, takers: [taker($0)], language: language)
-                return MagicKeyText.sentences([taken, MagicKeyText.cardTakenNext(trigger: "~", language: language)], language: language)
-            },
-            Case(label: "card taken text, character off", limit: card, fontSize: callout) {
+            Case(label: "card taken text", limit: card, fontSize: callout) {
                 MagicKeyText.cardTakenOff(chord: Lines.optionSpace, takers: [taker($0)], language: language)
             },
         ]
@@ -75,14 +71,9 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
         }
     }
 
-    @Test func inEnglishTheCardTextsKeepTheNameAndTheOffTextShortensTheRestOfTheSentence() {
+    @Test func inEnglishTheCardTextKeepsTheNameAndShortensTheRestOfTheSentence() {
         MagicKeyCoreCatalogSupport.withCatalog {
-            let cases = Self.cases(language: "en")
-            let on = cases[2]
-            let onLine = ChordInlineText.fitting(Self.name, width: on.limit, fontSize: on.fontSize, sentence: on.sentence)
-            #expect(onLine.hasPrefix("Microsoft Outlook") && onLine.hasSuffix("At line start, ~ still works."), "\(onLine)")
-            #expect(Lines.width(onLine, fontSize: on.fontSize) <= on.limit, "\(onLine)")
-            let off = cases[3]
+            let off = Self.cases(language: "en")[2]
             let offLine = ChordInlineText.fitting(Self.name, width: off.limit, fontSize: off.fontSize, sentence: off.sentence)
             #expect(offLine == "Microsoft Outlook uses ⌥␣, so the magic key doesn't work…", "\(offLine)")
             #expect(Lines.width(offLine, fontSize: off.fontSize) <= off.limit, "\(offLine)")

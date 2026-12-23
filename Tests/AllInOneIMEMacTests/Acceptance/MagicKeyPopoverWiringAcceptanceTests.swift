@@ -3,7 +3,7 @@ import Testing
 
 struct MagicKeyPopoverWiringAcceptanceTests {
     static func popover() throws -> String { try InputMenuWritesTests.source("MagicKeyPopover.swift") }
-    static func field() throws -> String { try InputMenuWritesTests.source("MagicChordRecorderField.swift") }
+    static func field() throws -> String { try InputMenuWritesTests.source("MagicKeyRecorderField.swift") }
 
     static func window(_ text: String, around marker: String, before: Int = 0, after: Int) throws -> String {
         let range = try #require(text.range(of: marker), "no \(marker)")
@@ -20,89 +20,10 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         #expect(!popover.contains("height: 330") && !popover.contains(".frame(height:"))
     }
 
-    @Test func theCharacterGroupIsOneTopAlignedRowOfTwoTilesOfTheSameHeight() throws {
-        let popover = try Self.popover()
-        #expect(popover.contains("HStack(alignment: .top, spacing: MagicKeyLayout.tileGap)"))
-        #expect(popover.contains(".fixedSize(horizontal: false, vertical: true)"))
-        #expect(popover.contains("maxHeight: .infinity"))
-        #expect(popover.contains("MagicKeyLayout.noneTileMinWidth"))
-        #expect(popover.contains("MagicKeyLayout.characterKeySize"))
-        #expect(!popover.contains("size: 34"))
-    }
-
-    @Test func theCharacterTileSizesItselfFromBothLabelsAndNoMeasuredWidthRemains() throws {
-        let popover = try Self.popover()
-        #expect(!popover.contains("characterTileWidth"))
-        let layout = try InputMenuWritesTests.source("../AllInOneIMEMac/MagicKeyLayout.swift")
-        #expect(!layout.contains("characterTileWidth"))
-        let tile = try #require(MagicChordWiringAcceptanceTests.braced(after: "private var tile", in: popover))
-        let label = try #require(MagicChordWiringAcceptanceTests.braced(after: "func tileLabel(", in: popover))
-        let both = String(tile) + String(label)
-        #expect(both.contains("ZStack"), "the label area is not a ZStack")
-        #expect(Self.count("MagicKeyPopoverText.atLineStart", in: both) >= 1 && Self.count("MagicKeyPopoverText.pressCharacter", in: both) >= 1)
-        #expect(Self.count(".font(.caption2)", in: both) >= 2, "both labels use .caption2")
-        #expect(Self.count(".lineLimit(1)", in: both) >= 2)
-        #expect(Self.count(".fixedSize()", in: both) >= 2)
-        #expect(both.contains(".hidden()"))
-        #expect(both.contains(".accessibilityHidden(true)"))
-        #expect(both.contains("minWidth: MagicKeyLayout.noneTileMinWidth"))
-        #expect(both.contains("MagicKeyLayout.tileSidePadding"))
-        #expect(!both.contains(".frame(width: width)"))
-    }
-
-    static func count(_ needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
-
     @Test func noSourceFileUsesTheMeasuredTileWidth() throws {
         for (name, text) in try MagicKeyCapsWiringAcceptanceTests.sources() {
             #expect(!text.contains("characterTileWidth"), "\(name) still says characterTileWidth")
         }
-    }
-
-    @Test func theCharacterTileSpeaksTheCharacterAndIsSelectedWhileItIsOnAndNotRecording() throws {
-        let popover = try Self.popover()
-        let tile = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "private var tile", in: popover)))
-        #expect(tile.contains(".accessibilityValue(MagicKeyNames.spoken(trigger))"))
-        #expect(tile.range(of: #"MagicKeyPopoverText\.none\b"#, options: .regularExpression) == nil, "the tile says None to VoiceOver")
-        #expect(tile.contains(".accessibilityAddTraits(") && tile.contains(".isSelected"))
-    }
-
-    @Test func theNoneTileUsesTheHelpTextDirectly() throws {
-        let popover = try Self.popover()
-        let body = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var noneChoice", in: popover)))
-        #expect(body.contains(".help(MagicKeyPopoverText.noneHelp)"))
-        #expect(body.contains(".accessibilityHint(MagicKeyPopoverText.noneHelp)"))
-        #expect(!popover.contains("accessibilityNoneHelp"))
-    }
-
-    @Test func theCharacterTileShowsTheStoredCharacterNeverDimmedAndEmptyWhileRecording() throws {
-        let popover = try Self.popover()
-        #expect(!popover.contains("dimmed:"), "the character tile is still dimmed by the character being off")
-        #expect(popover.range(of: #"KeyCap\(symbol:[^\n]*"""#, options: .regularExpression) != nil, "the keycap is not empty while the character records")
-        #expect(popover.range(of: #"KeyCap\(symbol:[^\n]*trigger"#, options: .regularExpression) != nil, "the tile no longer shows the stored character")
-        for line in popover.components(separatedBy: "\n") where line.range(of: #"MagicKeyPopoverText\.none\b"#, options: .regularExpression) != nil {
-            #expect(line.contains("accessibility"), "the label says None while the character is off: \(line)")
-        }
-        #expect(!popover.contains("Color.secondary.opacity(0.4)"), "a border is still a faint secondary")
-        #expect(popover.contains("MagicKeyPalette.border"))
-    }
-
-    @Test func clickingTheCharacterTileWhileItIsOffTurnsItBackOn() throws {
-        let popover = try Self.popover()
-        #expect(popover.contains("dialog.chooseCharacter()"))
-        #expect(popover.contains("dialog.startRecordingCharacter()"))
-        let click = try Self.window(popover, around: "dialog.chooseCharacter()", before: 220, after: 220)
-        #expect(click.contains("characterOn"), "chooseCharacter() is not tied to the character being off: \(click)")
-    }
-
-    @Test func theNoneTileIsARoundedRectangleLikeTheCharacterTile() throws {
-        let popover = try Self.popover()
-        let body = try #require(MagicChordWiringAcceptanceTests.braced(after: "var noneChoice", in: popover))
-        #expect(!body.contains("Capsule"), "the None choice is still a capsule")
-        #expect(body.contains("RoundedRectangle(cornerRadius: 10"))
-        #expect(body.contains("MagicKeyLayout.noneTileMinWidth"))
-        #expect(body.contains("MagicKeyPopoverText.noneChoice"))
-        #expect(body.contains("dialog.chooseNone()"))
-        #expect(body.contains("Color.accentColor.opacity(0.15)"))
     }
 
     @Test func theRecommendedChipShowsOnlyWhileTheOneCheckSaysOptionSpaceIsFree() throws {
@@ -121,7 +42,7 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         }
         #expect(popover.contains("MagicKeyPalette.problemText"))
         #expect(popover.contains("MagicKeyLayout.problemFontSize"))
-        let refused = try Self.window(popover, around: "case let .characterRefused", after: 700)
+        let refused = try Self.window(popover, around: "case let .refused", after: 700)
         #expect(refused.contains("problemFontSize") && refused.contains("problemText"), "the refused character's line: \(refused)")
         #expect(popover.contains("verdict.isProblem") && popover.contains("MagicKeyPalette.problemText"), "a problem verdict is not red")
         #expect(popover.contains("MagicKeyPalette.secondaryText"), "a result that is not a problem is not in the palette's secondary colour")
@@ -158,19 +79,20 @@ struct MagicKeyPopoverWiringAcceptanceTests {
         try MagicKeyCapsWiringAcceptanceTests.sources().map { $0.text }.joined(separator: "\n")
     }
 
-    @Test func theRecorderFieldHasItsOwnSizeAndTheCharacterRecordingNeverMakesItLookActive() throws {
+    @Test func theRecorderFieldHasItsOwnSizeAndOnlyItsOwnRecordingMakesItLookActive() throws {
         let field = try Self.field()
         #expect(!field.contains("MagicKeyLayout.recorderWidth") && field.contains("MagicKeyLayout.recorderHeight"))
         #expect(!field.contains(".frame(height: 40)"))
         #expect(field.contains("dialog.stage == .recording"))
-        #expect(!field.contains("recordingCharacter"), "the recorder field looks at the character recording")
-        #expect(field.contains("MagicKeyPopoverText.press"))
+        let recording = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var recording: Bool", in: field)))
+        #expect(recording.filter { !$0.isWhitespace } == "{dialog.stage==.recording}", "another stage makes the field look like it records: \(recording)")
+        #expect(field.contains("MagicKeyPopoverText.pressRecording"))
         #expect(field.contains("MagicChord.spokenName("))
     }
 
     @Test func theChipAndTheFieldFitOneRowAtTheWiderPopover() throws {
         let popover = try Self.popover()
-        let row = try Self.window(popover, around: "MagicChordRecorderField(dialog: dialog, settings: settings)", before: 120, after: 260)
+        let row = try Self.window(popover, around: "MagicKeyRecorderField(dialog: dialog, settings: settings)", before: 120, after: 260)
         #expect(row.contains("HStack"), "the field and the chip are not in one row: \(row)")
         #expect(row.contains("chip"))
     }

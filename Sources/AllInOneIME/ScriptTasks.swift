@@ -20,6 +20,13 @@ final class ScriptTasks {
         var outcome: Outcome = .running
         var output: ScriptOutput?
         var detached: Bool
+
+        var resultFile: String { "\(command.name)-\(Int(started.timeIntervalSince1970))-\(id).txt" }
+        var resultText: String {
+            let text = output?.copyText ?? ""
+            guard case let .failed(message) = outcome else { return text }
+            return text.isEmpty ? message : text + "\n\n" + message
+        }
     }
 
     enum Event {
@@ -32,19 +39,25 @@ final class ScriptTasks {
     private var handlers: [Int: (Event) -> Void] = [:]
     private var counter = 0
     static let keptFinished = 8
+    static let resultKey = "scriptResult"
+    static let resultsKept: TimeInterval = 7 * 24 * 3600
 
     var askToNotify: () -> Void = {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
-    var notify: (_ id: Int, _ title: String, _ body: String) -> Void = { id, title, body in
+    var notify: (_ run: Run, _ title: String, _ body: String) -> Void = { run, title, body in
         let content = UNMutableNotificationContent()
         content.title = String(title.prefix(120))
         content.body = String(body.prefix(240))
         content.sound = .default
-        content.userInfo = ["scriptRun": id]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "script-\(id)-\(Date().timeIntervalSince1970)",
+        content.userInfo = [resultKey: run.resultFile]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "script-\(run.id)-\(Date().timeIntervalSince1970)",
                                                                      content: content, trigger: nil))
     }
+
+    var resultsFolder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent(Bundle.main.bundleIdentifier ?? "AllInOneIME").appendingPathComponent("ScriptResults")
+    var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     var background: [Run] { runs.filter(\.detached).reversed() }
 
@@ -156,10 +169,10 @@ final class ScriptTasks {
         let title = run.command.title
         switch outcome {
         case .done:
-            notify(id, tr("完成了：", "Done: ", key: "task.done") + title,
+            notify(run, tr("完成了：", "Done: ", key: "task.done") + title,
                    run.output?.notificationBody ?? tr("点这里查看输出", "Click to see what it printed"))
         case let .failed(message):
-            notify(id, tr("出错了：", "Failed: ") + title, message)
+            notify(run, tr("出错了：", "Failed: ") + title, message)
         case .running: break
         }
         log.notice("extension run \(id) finished in the background")
@@ -174,18 +187,41 @@ final class ScriptTasks {
 
     func openResult(_ id: Int) {
         guard let run = runs.first(where: { $0.id == id }) else { return }
-        var text = run.output?.copyText ?? ""
-        if case let .failed(message) = run.outcome { text += (text.isEmpty ? "" : "\n\n") + message }
-        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "AllInOneIME").appendingPathComponent("ScriptResults")
-        let name = run.command.name + "-" + String(id) + ".txt"
-        let file = folder.appendingPathComponent(name)
+        let file = resultsFolder.appendingPathComponent(run.resultFile)
+        if Self.write(run.resultText, to: file) { open(file) }
+    }
+
+    func openResult(file name: String) {
+        if let run = runs.first(where: { $0.resultFile == name }) { return openResult(run.id) }
+        let file = resultsFolder.appendingPathComponent((name as NSString).lastPathComponent)
+        if FileManager.default.fileExists(atPath: file.path) { open(file) }
+    }
+
+    func keepResults(now: Date = Date()) -> @Sendable () -> Void {
+        let (folder, oldest) = (resultsFolder, now.addingTimeInterval(-Self.resultsKept))
+        let results = runs.filter { $0.detached && $0.outcome != .running }.map { ($0.resultFile, $0.resultText) }
+        return {
+            Self.removeResults(in: folder, before: oldest)
+            for (name, text) in results { _ = Self.write(text, to: folder.appendingPathComponent(name)) }
+        }
+    }
+
+    nonisolated private static func removeResults(in folder: URL, before oldest: Date) {
+        let key = URLResourceKey.contentModificationDateKey
+        for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [key])) ?? [] {
+            guard let modified = (try? file.resourceValues(forKeys: [key]))?.contentModificationDate, modified < oldest else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    nonisolated private static func write(_ text: String, to file: URL) -> Bool {
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: file, options: .atomic)
-            NSWorkspace.shared.open(file)
+            return true
         } catch {
             log.error("could not write an extension's result: \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 }

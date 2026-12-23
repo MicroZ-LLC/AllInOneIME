@@ -66,8 +66,7 @@ final class MagicKeyDialog: ObservableObject {
     enum Stage: Equatable {
         case idle
         case recording
-        case recordingCharacter
-        case characterRefused(String)
+        case refused(String)
         case checking(KeyShortcut)
         case verdict(MagicKeyVerdict)
     }
@@ -78,8 +77,7 @@ final class MagicKeyDialog: ObservableObject {
     @Published var recommendedTakers: [MagicChordTaker]?
 
     let settings: SettingsModel
-    private let listener = MagicChordListener()
-    private let characterListener = MagicCharacterListener()
+    private let listener = MagicKeyListener()
     private let chordTakers: any MagicChordTakers
     private var takers: [MagicChordTaker] = []
 
@@ -92,7 +90,7 @@ final class MagicKeyDialog: ObservableObject {
 
     var shownChord: KeyShortcut? {
         switch stage {
-        case .idle, .recording, .recordingCharacter, .characterRefused: return settings.config.magicChord
+        case .idle, .recording, .refused: return settings.config.magicChord
         case let .checking(chord): return chord
         case let .verdict(verdict): return verdict.chord ?? settings.config.magicChord
         }
@@ -105,6 +103,13 @@ final class MagicKeyDialog: ObservableObject {
         }
     }
 
+    var recordsWhenShown = true
+
+    func shown() {
+        lookUpRecommended()
+        if recordsWhenShown, stage == .idle { startRecording() }
+    }
+
     func lookUpRecommended() {
         MagicChordStatus.queue.async { [chordTakers] in
             let found = chordTakers.takers(of: MagicChord.recommended)
@@ -112,17 +117,8 @@ final class MagicKeyDialog: ObservableObject {
         }
     }
 
-    var allowsRemove: Bool {
-        switch stage {
-        case .idle, .recordingCharacter, .characterRefused: return true
-        case let .verdict(verdict): return verdict.saved
-        case .recording, .checking: return false
-        }
-    }
-
     func startRecording() {
         guard stage != .recording else { return }
-        characterListener.stop()
         stage = .recording
         listener.start { [weak self] state in self?.heard(state) }
     }
@@ -133,94 +129,34 @@ final class MagicKeyDialog: ObservableObject {
         stage = .idle
     }
 
-    func cancelEitherRecording() {
-        cancelRecording()
-        cancelRecordingCharacter()
-    }
-
     func stopListening() {
         listener.stop()
-        characterListener.stop()
         switch stage {
-        case .recording, .recordingCharacter, .characterRefused: stage = .idle
+        case .recording, .refused: stage = .idle
         case let .verdict(verdict) where !verdict.saved && confirming == nil: stage = .idle
         default: break
         }
     }
 
-    func startRecordingCharacter() {
-        guard stage != .recordingCharacter else { return }
-        listener.stop()
-        stage = .recordingCharacter
-        characterListener.start { [weak self] state in self?.heardCharacter(state) }
-    }
-
-    func cancelRecordingCharacter() {
-        guard stage == .recordingCharacter else { return }
-        characterListener.stop()
-        stage = .idle
-    }
-
-    func chooseNone() {
-        guard settings.config.magicChord != nil, settings.config.commandTriggerOn else { return }
-        characterListener.stop()
-        settings.config.commandTriggerOn = false
-        settings.save()
+    private func chooseCharacter(_ character: String) {
         stage = .idle
         finished = true
-    }
-
-    func chooseCharacter() {
-        guard settings.config.magicChord != nil, !settings.config.commandTriggerOn else { return }
-        characterListener.stop()
-        settings.config.commandTriggerOn = true
+        guard character != settings.config.commandTrigger || !settings.config.commandTriggerOn else { return }
+        settings.config.chooseCommandTrigger(character)
+        MagicChordSharing.remember(nil)
+        UIText.magicChord = nil
         settings.save()
-        stage = .idle
-        finished = true
-    }
-
-    private func heardCharacter(_ state: MagicCharacterRecorder.State) {
-        switch state {
-        case let .recorded(character):
-            stage = .idle
-            guard character != settings.config.commandTrigger || !settings.config.commandTriggerOn else { return }
-            settings.config.chooseCommandTrigger(character)
-            settings.save()
-            finished = true
-        case let .refused(typed, problem): stage = .characterRefused(problem.message(typed: typed, language: language))
-        case .cancelled: stage = .idle
-        case .idle, .recording: break
-        }
-    }
-
-    private func stopRecorders() {
-        listener.stop()
-        characterListener.stop()
-        if stage == .recording || stage == .recordingCharacter { stage = .idle }
+        MagicChordStatus.shared.recheck(model: settings)
     }
 
     func recordRecommended() {
-        stopRecorders()
+        cancelRecording()
         begin(MagicChord.recommended, unseen: false)
-    }
-
-    func removeChord() {
-        stopRecorders()
-        settings.config.magicChord = nil
-        UIText.magicChord = nil
-        settings.save()
-        stage = .idle
-        MagicChordStatus.shared.recheck(model: settings)
     }
 
     func tryAnother() {
         stage = .idle
         startRecording()
-    }
-
-    func tryAnotherCharacter() {
-        stage = .idle
-        startRecordingCharacter()
     }
 
     func useAnyway() {
@@ -237,7 +173,7 @@ final class MagicKeyDialog: ObservableObject {
 
     func turnOff(_ confirmation: MagicKeyConfirmation) {
         confirming = nil
-        stopRecorders()
+        cancelRecording()
         stage = .checking(confirmation.chord)
         let chord = confirmation.chord, ids = confirmation.ids, actionKey = settings.config.actionKey
         MagicChordStatus.queue.async { [chordTakers] in
@@ -277,12 +213,16 @@ final class MagicKeyDialog: ObservableObject {
         }
     }
 
-    private func heard(_ state: MagicChordRecorder.State) {
+    private func heard(_ state: MagicKeyRecorder.State) {
         switch state {
-        case let .recorded(chord): begin(chord, unseen: false)
+        case let .character(character): chooseCharacter(character)
+        case let .refused(typed, problem): stage = .refused(problem.message(typed: typed, language: language))
+        case let .chord(chord): begin(chord, unseen: false)
         case let .unseen(chord?): begin(chord, unseen: true)
         case .unseen(nil): showUnknown()
-        case .cancelled: stage = .idle
+        case .cancelled:
+            stage = .idle
+            finished = true
         case .idle, .recording: break
         }
     }
@@ -312,6 +252,7 @@ final class MagicKeyDialog: ObservableObject {
     private func checked(_ chord: KeyShortcut, _ result: MagicChordCheck) {
         guard stage == .checking(chord) else { return }
         guard case let .taken(takers) = result else {
+            self.takers = []
             saveChord(chord)
             stage = .idle
             finished = true
@@ -322,6 +263,7 @@ final class MagicKeyDialog: ObservableObject {
     }
 
     private func saveChord(_ chord: KeyShortcut) {
+        MagicChordSharing.remember(takers.contains { $0.kind == .unknownApp } ? chord : nil)
         settings.config.magicChord = chord
         UIText.magicChord = chord
         settings.save()

@@ -10,7 +10,6 @@ enum MagicKeyImages {
         var chord: KeyShortcut?
         var status: MagicChordCheck?
         var stage: MagicKeyDialog.Stage = .idle
-        var characterOff = false
         var card = false
         var takers: [MagicChordTaker] = []
     }
@@ -75,14 +74,10 @@ enum MagicKeyImages {
             Shot(name: "card-character", chord: nil, card: true),
             Shot(name: "card-chord", chord: MagicChord.recommended, card: true),
             Shot(name: "card-chord-other", chord: optionF5, card: true),
-            Shot(name: "card-chord-none", chord: MagicChord.recommended, characterOff: true, card: true),
             Shot(name: "card-chord-taken", chord: MagicChord.recommended, status: .taken([spotlight]), card: true),
-            Shot(name: "card-none-taken", chord: MagicChord.recommended, status: .taken([spotlight]), characterOff: true, card: true),
             Shot(name: "card-chord-taken-long-name", chord: MagicChord.recommended, status: .taken([outlook]), card: true),
-            Shot(name: "card-none-taken-long-name", chord: MagicChord.recommended, status: .taken([outlook]), characterOff: true, card: true),
             Shot(name: "card-chord-taken-input-source", chord: inputSourceChord, status: .taken([inputSource]), card: true),
             Shot(name: "card-chord-taken-longer-name", chord: MagicChord.recommended, status: .taken([contoso]), card: true),
-            Shot(name: "card-none-taken-longer-name", chord: MagicChord.recommended, status: .taken([contoso]), characterOff: true, card: true),
         ]
     }
 
@@ -92,11 +87,9 @@ enum MagicKeyImages {
             Shot(name: "popover-chord", chord: MagicChord.recommended),
             Shot(name: "popover-chord-other", chord: optionF5),
             Shot(name: "popover-chord-other-taken", chord: optionF5, takers: [raycast]),
-            Shot(name: "popover-none", chord: MagicChord.recommended, characterOff: true),
-            Shot(name: "popover-recording-character", chord: nil, stage: .recordingCharacter),
+            Shot(name: "popover-recording", chord: nil, stage: .recording),
             Shot(name: "popover-recording-chord", chord: MagicChord.recommended, stage: .recording),
-            Shot(name: "popover-recording-chord-empty", chord: nil, stage: .recording),
-            Shot(name: "popover-character-refused", chord: nil, stage: .characterRefused(notASymbol)),
+            Shot(name: "popover-refused", chord: nil, stage: .refused(notASymbol)),
         ]
     }
 
@@ -132,9 +125,9 @@ enum MagicKeyImages {
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         model.config.commandTrigger = "~"
         model.config.magicChord = shot.chord
-        model.config.commandTriggerOn = !shot.characterOff
         MagicChordStatus.shared.check = shot.status
         let dialog = MagicKeyDialog(settings: model, chordTakers: FixedChordTakers(answer: shot.takers))
+        dialog.recordsWhenShown = false
         dialog.stage = shot.stage
         dialog.recommendedTakers = shot.takers
         if shot.card {

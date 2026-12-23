@@ -88,7 +88,7 @@ private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
     ], snapshot: {
         let stats = WeekStatsShared.given
         let save = SettingsWindow.shared.saveOnQuit()
-        return [{ save?() }, { stats?.flushNow() }]
+        return [{ save?() }, { stats?.flushNow() }, ScriptTasks.shared.keepResults()]
     }, completion: completion)
 }
 

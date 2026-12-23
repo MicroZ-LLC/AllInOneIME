@@ -62,7 +62,7 @@ extension Updater {
 
 public enum UpdateRelaunch {
     public static func openArguments(_ app: URL, newInstance: Bool, settings: Bool) -> [String] {
-        (newInstance ? ["-n"] : []) + [app.path] + (settings ? ["--args", "--settings"] : [])
+        (newInstance ? ["-n"] : []) + (settings ? [] : ["-g"]) + [app.path] + (settings ? ["--args", "--settings"] : [])
     }
 
     public static func start(_ app: URL, newInstance: Bool, settings: Bool, open: ([String]) -> (status: Int32, output: String),

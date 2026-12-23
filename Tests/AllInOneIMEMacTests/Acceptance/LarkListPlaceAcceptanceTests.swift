@@ -94,4 +94,55 @@ struct LarkListPlaceAcceptanceTests {
         LarkRun.expectRead(report, LarkConversation.transcript, without: LarkConversation.outside + [Self.second],
                            "a sibling moved elsewhere during read \(read)")
     }
+
+    typealias LastLook = LarkFinalOrderAcceptanceTests
+
+    static func move(_ index: Int, to point: CGPoint) -> (String, String, String) {
+        (LarkRun.name(index), "AXPosition", "^\(point.x),\(point.y)")
+    }
+
+    static func order(_ lines: [String], in report: LarkRun.Report) -> [String] {
+        let text = report["frontText"] ?? ""
+        return lines.compactMap { line in text.range(of: line).map { (line, $0.lowerBound) } }.sorted { $0.1 < $1.1 }.map(\.0)
+    }
+
+    @Test func wrappersThatLeaveTheListAfterTheSecondReadGiveNoConversation() throws {
+        let page = LastLook.Single(LastLook.parts())
+        let composer = try #require(page.nodes.firstIndex { $0.focused }, "premise: no message box")
+        let box = try #require(page.tree.parents[composer], "premise: no wrapper")
+        let toolbar = try #require(page.tree.parents[box], "premise: no outer wrapper")
+        let sets = [box, toolbar].map { Self.move($0, to: CGPoint(x: LarkReal.box.minX, y: 100)) }
+        let (_, report) = try LastLook.duringTheLastLook(page, hiding: [], sets: sets)
+        LarkRun.expectNone(report, of: LarkConversation.transcript, "the wrappers of the message box went above the list")
+    }
+
+    @Test func rowsThatSwapPlacesAfterTheSecondReadAreNeverGivenInTheOldOrder() throws {
+        let page = LastLook.Single(LastLook.parts())
+        let (upper, lower) = (page.index(LarkConversation.messages[1]), page.index(LarkConversation.messages[2]))
+        let (higher, deeper) = (try #require(page.nodes[upper].frame), try #require(page.nodes[lower].frame))
+        let sets = [Self.move(upper - 1, to: deeper.origin), Self.move(upper, to: deeper.origin),
+                    Self.move(lower - 1, to: higher.origin), Self.move(lower, to: higher.origin)]
+        let (control, report) = try LastLook.duringTheLastLook(page, hiding: [], sets: sets)
+        let old = LarkConversation.transcript
+        var new = old
+        new.swapAt(LarkConversation.earlier.count + 1, LarkConversation.earlier.count + 2)
+        #expect(Self.order(old, in: control) == old, "control: nothing moves: \(control["frontText"] ?? "")")
+        #expect(report["front"] != "read" || Self.order(old, in: report) == new,
+                "the rows swapped places, the read gave \(report["frontText"] ?? "")")
+    }
+
+    @Test func aNewestMessageThatBecomesASecureFieldAfterTheSecondReadIsNeverAskedForOrGiven() throws {
+        let page = LastLook.Single(LastLook.parts())
+        let newest = page.index(LarkConversation.messages[3])
+        let outside = try #require(page.nodes.firstIndex { $0.frame == LastLook.elsewhere }, "premise: nothing outside the column")
+        let holder = LarkRun.name(outside)
+        let (control, report) = try LastLook.duringTheLastLook(page, hiding: [], sets: [
+            (LarkRun.name(newest), "AXSubrole", "AXSecureTextField"),
+        ])
+        let before = try LastLook.readsBeforeTheSecondLastValue(control, page, holder: holder)
+        let pieces = (report["axCallList"] ?? "").components(separatedBy: "copy|\(holder)|AXRole|")
+        let after = pieces.dropFirst(before + 1).joined()
+        #expect(!after.contains("copy|\(LarkRun.name(newest))|AXValue|"), "the value of the secure field was asked for")
+        LarkRun.expectNone(report, of: [LarkConversation.messages[3]], "the newest message became a secure field")
+    }
 }

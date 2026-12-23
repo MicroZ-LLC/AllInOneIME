@@ -19,6 +19,7 @@ final class KeyGuard {
     private weak var owner: AnyObject?
     private var presenting = false
     private var publisher: CFRunLoopObserver?
+    private var launches: NSKeyValueObservation?
     private var answering: UInt64?
 
     var disabled = false
@@ -76,7 +77,7 @@ final class KeyGuard {
 
     nonisolated private static func tellFocus(in app: String, epoch: UInt64) {
         guard let chord = keyTap.state.withLock({ $0.attached && $0.focusEpoch == epoch ? $0.chord : nil }),
-              LauncherHotkeys.runningUses(keyCode: chord.keyCode, flags: chord.flags) else { return }
+              LauncherHotkeys.runningUses(keyCode: chord.keyCode, flags: chord.flags) || MagicChordSharing.shares(chord) else { return }
         let none = FocusedField.tellsNoTextField(in: app)
         keyTap.state.withLock { $0.focusTold(noTextField: none, epoch: epoch) }
     }
@@ -125,7 +126,16 @@ final class KeyGuard {
         keyTap.port = made
         keyTap.start(CFMachPortCreateRunLoopSource(nil, made, 0))
         publishEachRound()
+        watchLaunchers()
         log.notice("the key tap is on, on a thread of its own: keys a panel takes are kept from every app")
+    }
+
+    private func watchLaunchers() {
+        launches = NSWorkspace.shared.observe(\.runningApplications, options: .new) { _, change in
+            guard change.kind == .insertion, change.newValue?.contains(where: { LauncherHotkeys.isLauncher($0.bundleIdentifier) }) == true
+            else { return }
+            DispatchQueue.main.async { KeyGuard.shared.focusMayMove() }
+        }
     }
 
     private func publishEachRound() {

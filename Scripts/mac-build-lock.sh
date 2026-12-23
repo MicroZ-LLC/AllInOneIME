@@ -2,10 +2,11 @@
 # The one lock for full Mac test runs, shared by CI and the agents: mac-build-lock.sh <command> [args...]
 # The lock is a directory made with mkdir, its file `pid` naming the holder. A live holder is waited for, a dead one
 # (or a lock without a valid PID over 60 s old) is taken over, and a holder's descendant runs without taking it.
+# In GitHub Actions the wait ends when the step that started this script is gone (a cancelled job).
 #   MAC_BUILD_LOCK_DIR   default ~/agent-work/.mac-build.lock, or ~/.mac-build.lock without ~/agent-work
 #   MAC_BUILD_LOCK_WAIT  whole seconds to wait at most (1800)
 #   MAC_BUILD_LOCK_POLL  seconds between tries, decimals allowed (5)
-# Exits with the command's code; 2 usage or a bad value; 73 the lock can't be made; 75 the wait ran out;
+# Exits with the command's code; 2 usage or a bad value; 73 the lock can't be made; 75 the wait ran out or ended;
 # 129, 130, 143 after HUP, INT, TERM, with the command's process group stopped first.
 
 [ $# -gt 0 ] || { echo "usage: mac-build-lock.sh <command> [args...]" >&2; exit 2; }
@@ -172,10 +173,18 @@ ancestor() {  # PID
   return 1
 }
 
+orphaned() {
+  local parent
+  [ "${GITHUB_ACTIONS:-}" = true ] || return 1
+  parent=$(ps -o ppid= -p $$ | tr -d ' ')
+  [ -n "$parent" ] && [ "$parent" != "$PPID" ]
+}
+
 started=$SECONDS
 last=none
 said=0
 while :; do
+  ! orphaned || fail 75 "stopped waiting for $lock: its CI step is gone"
   holder=$(guarded take)
   status=$?
   [ $status -ne 0 ] || break
