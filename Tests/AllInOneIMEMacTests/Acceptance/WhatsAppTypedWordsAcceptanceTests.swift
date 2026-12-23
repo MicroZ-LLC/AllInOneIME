@@ -68,7 +68,7 @@ struct WhatsAppTypedWordsAcceptanceTests {
 
     @Test(arguments: [1, 2, 4])
     func voiceMessagesAndPhotosWithoutWordsLeaveTheTypingLanguageAsItIs(count: Int) throws {
-        let voice = ["5 seconds", "12 seconds", "1 minute", "40 seconds"].prefix(count).map(W.voice)
+        let voice = ["5 seconds", "12 seconds", "1 minute", "40 seconds"].prefix(count).map { W.voice($0) }
         let photos = Self.times.map { Array(repeating: W.photo(at: $0), count: count) }
         for rows in [voice] + photos + [voice + photos[0] + photos[1]] {
             #expect(Self.decided(Self.whole(rows)) == .english, "premise: WhatsApp's own words are English")

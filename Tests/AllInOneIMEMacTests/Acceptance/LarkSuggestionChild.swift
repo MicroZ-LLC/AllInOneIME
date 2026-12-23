@@ -24,13 +24,14 @@ enum LarkSuggestionChild {
         let folder = TestScratch.temporary("lark-suggestion-child-\(UUID().uuidString)", isDirectory: true)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let main = folder.appendingPathComponent("main.swift"), executable = folder.appendingPathComponent("lark-suggestion")
-        let standIns = folder.appendingPathComponent("StandIns.swift")
+        let standIns = folder.appendingPathComponent("StandIns.swift"), questions = folder.appendingPathComponent("Questions.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
         try LarkSuggestionStandIns.program.write(to: standIns, atomically: true, encoding: .utf8)
+        try LarkSuggestionQuestions.program.write(to: questions, atomically: true, encoding: .utf8)
         let words = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("LarkSuggestion.swift")
         let app = try files.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        let own = [main.path, standIns.path, words.path]
+        let own = [main.path, standIns.path, questions.path, words.path]
         let built = try SourceCompiler.compile(repository: AuditCSource.root, sources: own + app, executable: executable, timeout: 900)
         guard built.status == 0 else { throw Failure(description: "compiling the input method:\n\(built.output)") }
         return executable
@@ -71,6 +72,10 @@ enum LarkSuggestionChild {
         static var wasAfterTheText = false
         static var lines: [String] = []
         static var left: [AllInOneIMEInputController] = []
+        static var model = AutocompleteStubModel()
+        static var store = AutocompleteStore()
+        static var remindersFound = 0
+        static var acting = false
 
         static var line: String? {
             let panel = CandidatePanel.shared
@@ -91,6 +96,8 @@ enum LarkSuggestionChild {
             guard UIText.language == "en" else { fail("the interface speaks \(UIText.language)") }
             standIn(for: hosts)
             Mouse.standIn()
+            Questions.standIn()
+            VoiceOver.standIn()
             KeyGuard.shared.disabled = true
             UpdateController.shared.checksInBackground = false
             (GhostOverlay.invisible, GhostOverlay.watchesPointer, CandidatePanel.invisible) = (true, watchesThePointer, true)
@@ -129,7 +136,9 @@ enum LarkSuggestionChild {
             return true
         }
 
-        static func look() -> LarkSuggestion.Shown {
+        static func look() -> LarkSuggestion.Shown { Questions.quietly { looked() } }
+
+        private static func looked() -> LarkSuggestion.Shown {
             let (overlay, panel, line) = (GhostOverlay.shared, CandidatePanel.shared, field.lineRectangle)
             var shown = LarkSuggestion.Shown()
             if overlay.isVisible {
@@ -161,13 +170,18 @@ enum LarkSuggestionChild {
 
         static func controller(in app: String, typed text: String = "", _ second: LarkSuggestion.Second = .french) -> AllInOneIMEInputController {
             guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { fail("no input controller") }
-            settings = Config.default
+            (settings, model, store) = (Config.default, AutocompleteStubModel(), AutocompleteStore())
             (settings.autocomplete, settings.typeOut, settings.provider, settings.findRaycastScripts) = (true, false, .apple, false)
             settings.magicChord = KeyShortcut(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space")
             var services = made.services
             services.loadSettings = { settings }
-            services.converter = Converter(loadConfig: { settings }, appleModel: AutocompleteStubModel())
-            (services.autocomplete, services.suggestions) = (AutocompleteStore(), SuggestionsServices())
+            services.converter = Converter(loadConfig: { settings }, appleModel: model)
+            (services.autocomplete, services.suggestions) = (store, SuggestionsServices())
+            let parse = services.parseReminder
+            services.parseReminder = { text in
+                remindersFound += 1
+                return parse(text)
+            }
             services.uptime = { Times.session }
             services.secureInputActive = { false }
             services.pointerUsedWithin = { Times.session - max(Mouse.wheelAt, Mouse.buttonAt) < $0 }
@@ -211,26 +225,64 @@ enum LarkSuggestionChild {
             return LarkSuggestion.Placed(app: host.app, known: known, suggestion: suggestion, reminder: reminder)
         }
 
-        static func play(_ round: LarkSuggestion.Round, in app: String) -> LarkSuggestion.Played {
+        static func playAtEachQuestion(_ round: LarkSuggestion.Round, in app: String) -> [LarkSuggestion.Played] {
+            var played: [LarkSuggestion.Played] = []
+            repeat { played.append(play(round, in: app, keysFrom: played.count + 1)) } while Questions.keysCame > 0 && played.count < 40
+            return played
+        }
+
+        static func play(_ round: LarkSuggestion.Round, in app: String, keysFrom question: Int = 0) -> LarkSuggestion.Played {
             Times.session += 100
             var controller = controller(in: app, round.second)
             pump(0.1)
             guard !isAnythingShown else { fail("before anything was typed in \(app): \(look())") }
-            (sent, reminders, wasAfterTheText) = ([], 0, false)
+            (sent, reminders, wasAfterTheText, Questions.keysCame, Questions.placeIsTold, VoiceOver.announced) = ([], 0, false, 0, true, 0)
             round.first.forEach { _ = act($0, in: &controller, atTheKeyTap: round.atTheKeyTap) }
             SelfTest.harnessType(round.typed, controller, field)
-            pump(5) { line != nil }
-            pump(0.2)
-            let start = look()
-            let steps = round.acts.map { act in
+            lines = []
+            count(round.middle, during: nil, from: question, in: controller)
+            pump(5) { line != nil || Questions.keysCame > 0 }
+            pump(Questions.keysCame > 0 ? round.lookedAtAfterAKey : 0.2)
+            var played = LarkSuggestion.Played(lines: lines, text: field.text, start: look(), steps: [])
+            for (index, act) in round.acts.enumerated() {
                 (Times.session, lines) = (Times.session + 0.5, [])
-                let taken = self.act(act, in: &controller, atTheKeyTap: round.atTheKeyTap)
-                let atOnce = look()
+                count(round.middle, during: index, from: question, in: controller)
+                acting = true
+                let taken = self.act(act, in: &controller, atTheKeyTap: round.atTheKeyTap), atOnce = look()
+                acting = false
                 settle(act, afterAKey: round.lookedAtAfterAKey)
-                return LarkSuggestion.Step(taken: taken, text: field.text, sent: sent, reminders: reminders, lines: lines, atOnce: atOnce, later: look())
+                played.steps.append(LarkSuggestion.Step(
+                    taken: taken, text: field.text, sent: sent, reminders: reminders, lines: lines, atOnce: atOnce, later: look()))
             }
-            leave(controller)
-            return LarkSuggestion.Played(start: start, steps: steps)
+            Questions.counts = false
+            (played.keysInTheMiddle, played.announced) = (Questions.keysCame, VoiceOver.announced)
+            if round.middle == nil { leave(controller) } else { clear(controller) }
+            return played
+        }
+
+        private static func count(_ middle: LarkSuggestion.KeysInTheMiddle?, during act: Int?, from question: Int, in controller: AllInOneIMEInputController) {
+            Questions.counts = false
+            guard let middle, middle.act == act else { return }
+            let (asked, found, dismissed) = (model.prompts.count, remindersFound, store.metrics.dismissed)
+            let begun: () -> Bool = {
+                switch middle.counted {
+                case .onceTheModelIsAsked: model.prompts.count > asked
+                case .onceTheReminderIsFound: remindersFound > found
+                case .onceTheSuggestionIsDismissed: store.metrics.dismissed > dismissed
+                case .onceTheActBegins: true
+                case .onceTheActIsOver: !acting
+                }
+            }
+            Questions.count(once: begun, middle.keys, from: question) { key in
+                if !press(key, in: controller, atTheKeyTap: false) { appActs(on: key) }
+            }
+        }
+
+        private static func clear(_ controller: AllInOneIMEInputController) {
+            controller.deactivateServer(field)
+            pump(0.05)
+            GhostOverlay.shared.hide()
+            CandidatePanel.shared.hide()
         }
 
         private static func act(_ act: LarkSuggestion.Act, in controller: inout AllInOneIMEInputController, atTheKeyTap: Bool) -> Bool {
@@ -247,7 +299,9 @@ enum LarkSuggestionChild {
                 settings.autocomplete = false
                 controller.applySettings()
                 controller.showNotice("Autocomplete off", client: nil, lasting: seconds)
+            case let .theFieldTellsItsPlace(told): Questions.placeIsTold = told
             case .leaveTheField: controller.deactivateServer(field)
+            case .enterTheField: controller.activateServer(field)
             case .goToAnotherApp:
                 left.append(controller)
                 controller = self.controller(in: "com.apple.TextEdit")
@@ -317,7 +371,7 @@ enum LarkSuggestionChild {
     MainActor.assumeIsolated {
         Stage.prepare(request.hosts, watchesThePointer: request.watchesThePointer)
         var report = LarkSuggestion.Report()
-        if request.rounds.isEmpty {
+        if request.rounds.isEmpty && request.atEachQuestion.isEmpty {
             for host in request.hosts {
                 report.placed.append(Stage.placed(host))
                 guard let locked = host.locked else { continue }
@@ -327,8 +381,9 @@ enum LarkSuggestionChild {
             }
         } else {
             let known = Stage.learn(first.app)
-            guard known == "like Chrome, under its own name" else { fail("\(first.app) is taken for: \(known)") }
+            guard request.build == nil || known == request.build else { fail("\(first.app) is taken for: \(known)") }
             report.rounds = request.rounds.map { Stage.play($0, in: first.app) }
+            report.atEachQuestion = request.atEachQuestion.map { Stage.playAtEachQuestion($0, in: first.app) }
         }
         guard let told = try? JSONEncoder().encode(report) else { fail("the report can't be told") }
         print("SHOWN " + String(decoding: told, as: UTF8.self))
