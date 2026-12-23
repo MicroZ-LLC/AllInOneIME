@@ -14,6 +14,7 @@ public enum ChromiumApps {
     public static func isBrowser(_ bundleID: String) -> Bool { ChromiumBrowsers.contains(bundleID) }
 
     static let otherApps: Set<String> = ["com.tencent.xinWeChat"]
+    static let brandedChats: Set<String> = ["com.larksuite.larkapp", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu"]
 
     public static func frameworkNames(in bundle: URL) -> [String]? {
         try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
@@ -80,13 +81,16 @@ public enum ChromiumApps {
         public let branded: BrandedChromium
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
+        private let onInternalVolume: (URL) -> Bool
         private let retry: TimeInterval
         private let now: () -> TimeInterval
 
         public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
                     listFrameworks: @escaping (_ bundle: URL) -> [String]? = BrandedChromium.frameworkNames(in:),
+                    onInternalVolume: @escaping (_ bundle: URL) -> Bool = { Mounts().isInternal($0.path) },
                     locate: @escaping (String) -> URL?) {
             (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
+            self.onInternalVolume = onInternalVolume
             branded = BrandedChromium(retry: retry, now: now)
         }
 
@@ -120,6 +124,11 @@ public enum ChromiumApps {
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
+                guard onInternalVolume(bundle) else {
+                    lock.withLock { missing[bundleID] = time }
+                    if ChromiumApps.brandedChats.contains(bundleID.lowercased()) { branded.fail(bundleID, at: time) }
+                    return .neither
+                }
                 let listed = listFrameworks(bundle)
                 guard let names = listed, ChromiumApps.hasChromium(frameworks: names) else {
                     return lock.withLock { apps[bundleID] }

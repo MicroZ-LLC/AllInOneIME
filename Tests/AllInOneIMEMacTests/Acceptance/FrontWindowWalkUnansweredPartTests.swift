@@ -56,7 +56,7 @@ struct FrontWindowWalkUnansweredPartTests {
     func textReadElsewhereStaysWhenAPartDidNotAnswer(timeUp: Bool) throws {
         var tree = FixtureTree("""
         AXWindow (0,0,800,600)
-          AXStaticText (0,0,800,20) val=T12|nl=0
+          AXStaticText (0,60,800,20) val=T12|nl=0
           AXGroup (0,200,800,100)
           AXStaticText (0,400,800,20) val=T12|nl=0
         """)
@@ -84,7 +84,6 @@ private struct LateChildrenTree: AccessibilityTree {
     func answer(childrenOf element: Int) -> AccessibilityAnswer<[Int]> {
         element == late ? .timeUp : tree.answer(childrenOf: element)
     }
-    func answer(focusOf element: Int) -> AccessibilityAnswer<Bool> { tree.answer(focusOf: element) }
     func strings(_ element: Int, _ names: [String]) -> [String: String] { tree.strings(element, names) }
     func parent(of element: Int) -> Int? { tree.parent(of: element) }
     func children(of element: Int) -> [Int] { element == late ? [] : tree.children(of: element) }
