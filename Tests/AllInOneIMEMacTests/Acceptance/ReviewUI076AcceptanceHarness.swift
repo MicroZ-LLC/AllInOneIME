@@ -19,7 +19,7 @@ enum ReviewUI076AppChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("review076-app-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("review076-app-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -62,7 +62,7 @@ enum ReviewUI076InstallerChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("review076-installer-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("review076-installer-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIMEInstaller")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct SettingsSearchInputAliasesTests {
     static let interfaces = ["en", "zh", "zh-Hant"]
 
@@ -128,7 +128,7 @@ private enum SettingsSearchCatalogChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("settings-search-catalog-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("settings-search-catalog-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue55Tests {
     @Test func aTypeOutThatNeverEndsFailsTheScenario() throws {
         let failure = #expect(throws: Issue55Child.Failure.self) { try Issue55Child.run(.typeOut, .modifierHeld, holdingTypeOut: true) }
@@ -176,7 +176,7 @@ enum Issue55Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue55-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue55-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

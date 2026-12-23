@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct TextReplacementsSpellCheckerMacTests {
     @Test func withTheSwitchOffNoSpellCheckerIsEverMade() throws {
         let report = try SpellCheckerChild.run("off")
@@ -72,7 +72,7 @@ enum SpellCheckerChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("spellchecker-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("spellchecker-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

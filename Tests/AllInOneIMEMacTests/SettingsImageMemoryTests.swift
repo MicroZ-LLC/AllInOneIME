@@ -2,9 +2,10 @@ import Darwin
 import Foundation
 import Testing
 
-@Suite(.enabled(if: ExtensionSourceCommandLine.binary != nil, "needs the built app binary (swift build)"), .serialized)
+@Suite(.enabled(if: ExtensionSourceCommandLine.binary != nil, "needs the built app binary (swift build)"), .serialized, .removesItsScratch)
 struct SettingsImageMemoryTests {
     static let limit: UInt64 = 1_200_000_000
+    static let samples = "AllInOneIME-aws-samples-"
 
     static func footprint(_ pid: pid_t) -> UInt64 {
         var usage = rusage_info_v4()
@@ -40,8 +41,9 @@ struct SettingsImageMemoryTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let taken = folder.appendingPathComponent("out/settings.json")
         try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
+        let samplesBefore = Self.sampleFolders()
         let process = try Self.start(["--settings-image", folder.appendingPathComponent("out").path], home: folder)
-        defer { Self.end(process) }
+        defer { Self.end(process, samplesBefore: samplesBefore) }
         while process.isRunning { try await Task.sleep(for: .milliseconds(100)) }
         #expect(process.terminationReason == .exit && process.terminationStatus == 1)
     }
@@ -58,17 +60,26 @@ struct SettingsImageMemoryTests {
         return process
     }
 
-    static func end(_ process: Process) {
+    static func sampleFolders() -> Set<String> {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? []
+        return Set(names.filter { $0.hasPrefix(samples) })
+    }
+
+    static func end(_ process: Process, samplesBefore: Set<String>) {
         if process.isRunning { kill(process.processIdentifier, SIGKILL) }
         process.waitUntilExit()
+        let made = sampleFolders().subtracting(samplesBefore)
+        guard made.count == 1, let name = made.first else { return }
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name))
     }
 
     static func draw(_ option: [String], language: [String] = [], until last: String?) async throws -> URL {
         let folder = TestScratch.temporary("app-images-\(UUID().uuidString)", isDirectory: true)
         let (home, pictures) = (folder.appendingPathComponent("home"), folder.appendingPathComponent("out"))
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let samplesBefore = sampleFolders()
         let process = try start(option + [pictures.path] + language, home: home)
-        defer { end(process) }
+        defer { end(process, samplesBefore: samplesBefore) }
         var (peak, stopped, patience): (UInt64, Bool, ChildPatience) = (0, false, ChildPatience(quiet: 180, atMost: 1200))
         while process.isRunning {
             peak = max(peak, footprint(process.processIdentifier))

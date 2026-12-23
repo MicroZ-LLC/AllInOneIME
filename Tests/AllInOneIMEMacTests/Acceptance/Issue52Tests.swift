@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue52Tests {
     static let limit: TimeInterval = 0.5
 
@@ -85,7 +85,7 @@ enum Issue52Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue52-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue52-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let harness = scratch.appendingPathComponent("Harness.swift")
         try Issue52Harness.swift.write(to: harness, atomically: true, encoding: .utf8)

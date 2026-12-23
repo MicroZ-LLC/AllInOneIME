@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Settings174MacTests {
     @Test func collapsedPageAndChoosingShowTheRightChoices() throws {
         let report = try Settings174Child.report.get()
@@ -166,7 +166,7 @@ private enum Settings174Child {
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("settings174-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("settings174-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: scratch) }
         let home = scratch.appendingPathComponent("home", isDirectory: true)

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Cleanup079ReadingNeverCutAcceptanceTests {
     @Test func aReadingTooLongBesideItsCandidateIsNotDrawn() throws {
         try ReadingChild.run("toolong")
@@ -29,7 +29,7 @@ private enum ReadingChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("cleanup079-reading-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("cleanup079-reading-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)

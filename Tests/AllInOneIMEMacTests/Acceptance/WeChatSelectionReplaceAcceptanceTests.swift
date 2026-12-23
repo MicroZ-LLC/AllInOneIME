@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct WeChatSelectionReplaceAcceptanceTests {
     static let selected = "hello wrold", result = "Hello, world."
     static let weChat: Result<WeChatReplaceChild.Report, Error> = Result { try WeChatReplaceChild.run("wechat") }

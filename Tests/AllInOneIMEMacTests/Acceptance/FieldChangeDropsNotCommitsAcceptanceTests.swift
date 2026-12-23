@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct FieldChangeDropsNotCommitsAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try FieldChangeDropsNotCommitsChild.run(way) }
 

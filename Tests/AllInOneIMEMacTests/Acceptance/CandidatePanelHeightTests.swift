@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelHeightTests {
     @Test func improveOnALongParagraphKeepsTheLastRowsAndTheFooterOnTheScreen() throws {
         try PanelHeightChild.run("improve")
@@ -25,7 +25,7 @@ private enum PanelHeightChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-height-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-height-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
@@ -54,7 +54,7 @@ private enum PanelHeightChild {
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        let log = FileManager.default.temporaryDirectory.appendingPathComponent("panel-height-\(UUID().uuidString).log")
+        let log = TestScratch.temporary("panel-height-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
         defer { try? handle.close(); try? FileManager.default.removeItem(at: log) }

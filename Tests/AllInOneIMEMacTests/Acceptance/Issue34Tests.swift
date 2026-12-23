@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.enabled(if: Issue34Child.macOSAsksBeforeReads, "Paste from Other Apps is macOS 15.4's"))
+@Suite(.enabled(if: Issue34Child.macOSAsksBeforeReads, "Paste from Other Apps is macOS 15.4's"), .removesItsScratch)
 struct Issue34Tests {
     static let copied = "what the user copied"
     static let answer = "first line\nsecond line"
@@ -121,7 +121,7 @@ enum Issue34Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue34-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue34-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let harness = scratch.appendingPathComponent("Harness.swift")
         try Issue34Harness.swift.replacingOccurrences(of: "CAN_PASTE_IN_TERMINAL", with: try canPasteInTerminal())

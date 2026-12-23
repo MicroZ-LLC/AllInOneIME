@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelLayoutTests {
     @Test func belowTheCaretThePinyinCandidatesAreOnTopAndTheRowsUnderThem() throws {
         try LayoutChild.run("below")
