@@ -1,6 +1,7 @@
 import AllInOneIMECore
 import AppKit
 import Foundation
+import os
 
 public struct LauncherHotkey: Equatable, Sendable {
     public var bundleID: String
@@ -19,6 +20,20 @@ public struct LauncherHotkey: Equatable, Sendable {
 public enum LauncherHotkeys {
     public static let raycastID = "com.raycast.macos"
     public static let alfredID = "com.runningwithcrayons.Alfred"
+
+    public static func isLauncher(_ bundleID: String?) -> Bool { bundleID == raycastID || bundleID == alfredID }
+
+    public static let running = OSAllocatedUnfairLock<@Sendable () -> [LauncherHotkey]>(initialState: {
+        installed().filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+    })
+
+    public static func runningUses(keyCode: Int64, flags: UInt64) -> Bool {
+        let launchers = running.withLock { $0 }
+        let modifiers = SymbolicHotkeys.eventFlags.filter { flags & UInt64($0.0) != 0 }.reduce(into: Modifiers()) { $0.formUnion($1.1) }
+        return launchers().contains {
+            Int64($0.keyCode) == keyCode && $0.modifiers.intersection(SymbolicHotkeys.kinds) == modifiers.intersection(SymbolicHotkeys.kinds)
+        }
+    }
 
     public static func raycast(_ value: String?) -> (keyCode: UInt16, modifiers: Modifiers)? {
         guard let parts = value?.split(separator: "-", omittingEmptySubsequences: false).map(String.init),

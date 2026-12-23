@@ -20,11 +20,16 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var seen: [AgentSession]?
     private var replies = AgentReplyCache()
     static let listed = 9
+    var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) }
 
     private override init() {
         watch = UserDefaults.standard.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) } ?? AgentWatch()
         super.init()
+    }
+
+    static func hasRunningTask(_ watch: AgentWatch, now: Date) -> Bool {
+        watch.tasks.contains { !$0.toldWaiting && now.timeIntervalSince($0.started) < 24 * 3600 }
     }
 
     var claude: String { ClaudeSessionMac.claudeURL?.path ?? "claude" }
@@ -155,11 +160,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        let (id, run) = (info["agent"] as? String, info["scriptRun"] as? Int)
+        let (id, result) = (info["agent"] as? String, info[ScriptTasks.resultKey] as? String)
         let update = info[SystemUpdateNotices.userInfoKey] is String ? SystemUpdateNotices.action(response.actionIdentifier) : nil
         DispatchQueue.main.async {
             if let id { MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
-            if let run { MainActor.assumeIsolated { ScriptTasks.shared.openResult(run) } }
+            if let result { MainActor.assumeIsolated { ScriptTasks.shared.openResult(file: result) } }
             if let update { MainActor.assumeIsolated { UpdateController.shared.respond(update) } }
             completionHandler()
         }

@@ -4,7 +4,9 @@
 # from the PR); mac-test and the reproduction check share one job and one checkout, mac-test's token only reads, the
 # review is its own workflow again (pull_request and a validated workflow_dispatch, one concurrency group per PR),
 # the repro steps need the checkout's success, the scope step and the gate fail on a missing or unknown scope, and the
-# gate still needs what it needs. The `trusted` step of both workflows (base allow-list, base SHA pinned through the API,
+# gate still needs what it needs. release-parts builds on GitHub's machine what the release pipeline does, when the apps'
+# build changed, and can only warn. mac-test's test steps run under Scripts/mac-build-lock.sh, the reproduction check under
+# the base's copy of it. The `trusted` step of both workflows (base allow-list, base SHA pinned through the API,
 # the script read at that SHA, the bootstrap path when the base has no checkout script) runs here with a stub `gh`.
 # Offline; no PyYAML.
 #
@@ -189,7 +191,7 @@ class TrustedMixin:
         env = dict(EVENT=event, CI_REPO="owner/name", BASE=base, PUSHED_SHA=pushed, GH_TOKEN="synthetic-token",
                    GITHUB_REPOSITORY="owner/name", GITHUB_EVENT_NAME=event, GITHUB_OUTPUT=str(tmp / "out"),
                    RUNNER_TEMP=str(tmp / "runner"), STUB_CALLS=str(tmp / "calls"), STUB_SHA=sha, STUB_LISTING=listing,
-                   STUB_SCRIPT=script, STUB_FAIL=fail, STUB_TAG_SHA=TAG_SHA)
+                   STUB_SCRIPT=script, STUB_FAIL=fail, STUB_TAG_SHA=TAG_SHA, PR_BASE="")
         ran = bash(run_script(self.trusted_step()), env, cwd=tmp, path=str(bin_dir))
         self.out = dict(line.split("=", 1) for line in (tmp / "out").read_text().splitlines() if "=" in line)
         self.script_path = tmp / "runner" / "ci-checkout.sh"
@@ -700,6 +702,57 @@ class QualityTests(TrustedMixin, unittest.TestCase):
                 self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
 
 
+class ReleasePartsTests(unittest.TestCase):
+    """What the release pipeline builds, on its image and Xcode; it warns, and never turns the gate or the run red."""
+
+    def setUp(self):
+        self.jobs = jobs(read("quality.yml"))
+        self.job = self.jobs["release-parts"]
+        self.head = self.job.split("\n    steps:\n", 1)[0]
+        self.steps = steps(jobs(raw("quality.yml"))["release-parts"])
+
+    def test_it_runs_when_the_apps_build_changed_and_on_a_push_to_a_release_branch(self):
+        self.assertRegex(self.head, r"(?m)^    needs: changes$")
+        self.assertRegex(self.head, r"(?m)^    if: needs\.changes\.outputs\.update == 'true'$")
+
+    def test_it_uses_the_pipelines_image_and_xcode(self):
+        self.assertRegex(self.head, r"(?m)^    runs-on: xcode-27$")
+        self.assertRegex(self.head, r"(?m)^      DEVELOPER_DIR: /Applications/Xcode_27\.1\.app/Contents/Developer$")
+
+    def test_it_only_warns(self):
+        self.assertRegex(self.head, r"(?m)^    continue-on-error: true$")
+        self.assertNotIn("release-parts", self.jobs["gate"])
+        self.assertEqual(step_if(self.steps[-1]), "failure()")
+        self.assertIn("::warning::", run_script(self.steps[-1]))
+        for name, job in self.jobs.items():
+            if name != "release-parts":
+                self.assertNotIn("continue-on-error", job, name)
+
+    def test_its_steps_end_before_the_job_does(self):
+        limit, = re.findall(r"(?m)^    timeout-minutes: (\d+)$", self.head)
+        self.assertLess(sum(map(int, re.findall(r"(?m)^        timeout-minutes: (\d+)$", self.job))), int(limit))
+
+    def test_it_only_reads_and_has_no_secret(self):
+        self.assertEqual(job_permissions(jobs(raw("quality.yml"))["release-parts"]), {"contents": "read"})
+        for word in ("secrets.", "TOKEN", "github.token"):
+            self.assertNotIn(word, self.job)
+        self.assertEqual(re.findall(r"uses: *(\S+)", self.job), ["actions/checkout@v5"])
+        self.assertIn("persist-credentials: false", self.job)
+
+    def test_it_builds_the_parts_in_a_new_folder_and_checks_them(self):
+        ran = [run_script(step).strip() for step in self.steps]
+        order = ["swift package resolve --force-resolved-versions", "make deps",
+                 'make release-parts PARTS_DIR="$RUNNER_TEMP/parts"',
+                 'Scripts/check-release-parts.sh "$RUNNER_TEMP/parts"']
+        self.assertEqual([script for script in ran if script in order], order)
+
+    def test_an_image_without_that_xcode_fails(self):
+        script = run_script(next(step for step in self.steps if "xcodebuild" in step))
+        ran = bash(script, dict(DEVELOPER_DIR="/nonexistent/Developer"))
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertIn("::error::", ran.stdout)
+
+
 class ReviewTests(TrustedMixin, unittest.TestCase):
     def setUp(self):
         self.text = read("review.yml")
@@ -1027,6 +1080,188 @@ if [ -n "$jq_expr" ]; then printf '%s' "$STUB_JSON" | jq -r "$jq_expr"; else pri
                 ran, calls = self.validate(pr)
                 self.assertNotEqual(ran.returncode, 0)
                 self.assertNotIn(pr, calls)
+
+
+LOCK = "Scripts/mac-build-lock.sh"
+
+
+def stub_lock(label):
+    return f"""#!/bin/bash
+hold={label}-$$
+echo "take $hold" >> "$STUB_LOG"
+if [ -n "${{STUB_SCREEN_AFTER_WAIT:-}}" ]; then echo "$STUB_SCREEN_AFTER_WAIT" > "$STUB_SCREEN"; fi
+STUB_HELD=$hold "$@"
+status=$?
+echo "free $hold" >> "$STUB_LOG"
+exit $status
+"""
+
+
+STUB_SWIFT = """#!/bin/sh
+echo "swift $* held=${STUB_HELD:-no}" >> "$STUB_LOG"
+cat "$STUB_SCREEN"
+"""
+STUB_MAKE = """#!/bin/sh
+echo "make $* held=${STUB_HELD:-no} skip=${TEST_SKIP:-}" >> "$STUB_LOG"
+exit "${STUB_STATUS:-0}"
+"""
+STUB_PYTHON = """#!/bin/sh
+echo "python3 held=${STUB_HELD:-no} $*" >> "$STUB_LOG"
+exit "${STUB_STATUS:-0}"
+"""
+
+
+class MacBuildLockTests(unittest.TestCase):
+    def setUp(self):
+        self.job = jobs(raw("quality.yml"))["mac-test"]
+        self.tmp = Path(tempfile.mkdtemp(prefix="ci-lock."))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.bin, self.work, self.runner = self.tmp / "bin", self.tmp / "work", self.tmp / "runner"
+        for folder in (self.bin, self.work / "Scripts", self.runner):
+            folder.mkdir(parents=True)
+        for name in ("log", "output", "env", "summary"):
+            (self.tmp / name).write_text("")
+
+    def executable(self, path, text):
+        path.write_text(text)
+        path.chmod(0o755)
+
+    def log(self):
+        return (self.tmp / "log").read_text().splitlines()
+
+    def run_step(self, name, **extra):
+        step, = [x for x in steps(self.job) if x.startswith(f"      - name: {name}")]
+        env = dict(STUB_LOG=str(self.tmp / "log"), STUB_SCREEN=str(self.tmp / "screen"), RUNNER_TEMP=str(self.runner),
+                   GITHUB_OUTPUT=str(self.tmp / "output"), GITHUB_ENV=str(self.tmp / "env"),
+                   GITHUB_STEP_SUMMARY=str(self.tmp / "summary"), TEST_SKIP="", STUB_HELD="", STUB_SCREEN_AFTER_WAIT="")
+        env.update(extra)
+        return bash(run_script(step), env, cwd=self.work, path=str(self.bin))
+
+    def mac_test(self, screen, status="0"):
+        self.executable(self.work / LOCK, stub_lock("lock"))
+        self.executable(self.bin / "swift", STUB_SWIFT)
+        self.executable(self.bin / "make", STUB_MAKE)
+        (self.work / "Scripts/on-screen-tests.txt").write_text("TestA\nTestB\n")
+        (self.tmp / "screen").write_text("unlocked\n")
+        (self.tmp / "log").write_text("")
+        shutil.rmtree(self.runner / "on-screen-tests", True)
+        return self.run_step("make test-mac", STUB_SCREEN_AFTER_WAIT=screen, STUB_STATUS=status)
+
+    def assert_one_hold(self, lines, expected):
+        self.assertEqual(len(lines), len(expected) + 2, lines)
+        self.assertTrue(lines[0].startswith("take "), lines)
+        hold = lines[0].split()[1]
+        self.assertEqual(lines[1:-1], [line.replace("HOLD", hold) for line in expected])
+        self.assertEqual(lines[-1], f"free {hold}")
+
+    def test_the_job_waits_at_most_30_minutes_per_step_within_its_time_limit(self):
+        head = self.job.split("\n    steps:\n", 1)[0]
+        env = re.search(r"(?m)^    env:\n((?:      .*\n)+)", head + "\n")
+        self.assertIsNotNone(env, "mac-test has no job-level env")
+        self.assertRegex(env.group(1), r'(?m)^      MAC_BUILD_LOCK_WAIT: "1800"')
+        self.assertRegex(head, r"(?m)^    timeout-minutes: 150$")
+
+    def test_the_screen_is_checked_under_the_same_hold_right_before_make_test_mac(self):
+        for screen, skip, record in (("unlocked", "", "ran"), ("locked", "TestA|TestB", "skipped")):
+            with self.subTest(screen=screen):
+                ran = self.mac_test(screen)
+                self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assert_one_hold(self.log(), ["swift Scripts/screen-locked.swift held=HOLD",
+                                                  f"make test-mac held=HOLD skip={skip}"])
+                self.assertEqual((self.runner / "on-screen-tests/on-screen-tests.txt").read_text(), record + "\n")
+                self.assertEqual("::warning::" in ran.stdout, screen == "locked", ran.stdout)
+
+    def test_a_failing_make_test_mac_fails_the_step_and_records_nothing(self):
+        for screen in ("unlocked", "locked"):
+            with self.subTest(screen=screen):
+                ran = self.mac_test(screen, status="2")
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertTrue([x for x in self.log() if x.startswith("make test-mac held=lock-")], self.log())
+                self.assertFalse((self.runner / "on-screen-tests/on-screen-tests.txt").exists())
+
+    def test_make_update_test_runs_under_the_lock_and_its_failure_fails_the_step(self):
+        self.executable(self.work / LOCK, stub_lock("lock"))
+        self.executable(self.bin / "make", STUB_MAKE)
+        for status in ("0", "2"):
+            with self.subTest(status=status):
+                (self.tmp / "log").write_text("")
+                ran = self.run_step("make update-test", STUB_STATUS=status)
+                self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
+                self.assert_one_hold(self.log(), ["make update-test held=HOLD skip="])
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.work, env=dict(os.environ, **GIT_ENV), check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def reproduction(self, base_lock, status="0", broken_git=False):
+        """The step in a checkout whose head and working tree each have a lock script of their own, which skips."""
+        shutil.rmtree(self.work)
+        (self.work / "Scripts").mkdir(parents=True)
+        (self.tmp / "log").write_text("")
+        (self.tmp / "output").write_text("")
+        self.git("init", "-q")
+        (self.work / "Scripts/check-pr-rules.py").write_text("base checker\n")
+        if base_lock is not None:
+            self.executable(self.work / LOCK, base_lock)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        base = self.git("rev-parse", "HEAD")
+        self.executable(self.work / LOCK, "#!/bin/bash\necho pr-lock >> \"$STUB_LOG\"\nexit 0\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "head")
+        head = self.git("rev-parse", "HEAD")
+        self.executable(self.work / LOCK, "#!/bin/bash\necho workspace-lock >> \"$STUB_LOG\"\nexit 0\n")
+        self.executable(self.bin / "python3", STUB_PYTHON)
+        if broken_git:
+            self.executable(self.bin / "git", f'#!/bin/sh\ncase "$*" in *mac-build-lock*) exit 128 ;; esac\n'
+                                              f'exec "{shutil.which("git")}" "$@"\n')
+        ran = self.run_step("The PR's reproduction tests", BASE_SHA=base, HEAD_SHA=head, REPRO_TESTS="SomeTests/one",
+                            REPRO_PREPARE="make deps", STUB_STATUS=status)
+        return ran, base, head
+
+    def assert_checked(self, line, base, head):
+        self.assertIn(f"-I -B {self.runner}/check-pr-rules.py repro --base {base} --head {head} "
+                      "--tests SomeTests/one ", line)
+        self.assertTrue(line.endswith("--prepare make deps"), line)
+
+    def test_the_reproduction_runs_under_the_bases_copy_of_the_lock_script(self):
+        for status in ("0", "1"):
+            with self.subTest(status=status):
+                ran, base, head = self.reproduction(stub_lock("base-lock"), status=status)
+                self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
+                lines = self.log()
+                self.assertEqual(len(lines), 3, lines)
+                self.assertTrue(lines[0].startswith("take base-lock-"), lines)
+                hold = lines[0].split()[1]
+                self.assertTrue(lines[1].startswith(f"python3 held={hold} "), lines)
+                self.assert_checked(lines[1], base, head)
+                self.assertEqual((self.runner / "mac-build-lock.sh").read_text(), stub_lock("base-lock"))
+                self.assertEqual("result=passed" in (self.tmp / "output").read_text(), status == "0")
+
+    def test_a_base_without_the_lock_script_runs_the_reproduction_without_the_lock_and_says_so(self):
+        for status in ("0", "1"):
+            with self.subTest(status=status):
+                ran, base, head = self.reproduction(None, status=status)
+                self.assertEqual(ran.returncode == 0, status == "0", ran.stdout + ran.stderr)
+                self.assertIn("::notice::", ran.stdout)
+                lines = self.log()
+                self.assertEqual(len(lines), 1, lines)
+                self.assertTrue(lines[0].startswith("python3 held=no "), lines)
+                self.assert_checked(lines[0], base, head)
+                self.assertEqual("result=passed" in (self.tmp / "output").read_text(), status == "0")
+
+    def test_an_unreadable_or_empty_lock_script_of_the_base_fails_the_reproduction(self):
+        for label, base_lock, broken in (("empty", "", False), ("git fails", stub_lock("base-lock"), True),
+                                         ("git fails, no script", None, True)):
+            with self.subTest(label):
+                ran, _, _ = self.reproduction(base_lock, broken_git=broken)
+                self.assertNotEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+                self.assertEqual(self.log(), [])
+                self.assertNotIn("result=passed", (self.tmp / "output").read_text())
+
+    def test_pr_rules_runs_the_lock_scripts_tests(self):
+        recipe = re.search(r"(?m)^pr-rules:.*\n((?:\t.*\n)+)", (ROOT / "Makefile").read_text()).group(1)
+        self.assertIn("python3 -B Scripts/test_mac_build_lock.py", recipe)
 
 
 if __name__ == "__main__":

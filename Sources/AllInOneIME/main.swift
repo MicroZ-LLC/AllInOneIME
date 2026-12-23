@@ -88,7 +88,7 @@ private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
     ], snapshot: {
         let stats = WeekStatsShared.given
         let save = SettingsWindow.shared.saveOnQuit()
-        return [{ save?() }, { stats?.flushNow() }]
+        return [{ save?() }, { stats?.flushNow() }, ScriptTasks.shared.keepResults()]
     }, completion: completion)
 }
 
@@ -150,7 +150,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     WeekStatsShared.keepOwnCommands()
     MainActor.assumeIsolated { TranslateModeShared.watchApps() }
     MainActor.assumeIsolated { QuestionHistoryStore.finishForgetAtLaunch(); ICloudSyncController.shared.start() }
-    MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }); MagicChordStatus.shared.recheck(config: LiveConfig.currentIfValid, atStart: true) }
+    MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }); MagicChordStatus.shared.recheckAtStart() }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
         MainActor.assumeIsolated { if !RimeService.shared.isStarted { LaunchWarmUp.run() } }
     }

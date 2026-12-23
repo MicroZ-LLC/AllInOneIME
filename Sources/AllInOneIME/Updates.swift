@@ -426,7 +426,11 @@ final class UpdateController: ObservableObject {
     var updatesInPlace = UpdateLocations.runningIsInstalled
     var now: () -> Date = Date.init
     var checksInBackground = true
-    private var task: Task<Void, Never>?
+    private(set) var task: Task<Void, Never>?
+    var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
+    var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
+    var quietTimer: Timer?
+    lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {
         let notifier = UpdateNotifier(poster: SystemUpdateNotices.shared, defaults: defaults)
         notifier.config = { LiveConfig.currentIfValid }
@@ -459,6 +463,7 @@ final class UpdateController: ObservableObject {
             log.notice("update \(result.from, privacy: .public) → \(result.to, privacy: .public): \(result.ok ? "installed" : (result.error ?? "failed"), privacy: .public)")
         }
         let result = lastResult
+        automaticStarted(after: result)
         Task { await notifier.restarted(after: result) }
         decideFirstShown(after: result)
         clearLeftovers()
@@ -467,7 +472,9 @@ final class UpdateController: ObservableObject {
            let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey) {
             show(manifest)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.checkIfDue() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            self?.checkIfDue()
+        }
     }
 
     private func clearLeftovers() {
@@ -481,7 +488,17 @@ final class UpdateController: ObservableObject {
         }
     }
 
+    func releaseNotes(for version: String) -> URL {
+        guard let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey),
+              let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey),
+              manifest.version == version, let notes = manifest.notesURL.flatMap(URL.init(string:)),
+              notes.scheme == "https" else { return Self.releasesPage }
+        return notes
+    }
+
     func checkIfDue() {
+        activity.used(at: ProcessInfo.processInfo.systemUptime)
+        watchForQuiet()
         guard checksInBackground, task == nil,
               UpdateSchedule.isDue(now: now(), lastSuccess: defaults.object(forKey: Self.successKey) as? Date,
                                    lastAttempt: defaults.object(forKey: Self.attemptKey) as? Date,
@@ -506,24 +523,25 @@ final class UpdateController: ObservableObject {
                 self.defaults.set(self.lastChecked, forKey: Self.successKey)
                 self.defaults.set(found.data, forKey: Self.manifestKey)
                 self.defaults.set(found.signature, forKey: Self.signatureKey)
-                self.show(found.manifest)
+                self.show(found.manifest, userInitiated: userInitiated)
                 log.notice("update check: \(found.manifest.version, privacy: .public) (\(String(describing: found.availability), privacy: .public))")
                 if userInitiated {
                     self.notifier.shown(found.manifest, availability: found.availability)
-                } else {
+                } else if self.automatic.reminds(found.manifest) {
                     await self.notifier.found(found.manifest, availability: found.availability, installable: self.updatesInPlace)
                 }
             case let .failure(error):
                 log.error("update check failed: \(String(describing: error), privacy: .public)")
                 self.state = userInitiated ? .failed(UpdateText.describe(error), before.manifest) : before
             }
+            if case .success = result { self.watchForQuiet() }
             LanguagePackManager.shared.updateSilently()
         }
     }
 
-    private func show(_ manifest: UpdateManifest) {
+    private func show(_ manifest: UpdateManifest, userInitiated: Bool = false) {
         switch updater.availability(of: manifest) {
-        case .available: state = .available(manifest)
+        case .available: state = userInitiated || automatic.includes(manifest) ? .available(manifest) : .idle
         case .needsNewerSystem: state = .needsNewerSystem(manifest)
         case .upToDate: state = .upToDate
         }
@@ -560,12 +578,14 @@ final class UpdateController: ObservableObject {
                     NSApp.terminate(nil)
                 } catch {
                     try? FileManager.default.removeItem(at: staged.folder)
+                    self.automatic.failed(manifest.version, error)
                     self.state = .failed(UpdateText.describe(error), manifest)
                     self.task = nil
                     await self.notifier.installFailed(manifest.version)
                 }
             case let .failure(error):
                 log.error("update failed: \(String(describing: error), privacy: .public)")
+                self.automatic.failed(manifest.version, error)
                 self.state = .failed(UpdateText.describe(error), manifest)
                 self.task = nil
                 await self.notifier.installFailed(manifest.version)
@@ -620,139 +640,6 @@ enum UpdateText {
         guard let date else { return tr("还没检查过", "Not checked yet") }
         let ago = RelativeTime.ago(date, now: now, language: UIText.language, style: .short)
         return tr("上次检查：\(ago)", "Last checked: \(ago)")
-    }
-}
-
-struct UpdateSection: View {
-    @ObservedObject var updates: UpdateController
-    @ObservedObject var model: SettingsModel
-
-    var body: some View {
-        Section {
-            if let result = updates.lastResult { resultRow(result) }
-            status
-            Toggle(isOn: Binding(get: { model.config.checkForUpdates }, set: { model.config.checkForUpdates = $0; model.save() })) {
-                titled(tr("自动检查更新", "Check for updates automatically"),
-                       tr("每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句；只有你点「更新」才会安装。",
-                          "Once a day, in the background; a new version is mentioned here and in the menu bar panel, and only installed when you click Update."))
-            }
-            .disabled(!model.canSave)
-            if model.config.checkForUpdates, !model.config.notifiesUpdates {
-                RestoreDefaultRow(title: tr("有新版本时通知我", "Notify me when a new version is out") + tr("：", ": ") + tr("关", "Off"),
-                                  note: RestoreDefaultRow.defaultIs(tr("开", "On"))) {
-                    model.config.notifiesUpdates = true
-                    model.save()
-                }
-                .disabled(!model.canSave)
-            }
-        } header: {
-            Text(tr("更新", "Updates")).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary).padding(.top, 6)
-        }
-    }
-
-    @ViewBuilder private var status: some View {
-        let now = updates.now()
-        switch updates.state {
-        case .idle, .upToDate:
-            LabeledContent {
-                Button(tr("检查更新", "Check for Updates")) { updates.check(userInitiated: true) }
-            } label: {
-                titled(updates.state == .upToDate ? tr("已经是最新版本", "AllInOneIME is up to date") : tr("软件更新", "Software Update"),
-                       UpdateText.checked(updates.lastChecked, now: now))
-            }
-        case .checking:
-            LabeledContent {
-                ProgressView().controlSize(.small)
-            } label: {
-                titled(tr("正在检查更新…", "Checking for updates…"), UpdateText.checked(updates.lastChecked, now: now))
-            }
-        case let .available(m):
-            LabeledContent {
-                Button(updates.updatesInPlace ? tr("更新到 \(m.version)", "Update to \(m.version)") : tr("下载…", "Download…")) {
-                    updates.install()
-                }
-                .buttonStyle(.borderedProminent)
-            } label: {
-                titled(UpdateText.available(m.version), details(m, extra: updates.updatesInPlace
-                    ? tr("下载、校验后安装，输入法自动重启；设置、语言包、学到的词和扩展都保留。",
-                         "Downloaded, verified and installed; the input method restarts by itself. Your settings, language packs, learned words and extensions stay.")
-                    : tr("这份不是装好的那份（~/Library/Input Methods），请下载安装程序。",
-                         "This copy isn't the installed one (~/Library/Input Methods); download the installer instead.")))
-            }
-            notesLink(m)
-        case let .needsNewerSystem(m):
-            LabeledContent {
-                Button(tr("检查更新", "Check for Updates")) { updates.check(userInitiated: true) }
-            } label: {
-                titled(tr("AllInOneIME \(m.version) 需要 macOS \(m.minimumSystemVersion) 或更新", "AllInOneIME \(m.version) needs macOS \(m.minimumSystemVersion) or later"),
-                       details(m, extra: UpdateText.checked(updates.lastChecked, now: now)))
-            }
-        case let .downloading(m, share):
-            LabeledContent {
-                ProgressView(value: share ?? 0).frame(width: 140)
-            } label: {
-                titled(tr("正在下载 \(m.version)…", "Downloading \(m.version)…"),
-                       share.map { tr("已下载 \(Int($0 * 100))%", "\(Int($0 * 100))% downloaded") } ?? tr("正在连接…", "Connecting…"))
-            }
-        case let .installing(m):
-            LabeledContent {
-                ProgressView().controlSize(.small)
-            } label: {
-                titled(tr("正在安装 \(m.version)…", "Installing \(m.version)…"),
-                       tr("AllInOneIME 马上重启，设置窗口会再打开。", "AllInOneIME restarts in a moment, and the settings window opens again."))
-            }
-        case let .failed(message, m):
-            LabeledContent {
-                Button(tr("再试一次", "Try Again")) {
-                    if m != nil, case .available = updates.updater.availability(of: m!) { updates.install() } else { updates.check(userInitiated: true) }
-                }
-            } label: {
-                titled(m.map { tr("没能更新到 \($0.version)", "Couldn't update to \($0.version)") } ?? tr("没能检查更新", "Couldn't check for updates"),
-                       message)
-            }
-            .foregroundStyle(.primary)
-            if let m { notesLink(m) }
-        }
-    }
-
-    private func resultRow(_ result: UpdateResult) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(result.ok ? tr("已从 \(result.from) 更新到 \(result.to)。", "Updated from \(result.from) to \(result.to).")
-                               : tr("更新到 \(result.to) 没成功，仍是 \(result.from)：", "The update to \(result.to) didn't go in; this is still \(result.from): ")
-                                 + (result.error ?? ""))
-                if let failure = result.launchError {
-                    Text(tr("更新后它没能自己重新启动（\(failure)），是之后才启动的。", "It didn't start again by itself after the update (\(failure)); it started later."))
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                if SystemIdentity.moved(result) {
-                    Text(UpdateText.moved).font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(result.ok ? Color.green : Color.orange)
-        }
-    }
-
-    private func notesLink(_ m: UpdateManifest) -> some View {
-        LabeledContent(tr("更新内容", "Release notes")) {
-            if let notes = m.notesURL.flatMap(URL.init(string:)), notes.scheme == "https" {
-                Link(tr("在 GitHub 上看", "Read on GitHub"), destination: notes)
-            }
-        }
-    }
-
-    private func details(_ m: UpdateManifest, extra: String) -> String {
-        [m.summary(chinese: UIText.chinese), extra].compactMap { $0 }.joined(separator: "\n")
-    }
-
-    private func titled(_ title: String, _ note: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
 

@@ -82,15 +82,15 @@ struct ItemIconsTests {
         #expect(icons.icon("/a") != nil && icons.icon("/c") != nil && icons.icon("/b") == nil)
     }
 
-    @Test func finderIconsAreDrawnAtTheRowsSize() throws {
+    @Test func finderIconsAreDrawnSharpEnoughForTheRowsPeakSize() throws {
         let folder = TestScratch.temporary("ItemIconsTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let image = try #require(ItemIcons.finderIcon(folder.path))
         #expect(image.size == NSSize(width: ItemIcons.size, height: ItemIcons.size))
         let bitmap = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
-        let pixels = Int(ItemIcons.size * ItemIcons.scale)
-        #expect(bitmap.width == pixels && bitmap.height == pixels, "\(bitmap.width) x \(bitmap.height), not \(pixels) x \(pixels)")
+        let least = Int((ItemIcons.size * 1.12 * ItemIcons.scale).rounded(.up))
+        #expect(bitmap.width >= least && bitmap.height >= least, "\(bitmap.width) x \(bitmap.height), needs \(least)")
         #expect(ItemIcons.finderIcon(folder.appendingPathComponent("gone.txt").path) == nil)
     }
 

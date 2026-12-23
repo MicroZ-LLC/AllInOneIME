@@ -75,14 +75,18 @@ struct AuditEKeyTapCallbackTests {
         let copy = directory.appendingPathComponent(source.lastPathComponent)
         let code = try String(contentsOf: source, encoding: .utf8)
             .replacingOccurrences(of: "CGEvent.tapEnable(", with: "TestPort.tapEnable(")
-        try (code + "\n" + harness).write(to: copy, atomically: true, encoding: .utf8)
+            .replacingOccurrences(of: "guard AXIsProcessTrusted() else {", with: "guard tapTrusted() else {")
+            .replacingOccurrences(of: "if AXIsProcessTrusted() {", with: "if tapTrusted() {")
+        try (code + "\n" + harness + "\n" + MagicChordTakeoverKeyTapAcceptanceTests.harness
+            + "\n" + MagicChordOutsideFieldAcceptanceTests.harness
+            + "\n" + SharedCombinationHarness.swift).write(to: copy, atomically: true, encoding: .utf8)
         return copy.path
     }
 
     static let harness = #"""
     import AllInOneIMECore
 
-    private func AXIsProcessTrusted() -> Bool { false }
+    private func tapTrusted() -> Bool { false }
 
     // Let detach overtake a pending enable if it can. If the two are serialized, finish the enable first.
     private enum TestPort {
@@ -174,6 +178,9 @@ struct AuditEKeyTapCallbackTests {
             case "tap-de-ghost-command-v": FollowUpDETap.ghostCommandV()
             case "tap-de-command-v-delivered": FollowUpDETap.commandVDelivered()
             case "tap-de-enable-thread": FollowUpDETap.enableThread()
+            case let name where name.hasPrefix("tap-takeover-"): TakeoverTap.run(name)
+            case let name where name.hasPrefix("tap-outside-"): OutsideTap.run(name)
+            case let name where name.hasPrefix("tap-shared-"): SharedCombination.run(name)
             default: exit(3)
             }
         }

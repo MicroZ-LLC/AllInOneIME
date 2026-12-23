@@ -116,7 +116,7 @@ struct MagicKeyDialogStateWiringAcceptanceTests {
         #expect(save.lowerBound < finished.lowerBound, "checked finishes before it saves the chord")
         let free = Self.innermostBlock(around: finished.lowerBound, in: checked)
         #expect(Self.find(#"stage\s*=\s*(Stage)?\.idle"#, in: String(free)) != nil,
-                "a free combination leaves the stage at .checking, so it cannot be removed after reopening: \(free)")
+                "a free combination leaves the stage at .checking, so it does not listen after reopening: \(free)")
     }
 
     @Test func noFunctionFinishesWhileTheStageCanStillBeChecking() throws {

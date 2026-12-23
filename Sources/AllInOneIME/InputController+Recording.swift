@@ -18,6 +18,7 @@ extension AllInOneIMEInputController {
     }
 
     private func handleEvent(_ event: NSEvent, client: IMKTextInput?) -> Bool {
+        MainActor.assumeIsolated { UpdateController.shared.lastKey = ProcessInfo.processInfo.systemUptime }
         switch event.type {
         case .keyDown:
             return MainActor.assumeIsolated { handleKeyDown(event, client: client) }

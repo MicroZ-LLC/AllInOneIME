@@ -62,6 +62,7 @@ public protocol UpdateNoticePoster: AnyObject {
 public final class UpdateNotifier {
     public static let notifiedKey = "updateLastNotified"
     public static let installingKey = "updateInstallingFromNotice"
+    public static let reminderKey = "updateReminder"
 
     public var poster: any UpdateNoticePoster
     public var defaults: UserDefaults
@@ -69,6 +70,7 @@ public final class UpdateNotifier {
     public var turnOff: () throws -> Void
     public var install: () -> String?
     public var openAbout: () -> Void
+    public var now: () -> Date = Date.init
     private var posting = false
 
     public init(poster: any UpdateNoticePoster, defaults: UserDefaults = .standard, configURL: URL = Config.defaultURL) {
@@ -82,13 +84,22 @@ public final class UpdateNotifier {
 
     public var lastNotified: String? { defaults.string(forKey: Self.notifiedKey) }
 
-    private func isNew(_ version: String) -> Bool {
-        lastNotified.map { SemVer.compare(version, $0) > 0 } ?? true
+    private var reminder: UpdateReminder? {
+        defaults.data(forKey: Self.reminderKey).flatMap { try? JSONDecoder().decode(UpdateReminder.self, from: $0) }
+    }
+
+    private func isOlder(_ version: String) -> Bool {
+        lastNotified.map { SemVer.compare(version, $0) < 0 } ?? false
     }
 
     private func wants(_ version: String) -> Bool {
-        guard let config = config(), config.checkForUpdates, config.notifiesUpdates else { return false }
-        return isNew(version)
+        guard let config = config(), config.checkForUpdates, config.notifiesUpdates, !isOlder(version) else { return false }
+        return UpdateReminder.isDue(version, after: reminder, now: now())
+    }
+
+    private func remember(_ reminder: UpdateReminder) {
+        defaults.set(try? JSONEncoder().encode(reminder), forKey: Self.reminderKey)
+        defaults.set(reminder.version, forKey: Self.notifiedKey)
     }
 
     @discardableResult
@@ -104,13 +115,14 @@ public final class UpdateNotifier {
         }
         guard allowed, wants(manifest.version) else { return false }
         await poster.post(.available(manifest))
-        defaults.set(manifest.version, forKey: Self.notifiedKey)
+        remember(UpdateReminder.adding(manifest.version, to: reminder, now: now()))
         return true
     }
 
     public func shown(_ manifest: UpdateManifest, availability: UpdateAvailability) {
-        guard availability == .available, isNew(manifest.version) else { return }
-        defaults.set(manifest.version, forKey: Self.notifiedKey)
+        guard availability == .available, !isOlder(manifest.version) else { return }
+        let times = reminder.flatMap { $0.version == manifest.version ? $0.times : nil } ?? 1
+        remember(UpdateReminder(version: manifest.version, times: times, last: now()))
     }
 
     public func respond(_ action: UpdateNoticeAction) throws {

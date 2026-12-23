@@ -17,13 +17,21 @@ final class MagicChordStatus: ObservableObject {
         recheck(config: model.loadError == nil ? model.config : nil)
     }
 
-    func recheck(config: Config?, atStart: Bool = false) {
+    func recheck(config: Config?) {
+        run(logsTaken: false) { config }
+    }
+
+    func recheckAtStart() {
+        run(logsTaken: true) { try? Config.load(from: Config.defaultURL) }
+    }
+
+    private func run(logsTaken: Bool, load: @escaping @Sendable () -> Config?) {
         guard !frozen else { return }
-        let chord = config?.magicChord
         let takers = MacChordTakers.system
         Self.queue.async {
+            let config = load()
             let result = MagicChordRecheck(switches: .system, takers: takers).run(config)
-            if atStart, let chord, case let .taken(takers)? = result {
+            if logsTaken, let chord = config?.magicChord, case let .taken(takers)? = result {
                 let names = takers.map(\.name).joined(separator: ", ")
                 Self.log.notice("magic key combination \(MagicChord.spokenName(chord, language: "en")) taken by \(names)")
             }

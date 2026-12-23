@@ -54,30 +54,38 @@ struct LarkPopoverAcceptanceTests {
                 "the messages are not all there in screen order: \(text)")
     }
 
+    static let withText = LarkAhead(overlayRoles, Place.allCases) { try window($0, $1) }
+
     @Test(arguments: overlayRoles, Place.allCases)
-    func theTextOfAnOverlayInTheMessageListIsNotGivenAndTheMessagesAre(role: String, place: Place) throws {
-        let report = try LarkRun.run(try Self.window(role, place))
+    func theTextOfAnOverlayInTheMessageListIsNotGivenAndTheMessagesAre(role: String, place: Place) async throws {
+        let report = try await Self.withText.run(try Self.window(role, place))
         LarkRun.expectRead(report, LarkConversation.transcript, without: LarkConversation.outside + [Self.overlayText],
                            "\(role), \(place)")
         Self.expectInOrder(report)
     }
 
+    static let plainGroups = LarkAhead([kAXGroupRole as String], Place.allCases) { try window($0, $1) }
+
     @Test(arguments: Place.allCases)
-    func theSameShapeAsAPlainGroupGivesItsTextAsAMessage(place: Place) throws {
-        let report = try LarkRun.run(try Self.window(kAXGroupRole as String, place))
+    func theSameShapeAsAPlainGroupGivesItsTextAsAMessage(place: Place) async throws {
+        let report = try await Self.plainGroups.run(try Self.window(kAXGroupRole as String, place))
         LarkRun.expectRead(report, LarkConversation.transcript + [Self.overlayText], "a group, \(place)")
         Self.expectInOrder(report)
     }
 
+    static let withAPage = LarkAhead(overlayRoles, Place.allCases) { try window($0, $1, holding: .page) }
+
     @Test(arguments: overlayRoles, Place.allCases)
-    func aPageInsideAnOverlayInTheMessageListStillMeansNothingIsTaken(role: String, place: Place) throws {
-        let report = try LarkRun.run(try Self.window(role, place, holding: .page))
+    func aPageInsideAnOverlayInTheMessageListStillMeansNothingIsTaken(role: String, place: Place) async throws {
+        let report = try await Self.withAPage.run(try Self.window(role, place, holding: .page))
         LarkRun.expectNone(report, of: LarkConversation.transcript + [Self.overlayText], "a page in \(role), \(place)")
     }
 
+    static let withADialog = LarkAhead(overlayRoles, Place.allCases) { try window($0, $1, holding: .dialog) }
+
     @Test(arguments: overlayRoles, Place.allCases)
-    func aDialogInsideAnOverlayInTheMessageListStillRefusesThePage(role: String, place: Place) throws {
-        let report = try LarkRun.run(try Self.window(role, place, holding: .dialog))
+    func aDialogInsideAnOverlayInTheMessageListStillRefusesThePage(role: String, place: Place) async throws {
+        let report = try await Self.withADialog.run(try Self.window(role, place, holding: .dialog))
         LarkRun.expectNone(report, of: LarkConversation.transcript + [Self.overlayText], "a dialog in \(role), \(place)")
     }
 }

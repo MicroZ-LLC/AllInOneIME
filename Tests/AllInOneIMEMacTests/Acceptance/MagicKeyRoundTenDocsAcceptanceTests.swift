@@ -11,16 +11,20 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
     }
 
     static let englishTexts = [
-        "Click to record", "Press up to two keys…", "Press Esc to cancel.", "A key combination works anywhere.",
-        "Raycast uses ⌥␣. Change it there, or pick another.",
+        "Press a symbol or a key combination…", "A symbol works at line start, a key combination anywhere.",
+        "Raycast may use ⌥␣.",
+        "In text fields it opens AllInOneIME; elsewhere, the other app.",
+        "Without Accessibility, it opens the other app in text fields too.",
         "That key combination didn't arrive. macOS or another app may use it.",
         "Saved. Spotlight still uses ⌘␣; turn it off in System Settings.",
         "⌃A edits text and controls terminals.",
     ]
 
     static let chineseTexts = [
-        "点按以录制", "按下组合键（最多两个键）…", "按 Esc 取消。", "组合键在哪里都能用。",
-        "Raycast 占用了 ⌥␣。请在该 App 里改掉，或换一个。",
+        "按一个符号或组合键…", "符号在行首能用，组合键在哪里都能用。",
+        "Raycast 可能占用了 ⌥␣。",
+        "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
+        "没有『辅助功能』权限，在文本框里它也打开那个 App。",
         "没有收到这个组合键。可能被 macOS 或别的 App 占用了。",
         "已保存。聚焦仍在用 ⌘␣，请在系统设置里关掉它。",
         "⌃A 是文本编辑和终端的快捷键。",
@@ -42,7 +46,8 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
 
     @Test func neitherSettingsPageStillHasAnOldText() throws {
         let old = ["Change it in Raycast", "Another app may be using it.", "Turn off Spotlight's", "Press a key combination…",
-                   "请在 Raycast 里改掉", "可能被别的 App 占用了", "请在系统设置里关掉聚焦的", "请按组合键…", "用于编辑文本和终端"]
+                   "请在 Raycast 里改掉", "可能被别的 App 占用了", "请在系统设置里关掉聚焦的", "请按组合键…", "用于编辑文本和终端",
+                   "Change it there", "you change it in that app", "changed in that app", "请在该 App 里改掉", "到那个 App 里改"]
         for path in ["docs/settings.md", "docs/zh-CN/settings.md"] {
             let text = try Self.squashed(path)
             for part in old { #expect(!text.contains(part.components(separatedBy: .whitespaces).joined()), "\(path) still says \"\(part)\"") }
@@ -51,7 +56,8 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
 
     @Test func noDocAndNoChangeFragmentStillHasAnOldText() throws {
         let old = ["Change it in Raycast", "Another app may be using it.", "Turn off Spotlight's", "Press a key combination…",
-                   "请在 Raycast 里改掉", "可能被别的 App 占用了", "请在系统设置里关掉聚焦的", "请按组合键…", "用于编辑文本和终端"]
+                   "请在 Raycast 里改掉", "可能被别的 App 占用了", "请在系统设置里关掉聚焦的", "请按组合键…", "用于编辑文本和终端",
+                   "Change it there", "you change it in that app", "changed in that app", "请在该 App 里改掉", "到那个 App 里改"]
         let fragments = try FileManager.default.contentsOfDirectory(atPath: MagicKeyDocsAcceptanceTests.root.appendingPathComponent("changes").path)
             .filter { $0.hasSuffix(".md") && $0 != "README.md" }.map { "changes/" + $0 }
         for path in try MagicKeyDocsAcceptanceTests.markdownFiles() + fragments {
@@ -60,9 +66,8 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
         }
     }
 
-    @Test func theEnglishPageDescribesTheDimmedGroupsTheWarningTheLongNameAndTheWideSpaceKey() throws {
+    @Test func theEnglishPageDescribesTheWarningTheLongNameAndTheWideSpaceKey() throws {
         let text = try Self.flat("docs/settings.md")
-        #expect(text.contains("dimmed"), "the dimmed group is not described")
         #expect(text.contains("in the middle") && text.contains("VoiceOver"), "the shortened long name and VoiceOver are not described")
         #expect(text.contains("16"), "the 16 characters that stay are not named")
         #expect(text.contains("parenthes"), "the dropped parenthetical is not described")

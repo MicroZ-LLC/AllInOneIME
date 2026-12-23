@@ -245,54 +245,17 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
 
 How to build, test and change AllInOneIME: [Development details](docs/development.md), and [AGENTS.md](AGENTS.md), the rules every change follows.
 
-Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.json, signed with the releases' own key):
+Releasing a version. The release pipeline, [AllInOneIME-release](https://github.com/MicroZ-LLC/AllInOneIME-release), builds,
+signs, notarizes and publishes it from one commit here; its README has the owner's part and what to do when a job fails.
+The in-app updater reads https://allinoneime.com/update-v2.json, signed with the releases' own key. The core stays pinned
+by `revision:` to the end: the pipeline refuses `exact:`.
 
 1. The core's version, in [the core's repository](https://github.com/MicroZ-LLC/AllInOneIME-Core): a pull request on
    its `release-<version>` bumps `Sources/AllInOneIMECore/AppVersion.swift`; merge it once its Quality gate passes
-   (with a merge commit). Don't tag it yet: a tag is never moved, so it waits until this Mac has passed its checks
-   with that commit (the end of step 2).
-2. The release commit, here, on a branch `<version>/release` off `release-<version>`:
-   - Pin the core's merged version commit, by revision as during the cycle: `coreRevision` in `Package.swift` takes
-     it, then `swift package resolve`.
-   - Bump the three Info.plists (`AppVersionTests` checks they agree with the core's `AppVersion.swift`).
-   - Write the changelogs: `mkdir -p build && python3 Scripts/changelog.py release <version> <YYYY-MM-DD> >
-     build/release-notes.md` dates the unreleased section of both, with the fragments in `changes/` added to it (each
-     change writes one, AGENTS.md rule 15), removes the fragments with `git rm`, and saves the release notes for step 6
-     (`python3 Scripts/changelog.py preview` prints them beforehand, changing nothing).
-   - `make lint`, then commit all of it (`Package.swift`, `Package.resolved`, the Info.plists, the changelogs, the
-     removed fragments) and open a pull request into `release-<version>`. Merge it once its "Quality gate" and
-     "review" pass.
-   - On an unlocked Mac, `make test-screen`: the tests that need windows drawn on screen, which CI skips while the Mac
-     mini's screen is locked (its Quality run says so in a warning and in its summary, and the weekly health report
-     counts the runs that skipped them). Not optional unless the release commit's own Quality run didn't skip them.
-   - Only now, with the gate, `make test-screen` and the on-screen checks passed on that commit, tag the core:
-     `git push <the core's remote> <the pinned commit>:refs/tags/v<version>`. That is the commit the release pins, and
-     the tag the Windows shell (MicroZ-LLC/AllInOneIME-Windows) builds on. The core's "Release tags" rule refuses to
-     move or delete it: a core bug found after this needs a new version.
-   - Pin the tag, in a second small pull request into `release-<version>`: in `Package.swift`, the core's dependency
-     takes `exact: "<version>"` in place of `revision: coreRevision` (and the `coreRevision` constant goes); then
-     `swift package resolve`, which writes the version and the same commit into `Package.resolved`. `make core-pin`
-     checks the pair, that the tag is the pinned commit and that the core's `AppVersion.string` is `<version>`. The
-     core's code is the same commit's as before, so nothing but the pin's form changes.
-3. The release pull request, from `release-<version>` into `mainline` (its gate checks the pin as a release's again:
-   `exact:`, tagged). Merge it once its "Quality gate" and "review" pass, then tag its merge commit:
-   `git fetch origin && git tag v<version> <its merge commit> && git push origin v<version>`. Steps 4 to 8 work
-   from that tag (`git checkout v<version>`).
-4. `make dmg NOTARY_PROFILE=<profile>`: `build/AllInOneIME-<version>.dmg` with its `.sha256`, and
-   `build/AllInOneIME-<version>-update.zip` (both apps, as the disk image's installer carries them). The apps and the
-   image are signed with the Developer ID Application certificate in the keychain, and the image is notarized with
-   that `xcrun notarytool` keychain profile and stapled. The input method carries the Developer ID provisioning profile
-   (`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`, `DIST_PROFILE`), which grants its keychain entitlements;
-   the build stops if the profile doesn't list the signing certificate, provision all devices, or have 30 days left
-   (`Scripts/profile-entitlements.sh`) or the signature lacks the keychain entitlements, and runs the signed input method
-   once (macOS kills one whose profile doesn't fit). An empty `DIST_PROFILE` stops it too: a release without the
-   entitlements would lose sight of every key that moved into iCloud Keychain.
-   The profile lists the team's three Developer ID Application certificates (all G1) only: before signing with another
-   (a G2 one), make a new profile in the developer portal (by hand: the App ID's signing isn't left to Xcode) that lists
-   it, and commit it.
-5. When the Chinese pack's data changed (`PACK_VERSION` raised in the Makefile: 1.1.0, with 0.7.7, has rime-ice's Lua
-   scripts and lunar database in its `lua/`, Quick's data and the Cangjie shape codes' table, none of which the app
-   carries any more), publish the pack **before** the app: `make deps && make pack` builds
+   (with a merge commit). That commit, the branch's tip, is the core the release ships. Don't tag it yet: a tag is never
+   moved, so it waits until the release is out (step 8).
+2. When the Chinese pack's data changed (`PACK_VERSION` raised in the Makefile), publish the pack **before** the app, by
+   hand (the pipeline only checks that its release is there): `make deps && make pack` builds
    `build/packs/zh-pinyin-<version>.tar.xz`, its `.sha256` and its `packs.json` entry (`.json`, whose minimum app version
    is `PACK_MIN_APP`); check it (`tar -tJf` lists `lua/date_translator.lua`, `lua/lunar.db`, `lua/LICENSE`,
    `quick5.schema.yaml` and `aux_code/cangjie5_quick_code.txt`, and no `bopomofo` or `wubi86` file); upload the archive
@@ -301,34 +264,87 @@ Releasing a version (the in-app updater reads https://allinoneime.com/update-v2.
    now (each saved as a file; zh-pinyin 1.0.0's too: 0.7.6 and earlier keep getting it, since 1.1.0's minimum app
    version hides it from them, and they would refuse its `lua/` and lose the Moqi, Xiaohe and Wubi tables) writes
    `packs.json` and signs it into `packs.json.sig`; commit and push both there. Check that
-   `AllInOneIME --install-pack zh-pinyin --packs-dir <an empty folder>` installs the new version. Only then the app (step
-   6): once it is out, it updates a 1.0.0 it finds to the new pack by itself (`LanguagePackAutoUpdate`), and Settings →
-   Common's Download gets it at once; an app published first would type pinyin without rime-ice's Lua features until the
-   pack is. `make app` (so `make dmg` too) stops if anything GPL is in the bundle (`Scripts/check-bundle-licenses.sh`).
-6. Upload both to the GitHub release `v<version>` (on the tag of step 3) and publish it, with `build/release-notes.md` as its notes, a summary
-   added atop each language (`**New:** …`, `**新功能：** …`) and the disk image's SHA-256 line at the end, as earlier
-   releases have them.
-7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"` (a sentence or two each): writes
-   `public/update-v2.json` in the website's repository, MicroZ-LLC/AllInOneIME-site, checked out beside this one
-   (`../AllInOneIME-site`, or where `SITE_DIR` says) (version, build and minimum macOS read from the apps, the asset's address, size and SHA-256,
-   the release notes' address and the summary) and signs it into `update-v2.json.sig` with the key from the login keychain
-   (`allinoneime-releases-signing`; macOS may ask to allow access). Commit both there, in the website's repository, and don't push them yet.
-   0.7.1 and later read update-v2.json;
-   `update.json` (and its `.sig`), which 0.7.0 and earlier read, is written as well only for a release whose apps still
-   have the old system identity, 0.7.1 (the last version those can install), and is left as it is from 0.7.2 on: it names
-   0.7.1 for good, which moves AllInOneIME to the new identity.
-   0.7.2's summary (what 0.7.1 shows before it installs it) says that macOS asks again for the permissions given to
-   AllInOneIME, for instance `UPDATE_SUMMARY_EN="AllInOneIME gets its own system identity: your settings and keys come
-   along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation,
-   Contacts, Reminders, Notifications); About says which."` and `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会
-   带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`.
-8. Push that commit to the website's repository's `main`, which deploys the site (its `Deploy` workflow), only once the release's assets download: the apps check once a day,
-   and `AllInOneIME --check-update` shows what they see.
-9. In [the core's repository](https://github.com/MicroZ-LLC/AllInOneIME-Core), a pull request from `release-<version>`
-   into its `mainline`; merge it (a merge commit). Then cut the next `release-<next>` from `mainline` in both
-   repositories together, and here open the next cycle with a pull request into the new `release-<next>` that pins
-   the core by revision again: `revision: coreRevision` with `coreRevision` the head of the core's `release-<next>`,
-   then `swift package resolve` (`make core-pin` fails on a cycle pinned to another release's `exact:`).
+   `AllInOneIME --install-pack zh-pinyin --packs-dir <an empty folder>` installs the new version. Once the app is out, it
+   updates an older pack it finds by itself (`LanguagePackAutoUpdate`); an app published first would lack what the new
+   pack brings until the pack is.
+3. The release commit, here, on a branch `<version>/release` off `release-<version>`:
+   - Pin the core's commit of step 1, by revision as during the cycle: `coreRevision` in `Package.swift` takes it, then
+     `swift package resolve`.
+   - Bump the three Info.plists: the version (`AppVersionTests` checks they agree with the core's `AppVersion.swift`) and
+     one build number, higher than the last release's.
+   - Write the changelogs: `mkdir -p build && python3 Scripts/changelog.py release <version> <YYYY-MM-DD>
+     --summary-en "…" --summary-zh "…" > build/release-notes.md` dates the unreleased section of both, with the fragments
+     in `changes/` added to it (each change writes one, AGENTS.md rule 15), and removes the fragments with `git rm`. The
+     summaries (a sentence or two each, 10 to 300 characters, plain text without links) become each section's first line,
+     `**New:** …` and `**新功能：** …`: the pipeline takes the update window's text from there, and the release's notes
+     from the two sections. `python3 Scripts/changelog.py preview` prints them beforehand, changing nothing.
+   - `make lint`, then commit all of it (`Package.swift`, `Package.resolved`, the Info.plists, the changelogs, the
+     removed fragments) and open a pull request into `release-<version>`. Merge it once its "Quality gate" and
+     "review" pass. The branch's tip is now the release commit.
+   - Wait until the Quality runs of the two pushes, `release-<version>`'s here on that commit and in the core's repository
+     on the commit pinned, have finished green. Merge nothing more into either branch until the release is out: the
+     pipeline takes only their tips.
+   - On an unlocked Mac, `make test-screen`: the tests that need windows drawn on screen, which CI skips while the Mac
+     mini's screen is locked (its Quality run says so in a warning and in its summary, and the weekly health report
+     counts the runs that skipped them). Not optional unless the release commit's own Quality run didn't skip them.
+4. Start the pipeline for that commit: `gh workflow run release.yml -R MicroZ-LLC/AllInOneIME-release -f version=<version>
+   -f commit=<the release commit>`. Its first job checks all of the above and that no issue labelled `release-blocker` is
+   open; `python3 tools/release.py status <version>`, in a checkout of that repository, lists beforehand what it would
+   refuse. It builds with `make release-parts`. What it signs is pinned in its `pins.json`: a change of the provisioning
+   profile, the entitlements, the apps' binaries or the disk image's files needs a pull request there first.
+5. The first click, about 50 minutes later, is the owner's: approve `1-sign-rc` on GitHub Mobile. The pipeline signs and
+   notarizes the apps and the disk image, and checks them.
+6. Install that candidate, `python3 tools/onscreen.py install <version> --run <the run's ID>` (in the pipeline's
+   checkout), run the on-screen checks and tell the owner the run number it prints. The second click is the owner's too,
+   after trying it: approve `2-ship-to-all-users` for that run number. The pipeline then publishes the GitHub release
+   `v<version>`, which makes the tag `v<version>` here on the release commit, with its notes, the disk image's SHA-256
+   and the signed update manifest.
+7. The website, only once that job is green (if it failed, leave the website as it is: the pipeline's README says what to
+   do): whoever started the release opens a pull request in MicroZ-LLC/AllInOneIME-site that puts the release's
+   `update-v2.json` and `update-v2.json.sig`, byte for byte, into `public/`. Merging it deploys the site (its `Deploy`
+   workflow). Check both files live; the apps check once a day, and `AllInOneIME --check-update` shows what they see.
+   `update.json` (and its `.sig`), which 0.7.0 and earlier read, stays as it is: it names 0.7.1 for good.
+8. Tag the core: `git push <the core's remote> <the pinned commit>:refs/tags/v<version>`. The Windows shell
+   (MicroZ-LLC/AllInOneIME-Windows) builds on that tag, and the core's "Release tags" rule refuses to move or delete it: a
+   core bug found after this needs a new version.
+9. Only then the release pull request, from `release-<version>` into `mainline`: its gate's `make core-pin` wants the
+   pinned commit to be the core's tag `v<version>` (as `revision:`, the way it was released, or as `exact:`). Merge it
+   with a merge commit once its "Quality gate" and "review" pass, so that the tagged release commit is on `mainline`; the
+   merge commit gets no tag.
+10. In [the core's repository](https://github.com/MicroZ-LLC/AllInOneIME-Core), a pull request from `release-<version>`
+    into its `mainline`; merge it (a merge commit). Then cut the next `release-<next>` from `mainline` in both
+    repositories together, and here open the next cycle with a pull request into the new `release-<next>` that pins
+    the head of the core's `release-<next>` (`coreRevision`, then `swift package resolve`).
+
+**By hand, if the pipeline can't be used** (GitHub Actions is down for days, and the release can't wait), on a Mac that has
+the Developer ID certificate and the releases' key in its keychain. Steps 1 to 3 are the same; then, from the release
+commit (`git checkout <it>`):
+
+- `make dmg NOTARY_PROFILE=<profile>`: `build/AllInOneIME-<version>.dmg` with its `.sha256`, and
+  `build/AllInOneIME-<version>-update.zip` (both apps, as the disk image's installer carries them). The apps and the
+  image are signed with the Developer ID Application certificate in the keychain, and the image is notarized with
+  that `xcrun notarytool` keychain profile and stapled. The input method carries the Developer ID provisioning profile
+  (`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`, `DIST_PROFILE`), which grants its keychain entitlements;
+  the build stops if the profile doesn't list the signing certificate, provision all devices, or have 30 days left
+  (`Scripts/profile-entitlements.sh`) or the signature lacks the keychain entitlements, and runs the signed input method
+  once (macOS kills one whose profile doesn't fit). An empty `DIST_PROFILE` stops it too: a release without the
+  entitlements would lose sight of every key that moved into iCloud Keychain. It stops as well if anything GPL is in the
+  app (`Scripts/check-bundle-licenses.sh`).
+  The profile lists the team's three Developer ID Application certificates (all G1) only: before signing with another
+  (a G2 one), make a new profile in the developer portal (by hand: the App ID's signing isn't left to Xcode) that lists
+  it, and commit it.
+- `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`, with the changelogs' summaries (for a staged release
+  also `UPDATE_SHARE=25`, the percentage of Macs that install it by themselves: run it again with a larger number to raise
+  it, and leave it out for everyone): writes `public/update-v2.json` in the website's repository,
+  MicroZ-LLC/AllInOneIME-site, checked out beside this one (`../AllInOneIME-site`, or where `SITE_DIR` says) (version,
+  build and minimum macOS read from the apps, the asset's address, size and SHA-256, the release notes' address and the
+  summary) and signs it into `update-v2.json.sig` with the key from the login keychain (`allinoneime-releases-signing`;
+  macOS may ask to allow access). Commit both there, and don't push them yet.
+- The GitHub release `v<version>`, as a draft on the release commit: the disk image, its `.sha256` and the update archive,
+  with `build/release-notes.md` as its notes and the disk image's SHA-256 line at the end. Publishing it makes the tag,
+  and is the owner's to do (only an admin and the pipeline's App may make tags here); nothing in it can be changed after
+  that, so every file goes in first.
+- Once its files download, push the website's commit to its `main`, which deploys it. Then steps 8 to 10.
 
 ## License
 

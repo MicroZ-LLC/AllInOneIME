@@ -57,49 +57,6 @@ struct MagicKeyNonTextContrastAcceptanceTests {
         #expect(ratio >= (dark ? 3.38 : 3.47) - 0.01, "the lowest ratio is \(ratio), the spec computed \(dark ? 3.38 : 3.47)")
     }
 
-    static func accents(dark: Bool) throws -> [(name: String, color: RGB)] {
-        var list = Contrast.accents(dark: dark).map { (name: $0.0, color: Self.hex($0.1)) }
-        let (accent, _) = try Contrast.resolved(.controlAccentColor, dark: dark)
-        list.append((name: "controlAccentColor", color: accent))
-        return list
-    }
-
-    @Test(arguments: [false, true])
-    func theCaretIsAtLeastThreeToOneOnBothKeyFacesForEveryAccent(_ dark: Bool) throws {
-        let faces = MagicKeyPalette.keyFaces(dark: dark).enumerated().map { Contrast.Background(group: "key face", name: "face \($0.offset)", color: $0.element) }
-        #expect(faces.count == 2)
-        for (name, accent) in try Self.accents(dark: dark) {
-            let caret = MagicKeyPalette.caret(accent: accent, dark: dark)
-            let found = Self.failures("caret for accent \(name)", caret, on: faces, minimum: 3, dark: dark)
-            #expect(found.isEmpty, "\(found.joined(separator: "; "))")
-            #expect([caret.red, caret.green, caret.blue].allSatisfy { $0 >= 0 && $0 <= 1 }, "\(caret)")
-        }
-    }
-
-    @Test func anAccentThatAlreadyPassesIsUnchanged() throws {
-        let blue = Self.hex(0x007AFF)
-        let faces = MagicKeyPalette.keyFaces(dark: false)
-        try #require(faces.count == 2, "keyFaces has \(faces.count) colours")
-        let ratios = faces.map { MagicKeyPalette.contrast(blue, $0) }.sorted()
-        #expect(abs(ratios[0] - 3.65) <= 0.02 && abs(ratios[1] - 4.02) <= 0.02, "#007AFF on the light faces is \(ratios), the spec says 3.65 / 4.02")
-        #expect(MagicKeyPalette.caret(accent: blue, dark: false) == blue, "\(MagicKeyPalette.caret(accent: blue, dark: false))")
-        let dark = Self.hex(0x0A84FF)
-        if MagicKeyPalette.keyFaces(dark: true).allSatisfy({ MagicKeyPalette.contrast(dark, $0) >= 3 }) {
-            #expect(MagicKeyPalette.caret(accent: dark, dark: true) == dark)
-        }
-    }
-
-    @Test func aFailingAccentIsMixedTowardBlackInLightAndWhiteInDarkNoFurtherThanNeeded() {
-        for (dark, hexValue) in [(false, 0xFFC600), (false, 0xF7821B), (false, 0x989898), (true, 0x8C8C8C)] {
-            let accent = Self.hex(hexValue)
-            let faces = MagicKeyPalette.keyFaces(dark: dark)
-            let caret = MagicKeyPalette.caret(accent: accent, dark: dark)
-            let reference = Self.reference(accent, on: faces, minimum: 3, dark: dark)
-            #expect(Self.same(caret, reference), "caret for #\(String(hexValue, radix: 16)) (dark: \(dark)) is \(caret), the first passing step is \(reference)")
-            #expect(faces.allSatisfy { MagicKeyPalette.contrast(caret, $0) >= 3 }, "caret \(caret) fails on a face (dark: \(dark))")
-        }
-    }
-
     static func mix(_ color: RGB, toward target: Double, _ t: Double) -> RGB {
         RGB(red: color.red * (1 - t) + target * t, green: color.green * (1 - t) + target * t, blue: color.blue * (1 - t) + target * t)
     }
@@ -148,13 +105,6 @@ struct MagicKeyNonTextContrastAcceptanceTests {
         #expect(Self.same(impossible, RGB(red: 0, green: 0, blue: 0)), "\(impossible)")
         let darkOne = MagicKeyPalette.legible(color, on: [Self.hex(0x818181)], minimum: 30, dark: true)
         #expect(Self.same(darkOne, RGB(red: 1, green: 1, blue: 1)), "\(darkOne)")
-    }
-
-    @Test(arguments: [false, true])
-    func theCaretIsLegibleOnTheKeyFacesWithMinimumThree(_ dark: Bool) {
-        let accent = Self.hex(0xFFC600)
-        let wanted = MagicKeyPalette.legible(accent, on: MagicKeyPalette.keyFaces(dark: dark), minimum: 3, dark: dark)
-        #expect(MagicKeyPalette.caret(accent: accent, dark: dark) == wanted)
     }
 
     @Test func theTextColoursStayAtFourAndAHalfToOne() throws {

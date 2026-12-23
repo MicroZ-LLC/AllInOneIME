@@ -110,6 +110,30 @@ struct DockMagnifyChild: Sendable {
                        && abs(seen.width - expected.width) <= tolerance && abs(seen.height - expected.height) <= tolerance,
                        "\(label): expected \(expected) (within \(tolerance)), saw \(seen)")
             }
+            static func grown(_ selection: NSRect?, _ row: NSRect?, _ scale: CGFloat, _ label: String) {
+                guard let selection, let row else { return expect(false, "\(label): no selectionFrame or rowFrame") }
+                near(selection.height, scale * row.height, "\(label): highlight height at scale \(scale)")
+                near(selection.midY, row.midY, "\(label): highlight midY")
+                expect(selection.minX <= row.minX + 0.5 && selection.maxX >= row.maxX - 0.5, "\(label): highlight \(selection) narrower than \(row)")
+            }
+            static func cell(_ selection: NSRect?, _ slot: NSRect?, _ scale: CGFloat, _ label: String) {
+                guard let selection, let slot else { return expect(false, "\(label): no selectionFrame or slot") }
+                same(selection, grownCell(slot, scale), label, tolerance: 1)
+            }
+            static func restingCell(_ slot: NSRect) -> NSRect {
+                NSRect(x: slot.minX + 3, y: slot.minY, width: slot.width / CGFloat(RowMagnification.peak), height: slot.height)
+            }
+            static func grownCell(_ slot: NSRect, _ scale: CGFloat) -> NSRect {
+                let share = (scale - 1) / CGFloat(RowMagnification.peak - 1)
+                let width = scale * restingCell(slot).width, height = scale * slot.height
+                return NSRect(x: slot.minX + 3 - 3 * share, y: slot.midY - height / 2, width: width, height: height)
+            }
+            static func cellLeft(_ resting: CGFloat, _ slot: NSRect, _ scale: CGFloat) -> CGFloat {
+                grownCell(slot, scale).minX + scale * (resting - restingCell(slot).minX)
+            }
+            static func band(_ row: NSRect, _ scale: CGFloat, in view: NSRect) -> NSRect {
+                NSRect(x: view.minX, y: row.midY - scale * row.height / 2, width: max(view.width, row.maxX), height: scale * row.height)
+            }
             static func inside(_ rect: NSRect, _ frame: NSRect, _ label: String) {
                 expect(frame.insetBy(dx: -0.5, dy: -0.5).contains(rect), "\(label): expected \(rect) inside \(frame)")
             }
@@ -245,6 +269,11 @@ struct DockMagnifyChild: Sendable {
                 return parts
             }
 
+            static func icon(_ view: CandidateView, _ index: Int) -> NSRect? {
+                guard let parts = view.magnifiedParts(index) else { return nil }
+                return (Mirror(reflecting: parts).descendant("icon") as? NSRect) ?? view.rowLayouts[index].iconFrame
+            }
+
             static func far(_ index: Int, _ count: Int) -> Int? { [0, count - 1].first { abs($0 - index) >= 3 } }
         }
 
@@ -327,6 +356,12 @@ struct DockMagnifyChild: Sendable {
 
             static func shown(row: Int? = 0, pill: Int = 0, reduceMotion: Bool = false) -> CandidatePanel {
                 Rig.shown(Fixtures.stripPanel(row: row, pill: pill), selected: row, reduceMotion: reduceMotion)
+            }
+
+            static func highlightFrame(_ view: CandidateView, _ index: Int) -> NSRect {
+                let box = slot(view, index), scale = view.pillScale(index)
+                let width = box.width * scale / CGFloat(RowMagnification.peak), height = CandidateView.Metrics.pillHeight * scale
+                return NSRect(x: box.midX - width / 2, y: box.midY - height / 2, width: width, height: height)
             }
 
             static func move(_ panel: CandidatePanel, row: Int? = 0, pill: Int) {

@@ -164,18 +164,29 @@ enum ControllerOffMainChild {
             MainActor.assumeIsolated { TapCheck.run(way) }
             exit(0)
         }
+        if let way = arguments.first, way.hasPrefix("round-") {
+            MainActor.assumeIsolated { UpdateRound.run(way) }
+            exit(0)
+        }
 
         """
         try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + harness)
             .write(to: mainFile, atomically: true, encoding: .utf8)
+        let fake = scratch.appendingPathComponent("FakeAccessibility.swift")
+        try MagicChordOutsideFieldAcceptanceTests.fakeAccessibility.write(to: fake, atomically: true, encoding: .utf8)
+        let round = scratch.appendingPathComponent("UpdateRound.swift")
+        try UpdateRoundHarness.swift.write(to: round, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in
-                file.lastPathComponent == "KeyGuard.swift"
-                    ? try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch) : file.path
+                switch file.lastPathComponent {
+                case "KeyGuard.swift": try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch)
+                case "MagicChordSharing.swift": try SharedCombinationHarness.copySharing(file, to: scratch)
+                default: file.path
+                }
             }.sorted()
         let executable = scratch.appendingPathComponent("offmain")
-        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
+        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path, fake.path, round.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else { throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(swift.output)") }
         return executable
