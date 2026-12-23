@@ -101,14 +101,14 @@ struct FloatingPanelView: View {
                 Text("AllInOneIME").font(.system(size: 15, weight: .bold))
                 let counts = panel.counts
                 if !counts.isEmpty {
-                    Text(counts).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(counts).font(.system(size: 11.5)).foregroundStyle(Color.panelQuiet).lineLimit(1)
                 }
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             Button { panel.refresh() } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet)
                     .frame(width: 28, height: 28)
                     .background(Circle().fill(WidgetCardStyle.fill(scheme)))
                     .overlay(Circle().strokeBorder(WidgetCardStyle.stroke(scheme), lineWidth: 0.5))
@@ -124,7 +124,7 @@ struct FloatingPanelView: View {
     @ViewBuilder
     private var notices: some View {
         if let message = panel.message {
-            Text(message).font(.system(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            Text(message).font(.system(size: 12)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .widgetCard(scheme, radius: 14)
@@ -148,6 +148,7 @@ struct FloatingPanelView: View {
                 (dark ? Color(white: 0.1).opacity(0.6) : Color.white.opacity(0.55))
             } else if Self.glass {
                 GlassView(cornerRadius: Self.cornerRadius)
+                if let ground = CandidateView.glassGround(dark: dark) { Color(nsColor: ground) }
             } else {
                 Color(nsColor: CandidateView.background)
             }
@@ -202,7 +203,7 @@ struct WidgetCard<Accessory: View, Content: View>: View {
             HStack(alignment: .center, spacing: 6) {
                 HStack(spacing: 6) {
                     IconView(icon: icon, size: 18)
-                    Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)

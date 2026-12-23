@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 extension CandidateView {
@@ -51,7 +52,7 @@ extension CandidateView {
             let natural = Metrics.rowInsetX * 2 + label + cell.width
             return CGSize(width: cell.parts == nil ? natural : ceil(Self.peakScale * natural), height: height + 2 * Metrics.rowInsetY)
         }
-        let frames = cellFrames(sizes, maxWidth: Metrics.maxRowWidth - 2 * p)
+        let frames = cellFrames(sizes, maxWidth: Metrics.maxCellsWidth - 2 * p)
         for (index, cell) in frames.enumerated() {
             guard !cell.isEmpty else {
                 rowLayouts.append(RowLayout(frame: .zero, textFrame: .zero, labelFrame: .zero, iconFrame: nil, lineMidY: 0))
@@ -73,47 +74,37 @@ extension CandidateView {
     }
 
     private func cellFrames(_ sizes: [CGSize], maxWidth: CGFloat) -> [CGRect] {
-        let flow = { (sizes: [CGSize]) in
-            CandidateLayout.flow(sizes, spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing, maxWidth: maxWidth)
-        }
         guard !model.lines.isEmpty else {
-            openWindow = nil
-            return flow(sizes)
+            (openWindow, openColumns) = (nil, nil)
+            return CandidateLayout.flow(sizes, spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing, maxWidth: maxWidth)
         }
-        let pages = model.lines.map { page in flow(Array(sizes[page.clamped(to: sizes.indices)])) }
-        let lineCounts = pages.map { Set($0.map(\.minY)).count }
+        let list = OpenColumns.List(input: model.inputLine, header: model.header)
+        let kept = openColumns.flatMap { $0.list == list ? $0.widths : nil } ?? []
+        let grid = OpenRowGrid(pages: model.lines.map { Array(sizes[$0.clamped(to: sizes.indices)]) }, keeping: kept,
+                               spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing, maxWidth: maxWidth)
+        openColumns = OpenColumns(list: list, widths: grid.columns)
+        let lineCounts = grid.pages.map(OpenRowGrid.lineCount)
         let window = CandidateLayout.visiblePages(lines: lineCounts, current: model.line ?? 0, from: openWindow?.lowerBound ?? 0, limit: 5)
         openWindow = window
         let gap = window.contains { lineCounts[$0] > 1 } ? Metrics.pageGap : Metrics.cellLineSpacing
-        let columns = columnStarts(sizes, lineCounts: lineCounts, maxWidth: maxWidth)
         var frames = [CGRect](repeating: .zero, count: sizes.count)
         var top: CGFloat = 0
         for page in window {
-            for (column, (index, cell)) in zip(model.lines[page], pages[page]).enumerated() where frames.indices.contains(index) {
-                var placed = cell.offsetBy(dx: 0, dy: top)
-                if lineCounts[page] == 1, columns.indices.contains(column) { placed.origin.x = columns[column] }
-                frames[index] = placed
+            for (index, cell) in zip(model.lines[page], grid.pages[page]) where frames.indices.contains(index) {
+                frames[index] = cell.offsetBy(dx: 0, dy: top)
             }
-            top += (pages[page].map(\.maxY).max() ?? 0) + gap
+            top += (grid.pages[page].map(\.maxY).max() ?? 0) + gap
         }
         return frames
     }
 
-    private func columnStarts(_ sizes: [CGSize], lineCounts: [Int], maxWidth: CGFloat) -> [CGFloat] {
-        var widths: [CGFloat] = []
-        for (page, count) in zip(model.lines, lineCounts) where count == 1 {
-            for (column, size) in sizes[page.clamped(to: sizes.indices)].enumerated() {
-                if column == widths.count { widths.append(0) }
-                widths[column] = max(widths[column], size.width)
-            }
+    struct OpenColumns {
+        struct List: Equatable {
+            var input: String?
+            var header: [String]
         }
-        var starts: [CGFloat] = []
-        var x: CGFloat = 0
-        for width in widths {
-            starts.append(x)
-            x += width + Metrics.cellSpacing
-        }
-        return x - Metrics.cellSpacing <= maxWidth ? starts : []
+        var list: List
+        var widths: [CGFloat]
     }
 
     func drawPageRules() {
@@ -139,6 +130,7 @@ extension CandidateView {
 
 extension CandidateView.Metrics {
     static let pageGap: CGFloat = 6
+    static let maxCellsWidth: CGFloat = 690
 }
 
 extension CandidatePanel {

@@ -40,6 +40,9 @@ public final class InstantFiles: @unchecked Sendable {
     private var looked: Set<String> = []
     private var made: Date?
     private var making = false
+    private var madeExternal = false
+    private let disks: ExternalDisks
+    private let mounts: @Sendable () -> Mounts
     private var keptHook: (@Sendable ([String]) -> Void)?
 
     public var onKept: (@Sendable ([String]) -> Void)? {
@@ -48,9 +51,12 @@ public final class InstantFiles: @unchecked Sendable {
     }
 
     public init(index: AppIndex = .shared, recheckInterval: TimeInterval = 30, dates: SpotlightDates = .shared,
-                list: @escaping @Sendable (_ query: String, _ limit: Int) -> [SearchResult] = { FileSearch.complete($0, limit: $1) }) {
+                list: @escaping @Sendable (_ query: String, _ limit: Int) -> [SearchResult] = { FileSearch.complete($0, limit: $1) },
+                disks: ExternalDisks = .shared, mounts: @escaping @Sendable () -> Mounts = { Mounts() }) {
         self.index = index
         self.dates = dates
+        self.disks = disks
+        self.mounts = mounts
         self.recheckInterval = recheckInterval
         lister = list
     }
@@ -94,7 +100,7 @@ public final class InstantFiles: @unchecked Sendable {
         let due = lock.withLock { () -> Bool in
             guard !making else { return false }
             let stale = made.map { now.timeIntervalSince($0) >= recheckInterval } ?? true
-            guard stale || history.entries.contains(where: { !looked.contains($0.path) }) else { return false }
+            guard stale || madeExternal != disks.areSearched || history.entries.contains(where: { !looked.contains($0.path) }) else { return false }
             making = true
             return true
         }
@@ -103,6 +109,7 @@ public final class InstantFiles: @unchecked Sendable {
     }
 
     public func make(history: OpenHistory, now: Date = Date()) {
+        let external = disks.areSearched
         let index = self.index.apps(now: now)
         let known = lock.withLock { opened }
         let dated = dates.dated(index.map { FileSearchRanking.Found(path: $0.path, names: $0.names, isPlace: $0.isPlace) })
@@ -111,14 +118,15 @@ public final class InstantFiles: @unchecked Sendable {
         }
         let indexed = Set(index.map(\.path))
         var opened: [String: Kept] = [:]
-        let mounts = Mounts()
-        for path in history.entries.map(\.path) where !indexed.contains(path) && FileSearch.isThere(path, mounts: mounts) {
+        let mounts = self.mounts()
+        for path in history.entries.map(\.path) where !indexed.contains(path) && FileSearch.isThere(path, mounts: mounts, external: external) {
             opened[path] = known[path] ?? Kept(found: FileSearchRanking.Found(path: path), result: FileSearch.result(for: path, index: index))
         }
         let placeNames = Set(FileSearchRanking.scopingPlaces(apps.map(\.found)).flatMap(\.names).map(Self.folded))
         lock.withLock {
             (self.apps, self.opened, self.placeNames, looked, made, making) = (apps, opened, placeNames,
                                                                                 Set(history.entries.map(\.path)), now, false)
+            madeExternal = external
         }
         onKept?(history.entries.map(\.path).filter { indexed.contains($0) || opened[$0] != nil } + apps.map(\.found.path))
     }

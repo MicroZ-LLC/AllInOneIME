@@ -52,11 +52,11 @@ extension CandidateView {
     static var partsMade: [PartsKey: MadeParts] = [:]
 
     func primaryText(_ row: PanelModel.Row, header: Bool, selected: Bool) -> NSAttributedString {
-        let ink: NSColor = header || row.kind == .original ? Self.quietNow : .labelColor
+        let ink: NSColor = header || row.kind == .original ? quietInk(selected: selected) : .labelColor
         let font = Fonts.text(for: row.kind, selected: selected)
         let text = NSMutableAttributedString()
         if let lead = row.lead {
-            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: Self.quietNow]))
+            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: quietInk(selected: selected)]))
             let value = row.text.hasPrefix("= ") ? String(row.text.dropFirst(2)) : row.text
             text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
         } else {
@@ -244,23 +244,17 @@ extension CandidateView.Metrics {
 
 extension CandidateView {
     func warningInk(selected: Bool) -> NSColor {
-        let dark = isDark, white = dark ? 0.16 : 0.995
-        var behind = MagicKeyPalette.RGB(red: white, green: white, blue: white)
-        if selected, let fill = palette.selectedFill.usingColorSpace(.sRGB) {
-            let alpha = Double(fill.alphaComponent)
-            let over = { (channel: CGFloat) in Double(channel) * alpha + white * (1 - alpha) }
-            behind = MagicKeyPalette.RGB(red: over(fill.redComponent), green: over(fill.greenComponent), blue: over(fill.blueComponent))
-        }
-        let ink = MagicKeyPalette.legible(MagicKeyPalette.warning(dark: dark), on: [behind], minimum: 4.5, dark: dark)
-        return NSColor(srgbRed: ink.red, green: ink.green, blue: ink.blue, alpha: 1)
+        let ink = MagicKeyPalette.legible(MagicKeyPalette.warning(dark: isDark), on: rowGrounds(selected: selected),
+                                          minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: isDark)
+        return NSColor(ink)
     }
 
     func underline(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?, selected: Bool) {
         guard let marks else { return }
+        let line = Self.seesThrough ? quietInk(selected: selected) : NSColor.labelColor.withAlphaComponent(0.45)
         for changed in marks.changed {
             guard let range = Self.markRange(changed, in: said) else { continue }
-            text.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue,
-                                .underlineColor: NSColor.labelColor.withAlphaComponent(0.45)], range: range)
+            text.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: line], range: range)
         }
         guard !marks.warned.isEmpty else { return }
         let warning = warningInk(selected: selected)

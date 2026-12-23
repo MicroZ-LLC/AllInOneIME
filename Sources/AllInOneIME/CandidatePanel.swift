@@ -545,6 +545,7 @@ final class CandidateView: NSView {
     private(set) var textInset = Metrics.textInsetX
     var rowLayouts: [RowLayout] = []
     var openWindow: Range<Int>?
+    var openColumns: OpenColumns?
     private(set) var icons: [Icon?] = []
     var statusFrame: NSRect?
     private(set) var headerFrame: NSRect?
@@ -844,10 +845,7 @@ final class CandidateView: NSView {
         palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
         let shape = NSBezierPath(
             roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: Metrics.cornerRadius - 0.25, yRadius: Metrics.cornerRadius - 0.25)
-        if drawsBackground || dark {
-            (drawsBackground ? Self.background : Self.glassBase).setFill()
-            shape.fill()
-        }
+        Self.fillGround(shape, solid: drawsBackground, dark: dark)
 
         drawChip(dark: dark)
         let lineInset = Metrics.padding + Metrics.rowInsetX

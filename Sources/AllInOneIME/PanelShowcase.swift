@@ -8,7 +8,7 @@ enum PanelShowcase {
     static let backdrop = CGRect(x: 120, y: 160, width: 760, height: 450)
 
     static func run(output: URL, dark: Bool, chinese: Bool, options: [String]) -> Never {
-        if options.contains("contrast") { PanelContrastShowcase.run(output: output, options: options) }
+        if options.contains("contrast") { PanelContrastShowcase.run(output: output) }
         if options.contains("screen") { runOnScreen(output: output, dark: dark, chinese: chinese) }
         PanelWidgetsShowcase.run(output: output, dark: dark, chinese: chinese, options: options)
     }
