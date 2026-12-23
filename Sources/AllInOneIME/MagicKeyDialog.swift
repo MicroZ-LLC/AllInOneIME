@@ -162,7 +162,7 @@ final class MagicKeyDialog: ObservableObject {
         guard case let .verdict(verdict) = stage, let chord = verdict.chord else { return }
         let turnOff = MagicKeyFlow.useAnyway(takers)
         guard !turnOff.ids.isEmpty else {
-            saveChord(chord)
+            saveChord(chord, sharedWithUnknownApp: takers.contains { $0.kind == .unknownApp })
             stage = .idle
             finished = true
             return
@@ -260,7 +260,8 @@ final class MagicKeyDialog: ObservableObject {
         stage = .verdict(.taken(chord, takers: takers, allowed: AXIsProcessTrusted(), language: language))
     }
 
-    private func saveChord(_ chord: KeyShortcut) {
+    private func saveChord(_ chord: KeyShortcut, sharedWithUnknownApp: Bool = false) {
+        MagicChordSharing.remember(sharedWithUnknownApp ? chord : nil)
         settings.config.magicChord = chord
         UIText.magicChord = chord
         settings.save()

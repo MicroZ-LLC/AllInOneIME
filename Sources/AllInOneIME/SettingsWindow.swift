@@ -2499,6 +2499,7 @@ final class SettingsWindow {
     func programsFound() { model?.objectWillChange.send() }
 
     var isVisible: Bool { window?.isVisible == true }
+    var isOpen: Bool { window.map { $0.isVisible || $0.isMiniaturized } ?? false }
 
     func saveOnQuit() -> (@Sendable () -> Void)? { model?.saveOnQuit() }
 
