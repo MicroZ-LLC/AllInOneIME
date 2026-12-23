@@ -43089,7 +43089,7 @@
       }
     },
     "Try Again" : {
-      "comment" : "再试一次",
+      "comment" : "重试",
       "localizations" : {
         "de" : {
           "stringUnit" : {

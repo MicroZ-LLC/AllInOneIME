@@ -93,7 +93,7 @@ struct UpdateSection: View {
             }
         case let .failed(message, m):
             LabeledContent {
-                Button(tr("再试一次", "Try Again")) {
+                Button(tr("重试", "Try Again")) {
                     if let m, case .available = updates.updater.availability(of: m) { updates.install() } else { updates.check(userInitiated: true) }
                 }
             } label: {
