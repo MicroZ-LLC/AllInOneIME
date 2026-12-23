@@ -133,6 +133,7 @@ public enum SourceCompiler {
         let build = repository.appendingPathComponent(".build")
         let testBundle = Bundle.allBundles.first { $0.bundleURL.lastPathComponent == "AllInOneIMEMacTests.xctest" }
         let candidates = [testBundle?.bundleURL.deletingLastPathComponent(),
+                          loadedTestBundle?.deletingLastPathComponent(),
                           build.appendingPathComponent("debug").resolvingSymlinksInPath(),
                           build.appendingPathComponent("out/Products/Debug")].compactMap { $0 }
         for candidate in candidates {
@@ -142,6 +143,14 @@ public enum SourceCompiler {
             }
         }
         throw CompileError("no build products found in \(candidates.map(\.path).joined(separator: ", "))")
+    }
+
+    private static var loadedTestBundle: URL? {
+        var image = Dl_info()
+        guard dladdr(#dsohandle, &image) != 0, let file = image.dli_fname else { return nil }
+        let bundle = URL(fileURLWithPath: String(cString: file)).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return bundle.pathExtension == "xctest" ? bundle : nil
     }
 
     private static func libraryObjects(in products: URL) throws -> [String] {

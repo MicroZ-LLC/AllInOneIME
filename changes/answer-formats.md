@@ -1,0 +1,13 @@
+---
+section: Fixed
+guide: none
+---
+
+## en
+
+- Answers from an AI model that don't quite keep to the expected format are read properly: replies and versions come as
+  separate rows, and labels, separators and code fences no longer end up in the text.
+
+## zh-CN
+
+- AI 的回答没有完全按约定格式返回时，现在也能正确读取：多条回复和多个版本各占一行，标签、分隔线和代码块标记不再混进上屏的文字。

@@ -157,9 +157,10 @@ struct AuditEWatchdogTests {
         _ = try await waiting.started()
         let told = OSAllocatedUnfairLock(initialState: [String]())
         let watchdog = MainThreadWatchdog(limit: 0.3, again: [0.8], brief: 0.1, every: 0.05,
+                                          clock: Self.clock(heldAt: 0.7) { told.withLock { $0.contains { $0.hasPrefix(Self.othersPrefix) } } },
                                           report: { line in told.withLock { $0.append(line) } },
                                           stalled: { _ in told.withLock { $0.append(Self.stalledCalled) } })
-        Self.holdUp(seconds: 1.5)
+        Self.holdUp(atMost: 20) { told.withLock { $0.filter { $0.hasPrefix(Self.othersPrefix) }.count >= 2 } }
         let lines = try await Self.lines(told, until: Self.answersPrefix, within: 20)
         withExtendedLifetime(watchdog) {}
 
@@ -268,6 +269,24 @@ struct AuditEWatchdogTests {
     }
 
     static func holdUp(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
+    static func clock(heldAt limit: TimeInterval, until firstStageTold: @escaping @Sendable () -> Bool) -> @Sendable () -> TimeInterval {
+        let start = OSAllocatedUnfairLock(initialState: TimeInterval?.none)
+        return {
+            let now = ProcessInfo.processInfo.systemUptime
+            let first = start.withLock { known in
+                let value = known ?? now
+                known = value
+                return value
+            }
+            return firstStageTold() ? now : min(now, first + limit)
+        }
+    }
+
+    static func holdUp(atMost seconds: TimeInterval, until done: () -> Bool) {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline, !done() { Thread.sleep(forTimeInterval: 0.02) }
+    }
 }
 
 final class AuditEWaitingThread: Sendable {

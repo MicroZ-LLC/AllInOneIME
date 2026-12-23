@@ -51,6 +51,13 @@ enum ClaudeSessionMac {
         SessionAgent.allCases.first { $0.program == program }
     }
 
+    static func continueFolder(_ arguments: [String]) throws -> String? {
+        guard arguments.first.flatMap(agent(program:)) == .kiro else { return nil }
+        let folder = CorePaths.dataDir.appendingPathComponent("kiro-continue", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.path
+    }
+
     static func isInstalled(_ program: String) -> Bool {
         guard let agent = agent(program: program) else {
             return CommandRunner.isInstalled(program, path: ShellEnvironment.path)
