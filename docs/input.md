@@ -148,6 +148,29 @@ until you turn it off (`autocomplete` in the config).
   caret is, or tells two places more than a line apart, the suggestion is a line of the candidate panel instead ("Tab").
   Where it can't read its text (WeChat), what you typed into it since it took the focus stands in; a click forgets it.
 
+### Answers in gray (new)
+
+With Autocomplete on, what you just typed can have an answer of its own. It shows at once, in the same gray, and takes
+the same keys: **Tab** puts it in, Esc or typing on leaves it. It is worked out on this Mac: no AI is asked, and no
+provider or network is needed. It runs in the same places as Autocomplete, only at the end of the line.
+
+| You type | Gray text |
+|---|---|
+| `3+5=` | `8`. A sum answers only after `=`. |
+| `下周三`, `in 3 days` | The date |
+| `3pm PST`, `美西时间下午3点` | The time where you are |
+| `5 miles`, `5英里` | Metric: `8 km` |
+| `1766448000` | The date and time of a Unix timestamp |
+
+Ten answers of one kind in a row not taken in an app stop that kind there. Turn Autocomplete off and on to start over.
+
+### A promise offers a reminder (new)
+
+Write what you will do and when, such as `I'll send you the quote tomorrow at 3pm`, and stop for a moment. A label after
+the caret offers a reminder. **Tab** adds it to Apple Reminders; your text does not change. Esc or typing on leaves it.
+macOS asks for access to Reminders the first time you press Tab. The sentence is read on this Mac only, and is not sent
+to an AI for this. Questions, what someone else will do and promises with no time offer nothing.
+
 ## Suggestions and Code (new)
 
 Rows in the candidate panel as you type, from plugins and, in Code, from the language you code in; **⏎** or **Tab** puts
