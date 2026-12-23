@@ -66,6 +66,6 @@ cd AllInOneIME
 make install
 ```
 
-`make install` downloads librime and the rime-ice dictionaries and verifies them, builds, and installs into the same places; you add it to your input sources the same way.
-The app it installs has no Chinese dictionaries (they're the Chinese language pack): an install that had them keeps them as the pack; otherwise `make install-pack` installs the pack from the checkout's dictionaries, without a download.
+`make install` downloads librime and the app's Zhuyin, Wubi and shape code data and verifies them, builds, and installs into the same places; you add it to your input sources the same way.
+The app it installs has no Chinese dictionaries (they're the Chinese language pack): an install that had them keeps them as the pack; otherwise add Chinese in Settings → Input, which downloads the pack, as with the released app.
 `make status` shows the installed version (`version:`) and whether it's in your input sources (`listed:`). To uninstall: `make uninstall`.
