@@ -98,7 +98,7 @@ struct CodingLanguageListsAcceptanceTests {
             let deadline = Date().addingTimeInterval(15)
             var opens: Set<String> = []
             while Date() < deadline {
-                for button in addButtons() {
+                for button in menuButtons() {
                     let titles = opened(button.press)
                     if titles.contains(where: { $0.hasPrefix("Python") }) { return titles }
                     opens.insert("\(button.name) opens \(titles)")
@@ -106,27 +106,22 @@ struct CodingLanguageListsAcceptanceTests {
                 OffMain.pump(0.2)
             }
             let buttons = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.filter(isButton).map { "\(role($0)) \(words($0))" }
-            return ["no Add… with languages; \(opens.sorted()); the buttons: \(buttons)"]
+            return ["no menu with languages; \(opens.sorted()); the buttons: \(buttons)"]
         }
 
-        struct AddButton {
+        struct MenuButton {
             let name: String
             let press: () -> Void
         }
 
-        static func addButtons() -> [AddButton] {
-            let press = NSSelectorFromString("accessibilityPerformPress")
-            var found: [AddButton] = []
-            for window in NSApp.windows where window.isVisible {
-                for view in views(window.contentView) {
-                    guard let button = view as? NSPopUpButton, button.title == "Add…" || button.itemTitles.first == "Add…" else { continue }
-                    found.append(AddButton(name: "NSPopUpButton", press: { button.performClick(nil) }))
-                }
-                for element in nodes(window) where isButton(element) && words(element).contains("Add…") && element.responds(to: press) {
-                    found.append(AddButton(name: role(element), press: { _ = element.perform(press) }))
-                }
+        static func menuButtons() -> [MenuButton] {
+            let press = NSSelectorFromString("accessibilityPerformPress"), shown = NSApp.windows.filter(\.isVisible)
+            let pullDowns = shown.flatMap { views($0.contentView) }.compactMap { $0 as? NSPopUpButton }.filter(\.pullsDown)
+            let others = shown.flatMap { nodes($0) }.filter { node in
+                role(node) == "AXMenuButton" && node.responds(to: press) && !pullDowns.contains { $0 === node || $0.cell === node }
             }
-            return found
+            return pullDowns.map { button in MenuButton(name: "NSPopUpButton \(words(button.cell ?? button))", press: { button.performClick(nil) }) }
+                + others.map { node in MenuButton(name: "\(role(node)) \(words(node))", press: { _ = node.perform(press) }) }
         }
 
         final class Seen { var titles: [String]? }
@@ -160,7 +155,10 @@ struct CodingLanguageListsAcceptanceTests {
         static func isButton(_ node: NSObject) -> Bool { role(node).hasSuffix("Button") }
 
         static func words(_ node: NSObject) -> [String] {
-            ["accessibilityTitle", "accessibilityLabel", "accessibilityValue"].compactMap { ax(node, $0) as? String }.filter { !$0.isEmpty }
+            ["accessibilityTitle", "accessibilityLabel", "accessibilityValue", "accessibilityHelp"].compactMap { key in
+                let value = ax(node, key)
+                return value as? String ?? (value as? NSAttributedString)?.string
+            }.filter { !$0.isEmpty }
         }
 
         static func views(_ view: NSView?) -> [NSView] { view.map { [$0] + $0.subviews.flatMap { views($0) } } ?? [] }
