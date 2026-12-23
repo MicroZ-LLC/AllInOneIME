@@ -23,7 +23,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public private(set) var rows: [String]?
     public private(set) var name: String?
     public private(set) var refusal: ConversationShape.Refusal?
-    public private(set) var cutShort = false
+    public private(set) var cutShort = false, newestIsYours = false
     public var inPage: Bool { shape.inPage }
     public var inToolbar: Bool { shape.inToolbar }
     public var noConversation: Bool { shape.fieldRefusal != nil }
@@ -66,6 +66,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return nil
         }
         rows = listRead ? ConversationRows.messages(pieces, list: listFrame) : nil
+        newestIsYours = ownListMet && ConversationRows.newestIsMine(pieces, in: listFrame)
         let lines = rows ?? pieces.reversed().map(\.text)
         return String(lines.joined(separator: "\n").suffix(characters))
     }

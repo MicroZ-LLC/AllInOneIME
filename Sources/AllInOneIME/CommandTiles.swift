@@ -13,7 +13,9 @@ struct CommandTileLook {
     var badge = Badge.none
     var faded = false
 
-    var nameBelow: String { name.caseInsensitiveCompare(title) == .orderedSame ? "" : name }
+    var nameBelow: String { Self.nameBelow(name, title: title) }
+
+    static func nameBelow(_ name: String, title: String) -> String { name.caseInsensitiveCompare(title) == .orderedSame ? "" : name }
 }
 
 struct CommandTiles: View {

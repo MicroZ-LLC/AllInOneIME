@@ -468,7 +468,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 panelChanged = true
                 showPanel(model, target)
             case let .notice(text):
-                if !showTranslateChip(target), let target {
+                if !showTranslateChip(target), !showGhostAgain(target), let target {
                     let panel = CandidatePanel.shared
                     panel.take(by: self, .session({ [weak self] in self?.received($0) }))
                     show(.notice(text), anchoredIn: target)
