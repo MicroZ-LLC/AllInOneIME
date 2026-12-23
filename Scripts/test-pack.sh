@@ -27,5 +27,5 @@ for file in $wubi; do cp -c "$deps/rime-wubi/$file" "$work/deps/rime-data/"; don
 
 ALLINONEIME_THIRDPARTY="$work/deps" ALLINONEIME_REQUIRE_RIME_DATA=1 \
     Scripts/test-tmpdir.sh swift test --skip-build --filter '^AllInOneIMERimeTests\.PackTypingTests' 2>&1 | tee "$work/log"
-grep -Eq "Test run with [1-9][0-9]* tests?" "$work/log" || { echo "test-pack: no typing test ran" >&2; exit 1; }
+grep -Eq "Test fullPinyinTypesTheWord\(.* passed after" "$work/log" || { echo "test-pack: no typing test ran" >&2; exit 1; }
 echo "test-pack: $pack installs and types"
