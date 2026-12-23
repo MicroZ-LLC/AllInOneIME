@@ -167,9 +167,9 @@ struct MagicChordOutsideFieldAcceptanceTests {
             case "AXEditableAncestor": return node.editableAncestor ? one(stored.parent) : (.attributeUnsupported, nil)
             case "AXSelectedTextRange":
                 guard node.selection else { return (.attributeUnsupported, nil) }
-                var range = CFRange(location: 0, length: 0)
+                var range = CFRange(location: FakeBox.caret, length: FakeBox.selected)
                 return (.success, AXValueCreate(.cfRange, &range))
-            default: return (node.names.contains(name) ? .noValue : .attributeUnsupported, nil)
+            default: return FakeBox.copy(node, name) ?? (node.names.contains(name) ? .noValue : .attributeUnsupported, nil)
             }
         }
     }
