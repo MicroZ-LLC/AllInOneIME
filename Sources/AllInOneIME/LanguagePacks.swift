@@ -20,6 +20,9 @@ final class LanguagePackManager: ObservableObject {
     private var downloads: [String: Task<Void, Never>] = [:]
     private var silentUpdate: Task<Void, Never>?
     private var startedSilently = false
+    private var waitsForQuiet = false
+    private nonisolated static let silentPacks = [LanguagePack.chinesePinyin]
+    private nonisolated static let quietCheck: Duration = .seconds(60)
 
     private init() {}
 
@@ -90,6 +93,7 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func launch() {
+        settleLastSwitch()
         if isInstalled(.chinesePinyin) {
             RimeStartup.start()
             DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
@@ -104,6 +108,16 @@ final class LanguagePackManager: ObservableObject {
         download(.chinesePinyin)
     }
 
+    private func settleLastSwitch() {
+        guard RimeDirectories.override == nil, UpdateLocations.runningIsInstalled else { return }
+        if store.settle(.chinesePinyin) {
+            log.notice("the last switch of the Chinese pack was cut off: the earlier pack is back")
+            RimeStartup.checkEverythingAtNextStart()
+        }
+        let store = store
+        DispatchQueue.global(qos: .utility).async { store.clearLeftovers() }
+    }
+
     private func keepChineseInSettings() {
         guard !FileManager.default.fileExists(atPath: Config.defaultURL.path) else { return }
         var config = Config.fresh
@@ -115,12 +129,12 @@ final class LanguagePackManager: ObservableObject {
 
     func download(_ pack: LanguagePack, done: (@MainActor () -> Void)? = nil) {
         guard downloads[pack.id] == nil else { return }
-        if pack == .chinesePinyin { silentUpdate?.cancel() }
         states[pack.id] = .downloading(nil)
-        let library = library
+        let (library, shell) = (library, shell(pack))
         downloads[pack.id] = Task { [weak self] in
+            await self?.silentUpdateStopped()
             do {
-                let record = try await library.install(pack) { share in
+                let record = try await LanguagePackAutoUpdate.install(pack, library: library, shell: shell) { share in
                     Task { @MainActor in
                         guard let self, case .downloading = self.states[pack.id] else { return }
                         self.states[pack.id] = .downloading(share)
@@ -130,7 +144,7 @@ final class LanguagePackManager: ObservableObject {
                 self.downloads[pack.id] = nil
                 self.states[pack.id] = .installed(record)
                 log.notice("language pack \(pack.id, privacy: .public) \(record.version, privacy: .public) installed")
-                self.startEngine(pack)
+                NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
                 done?()
             } catch {
                 guard let self else { return }
@@ -147,35 +161,93 @@ final class LanguagePackManager: ObservableObject {
     }
 
     var isTransferring: Bool {
-        silentUpdate != nil || states.values.contains { if case .downloading = $0 { true } else { false } }
+        (silentUpdate != nil && !waitsForQuiet) || states.values.contains { if case .downloading = $0 { true } else { false } }
     }
 
     func updateSilently() {
-        let pack = LanguagePack.chinesePinyin
-        guard silentUpdate == nil, downloads[pack.id] == nil, RimeDirectories.override == nil,
-              UpdateController.shared.checksInBackground, let config = LiveConfig.currentIfValid else { return }
+        guard silentUpdate == nil, RimeDirectories.override == nil, UpdateController.shared.checksInBackground else { return }
         startedSilently = true
-        let library = library
         silentUpdate = Task.detached(priority: .utility) {
-            guard UpdateLocations.runningIsInstalled else {
-                await LanguagePackManager.shared.updatedSilently(nil)
-                return
+            let packs = LanguagePackManager.shared
+            if UpdateLocations.runningIsInstalled {
+                for pack in Self.silentPacks where !Task.isCancelled {
+                    guard let (library, config, shell) = await packs.silentTurn(pack) else { continue }
+                    let outcome = await LanguagePackAutoUpdate.run(pack, library: library, config: config, shell: shell)
+                    await packs.updatedSilently(pack, outcome)
+                }
             }
-            let outcome = await LanguagePackAutoUpdate.run(pack, library: library, config: config)
-            await LanguagePackManager.shared.updatedSilently(outcome)
+            await packs.silentUpdateEnded()
         }
     }
 
-    private func updatedSilently(_ outcome: LanguagePackAutoUpdate.Outcome?) {
-        silentUpdate = nil
-        guard !Task.isCancelled, case let .installed(record) = outcome else { return }
-        let pack = LanguagePack.chinesePinyin
-        if downloads[pack.id] == nil { states[pack.id] = .installed(record) }
-        startEngine(pack)
+    private func silentTurn(_ pack: LanguagePack) -> (LanguagePackLibrary, Config, LanguagePackShell)? {
+        guard downloads[pack.id] == nil, let config = LiveConfig.currentIfValid else { return nil }
+        return (library, config, shell(pack))
+    }
+
+    private func updatedSilently(_ pack: LanguagePack, _ outcome: LanguagePackAutoUpdate.Outcome) {
+        waitsForQuiet = false
+        guard downloads[pack.id] == nil, case let .installed(record) = outcome else { return }
+        states[pack.id] = .installed(record)
+    }
+
+    private func silentUpdateEnded() {
+        (silentUpdate, waitsForQuiet) = (nil, false)
+    }
+
+    private func silentUpdateStopped() async {
+        guard let running = silentUpdate else { return }
+        running.cancel()
+        await running.value
+    }
+
+    private func shell(_ pack: LanguagePack) -> LanguagePackShell {
+        LanguagePackShell(
+            config: { await MainActor.run { LiveConfig.currentIfValid } },
+            untilQuiet: { try await LanguagePackManager.shared.untilQuiet() },
+            types: pack == .chinesePinyin ? { await PackTrial.types() } : nil,
+            reload: { await LanguagePackManager.shared.reload(pack) },
+            freeBytes: { folder in
+                try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+            })
+    }
+
+    private func untilQuiet() async throws -> Bool {
+        var waited = false
+        while !isQuiet() {
+            waited = true
+            try await Task.sleep(for: Self.quietCheck, tolerance: .seconds(15))
+        }
+        return waited
+    }
+
+    private func isQuiet() -> Bool {
+        waitsForQuiet = true
+        let updates = UpdateController.shared
+        if case .installing = updates.state { return false }
+        guard updates.quiet().isQuiet(now: ProcessInfo.processInfo.systemUptime) else { return false }
+        waitsForQuiet = false
+        return true
+    }
+
+    private func reload(_ pack: LanguagePack) {
+        if pack == .chinesePinyin {
+            RimeStartup.start()
+        } else {
+            states[pack.id] = store.installed(pack).map(State.installed) ?? .notInstalled
+        }
+        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
 
     func remove(_ pack: LanguagePack) {
-        if pack == .chinesePinyin { silentUpdate?.cancel() }
+        guard silentUpdate != nil else { return removeNow(pack) }
+        Task {
+            await silentUpdateStopped()
+            if downloads[pack.id] == nil { removeNow(pack) }
+        }
+    }
+
+    private func removeNow(_ pack: LanguagePack) {
         do {
             try store.remove(pack)
             (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
@@ -185,15 +257,14 @@ final class LanguagePackManager: ObservableObject {
         }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
-
-    private func startEngine(_ pack: LanguagePack) {
-        if pack == .chinesePinyin { RimeStartup.start() }
-        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-    }
 }
 
 enum RimeStartup {
     private static let deployedKey = "rimeDeployedPack"
+
+    static func checkEverythingAtNextStart() {
+        UserDefaults.standard.removeObject(forKey: deployedKey)
+    }
 
     @MainActor
     static func start() {
