@@ -291,6 +291,7 @@ enum LarkSuggestionChild {
                 let taken = press(key, in: controller, atTheKeyTap: atTheKeyTap)
                 if !taken { appActs(on: key) }
                 return taken
+            case let .macOSKey(key): return MacOSKeys.press(key, in: controller)
             case .tapShift:
                 [NSEvent.ModifierFlags.shift, []].forEach { shift($0, in: controller) }
             case let .notice(text, seconds): controller.showNotice(text, client: nil, lasting: seconds)
@@ -300,6 +301,7 @@ enum LarkSuggestionChild {
                 controller.applySettings()
                 controller.showNotice("Autocomplete off", client: nil, lasting: seconds)
             case let .theFieldTellsItsPlace(told): Questions.placeIsTold = told
+            case .theFieldIsKnownAgain: KnownField.standIn(in: controller)
             case .leaveTheField: controller.deactivateServer(field)
             case .enterTheField: controller.activateServer(field)
             case .goToAnotherApp:
@@ -313,7 +315,7 @@ enum LarkSuggestionChild {
 
         private static func settle(_ act: LarkSuggestion.Act, afterAKey seconds: TimeInterval) {
             switch act {
-            case .press: pump(seconds)
+            case .press, .macOSKey: pump(seconds)
             case let .wait(seconds): pump(seconds)
             case .untilTheNoticeIsOver:
                 guard pump(15, until: { notice == nil }) else { fail("the notice \(notice ?? "") stays") }

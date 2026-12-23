@@ -67,6 +67,46 @@ enum LarkSuggestionStandIns {
         }
     }
 
+    enum KnownField {
+        @MainActor
+        static func standIn(in controller: AllInOneIMEInputController) {
+            let keeper = DraftKeeper.shared
+            keeper.readers.identity = { FieldIdentity(element: "the field typed in" as CFString) }
+            (keeper.readers.sourceIsOurs, keeper.readers.frontmostProcess) = ({ true }, { nil })
+            (keeper.readers.distributed, keeper.settle) = (NotificationCenter(), 0.01)
+            AllInOneIMEInputController.anchorReaders.listedWindow = { _ in nil }
+            AllInOneIMEInputController.anchorReaders.process = { _ in nil }
+            controller.clientOverride = nil
+        }
+    }
+
+    enum MacOSKeys {
+        @MainActor
+        static func press(_ key: LarkSuggestion.Press, in controller: AllInOneIMEInputController) -> Bool {
+            let held = [(VirtualKey.leftShift, CGEventFlags.maskShift), (UInt16(55), .maskCommand)].filter { key.flags & UInt($0.1.rawValue) != 0 }
+            var flags: CGEventFlags = []
+            for (code, flag) in held {
+                flags.insert(flag)
+                _ = controller.keyAtTap(event(code, flags, .flagsChanged))
+            }
+            let down = event(key.code, flags, .keyDown), characters = Array(key.characters.utf16)
+            down.keyboardSetUnicodeString(stringLength: characters.count, unicodeString: characters)
+            let taken = controller.keyAtTap(down) == true
+            for (code, flag) in held.reversed() {
+                flags.remove(flag)
+                _ = controller.keyAtTap(event(code, flags, .flagsChanged))
+            }
+            return taken
+        }
+
+        private static func event(_ code: UInt16, _ flags: CGEventFlags, _ type: CGEventType) -> CGEvent {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { fail("no key \(code) for the key tap") }
+            (event.type, event.flags) = (type, flags)
+            event.timestamp = CGEventTimestamp(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+            return event
+        }
+    }
+
     final class Zhuyin: PinyinEngine {
         private var typed = "", latin = false
 

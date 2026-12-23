@@ -24,6 +24,7 @@ enum LarkSuggestion {
 
     enum Act: Codable {
         case press(Press)
+        case macOSKey(Press)
         case tapShift
         case notice(String, seconds: TimeInterval)
         case untilTheNoticeIsOver
@@ -31,6 +32,7 @@ enum LarkSuggestion {
         case pointer(Pointer, onThePanel: Bool)
         case turnAutocompleteOff(noticeFor: TimeInterval)
         case theFieldTellsItsPlace(Bool)
+        case theFieldIsKnownAgain
         case leaveTheField
         case enterTheField
         case goToAnotherApp
