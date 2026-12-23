@@ -83,6 +83,12 @@ public enum ConversationRows {
         return minX < 0.2 && maxX < 0.85 ? .them : .unknown
     }
 
+    static func standsInTheMiddle(_ row: ArraySlice<Piece>, of list: CGRect) -> Bool {
+        let frames = row.compactMap(\.frame)
+        guard let first = frames.first else { return false }
+        return abs(frames.dropFirst().reduce(first) { $0.union($1) }.midX - list.midX) <= list.width * 0.02
+    }
+
     public static func isBubbleChat(_ app: String) -> Bool { bubbleChats.contains(app.lowercased()) }
 
     static func messageRow(in app: String) -> ((String?) -> Bool)? {

@@ -39307,7 +39307,7 @@
       }
     },
     "Say what to change, e.g. translate into English and Japanese, candidates in a column" : {
-      "comment" : "想改什么，直接说，例如：翻译成英文和日文，候选竖排",
+      "comment" : "想改什么，直接说，例如：翻译成英文和日语，候选竖排",
       "localizations" : {
         "de" : {
           "stringUnit" : {
