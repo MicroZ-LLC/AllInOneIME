@@ -16,6 +16,7 @@ make screenshots  # 重新生成 docs/ 里的截图
 make cli && .build/release/allinoneime-cli "我今天有点不舒服"   # 在终端里试 @improve 的几种说法（--prompt 换一段提示词）
 make icon         # 从 Resources/AppIcon.png 重新生成 App 图标和菜单栏图标
 make dmg          # 发布用的安装包 build/AllInOneIME-<版本>.dmg（通用版；需要签名用的 Developer ID 证书和描述文件 DIST_PROFILE，可以顺便公证），和应用内更新用的 build/AllInOneIME-<版本>-update.zip
+make release-parts PARTS_DIR=<新文件夹>   # 发布流水线要构建、签名、发布的东西：两个 App、不带它们的安装程序和磁盘映像上的其他文件，ad hoc 签名（先 `swift package resolve`；用完把文件夹删掉）
 make app PROFILE=<描述文件> SIGN_IDENTITY=<它列出的证书>   # 带钥匙串权限的版本：可以经过 iCloud 钥匙串同步密钥
 make update-test  # 应用内更新的端到端测试：临时的安装目录、127.0.0.1 上的测试服务器、测试密钥（不碰装好的 App）
 ```
@@ -36,7 +37,7 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 `Scripts/import-translations.py <文件夹> --core <核心仓库的一份 clone>` 合进去；它从不改英文，占位符和 key 对不上的译文不收。核心里的文字也用界面语言的代码，用同一个查找表（`InterfaceText.lookup`，由各个 App 设置：macOS 上是它的
 `.lproj`；别的平台用 `StringCatalog` 读 catalog 里的表）。
 
-代码结构：这个仓库是 macOS App；各平台共用的核心是一个独立的 Swift 包，在自己的仓库 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 里（能单独在 macOS、Linux 和 Windows 上编译和测试：那边的 `make check`），有自己的 pull request 和 Quality gate。这里的 `Package.swift` 把它固定在一个提交上（`coreRevision`，核心 `release-<版本>` 上的提交；发布时改成版本号 `exact:`，那边打上 `v<版本>` 标签），SwiftPM 把它 checkout 到 `.build/checkouts/AllInOneIME-Core`（`Scripts/core-dir.sh` 会打印位置）。要在核心的改动上构建：`swift package edit allinoneime-core --path <你的核心 clone>`（`swift package unedit allinoneime-core` 结束）；两个仓库都要改时，先开核心的 pull request，再在这里开一个固定到它的 head 的（核心那个合并之前，`make lint` 的 `core-pin` 不通过；分支名不是 `<版本>/<名字>` 或 `release-<版本>` 时它认不出是哪个版本，要自己说：`make lint LINT_BASE=origin/release-<版本>`）。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于核心的标签。
+代码结构：这个仓库是 macOS App；各平台共用的核心是一个独立的 Swift 包，在自己的仓库 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 里（能单独在 macOS、Linux 和 Windows 上编译和测试：那边的 `make check`），有自己的 pull request 和 Quality gate。这里的 `Package.swift` 把它固定在一个提交上（`coreRevision`，核心 `release-<版本>` 上的提交；合并到 `mainline` 时要是那边打了 `v<版本>` 标签的那个），SwiftPM 把它 checkout 到 `.build/checkouts/AllInOneIME-Core`（`Scripts/core-dir.sh` 会打印位置）。要在核心的改动上构建：`swift package edit allinoneime-core --path <你的核心 clone>`（`swift package unedit allinoneime-core` 结束）；两个仓库都要改时，先开核心的 pull request，再在这里开一个固定到它的 head 的（核心那个合并之前，`make lint` 的 `core-pin` 不通过；分支名不是 `<版本>/<名字>` 或 `release-<版本>` 时它认不出是哪个版本，要自己说：`make lint LINT_BASE=origin/release-<版本>`）。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于核心的标签。
 
 - 核心的 [`Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore)：Bedrock 客户端、SigV4、提示词、两级输入状态机（含命令），不依赖 AppKit
 - 核心的 [`Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText)：界面文字及其语言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在没有 `.lproj` 的平台上直接读 catalog 的 `StringCatalog`）；设置启动器只链接它（`AllInOneIMECore` 重新导出它）
@@ -85,7 +86,8 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
   包括固定版本的核心里要用到输入法或这台 Mac 的那些测试。pull request 只在它改的文件可能影响到测试时才跑
   （`Scripts/test-scope.sh`：只改 docs/ 的不用跑）；推到 `mainline` 或 `release-*` 时总是跑。改动涉及更新器、
   安装器、核心的固定版本或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac 上还会跑更新器的端到端测试
-  （`make update-test`，不联网）。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
+  （`make update-test`，不联网）；同样的改动和推送，GitHub 的机器还会用发布流水线的 Xcode 构建一遍流水线要构建的东西
+  （`make release-parts`），目前只给警告。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
   里跑，以 macOS 的结果为准，Linux 和 Windows 也跑、暂时不作数（那边的 `make check`，或者 `Scripts/test.sh`，它在 Linux 上也能跑）。
 - **review**（单独的工作流 `.github/workflows/review.yml`，在 Mac mini 上，第二台 runner 空闲时与 mac-test 并行；pull request 新开、推送、
   重新打开或标为可审阅时跑，改正文或标签时不跑；草稿和 fork 不跑）：另一个模型（Codex CLI，没有时用 Claude Code）按 AGENTS.md

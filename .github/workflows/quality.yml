@@ -9,7 +9,9 @@
 # change touches the updater, the installer, the core's pin or how the apps are built (test-scope.sh's `update`), and
 # on every push to a release branch. mac-test keeps the names of the tests that failed under load and passed alone (the
 # core's Scripts/retry-failed-tests.sh) as an artifact, flaky-tests-*, which the weekly health report (health.yml)
-# counts. Require the check
+# counts. release-parts builds what the release pipeline signs (`make release-parts`), on GitHub's machine with the
+# pipeline's Xcode, when the change touches how the apps are built and on every push to a release branch; it only warns
+# yet. Require the check
 # "Quality gate" (Scripts/protect-branches.sh): it passes only when lint passed and each test job passed or wasn't
 # needed, so a PR from a fork, which never runs here (its code isn't trusted there), fails it instead of skipping it; a
 # maintainer who has read such a change pushes it to a branch here to have it checked. Nor does a draft run mac-test
@@ -361,6 +363,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 35
 
+  release-parts:
+    # What the release pipeline (MicroZ-LLC/AllInOneIME-release) builds, signs and ships, built as it does: on the same
+    # machine and Xcode (its pins.json's `xcode`: change both together), from resolved packages, with `make deps` and
+    # `make release-parts`. Only when the change touches how the apps are built (the changes job's `update`), and on a
+    # push to a release branch. Advisory: these apps were never compiled with this Xcode before, so the gate doesn't
+    # need this job, it warns when it fails, and continue-on-error keeps the run green (the pipeline releases only a
+    # commit whose whole run on the release branch passed). Each long step stops by itself before the job's time is up:
+    # a job out of time counts as cancelled, not failed.
+    name: "Quality gate: release-parts"
+    needs: changes
+    if: needs.changes.outputs.update == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 120
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: The pipeline's Xcode
+        run: |
+          [ -d "$DEVELOPER_DIR" ] || { echo "::error::The image has no $DEVELOPER_DIR: the pipeline's pins.json names it too"; exit 1; }
+          xcodebuild -version
+      - name: The packages, as pinned
+        timeout-minutes: 10
+        run: swift package resolve --force-resolved-versions
+      - name: make deps
+        timeout-minutes: 20
+        run: make deps
+      - name: make release-parts
+        timeout-minutes: 75
+        run: make release-parts PARTS_DIR="$RUNNER_TEMP/parts"
+      - name: The parts, by name
+        run: Scripts/check-release-parts.sh "$RUNNER_TEMP/parts"
+      - name: Say that it failed
+        if: failure()
+        run: echo "::warning::make release-parts failed with the release pipeline's Xcode. It doesn't block; look at it before a release."
 
   follow-up-check:
     name: "Quality gate: follow-up-check"
