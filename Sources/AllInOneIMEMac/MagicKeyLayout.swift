@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 public enum MagicKeyLayout {
-    public static let cardGap: CGFloat = 16
+    public static let cardGap: CGFloat = 28
     public static let cardKeyHeight: CGFloat = 52
     public static let cardExampleKeyHeight: CGFloat = 22
     public static let popoverWidth: CGFloat = 440
