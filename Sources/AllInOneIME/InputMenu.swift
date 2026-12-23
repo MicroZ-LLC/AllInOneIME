@@ -195,7 +195,7 @@ extension AllInOneIMEInputController {
         code.image = NSImage(systemSymbolName: "curlybraces", accessibilityDescription: nil)
         let languages = NSMenu()
         let packs = CodingPackManager.shared
-        for offered in CodeInputSettings.languages(current, installed: packs.installed) {
+        for offered in CodingLanguagePack.choices(current, installed: packs.installed) {
             let installed = packs.installed.contains { $0.language == offered.language }
             let item = NSMenuItem(title: offered.title + (installed ? "" : tr("（下载语言包）", " (downloads a language pack)")),
                                   action: #selector(setCodingLanguage(_:)), keyEquivalent: "")

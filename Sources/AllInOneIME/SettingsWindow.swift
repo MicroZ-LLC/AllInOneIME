@@ -1043,7 +1043,7 @@ struct SettingsView: View {
             if !codeAdded {
                 Divider()
                 Section(tr("代码", "Code")) {
-                    ForEach(CodingLanguagePack.offered, id: \.language) { offered in
+                    ForEach(CodingLanguagePack.choices(model.config, installed: codingPacks.installed), id: \.language) { offered in
                         let download = !codingPacks.installed.contains { $0.language == offered.language }
                         Button(offered.title + (download ? tr("（下载语言包）", " (downloads a language pack)") : "")) {
                             CodeInputSettings.pick(offered.language, model: model)
