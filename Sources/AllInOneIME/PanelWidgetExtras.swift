@@ -51,7 +51,7 @@ struct AutocompleteWidget: View {
 
     var body: some View {
         let title = tr("续写（Beta）", "Autocomplete (Beta)")
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack {
                 IconView(icon: Self.icon, size: 18)
                 Spacer(minLength: 4)
@@ -64,7 +64,7 @@ struct AutocompleteWidget: View {
             Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 if let model = panel.autocompleteModel, panel.autocompleteDestination?.contains(model) != true {
                     Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2)
                 }
