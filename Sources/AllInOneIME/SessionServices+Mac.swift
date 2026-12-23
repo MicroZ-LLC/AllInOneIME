@@ -96,7 +96,11 @@ extension SessionServices {
         services.wakesTree = { app in
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
         }
-        services.systemAnswersSums = { _ in true }
+        services.systemAnswersSums = { app in
+            guard #available(macOS 15, *), let app else { return false }
+            let apps = AllInOneIMEInputController.chromiumApps
+            return !apps.isChromium(app) && !apps.isWebViewHost(app)
+        }
         services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
         services.emptiedUnseen = { app in app.map { AllInOneIMEInputController.chromiumApps.isChromium($0) } ?? false }
         @Sendable func paths(_ rows: [SearchResult]) -> [String] { rows.filter { $0.webURL == nil }.map(\.path) }

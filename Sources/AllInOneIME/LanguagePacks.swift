@@ -21,7 +21,7 @@ final class LanguagePackManager: ObservableObject {
     private var silentUpdate: Task<Void, Never>?
     private var startedSilently = false
     private var waitsForQuiet = false
-    private nonisolated static let silentPacks = [LanguagePack.chinesePinyin]
+    private nonisolated static let silentPacks = [LanguagePack.chinesePinyin, .koreanHangul, .hindiPhonetic]
     private nonisolated static let quietCheck: Duration = .seconds(60)
 
     private init() {}
@@ -100,18 +100,20 @@ final class LanguagePackManager: ObservableObject {
 
     func launch() {
         settleLastSwitch()
-        if isInstalled(.chinesePinyin) {
-            RimeStartup.start()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
-                guard let self, !self.startedSilently else { return }
-                self.updateSilently()
-            }
-            return
-        }
+        updateAfterTheStart()
+        if isInstalled(.chinesePinyin) { return RimeStartup.start() }
         guard LanguagePackMigration.wantsChinese(rimeUserFolder: RimeDirectories.user) else { return }
         keepChineseInSettings()
         log.notice("Chinese pack missing for a user who had Chinese: downloading it")
         download(.chinesePinyin)
+    }
+
+    private func updateAfterTheStart() {
+        guard Self.silentPacks.contains(where: isInstalled) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self, !self.startedSilently else { return }
+            self.updateSilently()
+        }
     }
 
     private func settleLastSwitch() {
@@ -261,7 +263,7 @@ final class LanguagePackManager: ObservableObject {
     private func reload(_ pack: LanguagePack) {
         if pack == .chinesePinyin {
             RimeStartup.start()
-        } else {
+        } else if states[pack.id] != .notInstalled {
             states[pack.id] = store.installed(pack).map(State.installed) ?? .notInstalled
         }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)

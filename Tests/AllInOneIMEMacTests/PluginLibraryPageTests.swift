@@ -22,7 +22,7 @@ struct PluginLibraryPageTests {
         let lines = try lines()
         #expect(lines.contains("TYPED runs=1 onMain=false result=ran 12"), "\(lines)")
         #expect(lines.contains("LATE result=nil typed="), "\(lines)")
-        #expect(lines.contains("LEFT result=nil"), "\(lines)")
+        #expect(lines.contains("LEFT result=nil running=false"), "\(lines)")
     }
 
     @Test func textLeavesTheMacOnlyOnReturnAndAPromptAsksFirst() throws {
@@ -132,7 +132,7 @@ struct PluginLibraryPageTests {
                 pump(0.4)
                 stage.leave()
                 pump(0.6)
-                say("LEFT result=\(stage.stage?.result ?? "nil")")
+                say("LEFT result=\(stage.stage?.result ?? "nil") running=\(stage.stage?.running == true)")
 
                 (stage, log) = Self.stage()
                 stage.show(item(online), plugin: online)
