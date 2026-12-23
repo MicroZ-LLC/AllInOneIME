@@ -182,13 +182,11 @@ struct PackTurnsAcceptanceTests {
             try Stage.start()
             try await Stage.pass(10)
             ShelfProtocol.hold(Stage.archive)
-            User.types()
             click()
             try await Stage.until("the download begins") { ShelfProtocol.waits(for: Stage.archive) }
             cancel()
-            try await Stage.until("the download is given up") { !ShelfProtocol.waits(for: Stage.archive) }
-            User.types()
-            try await tellTheEnd()
+            try await Stage.until("the cancelled click is over") { !Stage.packs.isTransferring }
+            tell()
         }
 
         private static func theTrialRuns() async throws {
@@ -202,6 +200,10 @@ struct PackTurnsAcceptanceTests {
             User.isAway()
             try await Stage.pass(1200, by: 60)
             report("requestsAfterwards", ShelfProtocol.requests - requests)
+            tell()
+        }
+
+        private static func tell() {
             report("version", Stage.version)
             report("state", Stage.state)
             report("loads", Stage.rime.loads.map(\.version).joined(separator: " "))
