@@ -76,6 +76,8 @@ enum AutocompleteChatSettingsChild {
 
     static let harness = #"""
 
+    import SwiftUI
+
     Platform.current.secrets = .inMemory()
 
     struct ChatTold: Codable {

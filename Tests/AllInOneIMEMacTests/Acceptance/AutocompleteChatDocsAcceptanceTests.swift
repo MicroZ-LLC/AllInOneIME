@@ -56,15 +56,17 @@ struct AutocompleteChatDocsAcceptanceTests {
         #expect(chinese.contains("快捷键"), "the Chinese page doesn't say it")
     }
 
-    @Test func p29_theOldTextsAreGone() throws {
-        #expect(!(try Self.document("Resources/user-guide.md")).contains("the app's own documentation, never your settings or keys"))
-        #expect(!(try Self.document("Resources/user-guide.md")).contains("App 自己的说明，不含你的设置或密钥"))
-        for file in ["docs/input.md", "docs/privacy.md"] {
-            #expect(!(try Self.document(file)).contains("Each pause sends the caret's line and up to 200 characters"), "\(file)")
-        }
-        for file in ["docs/zh-CN/input.md", "docs/zh-CN/privacy.md"] {
-            #expect(!(try Self.document(file)).contains("每次停顿会把光标所在行和它前面同一语言的最多 200 字"), "\(file)")
-        }
+    @Test(arguments: [
+        ("Resources/user-guide.md", "the app's own documentation, never your settings or keys"),
+        ("Resources/user-guide.md", "App 自己的说明，不含你的设置或密钥"),
+        ("docs/input.md", "Each pause sends the caret's line and up to 200 characters"),
+        ("docs/privacy.md", "Each pause sends the caret's line and up to 200 characters"),
+        ("docs/zh-CN/input.md", "每次停顿会把光标所在行和它前面同一语言的最多 200 字"),
+        ("docs/zh-CN/privacy.md", "每次停顿会把光标所在行和它前面同一语言的最多 200 字"),
+    ])
+    func p29_theOldTextIsGone(file: String, words: String) throws {
+        let document = try Self.document(file)
+        #expect(!document.contains(words), "\(file) still says: \(words)")
     }
 
     @Test func p29_eachSectionOfTheUserGuideHasAtMost1000Characters() throws {

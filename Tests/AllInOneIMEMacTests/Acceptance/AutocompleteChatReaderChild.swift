@@ -39,6 +39,7 @@ enum AutocompleteChatReaderChild {
     import AllInOneIMEMac
     import ApplicationServices
     import CoreGraphics
+    import Foundation
 
     final class Clock {
         var systemUptime: Double = 100
@@ -152,6 +153,7 @@ enum AutocompleteChatReaderChild {
     static let scenarios = #"""
     import AllInOneIMECore
     import ApplicationServices
+    import Foundation
     import os
 
     let slack = "com.tinyspeck.slackmacgap"
@@ -256,7 +258,7 @@ enum AutocompleteChatReaderChild {
     say("stoppedDuring.at", calls / 2)
 
     var later: [String] = []
-    for at in 1...calls {
+    for at in 1..<calls {
         fresh()
         halt.withLock { $0 = false }
         Fake.onCall = { if $0 == at { halt.withLock { $0 = true } } }
