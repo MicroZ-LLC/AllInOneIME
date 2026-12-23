@@ -14,6 +14,7 @@ enum BlankSelectionChild {
         var chromium: String?
         var browser: String?
         var text = ""
+        var askedAfterTheKey = false
     }
 
     private static let compiled = Result { try CatalystChatChild.compile(program, named: "blank-selection") }
@@ -47,6 +48,7 @@ enum BlankSelectionChild {
         var chromium: String?
         var browser: String?
         var text = ""
+        var askedAfterTheKey = false
     }
 
     func fail(_ why: String) -> Never {
@@ -94,8 +96,11 @@ enum BlankSelectionChild {
             LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
             let listing = #selector(NSRunningApplication.runningApplications(withBundleIdentifier:))
             guard let list = class_getClassMethod(NSRunningApplication.self, listing) else { fail("no list of the running apps") }
-            let told: @convention(block) (AnyObject, NSString) -> NSArray = { _, app in apps.contains(app as String) ? [process] : [] }
-            method_setImplementation(list, imp_implementationWithBlock(told))
+            guard let client = class_getInstanceMethod(IMKInputController.self, #selector(IMKInputController.client)) else { fail("no field typed in") }
+            let running: @convention(block) (AnyObject, NSString) -> NSArray = { _, app in apps.contains(app as String) ? [process] : [] }
+            let field = field, typedIn: @convention(block) (AnyObject) -> AnyObject? = { _ in field }
+            method_setImplementation(list, imp_implementationWithBlock(running))
+            method_setImplementation(client, imp_implementationWithBlock(typedIn))
         }
 
         static func hold(_ given: Field, pid: pid_t) {
@@ -118,7 +123,7 @@ enum BlankSelectionChild {
             }
             reading.start()
             guard pump(20, until: { reading.isFinished }) else { fail("the selection was not read within 20 s") }
-            if !given.typed.isEmpty { report.text = typed(given) }
+            if !given.typed.isEmpty { (report.text, report.askedAfterTheKey) = typed(given) }
             return report
         }
 
@@ -140,25 +145,39 @@ enum BlankSelectionChild {
             return made
         }
 
-        static func typed(_ given: Field) -> String {
+        static func typed(_ given: Field) -> (text: String, asked: Bool) {
             let controller = controller()
             (field.bundleID, field.text) = (given.app, given.text)
             field.textView.setSelectedRange(given.range)
             controller.activateServer(field)
             controller.applySettings()
             pump(0.3)
-            guard let first = given.typed.first else { return field.text }
-            SelfTest.harnessType(String(first), controller, field)
+            guard let first = given.typed.first else { fail("nothing typed") }
+            press(String(first), in: controller)
             guard controller.composer.isComposing else { fail("\(first) started nothing: \"\(field.text)\"") }
+            let asked = controller.composer.selectionPending
             guard pump(10, until: { !controller.composer.selectionPending }) else { fail("no answer about the selection") }
-            SelfTest.harnessType(String(given.typed.dropFirst()), controller, field)
+            for key in given.typed.dropFirst() where !press(String(key), in: controller) { fail("the key tap passed \(key) on") }
             pump(0.2)
-            SelfTest.harnessKey(controller, field, "\u{1B}", code: VirtualKey.escape)
+            press("\u{1B}", in: controller)
             pump(0.3)
             let text = field.text
             controller.deactivateServer(field)
             pump(0.3)
-            return text
+            return (text, asked)
+        }
+
+        @discardableResult
+        static func press(_ key: String, in controller: AllInOneIMEInputController) -> Bool {
+            let code = key == "\u{1B}" ? VirtualKey.escape : key.first.flatMap { SelfTest.keyCodes[$0] } ?? 0, characters = Array(key.utf16)
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { fail("no key for the key tap: \(key)") }
+            event.flags = key == "@" ? .maskShift : []
+            event.timestamp = CGEventTimestamp(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+            event.keyboardSetUnicodeString(stringLength: characters.count, unicodeString: characters)
+            if controller.keyAtTap(event) == true { return true }
+            guard let handedOver = NSEvent(cgEvent: event) else { fail("no key for the app to hand over: \(key)") }
+            if !controller.handle(handedOver, client: field), code != VirtualKey.escape { field.insertText(key, replacementRange: field.selectedRange()) }
+            return false
         }
     }
 

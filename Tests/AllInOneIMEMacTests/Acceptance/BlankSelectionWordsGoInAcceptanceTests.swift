@@ -10,8 +10,9 @@ struct BlankSelectionWordsGoInAcceptanceTests {
 
     @Test func overASelectionOfOnlyBlanksTheWordsTypedAfterTheMagicKeyGoIn() throws {
         let fields = [Self.field("one   two", 3, "   "), Self.field("Hi\n\nBob", 2, "\n\n"), Self.field("a b", 1, " ")]
-        let left = try BlankSelectionChild.read(fields).map(\.text)
-        #expect(left == ["one@tr hellotwo", "Hi@tr helloBob", "a@tr hellob"])
+        let read = try BlankSelectionChild.read(fields)
+        #expect(read.allSatisfy { $0.askedAfterTheKey }, "the selection was not read after the key")
+        #expect(read.map(\.text) == ["one@tr hellotwo", "Hi@tr helloBob", "a@tr hellob"])
     }
 
     @Test func aSelectionWithWordsStaysAsItIsWhereTheCommandIsLeft() throws {

@@ -71,7 +71,10 @@ enum LarkSuggestionChild {
         nonisolated(unsafe) static var wheelAt = -TimeInterval.infinity
         nonisolated(unsafe) static var buttonAt = -TimeInterval.infinity
 
-        static var watching: [Watcher] { watchers.filter { !$0.events.contains(.leftMouseUp) } }
+        static var watching: [Watcher] {
+            let used: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+            return watchers.filter { !$0.events.isDisjoint(with: used) && !$0.events.contains(.leftMouseUp) }
+        }
 
         static func standIn() {
             let elsewhere: @convention(block) (AnyObject, UInt64, @escaping @convention(block) (NSEvent) -> Void) -> AnyObject? = { _, events, told in

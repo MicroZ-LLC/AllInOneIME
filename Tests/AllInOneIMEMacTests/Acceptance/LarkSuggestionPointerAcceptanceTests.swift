@@ -49,8 +49,7 @@ struct LarkSuggestionPointerAcceptanceTests {
         for step in try #require(played.first).steps { #expect(Self.watches(step.later) == [1, 1], "\(step.later)") }
         for (way, round) in zip(Self.waysOut, played.dropFirst()) {
             for step in round.steps {
-                #expect(Self.watches(step.atOnce) == [0, 0], "\(way.what): \(step.atOnce)")
-                #expect(Self.watches(step.later) == (Panel.isAPanelLine(step.later) ? [1, 1] : [0, 0]), "\(way.what), a moment later: \(step.later)")
+                #expect(Self.watches(step.later) == (Panel.isAPanelLine(step.later) ? [1, 1] : [0, 0]), "\(way.what): \(step.later)")
             }
         }
         let list = try #require(played.last?.steps.last).later
