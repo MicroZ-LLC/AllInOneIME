@@ -54,7 +54,7 @@ struct PluginStageView: View {
             switch item.state {
             case .available: installButton(failure == nil ? tr("安装", "Install") : tr("重试", "Retry"))
             case .update: installButton(failure == nil ? tr("更新", "Update") : tr("重试", "Retry"))
-            case .installed: Label(tr("已安装", "Installed"), systemImage: "checkmark").foregroundStyle(Color.quietText)
+            case .installed: InstalledMark()
             case .local: Text(tr("本地插件", "Local plugin")).foregroundStyle(Color.quietText)
             case .unsupported: Text(Self.needsNewerApp).font(.subheadline).foregroundStyle(Color.quietText).lineLimit(2)
             }
@@ -62,10 +62,7 @@ struct PluginStageView: View {
     }
 
     private func installButton(_ title: String) -> some View {
-        Button(action: install) { Text(title).padding(.horizontal, 6) }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-            .disabled(model.installingPlugin != nil || !model.canSave)
-            .accessibilityLabel(title + " " + item.title)
+        StageMainButton(title, of: item.title, action: install).disabled(model.installingPlugin != nil || !model.canSave)
     }
 
     private var failure: String? { model.installError.flatMap { $0.plugin == item.id ? $0.message : nil } }

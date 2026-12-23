@@ -37,6 +37,24 @@ struct CommandStageFrame<Actions: View, Right: View, Facts: View>: View {
     }
 }
 
+struct StageMainButton: View {
+    let title: String
+    let subject: String
+    let action: () -> Void
+
+    init(_ title: String, of subject: String, action: @escaping () -> Void) { (self.title, self.subject, self.action) = (title, subject, action) }
+
+    var body: some View {
+        Button(action: action) { Text(title).padding(.horizontal, 6) }
+            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+            .accessibilityLabel(title + " " + subject)
+    }
+}
+
+struct InstalledMark: View {
+    var body: some View { Label(tr("已安装", "Installed"), systemImage: "checkmark").foregroundStyle(Color.quietText) }
+}
+
 struct StageFacts: View {
     let symbol: String
     let left: String

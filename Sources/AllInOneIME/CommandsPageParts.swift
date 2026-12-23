@@ -3,15 +3,16 @@ import SwiftUI
 
 struct PluginFilterMenu: View {
     @Binding var filter: PluginFilter
-    let items: [PluginShelf.Item]
+    let count: Int
+    let categories: [PluginCategory]
 
     var body: some View {
-        if items.count >= CommandsLayout.filtersFrom {
+        if count >= CommandsLayout.filtersFrom {
             Picker(tr("显示", "Show", key: "pluginLibrary.filter"), selection: $filter) {
                 Text(tr("全部", "All")).tag(PluginFilter.all)
                 Text(tr("已安装", "Installed")).tag(PluginFilter.installed)
                 Divider()
-                ForEach(PluginCategory.allCases.filter { category in items.contains { $0.category == category } }, id: \.self) { category in
+                ForEach(categories, id: \.self) { category in
                     Text(category.title).tag(PluginFilter.category(category))
                 }
             }

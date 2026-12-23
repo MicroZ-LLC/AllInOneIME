@@ -1804,6 +1804,7 @@
     },
     "@%@ is built in" : {
       "comment" : "@%@ 是自带的命令",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2418,6 +2419,7 @@
     },
     "%@ installed" : {
       "comment" : "%@ 个已安装",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2788,6 +2790,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 指向儲存庫之外。"
+          }
+        }
+      }
+    },
+    "%@ leaves the command list; you can install it here again at any time." : {
+      "comment" : "%@ 不再出现在命令列表里；随时可以在这里装回来。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verschwindet aus der Befehlsliste; du kannst es hier jederzeit wieder installieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ desaparece de la lista de comandos; puedes volver a instalarlo aquí cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ disparaît de la liste des commandes ; vous pouvez la réinstaller ici à tout moment."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はコマンドの一覧から消えます。いつでもここから再インストールできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이(가) 명령 목록에서 사라집니다. 언제든지 여기서 다시 설치할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sai da lista de comandos; você pode instalá-lo aqui de novo quando quiser."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 不再出現在指令列表裡；隨時可以在這裡裝回來。"
           }
         }
       }
@@ -6949,6 +6998,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部"
+          }
+        }
+      }
+    },
+    "AllInOneIME · part of the app" : {
+      "comment" : "AllInOneIME · 应用的一部分",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME · Teil der App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME · parte de la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME · fait partie de l’app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME · アプリの一部"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME · 앱의 일부"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME · parte do app"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME · App 的一部分"
           }
         }
       }
@@ -11168,6 +11264,7 @@
     },
     "Built in" : {
       "comment" : "自带",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11257,6 +11354,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "內建"
+          }
+        }
+      }
+    },
+    "Built in, nothing to install" : {
+      "comment" : "自带的命令，不用安装",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integriert, nichts zu installieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluido, no hay que instalar nada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intégrée, rien à installer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内蔵のコマンド、インストール不要"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 제공, 설치 불필요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluído, nada para instalar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內建的指令，不用安裝"
           }
         }
       }
@@ -14857,6 +15001,112 @@
         }
       }
     },
+    "commands.builtin" : {
+      "comment" : "自带",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integriert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intégrées"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内蔵"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 제공"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluídos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內建"
+          }
+        }
+      }
+    },
+    "commands.mine" : {
+      "comment" : "我的命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Befehle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Commands"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mis comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes commandes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マイコマンド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 명령"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meus Comandos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的指令"
+          }
+        }
+      }
+    },
     "Commit" : {
       "comment" : "提交",
       "localizations" : {
@@ -18304,6 +18554,7 @@
     },
     "Edit" : {
       "comment" : "编辑",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22134,6 +22385,7 @@
     },
     "Installed plugins" : {
       "comment" : "已安装的插件",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23908,6 +24160,53 @@
         }
       }
     },
+    "Languages…" : {
+      "comment" : "语言…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idiomas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langues…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언어…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idiomas…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語言⋯"
+          }
+        }
+      }
+    },
     "Last checked: %@" : {
       "comment" : "上次检查：%@",
       "localizations" : {
@@ -24328,6 +24627,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "左括號"
+          }
+        }
+      }
+    },
+    "Library plugins are reviewed and signed; the library is fetched only when you open Plugins or search here (%@)." : {
+      "comment" : "插件库里的插件都经过审核和签名；打开「插件」或在这里搜索时才会联网（%@）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plug-ins aus der Bibliothek sind geprüft und signiert; die Bibliothek wird nur geladen, wenn du „Plug-ins“ öffnest oder hier suchst (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los plugins de la biblioteca están revisados y firmados; la biblioteca solo se descarga cuando abres Plugins o buscas aquí (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plug-ins de la bibliothèque sont vérifiés et signés ; la bibliothèque n’est récupérée que lorsque vous ouvrez Plug-ins ou cherchez ici (%@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブラリのプラグインは審査・署名済みです。ライブラリは「プラグイン」を開いたとき、またはここで検索したときにのみ取得されます（%@）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "라이브러리의 플러그인은 검토 및 서명되어 있습니다. 라이브러리는 플러그인을 열거나 여기서 검색할 때만 가져옵니다 (%@)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os plug-ins da biblioteca são revisados e assinados; a biblioteca só é buscada quando você abre Plug-ins ou busca aqui (%@)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外掛庫中的外掛都經過審核和簽署；只有在你打開「外掛」或在這裡搜尋時才會連線（%@）。"
           }
         }
       }
@@ -24902,6 +25248,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設為預設"
+          }
+        }
+      }
+    },
+    "Make your own: an AI instruction, a program, a web page, a piece of text, or suggestions as you type." : {
+      "comment" : "自己写一个命令：AI 指令、程序、网页、一段文字，或者打字时的建议。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene erstellen: eine KI-Anweisung, ein Programm, eine Webseite, ein Textstück oder Vorschläge beim Tippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea el tuyo: una instrucción de IA, un programa, una página web, un texto o sugerencias mientras escribes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez la vôtre : une instruction IA, un programme, une page web, un texte ou des suggestions pendant la saisie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のコマンドを作成：AI への指示、プログラム、Web ページ、定型文、入力中の候補。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 만들기: AI 지시, 프로그램, 웹 페이지, 텍스트 또는 입력 중 제안."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crie o seu: uma instrução de IA, um programa, uma página da web, um texto ou sugestões enquanto você digita."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自己寫一個指令：AI 指令、程式、網頁、一段文字，或者打字時的建議。"
           }
         }
       }
@@ -26274,6 +26667,53 @@
         }
       }
     },
+    "Needs attention" : {
+      "comment" : "需要处理",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktion nötig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere atención"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À vérifier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対応が必要"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인 필요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requer atenção"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要處理"
+          }
+        }
+      }
+    },
     "Needs macOS 26 or later." : {
       "comment" : "需要 macOS 26 或更新版本。",
       "localizations" : {
@@ -26791,6 +27231,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還沒有指令"
+          }
+        }
+      }
+    },
+    "No commands of your own yet: make one, and use it like the built-in ones." : {
+      "comment" : "还没有自己的命令：写一个，就能像自带的一样用。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine eigenen Befehle: Erstelle einen und nutze ihn wie die integrierten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no tienes comandos propios: crea uno y úsalo como los incluidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore de commande à vous : créez-en une et utilisez-la comme les intégrées."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のコマンドはまだありません。作成すると内蔵のコマンドと同じように使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 직접 만든 명령이 없습니다. 하나 만들어 기본 명령처럼 사용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você ainda não tem comandos próprios: crie um e use-o como os incluídos."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有自己的指令：寫一個，就能像內建的一樣用。"
           }
         }
       }
@@ -27411,6 +27898,7 @@
     },
     "No plugins installed yet" : {
       "comment" : "还没有安装插件",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28346,6 +28834,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安裝"
+          }
+        }
+      }
+    },
+    "Not loaded" : {
+      "comment" : "没有加载",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cargado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non chargé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み込まれていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "불러오지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não carregado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未載入"
           }
         }
       }
@@ -31756,6 +32291,53 @@
         }
       }
     },
+    "Part of AllInOneIME" : {
+      "comment" : "AllInOneIME 的一部分",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teil von AllInOneIME"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parte de AllInOneIME"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fait partie d’AllInOneIME"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME の一部"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME의 일부"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parte do AllInOneIME"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 的一部分"
+          }
+        }
+      }
+    },
     "Paste a Brave Search API key" : {
       "comment" : "粘贴 Brave Search 的 API key",
       "extractionState" : "stale",
@@ -33105,6 +33687,7 @@
     },
     "pluginLibrary.goToCommands" : {
       "comment" : "去看看",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33211,6 +33794,7 @@
     },
     "pluginLibrary.oneUpdate" : {
       "comment" : "1 个有更新",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33371,6 +33955,7 @@
     },
     "pluginLibrary.updates" : {
       "comment" : "%@ 个有更新",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -39104,8 +39689,56 @@
         }
       }
     },
+    "Search commands" : {
+      "comment" : "搜索命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehle suchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des commandes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンドを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명령 검색"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar comandos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋指令"
+          }
+        }
+      }
+    },
     "Search plugins" : {
       "comment" : "搜索插件",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50558,53 +51191,6 @@
         }
       }
     },
-    "Would open %@" : {
-      "comment" : "会打开 %@",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Würde %@ öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abriría %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrirait %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@を開きます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 열기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abriria %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會打開 %@"
-          }
-        }
-      }
-    },
     "Write its command below." : {
       "comment" : "在下面写上命令。",
       "localizations" : {
@@ -50885,6 +51471,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的名字"
+          }
+        }
+      }
+    },
+    "Your own command" : {
+      "comment" : "你自己的命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein eigener Befehl"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu propio comando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre propre commande"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分のコマンド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 만든 명령"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu próprio comando"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你自己的指令"
           }
         }
       }

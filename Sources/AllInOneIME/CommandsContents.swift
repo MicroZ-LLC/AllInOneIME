@@ -3,7 +3,17 @@ import SwiftUI
 
 enum CommandsFocus: Hashable { case search, field, shelf }
 
-enum PluginFilter: Hashable { case all, installed, category(PluginCategory) }
+enum PluginFilter: Hashable {
+    case all, installed, category(PluginCategory)
+
+    func shows(_ addon: CommandShelf.NamedAddon) -> Bool {
+        switch self {
+        case .all: return true
+        case .installed: return addon.installed
+        case let .category(category): return addon.category == category
+        }
+    }
+}
 
 enum CommandsLayout {
     static let compactBelow: CGFloat = 560
@@ -33,7 +43,12 @@ struct CommandsContents {
         plugins = Self.plugins(model, query: query, filter: query.isEmpty ? filter : .all)
         let trigger = model.config.commandTrigger
         let unloaded = model.skippedPlugins.map { CommandShelf.Named(.unloaded($0.folder), words: [$0.folder]) }
-        let builtins = Command.builtins.map { command in
+        let addons = Addon.all.map { addon in
+            CommandShelf.NamedAddon(name: addon.id, installed: model.config.hasAddon(addon.id), category: addon.category,
+                                    words: CommandShelf.searchWords(ofBuiltin: addon.id) + [BuiltinText.title(of: addon.command), UIText.summary(addon.command)])
+        }
+        let shownAddons = addons.filter { !query.isEmpty || filter.shows($0) }
+        let builtins = Command.included.map { command in
             CommandShelf.Named(.builtin(command.name), words: CommandShelf.searchWords(ofBuiltin: command.name)
                 + [trigger + BuiltinText.name(of: command, in: model), BuiltinText.title(of: command), UIText.summary(command)])
         }
@@ -44,7 +59,7 @@ struct CommandsContents {
             CommandShelf.Named(.refused(index), words: [trigger + (command.name ?? "")])
         }
         shelf = CommandShelf.build(tab: model.commandsPlace.tab, query: query, plugins: plugins, unloaded: filter == .all ? unloaded : [],
-                                   builtins: builtins, own: own + refused)
+                                   addons: shownAddons, builtins: builtins, own: own + refused)
     }
 
     private static func plugins(_ model: SettingsModel, query: String, filter: PluginFilter) -> PluginShelf {
@@ -52,6 +67,13 @@ struct CommandsContents {
         return PluginShelf.build(installed: model.plugins, entries: model.libraryEntries ?? [], status: model.libraryStatus,
                                  chinese: UIText.chinese, query: query, category: category, installedOnly: filter == .installed)
     }
+
+    var categories: [PluginCategory] {
+        let present = Set(everything.items.compactMap(\.category) + Addon.all.map(\.category))
+        return PluginCategory.allCases.filter(present.contains)
+    }
+
+    var pluginCount: Int { everything.items.count + Addon.all.count }
 
     var demo: CommandShelf.Tile? {
         (plugins.available.first { item in item.samples.contains { $0.result != nil } } ?? plugins.available.first ?? plugins.installed.first)
@@ -83,6 +105,11 @@ struct CommandsContents {
         let trigger = model.config.commandTrigger
         switch tile {
         case .plugin: return item(tile).map { look(of: $0, plugin(tile)) } ?? CommandTileLook(icon: ReasonStage<EmptyView>.icon, title: tile.id)
+        case let .addon(name):
+            guard let command = Addon.named(name)?.command else { return CommandTileLook(icon: AddCommandStage.icon, title: name) }
+            return CommandTileLook(icon: IconToken.command(command), title: BuiltinText.title(of: command), name: trigger + name,
+                                   summary: BuiltinText.line(on: command, nil, in: model),
+                                   state: model.config.hasAddon(name) ? tr("已安装", "Installed") : nil)
         case let .unloaded(folder):
             return CommandTileLook(icon: ReasonStage<EmptyView>.icon, title: folder, state: reason(folder), badge: .warning)
         case let .builtin(name):

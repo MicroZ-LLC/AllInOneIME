@@ -6,7 +6,7 @@ enum SettingsSearchResult: Equatable {
     case builtin(Command)
 
     static func place(of command: Command, _ config: Config, plugins: [String]) -> String {
-        SettingsPage.commands.title + " › " + config.commandTrigger + name(of: command, config, plugins)
+        SettingsPage.commands.title + " › " + (command.isAddon ? CommandShelf.Tab.plugins.title + " › " : "") + config.commandTrigger + name(of: command, config, plugins)
     }
 
     static func search(_ query: String, config: Config, plugins: [String] = []) -> [SettingsSearchResult] {
@@ -15,13 +15,11 @@ enum SettingsSearchResult: Equatable {
     }
 
     static func builtins(_ query: String, config: Config, plugins: [String] = []) -> [Command] {
-        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return [] }
+        guard query.contains(where: { !$0.isWhitespace }) else { return [] }
         return Command.builtins.filter { command in
             let trigger = config.commandTrigger
             let text = [trigger + command.name, trigger + name(of: command, config, plugins), BuiltinText.title(of: command)]
-                .joined(separator: " ").lowercased()
-            return words.allSatisfy { text.contains($0) }
+            return CommandShelf.matches(text + CommandShelf.searchWords(ofBuiltin: command.name), query: query)
         }
     }
 

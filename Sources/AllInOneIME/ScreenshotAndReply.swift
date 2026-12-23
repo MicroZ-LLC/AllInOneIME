@@ -76,8 +76,7 @@ enum BuiltinRenames {
     static func apply(configURL url: URL = Config.defaultURL, defaults: UserDefaults = .standard,
                       taken: [String]? = nil) -> [(old: String, new: String)] {
         guard var config = try? Config.load(from: url) else { return [] }
-        let builtins = Set(Command.builtins.map(\.name))
-        guard config.customCommands.contains(where: { builtins.contains($0.name.lowercased()) }) else { return [] }
+        guard config.customCommands.contains(where: { config.isBuiltinName($0.name) }) else { return [] }
         let others = taken ?? PluginStore.load().0.map(\.name) + LiveExtensions.load(config).commands.flatMap(\.names)
         let found = config.freeBuiltinNames(taken: others)
         guard !found.isEmpty else { return [] }

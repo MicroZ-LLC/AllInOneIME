@@ -6,10 +6,10 @@ struct PluginLibraryPageTests {
 
     private func lines() throws -> [String] { try Self.output.get().split(separator: "\n").map(String.init) }
 
-    @Test func theLibraryIsFetchedOnlyWhenItsPageOpens() throws {
+    @Test func theLibraryIsFetchedOnlyWhenItsTabOpens() throws {
         let lines = try lines()
         let opened = try #require(lines.firstIndex(of: "OPENING"), "\(lines)")
-        #expect(!lines[..<opened].contains { $0.hasPrefix("ASKED /index") }, "asked before the page opened: \(lines)")
+        #expect(!lines[..<opened].contains { $0.hasPrefix("ASKED /index") }, "asked before the tab opened: \(lines)")
         #expect(lines[opened...].contains { $0.hasPrefix("ASKED /index") }, "not asked as it opened: \(lines)")
         #expect(lines.contains("FAILURE shown=true installed=true"), "\(lines)")
         #expect(lines.last == "DONE", "\(lines)")
@@ -39,6 +39,7 @@ struct PluginLibraryPageTests {
     @Test func settingsSearchFindsEveryBuiltInAndTheLibrary() throws {
         let lines = try lines()
         #expect(lines.contains("SEARCH missing=[] library=true"), "\(lines)")
+        #expect(lines.contains("ADDON true plugins 命令库 › 插件 › @imessage"), "\(lines)")
     }
 
     static let childSource = #"""
@@ -86,13 +87,16 @@ struct PluginLibraryPageTests {
 
             static func run(_ settings: SettingsModel) {
                 let say = SettingsOffMainChild.say, pump = SettingsOffMainChild.pump
-                SettingsWindow.shared.show(page: .commands)
+                SettingsWindow.shared.show(page: .common)
                 pump(1.5)
+                settings.commandsPlace.open(.builtin)
+                SettingsWindow.shared.show(page: .commands)
+                pump(1)
                 PluginSamples.shown = [plugin("offline", .script)]
                 settings.refreshPluginsInBackground()
                 pump(0.5)
                 say("OPENING")
-                SettingsWindow.shared.show(page: .plugins)
+                settings.commandsPlace.open(.plugins)
                 pump(2)
                 say("FAILURE shown=\(settings.libraryError != nil) installed=\(settings.plugins.count == 1)")
 
@@ -166,12 +170,17 @@ struct PluginLibraryPageTests {
                 for language in ["en", "zh"] {
                     UIText.choice = language
                     for command in Command.builtins {
-                        for query in [command.name, "@" + command.name, BuiltinRow.title(of: command)]
+                        for query in [command.name, "@" + command.name, BuiltinText.title(of: command)]
                         where !SettingsSearchResult.search(query, config: .default).contains(.builtin(command)) {
                             missing.append(query)
                         }
                     }
                 }
+                UIText.choice = "zh"
+                let addon = ["imessage", "信息", "短信"].allSatisfy { query in
+                    SettingsSearchResult.search(query, config: .default).contains(.builtin(.imessage)) && !Command.included.contains(.imessage)
+                }
+                say("ADDON \(addon) \(CommandShelf.Tile.of(.imessage).tab) \(SettingsSearchResult.place(of: .imessage, .default, plugins: []))")
                 let library = SettingsSearchResult.search("插件库", config: .default).first == .spot(.plugins)
                 say("SEARCH missing=\(missing) library=\(library)")
             }

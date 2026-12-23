@@ -38,16 +38,14 @@ struct OwnCommandStage: View {
     let remove: () -> Void
 
     static func needsAttention(_ command: CustomCommand, _ config: Config) -> Bool {
-        config.awaitsConfirmation(command) || SettingsView.hiddenByBuiltIn(command)
+        config.awaitsConfirmation(command) || config.isBuiltinName(command.name)
     }
 
     var body: some View {
         let title = PluginTitle.of(name: command.name, summary: command.summary)
         let name = command.shownName(trigger: model.config.commandTrigger)
         CommandStageFrame(icon: IconToken.custom(command), title: title, name: name, compact: compact) {
-            Button(action: edit) { Text(tr("编辑…", "Edit…")).padding(.horizontal, 6) }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large).disabled(!model.canSave)
-                .accessibilityLabel(tr("编辑…", "Edit…") + " " + title)
+            StageMainButton(tr("编辑…", "Edit…"), of: title, action: edit).disabled(!model.canSave)
             Button(tr("移除…", "Remove…"), action: remove).buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
                 .accessibilityLabel(tr("移除…", "Remove…") + " " + title)
         } right: {
@@ -66,7 +64,7 @@ struct OwnCommandStage: View {
     }
 
     @ViewBuilder private var warnings: some View {
-        if SettingsView.hiddenByBuiltIn(command) {
+        if model.config.isBuiltinName(command.name) {
             Label(tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it"), systemImage: "exclamationmark.triangle")
                 .font(.subheadline).foregroundStyle(Color.warningText)
         }

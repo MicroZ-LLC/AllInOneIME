@@ -56,7 +56,7 @@ extension SelfTest {
             guard let config = saved() else { return false }
             let index = LiveExtensions.load(config)
             return Command.catalog(config.customCommands, plugins: plugins, scripts: index.enabled(config.disabledExtensions),
-                                   hidden: config.hiddenFromCommandList).contains { $0.name == name }
+                                   hidden: config.hiddenFromCommandList, absent: config.absentAddons).contains { $0.name == name }
         }
 
         let own = dir.appendingPathComponent("extensions", isDirectory: true)

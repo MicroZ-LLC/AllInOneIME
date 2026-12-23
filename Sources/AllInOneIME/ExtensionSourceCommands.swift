@@ -231,16 +231,19 @@ enum ExtensionSourceCommands {
         let index = ExtensionStore.load(ExtensionSources.loadFolders(config, found: LiveExtensions.found, statuses: statuses, root: options.root))
         let enabled = index.enabled(config.disabledExtensions)
         let enabledSnippets = index.enabledSnippets(config.disabledExtensions)
-        let catalog = Command.catalog(config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets)
+        let catalog = Command.catalog(config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets,
+                                      absent: config.absentAddons)
         let names = Dictionary(catalog.compactMap { command in command.script.map { ($0.id, command.name) } },
                                uniquingKeysWith: { first, _ in first })
-        let hidden = Dictionary(Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets)
+        let hidden = Dictionary(Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets,
+                                                              absent: config.absentAddons)
             .map { ($0.script.id, ScriptCommand.Problem.nameTaken($0.script.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
         let snippetNames = Dictionary(catalog.compactMap { command -> (String, String)? in
             guard command.kind == .snippet, let bundle = command.bundle, let custom = command.custom else { return nil }
             return (bundle + "/" + custom.name, command.name)
         }, uniquingKeysWith: { first, _ in first })
-        let hiddenSnippets = Dictionary(Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins)
+        let hiddenSnippets = Dictionary(Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins,
+                                                                      absent: config.absentAddons)
             .map { ($0.snippet.id, ScriptCommand.Problem.nameTaken($0.snippet.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
         let sources = config.extensionSources.map { ($0.url, ExtensionSources.comparable(ExtensionSources.bundleFolder(for: $0, root: options.root).path)) }
         func origin(_ directory: URL) -> String {

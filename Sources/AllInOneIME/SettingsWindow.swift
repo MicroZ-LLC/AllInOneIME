@@ -520,15 +520,18 @@ final class SettingsModel: ObservableObject {
         extensionIndex = index
         let enabled = index.enabled(config.disabledExtensions)
         let enabledSnippets = index.enabledSnippets(config.disabledExtensions)
-        let hidden = Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets)
-        let catalog = Command.catalog(config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets)
+        let hidden = Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets,
+                                           absent: config.absentAddons)
+        let catalog = Command.catalog(config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets,
+                                      absent: config.absentAddons)
         extensionNames = Dictionary(catalog.compactMap { command in command.script.map { ($0.id, command.name) } },
                                     uniquingKeysWith: { first, _ in first })
         snippetNames = Dictionary(catalog.compactMap { command -> (String, String)? in
             guard command.kind == .snippet, let bundle = command.bundle, let custom = command.custom else { return nil }
             return (bundle + "/" + custom.name, command.name)
         }, uniquingKeysWith: { first, _ in first })
-        hiddenSnippets = Dictionary(Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins)
+        hiddenSnippets = Dictionary(Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins,
+                                                               absent: config.absentAddons)
             .map { ($0.snippet.id, .nameTaken($0.snippet.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
         skippedExtensions = index.skipped
         hiddenExtensions = Dictionary(hidden.map { ($0.script.id, .nameTaken($0.script.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
@@ -1410,7 +1413,7 @@ struct SettingsView: View {
         case let .spot(spot):
             leave(to: spot.destination)
             model.point(at: spot, search: typed)
-        case let .builtin(command): showTile(.builtin(command.name))
+        case let .builtin(command): showTile(.of(command))
         }
     }
 
@@ -1759,10 +1762,6 @@ struct SettingsView: View {
 
     static var version: String? {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    }
-
-    static func hiddenByBuiltIn(_ command: CustomCommand) -> Bool {
-        Command.builtins.contains { $0.name == command.name.lowercased() }
     }
 
     private var commandsSummary: String {

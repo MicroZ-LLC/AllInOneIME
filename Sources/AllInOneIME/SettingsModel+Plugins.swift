@@ -55,6 +55,13 @@ extension SettingsModel {
         }
     }
 
+    func setAddon(_ name: String, installed: Bool) {
+        config.setAddon(name, installed: installed)
+        guard persists else { return }
+        save()
+        refreshExtensionsInBackground()
+    }
+
     func openPluginsFolder() { Self.createAndOpen(PluginStore.directory) }
 
     static func createAndOpen(_ folder: URL) {

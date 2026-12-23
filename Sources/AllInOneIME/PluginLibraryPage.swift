@@ -11,6 +11,7 @@ struct PluginLibraryPage<Extensions: View>: View {
     @State private var query: String
     @State private var filter = PluginFilter.all
     @State private var removing: InstalledPlugin?
+    @State private var removingAddon: Addon?
     @State private var columns = 6
     @State private var scrolled = false
     @FocusState private var focus: CommandsFocus?
@@ -36,7 +37,7 @@ struct PluginLibraryPage<Extensions: View>: View {
         let tile = model.commandsPlace.current(in: contents.shelf, searching: searching, preferring: contents.demo)
         let item = tile.flatMap(contents.item), plugin = tile.flatMap(contents.plugin)
         GeometryReader { page in
-            column(contents, tile, compact: page.size.height < CommandsLayout.compactBelow)
+            askingBeforeAddonGoes(column(contents, tile, compact: page.size.height < CommandsLayout.compactBelow))
                 .frame(width: page.size.width, height: page.size.height, alignment: .top)
         }
         .background(Color(nsColor: .textBackgroundColor))
@@ -66,6 +67,21 @@ struct PluginLibraryPage<Extensions: View>: View {
         }
     }
 
+    private func askingBeforeAddonGoes(_ content: some View) -> some View {
+        content.confirmationDialog(tr("移除这个插件？", "Remove this plugin?"),
+                                   isPresented: Binding(get: { removingAddon != nil }, set: { if !$0 { removingAddon = nil } })) {
+            Button(tr("移除", "Remove"), role: .destructive) {
+                if let addon = removingAddon { model.setAddon(addon.id, installed: false) }
+                removingAddon = nil
+            }
+        } message: {
+            if let addon = removingAddon {
+                let name = model.config.commandTrigger + addon.id
+                Text(tr("\(name) 不再出现在命令列表里；随时可以在这里装回来。", "\(name) leaves the command list; you can install it here again at any time."))
+            }
+        }
+    }
+
     private func show(_ tab: CommandShelf.Tab) {
         query = ""
         model.commandsPlace.open(tab)
@@ -91,6 +107,8 @@ struct PluginLibraryPage<Extensions: View>: View {
                                 everyItem: contents.everything.items, compact: compact, fieldFocused: $focus,
                                 install: { install(item) }, remove: { removing = $0 })
             }
+        case let .addon(name):
+            if let addon = Addon.named(name) { AddonStage(model: model, addon: addon, compact: compact) { removingAddon = addon } }
         case let .unloaded(folder):
             ReasonStage(title: folder, name: "", reason: contents.reason(folder), compact: compact) { EmptyView() }
         case let .builtin(name):
@@ -124,7 +142,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             Text(SettingsPage.commands.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             if model.libraryBusy { ProgressView().controlSize(.small) }
             Spacer()
-            if !searching, tab == .plugins { PluginFilterMenu(filter: $filter, items: contents.everything.items) }
+            if !searching, tab == .plugins { PluginFilterMenu(filter: $filter, count: contents.pluginCount, categories: contents.categories) }
         }
         .frame(height: 24)
     }
@@ -132,7 +150,10 @@ struct PluginLibraryPage<Extensions: View>: View {
     private var pickerRow: some View {
         HStack(spacing: 10) {
             if !searching {
-                Picker(SettingsPage.commands.title, selection: Binding(get: { tab }, set: { model.commandsPlace.open($0) })) {
+                Picker(SettingsPage.commands.title, selection: Binding(get: { tab }, set: { tab in
+                    model.spot = nil
+                    model.commandsPlace.open(tab)
+                })) {
                     ForEach(CommandShelf.Tab.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
@@ -230,6 +251,7 @@ struct PluginLibraryPage<Extensions: View>: View {
         case .plugin:
             guard let item = tile.flatMap(contents.item) else { return }
             if item.isInstalled { focus = .field } else if item.state == .available, model.canSave { install(item) }
+        case let .addon(name): if model.canSave, !model.config.hasAddon(name) { model.setAddon(name, installed: true) }
         case let .builtin(name):
             guard let command = Command.builtins.first(where: { $0.name == name }), BuiltinText.preset(of: command, in: model)?.deleted != true else { return }
             actions.settings(command)?()

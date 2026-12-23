@@ -119,7 +119,8 @@ struct CommandEditor: View {
         }
         guard let draft else { return Self.describe(.unbalancedQuote) }
         if let takenOnSave, draft.name == takenOnSave { return Self.describe(.nameTaken) }
-        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.commandTrigger).map(Self.describe)
+        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.commandTrigger,
+                             absent: config.absentAddons).map(Self.describe)
     }
 
     var body: some View {
@@ -337,7 +338,7 @@ struct CommandEditor: View {
 
     private func load(_ example: CustomCommand) {
         var taken = Set(others.map { $0.name.lowercased() })
-        taken.formUnion(Command.builtins.map(\.name))
+        taken.formUnion(Command.builtins.map(\.name).filter(config.isBuiltinName))
         taken.formUnion(plugins)
         taken.formUnion(unread.map { $0.lowercased() })
         name = taken.contains(example.name) ? "" : example.name

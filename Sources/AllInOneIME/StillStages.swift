@@ -32,9 +32,7 @@ struct BuiltinStage: View {
     @ViewBuilder private func controls(_ preset: ResolvedPreset?, _ title: String) -> some View {
         if let open = actions.settings(command) {
             let label = preset == nil ? tr("设置…", "Settings…") : tr("编辑…", "Edit…")
-            Button(action: open) { Text(label).padding(.horizontal, 6) }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                .accessibilityLabel(label + " " + title)
+            StageMainButton(label, of: title, action: open)
         }
         HStack(spacing: 6) {
             if let preset {
@@ -44,6 +42,34 @@ struct BuiltinStage: View {
             if command == .translate { Button(tr("语言…", "Languages…"), action: actions.languages) }
         }
         .buttonStyle(.bordered).controlSize(.small)
+    }
+}
+
+struct AddonStage: View {
+    @ObservedObject var model: SettingsModel
+    let addon: Addon
+    let compact: Bool
+    let remove: () -> Void
+
+    var body: some View {
+        let command = addon.command
+        let (title, name) = (BuiltinText.title(of: command), model.config.commandTrigger + command.name)
+        CommandStageFrame(icon: IconToken.command(command), title: title, name: name, compact: compact) {
+            if model.config.hasAddon(addon.id) {
+                InstalledMark().frame(height: 28)
+                Button(tr("移除…", "Remove…"), action: remove).buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
+                    .accessibilityLabel(tr("移除…", "Remove…") + " " + title)
+            } else {
+                StageMainButton(tr("安装", "Install"), of: title) { model.setAddon(addon.id, installed: true) }.disabled(!model.canSave)
+            }
+        } right: {
+            VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+                StageSummary(BuiltinText.line(on: command, nil, in: model)).lineLimit(3)
+                StillExample(name: name, sample: CommandExample.of(command), lines: compact ? 2 : 3)
+            }
+        } facts: {
+            StageFacts(symbol: "info.circle", left: addon.notice, right: tr("AllInOneIME · 应用的一部分", "AllInOneIME · part of the app"))
+        }
     }
 }
 
@@ -96,8 +122,5 @@ enum AddCommand {
 struct AddCommandButton: View {
     let add: () -> Void
 
-    var body: some View {
-        Button(action: add) { Text(AddCommand.title).padding(.horizontal, 6) }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-    }
+    var body: some View { StageMainButton(AddCommand.title, of: "", action: add) }
 }
