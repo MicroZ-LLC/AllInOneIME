@@ -6,7 +6,7 @@ section: Fixed
 
 - A damaged or hand-edited `config.json` can no longer crash AllInOneIME or Settings. A file nested too deep is treated
   as unreadable and left as it is, and a `typeOutRate` out of range (for example `0`) is used as the nearest speed
-  Settings allows; Doctor still reports the value in the file.
+  Settings allows; Troubleshoot still reports the value in the file.
 - Settings can change a `config.json` saved with a byte-order mark (Windows Notepad adds one), saved as UTF-16 or
   UTF-32, or with a comma after its last setting. The rest of the file (order, layout, other values, exact numbers)
   stays as it was; a UTF-16 or UTF-32 file is written back as UTF-8. Before, such a save failed, or wrote the whole
@@ -26,7 +26,7 @@ section: Fixed
 ## zh-CN
 
 - 损坏或手动改过的 `config.json` 不会再让 AllInOneIME 或设置崩溃。嵌套太深的文件被当作读不了，保持原样；超出范围的
-  `typeOutRate`（例如 `0`）按设置允许的最近速度使用；诊断仍会报告文件里的值。
+  `typeOutRate`（例如 `0`）按设置允许的最近速度使用；「排查问题」仍会报告文件里的值。
 - 带字节顺序标记（BOM，Windows 记事本会加）、以 UTF-16 或 UTF-32 保存、或者最后一项设置后面多一个逗号的 `config.json`，设置
   现在都能修改。文件其余部分（顺序、排版、其他值、精确的数字）保持原样；UTF-16 或 UTF-32 的文件改写为 UTF-8。以前这种保存会
   失败，或者整个重写文件，里面的大数字可能被改。

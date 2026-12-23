@@ -9,8 +9,8 @@ section: Fixed
   didn't send stays), and an answer still on its way isn't kept, even before the switch is saved or while the config
   file doesn't parse. Settings says "Deleting the saved questions…" until the file is gone, and says so if it couldn't
   be deleted, rather than "No questions saved."; quitting waits for the delete, and one cut short (a crash) or one that
-  failed is finished the next time AllInOneIME starts, before the questions are listed or synced. Turned on again
-  before then, it stays on, also when AllInOneIME starts again, and the questions you ask from then on are kept. Before,
+  failed is finished the next time AllInOneIME starts, before the questions are listed or synced. If you turn it on
+  again before the file is gone, it stays on, also when AllInOneIME starts again, and the questions you ask from then on are kept. Before,
   they could be listed again, or come back from iCloud, after such a delete.
 
 ## zh-CN
