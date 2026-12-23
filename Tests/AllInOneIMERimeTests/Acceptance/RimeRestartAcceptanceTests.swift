@@ -6,10 +6,14 @@ import Testing
 enum LibrimeCalls {
     static let original = RimeService.shared.api.pointee
     static let calls = Locked<[String]>(initialState: [])
+    static let watcher = Locked<(@Sendable (String) -> Void)?>(initialState: nil)
     static let keyArrived = DispatchSemaphore(value: 0), keyMayGoOn = DispatchSemaphore(value: 0)
 
     static var heard: [String] { calls.withLock { $0 } }
-    static func note(_ call: String) { calls.withLock { $0.append(call) } }
+    static func note(_ call: String) {
+        calls.withLock { $0.append(call) }
+        watcher.withLock { $0 }?(call)
+    }
 
     static func listen() {
         _ = original
@@ -57,6 +61,14 @@ struct RimeRestartAcceptanceTests {
     @Test func onceTheQuitHasBegunLibrimeIsNotStartedAgain() throws { try Rime.run("restart-after-the-quit-began") }
     @Test func aQuitDuringTheRestartWaitsForItAndIsTheLastToEndLibrime() throws { try Rime.run("quit-during-the-restart") }
     @Test func afterEachRestartTheResultOfTheDeploymentIsKnown() throws { try Rime.run("restart-and-the-result") }
+    @Test func onlyARestartThatDidNotEndIsTakenForACrashAtTheNextStart() throws { try Rime.run("restart-and-the-trail") }
+
+    private static func unfinishedStep(_ root: URL) -> String {
+        RimeService.trail.flush()
+        let trail = root.appendingPathComponent("logs/" + RimeStartTrail.fileName(pid: ProcessInfo.processInfo.processIdentifier))
+        guard let text = try? String(contentsOf: trail, encoding: .utf8) else { return "no trail" }
+        return RimeStartTrail.unfinished(text) ?? "none"
+    }
 
     static let scenarios: [String: Rime.Scenario] = [
         "restart-waits-for-a-key": { root in
@@ -121,6 +133,18 @@ struct RimeRestartAcceptanceTests {
             #expect(service.deploymentStatus == .succeeded)
             #expect(try rime.shown("nihao").contains("你好"))
             #expect(try rime.shown("N20250129") == newYear, "the scripts and their data work as before")
+        },
+
+        "restart-and-the-trail": { root in
+            let rime = try Rime.started(root), during = Locked<[String]>(initialState: [])
+            #expect(unfinishedStep(root) == "none", "the control, the start went well")
+            LibrimeCalls.listen()
+            LibrimeCalls.watcher.withLock { $0 = { call in during.withLock { $0.append("\(call): \(unfinishedStep(root))") } } }
+            RimeService.shared.redeploy()
+            try rime.waitUntilReady()
+            let told = during.withLock { $0 }
+            #expect(told.count == 3 && !told.contains { $0.hasSuffix(": none") }, "a crash in the restart is told: \(told)")
+            #expect(unfinishedStep(root) == "none", "the next start would log a crash or a kill that never was")
         },
     ]
 }
