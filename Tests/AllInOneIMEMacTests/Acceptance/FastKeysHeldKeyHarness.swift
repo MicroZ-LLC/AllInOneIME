@@ -30,14 +30,15 @@ enum FastKeysHeldKeyHarness {
             while next < presses.count {
                 Thread.sleep(forTimeInterval: max(0, start + presses[next].at - now))
                 let first = next
+                var goOn: [HeldPress] = []
                 repeat {
-                    if keptAtTap(presses[next], since: start) { log.add("kept") }
+                    if keptAtTap(presses[next], since: start) { log.add("kept") } else { goOn.append(presses[next]) }
                     next += 1
                 } while next < presses.count && start + presses[next].at <= now
                 let gone = now
-                for press in presses[first..<next] {
-                    times.append(gone - start - press.at)
-                    guard let delay else { continue }
+                times += presses[first..<next].map { gone - start - $0.at }
+                guard let delay else { continue }
+                for press in goOn {
                     theApp.async {
                         Thread.sleep(forTimeInterval: max(0, gone + delay - now))
                         DispatchQueue.main.sync { MainActor.assumeIsolated { handOver(UInt16(press.code), as: "came") } }
@@ -52,11 +53,13 @@ enum FastKeysHeldKeyHarness {
             for _ in 0..<4 where longest.withLock({ $0 }) > enough {
                 leavesToTheApp([51, 123])
                 let ended = DispatchSemaphore(value: 0)
-                Thread {
+                let tap = Thread {
                     let time = holdTimes(presses, handedOverAfter: delay).max() ?? 0
                     longest.withLock { $0 = min($0, time) }
                     ended.signal()
-                }.start()
+                }
+                tap.qualityOfService = .userInteractive
+                tap.start()
                 guard OffMain.pump(15, until: { ended.wait(timeout: .now()) == .success }) else { exit(3) }
                 OffMain.pump(0.2)
             }
