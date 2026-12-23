@@ -150,11 +150,11 @@ enum LiveConfig {
         cached = (read.url, read.date, read.config)
     }
 
-    fileprivate static func modificationDate(_ url: URL) -> Date? { FileDate.own(url.path) }
+    fileprivate static func modificationDate(_ url: URL) -> Date? { FileDate.followingLink(url.path) }
 }
 
 enum LiveJargon {
-    private static let follower = FileFollower<[JargonEntry]>(every: 2, date: { FileDate.own($0.path) }) { url in
+    private static let follower = FileFollower<[JargonEntry]>(every: 2, date: { FileDate.followingLink($0.path) }) { url in
         FileDate.own(url.path) == nil ? [] : JargonLibrary.load(from: url)
     }
 
@@ -170,7 +170,18 @@ enum LiveJargon {
 enum FileDate {
     static func own(_ path: String) -> Date? {
         var info = stat()
+        return lstat(path, &info) == 0 ? modified(info) : nil
+    }
+
+    static func followingLink(_ path: String) -> Date? {
+        var info = stat()
         guard lstat(path, &info) == 0 else { return nil }
+        let own = modified(info)
+        guard info.st_mode & S_IFMT == S_IFLNK, stat(path, &info) == 0 else { return own }
+        return own.addingTimeInterval(modified(info).timeIntervalSince1970)
+    }
+
+    private static func modified(_ info: stat) -> Date {
         let time = info.st_mtimespec
         return Date(timeIntervalSince1970: TimeInterval(time.tv_sec) + TimeInterval(time.tv_nsec) / 1_000_000_000)
     }

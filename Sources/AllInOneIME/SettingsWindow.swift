@@ -465,12 +465,12 @@ final class SettingsModel: ObservableObject {
 
     func subscribe() {
         guard let account, let sub = account.sub, let url = HostedService.checkoutURL(sub: sub, email: account.email) else { return }
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.openWithoutWaiting(url)
     }
 
     func manageSubscription() {
         guard let url = URL(string: HostedService.portalLink), !HostedService.portalLink.isEmpty else { return }
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.openWithoutWaiting(url)
     }
 
     @Published private(set) var plugins: [InstalledPlugin] = []
@@ -512,7 +512,7 @@ final class SettingsModel: ObservableObject {
 
     func openPluginsFolder() {
         try? FileManager.default.createDirectory(at: PluginStore.directory, withIntermediateDirectories: true)
-        NSWorkspace.shared.open(PluginStore.directory)
+        NSWorkspace.shared.openWithoutWaiting(PluginStore.directory)
     }
 
     @Published private(set) var extensionFolders: [ExtensionStore.Folder] = []
@@ -607,7 +607,7 @@ final class SettingsModel: ObservableObject {
         if folder.path == ExtensionStore.defaultFolder, persists {
             try? FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
         }
-        NSWorkspace.shared.open(folder.url)
+        NSWorkspace.shared.openWithoutWaiting(folder.url)
     }
 
     func isEnabled(_ id: String) -> Bool { store.isEnabled(id) }
@@ -735,7 +735,7 @@ final class SettingsModel: ObservableObject {
                 self?.microphone = VoiceInput.microphoneAccess
             }
         case .denied:
-            NSWorkspace.shared.open(VoiceInput.microphoneSettingsURL)
+            NSWorkspace.shared.openWithoutWaiting(VoiceInput.microphoneSettingsURL)
         case .granted:
             break
         }
@@ -790,7 +790,7 @@ final class SettingsModel: ObservableObject {
                 return
             }
         }
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.openWithoutWaiting(url)
         refreshJargon()
     }
 
@@ -875,7 +875,7 @@ struct SettingsView: View {
                 Label(tr("配置文件有误，未做修改：", "The config file has an error and was left as is: ") + loadError,
                       systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.red)
-                Button(tr("打开配置文件", "Open Config File")) { NSWorkspace.shared.open(model.configURL) }
+                Button(tr("打开配置文件", "Open Config File")) { NSWorkspace.shared.openWithoutWaiting(model.configURL) }
             }
         }
     }
@@ -1493,7 +1493,7 @@ struct SettingsView: View {
                 }
             case .notion:
                 HStack {
-                    Button(tr("创建集成…", "Create Integration…")) { NSWorkspace.shared.open(NotionAPI.integrationsPage) }
+                    Button(tr("创建集成…", "Create Integration…")) { NSWorkspace.shared.openWithoutWaiting(NotionAPI.integrationsPage) }
                     Text(tr("新建集成 → 内部 → 复制令牌", "New integration → Internal → copy the token"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -1579,13 +1579,13 @@ struct SettingsView: View {
         Section {
             let path = (model.configURL.path as NSString).abbreviatingWithTildeInPath
             LabeledContent {
-                Button(tr("打开", "Open")) { NSWorkspace.shared.open(model.configURL) }
+                Button(tr("打开", "Open")) { NSWorkspace.shared.openWithoutWaiting(model.configURL) }
             } label: {
                 titled(SettingsSpot.configFile.title, path)
             }
             .settingsRow(.configFile, shown: model.spot)
             LabeledContent {
-                Button(tr("打开", "Open")) { NSWorkspace.shared.open(RimeDirectories.user) }
+                Button(tr("打开", "Open")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user) }
             } label: {
                 titled(.rimeFolder)
             }
@@ -2242,7 +2242,7 @@ struct SettingsView: View {
             Text(UIText.describe(AppleModelError.unavailable(availability))).foregroundStyle(.orange)
             if availability != .deviceNotEligible, availability != .unsupportedSystem {
                 Button(tr("打开「Apple 智能与 Siri」设置…", "Open Apple Intelligence & Siri Settings…")) {
-                    NSWorkspace.shared.open(AppleModel.settingsURL)
+                    NSWorkspace.shared.openWithoutWaiting(AppleModel.settingsURL)
                 }
             }
         }

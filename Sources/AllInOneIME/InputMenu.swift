@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AllInOneIMERime
 import AppKit
 import InputMethodKit
@@ -272,7 +273,7 @@ extension AllInOneIMEInputController {
 
     @objc func openRimeDirectory(_ sender: Any?) {
         MainActor.assumeIsolated {
-            if let dir = RimeService.shared.userDataDir { NSWorkspace.shared.open(dir) }
+            if let dir = RimeService.shared.userDataDir { NSWorkspace.shared.openWithoutWaiting(dir) }
         }
     }
 

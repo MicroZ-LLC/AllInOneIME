@@ -100,7 +100,7 @@ struct InputSourceStepSection: View {
         if status.needsAdding {
             Section {
                 LabeledContent {
-                    Button(InputSourceStatus.button) { NSWorkspace.shared.open(InputSourceStatus.keyboardSettings) }
+                    Button(InputSourceStatus.button) { NSWorkspace.shared.openWithoutWaiting(InputSourceStatus.keyboardSettings) }
                         .buttonStyle(.borderedProminent)
                 } label: {
                     Label {

@@ -48,7 +48,7 @@ enum MagicKeyOpening: Equatable {
         switch self {
         case .keyboardShortcuts:
             guard let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") else { return }
-            NSWorkspace.shared.open(url)
+            NSWorkspace.shared.openWithoutWaiting(url)
         case .accessibility:
             StartPermissionsCard.promptForAccessibility()
         }
