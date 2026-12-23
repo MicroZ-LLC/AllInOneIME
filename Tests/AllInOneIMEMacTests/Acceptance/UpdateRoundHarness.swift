@@ -23,6 +23,7 @@ enum UpdateRoundHarness {
             case "round-results-run": ResultsRound.finishedRun()
             case "round-results-keep": ResultsRound.keep()
             case "round-results-open": ResultsRound.openLater()
+            case "round-results-dots": ResultsRound.openDots()
             case "round-results-memory": ResultsRound.openFromMemory()
             case "round-results-age": ResultsRound.age()
             case "round-settings": SettingsRound.run()

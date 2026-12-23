@@ -34,6 +34,11 @@ struct ScriptResultsAcceptanceTests {
         expectAll(report, ["outsideExists", "outsideNotOpened"], "a file outside the folder was opened")
     }
 
+    @Test func aNameOfOnlyDotsNeverOpensAFolderOutside() throws {
+        let report = try ControllerOffMainChild.run("round-results-dots")
+        #expect(report["opened"] == "none", "\(report)")
+    }
+
     @Test func theSameProcessOpensTheNewestOutputInMemory() throws {
         expectAll(try ControllerOffMainChild.run("round-results-memory"),
                   ["halfway", "halfwayOpened", "ended", "newest", "newestOverAnOlderFile", "sameFile"], "an older output was opened")
@@ -194,6 +199,14 @@ struct ScriptResultsAcceptanceTests {
             rig.opened = []
             names.forEach { rig.tasks.openResult(file: $0) }
             OffMain.say("outsideNotOpened", rig.opened.isEmpty)
+        }
+
+        static func openDots() {
+            let folder = newFolder(), rig = Rig(folder)
+            put("kept", at: folder.appendingPathComponent("kept.txt"))
+            ["../", "..", "../..", "kept/.."].forEach { rig.tasks.openResult(file: $0) }
+            let outside = rig.opened.map(\.standardizedFileURL.path).filter { !$0.hasPrefix(folder.standardizedFileURL.path + "/") }
+            OffMain.say("opened", outside.isEmpty ? "none" : outside.map { ($0 as NSString).lastPathComponent }.joined(separator: ","))
         }
 
         static func openFromMemory() {
