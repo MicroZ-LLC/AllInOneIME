@@ -694,7 +694,10 @@ test: test-mac
 # the pinned core (its checkout, built in CORE_TESTS_BUILD), then this package's tests (rime-ice's data is there after
 # `make deps`: a Rime test without it fails, not skips), told where the core is (ALLINONEIME_CORE_DIR: the tests that
 # read its files, Tests/AllInOneIMEMacTests/CoreCheckout.swift). This package's tests run even when the core's fail.
+# First of all Scripts/held-modifiers.swift: a modifier key that stands as pressed on this Mac (left so by an earlier
+# run) makes about ninety tests fail, so it is let go, or the run ends at once and says which key it is.
 test-mac: deps strings-check
+	swift Scripts/held-modifiers.swift
 	python3 -B -m unittest Scripts/test_changelog.py
 	swift build --product $(APP_NAME)
 	@bin=$$(swift build --show-bin-path) || { echo "test-mac: swift build --show-bin-path failed" >&2; exit 1; }; \
