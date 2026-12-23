@@ -947,10 +947,9 @@ struct SettingsView: View {
                 }
             }
         }
-        .fixedSize()
-        .disabled(full && codeAdded)
-        .help(full ? tr("最多 \(Config.maxInputLanguages) 种输入语言", "Up to \(Config.maxInputLanguages) input languages")
-                   : tr("添加输入语言", "Add an input language"))
+        .addMenu(tr("添加输入语言", "Add an input language"),
+                 full: full ? tr("最多 \(Config.maxInputLanguages) 种输入语言", "Up to \(Config.maxInputLanguages) input languages") : nil,
+                 disabled: full && codeAdded)
     }
 
     @ViewBuilder var aiCommandsSection: some View {
@@ -998,7 +997,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        .fixedSize()
+                        .addMenu(tr("添加接着聊的地方", "Add a place to continue"))
                     }
                 }
                 SettingsChips(items: model.continueChoices,
@@ -1034,7 +1033,8 @@ struct SettingsView: View {
                         Button(UIText.name(language, typing: chinese)) { addOutputLanguage(language) }
                     }
                 }
-                .fixedSize()
+                .addMenu(tr("添加翻译语言", "Add a translation language"), full: model.config.outputLanguages.count < AIConfig.maxOutputLanguages
+                    ? nil : tr("最多 \(AIConfig.maxOutputLanguages) 种翻译语言", "Up to \(AIConfig.maxOutputLanguages) translation languages"))
                 .accessibilityIdentifier(Self.addOutputLanguageID)
             }
         } label: {
