@@ -56,8 +56,8 @@ struct CommandsBelowTiles<Extensions: View>: View {
             if contents.shelf.tiles.isEmpty, model.libraryEntries != nil {
                 note(tr("插件库里暂时没有这个版本能用的插件。", "The library has no plugins for this version yet."))
             }
-            note(tr("插件库里的插件都经过审核和签名；点「浏览插件库…」时才会联网（\(model.libraryHost)）。",
-                    "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… (\(model.libraryHost))."))
+            note(tr("插件库里的插件都经过审核和签名；点「浏览插件库…」或「刷新插件库」时才会联网（\(model.libraryHost)）。",
+                    "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… or Refresh Library (\(model.libraryHost))."))
         case .builtin: EmptyView()
         case .mine:
             if contents.shelf.tiles.isEmpty {
