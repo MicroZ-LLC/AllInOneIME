@@ -122,7 +122,7 @@ struct AddAppMenu: View {
             }
             Button(tr("从「应用程序」里选…", "Choose from Applications…")) { chooseApp() }
         }
-        .fixedSize()
+        .fixedSize().accessibilityLabel(tr("添加 App…", "Add App…"))
     }
 
     private func chooseApp() {
