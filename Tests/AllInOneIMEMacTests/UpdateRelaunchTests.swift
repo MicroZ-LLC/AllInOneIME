@@ -6,7 +6,7 @@ struct UpdateRelaunchTests {
     let app = URL(fileURLWithPath: "/test/Input Methods/AllInOneIME.app")
 
     @Test func noneRunningStartsANewInstance() {
-        #expect(UpdateRelaunch.openArguments(app, newInstance: true, settings: false) == ["-n", app.path])
+        #expect(UpdateRelaunch.openArguments(app, newInstance: true, settings: false) == ["-n", "-g", app.path])
         #expect(UpdateRelaunch.openArguments(app, newInstance: true, settings: true) == ["-n", app.path, "--args", "--settings"])
         #expect(UpdateRelaunch.openArguments(app, newInstance: false, settings: true) == [app.path, "--args", "--settings"])
     }
@@ -15,7 +15,7 @@ struct UpdateRelaunchTests {
         var opened: [[String]] = [], looks = 0
         let failure = UpdateRelaunch.start(app, newInstance: true, settings: false, open: { opened.append($0); return (0, "") },
                                            running: { looks += 1; return looks >= 3 }, pause: {})
-        #expect(failure == nil && opened == [["-n", app.path]] && looks == 3)
+        #expect(failure == nil && opened == [["-n", "-g", app.path]] && looks == 3)
     }
 
     @Test func oneThatDoesntRunIsSaid() {

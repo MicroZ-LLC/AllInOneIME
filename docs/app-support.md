@@ -63,7 +63,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Notes | Tested | Window text read. |
 | Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Run on screen with the real feature in 0.7.7 and 0.7.8; not run again on 2026-12-17. |
 | Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read, if it was off, and back off after. In earlier versions nothing was read. |
-| Lark 8.11 | Not tested | Conversation read, from what the code does after 2026-12-19, when it was tested and only its sidebar was there: Lark shows its chat only once the system accessibility switch that Teams needs is on, and the input method now turns it on for the read, if it was off, and back off after. Not run on screen since. |
+| Lark 8.11 | Tested | Conversation read, from 0.7.9. Run on screen with the real feature on 2026-12-22, in a chat with one short message; not in a long chat. Lark shows its chat only once the system accessibility switch that Teams needs is on; the input method turns it on for the read, if it was off, and back off after, so a read takes 3 to 4 s. In earlier versions nothing was read. |
 | Zoom 7.2.5 | No | Its chat view gives Accessibility no text (buttons only). Cannot be fixed on our side. |
 | WeChat 4.2 | No | It gives Accessibility no text. Cannot be fixed on our side. Use a screenshot (⌃⇧⌘4 or WeChat's own) or copied text, then ⌃V in `@reply`. |
 | Other Chromium browsers (Edge, Brave, Arc, Vivaldi, Opera, Chromium, Yandex, Whale) | By design | Read as Chrome is. |

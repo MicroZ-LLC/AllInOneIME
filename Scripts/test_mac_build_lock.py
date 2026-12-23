@@ -350,6 +350,77 @@ while time.monotonic() < end:
         self.waiters(lambda: self.hold(None, age=120), rounds=1)
 
 
+class OrphanTests(LockCase):
+    """A waiting script whose parent process is gone, as after a cancelled GitHub Actions job."""
+
+    def wait_under_a_parent(self, **env):
+        other = self.holder()
+        self.hold(other.pid)
+        pid, self.code, recorder = self.tmp / "pid", self.tmp / "code", self.tmp / "recorder"
+        # Nobody can wait for an orphan's exit code: the script's bash reads this file first and writes the code down.
+        recorder.write_text(f"exit() {{ echo \"$1\" > '{self.code}'; builtin exit \"$1\"; }}\n")
+        parent = self.start(["sh", "-c", '"$@" & echo $! > "$0.new"; mv "$0.new" "$0"; wait $!; exit $?', str(pid),
+                             str(SCRIPT), "touch", str(self.ran)], BASH_ENV=str(recorder), **env)
+        self.until(pid.exists, "the script to start")
+        script = int(pid.read_text())
+        self.addCleanup(self.kill_script, script)
+        self.until(lambda: str(other.pid) in parent.err.read_text(), "the wait to start")
+        return other, parent, script
+
+    def kill_script(self, pid):
+        args = subprocess.run(["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True).stdout
+        if str(SCRIPT) in args:
+            os.kill(pid, signal.SIGKILL)
+
+    def orphan(self, parent, script):
+        parent.kill()
+        parent.wait(timeout=DEADLINE)
+        self.assertTrue(alive(script), "the script ended with its parent, before it could notice")
+
+    def exit_code(self):
+        self.until(lambda: self.code.exists() and self.code.read_text().strip(), "the script's exit code")
+        return int(self.code.read_text())
+
+    def test_in_github_actions_an_orphan_stops_waiting_and_leaves_the_lock(self):
+        other, parent, script = self.wait_under_a_parent(GITHUB_ACTIONS="true", MAC_BUILD_LOCK_POLL="5",
+                                                         MAC_BUILD_LOCK_WAIT="1800")
+        self.orphan(parent, script)
+        self.until(lambda: not alive(script), "the orphan to stop within six polls")
+        self.assertEqual(self.exit_code(), 75, parent.err.read_text())
+        self.assertFalse(self.ran.exists(), "the command ran without the lock")
+        self.assertTrue(alive(other.pid))
+        self.assertEqual(self.pid_in_lock(), str(other.pid))
+        self.assertEqual(os.listdir(self.lock), ["pid"])
+
+    def test_outside_github_actions_an_orphan_waits_on_and_runs_its_command(self):
+        for actions in (None, "false"):
+            with self.subTest(actions=actions):
+                for path in (self.ran, self.tmp / "pid", self.tmp / "code"):
+                    path.unlink(missing_ok=True)
+                other, parent, script = self.wait_under_a_parent(GITHUB_ACTIONS=actions)
+                self.orphan(parent, script)
+                time.sleep(2)
+                self.assertTrue(alive(script), parent.err.read_text())
+                self.assertFalse(self.ran.exists())
+                self.stop(other)
+                self.assertEqual(self.exit_code(), 0, parent.err.read_text())
+                self.assertTrue(self.ran.exists())
+                self.until(lambda: not self.lock.exists(), "the lock to be given back")
+
+    def test_in_github_actions_a_script_with_a_living_parent_waits_as_before(self):
+        other, parent, script = self.wait_under_a_parent(GITHUB_ACTIONS="true")
+        time.sleep(2)
+        self.assertTrue(alive(script), parent.err.read_text())
+        self.assertFalse(self.ran.exists())
+        self.assertEqual(self.pid_in_lock(), str(other.pid))
+        self.stop(other)
+        self.finish(parent)
+        self.assert_ran(parent)
+        self.assertEqual(self.exit_code(), 0)
+        self.assertTrue(self.ran.exists())
+        self.assertFalse(self.lock.exists())
+
+
 class NestedTests(LockCase):
     def test_a_nested_run_just_runs_and_leaves_the_lock(self):
         outer = 'MAC_BUILD_LOCK_WAIT=0 "$1" true || exit; cat "$2"'

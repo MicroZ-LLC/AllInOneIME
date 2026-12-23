@@ -7,17 +7,20 @@
 #   - the pinned commit is on the Core repository's release-X.Y.Z (a commit of a merged Core PR: a Mac PR pinned to an
 #     unmerged one fails here until that PR is merged, so it can't merge first; Core merges with merge commits, so a
 #     merged PR's head stays on the branch);
-#   - `exact:` only for the release itself: its version is X.Y.Z (an earlier release's pin fails), the pinned core's
-#     AppVersion.string, and the Core repository's tag vX.Y.Z is the pinned commit. Going into mainline (the release
-#     PR, a push to mainline) the pin has to be that;
+#   - going into mainline (the release PR, once it is published, or a push to mainline) the pin is a released core: the
+#     Core repository's tag vX.Y.Z is the pinned commit, whose AppVersion.string is X.Y.Z. `revision:` says that as well
+#     as `exact:` (X.Y.Z is then this app's version, Resources/Info.plist), so the commit the release was built from
+#     goes in as it is: the release pipeline takes a `revision:` pin only, and the core is tagged after it;
+#   - `exact:` on a cycle only for the release itself, checked the same way: its version is X.Y.Z (an earlier release's
+#     pin fails);
 #   - it never moves back: it descends from the base's pin (--base REF; with none, origin/release-X.Y.Z, or
 #     origin/mainline, as last fetched, when there is one). A base may lack a pin only when it is from before the split
 #     (it has Core/Package.swift: the core was in its own folder).
 # X.Y.Z, the release the change goes into: from --base (origin/release-X.Y.Z or origin/mainline), else
 # $GITHUB_BASE_REF (CI, a PR), else the branch checked out (release-X.Y.Z, or X.Y.Z/<slug> as the pipeline's and the
-# agents' branches are named), else $GITHUB_REF_NAME (CI, a push); into mainline, the version `exact:` names. A name
-# that looks like one of these but isn't well formed fails. Every git command's status is checked before its output is
-# used: a failed fetch, ls or show is a failure, never a pass. The Core repository's objects are kept in
+# agents' branches are named), else $GITHUB_REF_NAME (CI, a push); into mainline, the version `exact:` names, or the
+# app's (Resources/Info.plist) for `revision:`. A name that looks like one of these but isn't well formed fails. Every
+# git command's status is checked before its output is used: a failed fetch, ls or show is a failure, never a pass. The Core repository's objects are kept in
 # .build/core-pin.git (blobs only when needed): a later run fetches only what is new. $ALLINONEIME_CORE_REMOTE names
 # another repository to fetch from (a test's); Package.swift must still name CORE_URL.
 #
@@ -119,8 +122,8 @@ if location != url:
     die(f"Package.swift takes the core from {location}, not {url}")
 pinned = re.fullmatch(r'(\w+)\s*:\s*("[^"]*"|\w+)', requirement)
 if not pinned or pinned.group(1) not in ("revision", "exact"):
-    die(f"Package.swift's requirement for the core is `{requirement}`: pin `revision:` (a full commit) during a cycle, "
-        "`exact:` (the release's version) at release")
+    die(f"Package.swift's requirement for the core is `{requirement}`: pin `revision:` (a full commit), or `exact:` "
+        "(a released version)")
 kind, value = pinned.group(1), value_of(pinned.group(2))
 if kind == "revision" and not re.fullmatch(r"[0-9a-f]{40}", value):
     die(f"Package.swift pins the core's revision {value!r}: a full 40-hex commit, not a short or symbolic name")
@@ -139,7 +142,7 @@ state = pin.get("state") or {}
 if pin.get("kind") != "remoteSourceControl" or str(pin.get("location", "")).lower() != url.lower():
     die(f"Package.resolved pins the core from {pin.get('location')!r} ({pin.get('kind')}), not {url}")
 if "branch" in state:
-    die(f"Package.resolved pins the core to a branch ({state['branch']}): pin a revision, or a version at release")
+    die(f"Package.resolved pins the core to a branch ({state['branch']}): pin a revision, or a released version")
 revision = str(state.get("revision", ""))
 if not re.fullmatch(r"[0-9a-f]{40}", revision):
     die(f"Package.resolved's pin of the core isn't a full commit: {revision!r}")
@@ -168,6 +171,21 @@ revision = str((cores[0].get("state") or {}).get("revision", "")) if cores else 
 if cores and not re.fullmatch(r"[0-9a-f]{40}", revision):
     sys.exit(f"core-pin: the base's pin of the core isn't a full commit: {revision!r}")
 print(revision)
+EOF
+}
+
+# This app's version, as Resources/Info.plist has it.
+app_version() {
+    python3 - Resources/Info.plist <<'EOF'
+import plistlib, re, sys
+try:
+    with open(sys.argv[1], "rb") as file:
+        version = str(plistlib.load(file).get("CFBundleShortVersionString"))
+except Exception as error:
+    sys.exit(f"core-pin: can't read the app's version in {sys.argv[1]}: {error}")
+if not re.fullmatch(r"[0-9]+(\.[0-9]+){2,3}", version):
+    sys.exit(f"core-pin: {sys.argv[1]}'s CFBundleShortVersionString is {version!r}: not a version")
+print(version)
 EOF
 }
 
@@ -223,9 +241,11 @@ if [ -z "$target" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
 fi
 case $target in
 mainline)
-    [ "$kind" = exact ] ||
-        fail "into mainline the core is pinned to its release: Package.swift needs exact: \"<version>\" (tagged v<version> on the pinned commit), not a revision"
-    release=$value ;;
+    if [ "$kind" = exact ]; then
+        release=$value
+    else
+        release=$(app_version) || exit 1
+    fi ;;
 release-*)
     release=${target#release-}
     [ "$kind" = revision ] || [ "$value" = "$release" ] ||
@@ -278,19 +298,21 @@ on_branch "$revision" ||
     fail "the pinned commit $revision isn't on the Core repository's release-$release (its head is $head): merge the core's PR first (with a merge commit), or pin a commit of that branch"
 echo "core-pin: $revision is on the Core repository's release-$release"
 
-if [ "$kind" = exact ]; then
+if [ "$kind" = exact ] || [ "$target" = mainline ]; then
     source=$(core_git show "$revision:Sources/AllInOneIMECore/AppVersion.swift" 2>"$tmp/show") || {
         sed 's/^/  /' "$tmp/show" >&2
         fail "couldn't read the pinned core's Sources/AllInOneIMECore/AppVersion.swift"
     }
     version=$(printf '%s\n' "$source" | sed -n 's/^ *public static let string = "\([^"]*\)".*/\1/p')
-    [ "$version" = "$value" ] ||
-        fail "Package.swift pins the core's version $value, but the pinned core's AppVersion.string is ${version:-missing}"
-    core_git update-ref -d "refs/tags/v$value" 2>/dev/null || true
-    fetch "the tag v$value" "+refs/tags/v$value:refs/tags/v$value"
-    tagged=$(core_git rev-parse --verify --quiet "refs/tags/v$value^{commit}") || fail "the tag v$value wasn't fetched"
-    [ "$tagged" = "$revision" ] || fail "the Core repository's tag v$value is $tagged, not the pinned commit $revision"
-    echo "core-pin: the Core repository's tag v$value is the pinned commit, whose AppVersion.string is $value"
+    [ "$version" = "$release" ] ||
+        fail "the core is pinned as the release $release, but the pinned core's AppVersion.string is ${version:-missing}"
+    [ "$kind" = exact ] ||
+        echo "core-pin: into mainline the core is a released one: its tag v$release, made once the release is published"
+    core_git update-ref -d "refs/tags/v$release" 2>/dev/null || true
+    fetch "the tag v$release" "+refs/tags/v$release:refs/tags/v$release"
+    tagged=$(core_git rev-parse --verify --quiet "refs/tags/v$release^{commit}") || fail "the tag v$release wasn't fetched"
+    [ "$tagged" = "$revision" ] || fail "the Core repository's tag v$release is $tagged, not the pinned commit $revision"
+    echo "core-pin: the Core repository's tag v$release is the pinned commit, whose AppVersion.string is $release"
 fi
 
 if [ -n "$base_commit" ]; then

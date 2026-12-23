@@ -96,9 +96,11 @@ struct LarkOverlayMatrixAcceptanceTests {
         return nodes
     }
 
+    static let overlaysInPlaces = LarkAhead(kinds, Place.allCases) { try window($0, $1) }
+
     @Test(arguments: kinds, Place.allCases)
-    func theTextInAnOverlayIsNeverGivenAsTheConversation(kind: Kind, place: Place) throws {
-        let report = try LarkRun.run(try Self.window(kind, place))
+    func theTextInAnOverlayIsNeverGivenAsTheConversation(kind: Kind, place: Place) async throws {
+        let report = try await Self.overlaysInPlaces.run(try Self.window(kind, place))
         let reason = "\(kind.testDescription), \(place)"
         if place.keepsMessages && !kind.isDialog {
             LarkRun.expectRead(report, LarkConversation.transcript, without: LarkConversation.outside + [Self.overlayText], reason)
@@ -107,9 +109,11 @@ struct LarkOverlayMatrixAcceptanceTests {
         }
     }
 
+    static let plainGroups = LarkAhead([Kind()], Place.allCases) { try window($0, $1) }
+
     @Test(arguments: Place.allCases)
-    func theSameShapeWithAPlainGroupGivesTheConversation(place: Place) throws {
-        let report = try LarkRun.run(try Self.window(Kind(), place))
+    func theSameShapeWithAPlainGroupGivesTheConversation(place: Place) async throws {
+        let report = try await Self.plainGroups.run(try Self.window(Kind(), place))
         let texts = LarkConversation.transcript + (place.textIsAMessageInAPlainGroup ? [Self.overlayText] : [])
         let unwanted = LarkConversation.outside + (place.textIsAMessageInAPlainGroup ? [] : [Self.overlayText])
         LarkRun.expectRead(report, texts, without: unwanted, "a plain group, \(place)")
@@ -186,29 +190,39 @@ struct LarkOverlayMatrixAcceptanceTests {
         return nodes
     }
 
-    static func expectNoConversation(_ kind: Kind, _ above: Above) throws {
-        let report = try LarkRun.run(try window(kind, above))
+    static func expectNoConversation(_ kind: Kind, _ above: Above, _ ahead: LarkAhead) async throws {
+        let report = try await ahead.run(try window(kind, above))
         LarkRun.expectNone(report, of: LarkConversation.transcript, "the page is in a \(kind.testDescription), \(above)")
     }
 
+    static let overlaysAroundThePage = LarkAhead(kinds, [Above.directlyAroundTheWebArea]) { try window($0, $1) }
+
     @Test(arguments: kinds)
-    func anOverlayThatIsTheParentOfTheWebAreaGivesNoConversation(kind: Kind) throws {
-        try Self.expectNoConversation(kind, .directlyAroundTheWebArea)
+    func anOverlayThatIsTheParentOfTheWebAreaGivesNoConversation(kind: Kind) async throws {
+        try await Self.expectNoConversation(kind, .directlyAroundTheWebArea, Self.overlaysAroundThePage)
     }
 
-    @Test(arguments: [Kind(role: "AXPopover"), Kind(subrole: "AXApplicationStatus")],
-          [Above.aroundTheScrollArea, .severalGroupsHigher, .justInsideTheWindow])
-    func anOverlayHigherAboveTheWebAreaGivesNoConversation(kind: Kind, above: Above) throws {
-        try Self.expectNoConversation(kind, above)
+    static let higherKinds = [Kind(role: "AXPopover"), Kind(subrole: "AXApplicationStatus")]
+    static let higherPlaces = [Above.aroundTheScrollArea, .severalGroupsHigher, .justInsideTheWindow]
+
+    static let overlaysHigher = LarkAhead(higherKinds, higherPlaces) { try window($0, $1) }
+
+    @Test(arguments: higherKinds, higherPlaces)
+    func anOverlayHigherAboveTheWebAreaGivesNoConversation(kind: Kind, above: Above) async throws {
+        try await Self.expectNoConversation(kind, above, Self.overlaysHigher)
     }
 
-    @Test(arguments: [
+    static let plainContainers = [
         (Kind(), Above.directlyAroundTheWebArea), (Kind(role: "AXScrollArea"), .directlyAroundTheWebArea),
         (Kind(role: "AXSplitGroup"), .directlyAroundTheWebArea), (Kind(role: "AXSplitGroup"), .aroundTheScrollArea),
         (Kind(), .justInsideTheWindow),
-    ])
-    func plainContainersAboveTheWebAreaStillGiveTheConversation(kind: Kind, above: Above) throws {
-        let report = try LarkRun.run(try Self.window(kind, above))
+    ]
+
+    static let plainContainersAbove = LarkAhead(plainContainers.compactMap { try? window($0.0, $0.1) })
+
+    @Test(arguments: plainContainers)
+    func plainContainersAboveTheWebAreaStillGiveTheConversation(kind: Kind, above: Above) async throws {
+        let report = try await Self.plainContainersAbove.run(try Self.window(kind, above))
         LarkRun.expectRead(report, LarkConversation.transcript, "a \(kind.testDescription), \(above)")
     }
 
@@ -246,9 +260,11 @@ struct LarkOverlayMatrixAcceptanceTests {
         return nodes
     }
 
+    static let overlayPages = LarkAhead(overlaySubroles.compactMap { try? page(subrole: $0.subrole) })
+
     @Test(arguments: overlaySubroles)
-    func aWebAreaThatCarriesAnOverlaySubroleGivesNoConversation(kind: Kind) throws {
-        let report = try LarkRun.run(try Self.page(subrole: kind.subrole))
+    func aWebAreaThatCarriesAnOverlaySubroleGivesNoConversation(kind: Kind) async throws {
+        let report = try await Self.overlayPages.run(try Self.page(subrole: kind.subrole))
         LarkRun.expectNone(report, of: LarkConversation.transcript, "the page itself is a \(kind.subrole)")
     }
 
@@ -347,15 +363,21 @@ struct LarkOverlayMatrixAcceptanceTests {
         return nodes
     }
 
+    static let leftOut = LarkAhead(leftOutMarks, Marked.allCases) { try marked($0, $1, LarkParts.bare()) }
+
     @Test(arguments: leftOutMarks, Marked.allCases)
-    func aLeftOutMarkAtOrAboveThePageGivesNoConversation(subrole: String, place: Marked) throws {
-        let report = try LarkRun.run(try Self.marked(subrole, place, LarkParts.bare()))
+    func aLeftOutMarkAtOrAboveThePageGivesNoConversation(subrole: String, place: Marked) async throws {
+        let report = try await Self.leftOut.run(try Self.marked(subrole, place, LarkParts.bare()))
         LarkRun.expectNone(report, of: LarkConversation.transcript, "\(subrole) on \(place)")
     }
 
-    @Test(arguments: ["", "AXLandmarkMain"], Marked.allCases)
-    func theRealShapeWithTheMainLandmarkOrNoMarkAtOrAboveThePageGivesTheConversation(subrole: String, place: Marked) throws {
-        let report = try LarkRun.run(try Self.marked(subrole, place, LarkParts()))
+    static let keptMarks = ["", "AXLandmarkMain"]
+
+    static let realShapes = LarkAhead(keptMarks, Marked.allCases) { try marked($0, $1, LarkParts()) }
+
+    @Test(arguments: keptMarks, Marked.allCases)
+    func theRealShapeWithTheMainLandmarkOrNoMarkAtOrAboveThePageGivesTheConversation(subrole: String, place: Marked) async throws {
+        let report = try await Self.realShapes.run(try Self.marked(subrole, place, LarkParts()))
         LarkRun.expectRead(report, LarkConversation.transcript, "the real shape, '\(subrole)' on \(place)")
     }
 }

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-# The independent review of one PR (.github/workflows/review.yml runs it, on a PR event or by hand): another model than the one that likely wrote the
-# change reads its diff with the fixed prompt in .github/review/prompt.md (the base branch's copy, so a PR can't soften
-# its own review) and answers in JSON; this posts that as one comment on the PR (edited in place on later pushes) and
-# sets the commit status `review` on the PR's head: failure only for a high-confidence correctness or privacy finding
+# The independent review of one PR (.github/workflows/review.yml runs it, on a PR event or by hand): another model than
+# the one that likely wrote the change reads its diff with the fixed prompt in .github/review/prompt.md (the base
+# branch's copy, or the one REVIEW_PROMPT names outside the checkout, so a PR can't soften its own review) and answers in
+# JSON; this posts that as one comment on the PR (edited in place on later pushes) and sets the commit status `review` on
+# the PR's head: failure only for a high-confidence correctness or privacy finding
 # of high or medium severity, success otherwise, error when no reviewer could run. The reviewer is Codex CLI (its
 # ChatGPT sign-in on the runner, no API key), else Claude Code (the Max plan's sign-in); it runs read-only, with no
 # GitHub token. Never for a PR from a fork.
@@ -54,10 +55,33 @@ def gh(*args: str, body: dict | None = None):
     return json.loads(out) if out.strip().startswith(("{", "[")) else out
 
 
-def prompt_for(base: str, head: str, title: str, description: str, repo: str) -> str:
-    fixed = sh("git", "show", f"{base}:.github/review/prompt.md", check=False)
+def in_checkout(path: Path) -> bool:
+    """By the folders themselves, not by their names: the Mac's volume ignores letter case."""
+    return any(folder.exists() and folder.samefile(ROOT) for folder in (path, *path.parents))
+
+
+def fixed_prompt(base: str) -> str:
+    """The base commit's prompt, or the file REVIEW_PROMPT names: a repository without a prompt of its own (the core)
+    has its workflow take it from a clone it trusts. Never a file of the checkout, which the PR writes."""
+    named = os.environ.get("REVIEW_PROMPT")
+    if named is None:
+        fixed, where = sh("git", "show", f"{base}:.github/review/prompt.md", check=False), f"at the base {base}"
+    else:
+        path, where = Path(named).resolve(), f"at REVIEW_PROMPT ({named})"
+        # As named too, not only where it leads: a link in the checkout is the PR's, wherever it points.
+        if not named or in_checkout(path) or in_checkout(Path(os.path.abspath(named))):
+            raise RuntimeError(f"REVIEW_PROMPT must name a file outside the checkout, not {named!r}")
+        try:
+            fixed = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise RuntimeError(f"the review's prompt could not be read {where}: {error}") from error
     if not fixed.strip():
-        raise RuntimeError(f".github/review/prompt.md could not be read at the base {base}")
+        raise RuntimeError(f".github/review/prompt.md could not be read {where}")
+    return fixed
+
+
+def prompt_for(base: str, head: str, title: str, description: str, repo: str) -> str:
+    fixed = fixed_prompt(base)
     diff = sh("git", "diff", "--no-color", f"{base}...{head}")
     if len(diff) > MAX_DIFF:
         diff = diff[:MAX_DIFF] + f"\n[... cut: the whole diff is `git diff {base}...{head}`]\n"

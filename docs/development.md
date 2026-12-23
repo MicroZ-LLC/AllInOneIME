@@ -16,6 +16,7 @@ make screenshots  # regenerates the screenshots in docs/
 make cli && .build/release/allinoneime-cli "this is a blocker bug your team need fix it asap"   # try @improve's versions in the terminal (--prompt for another prompt)
 make icon         # regenerates the app icon and the menu bar icon from Resources/AppIcon.png
 make dmg          # the release installer, build/AllInOneIME-<version>.dmg (universal; needs the Developer ID certificate it's signed with and DIST_PROFILE, the provisioning profile; optionally notarized), and the in-app update, build/AllInOneIME-<version>-update.zip
+make release-parts PARTS_DIR=<a new folder>   # what the release pipeline builds, signs and ships: the two apps, the installer without them and the disk image's other files, signed ad hoc (after `swift package resolve`; remove the folder afterwards)
 make app PROFILE=<profile> SIGN_IDENTITY=<a certificate it lists>   # a build with the keychain entitlements: it can sync keys through iCloud Keychain
 make update-test  # the in-app updater end to end: a temporary install, a test server on 127.0.0.1, a test key (never the installed app)
 ```
@@ -46,7 +47,7 @@ on macOS; elsewhere `StringCatalog` reads the catalog's tables).
 Code layout: this repository is the macOS app; the core every platform shares is a Swift package of its own in its own
 repository, [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) (it builds and tests on its own, on macOS, Linux and Windows: its
 `make check`), with its own pull requests and Quality gate. `Package.swift` here pins it to a commit (`coreRevision`, a
-commit on the core's `release-<version>`; at a release its version, `exact:`, tagged `v<version>` there), and SwiftPM
+commit on the core's `release-<version>`; into `mainline`, the one tagged `v<version>` there), and SwiftPM
 checks it out in `.build/checkouts/AllInOneIME-Core` (`Scripts/core-dir.sh` prints where). To build on a change to the
 core, `swift package edit allinoneime-core --path <your clone of it>` (`swift package unedit allinoneime-core` ends it);
 a change that needs both repositories is a core pull request first, then one here that pins its head (`make lint`'s
@@ -124,7 +125,8 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   only when its files can affect them (`Scripts/test-scope.sh`: `docs/` alone doesn't); a push to `mainline`
   or `release-*` runs them always. The updater's end-to-end test (`make update-test`, offline) runs on the
   maintainer's Mac too when a change touches the updater, the installer, the core's pin or how the apps are built, and
-  on every push to `release-*`. CI's full test runs on that Mac and those of the jobs handed to its main user take one lock
+  on every push to `release-*`. On the same changes and pushes, GitHub's machine builds what the release pipeline does
+  (`make release-parts`, with the pipeline's Xcode); that only warns yet. CI's full test runs on that Mac and those of the jobs handed to its main user take one lock
   (`Scripts/mac-build-lock.sh <command>`), so they run one at a time (the agent pipeline's builds run as another macOS user
   and don't take it). Run `make check` before you push. The core's own tests run in
   [its repository](https://github.com/MicroZ-LLC/AllInOneIME-Core)'s Quality gate: macOS decides it, Linux and Windows run too and don't yet (`make check` there,

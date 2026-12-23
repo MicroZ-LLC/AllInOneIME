@@ -4,7 +4,8 @@
 # from the PR); mac-test and the reproduction check share one job and one checkout, mac-test's token only reads, the
 # review is its own workflow again (pull_request and a validated workflow_dispatch, one concurrency group per PR),
 # the repro steps need the checkout's success, the scope step and the gate fail on a missing or unknown scope, and the
-# gate still needs what it needs. mac-test's test steps run under Scripts/mac-build-lock.sh, the reproduction check under
+# gate still needs what it needs. release-parts builds on GitHub's machine what the release pipeline does, when the apps'
+# build changed, and can only warn. mac-test's test steps run under Scripts/mac-build-lock.sh, the reproduction check under
 # the base's copy of it. The `trusted` step of both workflows (base allow-list, base SHA pinned through the API,
 # the script read at that SHA, the bootstrap path when the base has no checkout script) runs here with a stub `gh`.
 # Offline; no PyYAML.
@@ -699,6 +700,57 @@ class QualityTests(TrustedMixin, unittest.TestCase):
                 mac = "skipped" if needs == "false" else "success"
                 ran = bash(script, self.gate_env(MAC=mac, NEEDS_MAC=needs, NEEDS_UPDATE=update))
                 self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+
+
+class ReleasePartsTests(unittest.TestCase):
+    """What the release pipeline builds, on its image and Xcode; it warns, and never turns the gate or the run red."""
+
+    def setUp(self):
+        self.jobs = jobs(read("quality.yml"))
+        self.job = self.jobs["release-parts"]
+        self.head = self.job.split("\n    steps:\n", 1)[0]
+        self.steps = steps(jobs(raw("quality.yml"))["release-parts"])
+
+    def test_it_runs_when_the_apps_build_changed_and_on_a_push_to_a_release_branch(self):
+        self.assertRegex(self.head, r"(?m)^    needs: changes$")
+        self.assertRegex(self.head, r"(?m)^    if: needs\.changes\.outputs\.update == 'true'$")
+
+    def test_it_uses_the_pipelines_image_and_xcode(self):
+        self.assertRegex(self.head, r"(?m)^    runs-on: xcode-27$")
+        self.assertRegex(self.head, r"(?m)^      DEVELOPER_DIR: /Applications/Xcode_27\.1\.app/Contents/Developer$")
+
+    def test_it_only_warns(self):
+        self.assertRegex(self.head, r"(?m)^    continue-on-error: true$")
+        self.assertNotIn("release-parts", self.jobs["gate"])
+        self.assertEqual(step_if(self.steps[-1]), "failure()")
+        self.assertIn("::warning::", run_script(self.steps[-1]))
+        for name, job in self.jobs.items():
+            if name != "release-parts":
+                self.assertNotIn("continue-on-error", job, name)
+
+    def test_its_steps_end_before_the_job_does(self):
+        limit, = re.findall(r"(?m)^    timeout-minutes: (\d+)$", self.head)
+        self.assertLess(sum(map(int, re.findall(r"(?m)^        timeout-minutes: (\d+)$", self.job))), int(limit))
+
+    def test_it_only_reads_and_has_no_secret(self):
+        self.assertEqual(job_permissions(jobs(raw("quality.yml"))["release-parts"]), {"contents": "read"})
+        for word in ("secrets.", "TOKEN", "github.token"):
+            self.assertNotIn(word, self.job)
+        self.assertEqual(re.findall(r"uses: *(\S+)", self.job), ["actions/checkout@v5"])
+        self.assertIn("persist-credentials: false", self.job)
+
+    def test_it_builds_the_parts_in_a_new_folder_and_checks_them(self):
+        ran = [run_script(step).strip() for step in self.steps]
+        order = ["swift package resolve --force-resolved-versions", "make deps",
+                 'make release-parts PARTS_DIR="$RUNNER_TEMP/parts"',
+                 'Scripts/check-release-parts.sh "$RUNNER_TEMP/parts"']
+        self.assertEqual([script for script in ran if script in order], order)
+
+    def test_an_image_without_that_xcode_fails(self):
+        script = run_script(next(step for step in self.steps if "xcodebuild" in step))
+        ran = bash(script, dict(DEVELOPER_DIR="/nonexistent/Developer"))
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertIn("::error::", ran.stdout)
 
 
 class ReviewTests(TrustedMixin, unittest.TestCase):
