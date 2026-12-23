@@ -53,8 +53,9 @@ enum ClaudeSessionMac {
 
     static func continueFolder(_ arguments: [String]) throws -> String? {
         guard arguments.first.flatMap(agent(program:)) == .kiro else { return nil }
-        try ClaudeSessionStore(ACPBackend.kiro).prepare()
-        return ACPBackend.kiro.directory.path
+        let folder = CorePaths.dataDir.appendingPathComponent("kiro-continue", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.path
     }
 
     static func isInstalled(_ program: String) -> Bool {

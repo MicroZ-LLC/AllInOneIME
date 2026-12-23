@@ -48,13 +48,15 @@ enum TerminalLauncher {
         let readPrompt = promptFile.map {
             "prompt=\"$(cat -- \(shellQuote($0.path)); printf x)\"; prompt=\"${prompt%x}\"; rm -f -- \(shellQuote($0.path))\n"
         } ?? ""
+        let kept = SessionAgent.environmentVariables.filter { $0.hasPrefix("CLAUDE_CODE_") }.joined(separator: "|")
         func write(path: String) throws {
             let script = """
                 #!/bin/zsh -f
                 : > \(shellQuote(marker.path))
                 rm -f -- "$0"
                 export PATH=\(shellQuote(path))
-                unset -m 'CLAUDE_CODE_*' CLAUDECODE CLAUDE_PID CLAUDE_EFFORT AI_AGENT CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT CLAUDE_PLUGIN_DATA 'CLAUDE_BG_*' 'CLAUDE_BRIDGE_*'
+                for name in ${(k)parameters[(I)CLAUDE_CODE_*]}; do case $name in (\(kept)) ;; (*) unset $name ;; esac; done
+                unset -m CLAUDECODE CLAUDE_PID CLAUDE_EFFORT AI_AGENT CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT CLAUDE_PLUGIN_DATA 'CLAUDE_BG_*' 'CLAUDE_BRIDGE_*'
                 \(changeDirectory)
                 \(readPrompt)exec \(argv.map(shellQuote).joined(separator: " "))\(promptFile == nil ? "" : " \"$prompt\"")
 

@@ -69,6 +69,7 @@ public enum ChromiumApps {
 
     public final class Known: @unchecked Sendable {
         public static let retry: TimeInterval = 30
+        static let helpersRetry: TimeInterval = 2
         private struct Kind {
             var chromium: Bool
             var electron: Bool
@@ -82,15 +83,17 @@ public enum ChromiumApps {
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
         private let onInternalVolume: (URL) -> Bool
+        private let helperPaths: (String) -> [String]
         private let retry: TimeInterval
         private let now: () -> TimeInterval
 
         public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
                     listFrameworks: @escaping (_ bundle: URL) -> [String]? = BrandedChromium.frameworkNames(in:),
                     onInternalVolume: @escaping (_ bundle: URL) -> Bool = { Mounts().isInternal($0.path) },
+                    helperPaths: @escaping (_ bundleID: String) -> [String] = ChromiumHelpers.helperPaths(of:),
                     locate: @escaping (String) -> URL?) {
             (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
-            self.onInternalVolume = onInternalVolume
+            (self.onInternalVolume, self.helperPaths) = (onInternalVolume, helperPaths)
             branded = BrandedChromium(retry: retry, now: now)
         }
 
@@ -125,9 +128,19 @@ public enum ChromiumApps {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
                 guard onInternalVolume(bundle) else {
-                    lock.withLock { missing[bundleID] = time }
-                    if ChromiumApps.brandedChats.contains(bundleID.lowercased()) { branded.fail(bundleID, at: time) }
-                    return .neither
+                    guard !ChromiumApps.brandedChats.contains(bundleID.lowercased()) else {
+                        lock.withLock { missing[bundleID] = time }
+                        branded.fail(bundleID, at: time)
+                        return .neither
+                    }
+                    let helpers = ChromiumHelpers(helperPaths: helperPaths(bundleID))
+                    guard helpers.chromium else {
+                        lock.withLock { missing[bundleID] = time - max(retry - Self.helpersRetry, 0) }
+                        return .neither
+                    }
+                    let kind = Kind(chromium: true, electron: helpers.electron, webView: helpers.webView)
+                    lock.withLock { (apps[bundleID], missing[bundleID]) = (kind, nil) }
+                    return kind
                 }
                 let listed = listFrameworks(bundle)
                 guard let names = listed, ChromiumApps.hasChromium(frameworks: names) else {
