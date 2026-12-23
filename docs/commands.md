@@ -29,9 +29,9 @@ Example: `@q` ⏎, type `what is quantum computing`, ⏎. `@note books to read: 
 In Chinese mode, `@open` switches to English letters for the moment and goes back to Chinese when you're done.
 
 A command you haven't run is never typed into the app, whether its text is Chinese or English: ⌘⏎ runs it, as ⏎ does
-(`@note` saves). Leaving the text field with a click (another field or app clicked, or a click elsewhere in it), a password field
-taking over, or any other ⌘ shortcut (⌘A, ⌘S …) drops it, nothing typed in, and the shortcut goes on to the app; the
-focus lost without a click keeps it for the field, as above. ⌘V
+(`@note` saves). A click in the same app (another field, or elsewhere in the same one), a password field
+taking over, or any other ⌘ shortcut (⌘A, ⌘S …) drops it, nothing typed in, and the shortcut goes on to the app; a
+click in another app, or the focus lost without a click, keeps it for the field, as above. ⌘V
 pastes into it in every app, terminals and Notes too. ⌘← ⌘→ move to the start or end of its text, pinyin you're typing
 picked first, as with Space. ⇧⏎ still inserts it as typed, and `@note` keeps what you wrote (see
 [Notes and reminders](#notes-and-reminders)). A command that has run (its results up, or still coming in) leaves

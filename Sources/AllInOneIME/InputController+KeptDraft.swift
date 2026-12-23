@@ -31,7 +31,7 @@ extension AllInOneIMEInputController {
             } else if let left = keeper.caret, let now = client?.selectedRange(), left.location != NSNotFound,
                       now.location != NSNotFound, !NSEqualRanges(left, now) {
                 dropKeptDraft("the caret is elsewhere: another field of the app")
-            } else if keeper.noElement, !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
+            } else if keeper.needsKnownCaret(fieldApp(field.app)), !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
                 dropKeptDraft("no element is told and the caret is not known to be the same")
             } else {
                 session.holdKeptDraft()
@@ -134,12 +134,14 @@ struct DraftKeeperReaders {
     var sourceIsOurs: @MainActor () -> Bool = { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID }
     var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
     var frontmostProcess: @Sendable () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    var clickedProcess: @MainActor (CGPoint) -> pid_t? = { ClickedApp.process(at: $0) }
     var distributed: NotificationCenter = DistributedNotificationCenter.default()
 }
 
 struct TypedIn {
     let identity: FieldIdentity?
     var noElement = false
+    var front: pid_t?
 }
 
 @MainActor
@@ -166,6 +168,7 @@ final class DraftKeeper {
         var element: FieldIdentity?
         var noElement = false
         let app: FieldApp
+        var front: pid_t?
     }
     private var expiry: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
@@ -186,6 +189,7 @@ final class DraftKeeper {
                     self.typing?.element = read.field
                     self.typing?.noElement = !read.told
                     controller.tellField(read, in: app, caret: caretBeforeMarkedText)
+                    self.typing?.front = self.readers.frontmostProcess()
                     self.watchField(of: controller)
                 }
             }
@@ -196,7 +200,7 @@ final class DraftKeeper {
         guard let typing, let element = typing.element, typing.by.value === controller else { return }
         watching += 1
         askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element,
-                       front: readers.frontmostProcess(), app: typing.app))
+                       front: typing.front, app: typing.app))
     }
 
     private struct Watch: Sendable {
@@ -239,7 +243,7 @@ final class DraftKeeper {
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
               typing.element?.secure != true else { return nil }
-        return TypedIn(identity: typing.element, noElement: typing.noElement)
+        return TypedIn(identity: typing.element, noElement: typing.noElement, front: typing.front)
     }
 
     func keep(for controller: AllInOneIMEInputController, element: TypedIn, caret: NSRange?) {
@@ -259,6 +263,10 @@ final class DraftKeeper {
 
     func caretMayNameTheField(_ app: FieldApp) -> Bool {
         isSilent(FieldInfo(app: app.id), app, noElement: true, told: false) && readers.trusted()
+    }
+
+    func needsKnownCaret(_ app: FieldApp) -> Bool {
+        noElement && app.chromiumPage && !FieldInfo(app: app.id).tellsNoField
     }
 
     func caretIsKnownAndSame(as now: NSRange?) -> Bool {
@@ -302,7 +310,7 @@ final class DraftKeeper {
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
                     let silent = self.isSilent(field, app, noElement: self.noElement, told: now.told)
-                    if silent, self.noElement, !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
+                    if silent, self.needsKnownCaret(app), !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
                         return controller.dropKeptDraft("no element is told and the caret is not known to be the same")
                     }
                     guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),
@@ -312,7 +320,7 @@ final class DraftKeeper {
                     let keptCaret = self.caret
                     self.forget()
                     self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field,
-                                         noElement: !now.told, app: app)
+                                         noElement: !now.told, app: app, front: self.readers.frontmostProcess())
                     controller.showKeptDraft(client: held.value)
                     controller.tellField(now, in: app, caret: keptCaret)
                     self.watchField(of: controller)
