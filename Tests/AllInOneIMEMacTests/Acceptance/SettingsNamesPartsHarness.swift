@@ -151,6 +151,7 @@ extension NamesChild {
             timed("recorded", recorded)
         }
         timed("languageChanges", languageChanges)
+        timed("addMenus", addMenus)
     }
 }
 

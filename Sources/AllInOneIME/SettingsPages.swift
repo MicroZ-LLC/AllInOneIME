@@ -85,7 +85,7 @@ struct CommonRequestSection: View {
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(.secondary).accessibilityHidden(true)
                 TextField("", text: $text,
-                          prompt: Text(tr("想改什么，直接说，例如：翻译成英文和日文，候选竖排",
+                          prompt: Text(tr("想改什么，直接说，例如：翻译成英文和日语，候选竖排",
                                           "Say what to change, e.g. translate into English and Japanese, candidates in a column")))
                     .textFieldStyle(.plain)
                     .labelsHidden()

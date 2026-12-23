@@ -52,7 +52,7 @@ enum SettingsNames {
 
     private static func compile() throws -> URL {
         let harness = MagicKeyNamedHarness.shared + SettingsNamesSamples.swift + SettingsNamesHarness.swift + ShiftWhileRecordingHarness.swift
-            + SettingsNamesPartsHarness.swift + SettingsTitlesHarness.swift
+            + SettingsNamesPartsHarness.swift + SettingsTitlesHarness.swift + SettingsAddMenusHarness.swift
         return try MagicKeyNamed.compile("AllInOneIME", harness: harness, until: "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n")
     }
 

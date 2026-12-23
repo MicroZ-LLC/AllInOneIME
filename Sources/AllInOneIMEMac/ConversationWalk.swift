@@ -60,7 +60,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         if listRead || ownListMet || catalystList != nil && (cutShort || timeUp) { pieces.removeAll { $0.row == nil } }
         guard !pieces.isEmpty else { return nil }
         (shape.pieces, shape.fields) = (pieces.map(\.text.count), fieldsMet)
-        if let refused = shape.refusal {
+        if !ownListMet, let refused = shape.refusal {
             refusal = refused
             return nil
         }
@@ -236,11 +236,17 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 collectBalloons(in: items[index], depth: depth + 1, in: place)
             } else {
                 collect(items[index], depth: depth + 1, inPage: inPage, in: place)
+                if inOwnList { markNote(from: before) }
             }
             if fieldMet || !message || thread && cutShort || standsBelowTheMessages { drop(from: before) }
             read = read || pieces.count > before
         }
         listRead = read
+    }
+
+    private mutating func markNote(from start: Int) {
+        guard let listFrame, ConversationRows.standsInTheMiddle(pieces[start...], of: listFrame) else { return }
+        for index in start..<pieces.count { pieces[index].label = true }
     }
 
     private var standsBelowTheMessages: Bool { inOwnList && pieces.allSatisfy { $0.row == nil || $0.label } }
