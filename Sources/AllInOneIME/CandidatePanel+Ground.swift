@@ -80,6 +80,15 @@ extension CandidateView {
         return Self.seesThrough ? legible(ink, filled: .controlAccentColor, isDark ? 0.24 : 0.12, selected: selected) : ink
     }
 
+    static var accentTint: NSColor {
+        guard seesThrough else { return .controlAccentColor }
+        return NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, accent = PanelGround.RGB(.controlAccentColor, in: appearance)
+            let behind = PanelGround.layer(accent, 0.14, over: PanelGround.behindText(dark: dark, seesThrough: true))
+            return NSColor(MagicKeyPalette.legible(accent, on: behind, minimum: PanelGround.textContrast, dark: dark))
+        }
+    }
+
     static var errorInk: NSColor { seesThrough ? groundedError : .systemRed }
 
     private static let groundedError = NSColor(name: "AllInOneIMEPanelError") { appearance in

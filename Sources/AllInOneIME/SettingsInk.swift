@@ -4,6 +4,7 @@ import SwiftUI
 extension Color {
     static let quietText = Color(nsColor: CandidateView.quietText)
     static var panelQuiet: Color { Color(nsColor: CandidateView.quietNow) }
+    static var panelAccent: Color { Color(nsColor: CandidateView.accentTint) }
     static var panelError: Color { CandidateView.seesThrough ? errorText : .red }
     static var panelWarning: Color { CandidateView.seesThrough ? warningText : .orange }
     static let accentText = ink("AccentText", light: (0, 0.345, 0.84), dark: (0.42, 0.69, 1))

@@ -122,7 +122,7 @@ struct NotesWidget: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(RelativeTime.ago(note.saved, now: panel.now, language: UIText.language, style: .short))
-                    .font(.system(size: 10.5)).foregroundStyle(Color.black.opacity(0.5)).lineLimit(1)
+                    .font(.system(size: 10.5)).foregroundStyle(Color.black.opacity(0.65)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .rowHover()
