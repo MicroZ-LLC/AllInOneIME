@@ -106,6 +106,7 @@ extension AllInOneIMEInputController {
         guard token == ghostToken else { return }
         if let place {
             if ghostInPanel { hidePanelLine() }
+            guard token == ghostToken else { return }
             if ghostField == nil { askGhostField(client) }
             GhostOverlay.shared.owner = self
             if GhostOverlay.shared.show(offer, at: place, field: ghostField ?? nil) { return }
