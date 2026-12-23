@@ -243,7 +243,7 @@ struct SlackMessageDaysAcceptanceTests {
 
     @Test(arguments: ["zh_CN", "th_TH", "ja_JP@calendar=japanese", "ar_EG", "ar_SA"])
     func theUsersLanguageRegionAndCalendarChangeNothing(region: String) async throws {
-        let child = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) { [region] in
+        let child = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) { [region = region as String] in
             UserDefaults.standard.setVolatileDomain(["AppleLocale": region, "AppleLanguages": [String(region.prefix(2))]],
                                                     forName: UserDefaults.argumentDomain)
             try SlackMessageDaysAcceptanceTests.tellADay()
