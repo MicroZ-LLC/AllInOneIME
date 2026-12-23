@@ -37,15 +37,18 @@ struct LarkCardPage: CustomTestStringConvertible, Sendable {
 
     private static func part(_ texts: [String], at depth: Int, in card: CGRect) -> [LarkNode] {
         [LarkConversation.group(at: depth, frame: card.insetBy(dx: 13, dy: 0))] + texts.enumerated().map { index, text -> LarkNode in
-            let line = CGRect(x: card.minX + 26, y: card.minY + 4 + 28 * CGFloat(index), width: 400, height: 20)
+            let line = CGRect(x: card.minX + 26, y: card.minY + 4 + 28 * CGFloat(index), width: 400, height: 16)
             return LarkConversation.text(text, at: depth + 1, frame: line)
         }
     }
 }
 
 struct LarkCardPageAcceptanceTests {
-    static let messages: [CGFloat] = [60, 96, 120, 121]
+    typealias Quotes = LarkQuoteInTheBoxAcceptanceTests
+
+    static let messages: [CGFloat] = [40, 60, 96, 120, 121]
     static let gaps: [CGFloat] = [0, 12]
+    static let quotes = [Quotes.quoted, Quotes.quotedWithThreeLinesTyped, Quotes.quotedWithFiveLinesTyped]
 
     static func expectItsOwnMessageOrNothing(_ card: LarkCardPage) {
         let outcome = LarkPane.outcome(card.page())
@@ -65,6 +68,38 @@ struct LarkCardPageAcceptanceTests {
     func aReplyBoxWhosePartsAreDirectlyInTheCardNeverGetsTheTextOfTheCardAbove(message: CGFloat, gap: CGFloat) {
         for layout in [LarkCardPage.Layout.thePartsOfTheReplyBoxAreInTheCard, .everyPartIsInTheCard] {
             Self.expectItsOwnMessageOrNothing(LarkCardPage(layout: layout, message: message, gap: gap))
+        }
+    }
+
+    @Test(arguments: quotes)
+    func theRealChatIsStillReadWithAQuoteInTheBox(shape: LarkQuotedBox) throws {
+        Quotes.expectConversation(try Quotes.outcome(shape), "control: \(shape.testDescription)")
+    }
+
+    struct Reach: CustomTestStringConvertible, Sendable {
+        let left: CGFloat
+        let right: CGFloat
+        let isEnough: Bool
+        var testDescription: String { "a list \(left) points wider on the left, \(right) on the right" }
+    }
+
+    static let reaches = [
+        Reach(left: 20, right: 20, isEnough: true), Reach(left: 2, right: 2, isEnough: true), Reach(left: 1, right: 20, isEnough: false),
+        Reach(left: 20, right: 1, isEnough: false), Reach(left: 0, right: 0, isEnough: false),
+    ]
+
+    static let smallestPart = LarkQuotedBox("a part 14 points high above the box", quote: .image(14))
+
+    @Test(arguments: quotes + [smallestPart], reaches)
+    func pastAPartAboveTheBoxOnlyAListWiderThanTheirFrameOnBothSidesIsRead(shape: LarkQuotedBox, reach: Reach) throws {
+        let frame = shape.toolbar
+        let list = CGRect(x: frame.minX - reach.left, y: shape.list.minY, width: frame.width + reach.left + reach.right, height: shape.list.height)
+        let outcome = try Quotes.outcome(shape) { $0.listFrame = list }
+        let reason = "\(shape.testDescription), \(reach.testDescription)"
+        if reach.isEnough {
+            Quotes.expectConversation(outcome, reason)
+        } else {
+            LarkPane.expectNothing(outcome, reason, because: LarkReason.noList)
         }
     }
 }
