@@ -90,6 +90,7 @@ leaves the `@` as it is; in a terminal ← → on a lone `@` only close the list
 Type the magic key (`@` by default) and whatever you want; the list shows what can be done with it, the likeliest first, each row saying what ⏎
 does, with its command's name dimmed on the right (so the command names are there to learn as you go, but you don't
 have to). The first row is highlighted; ⏎ does it, ↑↓ pick another, a click does that one, Esc leaves the text as typed.
+Write it without a space after the magic key: a space right after it types both as ordinary text.
 Nothing you type goes to the AI and no command runs until you pick a row (⏎, Tab, your action key or a click): the rows are worked out on this Mac on the key you type (Spotlight's file names, the selected text if there is one). An AI row may open the connection to your provider before that, with no text and no key in it.
 A row that opens an app, a folder or a file shows its own icon, as Finder shows it (in `@open`'s list too).
 
@@ -145,8 +146,8 @@ conversation, 12 messages", "Page: <title>", "Page: <title> · this thread" (or 
 picked then, the window is read again first). To say that, the window is read on this
 Mac once you pause typing, whatever you typed, then not again for 10 seconds while you edit that request in the same
 app; nothing of it leaves your Mac unless you pick that row. The two rows are there whenever the window may be read;
-your words only choose which comes first. A request that points at what is in front (`@ 总结这个`, `@ 总结下这个`,
-`@ 这个怎么回`, `@ what does this page say`, `@ summarize the message above`; the words below decide, and in a language
+your words only choose which comes first. A request that points at what is in front (`@总结这个`, `@总结下这个`,
+`@这个怎么回`, `@what does this page say`, `@summarize the message above`; the words below decide, and in a language
 with spaces a word at the end counts once you pause) puts "with what's in front" first and highlighted, "Ask AI" right
 after it; any other keeps the list's order (free text has "Ask AI" first, then Translate and Improve; your commands, a
 sum, an address, an app or a reminder keep their first row, "Ask AI" after them), the second row right after "Ask AI".
@@ -172,12 +173,12 @@ A pause or a read under way is dropped when you leave the field or the Mac locks
 type saying how to reply ([Replying](reply.md#replying-with-reply-new)); the others take it when the request points at it. The panel names it before anything is sent ("Reading…" while it's read, as you type on).
 Only a short request whose words stand for the window counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
 this`, `explain this to me`), before page, message, email, file or text, or in "what does this mean" or "what is this";
-上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@ I love this` and `@ 我很喜欢这个` are text); "that" (and eso, isso,
+上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@I love this` and `@我很喜欢这个` are text); "that" (and eso, isso,
 cela, das, それ, 그거) only before such a word or in "what does that mean", never as the last word. Words that also say
 where a thing is (above, 上面, 以上, 上の, 위에, oben, arriba, acima) count only where they stand for what's above: alone or
 at the start (`上面说的对吗`), next to page, message and the like (`the message above`, `上の内容`), or after summarize,
 translate, explain or reply to (`总结上面`); `书在桌子上面`, `above 30 degrees`, `三个月以上`, `100MB以上的文件` and `files
-above 2GB` are text. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
+above 2GB` are text. `@please improve this sentence`, `@improve I know that`, `@这个方案我觉得可以`, and
 anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters), twelve (thirty) where the
 request names what it points at ("this page", 上面: `@question what does this page say about revenue` points), is the text
 to work on, as before (the same words choose which of the two rows above comes first). For these commands a word at the

@@ -44,7 +44,7 @@ The general exceptions, the same for every feature:
 
 ## Reading the conversation or the window
 
-Used by `@reply` and by the row "Ask AI · with what's in front" (for example `@ summarise this`). The window is read
+Used by `@reply` and by the row "Ask AI · with what's in front" (for example `@summarise this`). The window is read
 with Accessibility, never the screen. What is read depends on the kind of app:
 
 - A chat app gives the messages of the pane you type in. If that pane cannot be read, nothing is read. The rest of the
