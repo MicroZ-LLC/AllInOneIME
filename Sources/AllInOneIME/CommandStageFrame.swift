@@ -30,7 +30,7 @@ struct CommandStageFrame<Actions: View, Right: View, Facts: View>: View {
         VStack(alignment: .leading, spacing: compact ? 2 : 4) {
             LightTile(icon, size: compact ? 40 : 56).padding(.bottom, 2)
             Text(title).font(compact ? .headline : .title3.bold()).lineLimit(2).help(title)
-            Text(name).foregroundStyle(Color.quietText).lineLimit(1).help(name)
+            if name != title { Text(name).foregroundStyle(Color.quietText).lineLimit(1).help(name) }
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: compact ? 4 : 6) { actions }
         }
