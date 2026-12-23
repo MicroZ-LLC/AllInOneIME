@@ -9,9 +9,9 @@ public struct ChromiumHelpers: Equatable, Sendable {
     public init(helperPaths: [String]) {
         for path in helperPaths {
             let parts = path.split(separator: "/")
-            if parts.contains(where: { $0.hasSuffix("Renderer).app") }) {
+            if let helper = parts.firstIndex(where: { $0.hasSuffix("Renderer).app") }) {
                 chromium = true
-                if !parts.contains(where: { $0.hasSuffix(".framework") }) { electron = true }
+                if helper > 0, parts[helper - 1] == "Frameworks" { electron = true }
             } else if parts.contains(where: { $0.hasSuffix(" WebView.app") }) {
                 (chromium, webView) = (true, true)
             }
