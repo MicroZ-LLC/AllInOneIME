@@ -66,6 +66,11 @@ public enum ConversationRows {
         return minX < 0.2 && maxX < 0.85 ? .them : .unknown
     }
 
+    static func newestIsMine(_ pieces: [Piece], in list: CGRect?) -> Bool {
+        guard let row = pieces.first(where: { $0.row != nil && !$0.label && !$0.link })?.row else { return false }
+        return side(of: pieces.filter { $0.row == row }, in: list) == .me
+    }
+
     static func standsInTheMiddle(_ row: ArraySlice<Piece>, of list: CGRect) -> Bool {
         let frames = row.compactMap(\.frame)
         guard let first = frames.first else { return false }
