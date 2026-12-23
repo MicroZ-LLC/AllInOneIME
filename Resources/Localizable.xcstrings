@@ -11263,7 +11263,6 @@
     },
     "Browse Library…" : {
       "comment" : "浏览插件库…",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24396,49 +24395,49 @@
         }
       }
     },
-    "Library plugins are reviewed and signed; the library is fetched only when you open Plugins or search here (%@)." : {
-      "comment" : "插件库里的插件都经过审核和签名；打开「插件」或在这里搜索时才会联网（%@）。",
+    "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… (%@)." : {
+      "comment" : "插件库里的插件都经过审核和签名；点「浏览插件库…」时才会联网（%@）。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plug-ins aus der Bibliothek sind geprüft und signiert; die Bibliothek wird nur geladen, wenn du „Plug-ins“ öffnest oder hier suchst (%@)."
+            "value" : "Plug-ins aus der Bibliothek sind geprüft und signiert; die Bibliothek wird nur geladen, wenn du auf „Bibliothek durchsuchen …“ klickst (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los plugins de la biblioteca están revisados y firmados; la biblioteca solo se descarga cuando abres Plugins o buscas aquí (%@)."
+            "value" : "Los plugins de la biblioteca están revisados y firmados; la biblioteca solo se descarga cuando haces clic en «Explorar biblioteca…» (%@)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les plug-ins de la bibliothèque sont vérifiés et signés ; la bibliothèque n’est récupérée que lorsque vous ouvrez Plug-ins ou cherchez ici (%@)."
+            "value" : "Les plug-ins de la bibliothèque sont vérifiés et signés ; la bibliothèque n’est récupérée que lorsque vous cliquez sur « Parcourir la bibliothèque… » (%@)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ライブラリのプラグインは審査・署名済みです。ライブラリは「プラグイン」を開いたとき、またはここで検索したときにのみ取得されます（%@）。"
+            "value" : "ライブラリのプラグインは審査・署名済みです。ライブラリは「ライブラリを表示…」をクリックしたときにのみ取得されます（%@）。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "라이브러리의 플러그인은 검토 및 서명되어 있습니다. 라이브러리는 플러그인을 열거나 여기서 검색할 때만 가져옵니다 (%@)."
+            "value" : "라이브러리의 플러그인은 검토 및 서명되어 있습니다. 라이브러리는 ‘라이브러리 둘러보기…’를 클릭할 때만 가져옵니다 (%@)."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os plug-ins da biblioteca são revisados e assinados; a biblioteca só é buscada quando você abre Plug-ins ou busca aqui (%@)."
+            "value" : "Os plug-ins da biblioteca são revisados e assinados; a biblioteca só é buscada quando você clica em “Explorar Biblioteca…” (%@)."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "外掛庫中的外掛都經過審核和簽署；只有在你打開「外掛」或在這裡搜尋時才會連線（%@）。"
+            "value" : "外掛庫中的外掛都經過審核和簽署；只有在你按「瀏覽外掛庫⋯」時才會連線（%@）。"
           }
         }
       }

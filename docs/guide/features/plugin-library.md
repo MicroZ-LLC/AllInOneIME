@@ -46,5 +46,5 @@ Plugins such as `@zone`, `@timestamp`, `@uuid`, `@json` and `@base64` need no ne
 ## Tips
 
 - Plugins from the library are reviewed and signed.
-- The library is fetched only when you open **Plugins** or search on this page.
+- The library is fetched only when you click **Browse Library…** in **Plugins**.
 - For a sum you need no plugin: type it right after `@`, such as `@23*17`.

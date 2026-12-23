@@ -76,8 +76,8 @@ language pack updates (a download that can bring code that runs on this Mac), an
   with Apple Intelligence or AllInOneIME Cloud picked, it stays on this Mac (Apple Intelligence; never AllInOneIME Cloud).
   Where it's turned on, the switch says where the text goes. Nothing of it is kept but its last 20 suggestions in memory
   and its counts (no text) in the input method's own preferences.
-- Plugins (Settings → Commands → Plugins): the list is fetched from `plugins.allinoneime.com` when you open
-  that tab, search the Commands page (what you search for isn't sent) or press Retry, and an installed plugin's files when you click Install or Update; nothing else is asked for.
+- Plugins (Settings → Commands → Plugins): the list is fetched from `plugins.allinoneime.com` when you click
+  Browse Library… or Retry there (what you search for isn't sent), and an installed plugin's files when you click Install or Update; nothing else is asked for.
   The demo of a plugin that isn't installed sends nothing. What you type to try an installed plugin goes where the command
   itself would send it, as you typed it: to the websites named there, only when you press ⏎; to your AI provider for an AI plugin, only after you
   agree; nowhere for a plugin that uses no network or a link. It isn't kept.
