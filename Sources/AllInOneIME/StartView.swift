@@ -67,6 +67,7 @@ struct StartView: View {
                 addStep
             }
             Spacer(minLength: 0)
+            ChineseStartLineView(settings: settings)
             HStack {
                 Button(tr("跳过上手", "Skip")) { StartWindow.close() }.buttonStyle(.link)
                 Spacer()
@@ -93,6 +94,7 @@ struct StartView: View {
                   tr("AllInOneIME 需要 macOS 允许下面这些。允许了的会打上勾。", "AllInOneIME needs macOS to allow these. Each one allowed shows a checkmark."))
             StartPermissionsCard()
             Spacer(minLength: 0)
+            ChineseStartLineView(settings: settings)
             HStack {
                 Button(tr("跳过上手", "Skip")) { StartWindow.close() }.buttonStyle(.link)
                 Spacer()
@@ -122,6 +124,7 @@ struct StartView: View {
             Text(tr("已经有自己的 AI？", "Already have your own AI?")).font(.callout).foregroundStyle(.secondary).padding(.top, 6)
             ownAI(tr("使用我自己的 AI…", "Use My Own AI…"))
             Spacer(minLength: 0)
+            ChineseStartLineView(settings: settings)
             HStack {
                 Spacer()
                 Button(tr("稍后再说", "Later")) { model.later() }
@@ -157,6 +160,7 @@ struct StartView: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            ChineseStartLineView(settings: settings)
             HStack {
                 Spacer()
                 Button(tr("完成", "Done")) { StartWindow.close() }

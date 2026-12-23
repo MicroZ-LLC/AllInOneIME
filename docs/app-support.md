@@ -159,6 +159,9 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   fields apart), the draft is dropped. WeChat is the exception: its draft comes back to its chat box. So does an app
   built on Chromium that tells Accessibility no field at all, as Lark (not the browsers the input method knows, not
   Teams), with the caret where it was (by code).
+- **The last AI result** shows in the magic key's list only in the field it was asked in, told through Accessibility.
+  Where the input method can't tell one chat from another, no row shows: WeChat and the other chat apps, and web browsers.
+  In Slack it shows only in the chat it was asked in. Without Accessibility, none shows (by code).
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open

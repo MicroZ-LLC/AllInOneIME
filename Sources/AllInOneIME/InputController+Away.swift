@@ -27,6 +27,7 @@ extension AllInOneIMEInputController {
     func watchAway() {
         guard Self.awayObservers.isEmpty else { return }
         Self.awayObservers = MacAway.observe(distributed: DraftKeeper.shared.readers.distributed) { why in
+            SharedKeptResults.store.clear()
             guard let field = AllInOneIMEInputController.activeController, field.composer.voice.isListening else { return }
             log.notice("\(why, privacy: .public): the recording stops")
             field.apply(field.session.userAway(), client: field.client())

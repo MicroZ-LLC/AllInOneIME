@@ -152,7 +152,12 @@ extension RimeEngineTests {
                 let host = try Self.host(layout: layout, dictionary: dictionary)
                 return CandidateKeys.Typing(composer: host.composer, press: {
                     let handled = host.press($0)
-                    #expect(host.panel?.horizontal == (layout == .horizontal) && host.panel?.highlighted == host.composer.engineState.highlighted)
+                    let state = host.composer.engineState, rows = host.composer.candidateRows
+                    let above = rows?.pages.prefix(rows?.current ?? 0).map(\.candidates.count).reduce(0, +) ?? 0
+                    let shown = rows?.pages.flatMap(\.candidates).map(\.text) ?? state.candidates.map(\.text)
+                    #expect(host.panel?.horizontal == (layout == .horizontal))
+                    #expect(host.panel?.highlighted == above + state.highlighted)
+                    if state.isComposing { #expect(host.panel?.rows.map(\.text) == shown) }
                     return handled
                 }, committed: { host.document.isEmpty ? [] : [host.document] })
             }

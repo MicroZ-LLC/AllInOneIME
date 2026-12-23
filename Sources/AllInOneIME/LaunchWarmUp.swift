@@ -11,6 +11,7 @@ enum LaunchWarmUp {
         guard !done else { return }
         done = true
         CandidatePanel.shared.prewarm()
+        DispatchQueue.global(qos: .utility).async { NamedGlyphs.load() }
         ClaudeSessionMac.migrateGeminiCLIChoice()
         DispatchQueue.global(qos: .utility).async {
             do {

@@ -14,6 +14,19 @@ You want the rest of the sentence suggested as you write.
 2. Pause while you write. The rest of the sentence shows in gray.
 3. Press `Tab` to take it, or keep typing to ignore it.
 
+## Answers that show by themselves
+
+Type one of these, then press `Tab` to put the gray answer in:
+
+- `in 3 days` gives the date.
+- `3pm PST` gives the time where you are.
+- `5 miles` gives kilometers.
+
+## Turn a promise into a reminder
+
+1. Write `I'll send you the quote tomorrow at 3pm`, then stop for a moment.
+2. Press `Tab` to add it to Apple Reminders. Your sentence does not change.
+
 ## Tips
 
 - `⌘Z` right after `Tab` takes it back.

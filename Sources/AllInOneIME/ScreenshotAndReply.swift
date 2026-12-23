@@ -69,6 +69,21 @@ extension AllInOneIMEInputController {
     }
 }
 
+enum CommandNames {
+    private static let addonsKeptKey = "usedAddonsKept"
+
+    static func settle() {
+        keepUsedAddons()
+        BuiltinRenames.apply()
+    }
+
+    static func keepUsedAddons(configURL: URL = Config.defaultURL, defaults: UserDefaults = .standard, usage: CommandUsage? = nil) {
+        guard !defaults.bool(forKey: addonsKeptKey) else { return }
+        let kept = SettingsStore(configURL: configURL).keepUsedAddons(usage ?? CommandUsageStore.usage)
+        if kept { defaults.set(true, forKey: addonsKeptKey) } else { log.error("could not keep the add-on commands used before") }
+    }
+}
+
 enum BuiltinRenames {
     static let key = "builtinRenamesToTell"
 
@@ -76,8 +91,7 @@ enum BuiltinRenames {
     static func apply(configURL url: URL = Config.defaultURL, defaults: UserDefaults = .standard,
                       taken: [String]? = nil) -> [(old: String, new: String)] {
         guard var config = try? Config.load(from: url) else { return [] }
-        let builtins = Set(Command.builtins.map(\.name))
-        guard config.customCommands.contains(where: { builtins.contains($0.name.lowercased()) }) else { return [] }
+        guard config.customCommands.contains(where: { config.isBuiltinName($0.name) }) else { return [] }
         let others = taken ?? PluginStore.load().0.map(\.name) + LiveExtensions.load(config).commands.flatMap(\.names)
         let found = config.freeBuiltinNames(taken: others)
         guard !found.isEmpty else { return [] }
