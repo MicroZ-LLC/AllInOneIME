@@ -12,6 +12,7 @@ extension AllInOneIMEInputController {
         (ghostInPanel, ghostPanelText) = (true, text)
         PanelLinePointer.shared.watch { [weak self] in
             guard let self, ghostInPanel else { return PanelLinePointer.shared.stop() }
+            received(.ghostNotShown(ghostPanelText))
             hidePanelLine()
         }
     }
