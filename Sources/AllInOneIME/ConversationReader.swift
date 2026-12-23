@@ -32,7 +32,7 @@ enum ConversationReader {
         return read
     }
 
-    private static func bound(_ element: AXUIElement, by deadline: TimeInterval, perCall: TimeInterval) -> Bool {
+    static func bound(_ element: AXUIElement, by deadline: TimeInterval, perCall: TimeInterval) -> Bool {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return false }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(perCall, left))))

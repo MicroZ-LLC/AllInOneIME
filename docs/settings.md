@@ -285,6 +285,10 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   either Mac added stays; an item both Macs edited keeps the newer edit, an edit made while it was off counting as
   made when you made it, not when you turned it back on; an item you removed while it was off stays removed only when
   you removed it after the other Mac's last edit of it, and otherwise comes back with that edit.
+- The jargon list is merged line by line: a line added on either Mac stays, a line removed on either Mac goes. Each Mac
+  keeps the last versions it agreed on with iCloud in a private file for this; where none fits, both lists are joined, and
+  a removed line can come back once. Two lists that are too large together (over 256 KB) stay as they are, and the status
+  line says so. A Mac on 0.7.8 or earlier still replaces the whole list with the newer one.
 - Recent questions of two Macs are merged; "Forget" on one Mac forgets every question asked before it on the others too.
   Turning "Remember recent questions" off deletes them on that Mac only, and turned on again, the other Macs' questions
   come back to it. A Forget made while a Mac doesn't sync the recent questions (or doesn't remember them) is that Mac's
