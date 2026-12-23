@@ -5,6 +5,7 @@
 ```sh
 make test         # unit tests, plus tests that run the real Rime engine (and make strings-check): make test-mac
 make test-mac     # the Mac app's tests, the Rime ones among them, and the pinned core's tests that run the input method
+make test-pack    # installs a language pack from a library and types with it (PACK_LIBRARY, PACK_KEY, PACK_ID)
 make lint         # the static checks every change passes: SwiftLint and the file size ratchet (new problems only), make strings-check, the core's pin
 make check        # make lint, then make test: what CI requires of a pull request
 make strings      # adds new interface text to Resources/Localizable.xcstrings, marks what's unused stale
