@@ -38,13 +38,14 @@ enum PackSwitchShelf {
             Places.shelf.appendingPathComponent("unpacked-\(pack.id)-\(version)", isDirectory: true)
         }
 
-        static func install(_ version: String, of pack: LanguagePack = .chinesePinyin) throws {
-            try make(version, of: pack, types: true)
+        static func install(_ version: String, of pack: LanguagePack = .chinesePinyin, table: (Data) throws -> Data = { $0 }) throws {
+            try make(version, of: pack, types: true, table: table)
             _ = try LanguagePackStore().adopt(pack, from: unpacked(version, of: pack), version: version)
         }
 
-        static func offer(_ version: String, of pack: LanguagePack = .chinesePinyin, types: Bool = true) throws {
-            try make(version, of: pack, types: types)
+        static func offer(_ version: String, of pack: LanguagePack = .chinesePinyin, types: Bool = true, minAppVersion: String = "0.7.0",
+                          table: (Data) throws -> Data = { $0 }) throws {
+            try make(version, of: pack, types: types, table: table)
             let packed = unpacked(version, of: pack)
             let file = Places.shelf.appendingPathComponent(archive(version, of: pack))
             let tar = Process()
@@ -55,7 +56,7 @@ enum PackSwitchShelf {
             tar.waitUntilExit()
             let data = try Data(contentsOf: file)
             let sha256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            let entry: [String: Any] = ["id": pack.id, "version": version, "minAppVersion": "0.7.0", "url": archive(version, of: pack),
+            let entry: [String: Any] = ["id": pack.id, "version": version, "minAppVersion": minAppVersion, "url": archive(version, of: pack),
                                         "sha256": sha256, "size": data.count, "installedSize": 4096]
             try sign(offered() + [entry])
         }
@@ -72,13 +73,13 @@ enum PackSwitchShelf {
             try Data(signature.utf8).write(to: Places.shelf.appendingPathComponent(index + ".sig"))
         }
 
-        private static func make(_ version: String, of pack: LanguagePack, types: Bool) throws {
+        private static func make(_ version: String, of pack: LanguagePack, types: Bool, table: (Data) throws -> Data) throws {
             var files = ["pack.json": Data("{\"id\":\"\(pack.id)\",\"version\":\"\(version)\"}".utf8)]
             if pack == .chinesePinyin {
                 for (name, text) in chinese(version, types: types) { files[name] = Data(text.utf8) }
             } else {
                 for name in pack.requiredFiles where name != "pack.json" {
-                    files[name] = try Data(contentsOf: Places.tables.appendingPathComponent("\(pack.id)/\(name)"))
+                    files[name] = try table(Data(contentsOf: Places.tables.appendingPathComponent("\(pack.id)/\(name)")))
                 }
             }
             for (name, data) in files {

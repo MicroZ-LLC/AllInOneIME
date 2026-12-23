@@ -153,11 +153,13 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 
-- **A draft kept for its field.** When a field loses the focus without a click, what you were typing is kept and comes
-  back in that field only. The input method tells the field through Accessibility: where it cannot (Accessibility not
-  allowed, or a page that does not tell its fields apart), the draft is dropped. WeChat is the exception: its draft comes
-  back to its chat box. So does an app built on Chromium that tells Accessibility no field at all, as Lark (not
-  the browsers the input method knows, not Teams), with the caret where it was (by code).
+- **A draft kept for its field.** When a field loses the focus to another app (⌘Tab, or a click there) or without a
+  click, what you were typing is kept and comes back in that field only. A click in the same app drops it, and so does
+  one in a menu, or where the input method cannot tell the app clicked, such as an open or save panel (by code). The input method
+  tells the field through Accessibility: where it cannot (Accessibility not allowed, or a page that does not tell its
+  fields apart), the draft is dropped. WeChat is the exception: its draft comes back to its chat box. So does an app
+  built on Chromium that tells Accessibility no field at all, as Lark (not the browsers the input method knows, not
+  Teams), with the caret where it was (by code).
 - **The last AI result** shows in the magic key's list only in the field it was asked in, told through Accessibility.
   Where the input method can't tell one chat from another, no row shows: WeChat and the other chat apps, and web browsers.
   In Slack it shows only in the chat it was asked in. Without Accessibility, none shows (by code).
