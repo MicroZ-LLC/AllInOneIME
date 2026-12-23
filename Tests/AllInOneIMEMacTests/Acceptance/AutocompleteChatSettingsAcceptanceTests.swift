@@ -97,7 +97,7 @@ struct AutocompleteChatSettingsAcceptanceTests {
 
     @Test(arguments: cloud)
     func p23_theSettingsSearchsChangeRowSaysTheWholeText(state: State) throws {
-        let row = try #require(AIConfig.checkAutocomplete(.bool(true), in: state.config, text: AIConfig.Text(language: state.language)))
+        let row = try #require(AIConfig.checkAutocomplete(.bool(true), in: state.config, text: AIConfig.Text(language: state.language == "zh" ? "zh-Hans" : state.language)))
         let new = try #require(row.new)
         #expect(new.hasSuffix((state.language == "en" ? ". " : "。") + state.switchText), "\(new)")
         let page = try AuditCSource.code("Sources/AllInOneIME/AssistantPage.swift")

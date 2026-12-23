@@ -93,8 +93,8 @@ struct AutocompleteChatMessagesAcceptanceTests {
     func p25_anEmptyChatBesideTheListOfChatsGivesNothing(app: String) throws {
         let read = try Trees.texts(Self.nativeWithoutSplitter(paneRows: 0), app: app)
         #expect(read.isEmpty, "the list of chats: \(read)")
-        let filled = try Trees.texts(Self.nativeWithoutSplitter(paneRows: 2), app: app)
-        #expect(filled == ["Pane words 0", "Pane words 1"], "the same window with a chat in it")
+        let filled = try Trees.texts(Self.nativeWithoutSplitter(paneRows: 3), app: app)
+        #expect(filled == ["Pane words 0", "Pane words 1", "Pane words 2"], "the same window with a chat in it")
     }
 
     @Test func p25_theTimeEndsAfterTheTypingLineAndBeforeTheListGivesNothing() throws {

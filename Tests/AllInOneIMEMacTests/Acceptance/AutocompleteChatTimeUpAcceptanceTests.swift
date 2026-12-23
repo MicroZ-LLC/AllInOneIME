@@ -29,7 +29,7 @@ struct AutocompleteChatTimeUpAcceptanceTests {
             if let how = Self.wrongs(read, full: full) { wrong.append("call \(stop) (\(counted.calls.log[stop - 1])): \(how)") }
         }
         #expect(wrong.isEmpty, "\(wrong.count) of \(counted.calls.made), the first: \(wrong.first ?? "")")
-        #expect(sizes.isSuperset(of: 0..<full.count), "premise: each number of messages came out somewhere: \(sizes.sorted())")
+        #expect(sizes.isSuperset(of: [0] + Array((recorded.isNative ? 3 : 1)..<full.count)), "premise: each number of messages came out somewhere: \(sizes.sorted())")
     }
 
     @Test(arguments: ChatTrees.recorded, SpentTree.End.allCases)

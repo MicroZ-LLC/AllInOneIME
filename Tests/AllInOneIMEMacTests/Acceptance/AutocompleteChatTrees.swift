@@ -153,6 +153,7 @@ enum ChatTrees {
     struct Recorded: CustomTestStringConvertible, Sendable {
         var name: String
         var app: String
+        var isNative = false
         var tree: @Sendable () throws -> FixtureTree
         var testDescription: String { name }
     }
@@ -166,13 +167,14 @@ enum ChatTrees {
         Recorded(name: "a page whose rows have no ids", app: line) {
             channel(threeSaid.map { Said(nil, $0.sender, $0.clock, $0.text) })
         },
-        Recorded(name: "a bubble chat with both sides", app: messages) { bubbles(bothSides) },
-        Recorded(name: "a bubble chat with one side", app: telegram) { bubbles(bothSides.filter { !$0.mine }) },
+        Recorded(name: "a bubble chat with both sides", app: messages, isNative: true) { bubbles(bothSides) },
+        Recorded(name: "a bubble chat with one side", app: telegram, isNative: true) { bubbles(bothSides.filter { !$0.mine }) },
     ]
 
     static let bothSides = [
         Bubble(mine: false, text: "Their example one"), Bubble(mine: true, text: "My example two"),
         Bubble(mine: false, text: "Their example three"), Bubble(mine: true, text: "My example four"),
+        Bubble(mine: false, text: "Their example five"), Bubble(mine: true, text: "My example six"),
     ]
 }
 
