@@ -34,7 +34,7 @@ extension CandidateView {
         static let fieldInsetY: CGFloat = 6
         static let fieldGap: CGFloat = 6
         static let fieldRadius: CGFloat = 9
-        static let fadeHeight: CGFloat = 24
+        static let fadeHeight: CGFloat = 30
         static let hintTop: CGFloat = 2
         static let hintHeight: CGFloat = 17
         static let indicatorWidth: CGFloat = 3
