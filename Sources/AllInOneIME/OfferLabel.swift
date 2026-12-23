@@ -3,6 +3,10 @@ import AllInOneIMEMac
 import AppKit
 import InputMethodKit
 
+extension NSColor {
+    static let suggestionGray = NSColor(srgbRed: 142 / 255, green: 142 / 255, blue: 147 / 255, alpha: 1)
+}
+
 struct OfferLabel {
     let text: String
     let lineHeight: CGFloat
