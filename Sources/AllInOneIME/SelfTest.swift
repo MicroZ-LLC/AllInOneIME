@@ -601,8 +601,8 @@ enum SelfTest {
         let model = SettingsModel(configURL: url)
         check(model.canSave && model.config == own, "loads the config")
         func custom(_ name: String) -> CustomCommand { CustomCommand(name: name, type: .prompt, prompt: "Reply.") }
-        check(["note", "Reminder", "open", "settings"].map(custom).allSatisfy(SettingsView.hiddenByBuiltIn)
-              && !["notes", "respond", "remind"].map(custom).contains(where: SettingsView.hiddenByBuiltIn),
+        check(["note", "Reminder", "open", "settings"].map(custom).allSatisfy { Config.default.isBuiltinName($0.name) }
+              && !["notes", "respond", "remind"].map(custom).contains { Config.default.isBuiltinName($0.name) },
               "custom commands a built-in hides are marked in the list, the others aren't")
         check(model.profiles.contains(own.awsProfile), "profile picker lists \(own.awsProfile) (\(model.profiles))")
         needing(.bedrock)

@@ -142,7 +142,7 @@ extension SelfTest {
         (config.agent, config.agentCommand) = (.custom, ["muse", "--"])
         try? config.write(to: url)
         let model = SettingsModel(configURL: url)
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, page: .commands)))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, page: .agent)))
         window.setContentSize(NSSize(width: 880, height: 900))
         window.makeKeyAndOrderFront(nil)
         _ = pump(timeout: 0.6) { false }

@@ -18,9 +18,14 @@ Allow AllInOneIME in System Settings → Privacy & Security → Accessibility. I
 在 系统设置 → 隐私与安全性 →「辅助功能」里允许 AllInOneIME：面板的按键（↑ ↓ → Esc ⏎ Tab、⌃V）不漏给 App、读选中的文字、往终端里粘贴、认出密码框（学英文词、续写），以及「@ 读眼前的窗口和 Chrome 的网页」都要用它。剪贴板历史要在「隐私与安全性」→「从其他 App 粘贴」里选「允许」。终端（@agent）、备忘录（@note）、提醒事项（@reminder）、通讯录（@imessage）第一次用时 macOS 会问。缺了什么，设置 →「关于」→「排查问题…」会列出来。
 
 ## Input languages and switching / 输入语言和切换
-Settings → Common → Input languages: your inputs as chips (English, Chinese, French, Korean, Hindi; Code last). Add… adds one (Chinese, Korean and Hindi download a pack), drag to reorder, ⊗ removes. New text fields start in the first. Switch input language: Tap Shift (default) or press Caps Lock for the next input (Chinese → English → Code); with Caps Lock chosen, type capitals with Shift. An app learns where it starts when you switch before typing in two of its fields in a row; forget it in the input menu's This App. Candidate layout: Horizontal (default: ← → choose, ↑↓ or - = turn the page) or Vertical (↑↓ choose, ← → or - = turn the page).
+Settings → Common → Input languages: your inputs as chips (English, Chinese, French, Korean, Hindi; Code last). Add… adds one (Chinese, Korean and Hindi download a pack), drag to reorder, ⊗ removes. New text fields start in the first. Switch input language: Tap Shift (default) or press Caps Lock for the next input (Chinese → English → Code); with Caps Lock chosen, type capitals with Shift. An app learns where it starts when you switch before typing in two of its fields in a row; forget it in the input menu's This App.
 
-设置 →「常用」→「输入语言」：你的输入（英文、中文、法语、韩语、印地语，代码在最后）。「添加…」添加（中文、韩语、印地语会下载语言包），拖动排序，⊗ 移除。新输入框从第一个开始。单按 Shift（默认）或按大写锁定键换到下一个（中文 → 英文 → 代码），在下面一行选；选了大写锁定键，打大写用 Shift。在一个 App 里连续两个输入框都先换输入再打字，它就记住从那个输入开始；在输入法菜单的「这个 App」或「更多设置」→「隐私」→「学到的内容…」里忘掉。「候选排列」：横排（默认，← → 选，↑↓ 或 - = 翻页）或竖排（↑↓ 选，← → 或 - = 翻页）。
+设置 →「常用」→「输入语言」：你的输入（英文、中文、法语、韩语、印地语，代码在最后）。「添加…」添加（中文、韩语、印地语会下载语言包），拖动排序，⊗ 移除。新输入框从第一个开始。单按 Shift（默认）或按大写锁定键换到下一个（中文 → 英文 → 代码），在下面一行选；选了大写锁定键，打大写用 Shift。在一个 App 里连续两个输入框都先换输入再打字，它就记住从那个输入开始；在输入法菜单的「这个 App」或「更多设置」→「隐私」→「学到的内容…」里忘掉。
+
+## Candidate rows / 候选排列
+Settings → Common → Candidate layout. Horizontal (default): ← → choose, ↓ opens up to five rows (the footer says ↓ more; long ones wrap, so fewer may show); there ↑↓ change row, ← → move the highlight, a digit picks in the current row, Esc goes back to one row; - = turn the page. Vertical: ↑↓ choose, ← → or - = turn the page. When a Chinese input method is on, or the Mac's first language is Chinese, a first install adds Chinese by itself.
+
+设置 →「常用」→「候选排列」。横排（默认）：← → 选，↓ 展开最多五行（页脚写着 ↓ 更多；候选很长时会换行，显示的行数少一些）；展开后 ↑↓ 换行，← → 移动高亮，数字选当前行的，Esc 收回一行；- = 翻页。竖排：↑↓ 选，← → 或 - = 翻页。第一次安装时，如果开着中文输入法，或系统首选语言是中文，会自动加上中文。
 
 ## Language packs / 语言包
 Chinese, Korean and Hindi are language packs, downloaded when you add the language (Settings → Common) and checked against a signed index. The Chinese pack updates itself: at start and with each update check (Check for updates automatically, in About), a newer pack for this version installs in the background, never one you removed. After three failures in a row Settings → Common says it needs an update, with Download. Pack 1.1.0 brings rime-ice's scripts: dates (rq, sj, xq), lunar (nl, N20250129), calculator (cC1+2), R123, U62fc, uuid; with an earlier pack pinyin types without them.
@@ -78,9 +83,26 @@ All panels work alike (commands, suggestions, clipboard history): the first row 
 所有面板用法一样：命令列表、建议、剪贴板历史。第一行选中，↑↓ 移动，⏎ 或 Tab 上屏，→ 或 Esc 关掉并把按键还给 App。命令列出的结果（@open、@tasks、扩展的列表）和剪贴板历史一页 5 行，← → 翻页。结果出来后，空格或 ⏎ 上屏选中的（@question 用 ⇧⏎），数字上屏那一条（0 是原文），什么都没打时 ⇧⏎ 原样上屏，⌘C 复制。要改结果：打一句要求（「短一点」）再按 ⇧⏎，Esc 退一步。「使用选中的文字」：命令处理选中的文字，结果替换它。「逐字上屏」逐字打进去，Esc 停下。关掉「显示按键提示」就不显示底部按键。
 
 ## Commands / 命令
-At the start of a line type the magic key, a command and its text, then ⏎: @improve polishes (three versions); @translate translates into your Translate to languages; @question asks the AI; @reply writes three replies to a message; @agent hands the text to a coding agent; @tasks lists background Claude Code tasks; @open opens files, apps and web addresses; @note saves a note; @reminder adds a reminder; @js runs a line of JavaScript; @imessage sends a message; @settings opens Settings; @reportissue opens a prefilled GitHub issue. Anything else after @: the list says what it can do (plain text: Ask AI first).
+At the start of a line type the magic key, a command and its text, then ⏎: @improve polishes (three versions); @translate translates into your Translate to languages; @question asks the AI; @reply writes three replies to a message; @agent hands the text to a coding agent; @tasks lists background Claude Code tasks; @open opens files, apps and web addresses; @note saves a note; @reminder adds a reminder; @js runs a line of JavaScript; @imessage sends a message (install it in Plugins first); @settings opens Settings; @reportissue opens a prefilled GitHub issue. Anything else after @: the list says what it can do (plain text: Ask AI first).
 
-在行首打魔法键、命令和文字，按 ⏎：@improve 润色（三种说法）；@translate 翻译成「翻译成」里的语言；@question 问 AI；@reply 给一条消息写三条回复；@agent 交给编程 agent；@tasks 列出后台的 Claude Code 任务；@open 打开文件、App 和网址；@note 存笔记；@reminder 加提醒；@js 运行一行 JavaScript；@imessage 发信息；@settings 打开设置；@reportissue 打开填好的 GitHub issue。@ 后面打别的，列表会说能拿它做什么（普通的话：「问 AI」排第一）。
+在行首打魔法键、命令和文字，按 ⏎：@improve 润色（三种说法）；@translate 翻译成「翻译成」里的语言；@question 问 AI；@reply 给一条消息写三条回复；@agent 交给编程 agent；@tasks 列出后台的 Claude Code 任务；@open 打开文件、App 和网址；@note 存笔记；@reminder 加提醒；@js 运行一行 JavaScript；@imessage 发信息（先在「插件」里安装）；@settings 打开设置；@reportissue 打开填好的 GitHub issue。@ 后面打别的，列表会说能拿它做什么（普通的话：「问 AI」排第一）。
+
+## The last AI result and rewrite marks / 刚才的结果和改写标记
+Left the field? Within 10 minutes, type the magic key in the same field, nothing after it: the second row, such as Last @improve · 3 versions, opens the results again without asking the AI. Kept in memory only; a password field, lock, sleep or Forget All clears it.
+On @improve's versions and a rewrite as typed, changed words are underlined (not for case, apostrophes or spaces alone); a changed, missing or new number, date, address or name is orange. When more than half changed, only the orange. A hint: read before you send.
+
+离开了输入框？10 分钟内在同一个输入框里只打魔法键：第二行（如「刚才的 @improve · 3 个版本」）重新打开结果，不再问 AI。只留在内存里；密码框、锁屏、睡眠或「全部忘掉」会清掉。
+@improve 的版本和打字改写的结果里，改过的词画线（只差大小写、撇号或空格的不画）；变了、少了或多出来的数字、日期、地址、名字标橙色。改动过半时只标橙色。仅供提醒，发送前请看一遍。
+
+## Spaces between Chinese and English / 中英文之间的空格
+Learned from you: type a space between Chinese and English by hand three times in a row, and AllInOneIME says so once, then adds it as you pick words in Chinese pinyin. Delete an added space and go on without it twice in a row, and it stops; forgetting it in Learned… does too. Not at a line's start, beside punctuation, in terminals, code or password fields.
+
+从你的习惯学：连续三次在中文和英文之间手动打空格，AllInOneIME 提示一次，之后用拼音选词时自动加。连续两次删掉加的空格接着打，就停止；在「学到的内容…」里忘掉也行。行首、标点旁、终端、代码和密码框里不加。
+
+## Emoji, amounts and dates by name / 按名字找表情、金额和日期
+After the magic key, a name finds an emoji or symbol (@party, @箭头), an amount gives Chinese capitals (@12345.6), a day gives its date in several forms (@today). ⏎ inserts the chosen row.
+
+魔法键后面打名字，找到表情或符号（@箭头、@party）；打金额，给出大写金额（@12345.6）；打日子，给出日期的几种写法（@今天）。⏎ 上屏选中的那一行。
 
 ## @question: asking and its keys / @question：提问和按键
 Type @question and your question, then ⏎: the answer shows as a chat (You, AI, the round). A follow-up typed on the bottom line, ⏎ asks it; no round limit. Writing a message, it offers 2–3 versions. ⇧⏎ inserts version 1 or the answer; a digit, a click, or ↓↑ then ⇧⏎ another; earlier rounds are above: scroll up, or ↑ from version 1. ⌘C copies; Esc closes. ⌘⏎, then ⌥1–⌥9, continues it in a coding agent, Claude, ChatGPT, Gemini, or copies it: Settings → AI → AI Commands → Continue a conversation in. @question with nothing typed lists your last 5 questions; pick one for its saved answer, ⌘R asks again. Remember recent questions is there too.
@@ -127,6 +149,11 @@ Suggestions (Settings → More Settings → Suggestions, on by default): rows un
 
 ⌃V 显示最近复制的，最新的在前，第一行选中（⌃V ⏎ 就是原来的粘贴）：⏎ 或 Tab 上屏，↑↓ 选，⇧↑ ⇧↓ 多选，← → 翻页，Esc 关掉（只有一页时 → 也关）；连按两次 ⌃V 照 App 的方式粘贴；在命令里接在你打的字后面。不在命令里时打字就筛选（中文也认拼音和首字母），这时 → 把打的字原样上屏。设置 →「常用」→「剪贴板历史」：默认开；保留最近 20 条（只能在配置里改）；「清除历史」。要在「隐私与安全性」→「从其他 App 粘贴」选「允许」才会记录。文字和 10 MB 以内的图片；不记密码管理器隐藏的和安全输入时复制的。只存在这台 Mac 上，不同步、不发送；关掉就删除。
 
+## Pasting clean text / 清理后粘贴
+In the ⌃V list, a copied row with Markdown marks, or a link with tracking parameters, has a clean form: tap ⌥ to show it, tap again for the original. ⏎ or a click inserts what shows.
+
+在 ⌃V 列表里，带 Markdown 记号的文字或带跟踪参数的链接有清理过的样子：点一下 ⌥ 显示它，再点回到原文。⏎ 或点按上屏显示的内容。
+
 ## AI provider and model / AI 服务和模型
 Settings → AI: one choice for every AI feature; the current AI's row has Change ▾, which shows every AI's card; one click chooses: your subscription (Claude Code, Codex, Antigravity or Kiro CLI on this Mac), an API key (Claude API, OpenAI-compatible with a Base URL for another service, Gemini API; the key kept in the keychain), cloud (Amazon Bedrock: an AWS Profile from ~/.aws and a Region; AllInOneIME Cloud: sign in) or Apple on-device (macOS 26, no key, nothing leaves the Mac). Under it: Model, Thinking, Test Connection. Model Settings (Up to 2000 output tokens, `temperature`, Stop after (seconds)) show once changed.
 
@@ -153,19 +180,19 @@ Typing stays on the Mac. Text goes to your AI provider only when you press the a
 打字只在这台 Mac 上。只有在 AI 命令（@improve、@translate、@question、@reply…）上按执行键，或开了续写，文字才发给你的 AI 服务。设置 →「更多设置」→「隐私」：「发送前隐藏敏感信息」把邮箱、号码、密钥和「要隐藏的词」换成 [EMAIL_1] 这样的占位符，结果里再换回来；「不用 AI 的 App」里什么都不发给 AI；「学到的内容…」列出学到的东西，可以忘掉。最近的问题只存在本机（设置 →「AI」→「AI 命令」）。问 AllInOneIME 本身的问题时，还会带上这份指南的几段：App 自己的说明，不含你的设置或密钥。
 
 ## @agent and @note settings / @agent 和 @note 的设置
-Settings → Commands → Agent (@agent): @agent hands it to Claude Code (default), Gemini CLI, Kiro CLI or your own command; On this Mac shows if it isn't installed. Claude Code runs in the background and notifies me (default): @tasks lists it, the notification opens it in Terminal. @ reads the window in front and the Chrome page (Settings → More Settings → Privacy): in Chrome @agent and @reply also send the page, never a password field; needs Accessibility. Notes (@note) → Save to: Notes (folder "AllInOneIME"), Notion or a Folder (Obsidian or any) of Markdown files.
+Settings → Commands → Built-in → Hand to agent → Settings…: @agent hands it to Claude Code (default), Gemini CLI, Kiro CLI or your own command; On this Mac shows if it isn't installed. Claude Code runs in the background and notifies me (default): @tasks lists it, the notification opens it in Terminal. @ reads the window in front and the Chrome page (Settings → More Settings → Privacy): in Chrome @agent and @reply also send the page, never a password field; needs Accessibility. Notes (@note) → Save to: Notes (folder "AllInOneIME"), Notion or a Folder (Obsidian or any) of Markdown files.
 
-设置 →「命令库」→「Agent（@agent）」：「@agent 交给」Claude Code（默认）、Gemini CLI、Kiro CLI 或你自己的命令；没装时「在这台 Mac 上」会提示。「Claude Code 在后台运行，做完通知我」（默认开）：@tasks 能看到，点通知在终端打开。「@ 读眼前的窗口和 Chrome 的网页」（设置 →「更多设置」→「隐私」）：在 Chrome 里 @agent 和 @reply 还会带上网页，不读密码框，需要辅助功能。「笔记（@note）」→「存到」：备忘录（「AllInOneIME」文件夹）、Notion 或 Markdown 文件夹（Obsidian 等）。
+设置 →「命令库」→「自带」→「交给 Agent」→「设置…」：「@agent 交给」Claude Code（默认）、Gemini CLI、Kiro CLI 或你自己的命令；没装时「在这台 Mac 上」会提示。「Claude Code 在后台运行，做完通知我」（默认开）：@tasks 能看到，点通知在终端打开。「@ 读眼前的窗口和 Chrome 的网页」（设置 →「更多设置」→「隐私」）：在 Chrome 里 @agent 和 @reply 还会带上网页，不读密码框，需要辅助功能。「笔记（@note）」→「存到」：备忘录（「AllInOneIME」文件夹）、Notion 或 Markdown 文件夹（Obsidian 等）。
 
 ## Your own commands / 自己的命令（自定义命令）
-Settings → Commands → Your Commands → Add Command… (Custom @ Commands, `customCommands` in the config): a Name, a Description, an Icon (SF Symbol, emoji or Default), a Color and What it does: an AI instruction (to your provider), a program (Command; Standard input), a program in Terminal, a web page (Address), Insert text (a snippet), or suggestions from a program (Prefix; Look up as you type, `query`; Look up from character; Refresh). Test run: a Sample input, run once, nothing inserted; an AI instruction asks first. Type English letters (for code and paths). Programs run on your Mac, never in password fields: add only ones you trust. Start from an Example → @py runs Python (python3).
+Settings → Commands → My Commands → Add Command… (Custom @ Commands, `customCommands` in the config): a Name, a Description, an Icon (SF Symbol, emoji or Default), a Color and What it does: an AI instruction (to your provider), a program (Command; Standard input), a program in Terminal, a web page (Address), Insert text (a snippet), or suggestions from a program (Prefix; Look up as you type, `query`; Look up from character; Refresh). Test run: a Sample input, run once, nothing inserted; an AI instruction asks first. Type English letters (for code and paths). Programs run on your Mac, never in password fields: add only ones you trust. Start from an Example → @py runs Python (python3).
 
-设置 →「命令库」→「你的命令」→「添加命令…」：「名字」「说明」「图标」（SF Symbols、表情或默认）「颜色」和「做什么」：「AI 指令」（发给 AI 服务）、程序（「命令」，可选「标准输入」）、终端里的程序、网页（「网址」）、「插入文字」，或程序给的建议（「前缀」「边打边查」「从第几个字开始查」「刷新」）。「试运行」：用「样例输入」运行一次，不上屏，AI 指令先问你。「用英文字母输入（写代码、路径时）」。程序在 Mac 上运行，密码框里不运行：只加信得过的。「从例子开始」→ @py：运行 Python（python3）。
+设置 →「命令库」→「我的命令」→「添加命令…」：「名字」「说明」「图标」（SF Symbols、表情或默认）「颜色」和「做什么」：「AI 指令」（发给 AI 服务）、程序（「命令」，可选「标准输入」）、终端里的程序、网页（「网址」）、「插入文字」，或程序给的建议（「前缀」「边打边查」「从第几个字开始查」「刷新」）。「试运行」：用「样例输入」运行一次，不上屏，AI 指令先问你。「用英文字母输入（写代码、路径时）」。程序在 Mac 上运行，密码框里不运行：只加信得过的。「从例子开始」→ @py：运行 Python（python3）。
 
 ## Plugins and script extensions / 插件和脚本扩展
-Settings → Commands → Plugins: the plugins installed (each adds an @ command or suggestions); Browse Library… opens the Plugin Library; your own go in ~/.config/allinoneime/plugins/. Script Extensions: Raycast-style scripts that run as @ commands. Folders and sources… (last, folded unless there's a source): Open Plugins Folder, Refresh, Find Raycast scripts automatically, Add Folder… (~/.config/allinoneime/extensions by default), and Extension Sources → Add from Link…: a Git repository of extensions, reviewed before it's added, updated when you choose.
+Settings → Commands has three tabs, Plugins, Built-in and My Commands. Plugins: the installed ones (each adds an @ command or suggestions) and those you can Install from the Plugin Library, @imessage among them; your own go in ~/.config/allinoneime/plugins/. Script extensions: Raycast-style scripts that run as @ commands. Folders and sources (last, folded unless there's a source): Open Plugins Folder, Refresh, Find Raycast scripts automatically, Add Folder… (~/.config/allinoneime/extensions by default), and Extension sources → Add from Link…: a Git repository of extensions, reviewed before it's added, updated when you choose.
 
-设置 →「命令库」→「插件」：装了的插件（每个加一个 @ 命令或建议）；「浏览插件库…」打开「插件库」；自己写的放在 ~/.config/allinoneime/plugins/。「脚本扩展」：Raycast 风格的脚本，作为 @ 命令运行。「文件夹和来源…」（最后，有来源才展开）：「打开插件文件夹」「刷新」「自动查找 Raycast 脚本」「添加文件夹…」（默认 ~/.config/allinoneime/extensions），以及「扩展来源」→「从链接添加…」：放扩展的 Git 仓库，添加前先审查，你决定什么时候更新。
+设置 →「命令库」分三页：「插件」「自带」「我的命令」。「插件」：装了的（每个加一个 @ 命令或建议）和插件库里可以「安装」的，@imessage 也在里面；自己写的放在 ~/.config/allinoneime/plugins/。「脚本扩展」：Raycast 风格的脚本，作为 @ 命令运行。「文件夹和来源」（最后，有来源才展开）：「打开插件文件夹」「刷新」「自动查找 Raycast 脚本」「添加文件夹…」（默认 ~/.config/allinoneime/extensions），以及「扩展来源」→「从链接添加…」：放扩展的 Git 仓库，添加前先审查，你决定什么时候更新。
 
 ## Per-app settings / 按 App 设置
 Everything works the same way in every app. An app has two settings of its own (Per-App Settings, `appProfiles` in the config): what a suggestion row inserts there, or Off (Settings → More Settings → Suggestions → More… → In these apps), and No AI (Settings → More Settings → Privacy → Apps without AI). The input menu's This App has both for the app you're typing in. Where an app starts is learned (see Input languages). Previous per-app settings (Settings → More Settings → Advanced, shown only while an app has one) lists what an earlier version set for an app, with Remove.

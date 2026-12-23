@@ -25,23 +25,23 @@ struct ExtensionSourcesSection: View {
                     if model.config.extensionSources.isEmpty {
                         Text(tr("还没有来源。来源是一个 Git 仓库里的扩展包：用你自己的 git 和 SSH 设置克隆，检查之后才启用，有新提交时由你点「更新」。",
                                 "No sources yet. A source is an extension bundle in a Git repository: cloned with your own git and SSH setup, enabled only after you've reviewed it, and updated when you click Update."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Color.quietText)
                     }
                     if let actionError {
-                        Label(actionError, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                        Label(actionError, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.errorText).textSelection(.enabled)
                     }
                     Button(tr("从链接添加…", "Add from Link…")) { adding = ExtensionSourceSheet.Start(source: ExtensionSource(url: ""), cloneNow: false) }
                 }
                 .disabled(!model.canSave)
             } label: {
-                Label(tr("文件夹和来源…", "Folders and sources…"), systemImage: "folder")
+                FoldersAndSourcesLabel()
             }
             .disclosureGroupStyle(RowDisclosureStyle())
         } footer: {
             if open {
                 Text(tr("不会自动更新：每天检查一次，新提交在这里提示；「更新」只做快进，不运行钩子。",
                         "Nothing updates by itself: new commits show here once a day, and Update only fast-forwards, running no hooks."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(Color.quietText)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -76,7 +76,7 @@ struct ExtensionSourcesSection: View {
             quarantine()
         }
         .onAppear { quarantine() }
-        .onChange(of: model.config.extensionFolders) { model.refreshExtensions() }
+        .onChange(of: model.config.extensionFolders) { model.refreshExtensionsInBackground() }
     }
 
     private var opensByItself: Bool {
@@ -97,13 +97,13 @@ struct ExtensionSourcesSection: View {
         let bundle = model.extensionIndex.bundles.first { ExtensionSources.comparable($0.folder.path) == folder }
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
-                IconTile(icon: CommandIcons.scripts)
+                LightTile(IconToken(.symbol("terminal.fill", fallback: .terminal), color: .teal), size: 20)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(bundle?.title ?? source.repositoryName)
-                    Text(source.url).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    Text(detail(source, status, trusted: trusted, enabled: enabled)).font(.caption).foregroundStyle(.secondary)
+                    Text(source.url).font(.caption.monospaced()).foregroundStyle(Color.quietText).lineLimit(1).truncationMode(.middle)
+                    Text(detail(source, status, trusted: trusted, enabled: enabled)).font(.caption).foregroundStyle(Color.quietText)
                     Text(loaded(source, folder: folder, bundle: bundle?.name, trusted: trusted, enabled: enabled))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Color.quietText)
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
@@ -132,9 +132,9 @@ struct ExtensionSourcesSection: View {
             if let status, trusted, source.pin == nil, !status.updates.isEmpty { commitLog(status) }
             if let error = status?.error {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red).font(.caption)
-                    Text(ExtensionSourceText.gitHint(source.url)).font(.caption).foregroundStyle(.secondary)
-                    if let hint = source.authHint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).font(.caption)
+                    Text(ExtensionSourceText.gitHint(source.url)).font(.caption).foregroundStyle(Color.quietText)
+                    if let hint = source.authHint { Text(hint).font(.caption).foregroundStyle(Color.quietText) }
                 }
                 .textSelection(.enabled)
             }
@@ -211,7 +211,7 @@ struct ExtensionSourcesSection: View {
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     .accessibilityLabel(ExtensionSourceText.trustUpdates(of: source))
             }
-            Text(ExtensionSourceText.trustUpdatesHelp).font(.caption).foregroundStyle(.secondary)
+            Text(ExtensionSourceText.trustUpdatesHelp).font(.caption).foregroundStyle(Color.quietText)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.leading, 28)
@@ -221,18 +221,18 @@ struct ExtensionSourcesSection: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(status.updates.prefix(5), id: \.sha) { commit in
                 HStack(spacing: 6) {
-                    Text(commit.shortSHA).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(commit.shortSHA).font(.caption.monospaced()).foregroundStyle(Color.quietText)
                     Text(commit.subject).font(.caption).lineLimit(1)
                     let ago = commit.date.map { RelativeTime.ago($0, now: Date(), language: UIText.language, style: .short) }
                     Text("— " + commit.author + (ago.map { ", " + $0 } ?? ""))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption).foregroundStyle(Color.quietText).lineLimit(1)
                 }
             }
             if status.updates.count > 5 {
-                Text(tr("还有 \(status.updates.count - 5) 个", "and \(status.updates.count - 5) more")).font(.caption).foregroundStyle(.secondary)
+                Text(tr("还有 \(status.updates.count - 5) 个", "and \(status.updates.count - 5) more")).font(.caption).foregroundStyle(Color.quietText)
             }
             if !status.fastForward {
-                Text(ExtensionSourceText.describe(ExtensionSourceError.notFastForward)).font(.caption).foregroundStyle(.orange)
+                Text(ExtensionSourceText.describe(ExtensionSourceError.notFastForward)).font(.caption).foregroundStyle(Color.warningText)
             }
         }
         .padding(.leading, 28)

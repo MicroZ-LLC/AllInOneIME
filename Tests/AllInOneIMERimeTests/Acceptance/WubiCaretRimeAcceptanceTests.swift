@@ -240,6 +240,11 @@ extension WubiCaretRime {
         typing.press(left, "← on the page turned")
         #expect(typing.now.page == 0 && typing.now.highlighted == size - 1, "← there: the previous page's last (\(typing.now))")
         for _ in 0..<(size - 1) { typing.press(left, "← while browsing") }
+        typing.press(left, "← on the first cell of the open rows")
+        #expect(typing.now == start && typing.composer.candidatesExpanded,
+                "← on the first cell of the open rows changes nothing (\(typing.now))")
+        typing.press(escKey, "Esc: one row")
+        #expect(typing.now == start && !typing.composer.candidatesExpanded, "Esc: one row, still on candidate 1 (\(typing.now))")
         typing.press(left, "← on candidate 1")
         #expect(typing.now == one && one.cursor == 1, "← on candidate 1: one letter back (\(typing.now)), librime's ←: \(one)")
         #expect(typing.now.candidates == (try alone("g")), "the candidates of g: \(typing.now)")
@@ -413,7 +418,10 @@ extension WubiCaretRime {
             #expect(host.press(event), "\(name): taken, not the app's")
             #expect(host.document.isEmpty && host.composer.engineState.isComposing && host.composer.engine?.rawInput == code,
                     "\(name): nothing put in (\(host.document)), the code as typed")
-            #expect(host.panel?.rows.map(\.text) == host.composer.engineState.candidates.map(\.text),
+            let state = host.composer.engineState, rows = host.composer.candidateRows
+            let above = rows?.pages.prefix(rows?.current ?? 0).map(\.candidates.count).reduce(0, +) ?? 0
+            let shown = rows?.pages.flatMap(\.candidates).map(\.text) ?? state.candidates.map(\.text)
+            #expect(host.panel?.rows.map(\.text) == shown && host.panel?.highlighted == above + state.highlighted,
                     "\(name): the panel shows the engine's candidates")
         }
     }

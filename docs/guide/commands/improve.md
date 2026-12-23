@@ -15,6 +15,29 @@ You typed something quickly and want it clearer or more polite, without switchin
 3. You get three versions: natural, more formal and shorter. Row `0` is your original.
 4. Press a digit to insert that row, or move to it with `↓` and press `⇧⏎`.
 
+## See what changed
+
+Check the marks before you send:
+
+- Underlined: a changed word.
+- Orange: a number, date, time, address or name that is different, missing or new. A short note says what, such as `3pm → 4pm`.
+
+The inserted text has no marks. They are a hint, not a guarantee.
+
+## Open the last AI result again
+
+You left the field and want the answer back. You have 10 minutes.
+
+1. Go to the field you asked in.
+2. Type `@` and nothing after it.
+3. Choose the second row, such as **Last @improve · 3 versions**. It opens without asking the AI again.
+
+Nothing you typed or inserted is replaced by itself.
+
+- In chat apps where the input method cannot tell one chat from another, such as WeChat, the row is not shown.
+- In Slack it shows only in the chat you asked in.
+- A password field, a locked or sleeping Mac, or **Forget All** clears the result.
+
 ## Example
 
 | You type | You get |
