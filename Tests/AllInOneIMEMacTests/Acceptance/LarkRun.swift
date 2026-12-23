@@ -15,7 +15,14 @@ enum LarkRun {
     }
 
     static func run(kind: String = "lark", _ nodes: [LarkNode]) throws -> Report {
-        let report = try WebViewApps079SelectionChild.run("front:tree:\(kind):" + LarkConversation.encoded(nodes))
+        ended(try WebViewApps079SelectionChild.run(way(kind: kind, nodes)))
+    }
+
+    static func way(kind: String = "lark", _ nodes: [LarkNode]) -> String {
+        "front:tree:\(kind):" + LarkConversation.encoded(nodes)
+    }
+
+    static func ended(_ report: Report) -> Report {
         #expect(report["front"]?.hasPrefix("not done") == false, "premise: the read didn't end: \(report)")
         return report
     }
