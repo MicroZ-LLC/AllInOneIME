@@ -18,6 +18,20 @@ struct Stable079LinkedSettingsTests {
         #expect(report["second"] == "older", "the older file in the target's place was not read: \(report)")
     }
 
+    @Test func aLargeTargetIsReadOffTheKeyThroughItsLink() throws {
+        let report = try Stable079LinkedSettingsChild.run("large-target", "config")
+        #expect(report["first"] == "one" && report["large"] == "true", "premise, a large target read through the link: \(report)")
+        #expect(report["onKey"] == "one" && report["settled"] == "false", "the large target was parsed on the key: \(report)")
+        #expect(report["second"] == "two", "the written target was not read again: \(report)")
+    }
+
+    @Test func theLaunchReadsTheJargonWithTheDateItsFollowerCompares() throws {
+        let warmUp = try AuditCSource.code("Sources/AllInOneIME/LaunchWarmUp.swift")
+        let jargon = try AuditCSource.block(AuditCSource.code("Sources/AllInOneIME/LiveSettings.swift"), "enum LiveJargon")
+        #expect(jargon.contains("date: { FileDate.followingLink($0.path) }"), "premise, the follower's date:\n\(jargon)")
+        #expect(warmUp.contains("let date = FileDate.followingLink(url.path)"), "a linked jargon file is read twice at launch:\n\(warmUp)")
+    }
+
     @Test(arguments: ["config", "jargon"]) func aLinkReplacedByOneToAnOlderTargetIsReadAgain(_ file: String) throws {
         let report = try Stable079LinkedSettingsChild.run("link-replaced", file)
         #expect(report["first"] == "one" && report["second"] == "older", "\(report)")
@@ -99,6 +113,7 @@ private enum Stable079LinkedSettingsChild {
             switch CommandLine.arguments[1] {
             case "target-written": try targetWritten()
             case "target-older": try targetOlder()
+            case "large-target": try largeTarget()
             case "link-replaced": try linkReplaced()
             case "dangling": try dangling()
             case "plain": try plain()
@@ -126,6 +141,21 @@ private enum Stable079LinkedSettingsChild {
             try write("older", to: target, at: 50)
             say("linkDateKept", FileDate.own(read.path) == before)
             say("second", value(expecting: "older"))
+        }
+
+        static func largeTarget() throws {
+            let target = folder.appendingPathComponent("target")
+            try write("one", to: target, at: 100, padding: Int(LiveConfig.parsedOnKeyBytes))
+            try link(to: target, at: 200)
+            say("large", (try Data(contentsOf: read)).count > Int(LiveConfig.parsedOnKeyBytes))
+            say("first", value(expecting: "one"))
+            try write("two", to: target, at: 300, padding: Int(LiveConfig.parsedOnKeyBytes))
+            let onKey = LiveConfig.latest
+            say("onKey", onKey.config?.yourName ?? "none")
+            say("settled", onKey.settled)
+            let deadline = Date().addingTimeInterval(10)
+            while value(expecting: "two") != "two", Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
+            say("second", value(expecting: "two"))
         }
 
         static func linkReplaced() throws {
@@ -163,11 +193,11 @@ private enum Stable079LinkedSettingsChild {
 
         static var jargon: String { LiveJargon.entries(for: config).first?.term ?? "none" }
 
-        static func write(_ value: String, to url: URL, at seconds: Int) throws {
+        static func write(_ value: String, to url: URL, at seconds: Int, padding: Int = 0) throws {
             if isConfig {
                 var config = Config.default
                 config.yourName = value
-                try JSONEncoder().encode(config).write(to: url)
+                try (JSONEncoder().encode(config) + Data(repeating: 0x20, count: padding)).write(to: url)
             } else {
                 try Data(value.utf8).write(to: url)
             }
