@@ -61,7 +61,8 @@ struct CommandNamesInSettingsAcceptanceTests {
     }
 
     static func withCombination(_ text: String, _ language: String) -> String {
-        Names.withCombination(SettingsNamesExpected.aboutTheKey.reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1) }, in: language)
+        let once = text.replacingOccurrences(of: "^([a-z-]+)(?:, |，)@\\1(?=$|, |，)", with: "$1", options: .regularExpression)
+        return Names.withCombination(SettingsNamesExpected.aboutTheKey.reduce(once) { $0.replacingOccurrences(of: $1.0, with: $1.1) }, in: language)
     }
 
     @Test(arguments: SettingsNamesExpected.all)

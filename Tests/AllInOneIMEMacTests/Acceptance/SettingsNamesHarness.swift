@@ -4,6 +4,28 @@ enum SettingsNamesHarness {
 Platform.current.secrets = .inMemory()
 MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
 
+enum StepWatch {
+    static let limit: TimeInterval = 60
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var last = (step: "launch", place: "the start", time: ProcessInfo.processInfo.systemUptime)
+
+    static func reached(_ place: String, of step: String? = nil) {
+        lock.withLock { last = (step ?? last.step, place, ProcessInfo.processInfo.systemUptime) }
+    }
+
+    static func start() {
+        Thread.detachNewThread {
+            while true {
+                Thread.sleep(forTimeInterval: 1)
+                let (step, place, time) = lock.withLock { last }
+                guard ProcessInfo.processInfo.systemUptime - time > limit else { continue }
+                FileHandle.standardError.write(Data("STUCK in the step \(step): nothing for \(Int(limit)) s after \(place)\n".utf8))
+                _exit(4)
+            }
+        }
+    }
+}
+
 @MainActor
 enum NamesChild {
     static let home = NamesSamples.home
@@ -13,8 +35,13 @@ enum NamesChild {
     static func pump(_ seconds: TimeInterval = 0.05) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
 
     static func tell(_ place: String, _ texts: [String]) {
-        emit("\(item.name).\(language).\(place)", Array(Set(texts)).sorted().joined(separator: "\u{1E}"))
+        inOrder(place, Array(Set(texts)).sorted())
+    }
+
+    static func inOrder(_ place: String, _ texts: [String]) {
+        emit("\(item.name).\(language).\(place)", texts.joined(separator: "\u{1E}"))
         fflush(stdout)
+        StepWatch.reached(place)
     }
 
     static func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
@@ -225,6 +252,7 @@ enum NamesChild {
             model.commandsPlace.land(on: tile)
             last = settled(window, after: last)
             tell("tile.\(tile.id)", last)
+            titles(tile, model, window)
         }
         close(window)
         CommandsShown.forImage = CommandsShown(settings: true)
