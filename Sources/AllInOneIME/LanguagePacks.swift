@@ -83,6 +83,12 @@ final class LanguagePackManager: ObservableObject {
         }
     }
 
+    static func failedTitle(_ pack: LanguagePack, installed: Bool) -> String {
+        let name = pack.name.text(chinese: true)
+        return installed ? tr("\(name)语言包没有更新成功", "The \(pack.name.en) language pack wasn't updated")
+            : tr("\(name)语言包没有下载成功", "The \(pack.name.en) language pack didn't download")
+    }
+
     func isUsable(_ language: Language) -> Bool {
         LanguagePack.for(language).map(isInstalled) ?? true
     }
@@ -129,10 +135,20 @@ final class LanguagePackManager: ObservableObject {
 
     func download(_ pack: LanguagePack, done: (@MainActor () -> Void)? = nil) {
         guard downloads[pack.id] == nil else { return }
+        if silentUpdate != nil, states[pack.id] == .notInstalled, store.installed(pack) != nil {
+            states[pack.id] = nil
+            done?()
+            return
+        }
         states[pack.id] = .downloading(nil)
         let (library, shell) = (library, shell(pack))
         downloads[pack.id] = Task { [weak self] in
-            await self?.silentUpdateStopped()
+            await self?.silentUpdateStopped(pack)
+            if let self, case .installed = self.states[pack.id] {
+                self.downloads[pack.id] = nil
+                done?()
+                return
+            }
             do {
                 let record = try await LanguagePackAutoUpdate.install(pack, library: library, shell: shell) { share in
                     Task { @MainActor in
@@ -150,7 +166,7 @@ final class LanguagePackManager: ObservableObject {
                 guard let self else { return }
                 self.downloads[pack.id] = nil
                 let cancelled = Task.isCancelled || (error as? LanguagePackError) == .cancelled
-                self.states[pack.id] = cancelled ? nil : .failed((error as? LocalizedError)?.errorDescription ?? "\(error)")
+                if self.states[pack.id] != .notInstalled { self.states[pack.id] = cancelled ? nil : .failed(error.localizedDescription) }
                 log.error("language pack \(pack.id, privacy: .public) not installed: \(String(describing: error), privacy: .public)")
             }
         }
@@ -187,7 +203,7 @@ final class LanguagePackManager: ObservableObject {
 
     private func updatedSilently(_ pack: LanguagePack, _ outcome: LanguagePackAutoUpdate.Outcome) {
         waitsForQuiet = false
-        guard downloads[pack.id] == nil, case let .installed(record) = outcome else { return }
+        guard case let .installed(record) = outcome, states[pack.id] != .notInstalled else { return }
         states[pack.id] = .installed(record)
     }
 
@@ -195,20 +211,22 @@ final class LanguagePackManager: ObservableObject {
         (silentUpdate, waitsForQuiet) = (nil, false)
     }
 
-    private func silentUpdateStopped() async {
-        guard let running = silentUpdate else { return }
+    private func silentUpdateStopped(_ pack: LanguagePack) async {
+        guard Self.silentPacks.contains(pack), let running = silentUpdate else { return }
         running.cancel()
         await running.value
     }
 
     private func shell(_ pack: LanguagePack) -> LanguagePackShell {
-        LanguagePackShell(
+        let trial: @Sendable () async -> Bool = { await PackTrial.types() }
+        return LanguagePackShell(
             config: { await MainActor.run { LiveConfig.currentIfValid } },
             untilQuiet: { try await LanguagePackManager.shared.untilQuiet() },
-            types: pack == .chinesePinyin ? { await PackTrial.types() } : nil,
+            types: pack == .chinesePinyin ? trial : nil,
             reload: { await LanguagePackManager.shared.reload(pack) },
             freeBytes: { folder in
-                try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+                let room = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+                return [room?.volumeAvailableCapacityForImportantUsage, room?.volumeAvailableCapacity.map(Int64.init)].compactMap { $0 }.max()
             })
     }
 
@@ -240,10 +258,12 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func remove(_ pack: LanguagePack) {
-        guard silentUpdate != nil else { return removeNow(pack) }
+        downloads[pack.id]?.cancel()
+        guard silentUpdate != nil, Self.silentPacks.contains(pack) else { return removeNow(pack) }
+        states[pack.id] = .notInstalled
         Task {
-            await silentUpdateStopped()
-            if downloads[pack.id] == nil { removeNow(pack) }
+            await silentUpdateStopped(pack)
+            if states[pack.id] == .notInstalled { removeNow(pack) }
         }
     }
 
@@ -253,7 +273,7 @@ final class LanguagePackManager: ObservableObject {
             (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
             log.notice("language pack \(pack.id, privacy: .public) removed")
         } catch {
-            states[pack.id] = .failed((error as? LocalizedError)?.errorDescription ?? "\(error)")
+            states[pack.id] = .failed(error.localizedDescription)
         }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }

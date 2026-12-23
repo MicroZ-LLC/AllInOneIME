@@ -2120,7 +2120,7 @@ struct SettingsView: View {
             LabeledContent {
                 Button(tr("重试", "Retry")) { if packs.isInstalled(pack) { packs.download(pack) } else { addInputLanguage(pack.language) } }
             } label: {
-                titled(tr("\(pack.name.text(chinese: true))语言包没有下载成功", "The \(pack.name.en) language pack didn't download"), message)
+                titled(LanguagePackManager.failedTitle(pack, installed: packs.isInstalled(pack)), message)
             }
         case .notInstalled, .installed:
             EmptyView()
