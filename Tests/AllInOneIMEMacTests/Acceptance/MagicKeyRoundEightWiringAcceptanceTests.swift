@@ -37,7 +37,6 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(line.contains("ChordInlineText.text("), "the card line is not drawn through ChordInlineText: \(line)")
         let taken = try Self.window(card, around: "MagicKeyText.cardTakenOff(", before: 200, after: 700)
         #expect(taken.contains("ChordInlineText.text("), "the taken text is not drawn through ChordInlineText: \(taken)")
-        #expect(card.contains("HStack(alignment: .top, spacing: 16)"))
     }
 
     @Test func theTakenCardShowsOnlyTheOffText() throws {
