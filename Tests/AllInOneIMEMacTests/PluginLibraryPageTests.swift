@@ -6,11 +6,12 @@ struct PluginLibraryPageTests {
 
     private func lines() throws -> [String] { try Self.output.get().split(separator: "\n").map(String.init) }
 
-    @Test func theLibraryIsFetchedOnlyWhenItsTabOpens() throws {
+    @Test func theLibraryIsFetchedOnlyOnBrowseLibrary() throws {
         let lines = try lines()
-        let opened = try #require(lines.firstIndex(of: "OPENING"), "\(lines)")
-        #expect(!lines[..<opened].contains { $0.hasPrefix("ASKED /index") }, "asked before the tab opened: \(lines)")
-        #expect(lines[opened...].contains { $0.hasPrefix("ASKED /index") }, "not asked as it opened: \(lines)")
+        let clicked = try #require(lines.firstIndex(of: "BROWSING"), "\(lines)")
+        #expect(lines[..<clicked].contains("OPENING"), "\(lines)")
+        #expect(!lines[..<clicked].contains { $0.hasPrefix("ASKED /index") }, "asked before the click: \(lines)")
+        #expect(lines[clicked...].contains { $0.hasPrefix("ASKED /index") }, "not asked on the click: \(lines)")
         #expect(lines.contains("FAILURE shown=true installed=true"), "\(lines)")
         #expect(lines.last == "DONE", "\(lines)")
     }
@@ -97,6 +98,9 @@ struct PluginLibraryPageTests {
                 pump(0.5)
                 say("OPENING")
                 settings.commandsPlace.open(.plugins)
+                pump(2)
+                say("BROWSING")
+                settings.refreshLibrary()
                 pump(2)
                 say("FAILURE shown=\(settings.libraryError != nil) installed=\(settings.plugins.count == 1)")
 
