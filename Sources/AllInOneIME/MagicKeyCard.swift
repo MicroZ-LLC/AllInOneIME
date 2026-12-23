@@ -62,8 +62,8 @@ struct MagicKeyCard: View {
     }
 
     private var card: some View {
-        HStack(alignment: .top, spacing: 16) {
-            bigKey.frame(width: MagicKeyLayout.cardKeyArea)
+        HStack(alignment: .center, spacing: MagicKeyLayout.cardGap) {
+            bigKey.fixedSize()
             summary
         }
     }
@@ -109,7 +109,6 @@ struct MagicKeyCard: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .padding(.top, MagicKeyLayout.cardTextTop)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
