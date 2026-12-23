@@ -24,9 +24,9 @@ an answer is still coming in no digit picks: one typed starts the next question.
 latest answer) first, ↑ past it the earlier rounds', ↓ past the last back to the line; ⇧⏎ then inserts the row
 highlighted, and Esc, ⌫ or typing goes back to the line. ⌘C
 copies the row highlighted (else what ⇧⏎ would insert). ⇧⏎ inserts even with a question half typed (it's dropped). An
-action key other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round (with
-a row highlighted, the first Esc goes back to the line), leaving nothing in the field, even with a question half typed;
-the conversation stays in your recent questions, to go on with later.
+action key other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round,
+leaving nothing in the field; with a row highlighted, the first Esc goes back to the line, and with a question half typed
+the first Esc clears it. The conversation stays in your recent questions, to go on with later.
 
 The next question's line edits like a text field, in `@question` and every AI command, in every app: ← → move the caret
 a character (with pinyin being typed they still move along its candidates), ⌥← ⌥→ a word, ⌘← ⌘→ (Home, End) to its
