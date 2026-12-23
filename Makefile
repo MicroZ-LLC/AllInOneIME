@@ -150,6 +150,9 @@ RIME_DIST  := $(DEPS)/librime/dist
 RIME_LIB   := $(RIME_DIST)/lib/librime.1.dylib
 RIME_DATA  := $(DEPS)/rime-data
 RIME_BUILT := $(RIME_DATA)/build/rime_ice.table.bin
+# The settings RIME_DATA was built with. A checkout gives every file a new time, so the copy here changes only with the
+# content: a folder that several checkouts share is not built again by each of them.
+RIME_CUSTOM := $(DEPS)/rime-default.custom.yaml
 OPENCC_DATA := $(DEPS)/opencc
 # The last of them: a folder from before one was added is unpacked again.
 OPENCC_BUILT := $(OPENCC_DATA)/$(lastword $(OPENCC_FILES))
@@ -199,18 +202,31 @@ $(RIME_LIB):
 	tar xjf $(DEPS)/$(LIBRIME_TARBALL) -C $(DEPS)/librime
 	touch $@
 
-# Unpacks rime-ice and prebuilds its dictionaries, so deployment on the user's machine is quick.
-$(RIME_BUILT): $(RIME_LIB) Resources/rime/default.custom.yaml
+$(RIME_CUSTOM): FORCE
+	mkdir -p $(DEPS)
+	cmp -s Resources/rime/default.custom.yaml $@ || cp Resources/rime/default.custom.yaml $@
+
+# Unpacks rime-ice and prebuilds its dictionaries, so deployment on the user's machine is quick. It is made in a folder
+# beside RIME_DATA, with what Zhuyin and Wubi had put there, and swapped in at the end: a test that reads RIME_DATA
+# while another checkout builds it never finds it empty.
+$(RIME_BUILT): $(RIME_LIB) $(RIME_CUSTOM)
 	[ -f $(DEPS)/$(RIME_ICE_ZIP) ] || curl -fsSL -o $(DEPS)/$(RIME_ICE_ZIP) \
 		https://github.com/iDvel/rime-ice/releases/download/$(RIME_ICE_TAG)/full.zip
 	echo "$(RIME_ICE_SHA256)  $(DEPS)/$(RIME_ICE_ZIP)" | shasum -a 256 -c -
-	rm -rf $(RIME_DATA) && mkdir -p $(RIME_DATA)
-	unzip -q $(DEPS)/$(RIME_ICE_ZIP) -d $(RIME_DATA)
-	cp Resources/rime/default.custom.yaml $(RIME_DATA)/
+	rm -rf $(RIME_DATA).new && mkdir -p $(RIME_DATA).new
+	unzip -q $(DEPS)/$(RIME_ICE_ZIP) -d $(RIME_DATA).new
+	cp Resources/rime/default.custom.yaml $(RIME_DATA).new/
 	DYLD_LIBRARY_PATH="$(abspath $(RIME_DIST))/lib" $(RIME_DIST)/bin/rime_deployer --build \
-		$(RIME_DATA) $(RIME_DATA) $(RIME_DATA)/build > $(DEPS)/rime-prebuild.log 2>&1
-	rm -f $(RIME_DATA)/user.yaml $(RIME_DATA)/installation.yaml
-	rm -rf $(RIME_DATA)/*.userdb
+		$(RIME_DATA).new $(RIME_DATA).new $(RIME_DATA).new/build > $(DEPS)/rime-prebuild.log 2>&1
+	rm -f $(RIME_DATA).new/user.yaml $(RIME_DATA).new/installation.yaml
+	rm -rf $(RIME_DATA).new/*.userdb
+	test -f $(RIME_DATA).new/build/$(@F)
+	for file in $(addprefix $(ZHUYIN_DATA)/,$(ZHUYIN_FILES)) $(addprefix $(WUBI_DATA)/,$(WUBI_FILES)); do \
+		[ ! -f "$$file" ] || cp -p "$$file" $(RIME_DATA).new/ || exit 1; done
+	rm -rf $(RIME_DATA).old
+	[ ! -e $(RIME_DATA) ] || mv $(RIME_DATA) $(RIME_DATA).old
+	mv $(RIME_DATA).new $(RIME_DATA)
+	rm -rf $(RIME_DATA).old
 	test -f $@
 
 # $(call zhuyin-repo,NAME,COMMIT,SHA256,FILES): rime/NAME's archive at COMMIT, checked; its FILES into ZHUYIN_DATA, its
