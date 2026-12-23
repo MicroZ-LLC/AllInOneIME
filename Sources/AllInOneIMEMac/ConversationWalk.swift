@@ -267,7 +267,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return false
         }
         if conversationTextRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = text(of: element) {
-            add(text, place, of: element)
+            if let words = findsNotes && !sides ? CatalystChatList.typedWords(in: text, role: role) : text { add(words, place, of: element) }
             return false
         }
         return true
@@ -320,6 +320,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     private mutating func markNote(from start: Int) {
+        if timeUp, pieces[start...].contains(where: { $0.frame == nil }) { return drop(from: start) }
         guard let noteList, ConversationRows.standsInTheMiddle(pieces[start...], of: noteList) else { return }
         guard sides else { return drop(from: start) }
         for index in start..<pieces.count { pieces[index].label = true }
