@@ -55,6 +55,8 @@ struct AutocompleteWidget: View {
             HStack {
                 IconView(icon: Self.icon, size: 18)
                 Spacer(minLength: 4)
+                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
+                    .accessibilityHidden(true)
                 Toggle(title, isOn: Binding(get: { panel.autocomplete }, set: { on in panel.click { panel.setAutocomplete(on) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.mini)
                     .disabled(!panel.autocompleteAvailable)
@@ -63,13 +65,13 @@ struct AutocompleteWidget: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 3) {
-                if let model = panel.autocompleteModel {
+                if let model = panel.autocompleteModel, panel.autocompleteDestination?.contains(model) != true {
                     Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2)
                 }
                 if let destination = panel.autocompleteDestination {
                     Text(destination).font(.system(size: 11))
                         .foregroundStyle(panel.autocompleteModel == nil ? Color.panelWarning : Color.panelQuiet)
-                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
                     .font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(4).fixedSize(horizontal: false, vertical: true)

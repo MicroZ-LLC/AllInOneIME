@@ -100,7 +100,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func placeOffer(_ offer: SessionOffer, in client: IMKTextInput) {
-        if let place = Self.ghostPlace(Self.caretRects(client)) {
+        if let place = Self.ghostPlace(Self.caretRects(client), in: client.bundleIdentifier()) {
             if ghostInPanel { hidePanelLine() }
             if ghostField == nil { askGhostField(client) }
             GhostOverlay.shared.owner = self

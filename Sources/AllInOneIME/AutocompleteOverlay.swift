@@ -328,7 +328,7 @@ extension AllInOneIMEInputController {
     @MainActor
     func placeGhost(_ text: String, in client: IMKTextInput) {
         let rects = Self.caretRects(client)
-        let place = Self.ghostPlace(rects)
+        let place = Self.ghostPlace(rects, in: client.bundleIdentifier())
         log.debug("""
             autocomplete placed \(place == nil ? "in the panel" : "after the caret", privacy: .public) in \(client.bundleIdentifier() ?? "", privacy: .private): \
             caret \(Self.describe(rects.caret), privacy: .public), previous character \(Self.describe(rects.previous), privacy: .public), \
