@@ -12,6 +12,8 @@ struct CommandTileLook {
     var state: String?
     var badge = Badge.none
     var faded = false
+
+    var nameBelow: String { name == title ? "" : name }
 }
 
 struct CommandTiles: View {
@@ -59,7 +61,7 @@ struct CommandTiles: View {
                 LightTile(look.icon, size: tileSize).opacity(look.faded ? 0.5 : 1)
                     .overlay(alignment: .topTrailing) { TileBadge(badge: look.badge) }
                 Text(look.title).font(.callout).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if !look.name.isEmpty { Text(look.name).font(.caption).lineLimit(1).foregroundStyle(Color.quietText) }
+                if !look.nameBelow.isEmpty { Text(look.nameBelow).font(.caption).lineLimit(1).foregroundStyle(Color.quietText) }
             }
             .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
@@ -75,7 +77,7 @@ struct CommandTiles: View {
         .focusable(false)
         .help([look.title, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
         .id(tile.id)
-        .accessibilityLabel([look.title, look.name, look.state ?? ""].filter { !$0.isEmpty }
+        .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
             .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }

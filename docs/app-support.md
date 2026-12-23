@@ -60,6 +60,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Slack 4.53 (Electron) | Tested | Conversation read. Also checked on screen with the real feature in 0.7.8. |
 | Discord 0.0.428 (Electron) | Tested | Conversation read. The first read after Discord starts can take 4 to 6 s and can miss; try again. |
 | WhatsApp 26.49 | Tested | Conversation read. Your messages and theirs are told apart by side. |
+| Messages (macOS 27.2) | By design | Conversation read, from 0.7.9; earlier versions read only the labels between the messages. Measured in the real app on 2026-12-23 by counts alone (16 rows, both sides told apart); `@reply` itself not run there. |
 | Notes | Tested | Window text read. |
 | Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Run on screen with the real feature in 0.7.7 and 0.7.8; not run again on 2026-12-17. |
 | Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read, if it was off, and back off after. In earlier versions nothing was read. |
@@ -73,7 +74,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Finder | By design | The selected files' names and paths, and a plain-text file's start (not on a network volume). |
 
 Seen only at the sign-in window, so not tested for chat content: WeCom 5.0, DingTalk 9.0. Not tested at
-all: QQ, Telegram, Messages, Signal, LINE.
+all: QQ, Telegram, Signal, LINE.
 
 The chat apps the code knows (for the tone and for reading only the pane you type in): WeChat, Slack, Messages,
 Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark / Feishu. In Messages, WhatsApp and Telegram, `@reply`
