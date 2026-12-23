@@ -19,7 +19,7 @@ final class KeyGuard {
     private weak var owner: AnyObject?
     private var presenting = false
     private var publisher: CFRunLoopObserver?
-    private var launches: NSObjectProtocol?
+    private var launches: NSKeyValueObservation?
     private var answering: UInt64?
 
     var disabled = false
@@ -128,11 +128,10 @@ final class KeyGuard {
     }
 
     private func watchLaunchers() {
-        launches = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
-                                                                     object: nil, queue: .main) { note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            guard LauncherHotkeys.isLauncher(app?.bundleIdentifier) else { return }
-            MainActor.assumeIsolated { KeyGuard.shared.focusMayMove() }
+        launches = NSWorkspace.shared.observe(\.runningApplications, options: .new) { _, change in
+            guard change.kind == .insertion, change.newValue?.contains(where: { LauncherHotkeys.isLauncher($0.bundleIdentifier) }) == true
+            else { return }
+            DispatchQueue.main.async { KeyGuard.shared.focusMayMove() }
         }
     }
 

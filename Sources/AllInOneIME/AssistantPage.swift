@@ -172,7 +172,7 @@ final class AssistantModel: ObservableObject {
                 message = tr("没有保存：", "Not saved: ") + UIText.describe(error)
                 return
             }
-            AIConfigSession.changed(by: preview.edits)
+            NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
         }
         for action in preview.actions { DoctorSession.perform(action) }
         if preview.actions.contains(.resaveConfig) { NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil) }
@@ -225,7 +225,7 @@ final class AssistantModel: ObservableObject {
             }
             AIConfigSession.lastApplied = nil
             log.notice("assistant: \(report.undone) changes undone, \(report.skipped.count) changed since and left as they are")
-            AIConfigSession.changed(by: last.undo)
+            NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
             undone = text.undone(skipped: report.skipped)
         } catch {
             undone = tr("没能撤销：", "Couldn't undo: ") + UIText.describe(error)

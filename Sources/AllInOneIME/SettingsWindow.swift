@@ -2039,7 +2039,7 @@ struct SettingsView: View {
             if let raw = note.userInfo?["page"] as? String, let shown = SettingsPage(rawValue: raw) { page = shown }
         }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEConfigChanged).receive(on: RunLoop.main)) { _ in
-            model.reloadIfChangedOffMain {}
+            model.reloadIfChangedOffMain { MagicChordStatus.shared.recheck(model: model) }
         }
         .onReceive(NotificationCenter.default.publisher(for: .allInOneIMEFocusAPIKey).receive(on: RunLoop.main)) { note in
             page = .ai
