@@ -1,7 +1,40 @@
 enum OnDeviceModelAskChild {
     static let ways = #"""
 
+    protocol SwitchBefore {}
+
+    @MainActor extension SwitchBefore {
+        static func mayAsk(_ config: Config) -> Bool { true }
+        static func lacksModel(_ config: Config, ask: () -> AppleModelAvailability) -> Bool { false }
+    }
+
+    extension AutocompleteSwitch: SwitchBefore {}
+
     extension P2 {
+        static func switchedOnWithACLI(_ state: AppleModelAvailability) {
+            _ = countingModel(state)
+            var config = cli(.apple, autocomplete: false)
+            config.checkForUpdates = false
+            write(config, to: home.appendingPathComponent("switched-on-config.json"))
+            LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+            guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else {
+                print("FAIL no input controller")
+                exit(3)
+            }
+            controller = made
+            controller.services.secureInputActive = { false }
+            let field = P2Field()
+            controller.clientOverride = field
+            controller.activateServer(field)
+            var answers = 0
+            AutocompleteSwitch.foundAnother = { answers += 1 }
+            AutocompleteSwitch.lookUp(config)
+            say("lookedUp", pump(8) { answers > 0 })
+            say("switched", AutocompleteSwitch.set(true, notify: controller))
+            say("notice", controller.panelModel().detail ?? "none")
+            say("saved", (try? Config.load())?.autocomplete ?? false)
+        }
+
         static func mayAskIn(app: String, global: Bool, own: Bool?, noAI: Bool) {
             _ = countingModel()
             var config = onDeviceConfig(autocomplete: global)
@@ -66,6 +99,8 @@ enum OnDeviceModelAskChild {
             case "may-ask-global-off": mayAskIn(app: "com.example.plain", global: false, own: nil, noAI: false)
             case "lacks-model-cli-available": lacksModelWithACLI(.available)
             case "lacks-model-cli-unavailable": lacksModelWithACLI(.appleIntelligenceNotEnabled)
+            case "switched-on-cli-available": switchedOnWithACLI(.available)
+            case "switched-on-cli-unavailable": switchedOnWithACLI(.appleIntelligenceNotEnabled)
             case "lacks-model-own-apple": lacksModelWithAnOwnProvider(.apple)
             case "lacks-model-own-cloud": lacksModelWithAnOwnProvider(.bedrock)
             default: return false

@@ -27281,6 +27281,53 @@
         }
       }
     },
+    "Once a day, in the background; a new version is mentioned here and in the menu bar panel, and only installed when you click Update." : {
+      "comment" : "每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句；只有你点「更新」才会安装。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal täglich im Hintergrund; eine neue Version wird hier und im Menüleistenfenster erwähnt und erst installiert, wenn du auf „Aktualisieren“ klickst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez al día, en segundo plano; si hay una versión nueva, se indica aquí y en el panel de la barra de menús, y solo se instala cuando haces clic en “Actualizar”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois par jour, en arrière-plan ; une nouvelle version est signalée ici et dans le panneau de la barre des menus, et n’est installée que lorsque vous cliquez sur Mettre à jour."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1日1回バックグラウンドで確認します。新しいバージョンがあればこことメニューバーパネルでお知らせし、「アップデート」をクリックしたときにのみインストールします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "하루에 한 번 백그라운드에서 확인합니다. 새 버전이 있으면 여기와 메뉴 막대 패널에 표시되며, 업데이트를 클릭해야만 설치됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma vez por dia, em segundo plano; uma nova versão é indicada aqui e no painel da barra de menus, e só é instalada quando você clica em Atualizar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天在背景檢查一次；有新版本時會在這裡和選單列面板中提示，只有你按「更新」才會安裝。"
+          }
+        }
+      }
+    },
     "One emoji" : {
       "comment" : "一个表情符号",
       "localizations" : {
