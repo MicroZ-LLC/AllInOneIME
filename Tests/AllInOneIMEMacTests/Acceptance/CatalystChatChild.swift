@@ -15,6 +15,7 @@ enum CatalystChatChild {
         var name: String?
         var messages: [String]
         var latestIsYours: Bool
+        var request: String?
         var typingName: String?
         var typing: String?
         var seconds: TimeInterval
@@ -25,8 +26,8 @@ enum CatalystChatChild {
 
     private static let compiled = Result { try compile(program, named: "catalyst-chat") }
 
-    static func read<Window: ChatWindow>(_ window: Window, unanswered: Int32 = 0) throws -> Report {
-        let asked = Request(app: Window.app, nodes: window.element.nodes, unanswered: unanswered)
+    static func read<Window: ChatWindow>(_ window: Window, in app: String = Window.app, unanswered: Int32 = 0) throws -> Report {
+        let asked = Request(app: app, nodes: window.element.nodes, unanswered: unanswered)
         return try ask(try compiled.get(), asked)
     }
 
@@ -91,6 +92,7 @@ enum CatalystChatChild {
         var name: String?
         var messages: [String] = []
         var latestIsYours = false
+        var request: String?
         var typingName: String?
         var typing: String?
         var seconds: TimeInterval = 0
@@ -176,12 +178,27 @@ enum CatalystChatChild {
         }
     }
 
+    func whatAReplyAsks(with context: FrontContext) -> String? {
+        let composer = Composer(engine: LatinEngine(), actionKey: .enter)
+        (composer.commands, composer.readsFrontContext) = (Command.catalog([]), { true })
+        func press(_ code: UInt16, _ characters: String) -> [Composer.Effect] {
+            composer.handleKeyDown(KeyEvent(keyCode: code, characters: characters)).effects
+        }
+        for letter in "@reply" { _ = press(0, String(letter)) }
+        for case let .readFrontContext(id) in press(VirtualKey.tab, "\t") + press(VirtualKey.returnKey, "\r") {
+            _ = composer.frontContextRead(context, id: id)
+        }
+        for case let .startCommand(_, input, _) in press(VirtualKey.returnKey, "\r") { return input }
+        return nil
+    }
+
     func report(_ app: String, _ read: () throws -> FrontContext?) -> Report {
         var report = Report()
         let start = HeldClock.shared.now
         do {
             if let context = try read(), case let .conversation(name, messages, _) = context.source {
                 (report.name, report.messages, report.latestIsYours) = (name, messages, context.latestIsYours)
+                report.request = whatAReplyAsks(with: context)
             }
         } catch {
             report.refusal = "\(error)"
