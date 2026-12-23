@@ -24,6 +24,11 @@ extension ConversationWebArea {
                 guard again.count == link.children.count, zip(again, link.children).allSatisfy({ tree.same($0, $1) }) else {
                     return stop(.changed)
                 }
+                guard let ownFrame = holdsTheBoxsButtons(again, besides: branch, branchFrame) else { return nil }
+                if ownFrame {
+                    (branch, branchFrame) = (link.element, area)
+                    continue
+                }
                 guard var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame)) else {
                     return nil
                 }
@@ -33,6 +38,15 @@ extension ConversationWebArea {
             (branch, branchFrame) = (link.element, area)
         }
         return stop(.noList)
+    }
+
+    private mutating func holdsTheBoxsButtons(_ kids: [Tree.Element], besides branch: Tree.Element, _ branchFrame: CGRect) -> Bool? {
+        for kid in kids where !tree.same(kid, branch) {
+            guard let role = roleOf(kid) else { return nil }
+            guard role == kAXButtonRole as String, let frame = tree.frame(of: kid), !frame.isEmptyArea else { continue }
+            if frame.maxY > branchFrame.minY { return true }
+        }
+        return false
     }
 
     private mutating func listAmong(_ kids: [Tree.Element], besides branch: Tree.Element, _ geometry: Geometry) -> List? {

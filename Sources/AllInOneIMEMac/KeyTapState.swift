@@ -124,6 +124,16 @@ public struct KeyTapState: Sendable {
         onTheWay.append((keyCode, now + Self.handOverLimit))
     }
 
+    public mutating func answered(_ answer: Bool?, keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
+        guard answer == false else {
+            took(keyCode: keyCode)
+            return true
+        }
+        passed(flags: flags)
+        wentOn(keyCode: keyCode, flags: flags, at: now)
+        return false
+    }
+
     public mutating func handedOver(keyCode: Int64) {
         guard let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
         onTheWay.removeSubrange(...index)

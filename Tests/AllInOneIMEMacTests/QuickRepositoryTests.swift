@@ -38,7 +38,9 @@ struct QuickRepositoryTests {
         #expect(makefile.contains(#"EXCLUDE="$(ZHUYIN_FILES) $(WUBI_FILES)" Scripts/make-language-pack.sh"#), "the pack has it")
         #expect(makefile.contains("pack: $(RIME_BUILT) $(QUICK_BUILT)") && makefile.contains("AUX_CODE_PACK_TABLE := cangjie5_quick_code.txt"))
         #expect(makefile.contains("deps: ") && makefile.contains("$(QUICK_BUILT) $(AUX_CODE_BUILT)"), "make deps fetches it")
-        #expect(try !read("Scripts/stage-dmg-files.sh").contains("Quick"))
+        for (name, copies) in try DiskImageScripts.copies() {
+            #expect(!copies.contains { $0.contains("Quick") || $0.contains("rime-quick") }, "\(name) puts Quick's data on the disk image")
+        }
         #expect(try !read("Resources/DMG-ReadMe.txt").contains("Quick"))
         let notices = try read("THIRD_PARTY_NOTICES.md")
         #expect(notices.contains("## rime-quick and rime-cangjie (Quick)") && notices.contains("quick5.custom.yaml"))
