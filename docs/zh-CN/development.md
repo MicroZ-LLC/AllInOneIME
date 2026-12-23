@@ -16,6 +16,7 @@ make screenshots  # 重新生成 docs/ 里的截图
 make cli && .build/release/allinoneime-cli "我今天有点不舒服"   # 在终端里试 @improve 的几种说法（--prompt 换一段提示词）
 make icon         # 从 Resources/AppIcon.png 重新生成 App 图标和菜单栏图标
 make dmg          # 发布用的安装包 build/AllInOneIME-<版本>.dmg（通用版；需要签名用的 Developer ID 证书和描述文件 DIST_PROFILE，可以顺便公证），和应用内更新用的 build/AllInOneIME-<版本>-update.zip
+make release-parts PARTS_DIR=<新文件夹>   # 发布流水线要构建、签名、发布的东西：两个 App、不带它们的安装程序和磁盘映像上的其他文件，ad hoc 签名（先 `swift package resolve`；用完把文件夹删掉）
 make app PROFILE=<描述文件> SIGN_IDENTITY=<它列出的证书>   # 带钥匙串权限的版本：可以经过 iCloud 钥匙串同步密钥
 make update-test  # 应用内更新的端到端测试：临时的安装目录、127.0.0.1 上的测试服务器、测试密钥（不碰装好的 App）
 ```

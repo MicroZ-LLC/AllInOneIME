@@ -16,6 +16,7 @@ make screenshots  # regenerates the screenshots in docs/
 make cli && .build/release/allinoneime-cli "this is a blocker bug your team need fix it asap"   # try @improve's versions in the terminal (--prompt for another prompt)
 make icon         # regenerates the app icon and the menu bar icon from Resources/AppIcon.png
 make dmg          # the release installer, build/AllInOneIME-<version>.dmg (universal; needs the Developer ID certificate it's signed with and DIST_PROFILE, the provisioning profile; optionally notarized), and the in-app update, build/AllInOneIME-<version>-update.zip
+make release-parts PARTS_DIR=<a new folder>   # what the release pipeline builds, signs and ships: the two apps, the installer without them and the disk image's other files, signed ad hoc (after `swift package resolve`; remove the folder afterwards)
 make app PROFILE=<profile> SIGN_IDENTITY=<a certificate it lists>   # a build with the keychain entitlements: it can sync keys through iCloud Keychain
 make update-test  # the in-app updater end to end: a temporary install, a test server on 127.0.0.1, a test key (never the installed app)
 ```

@@ -47,7 +47,9 @@ KEYCHAIN_GROUPS := $(TEAM_ID).com.allinoneime.shared
 ENTITLEMENTS := $(BUILD_DIR)/AllInOneIME.entitlements
 # Architectures to build for; empty: this Mac's. `make dmg` builds for both (DIST_ARCHS).
 ARCHS ?=
-SWIFT_BUILD = swift build -c $(CONFIG) $(foreach arch,$(ARCHS),--arch $(arch))
+# More options for `swift build` (`make release-parts`: no other package versions than Package.resolved's).
+SWIFT_BUILD_FLAGS ?=
+SWIFT_BUILD = swift build -c $(CONFIG)$(if $(SWIFT_BUILD_FLAGS), $(SWIFT_BUILD_FLAGS)) $(foreach arch,$(ARCHS),--arch $(arch))
 # The core, the package every platform's shell shares (this one is macOS's): the Core repository
 # (MicroZ-LLC/AllInOneIME-Core) at the commit Package.swift pins, in SwiftPM's checkout of it, or the folder a `swift
 # package edit allinoneime-core --path <clone>` put in its place (Scripts/core-dir.sh says which; ALLINONEIME_CORE_DIR
@@ -141,7 +143,7 @@ RIME_CANGJIE_AUTHORS_SHA256  := fdc15be409ae8776d516385da6f9e021b49f98fa58d3c610
 
 # Where they go, ThirdParty: $ALLINONEIME_THIRDPARTY if it is set (an absolute path, a folder several checkouts share,
 # say), else ThirdParty here. The one setting: Package.swift (librime's folder), the Rime tests (rime-ice's data) and
-# Scripts/make-dmg.sh read the same variable, in the environment or on make's command line (make passes it on). DEPS is
+# Scripts/stage-dmg-files.sh read the same variable, in the environment or on make's command line (make passes it on). DEPS is
 # only its value here, not a setting of its own.
 override DEPS := $(or $(ALLINONEIME_THIRDPARTY),ThirdParty)
 RIME_DIST  := $(DEPS)/librime/dist
@@ -182,7 +184,7 @@ KO_PACK      := $(BUILD_DIR)/packs/ko-hangul-1.0.0.tar.xz
 HI_PACK      := $(BUILD_DIR)/packs/hi-phonetic-1.0.0.tar.xz
 PACK_RELEASES := https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download
 
-.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-app strings strings-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen all deps pack packs coding-packs install-pack build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline swiftlint ratchet core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -495,7 +497,9 @@ INSTALLER_NAME := Install AllInOneIME
 INSTALLER_APP  := $(BUILD_DIR)/$(INSTALLER_NAME).app
 PAYLOAD_DIR    := $(BUILD_DIR)/payload
 
-installer-app: app settings-app $(STRINGS_BUILD)
+# The installer without the two apps, not signed yet, for `installer-app` and `release-parts`; PAYLOAD_DIR is there,
+# empty, for the apps.
+installer-bundle: app settings-app $(STRINGS_BUILD)
 	$(SWIFT_BUILD) --product AllInOneIMEInstaller
 	rm -rf "$(INSTALLER_APP)" "$(PAYLOAD_DIR)"
 	mkdir -p "$(INSTALLER_APP)/Contents/MacOS" "$(INSTALLER_APP)/Contents/Resources" "$(PAYLOAD_DIR)"
@@ -510,15 +514,21 @@ installer-app: app settings-app $(STRINGS_BUILD)
 	done
 	ditto "$(STRINGS_BUILD)" "$(INSTALLER_APP)/Contents/Resources"
 	printf 'APPL????' > "$(INSTALLER_APP)/Contents/PkgInfo"
-	mv "$(APP)" "$(SETTINGS_APP)" "$(PAYLOAD_DIR)/"
-	ditto -c -k --norsrc --noextattr --noacl --zlibCompressionLevel 0 "$(PAYLOAD_DIR)" "$(INSTALLER_APP)/Contents/Resources/Payload.zip"
-	rm -rf "$(PAYLOAD_DIR)"
+
+define sign-installer
 	if [ -n "$(SIGN_HASH)" ]; then \
 		codesign --force --options runtime $(TIMESTAMP) --sign $(SIGN_HASH) "$(INSTALLER_APP)"; \
 	else \
 		codesign --force --sign - "$(INSTALLER_APP)"; \
 	fi
 	codesign --verify --strict "$(INSTALLER_APP)"
+endef
+
+installer-app: installer-bundle
+	mv "$(APP)" "$(SETTINGS_APP)" "$(PAYLOAD_DIR)/"
+	ditto -c -k --norsrc --noextattr --noacl --zlibCompressionLevel 0 "$(PAYLOAD_DIR)" "$(INSTALLER_APP)/Contents/Resources/Payload.zip"
+	rm -rf "$(PAYLOAD_DIR)"
+	$(sign-installer)
 	@echo "Built $(INSTALLER_APP)"
 
 # The release: build/AllInOneIME-<version>.dmg and its .sha256, with the installer (universal: Apple
@@ -539,6 +549,36 @@ dmg:
 	$(MAKE) installer-app SIGN_IDENTITY="$(DIST_IDENTITY)" ARCHS="$(DIST_ARCHS)" PROFILE="$(DIST_PROFILE)" PROFILE_ALL_DEVICES=1
 	Scripts/make-dmg.sh "$(INSTALLER_APP)" "$(DMG)" "$(APP_NAME) $(VERSION)" "$(DIST_IDENTITY)" "$(NOTARY_PROFILE)"
 	$(MAKE) update-zip
+
+# What the release pipeline (MicroZ-LLC/AllInOneIME-release: its scripts/build.sh) builds, then signs and ships, into
+# PARTS_DIR (a new or empty folder), and nothing else there: payload/ with the two apps, installer/ with the installer
+# without its Payload.zip (the pipeline makes that of the signed apps), and dmg-stage/ with the disk image's other
+# files. Universal and signed ad hoc, so nothing is launched. The input method gets the provisioning profile
+# (DIST_PROFILE) after its signature, which then no longer verifies: the pipeline signs the app again. The packages have
+# to be resolved first (`swift package resolve`). The apps are moved there, not copied: build/ keeps none. Remove
+# PARTS_DIR when done with it: macOS may start the input method in it instead of the installed one.
+# Scripts/check-release-parts.sh PARTS_DIR checks what is there.
+PARTS_DIR ?=
+
+release-parts:
+	@[ -n "$(PARTS_DIR)" ] || { echo "error: make release-parts needs PARTS_DIR=<a new or empty folder>" >&2; exit 1; }
+	@[ -f "$(DIST_PROFILE)" ] || { echo "error: make release-parts needs DIST_PROFILE (the Developer ID provisioning profile)" >&2; exit 1; }
+	@if [ -e "$(PARTS_DIR)" ] || [ -L "$(PARTS_DIR)" ]; then \
+		[ -d "$(PARTS_DIR)" ] && files=$$(ls -A "$(PARTS_DIR)") && [ -z "$$files" ] \
+			|| { echo "error: $(PARTS_DIR) is there already, and isn't an empty folder" >&2; exit 1; }; \
+	fi
+	$(MAKE) release-parts-apps SIGN_IDENTITY= PROFILE= ARCHS="$(DIST_ARCHS)" SWIFT_BUILD_FLAGS=--disable-automatic-resolution
+	mkdir -p "$(PARTS_DIR)/payload" "$(PARTS_DIR)/installer" "$(PARTS_DIR)/dmg-stage"
+	mv "$(APP)" "$(SETTINGS_APP)" "$(PARTS_DIR)/payload/"
+	mv "$(INSTALLER_APP)" "$(PARTS_DIR)/installer/"
+	cp "$(DIST_PROFILE)" "$(PARTS_DIR)/payload/$(APP_NAME).app/Contents/embedded.provisionprofile"
+	Scripts/stage-dmg-files.sh "$(PARTS_DIR)/dmg-stage"
+	@echo "Built $(PARTS_DIR)"
+
+# release-parts's three apps, in build/ (a make of its own, for its settings).
+release-parts-apps: installer-bundle
+	rmdir "$(PAYLOAD_DIR)"
+	$(sign-installer)
 
 # The in-app update (Settings → About → Update): build/AllInOneIME-<version>-update.zip, the same two apps as the
 # disk image's installer (its Payload.zip), compressed for the download. A release asset next to the disk image;
@@ -661,7 +701,8 @@ test-screen: deps
 # baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
-# against its table: Scripts/test-scope-test.sh); no Swift comment but a tool directive (Scripts/check-no-comments.py, after
+# against its table: Scripts/test-scope-test.sh); what `make release-parts` leaves where, with fake build tools
+# (Scripts/release-parts-test.sh); no Swift comment but a tool directive (Scripts/check-no-comments.py, after
 # its own tests); the agent pipeline's own tests (.github/agent/test_pipeline*.py: who
 # gets a token, the issue's digest, the artifact and bundles it publishes and those it refuses, the branches and PRs it
 # never replaces, what it puts back, and its workflows' permissions; offline);
@@ -677,7 +718,7 @@ test-screen: deps
 # agent pipeline runs after its agents (the pin is the pipeline's: no agent changes it).
 lint: core-resolved core-pin lint-local
 
-lint-local: swiftlint ratchet strings-check changelog-check scope-check no-comments pr-rules pipeline-check
+lint-local: swiftlint ratchet strings-check changelog-check scope-check release-parts-check no-comments pr-rules pipeline-check
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
@@ -697,6 +738,9 @@ changelog-check:
 
 scope-check:
 	Scripts/test-scope-test.sh
+
+release-parts-check:
+	Scripts/release-parts-test.sh
 
 no-comments:
 	python3 -B Scripts/check-no-comments.py --check
