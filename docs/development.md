@@ -47,7 +47,7 @@ on macOS; elsewhere `StringCatalog` reads the catalog's tables).
 Code layout: this repository is the macOS app; the core every platform shares is a Swift package of its own in its own
 repository, [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) (it builds and tests on its own, on macOS, Linux and Windows: its
 `make check`), with its own pull requests and Quality gate. `Package.swift` here pins it to a commit (`coreRevision`, a
-commit on the core's `release-<version>`; at a release its version, `exact:`, tagged `v<version>` there), and SwiftPM
+commit on the core's `release-<version>`; into `mainline`, the one tagged `v<version>` there), and SwiftPM
 checks it out in `.build/checkouts/AllInOneIME-Core` (`Scripts/core-dir.sh` prints where). To build on a change to the
 core, `swift package edit allinoneime-core --path <your clone of it>` (`swift package unedit allinoneime-core` ends it);
 a change that needs both repositories is a core pull request first, then one here that pins its head (`make lint`'s

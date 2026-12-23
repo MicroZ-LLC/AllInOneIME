@@ -594,7 +594,8 @@ update-zip:
 	rm -rf "$(PAYLOAD_DIR)"
 	@echo "Built $(UPDATE_ZIP) ($$(du -h "$(UPDATE_ZIP)" | cut -f1 | tr -d ' '))"
 
-# The website's public/update-v2.json and update-v2.json.sig (MicroZ-LLC/AllInOneIME-site, checked out at SITE_DIR:
+# For a release made by hand (README: Releasing a version; the release pipeline makes its own manifest):
+# the website's public/update-v2.json and update-v2.json.sig (MicroZ-LLC/AllInOneIME-site, checked out at SITE_DIR:
 # beside this repository unless you say otherwise): the update manifest (Scripts/build-update-manifest.swift), signed
 # with the releases' key from the login keychain, for the update archive as uploaded to the v<version> release on GitHub.
 # 0.7.1 and later read it. update.json (and .sig), which the versions before 0.7.1 read, is left as it is: it names 0.7.1
@@ -603,8 +604,6 @@ update-zip:
 # Its summary, in a sentence or two each: make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"
 # A staged release adds UPDATE_SHARE=25 (1 to 100, the percentage of Macs that install it by themselves): running the
 # target again with a larger number raises it later, and leaving it out means everyone.
-# 0.7.2's (the move to AllInOneIME's own system identity, shown by 0.7.1 before it installs it) says that macOS asks again
-# for the permissions given to AllInOneIME (README: Releasing a version, step 4, has a summary to use).
 # Commit it there, and push it once the release's assets download: a push to that repository's main deploys the site,
 # and the apps check it once a day.
 SITE_DIR ?= ../AllInOneIME-site
