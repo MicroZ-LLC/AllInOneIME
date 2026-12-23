@@ -347,14 +347,6 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func placeGhostInPanel(_ text: String, in client: IMKTextInput) {
-        GhostOverlay.shared.hide()
-        let panel = CandidatePanel.shared
-        panel.take(by: self, .session({ [weak self] in self?.received($0) }))
-        if show(.autocomplete(text, language: UIText.language), anchoredIn: client) { ghostInPanel = true }
-    }
-
-    @MainActor
     func askGhostField(_ client: IMKTextInput) {
         ghostFieldAsked += 1
         if let fieldFrame { return ghostField = .some(fieldFrame()) }
@@ -382,13 +374,6 @@ extension AllInOneIMEInputController {
         ghostField = nil
         if GhostOverlay.shared.owner === self || GhostOverlay.shared.owner == nil { GhostOverlay.shared.hide() }
         if ghostInPanel { hidePanelLine() }
-    }
-
-    @MainActor
-    func hidePanelLine() {
-        ghostInPanel = false
-        let panel = CandidatePanel.shared
-        if panel.owner === self, !composer.wantsPanel { panel.hide() }
     }
 
     @MainActor static var focusedFieldReaders = FocusedFieldReaders()
