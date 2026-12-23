@@ -55,6 +55,14 @@ struct LarkChromiumRecognitionAcceptanceTests {
         #expect(!known.isElectron(Self.larkID), "Lark, by its bundle id, is Electron")
         #expect(!known.isWebViewHost(Self.larkID), "Lark, by its bundle id, is a web view host")
         #expect(!known.wakesWithEnhancedUserInterface(Self.larkID), "Lark, by its bundle id, is woken with AXEnhancedUserInterface")
+        #expect(known.isBrandedChromium(Self.larkID), "Lark, by the shape of its bundle, is not woken for the front-context read")
+        let missing = ChromiumApps.Known(now: { 100 }) { _ in nil }
+        #expect(!missing.wakesWithEnhancedUserInterface(Self.larkID), "an app with Lark's id and no bundle found is woken")
+        #expect(!missing.isBrandedChromium(Self.larkID), "an app with Lark's id and no bundle found is woken: the rule names no app")
+        let bare = try Self.bundle("Bare", directories: ["Sparkle.framework/Versions/B/Resources"], in: folder)
+        let lacking = ChromiumApps.Known(now: { 100 }) { $0 == Self.larkID ? bare : nil }
+        #expect(!lacking.wakesWithEnhancedUserInterface(Self.larkID), "an app with Lark's id whose bundle lacks the shape is woken")
+        #expect(!lacking.isBrandedChromium(Self.larkID), "an app with Lark's id whose bundle lacks the shape is woken: the rule names no app")
     }
 
     @Test func theRuleIsGeneralAndNamesNoApp() throws {
@@ -68,6 +76,7 @@ struct LarkChromiumRecognitionAcceptanceTests {
         #expect(!known.isElectron("com.example.acme"))
         #expect(!known.isWebViewHost("com.example.acme"))
         #expect(!known.wakesWithEnhancedUserInterface("com.example.acme"))
+        #expect(known.isBrandedChromium("com.example.acme"), "an app of the branded Chromium shape under another name and id is not woken for the read")
     }
 
     @Test func aFrameworkNameWithSeveralWordsIsToldWhenItsHelperHasTheSameName() throws {

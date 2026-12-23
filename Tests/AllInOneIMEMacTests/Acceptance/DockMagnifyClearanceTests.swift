@@ -3,11 +3,11 @@ import Testing
 
 @Suite(.serialized)
 struct DockMagnifyClearanceTests {
-    @Test func theFirstRowsHighlightKeepsFivePointsFromTheInputLinesSeparator() throws {
+    @Test func theFirstRowsGrownHighlightStaysClearOfTheInputLinesSeparator() throws {
         try DockMagnifyClearanceChild.child.run("top")
     }
 
-    @Test func theLastRowsHighlightKeepsSixPointsFromTheFooterLine() throws {
+    @Test func theLastRowsGrownHighlightStaysClearOfTheFooterLine() throws {
         try DockMagnifyClearanceChild.child.run("bottom")
     }
 
@@ -37,7 +37,10 @@ private enum DockMagnifyClearanceChild {
                     Check.expect(false, "\(label): no input line separator or no first row")
                     return
                 }
-                Check.expect(row.minY - rule >= 5, "\(label): first row highlight must be at least 5 pt below the separator, saw \(row.minY - rule)")
+                Check.expect(row.minY - rule >= 5, "\(label): the first row must rest at least 5 pt below the separator, saw \(row.minY - rule)")
+                Check.grown(view.selectionFrame, row, 1.12, label)
+                let gap = (view.selectionFrame?.minY ?? 0) - rule, least = max(1, 5 - 0.06 * row.height - 0.5)
+                Check.expect(gap >= least, "\(label): grown first row must stay \(least) pt below the separator, saw \(gap)")
             }
 
             static func below(_ label: String, _ model: PanelModel) {
@@ -47,7 +50,10 @@ private enum DockMagnifyClearanceChild {
                     Check.expect(false, "\(label): no last row")
                     return
                 }
-                Check.expect(view.footerY - row.maxY >= 6, "\(label): last row highlight must be at least 6 pt above the footer line, saw \(view.footerY - row.maxY)")
+                Check.expect(view.footerY - row.maxY >= 6, "\(label): the last row must rest at least 6 pt above the footer line, saw \(view.footerY - row.maxY)")
+                Check.grown(view.selectionFrame, row, 1.12, label)
+                let gap = view.footerY - (view.selectionFrame?.maxY ?? 0), least = max(1, 6 - 0.06 * row.height - 0.5)
+                Check.expect(gap >= least, "\(label): grown last row must stay \(least) pt above the footer line, saw \(gap)")
             }
 
             static func top() {

@@ -70,6 +70,7 @@ public enum ChromiumApps {
     public final class Known: @unchecked Sendable {
         public static let retry: TimeInterval = 30
         static let helpersRetry: TimeInterval = 2
+        static let quickHelperLooks = 5
         private struct Kind {
             var chromium: Bool
             var electron: Bool
@@ -79,6 +80,7 @@ public enum ChromiumApps {
         private let lock = NSLock()
         private var apps: [String: Kind] = [:]
         private var missing: [String: TimeInterval] = [:]
+        private var external: [String: (bundle: URL, looks: Int)] = [:]
         public let branded: BrandedChromium
         private let locate: (String) -> URL?
         private let listFrameworks: (URL) -> [String]?
@@ -127,7 +129,9 @@ public enum ChromiumApps {
             if ChromiumApps.isBrowser(bundleID) || ChromiumApps.otherApps.contains(bundleID) {
                 found = Kind(chromium: true, electron: false)
             } else if let bundle = locate(bundleID) {
-                guard onInternalVolume(bundle) else {
+                let looks = lock.withLock { external[bundleID].flatMap { $0.bundle == bundle ? $0.looks : nil } }
+                guard looks == nil, onInternalVolume(bundle) else {
+                    lock.withLock { external[bundleID] = (bundle, (looks ?? 0) + 1) }
                     guard !ChromiumApps.brandedChats.contains(bundleID.lowercased()) else {
                         lock.withLock { missing[bundleID] = time }
                         branded.fail(bundleID, at: time)
@@ -135,7 +139,8 @@ public enum ChromiumApps {
                     }
                     let helpers = ChromiumHelpers(helperPaths: helperPaths(bundleID))
                     guard helpers.chromium else {
-                        lock.withLock { missing[bundleID] = time - max(retry - Self.helpersRetry, 0) }
+                        let wait = (looks ?? 0) + 1 < Self.quickHelperLooks ? min(Self.helpersRetry, retry) : retry
+                        lock.withLock { missing[bundleID] = time - (retry - wait) }
                         return .neither
                     }
                     let kind = Kind(chromium: true, electron: helpers.electron, webView: helpers.webView)

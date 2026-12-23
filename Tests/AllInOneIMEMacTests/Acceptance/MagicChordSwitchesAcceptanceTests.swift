@@ -153,6 +153,15 @@ struct MagicChordSwitchesAcceptanceTests {
         #expect(writer.activations == 1)
     }
 
+    @Test func aShortcutGoneAtTheTakeoverWhoseDefaultIsNotTheChordIsNotWritten() throws {
+        let writer = FakeHotkeyWriter(), store = FakeTurnedOffStore()
+        let switches = MagicChordSwitches(writer: writer, store: store)
+        #expect(SymbolicHotkeys.defaultParameters(id: 64) == [32, 49, 1_048_576])
+        let records = try switches.turnOff(ids: [64], for: Self.optionSpace) { SymbolicHotkeys.defaultParameters(id: $0) }
+        #expect(records.isEmpty && store.records.isEmpty, "\(records)")
+        #expect(writer.writes.isEmpty && writer.entries[64] == nil && writer.activations == 0)
+    }
+
     static let physicalKeyKept: [KeyShortcut] = [
         KeyShortcut(keyCode: 0x31, usage: 0x2C, modifiers: .command, name: "⌘ Space"),
         KeyShortcut(keyCode: 0x0A, usage: 0x2C, modifiers: .command, name: "⌘Space"),
@@ -194,7 +203,7 @@ struct MagicChordSwitchesAcceptanceTests {
         let spotlight = MagicChordTaker(kind: .systemHotkey(ids: [64]), name: "Spotlight")
         #expect(MagicKeyFlow.buttons(for: .free).isEmpty)
         #expect(MagicKeyFlow.buttons(for: .refused(.shiftTypes)) == [.tryAnother])
-        #expect(MagicKeyFlow.buttons(for: .taken([raycast])) == [.tryAnother])
+        #expect(MagicKeyFlow.buttons(for: .taken([raycast])) == [.tryAnother, .useAnyway])
         #expect(MagicKeyFlow.buttons(for: .taken([spotlight])) == [.tryAnother, .useAnyway])
         #expect(MagicKeyFlow.useAnyway([spotlight]).ids == [64])
         #expect(MagicKeyFlow.useAnyway([spotlight]).names == ["Spotlight"])

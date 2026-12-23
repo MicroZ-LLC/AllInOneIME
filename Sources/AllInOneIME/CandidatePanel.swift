@@ -537,6 +537,8 @@ final class CandidateView: NSView {
     private(set) var hoveredHandoff: Int? {
         didSet { if hoveredHandoff != oldValue { needsDisplay = true } }
     }
+    var hoveredSettings = false { didSet { if hoveredSettings != oldValue { needsDisplay = true } } }
+    var settingsToolTip: (tag: NSView.ToolTipTag, frame: NSRect)?
     private(set) var chipFrames: (source: NSRect, arrow: NSRect, target: NSRect, whole: NSRect)?
     private var pendingScroll: CGFloat = 0
     private(set) var contentSize = NSSize(width: Metrics.minWidth, height: 40)
@@ -609,7 +611,7 @@ final class CandidateView: NSView {
             chipFrames = frames
             widest = max(widest, frames.whole.maxX - inset - Metrics.rowInsetX)
             let alone = model.rows.isEmpty && model.status == .none && model.footer.isEmpty && model.inputText == nil && model.header.isEmpty
-                && model.candidates == nil
+                && model.candidates == nil && !showsSettingsButton
             y = frames.whole.maxY + (alone ? 0 : Metrics.chipGap)
         }
         handoffTitleFrame = nil
@@ -677,7 +679,7 @@ final class CandidateView: NSView {
 
         var width = horizontal ? max(cellsWidth, widest > 0 ? inset + widest + Metrics.rowInsetX + p : 0)
             : max(compact ? 0 : Metrics.minWidth, inset + widest + Metrics.rowInsetX + p, model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? textInset + Metrics.maxTextWidth + Metrics.rowInsetX + p : 0)
-        if !model.footer.isEmpty || !model.hints.isEmpty || model.note != nil || model.detail != nil {
+        if showsFooter {
             let footer = footerWidth()
             width = max(width, ceil(footer) + 2 * (p + Metrics.rowInsetX))
             footerY = y + Metrics.footerGap
@@ -702,8 +704,8 @@ final class CandidateView: NSView {
         updateMotion()
         needsDisplay = true
         let location = window.flatMap { $0.isVisible ? convert($0.mouseLocationOutsideOfEventStream, from: nil) : nil }
-        (hovered, hoveredChip, hoveredHandoff) = (location.flatMap { row(at: $0) }, location.flatMap(chipPart(at:)),
-                                                  location.flatMap(handoffTarget(at:)))
+        (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (location.flatMap { row(at: $0) }, location.flatMap(chipPart(at:)),
+                                                  location.flatMap(handoffTarget(at:)), location.map(isOnSettings) ?? false)
     }
 
     private func layoutChip(_ chip: Chip, top: CGFloat) -> (source: NSRect, arrow: NSRect, target: NSRect, whole: NSRect) {
@@ -834,7 +836,7 @@ final class CandidateView: NSView {
         width += parts.note.map { ceil(Self.width($0, Fonts.footer)) + Metrics.hintGap } ?? 0
         width += parts.hints.map(Self.hintWidth).reduce(0, +) + CGFloat(max(parts.hints.count - 1, 0)) * Metrics.hintGap
         width += model.detail.map { ceil(Self.width($0, Fonts.detail)) + 16 } ?? 0
-        return width
+        return width + settingsReserve
     }
 
     lazy var palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
@@ -870,16 +872,10 @@ final class CandidateView: NSView {
         }
 
         NSGraphicsContext.saveGraphicsState()
-        if let rowsClip { NSBezierPath(rect: rowsClip).addClip() }
+        if let magnifyClip { NSBezierPath(rect: magnifyClip).addClip() }
         let fading = chatLook?.beginFade(self) ?? false
-        func radius(_ frame: NSRect) -> CGFloat { model.horizontal ? frame.height / 2 : Metrics.rowRadius }
-        if let index = hovered, index != model.highlighted, rowLayouts.indices.contains(index) {
-            let frame = rowLayouts[index].frame
-            Self.hoverFill(dark: dark).setFill()
-            NSBezierPath(roundedRect: frame, xRadius: radius(frame), yRadius: radius(frame)).fill()
-        }
-        if let frame = selectionFrame { drawSelection(frame, radius: radius(frame)) }
-        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(drawnFrame(layout)) {
+        drawHighlights(dark: dark)
+        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(shownArea(index)) {
             drawRow(model.rows[index], index: index, layout: layout, dark: dark)
         }
         for skeleton in skeletons {
@@ -900,16 +896,11 @@ final class CandidateView: NSView {
         }
         if let candidatesFrame { drawPills(in: candidatesFrame, dark: dark) }
 
-        if !model.footer.isEmpty || !model.hints.isEmpty || model.note != nil || model.detail != nil { drawFooter(dark: dark) }
+        if showsFooter { drawFooter(dark: dark) }
 
         (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.1)).setStroke()
         shape.lineWidth = 0.5
         shape.stroke()
-    }
-
-    static func accentInk(dark: Bool) -> NSColor {
-        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
-        return dark ? accent.blended(withFraction: 0.25, of: .white) ?? accent : accent.blended(withFraction: 0.2, of: .black) ?? accent
     }
 
     static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -917,6 +908,7 @@ final class CandidateView: NSView {
     private func updateMotion() {
         updateShimmer()
         placeVoiceBars(status: statusFrame)
+        updateSettingsToolTip()
     }
 
     private func updateShimmer() {
@@ -958,11 +950,6 @@ final class CandidateView: NSView {
         rowLayouts.indices.contains(index) ? rowLayouts[index].frame : nil
     }
 
-    private func row(at point: NSPoint, clicked: Bool = false) -> Int? {
-        guard bounds.contains(point), rowsClip?.contains(point) ?? true else { return nil }
-        return CandidateLayout.row(at: point, frames: rowLayouts.map(\.frame), rows: model.rows, clicked: clicked)
-    }
-
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
@@ -981,15 +968,16 @@ final class CandidateView: NSView {
 
     private func hover(_ event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        (hovered, hoveredChip, hoveredHandoff) = (row(at: point), chipPart(at: point), handoffTarget(at: point))
+        (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (row(at: point), chipPart(at: point), handoffTarget(at: point), isOnSettings(point))
     }
 
     override func mouseMoved(with event: NSEvent) { hover(event) }
     override func mouseEntered(with event: NSEvent) { hover(event) }
-    override func mouseExited(with event: NSEvent) { (hovered, hoveredChip, hoveredHandoff) = (nil, nil, nil) }
+    override func mouseExited(with event: NSEvent) { (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (nil, nil, nil, false) }
 
     override func mouseDown(with event: NSEvent) {
         if chatLook?.mouse(self, event) == true { return }
+        if settingsMouseDown(event) { return }
         let point = convert(event.locationInWindow, from: nil)
         if let part = chipPart(at: point) {
             pointer.chipClicked(part)
@@ -1021,8 +1009,8 @@ extension CandidateView {
     override func accessibilityLabel() -> String? { PanelAccessibility.listLabel }
     override func accessibilityChildren() -> [Any]? {
         let footer = NSRect(x: 0, y: footerY, width: bounds.width, height: max(bounds.height - footerY, 0))
-        return accessibility.children(model, rowFrame: { [self] in rowFrame($0).flatMap { rowsClip?.intersects($0) ?? true ? $0 : nil } },
-                                      headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer)
+        return accessibility.children(model, rowFrame: { [self] in shownRowFrame($0) },
+                                      headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer, settings: settingsButton)
     }
 
     private func fitRows(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {

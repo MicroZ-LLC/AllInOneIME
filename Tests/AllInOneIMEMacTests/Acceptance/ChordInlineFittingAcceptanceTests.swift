@@ -31,10 +31,10 @@ struct ChordInlineFittingAcceptanceTests {
 
     @Test func aNameThatFitsIsUnchangedInTheSentence() {
         let line = ChordInlineText.fitting("Raycast", width: 412, fontSize: 12, sentence: Self.sentence)
-        #expect(line == "Raycast uses ⌥␣. Change it there, or pick another.", "\(line)")
+        #expect(line == "Raycast uses ⌥␣. At line start, ~ still works.", "\(line)")
     }
 
-    static func sentence(_ name: String) -> String { "\(name) uses ⌥␣. Change it there, or pick another." }
+    static func sentence(_ name: String) -> String { "\(name) uses ⌥␣. At line start, ~ still works." }
 
     static func offSentence(_ name: String) -> String { "\(name) uses ⌥␣, so the magic key doesn't work. Click Change." }
 
@@ -124,20 +124,6 @@ struct ChordInlineFittingAcceptanceTests {
             let cut = ChordInlineText.middleTruncated(Self.contoso, keeping: count)
             #expect(!cut.contains(" …") && !cut.contains("… "), "keeping \(count): \(cut)")
         }
-    }
-
-    @Test func theHeadIsFittedIntoTheRoomTheTailLeavesAndTheTailIsNeverShortened() {
-        let tail = " At line start, ~ still works."
-        for name in [Self.outlook, Self.contoso, "Raycast"] {
-            for limit in [392, 300, 220] as [CGFloat] {
-                let head = ChordInlineText.fittingHead(name, before: tail, width: limit, fontSize: 12, sentence: Self.sentence)
-                let room = limit - Self.width(tail)
-                #expect(head == ChordInlineText.fitting(name, width: room, fontSize: 12, sentence: Self.sentence), "\(name) at \(limit): \(head)")
-                #expect(Self.width(head) <= room, "\(head) is wider than \(room)")
-            }
-        }
-        let whole = ChordInlineText.fittingHead("Raycast", before: " tail", width: 412, fontSize: 12, sentence: Self.sentence)
-        #expect(whole == Self.sentence("Raycast"), "\(whole)")
     }
 
     @Test func theLayoutHasTheLineWidths() {

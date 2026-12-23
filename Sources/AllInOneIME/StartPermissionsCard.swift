@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 import UserNotifications
@@ -76,17 +77,21 @@ struct StartPermissionsCard: View {
         case .none:
             return
         case .promptAndOpenSettings:
-            let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-            _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
-            NSWorkspace.shared.open(StartPermissions.settingsURL(for: permission))
+            Self.promptForAccessibility()
         case .request:
             Task {
                 _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
                 await refresh()
             }
         case .openSettings:
-            NSWorkspace.shared.open(StartPermissions.settingsURL(for: permission))
+            NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: permission))
         }
+    }
+
+    static func promptForAccessibility() {
+        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+        NSWorkspace.shared.openWithoutWaiting(StartPermissions.settingsURL(for: .accessibility))
     }
 
     private func refresh() async {

@@ -146,6 +146,10 @@ final class LanguagePackManager: ObservableObject {
         downloads[pack.id]?.cancel()
     }
 
+    var isTransferring: Bool {
+        silentUpdate != nil || states.values.contains { if case .downloading = $0 { true } else { false } }
+    }
+
     func updateSilently() {
         let pack = LanguagePack.chinesePinyin
         guard silentUpdate == nil, downloads[pack.id] == nil, RimeDirectories.override == nil,

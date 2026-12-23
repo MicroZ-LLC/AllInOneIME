@@ -14,8 +14,12 @@ extension CandidateView {
         return max(Metrics.maxCellTextWidth, floor(Metrics.maxRowWidth - 2 * (Metrics.padding + Metrics.rowInsetX) - label) - 2)
     }
 
-    func fitCell(_ row: PanelModel.Row, limit: CGFloat) -> CellFit {
-        if let parts = rowParts(row, header: false, limit: limit, truncating: false, centred: true) {
+    static func magnifiedCellLimit(_ limit: CGFloat, label: CGFloat) -> CGFloat {
+        min(limit, floor(Metrics.maxRowWidth - 2 * Metrics.padding - peakScale * (2 * Metrics.rowInsetX + label + 1)))
+    }
+
+    func fitCell(_ row: PanelModel.Row, limit: CGFloat, label: CGFloat = 0) -> CellFit {
+        if let parts = rowParts(row, header: false, limit: Self.magnifiedCellLimit(limit, label: label), truncating: false) {
             return CellFit(width: parts.textWidth + 1, cut: nil, drawn: nil, parts: parts)
         }
         let text = { (row: PanelModel.Row) in self.rowText(row, header: false, selected: true) }
@@ -38,20 +42,23 @@ extension CandidateView {
         var labelWidths: [CGFloat] = [], cells: [CellFit] = []
         for (index, row) in model.rows.enumerated() {
             labelWidths.append(row.label.isEmpty ? 0 : Self.keycapWidth(row.label) + Metrics.cellLabelGap)
-            cells.append(fitCell(row, limit: Self.cellTextLimit(index: index, label: labelWidths[index])))
+            cells.append(fitCell(row, limit: Self.cellTextLimit(index: index, label: labelWidths[index]),
+                                 label: labelWidths[index]))
         }
-        let sizes = zip(labelWidths, cells).map {
-            CGSize(width: Metrics.rowInsetX * 2 + $0 + $1.width, height: height + 2 * Metrics.rowInsetY)
+        let sizes = zip(labelWidths, cells).map { label, cell in
+            let natural = Metrics.rowInsetX * 2 + label + cell.width
+            return CGSize(width: cell.parts == nil ? natural : ceil(Self.peakScale * natural), height: height + 2 * Metrics.rowInsetY)
         }
         let frames = CandidateLayout.flow(sizes, spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing,
                                           maxWidth: Metrics.maxRowWidth - 2 * p)
         for (index, cell) in frames.enumerated() {
             let frame = cell.offsetBy(dx: p, dy: top)
             let midY = frame.midY
-            let textFrame = NSRect(x: frame.minX + Metrics.rowInsetX + labelWidths[index], y: (midY - lineHeight / 2).rounded(),
+            let left = Self.restCell(frame).minX + Metrics.rowInsetX
+            let textFrame = NSRect(x: left + labelWidths[index], y: (midY - lineHeight / 2).rounded(),
                                    width: cells[index].width, height: lineHeight)
             let labelFrame = labelWidths[index] == 0 ? NSRect.zero
-                : NSRect(x: frame.minX + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(),
+                : NSRect(x: left, y: (midY - Metrics.keycapSize / 2).rounded(),
                          width: labelWidths[index] - Metrics.cellLabelGap, height: Metrics.keycapSize)
             rowLayouts.append(RowLayout(frame: frame, textFrame: textFrame, labelFrame: labelFrame, iconFrame: nil, cut: cells[index].cut,
                                         lineMidY: midY, drawn: cells[index].drawn, parts: cells[index].parts))

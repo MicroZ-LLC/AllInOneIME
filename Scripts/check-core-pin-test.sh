@@ -4,7 +4,7 @@
 # on the release branch passes; one off it, one that disagrees with the other file, one with a short or symbolic
 # commit, another requirement or another URL fails; a pin that moved back from its base fails (a PR's base, a push's
 # previous commit, or the release branch as last fetched); `exact:` passes only for the release itself, tagged on the
-# pinned commit; a malformed branch or base fails; and a git command that fails after its output (a broken connection
+# pinned commit; into mainline only a released core passes, `exact:` or the tagged commit as `revision:`; a malformed branch or base fails; and a git command that fails after its output (a broken connection
 # once the fetch is in, a show cut short) fails the check. Offline. Run by `make core-pin` (part of `make lint`), before
 # the check itself.
 #
@@ -84,6 +84,13 @@ lockfile() {
 # revision COMMIT: a matching pair pinning COMMIT; release VERSION COMMIT: a matching pair, exact: VERSION at COMMIT.
 revision() { manifest "revision: \"$1\""; lockfile "$1"; }
 release() { manifest "exact: \"$1\""; lockfile "$2" "$1"; }
+
+# version X.Y.Z: this app's version (Resources/Info.plist).
+version() {
+    mkdir -p "$mac/Resources"
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>%s</string></dict></plist>\n' \
+        "$1" >"$mac/Resources/Info.plist"
+}
 
 # base NAME: a commit of the shell's, as it is now; $NAME is that commit.
 base() {
@@ -182,17 +189,32 @@ revision "$c3"; expect "detached, nothing named" "fail~which release"
 # Into mainline: the release's version, tagged on the pinned commit.
 git -C "$mac" checkout -qb mainline
 release 0.7.9 "$c3"; expect "into mainline: the release's version, tagged on the pinned commit" pass
-revision "$c3"; expect "into mainline: a revision" "fail~needs exact:"
+version 0.7.9
+revision "$c3"; expect "into mainline: a revision, the commit of the app's version's tag" pass
+revision "$c2"; expect "into mainline: a revision on the release branch, not the tagged one" "fail~not the pinned commit"
+revision "$c1"; expect "into mainline: a revision of an earlier version" "fail~AppVersion.string is 0.7.8"
+revision "$c4"; expect "into mainline: an unmerged PR's head" "fail~isn't on the Core repository's release-0.7.9"
+version 0.7.8
+revision "$c1"; expect "into mainline: 0.7.8's app with 0.7.8's commit" pass
+revision "$c3"; expect "into mainline: 0.7.8's app with 0.7.9's commit" "fail~isn't on the Core repository's release-0.7.8"
+version next
+revision "$c3"; expect "into mainline: an app version that isn't one" "fail~not a version"
+rm "$mac/Resources/Info.plist"
+revision "$c3"; expect "into mainline: no Info.plist" "fail~can't read the app's version"
+version 0.7.9
 release 0.7.9 "$c2"; expect "into mainline: the tag on another commit" "fail~not the pinned commit"
 release 0.7.9 "$c1"; expect "into mainline: AppVersion another version" "fail~AppVersion.string is 0.7.8"
 git -C "$core" tag -d v0.7.9 >/dev/null
 release 0.7.9 "$c3"; expect "into mainline: no tag" "fail~the tag v0.7.9 couldn't be fetched"
+revision "$c3"; expect "into mainline: a revision, before the core is tagged" "fail~the tag v0.7.9 couldn't be fetched"
 git -C "$core" tag -a -m "Release 0.7.9" v0.7.9 "$c3"
 release 0.7.9 "$c3"; expect "into mainline: an annotated tag on the pinned commit" pass
+revision "$c3"; expect "into mainline: a revision, an annotated tag on it" pass
 
 # A command that fails once its output is in (and the base's Package.resolved above).
 export FAKE_GIT_FAIL="refs/tags/v0.7.9"
 release 0.7.9 "$c3"; expect "into mainline: the tag's fetch fails after it came" "fail~the tag v0.7.9 couldn't be fetched"
+revision "$c3"; expect "into mainline: a revision, the tag's fetch fails after it came" "fail~the tag v0.7.9 couldn't be fetched"
 export FAKE_GIT_FAIL="refs/heads/release-0.7.9"
 release 0.7.9 "$c3"; expect "the release branch's fetch fails after it came" "fail~release-0.7.9 couldn't be fetched"
 export FAKE_GIT_FAIL="show $c3:"

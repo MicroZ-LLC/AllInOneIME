@@ -16,69 +16,12 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
         MagicKeyRoundEightWiringAcceptanceTests.occurrences(of: pattern, in: text)
     }
 
-    struct Group {
-        var content: String
-        var modifierLine: String
-        var afterModifierLine: String
-    }
-
-    static func group(startingAt marker: String, in text: String) throws -> Group {
-        let start = try #require(text.range(of: marker), "no \(marker)")
-        let modifier = try #require(text.range(of: ".disabled(", range: start.upperBound..<text.endIndex), "no .disabled( after \(marker)")
-        let tail = String(text[modifier.lowerBound...].prefix(300))
-        let line = tail.components(separatedBy: "\n").first ?? ""
-        return Group(content: String(text[start.upperBound..<modifier.lowerBound]), modifierLine: line, afterModifierLine: String(tail.dropFirst(line.count)))
-    }
-
-    static func holdsASlot(_ text: String) -> Bool {
-        let lowered = text.lowercased()
-        return lowered.contains("slot") || lowered.contains("footer") || text.contains("escToCancel") || text.contains("refusedCharacter")
-    }
-
-    @Test func whileTheCombinationRecordsTheWholeCharacterGroupIsDisabledAndDimmed() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let group = try Self.group(startingAt: "caption(MagicKeyPopoverText.character)", in: popover)
-        #expect(group.content.contains("characterRow"), "the tiles are not inside the group that is disabled: \(group.content)")
-        #expect(Self.holdsASlot(group.content), "the character slot is not inside the group that is disabled: \(group.content)")
-        #expect(!group.content.contains("caption(MagicKeyPopoverText.combination)"), "the character group's modifier is the combination group's")
-        #expect(group.modifierLine.range(of: #"\.recording(?![A-Za-z])"#, options: .regularExpression) != nil && !group.modifierLine.contains("recordingCharacter"),
-                "the character group is not disabled while the combination records: \(group.modifierLine)")
-        #expect(group.afterModifierLine.contains(".opacity(") && group.afterModifierLine.contains("MagicKeyLayout.dimmedOpacity"),
-                "the character group is not dimmed: \(group.afterModifierLine)")
-    }
-
-    @Test func whileTheCharacterRecordsTheWholeCombinationGroupIsDisabledAndDimmed() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let group = try Self.group(startingAt: "caption(MagicKeyPopoverText.combination)", in: popover)
-        #expect(group.content.contains("MagicChordRecorderField(") && group.content.contains("chip"), "the field and the chip are not inside the group: \(group.content)")
-        #expect(Self.holdsASlot(group.content), "the combination slot is not inside the group that is disabled: \(group.content)")
-        #expect(!group.content.contains("caption(MagicKeyPopoverText.character)"))
-        #expect(group.modifierLine.contains("recordingCharacter"), "the combination group is not disabled while the character records: \(group.modifierLine)")
-        #expect(group.afterModifierLine.contains(".opacity(") && group.afterModifierLine.contains("MagicKeyLayout.dimmedOpacity"),
-                "the combination group is not dimmed: \(group.afterModifierLine)")
-    }
-
-    @Test func eachDimmedGroupDimsAsOnePiece() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let pieces = Self.matches(#"\.compositingGroup\(\)\s*\n\s*\.opacity\([^\n]*MagicKeyLayout\.dimmedOpacity"#, in: popover)
-        #expect(pieces.count == 2, "\(pieces.count) dimmed groups with .compositingGroup() directly before .opacity(")
-    }
-
-    @Test func theWholeFieldIsTheRecordButtonExceptTheRemoveButton() throws {
-        let field = try Self.source("MagicChordRecorderField.swift")
+    @Test func theWholeFieldIsTheRecordButton() throws {
+        let field = try Self.source("MagicKeyRecorderField.swift")
         let button = try Self.window(field, around: "dialog.startRecording()", after: 420)
-        #expect(button.contains(".padding(.leading, 10)") && button.contains(".padding(.trailing, removable ? 0 : 10)"), "\(button)")
+        #expect(button.contains(".padding(.horizontal, 10)"), "\(button)")
         #expect(button.contains(".frame(height: MagicKeyLayout.recorderHeight)") && button.contains(".contentShape(Rectangle())"), "\(button)")
-        let remove = try Self.window(field, around: "dialog.removeChord()", after: 420)
-        #expect(remove.contains(".padding(.trailing, 10)"), "\(remove)")
         #expect(field.contains(".fixedSize(horizontal: true, vertical: false)"))
-    }
-
-    @Test func nothingElseIsDimmedAndTheOpacityComesFromTheLayoutAlone() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        #expect(Self.matches(#"\.disabled\("#, in: popover).count == 2, "\(Self.matches(#"\.disabled\("#, in: popover).count) uses of .disabled(")
-        #expect(Self.matches(#"MagicKeyLayout\.dimmedOpacity"#, in: popover).count == 2)
-        #expect(popover.range(of: #"\.opacity\(0\.4"#, options: .regularExpression) == nil, "a literal opacity of 0.4")
     }
 
     @Test func bothSlotsAreOneLineAndExactlyTheSlotHeightTall() throws {
@@ -91,37 +34,6 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
             || slot.range(of: #"(?<![A-Za-z])height: MagicKeyLayout\.slotHeight"#, options: .regularExpression) != nil
         #expect(exact, "the slot is not exactly slotHeight tall (min and max, or height): \(slot)")
         #expect(slot.contains(".lineLimit(1)"), "the slot is not one line: \(slot)")
-    }
-
-    @Test func escToCancelShowsInTheSlotOfTheGroupThatRecordsAndNowhereElse() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let uses = Self.matches(#"MagicKeyPopoverText\.escToCancel"#, in: popover)
-        #expect(uses.count == 2, "\(uses.count) uses of escToCancel, wanted the character's and the combination's")
-        var found: [String] = []
-        var from = popover.startIndex
-        while let range = popover.range(of: "MagicKeyPopoverText.escToCancel", range: from..<popover.endIndex) {
-            let before = popover[..<range.lowerBound].suffix(160)
-            found.append(String(before))
-            from = range.upperBound
-        }
-        #expect(found.contains { $0.contains("recordingCharacter") }, "no Esc line tied to the character recording: \(found)")
-        #expect(found.contains { $0.range(of: #"\.recording(?![A-Za-z])"#, options: .regularExpression) != nil && !$0.contains("recordingCharacter") },
-                "no Esc line tied to the combination recording: \(found)")
-        var scan = popover.startIndex
-        while let range = popover.range(of: "MagicKeyPopoverText.escToCancel", range: scan..<popover.endIndex) {
-            let after = String(popover[range.lowerBound...].prefix(400))
-            #expect(after.contains("MagicKeyLayout.footerFontSize") && after.contains("MagicKeyPalette.secondaryText"), "\(after)")
-            scan = range.upperBound
-        }
-    }
-
-    @Test func theFooterKeepsItsSpaceAndIsHiddenFromEveryoneWhileTheCharacterRecords() throws {
-        let popover = try Self.source("MagicKeyPopover.swift")
-        let footer = try Self.window(popover, around: "MagicKeyPopoverText.footer", before: 400, after: 500)
-        #expect(footer.contains(".hidden()"), "the footer is removed, not hidden: \(footer)")
-        #expect(footer.contains("recordingCharacter"), "the footer is not hidden while the character records: \(footer)")
-        #expect(footer.contains(".accessibilityHidden(true)"), "VoiceOver reads the hidden footer: \(footer)")
-        #expect(footer.contains("MagicKeyLayout.footerFontSize") && footer.contains("MagicKeyPalette.secondaryText"))
     }
 
     @Test func theFooterIsNoLongerHiddenByAProblem() throws {
@@ -151,23 +63,21 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
 
     @Test func theFieldAndTheChipSitInOneRowOfGapTenWithTheFieldFirst() throws {
         let popover = try Self.source("MagicKeyPopover.swift")
-        let row = try Self.window(popover, around: "MagicChordRecorderField(dialog: dialog, settings: settings)", before: 80, after: 240)
+        let row = try Self.window(popover, around: "MagicKeyRecorderField(dialog: dialog, settings: settings)", before: 80, after: 240)
         #expect(row.contains("HStack(spacing: 10)"), "the row is not HStack(spacing: 10): \(row)")
-        let field = try #require(row.range(of: "MagicChordRecorderField("))
+        let field = try #require(row.range(of: "MagicKeyRecorderField("))
         let chip = try #require(row.range(of: "chip"), "no chip in the row: \(row)")
         #expect(field.lowerBound < chip.lowerBound, "the chip is not after the field")
         #expect(!row.contains("Spacer(") && !row.contains("maxWidth: .infinity"), "something pushes the chip away from the field: \(row)")
     }
 
     @Test func theRecorderFieldHasNoFixedWidthAndHugsItsContent() throws {
-        let field = try Self.source("MagicChordRecorderField.swift")
+        let field = try Self.source("MagicKeyRecorderField.swift")
         for gone in ["recorderWidth", "maxWidth: .infinity", "minimumScaleFactor"] {
-            #expect(!field.contains(gone), "MagicChordRecorderField.swift still has \(gone)")
+            #expect(!field.contains(gone), "MagicKeyRecorderField.swift still has \(gone)")
         }
         #expect(field.contains(".fixedSize("), "the field is not sized to its content")
         #expect(field.contains("MagicKeyLayout.recorderHeight"))
-        #expect(field.contains("HStack(spacing: 6)"))
-        #expect(!field.contains(".padding(.horizontal, 10)"), "an outer horizontal padding is left: the click on it records nothing")
         let text = try Self.window(field, around: "MagicKeyPopoverText.pressRecording", after: 360)
         #expect(text.contains(".lineLimit(1)") && text.contains(".fixedSize()"), "the placeholder is not one line at its natural width: \(text)")
     }
@@ -229,16 +139,9 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
         }
     }
 
-    @Test func theFieldTextsAreClickToRecordAndPressUpToTwoKeys() throws {
-        let text = try Self.source("../AllInOneIMEMac/MagicKeyPopoverText.swift")
-        #expect(text.contains(#"var press: String { tr("点按以录制", "Click to record") }"#), "press is not Click to record")
-        #expect(text.contains(#"var pressRecording: String { tr("按下组合键（最多两个键）…", "Press up to two keys…") }"#), "pressRecording is not Press up to two keys…")
-        #expect(!text.contains("Press a key combination"))
-    }
-
     @Test func theRenderToolHasTheNewShotsAndTheLongerName() throws {
         let images = try Self.source("MagicKeyImages.swift")
-        for shot in ["popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name", "card-none-taken-longer-name"] {
+        for shot in ["popover-taken-longer-name", "card-chord-taken-longer-name"] {
             #expect(images.contains("\"\(shot)\""), "no shot \(shot)")
         }
         #expect(images.contains("Contoso Remote Desktop Connection Manager Enterprise") && images.contains("com.contoso.remotedesktop"))

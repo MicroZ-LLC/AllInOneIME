@@ -9,6 +9,8 @@ final class KeyGuard {
     private let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "KeyGuard")
 
     nonisolated static let askLimit: TimeInterval = 0.5
+    private static let focusReadDelays: [TimeInterval] = [0.1, 1.0]
+    private static let focusQueue = DispatchQueue(label: "com.allinoneime.key-tap-focus", qos: .userInitiated)
 
     private var tap: CFMachPort?
     private var handler: ((CGEvent) -> Bool?)?
@@ -17,6 +19,7 @@ final class KeyGuard {
     private weak var owner: AnyObject?
     private var presenting = false
     private var publisher: CFRunLoopObserver?
+    private var launches: NSKeyValueObservation?
     private var answering: UInt64?
 
     var disabled = false
@@ -36,6 +39,7 @@ final class KeyGuard {
         let wanted = presenting || wantsKeys()
         keyTap.state.withLock { $0.attach(wantsKeys: wanted) }
         publish()
+        focusMayMove()
         if tap != nil { keyTap.enable() } else { makeTap() }
     }
 
@@ -54,6 +58,28 @@ final class KeyGuard {
 
     func isField(_ field: UInt64?) -> Bool {
         disabled || field != nil && field == keyTap.state.withLock { $0.attached ? $0.generation : nil }
+    }
+
+    func focusMayMove() {
+        guard !disabled else { return }
+        let epoch = keyTap.state.withLock { $0.focusMayMove() }
+        for delay in Self.focusReadDelays {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { KeyGuard.shared.readFocus(epoch: epoch) }
+        }
+    }
+
+    private func readFocus(epoch: UInt64) {
+        guard keyTap.state.withLock({ $0.attached && $0.focusEpoch == epoch }),
+              let owner = owner as? AllInOneIMEInputController, owner.chordAtTap != nil,
+              let app = owner.appTellingFocus else { return }
+        Self.focusQueue.async { Self.tellFocus(in: app, epoch: epoch) }
+    }
+
+    nonisolated private static func tellFocus(in app: String, epoch: UInt64) {
+        guard let chord = keyTap.state.withLock({ $0.attached && $0.focusEpoch == epoch ? $0.chord : nil }),
+              LauncherHotkeys.runningUses(keyCode: chord.keyCode, flags: chord.flags) || MagicChordSharing.shares(chord) else { return }
+        let none = FocusedField.tellsNoTextField(in: app)
+        keyTap.state.withLock { $0.focusTold(noTextField: none, epoch: epoch) }
     }
 
     private func publish() {
@@ -97,7 +123,16 @@ final class KeyGuard {
         keyTap.port = made
         keyTap.start(CFMachPortCreateRunLoopSource(nil, made, 0))
         publishEachRound()
+        watchLaunchers()
         log.notice("the key tap is on, on a thread of its own: keys a panel takes are kept from every app")
+    }
+
+    private func watchLaunchers() {
+        launches = NSWorkspace.shared.observe(\.runningApplications, options: .new) { _, change in
+            guard change.kind == .insertion, change.newValue?.contains(where: { LauncherHotkeys.isLauncher($0.bundleIdentifier) }) == true
+            else { return }
+            DispatchQueue.main.async { KeyGuard.shared.focusMayMove() }
+        }
     }
 
     private func publishEachRound() {
@@ -154,9 +189,14 @@ private final class KeyTap: @unchecked Sendable {
         }
         if TerminalPaste.passesTap(type, event) { return pass }
         let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags.rawValue
-        let (route, generation) = state.withLock {
-            ($0.route(keyDown: type == .keyDown, keyCode: code, flags: flags), $0.generation)
+        let keyDown = type == .keyDown
+        let (route, generation, moved) = state.withLock { state -> (KeyTapState.Route, UInt64, Bool) in
+            let route = state.route(keyDown: keyDown, keyCode: code, flags: flags)
+            let moved = keyDown && state.mayMoveFocus(keyCode: code, flags: flags)
+            if moved { state.focusMayMove() }
+            return (route, state.generation, moved)
         }
+        if moved { DispatchQueue.main.async { KeyGuard.shared.focusMayMove() } }
         switch route {
         case .pass: return pass
         case .take:

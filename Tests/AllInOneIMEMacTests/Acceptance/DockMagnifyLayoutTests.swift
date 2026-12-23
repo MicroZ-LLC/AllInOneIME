@@ -3,7 +3,7 @@ import Testing
 
 @Suite(.serialized)
 struct DockMagnifyLayoutTests {
-    @Test func everyRowFitsInItsFrameAtPeakWithTwelvePointsBetweenDescriptionAndAction() throws {
+    @Test func everyRowFitsInItsGrownBackgroundAtPeakWithTwelvePointsBetweenDescriptionAndAction() throws {
         try DockMagnifyLayoutChild.child.run("reserved")
     }
 
@@ -11,23 +11,23 @@ struct DockMagnifyLayoutTests {
         try DockMagnifyLayoutChild.child.run("steady")
     }
 
-    @Test func thePrimaryTextsLeftEdgeIsTheSameOnEveryRowAtEverySelectionAndMidAnimation() throws {
+    @Test func rowsOfTheSameScaleShareThePrimaryTextsLeftEdgeAtEverySelectionAndMidAnimation() throws {
         try DockMagnifyLayoutChild.child.run("leftEdge")
     }
 
-    @Test func thePrimaryTextStaysAnchoredAtItsLeftEdgeAndBaselineWhenItScales() throws {
+    @Test func theBaselineKeepsItsScaledDistanceFromTheRowsMiddle() throws {
         try DockMagnifyLayoutChild.child.run("anchored")
     }
 
-    @Test func theNumberKeycapScalesAboutItsOwnCentre() throws {
+    @Test func theNumberKeycapGrowsWithItsRow() throws {
         try DockMagnifyLayoutChild.child.run("keycap")
     }
 
-    @Test func theDescriptionAndTheActionAreNeverScaledAndNeverMove() throws {
+    @Test func theDescriptionAndTheActionGrowWithTheirRow() throws {
         try DockMagnifyLayoutChild.child.run("unscaled")
     }
 
-    @Test func theSelectionHighlightIsExactlyTheRowsFrameAtRestAndNeverGrowsMidAnimation() throws {
+    @Test func theSelectionHighlightGrowsWithItsRowOnTheNewRowAtOnce() throws {
         try DockMagnifyLayoutChild.child.run("highlight")
     }
 
@@ -43,7 +43,7 @@ struct DockMagnifyLayoutTests {
         try DockMagnifyLayoutChild.child.run("sameText")
     }
 
-    @Test func theDescriptionStartsAtTheEndOfThePrimaryTextAtPeakAndNeverMoves() throws {
+    @Test func theDescriptionFollowsThePrimaryTextByItsScaledDistanceWhateverTheWeight() throws {
         try DockMagnifyLayoutChild.child.run("descriptionStart")
     }
 
@@ -51,7 +51,7 @@ struct DockMagnifyLayoutTests {
         try DockMagnifyLayoutChild.child.run("weights")
     }
 
-    @Test func everyRowsTextAndKeycapStayInsideItsOwnRowAtEveryStepOfEveryMove() throws {
+    @Test func everyRowsTextAndKeycapStayInsideItsOwnGrownRowAtEveryStepOfEveryMove() throws {
         try DockMagnifyLayoutChild.child.run("insideOwnRow")
     }
 
@@ -105,9 +105,11 @@ private enum DockMagnifyLayoutChild {
                                    "\(label) primary width at scale 1 vs its width in the regular font", tolerance: 1)
                         Check.expect(resting.primary.width >= naturalWidth(model.rows[index]) - 1,
                                      "\(label) primary text cut: drawn \(resting.primary.width), natural \(naturalWidth(model.rows[index]))")
-                        Check.inside(peak.primary, frame, "\(label) primary at peak")
-                        if let description = peak.description { Check.inside(description, frame, "\(label) description") }
-                        if let action = peak.action { Check.inside(action, frame, "\(label) action") }
+                        Check.grown(view.selectionFrame, frame, peak.scale, label)
+                        let grown = view.selectionFrame ?? .zero
+                        Check.inside(peak.primary, grown, "\(label) primary at peak")
+                        if let description = peak.description { Check.inside(description, grown, "\(label) description") }
+                        if let action = peak.action { Check.inside(action, grown, "\(label) action") }
                         if model.rows[index].action != nil { Check.expect(peak.action != nil, "\(label) selected shows no action area") }
                         if let description = peak.description, let action = peak.action {
                             Check.expect(action.minX - description.maxX >= 12,
@@ -137,24 +139,25 @@ private enum DockMagnifyLayoutChild {
                 }
             }
 
+            static func column(_ view: CandidateView, _ count: Int, _ label: String) {
+                for index in 0..<count {
+                    for other in 0..<index where abs(view.magnifyScale(index) - view.magnifyScale(other)) < 1e-6 {
+                        Check.near(Rig.parts(view, index).primary.minX, Rig.parts(view, other).primary.minX,
+                                   "\(label) rows \(other) and \(index) at the same scale: primary minX")
+                    }
+                }
+            }
+
             static func leftEdge() {
                 for (name, model) in panels {
                     let view = Rig.rest(model)
                     for selected in 0..<model.rows.count {
                         view.model.highlighted = selected
                         Check.near(view.magnifyScale(selected), 1.12, "\(name) row \(selected) scale when selected")
-                        let edges = (0..<model.rows.count).map { Rig.parts(view, $0).primary.minX }
-                        for (index, edge) in edges.enumerated() {
-                            Check.near(edge, edges[0], "\(name) row \(index) primary minX with row \(selected) selected")
-                        }
+                        column(view, model.rows.count, "\(name) selected \(selected)")
                     }
                 }
-                Rig.each(Fixtures.commandPanel(), from: 0, to: 4) { view, step in
-                    let edges = (0..<7).map { Rig.parts(view, $0).primary.minX }
-                    for (index, edge) in edges.enumerated() {
-                        Check.near(edge, edges[0], "step \(step) row \(index) primary minX (focus \(String(describing: view.magnifyFocus)))")
-                    }
-                }
+                Rig.each(Fixtures.commandPanel(), from: 0, to: 4) { view, step in column(view, 7, "step \(step)") }
             }
 
             static func anchored() {
@@ -166,9 +169,9 @@ private enum DockMagnifyLayoutChild {
                         let resting = Rig.parts(view, index)
                         view.model.highlighted = index
                         let peak = Rig.parts(view, index)
+                        let middle = view.rowFrame(index)?.midY ?? 0
                         Check.near(peak.scale, 1.12, "\(name) row \(index) scale when selected")
-                        Check.near(peak.primary.minX, resting.primary.minX, "\(name) row \(index) primary minX at 1.12 vs 1")
-                        Check.near(peak.baseline, resting.baseline, "\(name) row \(index) baseline at 1.12 vs 1")
+                        Check.near(peak.baseline - middle, 1.12 * (resting.baseline - middle), "\(name) row \(index) baseline from the row's middle at 1.12 vs 1")
                     }
                 }
             }
@@ -186,8 +189,8 @@ private enum DockMagnifyLayoutChild {
                             Check.expect(false, "\(name) row \(index) has no keycap")
                             continue
                         }
-                        Check.near(after.midX, before.midX, "\(name) row \(index) keycap midX")
-                        Check.near(after.midY, before.midY, "\(name) row \(index) keycap midY")
+                        let middle = view.rowFrame(index)?.midY ?? 0
+                        Check.near(after.midY - middle, 1.12 * (before.midY - middle), "\(name) row \(index) keycap midY from the row's middle")
                         Check.near(after.width, 1.12 * before.width, "\(name) row \(index) keycap width")
                         Check.near(after.height, 1.12 * before.height, "\(name) row \(index) keycap height")
                     }
@@ -217,12 +220,15 @@ private enum DockMagnifyLayoutChild {
                         let label = "\(name) row \(index)"
                         Check.near(peak.scale, 1.12, "\(label) scale when selected")
                         if let before = resting.description, let after = peak.description {
-                            Check.near(after.width, before.width, "\(label) description width")
-                            Check.near(after.height, before.height, "\(label) description height")
+                            Check.near(after.width, 1.12 * before.width, "\(label) description width", tolerance: 1)
+                            Check.near(after.height, 1.12 * before.height, "\(label) description height")
                         } else {
                             Check.expect((resting.description == nil) == (peak.description == nil), "\(label) description present only at some selections")
                         }
-                        if let before = resting.action, let after = peak.action { Check.same(after, before, "\(label) action area") }
+                        if let before = resting.action, let after = peak.action {
+                            Check.near(after.width, 1.12 * before.width, "\(label) action width")
+                            Check.near(after.height, 1.12 * before.height, "\(label) action height")
+                        }
                     }
                 }
             }
@@ -234,24 +240,18 @@ private enum DockMagnifyLayoutChild {
                     for index in 0..<model.rows.count {
                         view.model.highlighted = index
                         Check.near(view.magnifyScale(index), 1.12, "\(name) row \(index) scale when selected")
-                        guard let selection = view.selectionFrame, let frame = view.rowFrame(index) else {
-                            Check.expect(false, "\(name) row \(index): no selectionFrame or rowFrame")
-                            continue
-                        }
-                        Check.same(selection, frame, "\(name) selectionFrame at rest vs rowFrame(\(index))")
+                        let label = "\(name) selectionFrame at rest on row \(index)"
+                        if model.horizontal { Check.cell(view.selectionFrame, view.rowFrame(index), 1.12, label) }
+                        else { Check.grown(view.selectionFrame, view.rowFrame(index), 1.12, label) }
                     }
                 }
                 let model = Fixtures.commandPanel()
                 let still = Rig.shown(model, selected: 3, reduceMotion: true)
                 Rig.select(still, model, 5)
-                Check.same(still.view.selectionFrame ?? .zero, still.view.rowFrame(5) ?? .zero, "selectionFrame at once with Reduce Motion")
+                Check.grown(still.view.selectionFrame, still.view.rowFrame(5), 1.12, "selectionFrame at once with Reduce Motion")
                 for (from, to) in [(0, 1), (0, 5), (5, 2)] {
                     Rig.each(model, from: from, to: to, steps: 16) { view, step in
-                        guard let selection = view.selectionFrame, let target = view.rowFrame(to) else {
-                            Check.expect(false, "step \(step): no selectionFrame")
-                            return
-                        }
-                        Check.same(selection, target, "\(from)->\(to) step \(step) selectionFrame vs rowFrame(\(to)) (the highlight moves at once)")
+                        Check.grown(view.selectionFrame, view.rowFrame(to), view.magnifyScale(to), "\(from)->\(to) step \(step) (the highlight moves at once)")
                     }
                 }
             }
@@ -295,7 +295,8 @@ private enum DockMagnifyLayoutChild {
                         Check.expect(action.minX - description.maxX >= 12, "selected \(selected) gap to the action: expected at least 12, saw \(action.minX - description.maxX)")
                     }
                     if let description = long.description {
-                        Check.expect(description.maxX - long.primary.minX <= 520.5, "selected \(selected) text area \(description.maxX - long.primary.minX) is over 520")
+                        let area = (description.maxX - long.primary.minX) / long.scale
+                        Check.expect(area <= 520.5, "selected \(selected) text area \(area) at scale 1 is over 520")
                     }
                     for index in [0, 2] {
                         Check.expect(Rig.parts(view, index).descriptionText == model.rows[index].comment, "short row \(index) must keep its whole description")
@@ -325,16 +326,23 @@ private enum DockMagnifyLayoutChild {
             static func descriptionStart() {
                 for (name, model) in panels {
                     let count = model.rows.count
+                    let rest = Rig.rest(model)
+                    let offsets = (0..<count).map { index -> CGFloat? in
+                        let parts = Rig.parts(rest, index)
+                        return parts.description.map { $0.minX - parts.primary.minX }
+                    }
                     func check(_ view: CandidateView, _ label: String) {
                         for index in 0..<count {
                             let parts = Rig.parts(view, index)
-                            guard let description = parts.description else { continue }
-                            let expected = parts.primary.minX + ceil(1.12 * Fixtures.width(model.rows[index], selected: true)) + 6
-                            Check.near(description.minX, expected, "\(name) row \(index) description minX \(label)", tolerance: 1)
+                            guard let description = parts.description, let offset = offsets[index] else { continue }
+                            Check.near(description.minX - parts.primary.minX, parts.scale * offset,
+                                       "\(name) row \(index) primary to description \(label)", tolerance: 1)
+                            Check.expect(description.minX >= parts.primary.maxX + 5 * parts.scale - 1,
+                                         "\(name) row \(index) description overlaps the primary text \(label)")
                         }
                     }
+                    check(rest, "with nothing highlighted")
                     let view = Rig.rest(model)
-                    check(view, "with nothing highlighted")
                     for selected in 0..<count {
                         view.model.highlighted = selected
                         check(view, "with row \(selected) selected")
@@ -376,16 +384,15 @@ private enum DockMagnifyLayoutChild {
                     for (from, to) in [(0, 1), (0, last), (last, 1)] {
                         Rig.each(model, from: from, to: to, steps: 16) { view, step in
                             for index in 0...last {
-                                guard let frame = view.rowFrame(index) else { continue }
+                                guard let resting = view.rowFrame(index) else { continue }
                                 let parts = Rig.parts(view, index)
+                                let frame = model.horizontal ? resting : Check.band(resting, view.magnifyScale(index), in: view.bounds)
                                 Check.inside(parts.primary, frame, "\(name) \(from)->\(to) step \(step) row \(index) primary")
                                 if let keycap = parts.keycap { Check.inside(keycap, frame, "\(name) \(from)->\(to) step \(step) row \(index) keycap") }
                             }
-                            guard let selection = view.selectionFrame, let target = view.rowFrame(to) else {
-                                Check.expect(false, "\(name) step \(step): no selectionFrame")
-                                return
-                            }
-                            Check.same(selection, target, "\(name) \(from)->\(to) step \(step) selectionFrame vs rowFrame(\(to))")
+                            let label = "\(name) \(from)->\(to) step \(step) selectionFrame on row \(to)"
+                            if model.horizontal { Check.cell(view.selectionFrame, view.rowFrame(to), view.magnifyScale(to), label) }
+                            else { Check.grown(view.selectionFrame, view.rowFrame(to), view.magnifyScale(to), label) }
                         }
                     }
                 }
@@ -429,8 +436,10 @@ private enum DockMagnifyLayoutChild {
                     let parts = Rig.parts(view, 0)
                     guard let frame = view.rowFrame(0) else { continue }
                     Check.near(parts.scale, 1.12, "\(label): scale of the selected row")
-                    Check.expect(parts.primary.maxX <= frame.maxX - 8 + 0.5,
-                                 "\(label): primary.maxX expected at most \(frame.maxX - 8) (row inset 8), saw \(parts.primary.maxX)")
+                    Check.grown(view.selectionFrame, frame, 1.12, label)
+                    let edge = (view.selectionFrame ?? .zero).maxX
+                    Check.expect(parts.primary.maxX <= edge - 8 + 0.5,
+                                 "\(label): primary.maxX expected at most \(edge - 8) (row inset 8), saw \(parts.primary.maxX)")
                     if withAction {
                         if let action = parts.action {
                             Check.expect(action.minX - parts.primary.maxX >= 12 - 0.5,

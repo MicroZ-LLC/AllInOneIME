@@ -3,7 +3,7 @@ import Testing
 
 @Suite(.serialized)
 struct DockMagnifyStripSlotsTests {
-    @Test func theStripsSlotsAreFixedWideEnoughForThePeakAndKeepSixPointsBetweenThem() throws {
+    @Test func theStripsSlotsAreFixedWideEnoughForTheWholePillsPeakAndKeepSixPointsBetweenThem() throws {
         try DockMagnifyStripSlotsChild.child.run("slots")
     }
 
@@ -30,7 +30,7 @@ private enum DockMagnifyStripSlotsChild {
                     Check.expect(view.contentSize == size, "\(label) contentSize expected \(size), saw \(view.contentSize)")
                 }
                 for index in 0..<count {
-                    Check.near(plain[index].width, 2 * CandidateView.Metrics.pillInsetX + ceil(1.12 * width(index)), "slot \(index) width", tolerance: 1)
+                    Check.near(plain[index].width, 1.12 * (2 * CandidateView.Metrics.pillInsetX + width(index)), "slot \(index) width", tolerance: 1.01)
                 }
                 for index in 1..<count {
                     Check.near(plain[index].minX - plain[index - 1].maxX, CandidateView.Metrics.pillGap, "gap between slots \(index - 1) and \(index)")

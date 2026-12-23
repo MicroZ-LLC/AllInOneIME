@@ -49,8 +49,6 @@ public enum MagicKeyPalette {
         return result
     }
 
-    public static func caret(accent: RGB, dark: Bool) -> RGB { legible(accent, on: keyFaces(dark: dark), minimum: 3, dark: dark) }
-
     public static func contrast(_ first: RGB, _ second: RGB) -> Double {
         let (light, dark) = (max(first.luminance, second.luminance), min(first.luminance, second.luminance))
         return (light + 0.05) / (dark + 0.05)

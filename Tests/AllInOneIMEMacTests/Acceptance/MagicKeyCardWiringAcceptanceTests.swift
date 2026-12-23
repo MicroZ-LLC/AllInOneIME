@@ -22,8 +22,7 @@ struct MagicKeyCardWiringAcceptanceTests {
 
     @Test func theTextsComeFromTheCoreAndTheOldHintRowIsGone() throws {
         let card = try Self.card()
-        for call in ["MagicKeyText.cardLine(", "MagicKeyText.cardExample(", "MagicKeyText.cardAlsoCharacter(",
-                     "MagicKeyText.cardTaken(", "MagicKeyText.cardTakenNext(", "MagicKeyText.cardTakenOff("] {
+        for call in ["MagicKeyText.cardLine(", "MagicKeyText.cardExample(", "MagicKeyText.cardTakenOff("] {
             #expect(card.contains(call), "MagicKeyCard.swift doesn't call \(call)")
         }
         for old in ["cardNote", "cardWarning", "命令面板", "command panel", "arrow.right", "tr(\"例如 \"", "tr(\"例如", "\"e.g. \""] {
@@ -38,28 +37,24 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(!card.contains("\"~\"") && !card.contains("\"⌥␣\"") && !card.contains("\"⌥Space\""))
     }
 
-    @Test func theExampleLineKeepsTheMonospacedTranslateAndAddsTheCharacterOnlyWhileItIsOn() throws {
+    @Test func theExampleLineKeepsTheMonospacedTranslateAndNeverAddsTheCharacter() throws {
         let card = try Self.card()
         #expect(card.contains("translate") && card.contains(".monospaced()"))
-        let also = try #require(card.range(of: "MagicKeyText.cardAlsoCharacter("))
-        let before = card[..<also.lowerBound].suffix(400)
-        #expect(before.contains("commandTriggerOn"), "cardAlsoCharacter is not guarded by commandTriggerOn: \(before)")
-        #expect(card.contains("\"·\""))
+        let example = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func example(", in: card)))
+        #expect(!example.contains("trigger") && !example.contains("cardAlsoCharacter"), "the example still names the character: \(example)")
+        #expect(!example.contains("\"·\""), "the example still has a second part: \(example)")
     }
 
-    @Test func theTakenCardHasTheWarningTriangleThenOnePrimaryTextAndASecondaryNext() throws {
+    @Test func theTakenCardHasTheWarningTriangleThenOnePrimaryText() throws {
         let card = try Self.card()
         #expect(card.contains("exclamationmark.triangle.fill") && card.contains("MagicKeyPalette.warning"))
         #expect(!card.contains(".orange"), "the triangle is still .orange")
         #expect(card.contains("case let .taken"))
-        let taken = try #require(card.range(of: "MagicKeyText.cardTaken("))
+        let taken = try #require(card.range(of: "MagicKeyText.cardTakenOff("))
         let afterTaken = card[taken.lowerBound...].prefix(700)
-        #expect(afterTaken.contains(".primary"), "cardTaken is not in the primary colour: \(afterTaken)")
-        let next = try #require(card.range(of: "MagicKeyText.cardTakenNext("))
-        let afterNext = card[next.lowerBound...].prefix(500)
-        #expect(afterNext.contains("MagicKeyPalette.secondaryText"), "cardTakenNext is not in the palette's secondary colour: \(afterNext)")
-        #expect(card.contains("MagicKeyText.sentences("))
-        #expect(card.contains("commandTriggerOn"))
+        #expect(afterTaken.contains(".primary"), "cardTakenOff is not in the primary colour: \(afterTaken)")
+        let line = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func taken(", in: card)))
+        #expect(!line.contains("MagicKeyPalette.secondaryText") && !line.contains("MagicKeyText.sentences("), "a second sentence is still there: \(line)")
     }
 
     @Test func theCardLineIsSecondary() throws {

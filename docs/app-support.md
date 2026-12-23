@@ -63,7 +63,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Notes | Tested | Window text read. |
 | Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Run on screen with the real feature in 0.7.7 and 0.7.8; not run again on 2026-12-17. |
 | Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read, if it was off, and back off after. In earlier versions nothing was read. |
-| Lark 8.11 | Not tested | Conversation read, from what the code does after 2026-12-19, when it was tested and only its sidebar was there: Lark shows its chat only once the system accessibility switch that Teams needs is on, and the input method now turns it on for the read, if it was off, and back off after. Not run on screen since. |
+| Lark 8.11 | Tested | Conversation read, from 0.7.9. Run on screen with the real feature on 2026-12-22, in a chat with one short message; not in a long chat. Lark shows its chat only once the system accessibility switch that Teams needs is on; the input method turns it on for the read, if it was off, and back off after, so a read takes 3 to 4 s. In earlier versions nothing was read. |
 | Zoom 7.2.5 | No | Its chat view gives Accessibility no text (buttons only). Cannot be fixed on our side. |
 | WeChat 4.2 | No | It gives Accessibility no text. Cannot be fixed on our side. Use a screenshot (⌃⇧⌘4 or WeChat's own) or copied text, then ⌃V in `@reply`. |
 | Other Chromium browsers (Edge, Brave, Arc, Vivaldi, Opera, Chromium, Yandex, Whale) | By design | Read as Chrome is. |
@@ -170,7 +170,7 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   the paste guard, and clipboard history with Tab worked. The magic key in an empty box and the kept draft did not;
   both are changed by code after that test and not yet tested on screen again. ⏎ on a row was not tested: with
   Accessibility allowed it never reaches any app, and without it Lark is now kept from it as Slack is.
-- **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app. The character opens the commands at the start of a line in every app and input; with None chosen only the key combination does (from the code, not tested on screen).
+- **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app. It replaces the character, which opens the commands at the start of a line in every app and input while no key combination is set (from the code, not tested on screen). When another app uses the same combination and you chose **Use anyway**, that app keeps it outside text fields, except in browsers, Electron apps, Lark, Teams and terminals: the input method can't tell reliably there whether a text field has the focus, so it takes the key.
 
 ## How to tell for an app that is not listed
 

@@ -1,3 +1,4 @@
+import AllInOneIMECore
 import AppKit
 import Foundation
 
@@ -93,7 +94,7 @@ public final class ItemIcons: @unchecked Sendable {
     public static func finderIcon(_ path: String, size: CGFloat = size) -> NSImage? {
         guard Mounts().isLocal(path), FileManager.default.fileExists(atPath: path) else { return nil }
         let icon = NSWorkspace.shared.icon(forFile: path)
-        let pixels = Int(size * scale)
+        let pixels = Int((size * CGFloat(RowMagnification.peak) * scale).rounded(.up))
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }

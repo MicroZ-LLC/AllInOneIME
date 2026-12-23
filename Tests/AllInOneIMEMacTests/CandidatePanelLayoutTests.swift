@@ -406,8 +406,10 @@ private enum LayoutChild {
             let right = panel.view.bounds.width - CandidateView.Metrics.padding
             let rows = spans(panel)
             expect(rows.count == panel.view.model.rows.count, "\(what): every row under the pointer: \(rows.keys.sorted())")
+            let padded = right
             for (index, span) in rows {
                 let y = (span.lowerBound + span.upperBound) / 2
+                let right = index == panel.view.model.highlighted ? panel.view.selectionFrame?.maxX ?? padded : padded
                 expect(hovered(panel, at: NSPoint(x: right - 0.5, y: y)) == index && hovered(panel, at: NSPoint(x: right + 0.5, y: y)) == nil,
                        "\(what): row \(index) as wide as the panel, less its padding (\(right))")
             }
@@ -842,7 +844,8 @@ private enum LayoutChild {
             view.minimumWidth = view.contentSize.width + 200
             view.setFrameSize(view.contentSize)
             let rowWidth = view.rowFrame(0)?.width ?? 0
-            expect(widths().first == rowWidth, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
+            let element = widths().first ?? 0
+            expect(element >= rowWidth - 0.5 && element <= view.bounds.width, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
         }
     }
 

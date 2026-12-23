@@ -15,10 +15,13 @@ public struct KeyTapState: Sendable {
     public var chord: (keyCode: Int64, flags: UInt64)?
     public private(set) var takenKeys: Set<Int64> = []
     public private(set) var mainBehind = false
+    public private(set) var noTextField = false
+    public private(set) var focusEpoch: UInt64 = 0
 
     static let v: Int64 = 9
     private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
                                         VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab].map(Int64.init))
+    private static let focusKeys = Set([VirtualKey.tab, VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.escape].map(Int64.init))
     static let held = CGEventFlags([.maskShift, .maskControl, .maskAlternate, .maskCommand]).rawValue
 
     public init() {}
@@ -29,11 +32,33 @@ public struct KeyTapState: Sendable {
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
         takenKeys.removeAll()
         mainBehind = false
+        focusMayMove()
     }
 
     public mutating func detach() {
         (attached, wantsKeys, mainBehind, suggestionOnly) = (false, false, false, false)
         takenKeys.removeAll()
+        focusMayMove()
+    }
+
+    @discardableResult
+    public mutating func focusMayMove() -> UInt64 {
+        noTextField = false
+        focusEpoch &+= 1
+        return focusEpoch
+    }
+
+    public mutating func focusTold(noTextField: Bool, epoch: UInt64) {
+        guard attached, epoch == focusEpoch else { return }
+        self.noTextField = noTextField
+    }
+
+    public func mayMoveFocus(keyCode: Int64, flags: UInt64) -> Bool {
+        guard attached, let chord else { return false }
+        let modifiers = flags & Self.held
+        if keyCode == chord.keyCode && modifiers == chord.flags { return false }
+        let commandOrControl = CGEventFlags([.maskCommand, .maskControl]).rawValue
+        return noTextField || Self.focusKeys.contains(keyCode) || modifiers & commandOrControl != 0
     }
 
     public mutating func route(keyDown: Bool, keyCode: Int64, flags: UInt64) -> Route {
@@ -41,7 +66,7 @@ public struct KeyTapState: Sendable {
         guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
         let modifiers = flags & Self.held
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
-        let chord = self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false
+        let chord = (wantsKeys || !noTextField) && (self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false)
         guard wantsKeys || controlV || chord else { return .pass }
         guard mainBehind else { return .askMain }
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly

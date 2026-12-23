@@ -79,6 +79,16 @@ extension SelfTest {
         SettingsImage.render(model, page: .about, to: off) { _ = pump(timeout: $0) { false } }
         check(FileManager.default.fileExists(atPath: off.path), "…and with checking off")
         check(Config.default.checkForUpdates, "checking for updates is on by default")
+        testInstallingSetting(model, snapshotDirectory: snapshotDirectory)
+    }
+
+    private static func testInstallingSetting(_ model: SettingsModel, snapshotDirectory: URL) {
         check(Config.default.notifiesUpdates, "…and so is its notification")
+        check(Config.default.installsUpdates, "…and installing them")
+        (model.config.checkForUpdates, model.config.installsUpdates) = (true, false)
+        let manual = snapshotDirectory.appendingPathComponent("settings-about-update-not-installing.png")
+        try? FileManager.default.removeItem(at: manual)
+        SettingsImage.render(model, page: .about, to: manual) { _ = pump(timeout: $0) { false } }
+        check(FileManager.default.fileExists(atPath: manual.path), "the About page renders with installing updates off")
     }
 }
