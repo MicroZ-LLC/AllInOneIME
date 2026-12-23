@@ -47,7 +47,8 @@ public struct FieldReading {
             if let read = Self.selection(in: target) {
                 fieldLog.notice("selection read (IMK, \(read.text.count) characters)")
                 context.selection = Composer.Selection(text: read.text, range: read.range.location..<NSMaxRange(read.range))
-            } else if let selectionMayBeUntold {
+            }
+            if context.selection.map({ Composer.Selection.isNone($0.text) }) ?? true, let selectionMayBeUntold {
                 context.selectionFollows = selectionMayBeUntold(target, chromiumApp(context.field?.app))
             }
         }
@@ -133,10 +134,6 @@ public struct FieldReading {
             return nil
         }
         guard let text = client.attributedSubstring(from: range)?.string, !text.isEmpty else { return nil }
-        guard !Composer.Selection.isNone(text) else {
-            fieldLog.notice("selection not read: only blanks, \(range.length) UTF-16 units")
-            return nil
-        }
         return (text, range)
     }
 }
