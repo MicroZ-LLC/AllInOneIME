@@ -408,6 +408,8 @@ enum WV {
         case ("front", 5) where parts[1] == "script": scripted(kind: parts[2], tree: parts[3], script: parts[4])
         case ("wakes", 2): wakes(parts[1])
         case ("coldwakes", 2): coldWakes(parts[1])
+        case ("gray", _): gray(Array(parts.dropFirst()))
+        case ("hidden", 2): hiddenBox(parts[1])
         default: fail("unknown way \(way)")
         }
         exit(0)
@@ -417,6 +419,8 @@ enum WV {
 \#(LarkClockChild.source)
 \#(LarkFrontContextChild.source)
 \#(LarkWebAreaWaitChild.source)
+\#(SuggestionGrayChild.source)
+\#(HiddenEditorBoxChild.source)
 MainActor.assumeIsolated { WV.main() }
 exit(0)
 """#
