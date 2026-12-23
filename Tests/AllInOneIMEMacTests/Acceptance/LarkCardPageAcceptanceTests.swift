@@ -13,7 +13,13 @@ struct LarkCardPage: CustomTestStringConvertible, Sendable {
     let layout: Layout
     let message: CGFloat
     let gap: CGFloat
-    var testDescription: String { "\(layout.rawValue), a message \(message) points high, \(gap) points between the cards" }
+    var inRows = false
+    var tellsTheMessagesFrame = true
+
+    var testDescription: String {
+        let row = inRows ? ", each card in a row as wide as the page" : "", frame = tellsTheMessagesFrame ? "" : ", no frame told for the message"
+        return "\(layout.rawValue), a message \(message) points high, \(gap) points between the cards\(row)\(frame)"
+    }
 
     var messages: [String] { Array(Self.own.prefix(Int(message / 28))) }
 
@@ -26,13 +32,21 @@ struct LarkCardPage: CustomTestStringConvertible, Sendable {
     func page() -> [LarkNode] {
         let (other, own) = cards
         let column = CGRect(x: LarkReal.column.minX, y: other.minY, width: LarkReal.column.width, height: LarkReal.column.maxY - other.minY)
-        var nodes = [LarkConversation.group(at: 11, frame: LarkReal.web), LarkConversation.group(at: 12, frame: column)]
-        nodes += [LarkConversation.group(at: 13, frame: other)] + Self.part(Self.other, at: 14, in: other)
-        nodes.append(LarkConversation.group(at: 13, frame: own))
-        let part = Self.part(messages, at: 14, in: CGRect(x: own.minX, y: own.minY, width: own.width, height: message))
-        nodes += layout == .everyPartIsInTheCard ? LarkConversation.shifted(Array(part.dropFirst()), by: -1) : part
+        var part = Self.part(messages, at: 14, in: CGRect(x: own.minX, y: own.minY, width: own.width, height: message))
+        if !tellsTheMessagesFrame { for index in part.indices { part[index].frame = nil } }
         let reply = Self.reply.aroundTheBox(at: 14)
-        return nodes + (layout == .theReplyBoxHasItsOwnFrame ? reply : LarkConversation.shifted(Array(reply.dropFirst()), by: -1))
+        let card = [LarkConversation.group(at: 13, frame: own)]
+            + (layout == .everyPartIsInTheCard ? LarkConversation.shifted(Array(part.dropFirst()), by: -1) : part)
+            + (layout == .theReplyBoxHasItsOwnFrame ? reply : LarkConversation.shifted(Array(reply.dropFirst()), by: -1))
+        let above = [LarkConversation.group(at: 13, frame: other)] + Self.part(Self.other, at: 14, in: other)
+        return [LarkConversation.group(at: 11, frame: LarkReal.web), LarkConversation.group(at: 12, frame: column)]
+            + placed(above, from: other.minY, to: own.minY) + placed(card, from: own.minY, to: own.maxY)
+    }
+
+    private func placed(_ card: [LarkNode], from top: CGFloat, to bottom: CGFloat) -> [LarkNode] {
+        guard inRows else { return card }
+        let row = CGRect(x: LarkReal.column.minX, y: top, width: LarkReal.column.width, height: bottom - top)
+        return [LarkConversation.group(at: 13, frame: row)] + LarkConversation.shifted(card, by: 1)
     }
 
     private static func part(_ texts: [String], at depth: Int, in card: CGRect) -> [LarkNode] {
@@ -68,6 +82,22 @@ struct LarkCardPageAcceptanceTests {
     func aReplyBoxWhosePartsAreDirectlyInTheCardNeverGetsTheTextOfTheCardAbove(message: CGFloat, gap: CGFloat) {
         for layout in [LarkCardPage.Layout.thePartsOfTheReplyBoxAreInTheCard, .everyPartIsInTheCard] {
             Self.expectItsOwnMessageOrNothing(LarkCardPage(layout: layout, message: message, gap: gap))
+        }
+    }
+
+    @Test(arguments: messages, gaps)
+    func aCardInARowAsWideAsThePageNeverGetsTheTextOfTheCardAbove(message: CGFloat, gap: CGFloat) {
+        let long = LarkCardPage(layout: .theReplyBoxHasItsOwnFrame, message: 300, gap: gap, inRows: true)
+        LarkPane.expectTranscript(LarkPane.outcome(long.page()), "control: \(long)", long.messages)
+        for layout in LarkCardPage.Layout.allCases {
+            Self.expectItsOwnMessageOrNothing(LarkCardPage(layout: layout, message: message, gap: gap, inRows: true))
+        }
+    }
+
+    @Test(arguments: messages)
+    func aCardWhoseMessageDoesNotTellItsFrameNeverGetsTheTextOfTheCardAbove(message: CGFloat) {
+        for layout in LarkCardPage.Layout.allCases {
+            Self.expectItsOwnMessageOrNothing(LarkCardPage(layout: layout, message: message, gap: 0, tellsTheMessagesFrame: false))
         }
     }
 
