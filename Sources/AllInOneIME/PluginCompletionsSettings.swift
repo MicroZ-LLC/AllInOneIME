@@ -350,7 +350,7 @@ struct ScriptCompletionView: View {
                 }
                 Toggle("", isOn: Binding(get: { on }, set: { model.setCompletionSource(source, of: command, enabled: $0) }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    .accessibilityLabel(model.config.commandTrigger + command.name + " " + title)
+                    .accessibilityLabel(model.config.commandPrefix + command.name + " " + title)
                     .disabled(state.cantTurnOn != nil && !on)
             }
             Group {

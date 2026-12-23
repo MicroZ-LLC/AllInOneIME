@@ -60,7 +60,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
         } message: {
             if let removing {
-                let (name, folder) = (model.config.commandTrigger + removing.name, ExtensionStore.abbreviated(removing.directory.path))
+                let (name, folder) = (model.config.commandPrefix + removing.name, ExtensionStore.abbreviated(removing.directory.path))
                 Text(tr("\(name)：它的文件夹（\(folder)）会移到废纸篓，还可以从那里放回来。",
                         "\(name): its folder (\(folder)) goes to the Trash, so you can still put it back."))
             }
@@ -76,7 +76,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
         } message: {
             if let addon = removingAddon {
-                let name = model.config.commandTrigger + addon.id
+                let name = model.config.commandPrefix + addon.id
                 Text(tr("\(name) 不再出现在命令列表里；随时可以在这里装回来。", "\(name) leaves the command list; you can install it here again at any time."))
             }
         }
@@ -121,7 +121,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
         case let .refused(index):
             if let refused = contents.refused(index) {
-                ReasonStage(title: refused.name ?? "?", name: model.config.commandTrigger + (refused.name ?? "?"), reason: UIText.describe(refused),
+                ReasonStage(title: refused.name ?? "?", name: model.config.commandPrefix + (refused.name ?? "?"), reason: UIText.describe(refused),
                             compact: compact) { actions.removeRefused(refused) }
             }
         case .add: AddCommandStage(compact: compact, canSave: model.canSave, add: actions.add)

@@ -88,7 +88,7 @@ struct CommandsBelowTiles<Extensions: View>: View {
 
 extension SettingsModel {
     func matches(_ command: ScriptCommand, _ query: String) -> Bool {
-        CommandShelf.matches([config.commandTrigger + (extensionNames[command.id] ?? command.name), command.title, command.description ?? ""], query: query)
+        CommandShelf.matches([config.commandPrefix + (extensionNames[command.id] ?? command.name), command.title, command.description ?? ""], query: query)
     }
 
     func matches(_ bundle: ExtensionBundle, _ query: String) -> Bool {

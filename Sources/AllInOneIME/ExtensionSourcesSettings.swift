@@ -147,7 +147,7 @@ struct ExtensionSourcesSection: View {
     private func loaded(_ source: ExtensionSource, folder: String, bundle: String?, trusted: Bool, enabled: Bool) -> String {
         if let shown = Self.shownLoaded?[source.url] { return tr("已加载：", "Loaded: ") + shown.joined(separator: " ") }
         func listed(_ name: String, offeredAs: String?, hidden: Bool, on: Bool) -> String {
-            let trigger = model.config.commandTrigger
+            let trigger = model.config.commandPrefix
             if !on { return trigger + name + tr("（已关闭）", " (off)") }
             if hidden { return trigger + name + tr("（名字被占用，没有加载）", " (name taken, not loaded)") }
             return trigger + (offeredAs ?? name)
@@ -626,7 +626,7 @@ struct ExtensionSourceReviewView: View {
                 ForEach(review.commands, id: \.name) { command in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(UIText.commandTrigger + command.name).font(.body.monospaced())
+                            Text(UIText.commandPrefix + command.name).font(.body.monospaced())
                             Text(command.title)
                             Text(Self.output(command.output) + (command.background ? tr("，后台", ", background") : ""))
                                 .font(.caption).foregroundStyle(.secondary)
@@ -652,7 +652,7 @@ struct ExtensionSourceReviewView: View {
                 ForEach(review.snippets, id: \.name) { snippet in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(UIText.commandTrigger + snippet.name).font(.body.monospaced())
+                            Text(UIText.commandPrefix + snippet.name).font(.body.monospaced())
                             Text(snippet.text).lineLimit(1)
                             Text(tr("插入文字", "Insert text")).font(.caption).foregroundStyle(.secondary)
                         }

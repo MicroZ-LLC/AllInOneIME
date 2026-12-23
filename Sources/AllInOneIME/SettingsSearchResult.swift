@@ -6,7 +6,7 @@ enum SettingsSearchResult: Equatable {
     case builtin(Command)
 
     static func place(of command: Command, _ config: Config, plugins: [String]) -> String {
-        SettingsPage.commands.title + " › " + (command.isAddon ? CommandShelf.Tab.plugins.title + " › " : "") + config.commandTrigger + name(of: command, config, plugins)
+        SettingsPage.commands.title + " › " + (command.isAddon ? CommandShelf.Tab.plugins.title + " › " : "") + config.commandPrefix + name(of: command, config, plugins)
     }
 
     static func search(_ query: String, config: Config, plugins: [String] = []) -> [SettingsSearchResult] {

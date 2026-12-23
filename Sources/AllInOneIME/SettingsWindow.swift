@@ -18,7 +18,7 @@ final class SettingsModel: ObservableObject {
     var loadError: String? { store.loadError }
     var saveError: String? { store.saveError }
 
-    func triggered(_ text: String) -> String { UIText.triggered(text, trigger: config.commandTrigger) }
+    func triggered(_ text: String) -> String { config.triggered(text) }
     @Published private(set) var profiles: [String] = []
     @Published private(set) var testStatus: TestStatus = .idle
     @Published private(set) var keySources: [Provider: APIKeys.Source] = [:]
@@ -1619,7 +1619,7 @@ struct SettingsView: View {
                 commandToDelete = nil
             }
         } message: {
-            if let command = commandToDelete { Text(command.shownName(trigger: model.config.commandTrigger)) }
+            if let command = commandToDelete { Text(command.shownName(trigger: model.config.commandPrefix)) }
         }
         .confirmationDialog(tr("移除这个命令？", "Remove this command?"),
                             isPresented: Binding(get: { refusedToDelete != nil }, set: { if !$0 { refusedToDelete = nil } })) {
@@ -1628,7 +1628,7 @@ struct SettingsView: View {
                 refusedToDelete = nil
             }
         } message: {
-            if let refused = refusedToDelete { Text(model.config.commandTrigger + (refused.name ?? "?")) }
+            if let refused = refusedToDelete { Text(model.config.commandPrefix + (refused.name ?? "?")) }
         }
         .onChange(of: model.config.awsProfile) { model.save() }
         .onChange(of: model.config.provider) {
@@ -2419,9 +2419,8 @@ extension SettingsView {
                 .font(.caption).foregroundStyle(Color.quietText)
         }
         if let error = model.extensionError { Text(error).foregroundStyle(Color.errorText) }
-        Text(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
-                "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")
-                .replacingOccurrences(of: "@", with: model.config.commandTrigger))
+        Text(model.triggered(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
+                                "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")))
             .font(.caption).foregroundStyle(Color.quietText)
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -2486,7 +2485,7 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 2) {
             HStack {
                 LightTile(IconToken.script(command))
-                Text(model.config.commandTrigger + name).font(.body.monospaced()).foregroundStyle(on ? .primary : Color.quietText)
+                Text(model.config.commandPrefix + name).font(.body.monospaced()).foregroundStyle(on ? .primary : Color.quietText)
                 Text(command.title).lineLimit(1).foregroundStyle(on ? .primary : Color.quietText)
                 if command.source == .raycast { Text("Raycast").font(.caption).foregroundStyle(Color.quietText) }
                 Spacer()

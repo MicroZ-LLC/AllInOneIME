@@ -224,7 +224,7 @@ enum ExtensionSourceCommands {
             return fail(error)
         }
         UIText.choice = "en"
-        UIText.commandTrigger = config.commandTrigger
+        (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         let plugins = PluginStore.load().0
         let statuses = ExtensionSourceStatus.load(from: options.root.appendingPathComponent(ExtensionSources.statusFileName))
         let unreviewed = Set(ExtensionSources.untrustedFolders(in: config, statuses: statuses, root: options.root).map(ExtensionSources.comparable))
@@ -248,17 +248,17 @@ enum ExtensionSourceCommands {
             return sources.first { $0.1 == folder }?.0 ?? ExtensionStore.abbreviated(directory.path)
         }
         for command in index.commands {
-            let shown = config.commandTrigger + (names[command.id] ?? command.name)
+            let shown = config.commandPrefix + (names[command.id] ?? command.name)
             var note = ""
             if !enabled.contains(command) { note = "  [off]" } else if let problem = hidden[command.id] {
                 note = "  [left out: " + UIText.describe(problem, file: command.file) + "]"
             } else if command.hidesFromCommandList(config.hiddenFromCommandList) {
-                note = "  [not in the \(config.commandTrigger) list: suggestions only]"
+                note = config.triggered("  [not in the @ list: suggestions only]")
             }
             print("\(shown)\t\(command.output.rawValue)\t\(origin(command.extensionDirectory))\(note)")
         }
         for snippet in index.snippets {
-            let shown = config.commandTrigger + (snippetNames[snippet.id] ?? snippet.name)
+            let shown = config.commandPrefix + (snippetNames[snippet.id] ?? snippet.name)
             let folder = index.bundles.first { $0.name == snippet.bundle }?.folder
             let manifest = (folder ?? URL(fileURLWithPath: "/")).appendingPathComponent(ExtensionBundle.manifestName)
             var note = ""
