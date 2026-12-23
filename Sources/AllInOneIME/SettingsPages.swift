@@ -4,7 +4,7 @@ import SwiftUI
 extension SettingsView {
     @ViewBuilder var pageContent: some View {
         switch page {
-        case .week: EmptyView()
+        case .week, .commands: EmptyView()
         case .common:
             ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
             Section {} footer: {
@@ -18,9 +18,6 @@ extension SettingsView {
             if let agent = model.config.questionSessionAgent { MCPServersSection(model: model, agent: agent) }
             aiCommandsSection
             requestSection
-        case .commands:
-            commandsPage
-        case .plugins: EmptyView()
         case .agent:
             GroupTitle(group: page, back: backToCommands)
             AgentSettingsPage(model: model)

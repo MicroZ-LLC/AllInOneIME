@@ -19,7 +19,7 @@ enum SettingsSearchResult: Equatable {
         guard !words.isEmpty else { return [] }
         return Command.builtins.filter { command in
             let trigger = config.commandTrigger
-            let text = [trigger + command.name, trigger + name(of: command, config, plugins), BuiltinRow.title(of: command)]
+            let text = [trigger + command.name, trigger + name(of: command, config, plugins), BuiltinText.title(of: command)]
                 .joined(separator: " ").lowercased()
             return words.allSatisfy { text.contains($0) }
         }

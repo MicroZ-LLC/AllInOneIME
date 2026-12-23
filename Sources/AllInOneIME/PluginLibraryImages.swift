@@ -25,10 +25,12 @@ enum PluginLibraryImages {
                 let name = { (page: String) in "\(page)-\(chinese ? "zh" : "en")-\(dark ? "dark" : "light")" }
                 for (size, suffix) in [(NSSize(width: 880, height: 760), ""), (NSSize(width: 760, height: 480), "-small")] {
                     show(model, .library())
-                    snapshot(model, .commands, size, dark, output, name("commands") + suffix)
-                    snapshot(model, .plugins, size, dark, output, name("library") + suffix)
+                    for tab in CommandShelf.Tab.allCases {
+                        model.commandsPlace.open(tab)
+                        snapshot(model, size, dark, output, name("tab-" + tab.rawValue) + suffix)
+                    }
                 }
-                snapshot(model, .commands, NSSize(width: 880, height: 2000), dark, output, name("commands") + "-whole")
+                if options.contains("tabs") { continue }
                 atList(chinese: chinese, dark: dark, output, name("at-list"))
                 for state in State.all { snapshot(state, model, dark, output, name("state-" + state.name)) }
             }
@@ -40,7 +42,8 @@ enum PluginLibraryImages {
     private struct State {
         var name: String
         var plugin: String?
-        var shown = PluginLibraryPage.Shown()
+        var tile: CommandShelf.Tile?
+        var shown = CommandsShown()
         var entries: [PluginIndex.Entry]? = PluginLibraryImages.entries
         var installing: String?
         var fails = false
@@ -49,33 +52,34 @@ enum PluginLibraryImages {
         static func library() -> State { State(name: "library") }
 
         static var all: [State] {
-            let offline = PluginLibraryPage.Shown(typed: "12 * 3", run: { _, _, _ in .success("12 * 3 = 36") })
-            let waiting = PluginLibraryPage.Shown(typed: "AAPL")
-            let failing = PluginLibraryPage.Shown(typed: "12 *", run: { _, _, _ in .failure(PluginStageModel.failure(CommandRunner.RunError.failed(status: 1, message: "Unexpected end"))) })
+            let offline = CommandsShown(typed: "12 * 3", run: { _, _, _ in .success("12 * 3 = 36") })
+            let waiting = CommandsShown(typed: "AAPL")
+            let failing = CommandsShown(typed: "12 *", run: { _, _, _ in .failure(PluginStageModel.failure(CommandRunner.RunError.failed(status: 1, message: "Unexpected end"))) })
             return [
                 State(name: "trial", plugin: "calculator", shown: offline), State(name: "trial-small", plugin: "calculator", shown: offline, small: true),
                 State(name: "trial-error", plugin: "calculator", shown: failing), State(name: "update", plugin: "days"),
                 State(name: "online", plugin: "stock", shown: waiting),
-                State(name: "settings", plugin: "stock", shown: PluginLibraryPage.Shown(settings: true)),
+                State(name: "settings", plugin: "stock", shown: CommandsShown(settings: true)),
                 State(name: "local", plugin: "team"), State(name: "prompt", plugin: "emoji"),
-                State(name: "link", plugin: "define", shown: PluginLibraryPage.Shown(typed: "serendipity")),
+                State(name: "link", plugin: "define", shown: CommandsShown(typed: "serendipity")),
                 State(name: "installing", plugin: "xe", installing: "xe"),
                 State(name: "failed", plugin: "xe", fails: true),
                 State(name: "offline", entries: nil, fails: true),
                 State(name: "scrolled", plugin: "x", small: true), State(name: "scrolled-first-row", plugin: "bsky", small: true),
-                State(name: "settings-small", plugin: "stock", shown: PluginLibraryPage.Shown(settings: true), small: true),
+                State(name: "settings-small", plugin: "stock", shown: CommandsShown(settings: true), small: true),
                 State(name: "prompt-small", plugin: "emoji", small: true),
-                State(name: "search-builtin", shown: PluginLibraryPage.Shown(query: "translate")),
-                State(name: "search-nothing", shown: PluginLibraryPage.Shown(query: "qwertz")),
+                State(name: "search-builtin", shown: CommandsShown(query: "translate")),
+                State(name: "search-nothing", shown: CommandsShown(query: "qwertz")),
             ]
         }
     }
 
     private static func show(_ model: SettingsModel, _ state: State) {
-        PluginLibraryPage.shownForImage = state.shown
+        CommandsShown.forImage = state.shown
         let failures = state.fails ? offlineMessages() : nil
         model.showLibrary(state.entries, status: ["days": .update(from: "1.0.0")], error: state.plugin == nil ? failures?.library : nil)
-        model.route = SettingsRoute(plugin: state.plugin)
+        model.commandsPlace = CommandShelfPlace()
+        if let tile = state.tile ?? state.plugin.map({ .plugin($0) }) { model.commandsPlace.land(on: tile) }
         model.installingPlugin = state.installing
         model.installError = state.plugin.flatMap { plugin in failures.map { SettingsModel.InstallFailure(plugin: plugin, message: $0.install) } }
     }
@@ -113,11 +117,11 @@ enum PluginLibraryImages {
 
     private static func snapshot(_ state: State, _ model: SettingsModel, _ dark: Bool, _ output: URL, _ name: String) {
         show(model, state)
-        snapshot(model, .plugins, state.small ? NSSize(width: 760, height: 480) : NSSize(width: 880, height: 640), dark, output, name)
+        snapshot(model, state.small ? NSSize(width: 760, height: 480) : NSSize(width: 880, height: 640), dark, output, name)
     }
 
-    private static func snapshot(_ model: SettingsModel, _ page: SettingsPage, _ size: NSSize, _ dark: Bool, _ output: URL, _ name: String) {
-        let host = NSHostingView(rootView: SettingsView(model: model, page: page).environment(\.controlActiveState, .key))
+    private static func snapshot(_ model: SettingsModel, _ size: NSSize, _ dark: Bool, _ output: URL, _ name: String) {
+        let host = NSHostingView(rootView: SettingsView(model: model, page: .commands).environment(\.controlActiveState, .key))
         let window = KeyLookingWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size),
                               styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

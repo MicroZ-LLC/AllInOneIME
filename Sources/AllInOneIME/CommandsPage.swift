@@ -1,49 +1,53 @@
 import AllInOneIMECore
-import AllInOneIMEMac
 import SwiftUI
 
+struct CommandActions {
+    var add: () -> Void
+    var edit: (CustomCommand) -> Void
+    var remove: (CustomCommand) -> Void
+    var removeRefused: (CustomCommand.Refused) -> AnyView
+    var settings: (Command) -> (() -> Void)?
+    var languages: () -> Void
+}
+
 extension SettingsView {
-    @ViewBuilder var commandsPage: some View {
-        librarySection
-        builtinSection
-        installedPluginsSection
-        myCommandsSection
-        scriptExtensionsSection
-        ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
-    }
-
-    private var librarySection: some View {
-        Section {
-            CommandRow(model: model, row: .library, icon: IconToken(.symbol("puzzlepiece.extension", fallback: .plugin), color: .blue),
-                       title: SettingsPage.plugins.title, detail: librarySummary) {
-                open(.plugins, SettingsRoute(cameFrom: .library))
+    var commandsPage: some View {
+        PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) { query in
+            Form {
+                Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
+                    .disabled(!model.canSave)
+                if query.isEmpty {
+                    ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
+                }
             }
-            .settingsRow(.plugins, shown: model.spot)
-        } header: {
-            Text(SettingsPage.commands.title).font(.title2.bold()).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+            .modifier(FormInPage())
         }
     }
 
-    private var librarySummary: String {
-        let (installed, updates) = (model.plugins.count, model.pluginUpdates)
-        let have = installed == 0 ? tr("还没有安装插件", "No plugins installed yet") : tr("\(installed) 个已安装", "\(installed) installed")
-        guard updates > 0 else { return have }
-        return have + tr("，", ", ", key: "pluginLibrary.comma")
-            + (updates == 1 ? tr("1 个有更新", "1 update", key: "pluginLibrary.oneUpdate") : tr("\(updates) 个有更新", "\(updates) updates", key: "pluginLibrary.updates"))
+    private var commandBanners: AnyView? {
+        let hasIssue = assistant.issues.contains { SettingsPage.of($0.element.area) == .commands }
+        guard model.loadError != nil || hasIssue || assistant.showsChange else { return nil }
+        return AnyView(Form {
+            loadErrorSection
+            ProblemBanners(assistant: assistant, page: .commands)
+            ChangeCard(assistant: assistant)
+        }.modifier(FormInPage()))
     }
 
-    private var builtinSection: some View {
-        Section {
-            ForEach(Command.builtins, id: \.name) { command in
-                BuiltinRow(model: model, command: command, open: builtinSettings(command))
-            }
-        } header: {
-            CommandsHeader(tr("自带", "Built in"))
-        }
+    private var commandActions: CommandActions {
+        CommandActions(add: { commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run)) },
+                       edit: edit, remove: { commandToDelete = $0 }, removeRefused: { AnyView(removeRefusedButton($0)) }, settings: builtinSettings,
+                       languages: { open(.common, SettingsRoute(), spot: .outputLanguages) })
+    }
+
+    private func edit(_ command: CustomCommand) {
+        if command.type == .prompt { return open(.ai, SettingsRoute(aiCommand: command.name, cameFrom: .own(command.name))) }
+        let others = model.config.customCommands.filter { $0.type != .prompt }
+        commandEdit = CommandEdit(index: others.firstIndex { $0.name == command.name }, command: command)
     }
 
     private func builtinSettings(_ command: Command) -> (() -> Void)? {
-        let from = SettingsRoute.Row.builtin(command.name)
+        let from = CommandShelf.Tile.builtin(command.name)
         if let preset = command.preset {
             return { open(.ai, SettingsRoute(aiCommand: AICommandRow.presetPrefix + preset.rawValue, cameFrom: from)) }
         }
@@ -54,49 +58,23 @@ extension SettingsView {
         default: return nil
         }
     }
+}
 
-    @ViewBuilder private var installedPluginsSection: some View {
-        if !model.plugins.isEmpty || !model.skippedPlugins.isEmpty || model.pluginError != nil {
-            Section {
-                ForEach(model.plugins, id: \.name) { plugin in pluginRow(plugin) }
-                ForEach(model.skippedPlugins, id: \.folder) { skipped in
-                    Label(tr("没有加载 \(skipped.folder)：", "Not loaded, \(skipped.folder): ") + skipped.reason,
-                          systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Color.warningText)
-                }
-                if let error = model.pluginError { Text(error).foregroundStyle(Color.errorText) }
-            } header: {
-                CommandsHeader(tr("已安装的插件", "Installed plugins"))
-            }
-        }
-    }
-
-    private func pluginRow(_ plugin: InstalledPlugin) -> some View {
-        let summary = plugin.manifest.summary?.text(chinese: UIText.chinese)
-        let title = PluginTitle.of(name: plugin.name, summary: summary)
-        let hasUpdate = if case .update? = model.libraryStatus[plugin.name] { true } else { false }
-        return CommandRow(model: model, row: .plugin(plugin.name), icon: IconToken.plugin(plugin), title: title,
-                          detail: BuiltinRow.line(model.config.commandTrigger + plugin.name, summary ?? "", title: title, model),
-                          note: hasUpdate ? tr("有更新", "Update available") : plugin.isLocal ? tr("本地插件", "Local plugin") : nil) {
-            open(.plugins, SettingsRoute(plugin: plugin.name, cameFrom: .plugin(plugin.name)))
-        }
+struct FormInPage: ViewModifier {
+    func body(content: Content) -> some View {
+        content.formStyle(.grouped).scrollContentBackground(.hidden).scrollDisabled(true)
+            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, -20)
     }
 }
 
 struct CommandsHeader: View {
-    let title: String
-    var spot: SettingsSpot?
-    var shown: SettingsSpot?
+    let spot: SettingsSpot
+    let shown: SettingsSpot?
 
-    init(_ title: String) { self.title = title }
-
-    init(_ spot: SettingsSpot, shown: SettingsSpot?) { (title, self.spot, self.shown) = (spot.title, spot, shown) }
+    init(_ spot: SettingsSpot, shown: SettingsSpot?) { (self.spot, self.shown) = (spot, shown) }
 
     var body: some View {
-        if let spot { label.settingsRow(spot, shown: shown) } else { label }
-    }
-
-    private var label: some View {
-        Text(title).font(.headline).foregroundStyle(.primary).padding(.top, 6).accessibilityAddTraits(.isHeader)
+        Text(spot.title).font(.headline).foregroundStyle(.primary).padding(.top, 6).accessibilityAddTraits(.isHeader)
+            .settingsRow(spot, shown: shown)
     }
 }

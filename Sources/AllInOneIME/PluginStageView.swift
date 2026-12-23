@@ -9,10 +9,10 @@ struct PluginStageView: View {
     let plugin: InstalledPlugin?
     let everyItem: [PluginShelf.Item]
     let compact: Bool
-    var fieldFocused: FocusState<PluginLibraryPage.Focus?>.Binding
+    var fieldFocused: FocusState<CommandsFocus?>.Binding
     let install: () -> Void
     let remove: (InstalledPlugin) -> Void
-    @State private var settings = PluginLibraryPage.shownForImage.settings
+    @State private var settings = CommandsShown.forImage.settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var item: PluginShelf.Item { shown.item }
@@ -21,41 +21,26 @@ struct PluginStageView: View {
 
     static var needsNewerApp: String { tr("要更新版的 AllInOneIME", "Needs a newer AllInOneIME") }
 
-    private var padding: CGFloat { compact ? 12 : 18 }
-
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: compact ? 16 : 24) {
-                who.frame(width: compact ? 124 : 140, alignment: .leading).frame(maxHeight: .infinity, alignment: .top)
-                right.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        CommandStageFrame(icon: icon, title: item.title, name: name, compact: compact) {
+            state.frame(height: 28)
+            if let plugin {
+                Button(tr("移除…", "Remove…")) { remove(plugin) }.buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
+            } else {
+                Button("") {}.buttonStyle(.bordered).controlSize(.small).hidden()
             }
-            .padding(padding)
-            .frame(height: compact ? 184 : 224)
-            Divider().padding(.horizontal, 12)
+        } right: {
+            right
+        } facts: {
             ZStack(alignment: .topLeading) {
                 ForEach(everyItem) { other in PluginFacts(item: other, model: model).hidden().accessibilityHidden(true) }
                 PluginFacts(item: item, model: model)
             }
-            .padding(.horizontal, padding).padding(.vertical, compact ? 6 : 9)
         }
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onChange(of: item.id) { settings = false }
         .confirmationDialog(CommandTrial.confirmation(model.config), isPresented: $stage.asksBeforeAI, titleVisibility: .visible) {
             Button(tr("运行", "Run")) { stage.send() }
             Button(tr("取消", "Cancel"), role: .cancel) {}
-        }
-    }
-
-    private var who: some View {
-        VStack(alignment: .leading, spacing: compact ? 2 : 4) {
-            LightTile(icon, size: compact ? 40 : 56).padding(.bottom, 2)
-            Text(item.title).font(compact ? .headline : .title3.bold()).lineLimit(2).help(item.title)
-            Text(name).foregroundStyle(Color.quietText).lineLimit(1)
-            Spacer(minLength: 0)
-            state.frame(height: 28).padding(.bottom, 4)
-            Button(tr("移除…", "Remove…")) { if let plugin { remove(plugin) } }
-                .buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
-                .opacity(plugin == nil ? 0 : 1).disabled(plugin == nil).accessibilityHidden(plugin == nil)
         }
     }
 
@@ -119,7 +104,7 @@ struct PluginStageView: View {
 
     @ViewBuilder private var demo: some View {
         if item.samples.isEmpty {
-            summary
+            StageSummary(PanelPresenter.withTrigger(item.summary, trigger))
             notes(tr("安装后可以在这里自己打字试。", "Once it's installed, you can try it here."))
         } else {
             TimelineView(.animation(minimumInterval: 0.08, paused: reduceMotion)) { context in
@@ -142,10 +127,6 @@ struct PluginStageView: View {
     }
 
     @State private var started = Date()
-
-    private var summary: some View {
-        Text(PanelPresenter.withTrigger(item.summary, trigger)).font(.title3).fixedSize(horizontal: false, vertical: true)
-    }
 
     private var lines: Int { compact ? 2 : 3 }
 
@@ -199,24 +180,7 @@ private struct PluginFacts: View {
     let item: PluginShelf.Item
     @ObservedObject var model: SettingsModel
 
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: symbol).frame(width: 16).accessibilityHidden(true)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    Text(contacts).fixedSize()
-                    Spacer(minLength: 0)
-                    Text(origin).fixedSize()
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(contacts).fixedSize(horizontal: false, vertical: true)
-                    Text(origin).fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .font(.subheadline).foregroundStyle(Color.quietText)
-    }
+    var body: some View { StageFacts(symbol: symbol, left: contacts, right: origin) }
 
     private var symbol: String {
         switch item.type {
@@ -241,54 +205,6 @@ private struct PluginFacts: View {
         let version = if case let .update(to) = item.state { item.version == to ? to : item.version + " → " + to } else { item.version }
         let review = item.state == .local ? tr("你自己的，未经审核", "your own, not reviewed") : tr("经过审核和签名", "reviewed and signed")
         return [version, item.author, review].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-}
-
-struct ErrorLine: View {
-    let text: String
-
-    init(_ text: String) { self.text = text }
-
-    var body: some View {
-        Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).font(.subheadline)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-private struct StagePanel<Field: View>: View {
-    let result: String?
-    let error: String?
-    var running = false
-    let lines: Int
-    @ViewBuilder let field: Field
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            field.padding(.horizontal, 10).padding(.top, 8)
-            row.frame(minHeight: 30).padding([.horizontal, .bottom], 5)
-        }
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(.separator))
-        .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
-    }
-
-    @ViewBuilder private var row: some View {
-        if let result {
-            HStack(spacing: 8) {
-                Text("1").font(.caption.bold()).accessibilityHidden(true)
-                Text(result).lineLimit(lines).truncationMode(.tail).textSelection(.enabled).help(result)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Color(nsColor: .selectedContentBackgroundColor), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        } else if running {
-            ProgressView().controlSize(.small).padding(.horizontal, 10)
-        } else if let error {
-            ErrorLine(error).lineLimit(lines).textSelection(.enabled).padding(.horizontal, 5).help(error)
-        } else {
-            Color.clear.frame(height: 30)
-        }
     }
 }
 

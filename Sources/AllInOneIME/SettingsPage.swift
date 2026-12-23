@@ -5,7 +5,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case common, ai
     case week
     case commands, more, about
-    case plugins, agent, notes
+    case agent, notes
     case inputAndKeys, suggestions, privacy, interface, advanced
 
     var id: String { rawValue }
@@ -18,7 +18,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var parent: SettingsPage? {
         switch self {
-        case .plugins, .agent, .notes: return .commands
+        case .agent, .notes: return .commands
         default: return Self.groups.contains(self) ? .more : nil
         }
     }
@@ -31,7 +31,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: return tr("AI", "AI")
         case .week: return WeekStatsText.sidebarTitle(language: UIText.language)
         case .commands: return tr("命令库", "Commands")
-        case .plugins: return tr("插件库", "Plugin Library")
         case .agent: return "Agent"
         case .notes: return tr("笔记", "Notes", key: "settingsPage.notes")
         case .more: return tr("更多设置", "More Settings")
@@ -52,7 +51,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: return CommandIcons.provider
         case .week: return CommandIcons.icon(for: .stats)
         case .commands: return CommandIcons.commands
-        case .plugins: return CommandIcons.plugins
         case .agent: return CommandIcons.agent
         case .notes: return CommandIcons.icon(for: .note)
         case .more: return CandidateView.Icon(symbol: "ellipsis", color: .systemGray)

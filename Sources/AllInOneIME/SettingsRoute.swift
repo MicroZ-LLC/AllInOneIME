@@ -2,17 +2,8 @@ import AllInOneIMECore
 import SwiftUI
 
 struct SettingsRoute: Equatable {
-    enum Row: Hashable {
-        case library, builtin(String), plugin(String), aiCommand(String), newCommand
-    }
-
-    var plugin: String?
     var aiCommand: String?
-    var cameFrom: Row?
-    var row: Row?
-    var marks = false
-
-    var shownID: AnyHashable? { row.map(AnyHashable.init) ?? aiCommand.map(AnyHashable.init) }
+    var cameFrom: CommandShelf.Tile?
 }
 
 extension SettingsView {
@@ -27,33 +18,26 @@ extension SettingsView {
         self.page = page
     }
 
-    func showRow(_ row: SettingsRoute.Row) {
+    func showTile(_ tile: CommandShelf.Tile) {
         model.spot = nil
-        model.route = SettingsRoute(row: row, marks: true)
+        model.route = SettingsRoute()
+        model.commandsPlace.land(on: tile)
         page = .commands
     }
 
     func backToCommands() {
-        model.spot = nil
-        model.route = SettingsRoute(row: model.route.cameFrom ?? (page == .plugins ? .library : nil))
-        page = .commands
+        let builtins: [SettingsPage: Command] = [.agent: .agent, .notes: .note]
+        if let tile = model.route.cameFrom ?? builtins[page].map({ .builtin($0.name) }) { return showTile(tile) }
+        leave(to: .commands)
     }
 }
 
-struct RowMark: ViewModifier {
-    @ObservedObject var model: SettingsModel
-    let row: SettingsRoute.Row
-
-    func body(content: Content) -> some View {
-        let marked = model.route.marks && model.route.row == row
-        content.id(row).overlay {
-            if marked {
-                RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2.5).padding(-4).allowsHitTesting(false)
-            }
-        }
-        .task(id: marked) {
-            guard marked, (try? await Task.sleep(for: .seconds(2.5))) != nil, model.route.row == row else { return }
-            model.route.marks = false
+extension SettingsSpot {
+    var commandsTab: CommandShelf.Tab? {
+        switch self {
+        case .plugins: return .plugins
+        case .customCommands, .scriptExtensions, .extensionSources: return .mine
+        default: return nil
         }
     }
 }
