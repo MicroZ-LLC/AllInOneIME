@@ -72,7 +72,10 @@ extension NamesChild {
 }
 
 extension NamesChild {
-    static let titled: Set<CommandShelf.Tile> = [.own("lunch"), .own("weekly"), .own("tickets"), .refused(0), .builtin("question"), .plugin("define")]
+    static let titled: Set<CommandShelf.Tile> = [.own("lunch"), .own("weekly"), .own("tickets"), .refused(0), .builtin("question"), .plugin("define"),
+                                                 .builtin("translate"), .plugin("calculator")]
+    static let looks = [(name: "capital", title: "Tasks", below: "tasks"), ("same", "tasks", "tasks"), ("at", "Tasks", "@tasks"), ("tilde", "Tasks", "~tasks"),
+                        ("otherLanguage", "任务", "tasks"), ("otherWord", "Team tasks", "tasks")]
 
     static func titles(_ tile: CommandShelf.Tile, _ model: SettingsModel, _ window: NSWindow) {
         guard titled.contains(tile) else { return }
@@ -81,6 +84,24 @@ extension NamesChild {
         inOrder("titles.\(tile.id).tile", lines(ofTile: tile.id, in: shelf))
         inOrder("titles.\(tile.id).stage", heading(look.title, look.name, in: window))
         inOrder("titles.\(tile.id).spoken", spoken(look.title, in: window))
+    }
+
+    static func looksOfATile() {
+        let model = model(), tile = CommandShelf.Tile.builtin("tasks")
+        model.commandsPlace.land(on: tile)
+        let contents = CommandsContents(model: model, query: "", filter: .all), icon = contents.look(tile).icon
+        for (name, title, below) in looks {
+            let look = CommandTileLook(icon: icon, title: title, name: below)
+            let shelf = CommandTiles(shelf: contents.shelf, chosen: nil, look: { $0 == tile ? look : contents.look($0) }, focused: false, compact: false) { _ in }
+            let stage = CommandStageFrame(icon: icon, title: title, name: below, compact: false) { EmptyView() } right: { EmptyView() } facts: { EmptyView() }
+            let tiles = window(shelf.frame(width: 900, height: 1200, alignment: .top), NSSize(width: 900, height: 1200))
+            let card = window(stage, NSSize(width: 900, height: 400))
+            _ = (settled(tiles), settled(card))
+            inOrder("looks.\(name).tile", lines(ofTile: tile.id, in: shelf))
+            inOrder("looks.\(name).stage", heading(title, below, in: card))
+            inOrder("looks.\(name).spoken", spoken(title, in: tiles))
+            [tiles, card].forEach(close)
+        }
     }
 
     static func changeLanguage(_ way: String, to other: String, _ model: SettingsModel, _ view: SettingsView) {
@@ -109,6 +130,14 @@ extension NamesChild {
     static func checked(_ assistant: AssistantModel) {
         let deadline = Date().addingTimeInterval(10)
         repeat { pump(0.1) } while assistant.checking && Date() < deadline
+    }
+
+    static func answered(_ model: SettingsModel) {
+        let deadline = Date().addingTimeInterval(20)
+        func isKnown() -> Bool {
+            (!Features.voiceInput || model.installedModels.count == 2) && model.aws.status(for: model.config.awsProfile) != nil
+        }
+        while !isKnown(), Date() < deadline { pump() }
     }
 
     static func turn(to page: SettingsPage) {
@@ -146,6 +175,7 @@ extension NamesChild {
         prepare(model)
         let view = SettingsView(model: model, page: page, assistant: assistant), window = window(view)
         checked(assistant)
+        answered(model)
         let elsewhere = ["page", "checking"].contains(way) && page != .interface, old = problems(assistant)
         var last = settled(window)
         tell("\(place).window.before", last)
