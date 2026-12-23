@@ -121,8 +121,8 @@ extension RimeEngineTests {
         @Test(arguments: [".", ",", ":"])
         func e3_inPrivateModeTooLibrimeHoldsTheMarkWithoutThat(mark: String) throws { try isHeld(mark, learns: false) }
 
-        @Test(arguments: ["", "n", "nihao", "5nihao", "N2024", "ni hao", "nihao ", "nihao1", "5."])
-        func e2_withNoDigitTypedLastForgettingItChangesNothing(typed: String) throws {
+        @Test(arguments: ["", "n", "nihao", "N2024", "ni hao", "nihao ", "nihao1"])
+        func e2_withNoDigitTypedForgettingItChangesNothing(typed: String) throws {
             let asked = try CaretMark.session(), left = try CaretMark.session()
             for session in [asked, left] { CaretMark.type(typed, session) }
             let before = asked.snapshot(), letters = asked.rawInput
@@ -134,6 +134,19 @@ extension RimeEngineTests {
                 #expect(taken.0 == taken.1 && put.0 == put.1, "\(typed), then '\(character)': \(taken) \(put)")
                 #expect(asked.snapshot() == left.snapshot(), "\(typed), then '\(character)': \(asked.snapshot()), not \(left.snapshot())")
             }
+        }
+
+        @Test(arguments: ["n", "nihao", "ni hao"], [".", ",", ":"])
+        func e2_aDigitBeforeThePinyinChangesNothingForAMarkTypedInIt(pinyin: String, mark: String) throws {
+            let digit = try CaretMark.Page("好"), plain = try CaretMark.Page("好")
+            digit.type("5" + pinyin)
+            plain.type(pinyin)
+            try #require(digit.session.snapshot().isComposing && digit.session.snapshot() == plain.session.snapshot())
+            let taken = (digit.press(CaretMark.event(Character(mark))), plain.press(CaretMark.event(Character(mark))))
+            #expect(taken.0 == taken.1 && digit.text == plain.text.replacingOccurrences(of: "好", with: "好5", options: .anchored),
+                    "5\(pinyin), then \(mark): \(digit.text), without the 5: \(plain.text)")
+            #expect(digit.session.snapshot() == plain.session.snapshot() && digit.session.rawInput == plain.session.rawInput,
+                    "5\(pinyin), then \(mark): \(digit.session.snapshot()), without the 5: \(plain.session.snapshot())")
         }
 
         @Test(arguments: [("gongshi", "no digit"), ("yishi", "a digit after it"), ("jishi", "a digit before it")])
