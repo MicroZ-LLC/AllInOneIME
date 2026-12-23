@@ -41,16 +41,23 @@ enum FastKeysHeldKeyHarness {
                 for press in goOn {
                     theApp.async {
                         Thread.sleep(forTimeInterval: max(0, gone + delay - now))
-                        DispatchQueue.main.sync { MainActor.assumeIsolated { handOver(UInt16(press.code), as: "came") } }
+                        DispatchQueue.main.sync { MainActor.assumeIsolated { comes(press) } }
                     }
                 }
             }
             return times
         }
 
+        static func comes(_ press: HeldPress) {
+            let modifiers = NSEvent.ModifierFlags(rawValue: UInt(press.flags.rawValue))
+            _ = OffMain.controller.handle(FollowUpDETap.keyDown(UInt16(press.code), modifiers), client: field)
+        }
+
         static func longestHold(_ presses: [HeldPress], handedOverAfter delay: TimeInterval?, enough: TimeInterval) -> TimeInterval {
             let longest = OSAllocatedUnfairLock(initialState: TimeInterval.infinity)
-            for _ in 0..<4 where longest.withLock({ $0 }) > enough {
+            var tries = 0
+            repeat {
+                tries += 1
                 leavesToTheApp([51, 123])
                 let ended = DispatchSemaphore(value: 0)
                 let tap = Thread {
@@ -62,15 +69,22 @@ enum FastKeysHeldKeyHarness {
                 tap.start()
                 guard OffMain.pump(15, until: { ended.wait(timeout: .now()) == .success }) else { exit(3) }
                 OffMain.pump(0.2)
-            }
+            } while tries < 4 && (enough...0.5).contains(longest.withLock { $0 })
             return longest.withLock { $0 }
         }
 
-        static func heldArrow() {
-            let presses = (0...66).map { HeldPress(code: 123, flags: [.maskNumericPad, .maskSecondaryFn], at: Double($0) * 0.03) }
-            for (app, delay) in [("quick", 0.04), ("never", nil)] as [(String, TimeInterval?)] {
-                OffMain.say("\(app).longest", longestHold(presses, handedOverAfter: delay, enough: 0.03))
-                OffMain.say("\(app).kept", log.count("kept"))
+        static func heldKeys() {
+            let keys: [(String, CGKeyCode, CGEventFlags)] = [
+                ("left", 123, [.maskNumericPad, .maskSecondaryFn]), ("backspace", 51, []), ("optionBackspace", 51, .maskAlternate)]
+            let count = 67
+            OffMain.say("presses", count)
+            for (name, code, flags) in keys {
+                let presses = (0..<count).map { HeldPress(code: code, flags: flags, at: Double($0) * 0.03) }
+                for (app, delay) in [("quick", 0.04), ("never", nil)] as [(String, TimeInterval?)] {
+                    OffMain.say("\(name).\(app).longest", longestHold(presses, handedOverAfter: delay, enough: 0.03))
+                    OffMain.say("\(name).\(app).kept", log.count("kept"))
+                    OffMain.say("\(name).\(app).asked", askedFor.withLock { $0.count })
+                }
             }
         }
 
