@@ -104,12 +104,16 @@ struct IconView: View {
     let icon: CandidateView.Icon
     var size: CGFloat = 18
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
+        let tone = icon.lightTone(dark: scheme == .dark)
         Image(systemName: icon.symbol)
+            .symbolRenderingMode(.monochrome)
             .font(.system(size: size * 0.55, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(nsColor: NSColor(tone.ink)))
             .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(Color(nsColor: icon.color)))
+            .background(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous).fill(Color(nsColor: NSColor(tone.ground))))
             .accessibilityHidden(true)
     }
 }

@@ -27,7 +27,7 @@ The core's [`Examples/extensions`](https://github.com/MicroZ-LLC/AllInOneIME-Cor
 Extensions are read from folders:
 
 - `~/.config/allinoneime/extensions/` (in the list from the start),
-- folders added under Settings → Commands → Folders and sources… → Add Folder…,
+- folders added under Settings → Commands → Folders and sources → Add Folder…,
 - folders holding Raycast Script Commands, found with Spotlight (on by default; a found folder can be hidden),
 - bundles installed from a Git repository: extension sources (§10).
 
@@ -346,7 +346,7 @@ Raycast's keys are read as they are, and mean:
 ## 10. Extension sources
 
 A bundle can be installed from a Git repository and updated from there: Settings → Commands → Folders and
-sources… → Extension Sources → Add from Link…, or `AllInOneIME --add-source <url>`.
+sources → Extension sources → Add from Link…, or `AllInOneIME --add-source <url>`.
 
 **The repository.** Any layout, as long as the bundle is a folder with its `extension.json` (§6) and the scripts it
 names:
@@ -421,7 +421,7 @@ bundle, others in a repository of their own.
   compares, turns them off, said once in Settings, until you turn them on again; one an update adds waits until you turn
   it on. A repository of more than 2,000 files or 20 MB in all can't be checked for changes: its suggestions can't be
   on, and Settings says so under the command. **Trust its updates**, a switch under each source (Settings → Commands →
-  Extension Sources; off by default, `trustUpdates`), keeps them running after its updates, one an update adds on too,
+  Extension sources; off by default, `trustUpdates`), keeps them running after its updates, one an update adds on too,
   and nothing of the repository is read for them: turn it on only for a source you trust, such as your team's
   repository. Turning it on also turns on those a change turned off or an update added, as they are then (never one you
   turned off). Turning it off turns nothing off by itself; the next change does. Like the rest of the source, it stays

@@ -165,7 +165,21 @@ enum FocusedField {
         var pid: pid_t = 0
         let process = AXUIElementGetPid(element, &pid) == .success ? pid : nil
         return FieldRead(field: identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole), process: process),
-                         told: true)
+                         told: true, place: place(of: element))
+    }
+
+    private static func place(of element: AXUIElement) -> FieldPlace {
+        func text(_ element: AXUIElement, _ attribute: String) -> String? {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+            return value as? String
+        }
+        var window: CFTypeRef?
+        let read = AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &window)
+        let title = read == .success && window.map(CFGetTypeID) == AXUIElementGetTypeID()
+            ? window.flatMap { text(unsafeDowncast($0, to: AXUIElement.self), kAXTitleAttribute) } : nil
+        let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].compactMap { text(element, $0) }
+        return FieldPlace(window: title, label: labels.filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     static func identity(of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?),

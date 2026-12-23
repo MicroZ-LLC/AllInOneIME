@@ -296,7 +296,7 @@ private enum DockMagnifyRenderChild {
                     let view = prepared(model)
                     view.model.highlighted = selected
                     let parts = Rig.parts(view, row)
-                    guard let frame = view.rowFrame(row), let shot = Snapshot(view, view.bounds) else {
+                    guard let frame = view.rowFrame(row), let shot = Snapshot(view, view.bounds, factor: 4) else {
                         Check.expect(false, "no snapshot")
                         return
                     }

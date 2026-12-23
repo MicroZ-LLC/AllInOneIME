@@ -94,9 +94,11 @@ struct SettingsOffMainTests {
         try childSource.write(to: child, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
+        let library = scratch.appendingPathComponent("PluginLibraryChild.swift")
+        try PluginLibraryPageTests.childSource.write(to: library, atomically: true, encoding: .utf8)
         let executable = scratch.appendingPathComponent("settings-off-main")
         let swift = try SourceCompiler.compile(repository: repository,
-                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path] + others,
+                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
             let errors = swift.output.split(separator: "\n").filter { $0.contains("error:") }
@@ -155,6 +157,7 @@ struct SettingsOffMainTests {
                                    HostedService.host ?? "", nil, Date())
                 APIKeys.keychain = keychain
                 let model = SettingsWindow.shared.settings
+                model.library = PluginLibraryChild.stubbed
                 watch(model, "SettingsModel")
                 watch(model.aws, "AWSProfileModel")
                 watch(AssistantModel.shared, "AssistantModel")
@@ -174,6 +177,8 @@ struct SettingsOffMainTests {
                     SettingsWindow.shared.show(page: .common)
                     pump(2)
                     becomingKey(model)
+                case "library":
+                    PluginLibraryChild.run(model)
                 case "watched":
                     watched(model)
                 default:

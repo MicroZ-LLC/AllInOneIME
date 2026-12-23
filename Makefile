@@ -367,6 +367,8 @@ app: build $(STRINGS_BUILD) Resources/icon.tiff Resources/panel-icon.tiff Resour
 	cp "$$($(SWIFT_BUILD) --show-bin-path)/$(APP_NAME)" "$(APP)/Contents/MacOS/$(APP_NAME)"
 	ditto "$$($(SWIFT_BUILD) --show-bin-path)/$(CORE_RESOURCES)" "$(APP)/Contents/Resources/$(CORE_RESOURCES)"
 	test -s "$(APP)/Contents/Resources/$(CORE_RESOURCES)/Contents/Resources/RedactionWords.txt"
+	test -s "$(APP)/Contents/Resources/$(CORE_RESOURCES)/Contents/Resources/NamedGlyphs.txt"
+	test -s "$(APP)/Contents/Resources/$(CORE_RESOURCES)/Contents/Resources/NamedGlyphsOwn.txt"
 	Scripts/check-weak-links.sh "$(APP)/Contents/MacOS/$(APP_NAME)"
 	Scripts/strip-rpaths.sh "$(APP)/Contents/MacOS/$(APP_NAME)"
 	cp Resources/Info.plist "$(APP)/Contents/Info.plist"

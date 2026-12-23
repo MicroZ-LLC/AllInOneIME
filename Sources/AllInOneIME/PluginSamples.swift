@@ -3,6 +3,7 @@ import Foundation
 
 enum PluginSamples {
     @MainActor static var shown: [InstalledPlugin]?
+    @MainActor static var skipped: [PluginStore.Skipped] = []
 
     static var plugins: [InstalledPlugin] {
         let apiKey = PluginPreference(name: "apiKey", kind: .password, title: LocalizedText(en: "API key", zh: "API 密钥"))
@@ -37,7 +38,7 @@ enum PluginSamples {
 }
 
 extension PluginStore {
-    static func load(from folder: URL, or shown: [InstalledPlugin]?) -> (plugins: [InstalledPlugin], skipped: [Skipped]) {
-        shown.map { (plugins: $0, skipped: []) } ?? load(from: folder)
+    static func load(from folder: URL, or shown: [InstalledPlugin]?, skipped: [Skipped]) -> (plugins: [InstalledPlugin], skipped: [Skipped]) {
+        shown.map { (plugins: $0, skipped: skipped) } ?? load(from: folder)
     }
 }

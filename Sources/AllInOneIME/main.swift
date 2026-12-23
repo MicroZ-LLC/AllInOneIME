@@ -116,7 +116,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     RimeService.exitWaitLimit = 1
     MainActor.assumeIsolated { SessionServices.wireUI() }
     ShellEnvironment.warmUp()
-    BuiltinRenames.apply()
+    CommandNames.settle()
     MainActor.assumeIsolated { LearnedShared.moveInWhatWasLearnedBefore() }
     for key in ["sentenceMode", "aiEnabled"] { UserDefaults.standard.removeObject(forKey: key) }
     MainActor.assumeIsolated { AgentMonitor.shared.setUp(); FocusedField.trackOwnKeyWindow() }
@@ -128,7 +128,8 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
         }
     }
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
-    MainActor.assumeIsolated { LanguagePackManager.shared.launch(); InputSourceStatus.shared.start() }
+    MainActor.assumeIsolated { ChineseStart.shared.beginAndLaunchPacks(started: showStart) }
+    MainActor.assumeIsolated { InputSourceStatus.shared.start() }
     MainActor.assumeIsolated { UpdateController.shared.start() }
     if UpdateLocations.runningIsInstalled {
         IdentityFinish.system(say: { line in log.notice("\(line, privacy: .public)") }).start()

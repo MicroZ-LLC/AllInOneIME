@@ -9,7 +9,9 @@ extension ImagePreview {
         let rows = view.model.rows
         guard rows.indices.contains(index), let full = rows[index].fullText else { return nil }
         let truncated = view.rowLayouts.indices.contains(index) && view.rowLayouts[index].cut != nil
-        return ClipboardTextPreview.applies(fullText: full, rowText: rows[index].text, truncated: truncated) ? full : nil
+        let applies = rows[index].previewsOriginal
+            || ClipboardTextPreview.applies(fullText: full, rowText: rows[index].text, truncated: truncated)
+        return applies ? full : nil
     }
 
     func applyText(_ full: String, row index: Int, panel: CandidatePanel, screen: NSScreen) {
@@ -68,7 +70,7 @@ extension ImagePreviewView {
                                   height: CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY)
 
     static func footerText(_ footer: String) -> NSAttributedString {
-        let color: NSColor = CandidateView.increasesContrast ? .labelColor : .secondaryLabelColor
+        let color: NSColor = CandidateView.increasesContrast ? .labelColor : CandidateView.quietNow
         return NSAttributedString(string: footer, attributes: [.font: CandidateView.Fonts.footer, .foregroundColor: color])
     }
 

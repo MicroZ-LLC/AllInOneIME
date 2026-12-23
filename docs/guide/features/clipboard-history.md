@@ -14,6 +14,14 @@ You need something you copied a while ago.
 2. Type a few letters to filter, or choose with `↓`.
 3. Press `⏎` to put it in.
 
+## Paste it clean
+
+1. Press `⌃V`. If an item has Markdown formatting or a link with tracking parameters, the bottom line says `⌥ remove formatting` or `⌥ remove tracking`.
+2. Tap `⌥`: press it and let go, with no other key. The list shows the clean text.
+3. Press `⏎` or click. What you see is what goes in.
+
+Tap `⌥` again to get the original back. The history and the clipboard are not changed.
+
 ![A long text, previewed beside the list](picture:manual/04-clipboard-preview)
 
 ## Tips

@@ -126,6 +126,15 @@ enum PinyinCaretDisplayRime {
                     sourceLocation: sourceLocation)
         }
 
+        func expectOpenRows(_ what: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+            let rows = try #require(host.composer.candidateRows, "\(what): the rows open", sourceLocation: sourceLocation)
+            let above = rows.pages.prefix(rows.current).map(\.candidates.count).reduce(0, +)
+            let shown = rows.pages.flatMap(\.candidates).map(\.text)
+            #expect(host.panel?.rows.map(\.text) == shown && host.panel?.highlighted == above + host.composer.engineState.highlighted,
+                    "\(what): the panel \(self.rows) (highlight \(String(describing: host.panel?.highlighted))), the open rows \(shown)",
+                    sourceLocation: sourceLocation)
+        }
+
         func expectBrowsing(_ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             #expect(input?.text == whole && input?.caret == nil, "\(what): the line \(shown), the whole pinyin and no caret wanted",
                     sourceLocation: sourceLocation)
@@ -217,7 +226,16 @@ extension RimeEngineTests {
             field.press(R.right, "→ into tong")
             field.press(downKey, "↓ a page")
             field.expectBrowsing("↓ with the caret inside tong")
+            try field.expectOpenRows("↓ with the caret inside tong")
             field.press(upKey, "↑ back")
+            try field.expectOpenRows("↑ back on the first row")
+            let shown = field.shown, rows = field.rows
+            field.press(R.left, "← on the first cell of the open rows")
+            #expect(field.shown == shown && field.rows == rows && field.host.panel?.highlighted == 0 && field.lettersBeforeCaret == 9,
+                    "← on the first cell of the open rows changes nothing: \(field.shown) \(field.rows), was \(shown) \(rows)")
+            try field.expectOpenRows("← on the first cell")
+            field.press(escKey, "Esc: one row")
+            #expect(!field.host.composer.candidatesExpanded, "Esc: one row")
             try field.expectCaret(after: 9, "↑ back on the first page")
         }
 

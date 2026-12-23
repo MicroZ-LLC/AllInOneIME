@@ -12,6 +12,8 @@ public struct KeyTapState: Sendable {
     public private(set) var generation: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
+    public var takesOption = false
+    public private(set) var takenOptions: Set<Int64> = []
     public var suggestionOnly = false
     public var chord: (keyCode: Int64, flags: UInt64)?
     public private(set) var takenKeys: Set<Int64> = []
@@ -23,6 +25,7 @@ public struct KeyTapState: Sendable {
     public static let handOverLimit: TimeInterval = 0.15
 
     static let v: Int64 = 9
+    private static let optionKeys: Set<Int64> = [58, 61]
     private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
                                         VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab].map(Int64.init))
     private static let focusKeys = Set([VirtualKey.tab, VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.escape].map(Int64.init))
@@ -34,6 +37,7 @@ public struct KeyTapState: Sendable {
         generation &+= 1
         attached = true
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         onTheWay.removeAll()
         mainBehind = false
@@ -42,6 +46,7 @@ public struct KeyTapState: Sendable {
 
     public mutating func detach() {
         (attached, wantsKeys, mainBehind, suggestionOnly) = (false, false, false, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         onTheWay.removeAll()
         focusMayMove()
@@ -69,16 +74,44 @@ public struct KeyTapState: Sendable {
 
     public mutating func route(keyDown: Bool, keyCode: Int64, flags: UInt64) -> Route {
         guard attached else { return .pass }
-        guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
+        guard keyDown else {
+            if takenKeys.remove(keyCode) != nil { return .take }
+            passed(flags: flags)
+            return .pass
+        }
         let modifiers = flags & Self.held
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
         let chord = (wantsKeys || !noTextField) && (self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false)
-        guard wantsKeys || controlV || chord else { return .pass }
+        guard wantsKeys || controlV || chord else {
+            passed(flags: flags)
+            return .pass
+        }
         guard mainBehind else { return .askMain }
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
-        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
+        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else {
+            passed(flags: flags)
+            return .pass
+        }
         took(keyCode: keyCode)
         return .take
+    }
+
+    public mutating func routeModifier(keyCode: Int64, flags: UInt64) -> Route {
+        guard attached else { return .pass }
+        if Self.optionKeys.contains(keyCode) {
+            if takenOptions.remove(keyCode) != nil { return .askMain }
+            if takesOption, !mainBehind, flags & Self.held == CGEventFlags.maskAlternate.rawValue { return .askMain }
+        }
+        passed(flags: flags)
+        return .pass
+    }
+
+    public mutating func passed(flags: UInt64) {
+        if flags & CGEventFlags.maskAlternate.rawValue != 0 { takenOptions.removeAll() }
+    }
+
+    public mutating func tookOption(keyCode: Int64) {
+        if attached { takenOptions.insert(keyCode) }
     }
 
     public mutating func took(keyCode: Int64) {

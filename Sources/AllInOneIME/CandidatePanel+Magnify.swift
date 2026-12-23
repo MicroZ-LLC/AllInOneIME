@@ -114,7 +114,9 @@ extension CandidateView {
     }
 
     func magnifyScale(_ index: Int) -> CGFloat {
-        magnifies(index) ? Self.magnification(of: index, at: magnifyFocus) : 1
+        guard magnifies(index), let focus = magnifyFocus else { return 1 }
+        let line = model.line.flatMap { model.lines.indices.contains($0) ? model.lines[$0] : nil }
+        return CGFloat(RowMagnification.scale(index: index, highlighted: Double(focus), line: line))
     }
 
     static func restCell(_ slot: NSRect) -> NSRect {
@@ -157,6 +159,7 @@ extension CandidateView {
     }
 
     func drawHighlights(dark: Bool) {
+        drawPageRules()
         let selected = model.highlighted.flatMap { rowLayouts.indices.contains($0) ? highlightShape($0) : nil }
         if let index = hovered, index != model.highlighted, rowLayouts.indices.contains(index) {
             NSGraphicsContext.saveGraphicsState()
@@ -183,7 +186,7 @@ extension CandidateView {
     }
 
     func shownRowFrame(_ index: Int) -> NSRect? {
-        guard let frame = rowFrame(index), rowsClip?.intersects(frame) ?? true else { return nil }
+        guard let frame = rowFrame(index), !frame.isEmpty, rowsClip?.intersects(frame) ?? true else { return nil }
         return growth(index).grown
     }
 
@@ -195,7 +198,7 @@ extension CandidateView {
         let time = Self.magnifyClock(), animated = showsMotion
         var moving = false
         if let target = model.highlighted {
-            let sameList = old.rows == model.rows && old.horizontal == model.horizontal
+            let sameList = old.rows == model.rows && old.horizontal == model.horizontal && old.line == model.line
             moving = rowMotion.retarget(to: target, from: old.highlighted, sameList: sameList, animated: animated, at: time)
         }
         if model.candidates != nil {
@@ -242,7 +245,7 @@ extension CandidateView {
         let left = layout.textFrame.minX, top = layout.textFrame.minY, baseline = top + parts.line.baseline
         let primary = NSRect(x: left, y: top, width: selected ? parts.selectedWidth : parts.regularWidth, height: parts.line.height)
         let description = parts.description.map { _ in
-            NSRect(x: left + parts.reserved + Metrics.descriptionGap, y: baseline - parts.descriptionLine.baseline,
+            NSRect(x: left + (parts.followsText ? ceil(primary.width) : parts.reserved) + parts.gap, y: baseline - parts.descriptionLine.baseline,
                    width: parts.descriptionWidth, height: parts.descriptionLine.height)
         }
         let second = parts.secondHeight > 0

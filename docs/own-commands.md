@@ -2,7 +2,7 @@
 
 # Your own commands
 
-In Settings → Commands, under "Your Commands", click "Add Command…": give it a name and choose what it does (an AI
+In Settings → Commands, under "My Commands", click "Add Command…": give it a name and choose what it does (an AI
 instruction, a program, a program in Terminal, a web page, a text to insert, or suggestions from a program as you type), or start from an example (Start from an Example → `@py` runs a line of Python with your `python3`, as the built-in `@py` did). Your commands come after the built-in
 ones; names are English letters only and can't be a built-in command's; they work from the next sentence.
 They're kept in `customCommands` in the config file (`~/.config/allinoneime/config.json`), which you can also edit:
@@ -52,7 +52,7 @@ They're kept in `customCommands` in the config file (`~/.config/allinoneime/conf
 A `suggestions` command ("Suggestions" in the editor) makes a program of yours a source of suggestions, like a plugin's
 completions but without writing a plugin: type its prefix (`#`, `PROJ-`) in any text field and the rows that match show
 under the caret; Tab inserts one. You use it by its prefix alone: it isn't in the @ command list, and `@issues` typed is
-just text, as a name no command has is; you manage it in Settings → Commands → Your Commands. The program runs as a
+just text, as a name no command has is; you manage it in Settings → Commands → My Commands. The program runs as a
 `run` command's does (in your home folder, with your login shell's PATH, never through a shell unless `argv` starts
 one). Run with no input, it prints every item, one a line, `match⇥title⇥url` (a tab between them; title and url may be
 left out), or the plugins' JSON (`{"items": [...]}`, [docs/plugins.md](plugins.md#completions-suggestions)). A line
@@ -93,12 +93,12 @@ fi
 - Rows, keys, the rows you picked first, the list's cache (`~/Library/Caches/AllInOneIME/suggestions/`, readable only by
   you, deleted with the command), back-off and pause are a plugin's. It's yours: no switch to turn on, it's on while it
   exists; the **Suggestions** switch (Settings → More Settings → Suggestions, the input menu) applies. The editor shows
-  how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands → Your
+  how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands → My
   Commands.
 - Its name is a custom command's as before: letters only, and no other custom command, built-in command or plugin may
   have it (a script extension of that name stays left out, as before).
 - Custom commands sync through iCloud as they do; a program missing on another Mac is that source's error there. One
-  that comes from another Mac runs nothing on this Mac until you allow it here once: Settings → Commands → Your Commands shows it
+  that comes from another Mac runs nothing on this Mac until you allow it here once: Settings → Commands → My Commands shows it
   as from another Mac, with the program it would run, and **Allow** or **Remove** (a notice says when one comes).
   Allowing is this Mac's own, never synced; its program changed on another Mac asks again; one you make or edit on this
   Mac never asks.
@@ -151,7 +151,7 @@ plain text, and sync through iCloud as macOS syncs them.
 
 Add your own commands as programs: a script in any language (bash, Python, Node, Swift, …) with a few lines of
 metadata in its comments. Put it in `~/.config/allinoneime/extensions`, or in a folder you add under Settings →
-Commands → Script Extensions. Raycast Script Commands work as they are, and folders that already hold them are
+Commands → Script extensions. Raycast Script Commands work as they are, and folders that already hold them are
 found with Spotlight. From a found folder only its Raycast scripts load, and only those that are executable and weren't
 downloaded from the internet, with no status line; a folder holding none of those isn't found (nothing about it shows in
 Settings): add it to use it ([docs/extensions.md](extensions.md)).
@@ -193,7 +193,7 @@ or a list as you type it), never during secure input, and stop when the input me
 ### Extension sources (new)
 
 A bundle can come from a Git repository, yours or your team's, and stay up to date from there. Settings →
-Commands → Extension Sources → **Add from Link…**: paste the repository's address (`git@github.com:you/my-extensions.git`,
+Commands → Extension sources → **Add from Link…**: paste the repository's address (`git@github.com:you/my-extensions.git`,
 `ssh://…`, `https://…`; optionally a branch, the bundle's folder in the repository, and a tag or commit to pin it to).
 AllInOneIME clones it with **your own git and SSH setup** (keys, agent, ~/.ssh/config, credential helpers), so a
 private repository works as it does in Terminal; the app never asks for or stores a password. The clone goes into
@@ -233,29 +233,44 @@ The config keeps them as `extensionSources`; the repository layout is in [docs/e
 ## Plugins
 
 Plugins are ready-made `@` commands for things not everyone needs, like `@stock AAPL 600519 700` for stock quotes.
-Installed, they work like any command; Settings → Commands → Plugins shows what's installed and where each sends your
-text, and removes them (a removed plugin's folder goes to the Trash).
+Installed, they work like any command.
+
+Settings → Commands → **Plugins** shows them all, the installed ones first. Click one, or move with the arrow
+keys, and it is at the top of the page, with where it sends your text, its version and its author:
+
+- Not installed, it plays a short demo; nothing is sent. **Install** starts at once.
+- Installed, you try it right there: type after its name and see the result. Nothing is inserted anywhere. A plugin that
+  uses no network answers as you type; one that does runs only when you press ⏎; an AI one asks before the text goes to
+  your AI provider; a link one only says which page it would open.
+- **Update** shows when there is a newer version; nothing updates by itself. **Remove…** asks first, and the plugin's
+  folder goes to the Trash. **Settings** has its preferences and the switches of its suggestions.
+
+The search field finds commands in all three tabs at once, Plugins, Built-in and My Commands, by name, `@name` and what they
+do. The library is fetched only when you open Plugins, search there or press Retry; the installed plugins work without it. A
+plugin that isn't loaded has a warning mark, and choosing it says why.
+
+`@imessage` is offered there too, as a part of the app: nothing is downloaded, it works offline, and **Install** and
+**Remove…** put it in the `@` list and take it out (`addonCommands` in the config file). If you used it before, it stays
+installed. See [@imessage](commands.md#commands).
+
 Plugins are JavaScript run in a separate process: they can reach only the websites they declare
-(HTTPS), and can't read files or run other programs. "Browse Library…" under Plugins installs them
-from the [plugin library](https://github.com/MicroZ-LLC/AllInOneIME-plugins): it shows which websites a plugin
-contacts before installing; the library's index is signed and every file must match it. A newer version shows an
-"Update" button; nothing updates by itself. Your own plugins go in `~/.config/allinoneime/plugins/` ("Open Plugins
-Folder", under Commands → "Folders and sources…"): local plugins, never overwritten by the library.
+(HTTPS), and can't read files or run other programs. They come from the
+[plugin library](https://github.com/MicroZ-LLC/AllInOneIME-plugins): its index is signed and every file must match it. Your own plugins go in `~/.config/allinoneime/plugins/` ("Open Plugins
+Folder", under Commands → "Folders and sources"): local plugins, marked "your own, not reviewed" and never overwritten by the library.
 "Link" plugins run no code: they put the text into a web address and open it in the browser, like `@x nice weather
 today`, which opens X's composer with the text filled in; posting is up to you on the page. The library has four
 (`@x`, `@threads`, `@bsky`, `@weibo`). `@xe` converts currencies: `@xe 100 USD CNY`, `@xe 1000 JPY EUR`, one line
-with the date of the rate (rates by ExchangeRate-API). `@calculator` is a calculator that works offline,
-`@calculator 23*17` → `391` (the built-in `@calculate` before 0.6.5), and `@days` does dates: `@days +10` →
+with the date of the rate (rates by ExchangeRate-API). `@days` does dates: `@days +10` →
 "Tue, Oct 27 · in 10 days". Writing one: [docs/plugins.md](plugins.md).
 
 Plugins can also complete what you type (new): `@github`'s issues come up as rows as soon as you type `#12`, and Tab
-inserts `#1234 Fix login`. Each plugin's completions are on once you install it (0.6.7.2); under it in Settings → Commands →
-Plugins a switch for each says what they do and, for one that looks things up as you type, where what you type after `#`
+inserts `#1234 Fix login`. Each plugin's completions are on once you install it (0.6.7.2); in Plugins, under
+its Settings, a switch for each says what they do and, for one that looks things up as you type, where what you type after `#`
 goes, and one you turn off there stays off. See [Suggestions and Code](input.md#suggestions-and-code-new).
 
 Commands that fetch something (plugins and programs) also work inside a sentence: `@reply tell her @stock AAPL is up today`.
 The inner ones run first, their output takes their place, and the outer command works on the result. The argument is
 the word after the command, plus the uppercase codes or numbers right after it (`@stock AAPL TSLA`, `@stock 600519 700`);
 a lowercase word ends it (`@stock SNDK is good to buy` looks up SNDK). Quotes mark it exactly: `@stock "aapl tsla"`.
-The `@calculator` plugin works there too: `@reply the total is @calculator 23*17 dollars`.
+For a sum there, use `@js`: `@reply the total is @js 23*17 dollars`.
 Inside `@agent` and terminal commands they aren't run: those get the text as written (typing `@` there doesn't open the command list).

@@ -451,9 +451,9 @@ extension SelfTest {
         model.config.agent = .claude
         let program = AgentKind.claude.program() ?? "claude"
         AgentAvailability.pretend(program, installed: true)
-        let installed = shown(.commands)
+        let installed = shown(.agent)
         AgentAvailability.pretend(program, installed: false)
-        let missing = shown(.commands)
+        let missing = shown(.agent)
         AgentAvailability.forget()
         let onThisMac = tr("在这台 Mac 上", "On this Mac")
         check(!installed.contains(onThisMac) && has(missing, onThisMac),
