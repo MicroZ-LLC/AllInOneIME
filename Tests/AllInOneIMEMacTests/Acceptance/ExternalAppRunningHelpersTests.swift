@@ -61,26 +61,39 @@ struct ExternalAppRunningHelpersTests {
         return proc_pidpath(process, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
     }
 
-    func tell(_ name: String, whileRunning helper: String) throws {
-        let app = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("App.app/Contents/\(helper).app/Contents/MacOS")
-        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
-        let executable = app.appendingPathComponent((helper as NSString).lastPathComponent)
-        try FileManager.default.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[0]), to: executable)
-        let process = Process()
-        process.executableURL = executable
-        try process.run()
-        let limit = Date().addingTimeInterval(10)
-        while !path(of: process.processIdentifier).hasSuffix(executable.lastPathComponent), Date() < limit { usleep(10_000) }
-        tell(name)
-        process.terminate()
-        process.waitUntilExit()
+    struct HelperCase {
+        let name: String
+        let executable: URL
+
+        init(_ name: String, helper: String) throws {
+            self.name = name
+            let app = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("\(name)/App.app/Contents/\(helper).app/Contents/MacOS")
+            executable = app.appendingPathComponent((helper as NSString).lastPathComponent)
+            try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[0]), to: executable)
+        }
+
+        func tellWhileRunning() throws {
+            let process = Process()
+            process.executableURL = executable
+            try process.run()
+            let limit = Date().addingTimeInterval(10)
+            while !path(of: process.processIdentifier).hasSuffix(executable.lastPathComponent), Date() < limit { usleep(10_000) }
+            tell(name)
+            process.terminate()
+            process.waitUntilExit()
+        }
     }
 
+    let allCopiedBeforeAnyRuns = [
+        try HelperCase("renderer", helper: "Frameworks/App Helper (Renderer)"),
+        try HelperCase("framework", helper: "Frameworks/App Framework.framework/Versions/1.2.3.4/Helpers/App Helper (Renderer)"),
+        try HelperCase("webview", helper: "Helpers/App WebView"),
+        try HelperCase("gpu", helper: "Frameworks/App Helper (GPU)"),
+    ]
+
     tell("none")
-    try tell("renderer", whileRunning: "Frameworks/App Helper (Renderer)")
-    try tell("framework", whileRunning: "Frameworks/App Framework.framework/Versions/1.2.3.4/Helpers/App Helper (Renderer)")
-    try tell("webview", whileRunning: "Helpers/App WebView")
-    try tell("gpu", whileRunning: "Frameworks/App Helper (GPU)")
+    for helper in allCopiedBeforeAnyRuns { try helper.tellWhileRunning() }
     print("listings \(listings)")
     """#
 }
