@@ -146,6 +146,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         var row: Int?
         var link = false
         var thread = false
+        var sent: Date?
     }
 
     private mutating func collect(_ element: Tree.Element, depth: Int, inPage: Bool, in place: Place) {
@@ -217,12 +218,12 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         let known = messageIDs(items, inPage: inPage)
         var read = false
         for index in items.indices.reversed() where !done {
-            var message = true
-            if let known { message = ConversationRows.isMessageID(index >= known.scanned ? known.ids[index] : domID(items[index])) }
+            let id = known.flatMap { index >= $0.scanned ? $0.ids[index] : domID(items[index]) }
+            let message = known == nil || ConversationRows.isMessageID(id)
             guard message || thread, tree.string(items[index], kAXRoleAttribute) != kAXColumnRole as String else { continue }
             rowsMet += 1
             let before = pieces.count
-            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread))
+            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread, sent: ConversationRows.sent(id)))
             if fieldMet || !message || thread && cutShort { drop(from: before) }
             read = read || pieces.count > before
         }
@@ -257,7 +258,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
 
     private mutating func add(_ text: String, _ place: Place, label: Bool = false, of element: Tree.Element? = nil) {
         let frame = place.row == nil || label || place.link || !sides ? nil : element.flatMap { tree.frame(of: $0) }
-        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label, frame: frame))
+        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label, frame: frame,
+                                             sent: place.sent))
         count += text.count
     }
 
