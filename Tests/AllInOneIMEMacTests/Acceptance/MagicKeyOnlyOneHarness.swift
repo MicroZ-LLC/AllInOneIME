@@ -89,11 +89,30 @@ enum OnlyOneChild {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    static func press(_ code: UInt16, _ characters: String, _ flags: NSEvent.ModifierFlags = []) {
+    static func isChecking(_ dialog: MagicKeyDialog) -> Bool {
+        if case .checking = dialog.stage { return true }
+        return false
+    }
+
+    static func deliver(_ code: UInt16, to dialog: MagicKeyDialog) {
+        let deadline = Date().addingTimeInterval(20), listened = dialog.stage == .recording
+        var arrived = false
+        while !arrived || isChecking(dialog), Date() < deadline {
+            if let next = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) {
+                NSApp.sendEvent(next)
+                if next.type == .keyDown, next.keyCode == code { arrived = true }
+            }
+            if listened, dialog.stage != .recording { arrived = true }
+        }
+        if !arrived { emit("missing", "the key press \(code), after 20 s") }
+    }
+
+    static func press(_ code: UInt16, _ characters: String, _ flags: NSEvent.ModifierFlags = [], in rig: Rig) {
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
                                            windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
                                            isARepeat: false, keyCode: code) else { return }
         NSApp.postEvent(event, atStart: false)
+        deliver(code, to: rig.dialog)
         while let next = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.05), inMode: .default, dequeue: true) { NSApp.sendEvent(next) }
         settle()
     }
@@ -221,39 +240,39 @@ enum OnlyOneChild {
         character.tell("character.before")
         _ = open(character)
         character.tell("character.opened")
-        press(0x14, "#", .shift)
+        press(0x14, "#", .shift, in: character)
         character.tell("character.recorded")
 
         let option = try rig(home, character: "~", chord: optionF5)
         _ = open(option)
-        press(0x14, "#", .option)
+        press(0x14, "#", .option, in: option)
         option.tell("option.recorded")
 
         let stored = try rig(home, character: "~", chord: optionF5)
         _ = open(stored)
-        press(0x32, "~", .shift)
+        press(0x32, "~", .shift, in: stored)
         stored.tell("stored.recorded")
 
         let same = try rig(home, character: "~", chord: nil)
         _ = open(same)
-        press(0x32, "~", .shift)
+        press(0x32, "~", .shift, in: same)
         same.tell("sameCharacter.recorded")
 
         let refused = try rig(home, character: "~", chord: optionF5)
         let window = open(refused)
-        press(0x00, "a")
+        press(0x00, "a", in: refused)
         refused.tell("refused.typed")
         look("refused.look", window)
         click(button(MagicKeyPopoverText.tryAnother, in: window))
         refused.tell("refused.another")
-        press(0x14, "#", .shift)
+        press(0x14, "#", .shift, in: refused)
         refused.tell("refused.recorded")
     }
 
     static func cancels(_ home: URL) throws {
         let escape = try rig(home, character: "~", chord: optionF5)
         _ = open(escape)
-        press(0x35, "\u{1B}")
+        press(0x35, "\u{1B}", in: escape)
         escape.tell("escape.pressed")
 
         let elsewhere = try rig(home, character: "~", chord: optionF5)
@@ -262,11 +281,11 @@ enum OnlyOneChild {
         elsewhere.dialog.cancelRecording()
         settle()
         elsewhere.tell("elsewhere.clicked")
-        press(0x14, "#", .shift)
+        press(0x14, "#", .shift, in: elsewhere)
         elsewhere.tell("elsewhere.typed")
         field(window).flatMap { frame($0, in: window) }.map { mouse(window, at: NSPoint(x: $0.midX, y: $0.midY)) }
         elsewhere.tell("elsewhere.again")
-        press(0x14, "#", .shift)
+        press(0x14, "#", .shift, in: elsewhere)
         elsewhere.tell("elsewhere.recorded")
     }
 
@@ -281,7 +300,7 @@ enum OnlyOneChild {
         kept.tell("kept.closed")
         let second = open(kept)
         kept.tell("kept.reopened")
-        press(0x14, "#", .shift)
+        press(0x14, "#", .shift, in: kept)
         kept.tell("kept.typed")
         click(field(second))
         kept.tell("kept.clicked")
@@ -289,7 +308,7 @@ enum OnlyOneChild {
 
         let unsaved = try rig(home, character: "~", chord: optionF5)
         let window = open(unsaved)
-        press(0x26, "j", .command)
+        press(0x26, "j", .command, in: unsaved)
         unsaved.tell("unsaved.refused")
         window.contentView = NSView()
         settle()
@@ -303,12 +322,12 @@ enum OnlyOneChild {
         let recorded = try rig(home, character: "#", chord: nil)
         recorded.tell("combination.before")
         _ = open(recorded)
-        press(0x60, "\u{F708}", [.option, .function])
+        press(0x60, "\u{F708}", [.option, .function], in: recorded)
         recorded.tell("combination.recorded")
 
         let same = try rig(home, character: "#", chord: optionF5)
         _ = open(same)
-        press(0x60, "\u{F708}", [.option, .function])
+        press(0x60, "\u{F708}", [.option, .function], in: same)
         same.tell("sameCombination.recorded")
 
         let recommended = try rig(home, character: "#", chord: nil)
@@ -317,7 +336,7 @@ enum OnlyOneChild {
 
         let anyway = try rig(home, character: "#", chord: nil, takers: [raycast])
         let window = open(anyway)
-        press(0x31, "\u{A0}", .option)
+        press(0x31, "\u{A0}", .option, in: anyway)
         anyway.tell("anyway.asked")
         click(button(MagicKeyPopoverText.useAnyway, in: window))
         anyway.tell("anyway.saved")
