@@ -150,6 +150,7 @@ extension NamesChild {
             timed("fileChanges", fileChanges)
             timed("recorded", recorded)
         }
+        timed("looksOfATile", looksOfATile)
         timed("languageChanges", languageChanges)
         timed("addMenus", addMenus)
     }

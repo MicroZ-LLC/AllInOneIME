@@ -2,9 +2,10 @@ struct SettingsNamesText: CustomStringConvertible, Sendable {
     var place: String
     var english: String
     var chinese: String
+    var title: String?
 
-    init(_ place: String, _ english: String, _ chinese: String? = nil) {
-        (self.place, self.english, self.chinese) = (place, english, chinese ?? english)
+    init(_ place: String, _ english: String, _ chinese: String? = nil, title: String? = nil) {
+        (self.place, self.english, self.chinese, self.title) = (place, english, chinese ?? english, title)
     }
 
     var description: String { "\(place): \(english)" }
@@ -85,7 +86,8 @@ enum SettingsNamesExpected {
         SettingsNamesText("tile.plugin:projects.settings", "Off: it isn't in the @ command list, and @ with its name is just text;",
                           "关掉后，它不在 @ 命令列表里，打 @ 加它的名字也只是普通文字；"),
         SettingsNamesText("tile.plugin:projects.settings", "@projects Show in the @ list", "@projects 在 @ 列表里显示"),
-        SettingsNamesText("commands.plugins", "@calculator"), SettingsNamesText("commands.plugins", "@imessage"), SettingsNamesText("commands.plugins", "@xe"),
+        SettingsNamesText("commands.plugins", "@calculator", title: "Calculator"), SettingsNamesText("commands.plugins", "@imessage"),
+        SettingsNamesText("commands.plugins", "@xe"),
         SettingsNamesText("commands.builtin", "@improve"), SettingsNamesText("commands.builtin", "@agent"), SettingsNamesText("commands.builtin", "@question"),
         SettingsNamesText("commands.mine", "@weekly"), SettingsNamesText("commands.mine", "@lunch"), SettingsNamesText("commands.mine", "@broken"),
         SettingsNamesText("tile.plugin:stock", "What you type after @stock goes to quotes.example.com", "@stock 后面输入的内容会发到 quotes.example.com"),
