@@ -104,6 +104,7 @@ enum LarkSuggestionStandIns {
                 settings.setOrder([Language.english, .chinese])
                 settings.pinyinScheme = PinyinScheme.zhuyin.rawValue
                 (services.levelOne, services.engineIsValid, services.englishDictionary) = ({ .engine(engine) }, { $0 === engine }, { nil })
+                services.usableLanguages = { $0 }
             case .korean:
                 guard let tables = try? JSONDecoder().decode(HangulTables.self, from: Data(Self.hangul.utf8)) else { fail("no Korean keys") }
                 settings.setOrder([Language.english, .korean])
