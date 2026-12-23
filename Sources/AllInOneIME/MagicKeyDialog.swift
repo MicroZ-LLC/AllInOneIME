@@ -143,6 +143,7 @@ final class MagicKeyDialog: ObservableObject {
         finished = true
         guard character != settings.config.commandTrigger || !settings.config.commandTriggerOn else { return }
         settings.config.chooseCommandTrigger(character)
+        MagicChordSharing.remember(nil)
         UIText.magicChord = nil
         settings.save()
         MagicChordStatus.shared.recheck(model: settings)
