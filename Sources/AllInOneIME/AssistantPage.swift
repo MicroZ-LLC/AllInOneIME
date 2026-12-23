@@ -35,7 +35,7 @@ final class AssistantModel: ObservableObject {
     private var requestNumber = 0
     private var checkTask: Task<Void, Never>?
     private var connectionTask: Task<Void, Never>?
-    private var lastProbe: Date?
+    private var lastProbe: Date?, probedIn = UIText.language
     private var tested: (config: Config, keySaved: [Provider: Bool], connection: Doctor.Facts.Connection)?
     private var pendingReprobe = false
     private var previewConfig: Config?
@@ -277,6 +277,8 @@ final class AssistantModel: ObservableObject {
         run(connection: true)
     }
 
+    func appearedInALanguage() { if probedIn != UIText.language { reprobe() } }
+
     private func reprobe() {
         guard !findings.isEmpty else { return }
         guard !checking else {
@@ -287,11 +289,9 @@ final class AssistantModel: ObservableObject {
     }
 
     private func run(connection: Bool) {
-        checking = true
-        checkingConnection = connection
+        (checking, checkingConnection) = (true, connection)
         if !connection { pendingReprobe = false }
-        lastProbe = Date()
-        probes += 1
+        (lastProbe, probedIn, probes) = (Date(), UIText.language, probes + 1)
         if connection {
             explanation = nil
             recommended = []
@@ -525,6 +525,7 @@ struct ProblemBanners: View {
                 ForEach(shown, id: \.offset) { index, finding in
                     FindingRow(assistant: assistant, finding: finding, index: index, brief: true)
                         .listRowBackground(TroubleshootSheet.color(finding.status).opacity(0.1))
+                        .onAppear { assistant.appearedInALanguage() }
                 }
             }
         }
