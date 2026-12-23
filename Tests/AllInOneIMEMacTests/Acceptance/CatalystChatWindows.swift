@@ -213,23 +213,24 @@ struct WhatsAppWindow: ChatWindow {
     var headings = "AXHeading"
     var rows: [ChatRow]
     var realList: ChatElement?
+    var title = Self.name
 
     static let mark = "\u{200E}", date = "March 23", earlier = date + ", at 10:36\u{202F}PM", today = "3:33\u{202F}PM"
 
-    static func theirs(_ words: String, at time: String = earlier) -> ChatRow {
-        ChatRow(words: words, told: "\(mark)message, \(words), \(time), \(mark)Received from Anna Brown", side: "them")
+    static func theirs(_ words: String, from name: String = Self.name, at time: String = earlier) -> ChatRow {
+        ChatRow(words: words, told: "\(mark)message, \(words), \(time), \(mark)Received from \(name)", side: "them")
     }
 
-    static func mine(_ words: String, at time: String = earlier) -> ChatRow {
-        ChatRow(words: words, told: "\(mark)Your message, \(words), \(time), \(mark)Sent to Anna Brown, \(mark)Red", side: "me")
+    static func mine(_ words: String, to name: String = Self.name, at time: String = earlier) -> ChatRow {
+        ChatRow(words: words, told: "\(mark)Your message, \(words), \(time), \(mark)Sent to \(name), \(mark)Red", side: "me")
     }
 
-    static func photo(at time: String = earlier) -> ChatRow {
-        ChatRow(words: "", told: "\(mark)Your photo, \(time), \(mark)Sent to Anna Brown, \(mark)Red", side: "me", width: 240)
+    static func photo(to name: String = Self.name, at time: String = earlier) -> ChatRow {
+        ChatRow(words: "", told: "\(mark)Your photo, \(time), \(mark)Sent to \(name), \(mark)Red", side: "me", width: 240)
     }
 
-    static func voice(_ length: String) -> ChatRow {
-        ChatRow(words: "", told: "\(mark)Your voice message, \(length), \(mark)Sent to Anna Brown", side: "me", width: 240, role: "AXButton")
+    static func voice(_ length: String, to name: String = Self.name) -> ChatRow {
+        ChatRow(words: "", told: "\(mark)Your voice message, \(length), \(mark)Sent to \(name)", side: "me", width: 240, role: "AXButton")
     }
 
     static func day(_ text: String) -> ChatRow { ChatRow(kind: .note, words: text, told: text, width: 70) }
@@ -267,7 +268,7 @@ struct WhatsAppWindow: ChatWindow {
             .button("Stickers", CGRect(x: pane.maxX - 100, y: 912, width: 36, height: 36)),
             .button("Voice", CGRect(x: pane.maxX - 50, y: 912, width: 36, height: 36)),
         ])
-        let header = ChatElement.button(Self.name, CGRect(x: pane.minX + 60, y: 40, width: 200, height: 40), id: "NavigationBar_HeaderViewButton")
+        let header = ChatElement.button(title, CGRect(x: pane.minX + 60, y: 40, width: 200, height: 40), id: "NavigationBar_HeaderViewButton")
         let left = CGRect(x: window.minX, y: window.minY, width: chats - 1, height: window.height)
         let texts = Self.chatTexts.enumerated().map { index, text in
             ChatElement.text(text, CGRect(x: left.minX + 8, y: 150 + CGFloat(index) * 72, width: left.width - 16, height: 70))
