@@ -4,7 +4,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelWidgetsFixesAcceptanceTests {
 
     @Test(arguments: [1, 2, 7])

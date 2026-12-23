@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
@@ -204,8 +205,11 @@ struct ICloudSyncSection: View {
     static func openICloudSettings() {
         let panes = ["x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings?iCloud",
                      "x-apple.systempreferences:com.apple.preferences.AppleIDPrefPane"]
-        for pane in panes {
-            if let url = URL(string: pane), NSWorkspace.shared.open(url) { return }
-        }
+        openFirst(of: panes.compactMap(URL.init(string:)))
+    }
+
+    private static func openFirst(of panes: [URL]) {
+        guard let pane = panes.first else { return }
+        NSWorkspace.shared.openWithoutWaiting(pane) { openFirst(of: Array(panes.dropFirst())) }
     }
 }

@@ -10,13 +10,13 @@ struct WeekWidget: View {
     var body: some View {
         Button { panel.click { panel.sources.openWeekStats() } } label: {
             WidgetCard(title: WeekStatsText.sidebarTitle(language: UIText.language), icon: CommandIcons.icon(for: .stats)) {
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.panelQuiet)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(verbatim: row.count).font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text(verbatim: row.unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: row.unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet).lineLimit(1)
                     }
                     if let percent = row.percent { trend(percent) }
                     Sparkline(values: row.days.map(Double.init), color: .accentColor).frame(height: 30).padding(.top, 8)
@@ -38,7 +38,7 @@ struct WeekWidget: View {
             }
             Text(percent).font(.system(size: 11, weight: .semibold).monospacedDigit())
         }
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(Color.panelAccent)
         .padding(.horizontal, 6).padding(.vertical, 2)
         .background(Capsule().fill(Color.accentColor.opacity(0.14)))
     }
@@ -55,6 +55,8 @@ struct AutocompleteWidget: View {
             HStack {
                 IconView(icon: Self.icon, size: 18)
                 Spacer(minLength: 4)
+                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
+                    .accessibilityHidden(true)
                 Toggle(title, isOn: Binding(get: { panel.autocomplete }, set: { on in panel.click { panel.setAutocomplete(on) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.mini)
                     .disabled(!panel.autocompleteAvailable)
@@ -64,15 +66,15 @@ struct AutocompleteWidget: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 3) {
                 if let model = panel.autocompleteModel {
-                    Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2)
                 }
                 if let destination = panel.autocompleteDestination {
                     Text(destination).font(.system(size: 11))
-                        .foregroundStyle(panel.autocompleteModel == nil ? Color.orange : Color.secondary)
+                        .foregroundStyle(panel.autocompleteModel == nil ? Color.panelWarning : Color.panelQuiet)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(4).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(12)

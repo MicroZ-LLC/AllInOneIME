@@ -93,6 +93,7 @@ extension SettingsModel {
     }
 
     func storeChanged() {
+        (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         objectWillChange.send()
         if !canSave, aiPicker.choosing { aiPicker.cancel() }
     }

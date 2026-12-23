@@ -168,19 +168,23 @@ enum MagicKeyOnlyOneChild {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
     static let repository = ReviewUI076AppChild.repository
-    static let report: Result<[String: String], Error> = Result { try run() }
+    static let report: Result<[String: String], Error> = Result { try run([]) }
+    static let places: Result<[String: String], Error> = Result { try run(["places"]) }
+    static let keys: Result<[String: String], Error> = Result { try run(["keys"]) }
 
-    private static func run() throws -> [String: String] {
-        let result = try ReviewUI076Process.run(try compile(), [], repository: repository, timeout: 120)
+    private static let executable: Result<URL, Error> = Result {
+        try compile(MagicKeyOnlyOneHarness.swift + MagicKeyCardPlacesHarness.swift + MagicKeyTakenKeysHarness.swift, name: "magickey-only-one")
+    }
+
+    private static func run(_ arguments: [String]) throws -> [String: String] {
+        let result = try ReviewUI076Process.run(try executable.get(), arguments, repository: repository, timeout: 120)
         guard result.status == 0 else { throw Failure(description: "the child failed (\(result.status)):\n\(result.output.suffix(4000))") }
         return ReviewUI076Process.values(result.output)
     }
 
-    private static func compile() throws -> URL { try compile(MagicKeyOnlyOneHarness.swift, name: "magickey-only-one") }
-
     static func compile(_ harness: String, name: String) throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("\(name)-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("\(name)-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

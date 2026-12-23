@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PersonalDictionarySettingsAcceptanceTests {
     @Test func mutationsRunInBackgroundRefreshAndAutomaticallyRedeploy() throws {
         try DictionarySettingsChild.run("mutations")
@@ -36,7 +36,7 @@ private enum DictionarySettingsChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("dictionary-settings-harness-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("dictionary-settings-harness-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let source = try String(contentsOf: repository.appendingPathComponent("Sources/AllInOneIME/PersonalDictionariesSettings.swift"), encoding: .utf8)
         guard let end = source.range(of: "\nstruct PersonalDictionariesSection:") else {

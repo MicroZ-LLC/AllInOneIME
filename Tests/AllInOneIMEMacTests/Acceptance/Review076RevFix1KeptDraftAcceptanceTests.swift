@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Review076RevFix1KeptDraftAcceptanceTests {
     static let weChat = "wechat", chromium = "chromium", native = "native"
 

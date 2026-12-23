@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct WeChatReselectPathsAcceptanceTests {
     static let selected = "hello wrold", wrapped = "**hello wrold**", clipboard = "Hello, world."
 

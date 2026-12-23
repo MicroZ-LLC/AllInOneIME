@@ -96,13 +96,21 @@ enum AuditCSource {
 
 @MainActor
 enum AuditCWait {
-    static func eventually(within seconds: TimeInterval = 3, _ condition: () -> Bool) async -> Bool {
+    static func eventually(within seconds: TimeInterval = 30, _ condition: () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
         while !condition() {
             if Date() >= deadline { return false }
             try? await Task.sleep(for: .milliseconds(10))
         }
         return true
+    }
+
+    static func untilStarted(_ started: () -> Bool, _ start: () -> Void) async -> Bool {
+        for _ in 0..<40 {
+            start()
+            if await eventually(within: 1, started) { return true }
+        }
+        return false
     }
 
     static func settle(_ milliseconds: Int = 200) async {

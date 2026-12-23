@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct ChatPanelLayoutTests {
     @Test func theChatIsSizedToItsCurrentRoundWithTheEarlierOnesAbove() throws {
         try Self.run("sizes")
@@ -38,9 +38,9 @@ struct ChatPanelLayoutTests {
 
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    static func run(_ scenario: String) throws {
+    static func run(_ scenario: String, _ look: String = "light") throws {
         let render = ProcessInfo.processInfo.environment["ALLINONEIME_RENDER_CHAT"] ?? ""
-        let result = try PinyinLineRender.command(try compiled.get(), [render, scenario], timeout: 60)
+        let result = try PinyinLineRender.command(try compiled.get(), [render, scenario, look], timeout: 60)
         #expect(result.status == 0 && result.output.contains("CHAT PASS \(scenario)"), "\(result.output)")
         print(result.output)
     }
@@ -49,13 +49,14 @@ struct ChatPanelLayoutTests {
         let repository = PinyinLineRender.repository
         let scratch = TestScratch.temporary("chat-panel-layout-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let main = scratch.appendingPathComponent("Main.swift")
+        let main = scratch.appendingPathComponent("Main.swift"), earlier = scratch.appendingPathComponent("EarlierRound.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
+        try EarlierRoundChild.source.write(to: earlier, atomically: true, encoding: .utf8)
         let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CandidatePanel+Chat.swift", "CandidatePanel+ChatSelection.swift", "CommandIcons.swift",
                        "LiveSettings.swift", "CandidatePanel+ChatContinue.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("chat")
-        let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path], executable: executable,
+        let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path, earlier.path], executable: executable,
                                                 parseAsLibrary: true, timeout: 300)
         try #require(swiftc.status == 0, "\(swiftc.output)")
         return executable
@@ -190,6 +191,7 @@ struct ChatPanelLayoutTests {
             case "keep": keep()
             case "routed": routed()
             case "continue": continueButton(output)
+            case "behind", "fade", "one", "top": earlierRound(scenario, arguments.last ?? "light")
             default: sizes(output)
             }
             print(failures == 0 ? "CHAT PASS \(scenario)" : "CHAT FAIL: \(failures)")
@@ -343,8 +345,9 @@ struct ChatPanelLayoutTests {
             model.input?.selection = 0..<7
             panel.show(model, anchor: anchor)
             let resting = view.rowsShift
-            if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
-                .flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
+            wheel?.flags = []
+            if let event = wheel.flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
             let scrolled = view.rowsShift
             model.input?.selection = nil
             model.chat?.selection = ChatTextSelection(row: 1, range: 0..<4, text: "Here")
@@ -512,8 +515,9 @@ struct ChatPanelLayoutTests {
             // The wheel moves them; typing brings the current round back.
             panel.show(chat(rounds: 3), anchor: anchor)
             let resting = view.rowsShift
-            if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
-                .flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: 60, wheel2: 0, wheel3: 0)
+            wheel?.flags = []
+            if let event = wheel.flatMap(NSEvent.init(cgEvent:)) { view.scrollWheel(with: event) }
             let scrolled = view.rowsShift
             panel.show(chat(rounds: 3, typed: "shorter"), anchor: anchor)
             expect(scrolled < resting && view.rowsShift == resting, "scrolled up \(resting) → \(scrolled), typing brings it back: \(view.rowsShift)")

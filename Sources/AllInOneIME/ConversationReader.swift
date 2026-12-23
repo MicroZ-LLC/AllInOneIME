@@ -21,6 +21,7 @@ enum ConversationReader {
             guard !isSecure(focused, by: deadline) else { return read }
             var walk = ConversationWalk(tree: AXTree(deadline: deadline))
             walk.tellsSides = false
+            walk.catalystList = CatalystChatList.list(in: app)
             read.messages = walk.messages(above: focused)
             read.name = walk.name
             read.titleIsSpecific = !walk.noConversation && (walk.inPage || read.name != nil)
@@ -31,7 +32,7 @@ enum ConversationReader {
         return read
     }
 
-    private static func bound(_ element: AXUIElement, by deadline: TimeInterval, perCall: TimeInterval) -> Bool {
+    static func bound(_ element: AXUIElement, by deadline: TimeInterval, perCall: TimeInterval) -> Bool {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return false }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(perCall, left))))

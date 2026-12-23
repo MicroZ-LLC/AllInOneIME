@@ -212,11 +212,11 @@ enum DoctorSession {
                 if await R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0) } }
             }
         case let .openPrivacy(pane):
-            NSWorkspace.shared.open(pane.url)
+            NSWorkspace.shared.openWithoutWaiting(pane.url)
         case let .downloadPack(language):
             if let pack = LanguagePack.for(language) { LanguagePackManager.shared.download(pack) {} }
         case .openAppleIntelligenceSettings:
-            NSWorkspace.shared.open(AppleModel.settingsURL)
+            NSWorkspace.shared.openWithoutWaiting(AppleModel.settingsURL)
         case .checkForUpdates:
             UpdateController.shared.check(userInitiated: true)
             SettingsWindow.shared.show(page: .about, activating: true)

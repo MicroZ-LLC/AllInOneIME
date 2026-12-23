@@ -6,6 +6,10 @@ import InputMethodKit
 extension AllInOneIMEInputController {
     @MainActor
     func keyAtTap(_ event: CGEvent) -> Bool? {
+        if event.type == .flagsChanged {
+            guard let client = client(), let change = NSEvent(cgEvent: event) else { return nil }
+            return handleFlagsChanged(change, client: client)
+        }
         let flags = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]), isV = event.getIntegerValueField(.keyboardEventKeycode) == 0x09
         let commandV = isV && flags == .maskCommand && composer.pastesIntoCommand
         let controlV = isV && flags == .maskControl, chord = isChord(event, flags: flags)
@@ -54,12 +58,21 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
+    var clipboardAtTap: Bool { session.clipboardShown }
+
+    @MainActor
     func passPasteKeyOnceDone(_ target: IMKTextInput?) {
         let pass = Self.pastesOnControlV(target) ? passPasteKey : passCommandV, field = KeyGuard.shared.field
         Task { @MainActor in
             if await TerminalPaste.modifiersUp() { try? await Task.sleep(nanoseconds: UInt64(TerminalPaste.switchSettle * 1e9)) }
             if KeyGuard.shared.isField(field) { pass() }
         }
+    }
+
+    @MainActor
+    func handedOver(_ event: NSEvent) {
+        RecentInput.shared.handedOver(event)
+        if KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) } else { attachKeyGuard() }
     }
 
     @MainActor

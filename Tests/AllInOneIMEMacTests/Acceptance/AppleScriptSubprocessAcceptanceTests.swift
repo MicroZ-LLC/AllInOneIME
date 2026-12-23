@@ -2,7 +2,7 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct AppleScriptSubprocessAcceptanceTests {
     @Test func terminalOsascriptReadsMoreThan64KBWithoutDeadlock() throws {
         let result = try AppleScriptChild.run(["terminal-large"], limit: 2.5)
@@ -69,7 +69,7 @@ private enum AppleScriptChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("applescript-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("applescript-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let appSources = repository.appendingPathComponent("Sources/AllInOneIME")
 

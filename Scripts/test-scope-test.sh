@@ -67,7 +67,7 @@ each "the updater, the installer and the apps' packaging" "mac update" Sources/A
 each "the resources that go into the apps" "mac update" Resources/Localizable.xcstrings Resources/user-guide.md \
     Resources/icon.tiff Resources/panel-icon.tiff Resources/AppIcon.icns Resources/AILogos/anthropic.pdf \
     Resources/en.lproj/InfoPlist.strings Resources/Settings-zh-Hans.lproj/InfoPlist.strings \
-    Resources/rime/lua/allinoneime_removed.lua Resources/rime/default.custom.yaml Resources/AppIcon.png
+    Resources/rime/lua/allinoneime_removed.lua Resources/AppIcon.png
 each "the core's pin and how the apps are built" "mac update" Package.swift Package.resolved Makefile \
     .github/workflows/quality.yml
 together "the core's pin, both files" "mac update" Package.swift Package.resolved

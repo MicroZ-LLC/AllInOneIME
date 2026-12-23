@@ -125,16 +125,13 @@ extension SettingsModel {
         config.pluginPreferences[plugin.name]?[preference.name] ?? preference.defaultValue ?? ""
     }
 
-    func setPluginPreference(_ plugin: InstalledPlugin, _ preference: PluginPreference, _ value: String) -> String? {
+    func setPluginPreference(_ plugin: InstalledPlugin, _ preference: PluginPreference, _ value: String) async -> String? {
         guard store.persists else { return nil }
         if preference.kind == .password {
             guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            do {
-                try APIKeys.save(value, account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name),
-                                 label: "AllInOneIME: \(plugin.name) – \(preference.title.text(chinese: UIText.chinese))")
-            } catch {
-                return tr("没有存进钥匙串：", "Couldn't save it in the keychain: ") + error.localizedDescription
-            }
+            let error = await KeychainPassword.save(value, account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name),
+                                                    label: "AllInOneIME: \(plugin.name) – \(preference.title.text(in: UIText.words))")
+            if let error { return error }
         } else {
             var values = config.pluginPreferences[plugin.name] ?? [:]
             values[preference.name] = value.isEmpty ? nil : value
@@ -145,16 +142,11 @@ extension SettingsModel {
         return nil
     }
 
-    func removePluginPassword(_ plugin: InstalledPlugin, _ preference: PluginPreference) -> String? {
+    func removePluginPassword(_ plugin: InstalledPlugin, _ preference: PluginPreference) async -> String? {
         guard store.persists, preference.kind == .password else { return nil }
-        do {
-            try APIKeys.remove(account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name))
-        } catch {
-            return tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed")
-                + error.localizedDescription
-        }
-        reloadLists(of: plugin)
-        return nil
+        let error = await KeychainPassword.remove(account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name))
+        if error == nil { reloadLists(of: plugin) }
+        return error
     }
 
     private func reloadLists(of plugin: InstalledPlugin) {
@@ -175,34 +167,31 @@ struct PluginCompletionsView: View {
     var body: some View {
         let manifest = plugin.manifest
         if !manifest.completions.isEmpty || !manifest.refusedCompletions.isEmpty || !manifest.preferences.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 10) {
                 ForEach(manifest.completions, id: \.name) { source in sourceRow(source) }
-                if plugin.hasSuggestions { CommandListSwitch(model: model, id: plugin.name, name: plugin.name) }
+                if plugin.hasSuggestions { CommandListSwitch(model: model, id: plugin.name, name: plugin.name, inForm: true) }
                 ForEach(manifest.refusedCompletions, id: \.self) { refused in
                     Label((refused.name.map { tr("补全 \($0) 没有加载：", "Completion \($0) not loaded: ") }
                            ?? tr("补全没有加载：", "Completions not loaded: ")) + refused.reason,
                           systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange).padding(.leading, 28)
+                        .font(.caption).foregroundStyle(Color.warningText)
                 }
-                ForEach(manifest.preferences, id: \.name) { preference in
-                    PluginPreferenceField(preference: preference, value: model.pluginPreference(plugin, preference),
-                                          saved: passwordsSaved.contains(preference.name), ending: passwordEndings[preference.name],
-                                          save: { value in
-                                              error = model.setPluginPreference(plugin, preference, value)
-                                              readPasswords()
-                                          },
-                                          remove: {
-                                              error = model.removePluginPassword(plugin, preference)
-                                              readPasswords()
-                                          })
+                if !manifest.preferences.isEmpty {
+                    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 10) {
+                        ForEach(manifest.preferences, id: \.name) { preference in
+                            PluginPreferenceField(preference: preference, value: model.pluginPreference(plugin, preference),
+                                                  saved: passwordsSaved.contains(preference.name), ending: passwordEndings[preference.name],
+                                                  save: { value in
+                                                      change { await model.setPluginPreference(plugin, preference, value) }
+                                                  },
+                                                  remove: { change { await model.removePluginPassword(plugin, preference) } })
+                        }
+                    }
                 }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Color.errorText) }
             }
-            .onAppear {
-                readStatuses()
-                readPasswords()
-            }
-            .onChange(of: plugin) { readPasswords() }
+            .onAppear { readStatuses() }
+            .task(id: plugin) { await readPasswords() }
             .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in readStatuses() }
         }
     }
@@ -211,12 +200,11 @@ struct PluginCompletionsView: View {
         let approval = model.config.approval(of: source, in: plugin)
         let changed = approval.map { !$0.holds(for: source, of: plugin) } ?? false
         let on = approval != nil && !changed
-        let title = source.title.text(chinese: UIText.chinese)
+        let title = source.title.text(in: UIText.words)
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Image(systemName: "text.append").foregroundStyle(.secondary).frame(width: 20)
                 Text(title).fontWeight(.medium)
-                if let prefix = source.prefix { Text(prefix).font(.body.monospaced()).foregroundStyle(.secondary) }
+                if let prefix = source.prefix { Text(prefix).font(.body.monospaced()).foregroundStyle(Color.quietText) }
                 Spacer()
                 if on, source.list {
                     Button(tr("立即刷新", "Refresh Now")) { model.refreshNow(source, of: plugin) }
@@ -226,32 +214,31 @@ struct PluginCompletionsView: View {
                     .accessibilityLabel(title)
             }
             Group {
-                Text(source.summary(hosts: plugin.manifest.hosts)).foregroundStyle(.secondary)
+                Text(source.summary(hosts: plugin.manifest.hosts)).foregroundStyle(Color.quietText)
                 if let reason = source.inactiveReason(model.config) {
-                    Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
                 }
                 if changed {
                     Label(tr("打开以后它改过（联系的网址、前缀、查询或脚本），已经关掉：要用的话再打开一次。",
                              "Changed since you turned it on (its hosts, prefix, queries or script), so it's off: turn it on again to use it."),
                           systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.warningText)
                 } else if on {
                     if model.config.suggestions == false {
                         Label(tr("建议关着，这些补全不会出现。", "Suggestions are off, so these completions don't show."),
                               systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.warningText)
                     }
                     if let summary = statuses[source.name]?.summary() {
-                        Text(summary).foregroundStyle(.secondary)
+                        Text(summary).foregroundStyle(Color.quietText)
                     } else if source.list {
                         Text(tr("还没加载过：第一次用到时加载。", "Not loaded yet: it loads the first time you use it."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quietText)
                     }
                 }
             }
-            .font(.caption).fixedSize(horizontal: false, vertical: true).padding(.leading, 28)
+            .font(.caption).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.leading, 28)
     }
 
     private func readStatuses() {
@@ -260,16 +247,19 @@ struct PluginCompletionsView: View {
         }, uniquingKeysWith: { first, _ in first })
     }
 
-    private func readPasswords() {
-        guard model.store.persists, SettingsModel.looksUpKeys else { return }
-        let passwords = plugin.manifest.preferences.filter { $0.kind == .password }
-        func account(_ preference: PluginPreference) -> String {
-            PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name)
+    private func change(_ work: @escaping @MainActor () async -> String?) {
+        Task {
+            error = await work()
+            await readPasswords()
         }
-        passwordsSaved = Set(passwords.filter { APIKeys.hasKeychainKey(account: account($0)) }.map(\.name))
-        passwordEndings = Dictionary(passwords.compactMap { preference in
-            APIKeys.keyEnding(account: account(preference)).map { (preference.name, $0) }
-        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func readPasswords() async {
+        guard model.store.persists, SettingsModel.looksUpKeys else { return }
+        let passwords = plugin.manifest.preferences.filter { $0.kind == .password }.map {
+            ($0.name, PluginPreference.keychainAccount(plugin: plugin.name, name: $0.name))
+        }
+        (passwordsSaved, passwordEndings) = await KeychainPassword.saved(Dictionary(passwords, uniquingKeysWith: { first, _ in first }))
     }
 }
 
@@ -285,9 +275,12 @@ private struct PluginPreferenceField: View {
     @State private var editingPassword = false
     @FocusState private var focused: Bool
 
+    private static let width: CGFloat = 220
+
     var body: some View {
-        let title = preference.title.text(chinese: UIText.chinese)
-        LabeledContent {
+        let title = preference.title.text(in: UIText.words)
+        GridRow {
+            Text(title)
             switch preference.kind {
             case .password:
                 KeyRowContent(state: saved ? .saved(ending: ending) : .missing, missing: tr("还没有设置", "Not set yet"),
@@ -296,22 +289,23 @@ private struct PluginPreferenceField: View {
                                   everywhere ? tr("从你所有的 Mac 上移除「\(title)」？", "Remove “\(title)” from all your Macs?")
                                       : tr("从这台 Mac 上移除「\(title)」？", "Remove “\(title)” from this Mac?")
                               },
-                              save: save, remove: remove, editing: $editingPassword)
-                    .frame(maxWidth: 360)
+                              formFieldWidth: Self.width, save: save, remove: remove, editing: $editingPassword)
+                    .textFieldStyle(.roundedBorder)
             case .text:
-                TextField("", text: Binding(get: { text }, set: { if $0 != text { text = $0; edited = true } }),
-                          prompt: (preference.placeholder ?? preference.defaultValue).map { Text($0) })
-                    .labelsHidden().focused($focused)
-                    .onSubmit(commitText)
-                    .onChange(of: focused) { if !focused { commitText() } }
-                    .onAppear { text = value }
-                    .onChange(of: value) { if !edited { text = value } }
-                    .frame(maxWidth: 220)
+                HStack {
+                    TextField("", text: Binding(get: { text }, set: { if $0 != text { text = $0; edited = true } }))
+                        .textFieldStyle(.roundedBorder).labelsHidden().focused($focused)
+                        .quietPrompt(preference.placeholder ?? preference.defaultValue ?? "", shown: text.isEmpty, inset: 8)
+                        .accessibilityLabel(title)
+                        .onSubmit(commitText)
+                        .onChange(of: focused) { if !focused { commitText() } }
+                        .onAppear { text = value }
+                        .onChange(of: value) { if !edited { text = value } }
+                        .frame(maxWidth: Self.width)
+                    Button(tr("保存", "Save")) {}.hidden()
+                }
             }
-        } label: {
-            Text(title)
         }
-        .padding(.leading, 28)
     }
 
     private func commitText() {
@@ -335,7 +329,7 @@ struct ScriptCompletionView: View {
                 .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in readStatus() }
         case let .failure(refused)?:
             Label(tr("补全没有加载：", "Completions not loaded: ") + refused.reason, systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true).padding(.leading, 28)
+                .font(.caption).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true).padding(.leading, 28)
         case nil:
             EmptyView()
         }
@@ -347,39 +341,39 @@ struct ScriptCompletionView: View {
         let title = tr("建议", "Suggestions")
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Image(systemName: "text.append").foregroundStyle(.secondary).frame(width: 20)
+                Image(systemName: "text.append").foregroundStyle(Color.quietText).frame(width: 20)
                 Text(title).fontWeight(.medium)
-                if let prefix = source.prefix { Text(prefix).font(.body.monospaced()).foregroundStyle(.secondary) }
+                if let prefix = source.prefix { Text(prefix).font(.body.monospaced()).foregroundStyle(Color.quietText) }
                 Spacer()
                 if on, source.list {
                     Button(tr("立即刷新", "Refresh Now")) { model.refreshNow(source, of: command) }
                 }
                 Toggle("", isOn: Binding(get: { on }, set: { model.setCompletionSource(source, of: command, enabled: $0) }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    .accessibilityLabel(model.config.commandTrigger + command.name + " " + title)
+                    .accessibilityLabel(model.config.commandPrefix + command.name + " " + title)
                     .disabled(state.cantTurnOn != nil && !on)
             }
             Group {
-                Text(source.scriptSummary()).foregroundStyle(.secondary)
+                Text(source.scriptSummary()).foregroundStyle(Color.quietText)
                 if let cantTurnOn = state.cantTurnOn {
-                    Label(cantTurnOn, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label(cantTurnOn, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
                 }
                 if let reason = source.inactiveReason(model.config) {
-                    Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
                 }
                 if changed {
-                    Label(CompletionSource.scriptChanged, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Label(CompletionSource.scriptChanged, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
                 } else if on {
                     if model.config.suggestions == false {
                         Label(tr("建议关着，这些补全不会出现。", "Suggestions are off, so these completions don't show."),
                               systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.warningText)
                     }
                     if let summary = status?.summary() {
-                        Text(summary).foregroundStyle(status?.error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                        Text(summary).foregroundStyle(status?.error == nil ? AnyShapeStyle(Color.quietText) : AnyShapeStyle(Color.warningText))
                     } else if source.list {
                         Text(tr("还没加载过：第一次用到时加载。", "Not loaded yet: it loads the first time you use it."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quietText)
                     }
                 }
             }
@@ -394,26 +388,26 @@ struct ScriptCompletionView: View {
     }
 }
 
-struct CommandListSwitch: View {
-    @ObservedObject var model: SettingsModel
-    let id: String
-    let name: String
-
-    var body: some View {
-        let trigger = model.config.commandTrigger
-        let title = UIText.showInCommandList(trigger: trigger)
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Image(systemName: "list.bullet").foregroundStyle(.secondary).frame(width: 20)
-                Text(title).fontWeight(.medium)
-                Spacer()
-                Toggle("", isOn: Binding(get: { model.config.showsInCommandList(id) }, set: { model.setShownInCommandList(id, $0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    .accessibilityLabel(trigger + name + " " + title)
-            }
-            Text(UIText.showInCommandListHelp(trigger: trigger)).foregroundStyle(.secondary)
-                .font(.caption).fixedSize(horizontal: false, vertical: true).padding(.leading, 28)
+enum KeychainPassword {
+    static func save(_ value: String, account: String, label: String) async -> String? {
+        do {
+            try APIKeys.save(value, account: account, label: label)
+            return nil
+        } catch {
+            return tr("没有存进钥匙串：", "Couldn't save it in the keychain: ") + error.localizedDescription
         }
-        .padding(.leading, 28)
+    }
+
+    static func remove(account: String) async -> String? {
+        do {
+            try APIKeys.remove(account: account)
+            return nil
+        } catch {
+            return tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed") + error.localizedDescription
+        }
+    }
+
+    static func saved(_ accounts: [String: String]) async -> (saved: Set<String>, endings: [String: String]) {
+        (Set(accounts.filter { APIKeys.hasKeychainKey(account: $0.value) }.keys), accounts.compactMapValues { APIKeys.keyEnding(account: $0) })
     }
 }

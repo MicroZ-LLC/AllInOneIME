@@ -6,8 +6,8 @@ section: Fixed
 
 - Your settings file (`config.json`), your jargon list, iCloud sync's record of your settings and the files
   AllInOneIME gives a Claude Code or Kiro session (they can hold an API key) are readable by your account only, also in
-  a folder whose sharing settings pass access on to new files. A file that others could read becomes yours only the
-  next time it is saved; no file is made more open.
+  a folder whose sharing settings pass access on to new files. A file that others can read now becomes readable by
+  you alone the next time it is saved; no file is made more open.
 - A `config.json` or jargon list that is a link (for example into your dotfiles) stays a link when AllInOneIME saves it:
   the change goes into the file it points to, which keeps its own permissions and access list. Before, a save replaced
   the link with a plain file.

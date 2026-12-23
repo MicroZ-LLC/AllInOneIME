@@ -6,7 +6,7 @@ import Foundation
 import InputMethodKit
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Release076MainThreadReviewTests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -779,7 +779,7 @@ private enum EnglishLoadChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("english-load-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("english-load-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let mainFile = scratch.appendingPathComponent("main.swift")
         try harnessSource.write(to: mainFile, atomically: true, encoding: .utf8)

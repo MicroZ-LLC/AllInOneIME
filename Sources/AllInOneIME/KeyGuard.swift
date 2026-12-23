@@ -45,6 +45,8 @@ final class KeyGuard {
 
     func isAttached(_ owner: AnyObject) -> Bool { disabled || self.owner === owner }
 
+    func handedOver(_ event: NSEvent) { keyTap.handedOver(Int64(event.keyCode), flags: UInt64(event.modifierFlags.rawValue)) }
+
     func detach(_ owner: AnyObject) {
         guard self.owner === owner else { return }
         self.owner = nil
@@ -53,6 +55,8 @@ final class KeyGuard {
         keyTap.state.withLock { $0.detach() }
         if tap != nil { keyTap.enable() }
     }
+
+    var isAnswering: Bool { answering != nil }
 
     var field: UInt64? { answering ?? keyTap.state.withLock { $0.attached ? $0.generation : nil } }
 
@@ -86,7 +90,10 @@ final class KeyGuard {
         let wanted = handler != nil && (presenting || wantsKeys?() == true)
         let suggestionOnly = wanted && !presenting && suggestionAlone
         let chord = recordingChord ? nil : (owner as? AllInOneIMEInputController)?.chordAtTap
-        keyTap.state.withLock { if $0.attached { ($0.wantsKeys, $0.suggestionOnly, $0.chord) = (wanted, suggestionOnly, chord) } }
+        let takesOption = handler != nil && !recordingChord && (owner as? AllInOneIMEInputController)?.clipboardAtTap == true
+        keyTap.state.withLock {
+            if $0.attached { ($0.wantsKeys, $0.suggestionOnly, $0.chord, $0.takesOption) = (wanted, suggestionOnly, chord, takesOption) }
+        }
     }
 
     private var suggestionAlone: Bool {
@@ -113,7 +120,7 @@ final class KeyGuard {
             }
             return
         }
-        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue) | CGEventMask(1 << CGEventType.keyUp.rawValue)
+        let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
         guard let made = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                            eventsOfInterest: mask, callback: keyGuardCallback, userInfo: nil) else {
             log.error("the key tap couldn't be made: keys a panel takes are kept from apps by marked text only")
@@ -167,6 +174,7 @@ private final class KeyTap: @unchecked Sendable {
     private let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "KeyGuard")
     private var loop: CFRunLoop?
     private let loopLock = NSLock()
+    private let handOver = DispatchSemaphore(value: 0)
 
     func start(_ source: CFRunLoopSource?) {
         let thread = Thread { [self] in
@@ -188,10 +196,13 @@ private final class KeyTap: @unchecked Sendable {
             return pass
         }
         if TerminalPaste.passesTap(type, event) { return pass }
+        if type == .flagsChanged { return takes(modifier: event) ? nil : pass }
         let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags.rawValue
         let keyDown = type == .keyDown
+        if keyDown { RecentInput.shared.seen(.key) }
         let (route, generation, moved) = state.withLock { state -> (KeyTapState.Route, UInt64, Bool) in
             let route = state.route(keyDown: keyDown, keyCode: code, flags: flags)
+            if keyDown, route == .pass { state.wentOn(keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime) }
             let moved = keyDown && state.mayMoveFocus(keyCode: code, flags: flags)
             if moved { state.focusMayMove() }
             return (route, state.generation, moved)
@@ -203,7 +214,28 @@ private final class KeyTap: @unchecked Sendable {
             let held = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
             if type == .keyDown, code == 9, held == .maskCommand { answerLater(event, generation: generation) }
             return nil
-        case .askMain: return ask(event, code: code, generation: generation) ? nil : pass
+        case .askMain:
+            guard mayAsk(code, flags: flags, pressedAt: event.timestamp) else { return pass }
+            return ask(event, code: code, generation: generation) ? nil : pass
+        }
+    }
+
+    func handedOver(_ keyCode: Int64, flags: UInt64) {
+        let awaited = state.withLock { state in
+            state.handedOver(keyCode: keyCode, flags: flags)
+            return state.handOverAwaited
+        }
+        if awaited { handOver.signal() }
+    }
+
+    private func mayAsk(_ code: Int64, flags: UInt64, pressedAt time: UInt64) -> Bool {
+        let pressed = KeyTapState.pressed(eventTime: time, now: ProcessInfo.processInfo.systemUptime)
+        while true {
+            switch state.withLock({ $0.order(keyCode: code, flags: flags, since: pressed, at: ProcessInfo.processInfo.systemUptime) }) {
+            case .ask: return true
+            case .follow: return false
+            case let .wait(seconds): _ = handOver.wait(timeout: .now() + seconds)
+            }
         }
     }
 
@@ -240,7 +272,26 @@ private final class KeyTap: @unchecked Sendable {
         }
     }
 
-    private func ask(_ event: CGEvent, code: Int64, generation: UInt64) -> Bool {
+    private func takes(modifier event: CGEvent) -> Bool {
+        let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags.rawValue
+        let (route, release, generation) = state.withLock { state -> (KeyTapState.Route, Bool, UInt64) in
+            let release = state.takenOptions.contains(code)
+            return (state.routeModifier(keyCode: code, flags: flags), release, state.generation)
+        }
+        guard route == .askMain else { return false }
+        let answer = answerFromMain(event, generation: generation)
+        if release { return true }
+        return state.withLock { state in
+            guard answer == true, state.attached, state.generation == generation else {
+                state.passed(flags: flags)
+                return false
+            }
+            state.tookOption(keyCode: code)
+            return true
+        }
+    }
+
+    private func answerFromMain(_ event: CGEvent, generation: UInt64) -> Bool? {
         let key = TapEvent(event), asked = ProcessInfo.processInfo.systemUptime
         let late: @Sendable @MainActor () -> Void = { [log] in
             let seconds = ProcessInfo.processInfo.systemUptime - asked
@@ -249,18 +300,22 @@ private final class KeyTap: @unchecked Sendable {
         let answer = MainQueueAsk.ask(within: KeyGuard.askLimit, late: late) {
             KeyGuard.shared.answer(key.event, generation: generation)
         }
-        let took = state.withLock { state in
-            guard state.attached, state.generation == generation else { return true }
-            if answer == nil { state.mainDidNotAnswer() }
-            if answer != false { state.took(keyCode: code) }
-            return answer != false
-        }
         if answer == nil {
+            state.withLock { if $0.generation == generation { $0.mainDidNotAnswer() } }
             DispatchQueue.main.async { [state] in
                 state.withLock { if $0.generation == generation { $0.mainAnswers() } }
             }
-            log.error("the key tap kept a key: no answer in \(KeyGuard.askLimit, privacy: .public) s")
         }
+        return answer
+    }
+
+    private func ask(_ event: CGEvent, code: Int64, generation: UInt64) -> Bool {
+        let answer = answerFromMain(event, generation: generation), flags = event.flags.rawValue
+        let took = state.withLock { state in
+            guard state.attached, state.generation == generation else { return true }
+            return state.answered(answer, keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime)
+        }
+        if answer == nil { log.error("the key tap kept a key: no answer in \(KeyGuard.askLimit, privacy: .public) s") }
         return took
     }
 }

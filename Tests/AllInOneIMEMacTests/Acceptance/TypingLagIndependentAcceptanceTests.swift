@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct TypingLagIndependentAcceptanceTests {
     @Test func candidateNoticeAndChipReuseWindowsAcrossCommits() throws {
         try Issue23AcceptanceChild.run("windows")
@@ -46,7 +46,7 @@ private enum Issue23AcceptanceChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue23-independent-harness-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue23-independent-harness-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let menu = try String(contentsOf: repository.appendingPathComponent("Sources/AllInOneIME/InputMenu.swift"), encoding: .utf8)
         guard let end = menu.range(of: "    static func menuItem(from") else {

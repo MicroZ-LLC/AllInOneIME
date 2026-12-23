@@ -83,12 +83,14 @@ final class StartModel: ObservableObject {
         var keyCode: UInt16
         var shift: Bool
         var characters: String
+        var held: Modifiers = []
 
         static let escape = Stroke(keyCode: VirtualKey.escape, shift: false, characters: "")
     }
 
-    static func strokes(for typed: String, cancelFirst: Bool) -> [Stroke] {
-        (cancelFirst ? [Stroke.escape, .escape] : []) + typed.map(stroke)
+    static func strokes(for typed: String, cancelFirst: Bool, chord: KeyShortcut? = nil) -> [Stroke] {
+        let opens = chord.map { [Stroke(keyCode: $0.keyCode, shift: false, characters: "", held: $0.modifiers)] } ?? []
+        return (cancelFirst ? [Stroke.escape, .escape] : []) + opens + typed.map(stroke)
     }
 
     static func shouldCancelFirst(example: String?) -> Bool { example != nil }

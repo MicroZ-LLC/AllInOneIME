@@ -100,7 +100,7 @@ final class CandidatePanel: NSPanel {
         pendingHide?.cancel()
         pendingHide = nil
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
-        view.minimumWidth = appearing ? 0 : frame.width
+        view.minimumWidth = appearing || model.holdsOnlyChip ? 0 : frame.width
         view.model = model
         view.voiceBarsShown(true)
         let (nextFrame, side) = placement(at: anchor)
@@ -380,7 +380,7 @@ final class CandidateView: NSView {
         var color: NSColor
         var emoji: String? = nil
         var image: String? = nil
-        var item: String? = nil
+        var item: String? = nil, tone: IconToken.Color? = nil
     }
 
     typealias Chip = PanelModel.Chip
@@ -544,6 +544,8 @@ final class CandidateView: NSView {
     private(set) var contentSize = NSSize(width: Metrics.minWidth, height: 40)
     private(set) var textInset = Metrics.textInsetX
     var rowLayouts: [RowLayout] = []
+    var openWindow: Range<Int>?
+    var openColumns: OpenColumns?
     private(set) var icons: [Icon?] = []
     var statusFrame: NSRect?
     private(set) var headerFrame: NSRect?
@@ -652,7 +654,7 @@ final class CandidateView: NSView {
         y += ruleClearance(at: y)
         if horizontal { (y, cellsWidth) = layoutCells(top: y) }
         let rowsTop = y
-        textInset = horizontal ? rowLayouts.first?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
+        textInset = horizontal ? rowLayouts.first { !$0.frame.isEmpty }?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
         let iconColumn = model.rows.contains { $0.icon != nil } ? Metrics.iconSize + Metrics.iconGap : 0
         for (index, row) in model.rows.enumerated() where !horizontal {
             let laidOut = chatLook?.layoutRow(self, row, top: y, inset: inset)
@@ -686,7 +688,7 @@ final class CandidateView: NSView {
             y = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight
         }
         naturalWidth = width
-        width = max(width, minimumWidth)
+        width = model.keepsWidth && minimumWidth > 0 ? minimumWidth : max(width, minimumWidth)
         for i in rowLayouts.indices where !horizontal {
             rowLayouts[i].frame.size.width = width - 2 * p
         }
@@ -779,11 +781,6 @@ final class CandidateView: NSView {
         return width
     }
 
-    static func isKey(_ label: String) -> Bool {
-        guard let first = label.first else { return false }
-        return first.isNumber || first.isLetter || "⏎↩⌘⌥⇧⌃".contains(first)
-    }
-
     static func keycapWidth(_ label: String) -> CGFloat {
         let text = ceil(width(label, Fonts.label))
         return isKey(label) ? max(Metrics.keycapSize, text + 10) : max(Metrics.keycapSize, text)
@@ -809,20 +806,20 @@ final class CandidateView: NSView {
     func chipStrings(_ chip: Chip) -> (source: NSAttributedString, arrow: NSAttributedString, target: NSAttributedString) {
         let attributes: [NSAttributedString.Key: Any] = [.font: Fonts.chip, .foregroundColor: NSColor.labelColor]
         return (NSAttributedString(string: chip.source, attributes: attributes),
-                NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: NSColor.secondaryLabelColor]),
+                NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: Self.quietNow]),
                 NSAttributedString(string: chip.target, attributes: attributes))
     }
 
     func inputString() -> NSAttributedString? { model.inputLine.map(Self.inputLine) }
 
     func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
-        NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
+        NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
     }
 
     func headerString() -> NSAttributedString? {
         if let chat = model.chat, let chatLook { return chatLook.header(self, chat) }
         return model.headerText.map {
-            NSAttributedString(string: $0, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
+            NSAttributedString(string: $0, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
         }
     }
 
@@ -835,7 +832,7 @@ final class CandidateView: NSView {
         var width = parts.plain.map { ceil(Self.width($0, Fonts.footer)) } ?? 0
         width += parts.note.map { ceil(Self.width($0, Fonts.footer)) + Metrics.hintGap } ?? 0
         width += parts.hints.map(Self.hintWidth).reduce(0, +) + CGFloat(max(parts.hints.count - 1, 0)) * Metrics.hintGap
-        width += model.detail.map { ceil(Self.width($0, Fonts.detail)) + 16 } ?? 0
+        width += (model.detailHint.map(Self.hintWidth) ?? model.detail.map { ceil(Self.width($0, Fonts.detail)) }).map { $0 + 16 } ?? 0
         return width + settingsReserve
     }
 
@@ -844,14 +841,10 @@ final class CandidateView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let dark = isDark
-        let accent = NSColor.controlAccentColor
         palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
         let shape = NSBezierPath(
             roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: Metrics.cornerRadius - 0.25, yRadius: Metrics.cornerRadius - 0.25)
-        if drawsBackground || dark {
-            (drawsBackground ? Self.background : Self.glassBase).setFill()
-            shape.fill()
-        }
+        Self.fillGround(shape, solid: drawsBackground, dark: dark)
 
         drawChip(dark: dark)
         let lineInset = Metrics.padding + Metrics.rowInsetX

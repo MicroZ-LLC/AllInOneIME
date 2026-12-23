@@ -178,116 +178,40 @@ struct GPLOutOfAppRepositoryAcceptanceTests {
         #expect(found > (lastCopy ?? -1), "make \(target): the audit runs after the last copy into the bundle")
     }
 
-    private static func fakeThirdParty(_ sandbox: URL, licence: String) throws {
-        let deps = sandbox.appendingPathComponent("ThirdParty", isDirectory: true)
-        var order = 0.0
-        let start = Date()
-        func put(_ path: String, _ text: String) throws {
-            let url = deps.appendingPathComponent(path)
-            try BundleAuditRig.write(text, to: url)
-            order += 1
-            try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(order)], ofItemAtPath: url.path)
-        }
-        try put("librime/dist/lib/librime.1.dylib", "librime (stand-in)")
-        try put("rime-data/default.yaml", "schema_list:\n  - schema: rime_ice\n")
-        try put("rime-data/rime_ice.schema.yaml", "schema:\n  schema_id: rime_ice\n")
-        try put("rime-data/rime_ice.dict.yaml", "---\nname: rime_ice\n...\n")
-        try put("rime-data/LICENSE", licence)
-        for script in BundleAuditRig.rimeIceScripts { try put("rime-data/lua/\(script)", "-- \(script) (stand-in)\n") }
-        try put("rime-data/lua/lunar.db", "\u{0}lunar (stand-in)\u{0}")
-        try put("rime-data/build/rime_ice.table.bin", "table")
-        for name in ["bopomofo.schema.yaml", "zhuyin.yaml", "terra_pinyin.dict.yaml", "stroke.schema.yaml", "stroke.dict.yaml", "essay.txt",
-                     "wubi86.schema.yaml", "wubi86.dict.yaml"] {
-            try put("rime-data/\(name)", "# \(name)\n")
-        }
-        for name in ["s2twp.json", "s2hk.json", "s2tw.json", "STPhrases.ocd2", "STCharacters.ocd2", "TWPhrases.ocd2", "TWVariants.ocd2",
-                     "HKVariants.ocd2", "t2tw.json", "t2hk.json", "t2s.json", "TSPhrases.ocd2", "TSCharacters.ocd2"] {
-            try put("opencc/\(name)", "{}")
-        }
-        for path in ["rime-zhuyin/bopomofo.schema.yaml", "rime-wubi/wubi86.dict.yaml", "rime-aux-code/LICENSE",
-                     "rime-aux-code/lua/aux_code.lua", "rime-aux-code/aux_code/moqi_aux_code.txt", "rime-aux-code/aux_code/flypy_full.txt",
-                     "rime-aux-code/aux_code/wubi86-code.txt", "rime-aux-code/moqima-tables/LICENSE", "rime-aux-code/rime-wubi/LICENSE",
-                     "rime-aux-code/rime-wubi/AUTHORS",
-                     "rime-quick/quick5.schema.yaml", "rime-quick/quick5.dict.yaml", "rime-quick/quick5.supplement.dict.yaml",
-                     "rime-quick/cangjie5.base.dict.yaml", "rime-quick/rime-quick/LICENSE", "rime-quick/rime-quick/AUTHORS",
-                     "rime-quick/rime-cangjie/LICENSE", "rime-quick/rime-cangjie/AUTHORS", "rime-quick/aux_code/cangjie5_quick_code.txt"] {
-            try put(path, "# \(path)\n")
-        }
-    }
-
-    @Test func makePackPutsTheLuaInTheChinesePack() throws {
-        let sandbox = try BundleAuditRig.sandbox("gpl-out-pack")
-        defer { try? FileManager.default.removeItem(at: sandbox) }
-        let licence = "rime-ice's LICENSE (stand-in \(UUID().uuidString))\n"
-        try Self.fakeThirdParty(sandbox, licence: licence)
-        let variables = ["ALLINONEIME_THIRDPARTY=\(sandbox.path)/ThirdParty", "BUILD_DIR=\(sandbox.path)/build"]
-        let make = URL(fileURLWithPath: "/usr/bin/make")
-
-        let dry = try BundleAuditRig.run(make, ["-n", "-C", Self.root.path, "pack"] + variables)
-        try #require(dry.status == 0, "make -n pack: \(dry.output.suffix(1500))")
-        let fetches = dry.output.components(separatedBy: "\n").filter { $0.contains("curl ") || $0.contains("unzip ") }
-        try #require(fetches.isEmpty, "make pack would fetch (the test's ThirdParty lacks something make deps makes): \(fetches)")
-
-        let built = try BundleAuditRig.run(make, ["-C", Self.root.path, "pack"] + variables)
-        try #require(built.status == 0, "make pack: \(built.output.suffix(2000))")
-        let packs = sandbox.appendingPathComponent("build/packs", isDirectory: true)
-        let archiveName = try #require(((try? FileManager.default.contentsOfDirectory(atPath: packs.path)) ?? [])
-            .first { $0.hasPrefix("zh-pinyin-") && $0.hasSuffix(".tar.xz") }, "make pack made no zh-pinyin archive")
-        let unpacked = sandbox.appendingPathComponent("unpacked", isDirectory: true)
-        try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
-        let tar = try BundleAuditRig.run(URL(fileURLWithPath: "/usr/bin/tar"), ["-xJf", packs.appendingPathComponent(archiveName).path, "-C", unpacked.path])
-        try #require(tar.status == 0, "the archive: \(tar.output)")
-
+    @Test(.enabled(if: UnpackedChinesePack.runs, "needs the Chinese pack (make deps)"))
+    func theChinesePackHasRimeIcesLua() throws {
         for path in ["lua/date_translator.lua", "lua/lunar.lua", "lua/search.lua", "lua/cold_word_drop/filter.lua", "lua/lunar.db",
                      "default.yaml", "rime_ice.schema.yaml", "build/rime_ice.table.bin", "quick5.schema.yaml"] {
-            #expect(FileManager.default.fileExists(atPath: unpacked.appendingPathComponent(path).path), "the Chinese pack has \(path)")
+            #expect(UnpackedChinesePack.has(path), "the Chinese pack has \(path)")
         }
-        let missing = BundleAuditRig.rimeIceScripts.filter { !FileManager.default.fileExists(atPath: unpacked.appendingPathComponent("lua/\($0)").path) }
+        let missing = BundleAuditRig.rimeIceScripts.filter { !UnpackedChinesePack.has("lua/\($0)") }
         #expect(missing.isEmpty, "the Chinese pack lacks rime-ice's \(missing)")
-        let lua = unpacked.appendingPathComponent("lua", isDirectory: true)
+        let licence = try #require(UnpackedChinesePack.bytes("LICENSE"), "rime-ice's LICENSE is in the pack")
+        let lua = UnpackedChinesePack.data.appendingPathComponent("lua", isDirectory: true)
         let besideThem = ((try? FileManager.default.subpathsOfDirectory(atPath: lua.path)) ?? []).filter {
-            (try? String(contentsOf: lua.appendingPathComponent($0), encoding: .utf8)) == licence
+            (try? Data(contentsOf: lua.appendingPathComponent($0))) == licence
         }
         #expect(!besideThem.isEmpty, "rime-ice's LICENSE is in the pack's lua/, beside the scripts")
     }
 
-    @Test func thePackScriptCarriesLuaAndStillRefusesOtherCode() throws {
-        let sandbox = try BundleAuditRig.sandbox("gpl-out-script")
+    @Test func theNoticesListEveryLuaFileOfTheAppAndStopRimeIces() throws {
+        let sandbox = try BundleAuditRig.sandbox("gpl-out-notices")
         defer { try? FileManager.default.removeItem(at: sandbox) }
-        func pack(_ extra: [String: String]) throws -> (BundleAuditRig.Run, URL) {
-            let data = sandbox.appendingPathComponent("data-\(UUID().uuidString)", isDirectory: true)
-            let files: [String: String] = ["default.yaml": "1", "rime_ice.schema.yaml": "1", "build/rime_ice.table.bin": "1",
-                                           "lua/date_translator.lua": "-- date", "lua/cold_word_drop/filter.lua": "-- filter",
-                                           "lua/lunar.db": "\u{0}db", "lua/LICENSE": "rime-ice's LICENSE (stand-in)"]
-            for (path, text) in files.merging(extra, uniquingKeysWith: { $1 }) { try BundleAuditRig.write(text, to: data.appendingPathComponent(path)) }
-            let out = sandbox.appendingPathComponent("out-\(UUID().uuidString)/zh-pinyin-1.1.0.tar.xz")
-            let run = try BundleAuditRig.run(Self.root.appendingPathComponent("Scripts/make-language-pack.sh"),
-                                          [data.path, "zh-pinyin", "1.1.0", "0.7.7", "rime-ice test", "https://example.com/zh-pinyin-1.1.0.tar.xz", out.path])
-            return (run, out)
-        }
-        let (run, out) = try pack([:])
-        try #require(run.status == 0, "make-language-pack.sh: \(run.output)")
-        let list = try BundleAuditRig.run(URL(fileURLWithPath: "/usr/bin/tar"), ["-tJf", out.path])
-        let entries = Set(list.output.components(separatedBy: "\n").map { $0.hasPrefix("./") ? String($0.dropFirst(2)) : $0 })
-        for path in ["lua/date_translator.lua", "lua/cold_word_drop/filter.lua", "lua/lunar.db", "lua/LICENSE"] {
-            #expect(entries.contains(path), "the archive has \(path)")
-        }
-        for (what, extra) in [("a dylib", ["lua/evil.dylib": "MZ"]), ("a shell script", ["lua/x.sh": "#!/bin/sh\n"])] {
-            let (refused, _) = try pack(extra)
-            #expect(refused.status != 0, "make-language-pack.sh packs \(what) in lua/: \(refused.output)")
-        }
-    }
+        let notices = try read("THIRD_PARTY_NOTICES.md"), bundle = sandbox.path + "/build/AllInOneIME.app"
+        let copied = try Self.dryRun("app", sandbox: sandbox).statements.compactMap(DryRun.copy).filter { $0.destination.hasPrefix(bundle) }
+        let lua = Set(copied.flatMap { $0.sources }.filter { $0.hasSuffix(".lua") }.map { ($0 as NSString).lastPathComponent })
+        try #require(lua.isSuperset(of: ["aux_code.lua", "allinoneime_removed.lua"]), "make -n app copies the app's own Lua: \(lua)")
+        let unlisted = lua.filter { !notices.contains("\n| `\($0)` | ") }.sorted()
+        #expect(unlisted.isEmpty, "THIRD_PARTY_NOTICES.md has no row for the app's \(unlisted)")
 
-    @Test func theNoticesListEveryLuaFile() throws {
-        let notices = try read("THIRD_PARTY_NOTICES.md")
-        var unlisted: [String] = []
-        for script in BundleAuditRig.rimeIceScripts {
-            let name = (script as NSString).lastPathComponent
-            let listed = notices.contains(script) || (script.hasPrefix("cold_word_drop/") && notices.contains("cold_word_drop") && notices.contains(name))
-            if !listed { unlisted.append(script) }
-        }
-        for name in ["lunar.db", "aux_code.lua", "allinoneime_removed.lua"] where !notices.contains(name) { unlisted.append(name) }
-        #expect(unlisted.isEmpty, "THIRD_PARTY_NOTICES.md doesn't list \(unlisted)")
+        let list = try #require(notices.components(separatedBy: "```bundle-licenses\n").last?.components(separatedBy: "\n```").first)
+        let stopped = Set(list.components(separatedBy: "\n").map { $0.split(separator: " ").map(String.init) }
+            .filter { $0.count > 1 && $0[0] == "GPL-3.0" }.map { $0[1] })
+        let named = BundleAuditRig.rimeIceScripts.map { $0.hasPrefix("cold_word_drop/") ? "*/cold_word_drop/" : "*/\($0)" } + ["*/lunar.db"]
+        let letIn = named.filter { !stopped.contains($0) }
+        #expect(letIn.isEmpty, "the audit's list in THIRD_PARTY_NOTICES.md lets rime-ice's \(letIn) into the app")
+        let pointsThere = notices.contains("https://github.com/MicroZ-LLC/AllInOneIME-languages/blob/main/NOTICES.md")
+        #expect(pointsThere, "THIRD_PARTY_NOTICES.md says where the Chinese pack's scripts are listed")
     }
 
     @Test func theNoticesPutRimeIcesLuaInThePack() throws {
@@ -317,11 +241,10 @@ struct GPLOutOfAppRepositoryAcceptanceTests {
     }
 
     @Test func theDiskImageCarriesNoRimeIceLicence() throws {
-        let script = try read("Scripts/make-dmg.sh")
-        let copies = script.components(separatedBy: "\n").filter {
-            $0.trimmingCharacters(in: .whitespaces).hasPrefix("cp ") && ($0.contains("rime-data/LICENSE") || $0.contains("LICENSE-rime-ice"))
+        for (name, copies) in try DiskImageScripts.copies() {
+            let rimeIce = copies.filter { $0.contains("rime-data/LICENSE") || $0.contains("LICENSE-rime-ice") }
+            #expect(rimeIce.isEmpty, "\(name) still copies rime-ice's licence: \(rimeIce)")
         }
-        #expect(copies.isEmpty, "Scripts/make-dmg.sh still copies rime-ice's licence: \(copies)")
         let readme = try read("Resources/DMG-ReadMe.txt")
         let names = readme.contains("LICENSE-rime-ice") || readme.contains("rime-ice's Lua scripts")
         #expect(!names, "Resources/DMG-ReadMe.txt still names rime-ice's Lua scripts or their licence file")

@@ -8,8 +8,8 @@ section: Fixed
   you switch back from another app and after a click. Before, the magic key was typed into the message.
 - In Lark, what you were typing comes back when you switch to another app and back without a click. Before, it was
   dropped.
-- Lark is told as an app built on Chromium, as Slack and WeChat are, and so are other apps built like Chrome under a
-  name of their own: without the Accessibility permission, the keys of a panel (↓ ↑ ⏎ Tab Esc) are kept from them.
+- AllInOneIME recognizes Lark as an app built on Chromium, like Slack and WeChat, and so other apps built like Chrome
+  under a name of their own: without the Accessibility permission, the keys of a panel (↓ ↑ ⏎ Tab Esc) are kept from them.
 - Right after the magic key alone, ⌃V and ⌘V belong to the input method: ⌃V opens clipboard history into the request,
   and ⌘V pastes into the request. Before, they went to the app.
 

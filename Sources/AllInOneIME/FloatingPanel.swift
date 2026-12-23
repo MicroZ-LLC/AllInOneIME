@@ -69,7 +69,7 @@ struct DashboardSources {
     var autocompleteModel: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).model }
     var autocompleteAvailable: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).available }
     var autocompleteDestination: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).line }
-    var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandTrigger }
+    var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
     var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
         WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
     }
@@ -85,14 +85,14 @@ struct DashboardSources {
                 return NotesListing(recent: try await NotesBridge.recent(limit: limit))
             },
             showNote: { try await NotesBridge.show(id: $0) },
-            openURL: { NSWorkspace.shared.open($0) },
+            openURL: { NSWorkspace.shared.openWithoutWaiting($0) },
             fileIsGone: { FloatingPanel.isGone($0) },
             notesFolder: { LiveConfig.current.notes.folderURL },
             reminderAccess: { await Task.detached(priority: .utility) { ReminderAccess.current }.value },
             reminders: { try await RemindersBridge.incomplete(limit: FloatingPanel.reminderReadLimit, now: $0) },
             completeReminder: { try await RemindersBridge.complete(id: $0) },
             openReminders: { RemindersBridge.openApp() },
-            openReminderSettings: { NSWorkspace.shared.open(ReminderAccess.settingsURL) },
+            openReminderSettings: { NSWorkspace.shared.openWithoutWaiting(ReminderAccess.settingsURL) },
             listAgents: {
                 try await Task.detached(priority: .utility) { () -> [AgentSession]? in
                     guard let claude = ClaudeSessionMac.claudeURL else { return nil }

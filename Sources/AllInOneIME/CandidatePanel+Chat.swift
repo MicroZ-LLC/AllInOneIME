@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 struct ChatPanelLook: CandidateChatLook {
@@ -33,10 +34,27 @@ extension CandidateView {
         static let fieldInsetY: CGFloat = 6
         static let fieldGap: CGFloat = 6
         static let fieldRadius: CGFloat = 9
-        static let fadeHeight: CGFloat = 30
+        static let fadeHeight: CGFloat = 24
+        static let hintTop: CGFloat = 2
+        static let hintHeight: CGFloat = 17
         static let indicatorWidth: CGFloat = 3
         static let indicatorMinHeight: CGFloat = 18
         static let earlierAlpha: CGFloat = 0.62
+    }
+
+    static var placeholderInk: NSColor { seesThrough ? groundedPlaceholder : solidPlaceholder }
+
+    private static let groundedPlaceholder = placeholder(seesThrough: true, contrast: PanelGround.textContrast)
+    private static let solidPlaceholder = placeholder(seesThrough: false, contrast: 3.2)
+
+    private static func placeholder(seesThrough: Bool, contrast: Double) -> NSColor {
+        NSColor(name: "AllInOneIMEFollowUpPlaceholder \(seesThrough)") { appearance in
+            if NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast { return .secondaryLabelColor }
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let fields = PanelGround.layer(PanelGround.gray(dark ? 1 : 0), dark ? 0.06 : 0.035,
+                                           over: PanelGround.behindText(dark: dark, seesThrough: seesThrough))
+            return NSColor(MagicKeyPalette.legible(fields[0], on: fields, minimum: contrast, dark: dark))
+        }
     }
 
     static var chatLabelColumn: CGFloat { max(ChatMetrics.badgeWidth, Metrics.keycapSize) + Metrics.labelGap }
@@ -100,7 +118,7 @@ extension CandidateView {
     static var chatMeasured: [ChatMeasure: NSSize] = [:]
 
     func chatSize(_ row: PanelModel.Row, lineHeight: CGFloat) -> NSSize {
-        let key = ChatMeasure(text: row.said, comment: row.comment, complete: row.isComplete, compact: row.compact, heavy: row.pickable)
+        let key = ChatMeasure(text: row.said, comment: row.comment + (row.marks?.note ?? ""), complete: row.isComplete, compact: row.compact, heavy: row.pickable)
         if let size = Self.chatMeasured[key] { return size }
         let text = chatText(row, selected: row.pickable)
         let size = row.compact ? NSSize(width: min(ceil(text.size().width), Metrics.maxTextWidth), height: lineHeight)
@@ -168,10 +186,10 @@ extension CandidateView {
             out.append(NSAttributedString(string: name, attributes: [.font: Fonts.action, .foregroundColor: NSColor.labelColor]))
             out.append(NSAttributedString(string: "  ·  ", attributes: [.font: Fonts.comment, .foregroundColor: NSColor.tertiaryLabelColor]))
         }
-        out.append(NSAttributedString(string: round, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor]))
+        out.append(NSAttributedString(string: round, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow]))
         if let spacer = chatHeaderSpacer(chat) { out.append(spacer) }
         if let lines = model.headerText {
-            out.append(NSAttributedString(string: "\n" + lines, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor]))
+            out.append(NSAttributedString(string: "\n" + lines, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow]))
         }
         return out
     }
@@ -186,7 +204,8 @@ extension CandidateView {
         let quiet: Bool
         if case .question? = row.chatLine { quiet = true } else { quiet = row.kind == .original }
         let text = NSMutableAttributedString(string: row.said, attributes: [
-            .font: font, .foregroundColor: quiet ? NSColor.secondaryLabelColor : NSColor.labelColor])
+            .font: font, .foregroundColor: quiet ? quietInk(selected: selected) : NSColor.labelColor])
+        underline(text, of: row.said, marks: row.marks, selected: selected)
         if let marked, let range = Self.utf16Range(marked, in: row.said) {
             text.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
         }
@@ -195,13 +214,14 @@ extension CandidateView {
         }
         if !row.comment.isEmpty {
             text.append(NSAttributedString(string: "\u{00A0}\u{00A0}" + row.comment,
-                                           attributes: [.font: Fonts.comment, .foregroundColor: palette.rowComment]))
+                                           attributes: [.font: Fonts.comment, .foregroundColor: commentInk(selected: selected)]))
         }
+        if let note = rewriteNote(row, selected: selected) { text.append(note) }
         return text
     }
 
     private func chatRoundText(_ name: String) -> NSAttributedString {
-        NSAttributedString(string: name, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.tertiaryLabelColor])
+        NSAttributedString(string: name, attributes: [.font: Fonts.pillLabel, .foregroundColor: Self.quietNow])
     }
 
     private func chatRoundBand(_ row: PanelModel.Row) -> CGFloat {
@@ -225,7 +245,7 @@ extension CandidateView {
             }
         }
         if input.text.isEmpty, let placeholder = model.chat?.placeholder, !placeholder.isEmpty {
-            out.append(NSAttributedString(string: placeholder, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.placeholderTextColor]))
+            out.append(NSAttributedString(string: placeholder, attributes: [.font: Fonts.candidate, .foregroundColor: Self.placeholderInk]))
         }
         return out
     }
@@ -245,14 +265,14 @@ extension CandidateView {
         switch (Self.chatMark(row), row.chatLine) {
         case let (.badge(badge), .question?):
             drawBadge(badge, in: layout.labelFrame, fill: NSColor.labelColor.withAlphaComponent((dark ? 0.12 : 0.07) * quiet),
-                      ink: NSColor.secondaryLabelColor.withAlphaComponent(quiet))
+                      ink: quietInk(selected: highlighted))
         case let (.badge(badge), _):
             drawBadge(badge, in: layout.labelFrame, fill: accent.withAlphaComponent((dark ? 0.24 : 0.12) * quiet),
-                      ink: Self.accentInk(dark: dark).withAlphaComponent(quiet))
+                      ink: badgeInk(selected: highlighted))
         case let (.key(digit), _):
-            let fill = highlighted ? accent : NSColor.labelColor.withAlphaComponent((dark ? 0.1 : 0.06) * quiet)
+            let fill = highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent((dark ? 0.1 : 0.06) * quiet)
             Self.drawKeycap(digit, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
-                            textColor: highlighted ? .white : NSColor.secondaryLabelColor.withAlphaComponent(quiet))
+                            textColor: highlighted ? .white : Self.quietNow)
         case (.dot, _):
             let dot = NSRect(x: layout.labelFrame.midX - 2.5, y: layout.labelFrame.midY - 2.5, width: 5, height: 5)
             NSColor.tertiaryLabelColor.setFill()
@@ -267,8 +287,8 @@ extension CandidateView {
             let key = NSRect(x: right - width, y: (layout.lineMidY - Metrics.smallKeycapHeight / 2).rounded(), width: width,
                              height: Metrics.smallKeycapHeight)
             Self.drawKeycap(mark, in: key, font: Fonts.key, radius: 4.5,
-                            fill: highlighted ? accent.withAlphaComponent(dark ? 0.22 : 0.12) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
-                            textColor: highlighted ? ink : .tertiaryLabelColor)
+                            fill: highlighted ? accent.withAlphaComponent(Self.actionKeycapAlpha(dark: dark)) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
+                            textColor: highlighted ? ink : Self.quietNow)
         }
     }
 
@@ -325,34 +345,41 @@ extension CandidateView {
     func endChatFade(_ begun: Bool) {
         guard begun, let clip = rowsClip, let context = NSGraphicsContext.current?.cgContext else { return }
         let height = min(ChatMetrics.fadeHeight, clip.height / 2)
+        let hidden = earlierRound == nil ? 0 : min(ChatMetrics.hintTop + ChatMetrics.hintHeight, height)
         context.setBlendMode(.destinationOut)
+        context.setFillColor(.black)
+        context.fill(NSRect(x: clip.minX, y: clip.minY, width: clip.width, height: hidden))
         NSGradient(starting: NSColor.black.withAlphaComponent(0.85), ending: .clear)?
-            .draw(from: NSPoint(x: clip.minX, y: clip.minY), to: NSPoint(x: clip.minX, y: clip.minY + height), options: [])
+            .draw(from: NSPoint(x: clip.minX, y: clip.minY + hidden), to: NSPoint(x: clip.minX, y: clip.minY + height), options: [])
         context.setBlendMode(.normal)
         context.endTransparencyLayer()
     }
 
+    private var earlierRound: String? {
+        guard let chat = model.chat, let clip = rowsClip, overflow > 0, rowsShift > 0.5 else { return nil }
+        let above = model.rows.indices.last { $0 < rowLayouts.count && model.rows[$0].roundName != nil && rowLayouts[$0].frame.minY < clip.minY - 0.5 }
+        return above.flatMap { model.rows[$0].roundName.map { "↑ " + $0 } } ?? chat.earlier
+    }
+
     func drawChatMarks(dark: Bool) {
-        guard let chat = model.chat else { return }
+        guard model.chat != nil else { return }
         drawContinueButton(dark: dark)
         let p = Metrics.padding, lineInset = p + Metrics.rowInsetX
         if let headerFrame, model.handoff == nil {
             Self.hairline(y: headerFrame.maxY + Metrics.rowInsetY - 0.5, from: lineInset, to: bounds.width - lineInset)
         }
         guard let clip = rowsClip, overflow > 0 else { return }
-        if rowsShift > 0.5 {
-            let above = model.rows.indices.last { $0 < rowLayouts.count && model.rows[$0].roundName != nil && rowLayouts[$0].frame.minY < clip.minY - 0.5 }
-            if let hint = above.flatMap({ model.rows[$0].roundName.map { "↑ " + $0 } }) ?? chat.earlier {
-                let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: NSColor.secondaryLabelColor])
-                let size = text.size()
-                let pill = NSRect(x: (bounds.width - ceil(size.width) - 18) / 2, y: clip.minY + 2, width: ceil(size.width) + 18, height: 17)
-                let shape = NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2)
-                CandidateView.background.setFill()
-                shape.fill()
-                NSColor.labelColor.withAlphaComponent(dark ? 0.14 : 0.08).setFill()
-                shape.fill()
-                text.draw(at: NSPoint(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2))
-            }
+        if let hint = earlierRound {
+            let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: Self.quietNow])
+            let size = text.size()
+            let pill = NSRect(x: (bounds.width - ceil(size.width) - 18) / 2, y: clip.minY + ChatMetrics.hintTop,
+                              width: ceil(size.width) + 18, height: ChatMetrics.hintHeight)
+            let shape = NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2)
+            CandidateView.background.setFill()
+            shape.fill()
+            NSColor.labelColor.withAlphaComponent(dark ? 0.14 : 0.08).setFill()
+            shape.fill()
+            text.draw(at: NSPoint(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2))
         }
         let total = clip.height + overflow
         let height = max(clip.height * clip.height / total, ChatMetrics.indicatorMinHeight)

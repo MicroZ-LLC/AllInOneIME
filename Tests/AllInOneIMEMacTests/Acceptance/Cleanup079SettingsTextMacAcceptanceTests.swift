@@ -17,8 +17,8 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
     }
 
     @Test func r5_8_noExtensionsYetQuotesTheButtonsName() throws {
-        let english = "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources…”."
-        let chinese = "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源…」里的文件夹就行。"
+        let english = "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources”."
+        let chinese = "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源」里的文件夹就行。"
         let source = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
         T.expectHas(source, english, "SettingsWindow.swift")
         T.expectHas(source, chinese, "SettingsWindow.swift")
@@ -177,11 +177,15 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         #expect(T.count(lists, "\"移除\", \"Remove\")") == 0, "SettingsLongLists.swift: a Remove without …")
         #expect(T.count(lists, "\"移除…\", \"Remove…\")") >= 2, "SettingsLongLists.swift: \(T.count(lists, "\"移除…\", \"Remove…\")")) Remove…")
         let window = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
-        for action in ["refusedToDelete", "pluginToRemove"] {
-            let labels = T.buttonLabels(window, settingFirst: action)
-            #expect(!labels.isEmpty, "SettingsWindow.swift: no button that sets \(action)")
-            for label in labels { #expect(label == "tr(\"移除…\", \"Remove…\")", "the button that sets \(action): \(label)") }
-        }
+        let labels = T.buttonLabels(window, settingFirst: "refusedToDelete")
+        #expect(!labels.isEmpty, "SettingsWindow.swift: no button that sets refusedToDelete")
+        for label in labels { #expect(label == "tr(\"移除…\", \"Remove…\")", "the button that sets refusedToDelete: \(label)") }
+        let stage = try T.source("Sources/AllInOneIME/PluginStageView.swift")
+        #expect(T.count(stage, "Button(tr(\"移除…\", \"Remove…\")) { remove(plugin) }") == 1, "PluginStageView.swift: a plugin's Remove…")
+        #expect(T.count(stage, "\"移除\", \"Remove\")") == 0, "PluginStageView.swift: a Remove without …")
+        let page = try T.source("Sources/AllInOneIME/PluginLibraryPage.swift")
+        #expect(T.count(page, "remove: { removing = $0 }") == 1 && T.count(page, "removing != nil") == 1,
+                "PluginLibraryPage.swift: removing a plugin asks first")
         try T.expectCatalog("Remove…", chinese: "移除…")
     }
 

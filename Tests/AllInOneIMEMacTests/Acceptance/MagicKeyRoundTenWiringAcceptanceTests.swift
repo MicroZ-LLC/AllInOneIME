@@ -82,13 +82,6 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
         #expect(text.contains(".lineLimit(1)") && text.contains(".fixedSize()"), "the placeholder is not one line at its natural width: \(text)")
     }
 
-    @Test func theCardKeepsItsTitleAtOneFixedPlace() throws {
-        let card = try Self.source("MagicKeyCard.swift")
-        #expect(card.contains("HStack(alignment: .top, spacing: 16)"))
-        #expect(!card.contains("HStack(alignment: .center, spacing: 16)"))
-        #expect(card.contains(".padding(.top, MagicKeyLayout.cardTextTop)"), "the summary has no top padding from the layout")
-    }
-
     @Test func theVerdictCarriesAWarningFlagAndTheTurnOffFailedVerdictSetsIt() throws {
         let dialog = try Self.source("MagicKeyDialog.swift")
         let verdict = try #require(MagicChordWiringAcceptanceTests.braced(after: "struct MagicKeyVerdict", in: dialog))
@@ -121,7 +114,7 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
         let layout = try Self.source("../AllInOneIMEMac/MagicKeyLayout.swift")
         #expect(!layout.contains("recorderWidth"))
         #expect(layout.range(of: #"slotHeight: CGFloat = 16"#, options: .regularExpression) != nil)
-        #expect(layout.range(of: #"cardTextTop: CGFloat = 2"#, options: .regularExpression) != nil)
+        #expect(layout.range(of: #"cardGap: CGFloat = 16"#, options: .regularExpression) != nil)
         #expect(layout.range(of: #"popoverWarningLineWidth: CGFloat = popoverLineWidth - 20"#, options: .regularExpression) != nil)
         #expect(layout.contains("isSpace ? 3 * height : height"))
     }
@@ -133,7 +126,7 @@ struct MagicKeyRoundTenWiringAcceptanceTests {
             + names.map { ($0, try String(contentsOf: library.appendingPathComponent($0), encoding: .utf8)) }
         #expect(all.count > 100, "\(all.count) files")
         for (name, text) in all {
-            for gone in ["recorderWidth", "minimumStroke(size:", "showsProblem", "Press a key combination"] {
+            for gone in ["recorderWidth", "minimumStroke(size:", "showsProblem", "Press a key combination", "cardKeyArea", "cardTextTop"] {
                 #expect(!text.contains(gone), "\(name) still has \(gone)")
             }
         }

@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelHeaderAccessibilityTests {
     @Test func theHeaderIsStaticTextReadBeforeRowsStatusAndFooter() throws {
         try PanelHeaderChild.run("order")

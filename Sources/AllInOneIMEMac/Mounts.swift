@@ -71,7 +71,11 @@ public struct Mounts: Sendable {
         return (property("image-path") as? Data).map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 
-    public func isLocal(_ path: String) -> Bool {
+    public func isLocal(_ path: String) -> Bool { follows(path, readsCloudFiles: false, on: isLocalVolume) }
+
+    public func isOnInternalDisk(_ path: String) -> Bool { follows(path, readsCloudFiles: true) { isInternal($0) } }
+
+    private func follows(_ path: String, readsCloudFiles: Bool, on isWanted: (String) -> Bool) -> Bool {
         var resolved = ""
         var rest = path.split(separator: "/").reversed().map(String.init)
         var links = 0
@@ -82,10 +86,10 @@ public struct Mounts: Sendable {
                 continue
             }
             let next = resolved + "/" + part
-            guard isLocalVolume(next) else { return false }
+            guard isWanted(next) else { return false }
             var info = stat()
             guard lstat(next, &info) == 0 else { return true }
-            guard info.st_flags & UInt32(SF_DATALESS) == 0 else { return false }
+            guard readsCloudFiles || info.st_flags & UInt32(SF_DATALESS) == 0 else { return false }
             guard info.st_mode & S_IFMT == S_IFLNK else {
                 resolved = next
                 continue
@@ -95,6 +99,6 @@ public struct Mounts: Sendable {
             if target.hasPrefix("/") { resolved = "" }
             rest += target.split(separator: "/").reversed().map(String.init)
         }
-        return isLocalVolume(resolved.isEmpty ? "/" : resolved)
+        return isWanted(resolved.isEmpty ? "/" : resolved)
     }
 }

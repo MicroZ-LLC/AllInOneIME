@@ -55,3 +55,11 @@ extension RowsBefore where Self == ConversationRows {
 }
 
 extension ConversationRows: RowsBefore {}
+
+protocol CardBefore {}
+
+extension CardBefore where Self == MagicKeyLayout {
+    static var cardGap: CGFloat { 0 }
+}
+
+extension MagicKeyLayout: CardBefore {}

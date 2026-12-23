@@ -2,9 +2,14 @@ import AllInOneIMECore
 import SwiftUI
 
 extension SettingsView {
+    var pageID: String {
+        let key = model.config.magicChord.map { "\($0)" } ?? model.config.commandTrigger
+        return "\(page.rawValue)-\(UIText.language)" + (page == .common ? "" : "-\(key)")
+    }
+
     @ViewBuilder var pageContent: some View {
         switch page {
-        case .week: EmptyView()
+        case .week, .commands: EmptyView()
         case .common:
             ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
             Section {} footer: {
@@ -13,18 +18,18 @@ extension SettingsView {
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
         case .ai:
+            if model.route.cameFrom != nil { CommandsLink(back: backToCommands) }
             providerSection
             autocompleteDestinationSection
             if let agent = model.config.questionSessionAgent { MCPServersSection(model: model, agent: agent) }
             aiCommandsSection
             requestSection
-        case .commands:
-            commandsSection
+        case .agent:
+            GroupTitle(group: page, back: backToCommands)
             AgentSettingsPage(model: model)
+        case .notes:
+            GroupTitle(group: page, back: backToCommands)
             notesSection
-            pluginsSection
-            extensionsSection
-            ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
         case .more:
             MoreSettingsIndex(config: model.config, issues: assistant.issues.map(\.element)) { page = $0 }
         case .about: aboutSection
@@ -117,17 +122,25 @@ struct GroupTitle: View {
     var body: some View {
         Section {} header: {
             HStack(spacing: 8) {
-                Button(action: back) {
-                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 22, height: 22)
-                }
-                .buttonStyle(.borderless)
-                .help(SettingsPage.more.title)
-                .accessibilityLabel(tr("返回更多设置", "Back to More Settings"))
+                BackButton(page: group.parent ?? .more,
+                           label: group.parent == .commands ? BackButton.toCommands : tr("返回更多设置", "Back to More Settings"), action: back)
                 IconTile(icon: group.icon, size: 22)
                 Text(group.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
                 Spacer()
             }
             .padding(.top, 4)
+        }
+    }
+}
+
+struct CommandsLink: View {
+    let back: () -> Void
+
+    var body: some View {
+        Section {} header: {
+            Button(action: back) { Label(SettingsPage.commands.title, systemImage: "chevron.left") }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(BackButton.toCommands)
         }
     }
 }

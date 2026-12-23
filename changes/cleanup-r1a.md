@@ -15,9 +15,9 @@ section: Changed
 - A conversation's header shows no round in round 1 ("Claude Haiku 4.5", "Saved answer", "@weekly"); from round 2 it
   says the round as before ("Claude · Round 2"). The right side of its footer no longer names who answered (the header
   does): "new conversation · 12k tokens · 2.0s", "1.2s".
-- Lines that repeated the one beside them are gone: the grey "reply" on each of `@reply`'s three replies, the grey
+- Lines that repeated the one beside them are gone: the gray "reply" on each of `@reply`'s three replies, the gray
   "insert" beside a sum's result in the "@" list (`@6*7`), and the "⏎ → ask" line under Ask AI's rows in `@question`.
-- In the candidate row, a candidate's grey reading that doesn't fit beside it is left out instead of being cut
+- In the candidate row, a candidate's gray reading that doesn't fit beside it is left out instead of being cut
   ("[wo shi yi ge zhong guo r…"); the candidate shows in full.
 - The other interface languages follow the same rule: one word for each action (French and Spanish said ↑↓'s word with
   their word for "pick" in some footers, German had two words for "pick"). In every interface language the keys at the

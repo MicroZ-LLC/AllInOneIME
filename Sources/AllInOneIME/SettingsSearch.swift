@@ -23,6 +23,14 @@ extension SettingsSpot {
         }
     }
 
+    var destination: SettingsPage {
+        switch self {
+        case .agent: return .agent
+        case .notes: return .notes
+        default: return page
+        }
+    }
+
     var row: SettingsSpot { self }
 
     var chip: Input? {
@@ -74,13 +82,13 @@ extension SettingsSpot {
         case .learnEnglishWords: return tr("学习英文词", "Learn English words")
         case .learned: return tr("学到的内容", "Learned")
         case .installID: return tr("每日检查更新时附带匿名安装 ID", "Send an anonymous install ID with the daily update check")
-        case .customCommands: return tr("你的命令", "Your Commands")
+        case .customCommands: return tr("我的命令", "My commands")
         case .agent: return UIText.triggered(tr("@agent 交给", "@agent hands it to"))
         case .questionContinueIn: return tr("对话接着在哪里聊", "Continue a conversation in")
         case .notes: return UIText.triggered(tr("笔记（@note）", "Notes (@note)"))
-        case .plugins: return tr("插件", "Plugins")
-        case .scriptExtensions: return tr("脚本扩展", "Script Extensions")
-        case .extensionSources: return tr("扩展来源", "Extension Sources")
+        case .plugins: return tr("插件库", "Plugin Library")
+        case .scriptExtensions: return tr("脚本扩展", "Script extensions")
+        case .extensionSources: return tr("扩展来源", "Extension sources")
         case .typeOut: return tr("逐字上屏", "Type results out")
         case .candidateLayout: return tr("候选排列", "Candidate layout")
         case .keyHints: return tr("显示按键提示", "Show key hints")

@@ -19,7 +19,7 @@ enum ReviewUI076AppChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("review076-app-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("review076-app-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -62,7 +62,7 @@ enum ReviewUI076InstallerChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("review076-installer-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("review076-installer-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIMEInstaller")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -137,8 +137,8 @@ enum ReviewUI076Process {
         process.standardOutput = handle
         process.standardError = handle
         try process.run()
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+        var patience = ChildPatience(quiet: timeout, atMost: 5 * timeout)
+        while process.isRunning, !patience.isOver(progress: Int((try? handle.offset()) ?? 0)) { Thread.sleep(forTimeInterval: 0.02) }
         if process.isRunning {
             process.terminate()
             Thread.sleep(forTimeInterval: 0.5)

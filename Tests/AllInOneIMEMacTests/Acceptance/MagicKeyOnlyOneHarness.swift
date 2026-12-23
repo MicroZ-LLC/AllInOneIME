@@ -408,7 +408,17 @@ enum OnlyOneChild {
         }
     }
 
-    static func run() {
+    static func dialogs(_ home: URL) throws {
+        try characters(home)
+        try cancels(home)
+        try reopenings(home)
+        try combinations(home)
+        try looks(home)
+        try rows(home)
+        try cards(home)
+    }
+
+    static func run(_ part: String?) {
         let home = URL(fileURLWithPath: ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? "/nonexistent")
         guard Config.defaultURL.standardizedFileURL.path.hasPrefix(home.standardizedFileURL.path),
               UserDefaults.standard.data(forKey: "magicChordTurnedOff") == nil else {
@@ -420,13 +430,11 @@ enum OnlyOneChild {
         app.finishLaunching()
         _ = app.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
         do {
-            try characters(home)
-            try cancels(home)
-            try reopenings(home)
-            try combinations(home)
-            try looks(home)
-            try rows(home)
-            try cards(home)
+            switch part {
+            case "places": try places(home)
+            case "keys": try keys(home)
+            default: try dialogs(home)
+            }
         } catch {
             print("FAIL \(error)")
             exit(4)
@@ -436,6 +444,6 @@ enum OnlyOneChild {
     }
 }
 
-MainActor.assumeIsolated { OnlyOneChild.run() }
+MainActor.assumeIsolated { OnlyOneChild.run(arguments.first) }
 """#
 }

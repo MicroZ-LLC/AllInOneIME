@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct FixAfter078PanelSteadyTests {
     @Test func aQuestionsPanelKeepsItsWidthAndLeftEdgeWhenTheAnswerLands() throws {
         try PanelSteadyChild.run("question")
@@ -29,7 +29,7 @@ private enum PanelSteadyChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-steady-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-steady-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
@@ -59,7 +59,7 @@ private enum PanelSteadyChild {
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        let log = FileManager.default.temporaryDirectory.appendingPathComponent("panel-steady-\(UUID().uuidString).log")
+        let log = TestScratch.temporary("panel-steady-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
         defer { try? handle.close(); try? FileManager.default.removeItem(at: log) }

@@ -83,10 +83,10 @@ extension SessionServices {
         services.loadRecentHandles = { RecentRecipients.handles }
         services.saveRecentHandles = { RecentRecipients.handles = $0 }
         services.secureInputActive = { SecureInput.isOn }
-        services.pointerUsedWithin = { InputEvents.used(InputEvents.buttons + [.scrollWheel], within: $0) }
-        services.buttonUsedWithin = { InputEvents.used(InputEvents.buttons, within: $0) }
-        services.keyPressedWithin = { InputEvents.used([.keyDown], within: $0) }
-        services.pointerMovedWithin = { InputEvents.used([.mouseMoved], within: $0) }
+        services.pointerUsedWithin = { RecentInput.shared.used([.button, .wheel], within: $0) }
+        services.buttonUsedWithin = { RecentInput.shared.used([.button], within: $0) }
+        services.keyPressedWithin = { RecentInput.shared.used([.key], within: $0) }
+        services.pointerMovedWithin = { RecentInput.shared.used([.move], within: $0) }
         services.isVoiceKeyHeld = macVoiceKeyHeld
         services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
@@ -96,7 +96,9 @@ extension SessionServices {
         services.wakesTree = { app in
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
         }
+        services.systemAnswersSums = { _ in true }
         services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
+        services.emptiedUnseen = { app in app.map { AllInOneIMEInputController.chromiumApps.isChromium($0) } ?? false }
         @Sendable func paths(_ rows: [SearchResult]) -> [String] { rows.filter { $0.webURL == nil }.map(\.path) }
         services.searchFiles = { query, history in
             let found = FileSearchProgress.found.map { told in

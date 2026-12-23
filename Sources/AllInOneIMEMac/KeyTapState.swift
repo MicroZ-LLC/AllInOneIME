@@ -1,5 +1,6 @@
 import AllInOneIMECore
 import CoreGraphics
+import Foundation
 
 public struct KeyTapState: Sendable {
     public enum Route: Sendable, Equatable {
@@ -8,19 +9,33 @@ public struct KeyTapState: Sendable {
         case askMain
     }
 
+    public enum Order: Sendable, Equatable {
+        case ask
+        case follow
+        case wait(TimeInterval)
+    }
+
     public private(set) var generation: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
+    public var takesOption = false
+    public private(set) var takenOptions: Set<Int64> = []
     public var suggestionOnly = false
     public var chord: (keyCode: Int64, flags: UInt64)?
     public private(set) var takenKeys: Set<Int64> = []
     public private(set) var mainBehind = false
     public private(set) var noTextField = false
     public private(set) var focusEpoch: UInt64 = 0
+    public private(set) var handOverAwaited = false
+    private var onTheWay: [(keyCode: Int64, held: UInt64, until: TimeInterval)] = []
+    public static let handOverLimit: TimeInterval = 0.15
 
     static let v: Int64 = 9
+    private static let optionKeys: Set<Int64> = [58, 61]
     private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
                                         VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab].map(Int64.init))
+    private static let waitingKeys = panelKeys.union([VirtualKey.left, VirtualKey.delete, VirtualKey.forwardDelete, VirtualKey.home,
+                                                      VirtualKey.end, VirtualKey.pageUp, VirtualKey.pageDown].map(Int64.init))
     private static let focusKeys = Set([VirtualKey.tab, VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.escape].map(Int64.init))
     static let held = CGEventFlags([.maskShift, .maskControl, .maskAlternate, .maskCommand]).rawValue
 
@@ -30,14 +45,18 @@ public struct KeyTapState: Sendable {
         generation &+= 1
         attached = true
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
+        onTheWay.removeAll()
         mainBehind = false
         focusMayMove()
     }
 
     public mutating func detach() {
         (attached, wantsKeys, mainBehind, suggestionOnly) = (false, false, false, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
+        onTheWay.removeAll()
         focusMayMove()
     }
 
@@ -63,21 +82,94 @@ public struct KeyTapState: Sendable {
 
     public mutating func route(keyDown: Bool, keyCode: Int64, flags: UInt64) -> Route {
         guard attached else { return .pass }
-        guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
+        guard keyDown else {
+            if takenKeys.remove(keyCode) != nil { return .take }
+            passed(flags: flags)
+            return .pass
+        }
         let modifiers = flags & Self.held
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
         let chord = (wantsKeys || !noTextField) && (self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false)
-        guard wantsKeys || controlV || chord else { return .pass }
+        guard wantsKeys || controlV || chord else {
+            passed(flags: flags)
+            return .pass
+        }
         guard mainBehind else { return .askMain }
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
-        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
+        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else {
+            passed(flags: flags)
+            return .pass
+        }
         took(keyCode: keyCode)
         return .take
+    }
+
+    public mutating func routeModifier(keyCode: Int64, flags: UInt64) -> Route {
+        guard attached else { return .pass }
+        if Self.optionKeys.contains(keyCode) {
+            if takenOptions.remove(keyCode) != nil { return .askMain }
+            if takesOption, !mainBehind, flags & Self.held == CGEventFlags.maskAlternate.rawValue { return .askMain }
+        }
+        passed(flags: flags)
+        return .pass
+    }
+
+    public mutating func passed(flags: UInt64) {
+        if flags & CGEventFlags.maskAlternate.rawValue != 0 { takenOptions.removeAll() }
+    }
+
+    public mutating func tookOption(keyCode: Int64) {
+        if attached { takenOptions.insert(keyCode) }
     }
 
     public mutating func took(keyCode: Int64) {
         if attached { takenKeys.insert(keyCode) }
     }
+
+    private static func isShortcut(_ flags: UInt64) -> Bool { flags & CGEventFlags([.maskCommand, .maskControl]).rawValue != 0 }
+
+    public mutating func wentOn(keyCode: Int64, flags: UInt64, at now: TimeInterval) {
+        guard attached, !Self.isShortcut(flags) else { return }
+        onTheWay.removeAll { $0.until <= now }
+        onTheWay.append((keyCode, flags & Self.held, now + Self.handOverLimit))
+    }
+
+    public mutating func answered(_ answer: Bool?, keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
+        guard answer == false else {
+            took(keyCode: keyCode)
+            return true
+        }
+        passed(flags: flags)
+        wentOn(keyCode: keyCode, flags: flags, at: now)
+        return false
+    }
+
+    public mutating func handedOver(keyCode: Int64, flags: UInt64 = 0) {
+        guard !Self.isShortcut(flags), let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
+        onTheWay.removeSubrange(...index)
+    }
+
+    public mutating func order(keyCode: Int64, flags: UInt64, since came: TimeInterval, at now: TimeInterval) -> Order {
+        onTheWay.removeAll { $0.until <= came }
+        handOverAwaited = false
+        guard let last = onTheWay.last else { return .ask }
+        let shortcut = flags & CGEventFlags([.maskCommand, .maskControl, .maskAlternate]).rawValue != 0
+        let repeats = last.keyCode == keyCode && last.held == flags & Self.held
+        if last.until > now, !repeats, shortcut || Self.waitingKeys.contains(keyCode) {
+            handOverAwaited = true
+            return .wait(last.until - now)
+        }
+        guard !shortcut else { return .ask }
+        passed(flags: flags)
+        onTheWay.append((keyCode, flags & Self.held, now + Self.handOverLimit))
+        return .follow
+    }
+
+    public static func pressed(eventTime: UInt64, now: TimeInterval) -> TimeInterval {
+        eventTime == 0 ? now : min(max(TimeInterval(eventTime) / 1_000_000_000, now - longestDelay), now)
+    }
+
+    private static let longestDelay: TimeInterval = 1
 
     public mutating func mainDidNotAnswer() { mainBehind = true }
 

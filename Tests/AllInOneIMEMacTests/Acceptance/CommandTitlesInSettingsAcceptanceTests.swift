@@ -1,0 +1,57 @@
+import Testing
+
+@Suite(.serialized, .removesItsScratch)
+struct CommandTitlesInSettingsAcceptanceTests {
+    typealias Names = SettingsNames
+
+    struct Titled: Sendable, CustomTestStringConvertible {
+        var tile: String
+        var en: (title: String, state: String?)
+        var zh: (title: String, state: String?)
+        var name: String
+        var testDescription: String { tile }
+    }
+
+    static let parts = ["tile", "stage", "spoken"]
+    static let characters = [Names.at, Names.tilde]
+    static let theirOwnTitles = [
+        Titled(tile: "own:lunch", en: ("lunch", nil), zh: ("lunch", nil), name: "lunch"),
+        Titled(tile: "own:weekly", en: ("weekly", nil), zh: ("weekly", nil), name: "weekly"),
+        Titled(tile: "refused:0", en: ("broken", "Not loaded"), zh: ("broken", "没有加载"), name: "broken"),
+    ]
+    static let suggestions = Titled(tile: "own:tickets", en: ("tickets", "Needs attention"), zh: ("tickets", "需要处理"), name: "tickets")
+    static let titledOtherwise = [
+        Titled(tile: "builtin:question", en: ("Ask", nil), zh: ("提问", nil), name: "question"),
+        Titled(tile: "plugin:define", en: ("Dictionary", "Installed"), zh: ("查词典", "已安装"), name: "define"),
+    ]
+
+    private func expect(_ command: Titled, _ part: String, name: String?, _ item: Names.Case, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let told = try Names.runs.pages.get()
+        for (language, words, comma) in [("en", command.en, ", "), ("zh-Hans", command.zh, "，")] {
+            let lines = [words.title, name].compactMap { $0 }
+            let wanted = part == "spoken" ? [(lines + [words.state].compactMap { $0 }).joined(separator: comma)] : lines
+            let shown = told.texts(item, language, "titles.\(command.tile).\(part)")
+            #expect(shown == wanted, "\(item), \(language)", sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test(arguments: theirOwnTitles + [suggestions], parts)
+    func withACombinationACommandThatIsItsOwnTitleShowsItOnce(_ command: Titled, _ part: String) throws {
+        try expect(command, part, name: nil, Names.chord)
+    }
+
+    @Test(arguments: theirOwnTitles, parts)
+    func withACharacterTheNameStaysUnderTheTitle(_ command: Titled, _ part: String) throws {
+        for item in Self.characters { try expect(command, part, name: item.prefix + command.name, item) }
+    }
+
+    @Test(arguments: parts)
+    func aSuggestionsCommandHasNoCharacterBeforeItsNameAndShowsItOnce(_ part: String) throws {
+        for item in Self.characters { try expect(Self.suggestions, part, name: nil, item) }
+    }
+
+    @Test(arguments: titledOtherwise, parts)
+    func aCommandWithATitleOfItsOwnKeepsItsNameToo(_ command: Titled, _ part: String) throws {
+        for item in Self.characters + [Names.chord] { try expect(command, part, name: item.prefix + command.name, item) }
+    }
+}

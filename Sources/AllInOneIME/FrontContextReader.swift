@@ -37,7 +37,7 @@ enum FrontContextReader {
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
         let focused = pageTree ? builtFocus(application, by: deadline)
-            : woken ?? ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25)
+            : woken ?? focusedElement(of: application, by: deadline)
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
         switch passwordState(focused, by: deadline) {
         case false: break
@@ -92,10 +92,22 @@ enum FrontContextReader {
         var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
                                     elements: PageContextReader.elementLimit)
         walk.tellsSides = ConversationRows.isBubbleChat(app)
+        walk.catalystList = CatalystChatList.list(in: app)
         let source = walk.source(above: focused)
         if let refusal = walk.refusal { log.notice("front context: no conversation taken (\(refusal.rawValue, privacy: .public))") }
         if walk.cutShort { log.notice("front context: a read not answered in time cut the conversation's read short") }
         return source
+    }
+
+    static func focusedElement(of application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {
+        // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
+        AccessibilityPatience.ask(by: deadline, wait: { Thread.sleep(forTimeInterval: $0) }) {
+            guard !SecureInput.isOn, ConversationReader.bound(application, by: deadline, perCall: 0.25) else { return (.success, nil) }
+            var value: CFTypeRef?
+            let error = AXUIElementCopyAttributeValue(application, kAXFocusedUIElementAttribute as CFString, &value)
+            guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return (error, nil) }
+            return (error, unsafeDowncast(value, to: AXUIElement.self))
+        }
     }
 
     static func builtFocus(_ application: AXUIElement, by deadline: TimeInterval) -> AXUIElement? {

@@ -184,15 +184,11 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
 1. 核心的版本号，在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里：开一个 pull request，在它的 `release-<版本>`
    上改 `Sources/AllInOneIMECore/AppVersion.swift`，Quality gate 通过后合并（用 merge commit）。这个提交（分支的最新提交）就是这次
    发布用的核心。先不要打标签：标签打了就不再移动，所以要等发布出去以后再打（第 8 步）。
-2. 中文语言包的数据变了时（Makefile 里的 `PACK_VERSION` 改大了），**先**手动发布语言包，再发布 App（流水线只检查它的 release
-   在不在）：`make deps && make pack` 生成 `build/packs/zh-pinyin-<版本>.tar.xz`、它的 `.sha256` 和 `packs.json` 条目（`.json`，
-   最低 App 版本是 `PACK_MIN_APP`）；检查一下（`tar -tJf` 列出 `lua/date_translator.lua`、`lua/lunar.db`、`lua/LICENSE`、
-   `quick5.schema.yaml` 和 `aux_code/cangjie5_quick_code.txt`，没有 `bopomofo` 或 `wubi86` 的文件）；把压缩包传到
-   MicroZ-LLC/AllInOneIME-languages 新建的 `zh-pinyin-<版本>` release（`PACK_URL` 写的地址）；再用
-   `swift Scripts/build-packs-index.swift <语言库仓库> <条目>…`，带上新条目和 `packs.json` 现在列着的每一个（各存成一个文件；
-   包括 zh-pinyin 1.0.0：0.7.6 及更早的版本还要用它，1.1.0 的最低 App 版本让它们看不到 1.1.0，它们也会拒收带 `lua/` 的语言包、
-   丢掉墨奇、鹤形和五笔的码表），写出 `packs.json` 并签名成 `packs.json.sig`，在那个仓库提交并推送。用
-   `AllInOneIME --install-pack zh-pinyin --packs-dir <空目录>` 确认能装上新版本。App 发布以后，遇到旧的语言包会自己更新
+2. App 需要新的中文语言包时，**先**发布语言包，再发布 App：在
+   [MicroZ-LLC/AllInOneIME-languages](https://github.com/MicroZ-LLC/AllInOneIME-languages) 里发布（做法见它的 README：编译、测试、
+   发布和给 `packs.json` 签名都在那里）。然后在这里改固定的版本：Makefile 里的 `PACK_VERSION` 和 `PACK_SHA256`，对应已经发布的
+   `zh-pinyin-<版本>.tar.xz`。`make deps` 会下载它，测试用它打字；它用的雾凇拼音版本不一样时，`make deps` 会停下，并说明怎么更新
+   `Scripts/rime-ice-files.sha256`。流水线会检查固定的语言包的 release 在不在。App 发布以后，遇到旧的语言包会自己更新
    （`LanguagePackAutoUpdate`）；要是先发布 App，在语言包发布以前就没有新语言包带来的功能。
 3. 发布提交，在这个仓库里，从 `release-<版本>` 开一个分支 `<版本>/release`：
    - 把核心固定到第 1 步的那个提交，和平时一样按 revision 固定：`Package.swift` 里的 `coreRevision` 改成它，再
@@ -258,4 +254,4 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
 Copyright © 2026 MicroZ LLC。源码公开，采用 [Functional Source License 1.1](LICENSE)（FSL-1.1-ALv2）：
 除了做竞品，怎么用、读、改、分享都行。每个版本发布满两年后转为 Apache-2.0。0.6.1 及以前的版本以 GPL-3.0 发布，仍可按 GPL-3.0 使用。
 
-用到的第三方组件（librime 及插件为 BSD-3-Clause；中文语言包，即雾凇拼音的数据和 Lua 脚本，为 GPL-3.0，App 里一样都没有；注音的数据 rime-bopomofo、rime-terra-pinyin、rime-stroke 和 rime-essay，五笔的 rime-wubi，以及速成的 rime-quick 和 rime-cangjie，为 LGPL-3.0）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+用到的第三方组件（librime 及插件为 BSD-3-Clause；中文语言包里，雾凇拼音的数据和 Lua 脚本为 GPL-3.0，速成的数据为 LGPL-3.0，App 里一样都没有；注音的数据 rime-bopomofo、rime-terra-pinyin、rime-stroke 和 rime-essay，以及五笔的 rime-wubi，为 LGPL-3.0）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

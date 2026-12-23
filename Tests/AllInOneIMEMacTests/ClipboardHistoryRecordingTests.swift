@@ -5,6 +5,7 @@ import AppKit
 import Foundation
 import Testing
 
+@Suite(.removesItsScratch)
 struct ClipboardHistoryRecordingTests {
     final class FakePasteboard: ClipboardSource {
         var changeCount = 0
