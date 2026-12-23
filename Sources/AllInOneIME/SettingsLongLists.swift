@@ -52,7 +52,7 @@ struct OwnCommandStage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: compact ? 6 : 8) {
                     if let summary = command.summary, summary != title { StageSummary(summary) }
-                    StillExample(name: name, sample: CommandExample.of(command), lines: compact ? 2 : 3)
+                    StillExample(name: command.type == .suggestions ? command.prefix ?? "" : name, sample: CommandExample.of(command), lines: compact ? 2 : 3)
                     warnings
                 }
                 .padding(.bottom, 12).padding(.trailing, 10)
@@ -75,7 +75,6 @@ struct OwnCommandStage: View {
                 Text(UIText.runsNothingUntilAllowed()).font(.subheadline).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button(tr("允许", "Allow")) { model.allowCommand(command) }
-                Button(tr("移除…", "Remove…"), action: remove)
             }
             .disabled(!model.canSave)
         } else if command.type == .suggestions {

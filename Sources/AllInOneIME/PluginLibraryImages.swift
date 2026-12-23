@@ -19,10 +19,12 @@ enum PluginLibraryImages {
             CustomCommand(name: "weekly", type: .prompt, summary: "Turn my notes into a weekly report", prompt: "Write a weekly report."),
             CustomCommand(name: "lunch", type: .link, summary: "Places nearby", url: "https://maps.example.com/?q={input}"),
         ]
-        for chinese in either("zh", "en") {
-            UIText.choice = chinese ? "zh" : "en"
+        plain = model.config
+        let hant = options.contains("zh-Hant")
+        for chinese in hant ? [true] : either("zh", "en") {
+            UIText.choice = hant ? "zh-Hant" : chinese ? "zh" : "en"
             for dark in either("dark", "light") {
-                let name = { (page: String) in "\(page)-\(chinese ? "zh" : "en")-\(dark ? "dark" : "light")" }
+                let name = { (page: String) in "\(page)-\(hant ? "zh-Hant" : chinese ? "zh" : "en")-\(dark ? "dark" : "light")" }
                 for (size, suffix) in [(NSSize(width: 880, height: 760), ""), (NSSize(width: 760, height: 480), "-small")] {
                     show(model, .library())
                     for tab in CommandShelf.Tab.allCases {
@@ -38,6 +40,8 @@ enum PluginLibraryImages {
         exit(0)
     }
 
+    private static var plain = Config.default
+
     @MainActor
     private struct State {
         var name: String
@@ -48,6 +52,17 @@ enum PluginLibraryImages {
         var installing: String?
         var fails = false
         var small = false
+        var change: (SettingsModel) -> Void = { _ in }
+
+        @MainActor private static func waits(_ model: SettingsModel) {
+            let tickets = CustomCommand(name: "tickets", type: .suggestions, summary: "Open tickets", argv: ["~/bin/tickets"], prefix: "#")
+            model.config.customCommands.append(tickets)
+            model.config.unconfirmedCommands = [CustomCommand.Unconfirmed(name: "tickets", argv: ["~/bin/tickets"])]
+        }
+
+        private static var refusedConfig: Config? {
+            try? JSONDecoder().decode(Config.self, from: Data(#"{"customCommands": [{"name": "broken", "type": "run", "argv": 3}]}"#.utf8))
+        }
 
         static func library() -> State { State(name: "library") }
 
@@ -68,6 +83,19 @@ enum PluginLibraryImages {
                 State(name: "scrolled", plugin: "x", small: true), State(name: "scrolled-first-row", plugin: "bsky", small: true),
                 State(name: "settings-small", plugin: "stock", shown: CommandsShown(settings: true), small: true),
                 State(name: "prompt-small", plugin: "emoji", small: true),
+                State(name: "unloaded", tile: .unloaded("broken-plugin")),
+                State(name: "addon", tile: .addon("imessage")), State(name: "addon-small", tile: .addon("imessage"), small: true),
+                State(name: "addon-installed", tile: .addon("imessage")) { $0.config.setAddon("imessage", installed: true) },
+                State(name: "builtin-translate", tile: .builtin("translate")), State(name: "builtin-translate-small", tile: .builtin("translate"), small: true),
+                State(name: "builtin-agent", tile: .builtin("agent")), State(name: "builtin-js", tile: .builtin("js")),
+                State(name: "builtin-removed", tile: .builtin("improve")) { $0.config.presetCommands["improve"] = PresetOverride(deleted: true) },
+                State(name: "mine-link", tile: .own("lunch")), State(name: "mine-add", tile: .add),
+                State(name: "mine-refused", tile: .refused(0)) { $0.config = refusedConfig ?? $0.config },
+                State(name: "mine-waiting", tile: .own("tickets"), change: waits), State(name: "mine-waiting-small", tile: .own("tickets"), small: true, change: waits),
+                State(name: "mine-empty", tile: .add) { $0.config.customCommands = [] },
+                State(name: "mine-empty-small", tile: .add, small: true) { $0.config.customCommands = [] },
+                State(name: "search-message", shown: CommandsShown(query: UIText.chinese ? "短信" : "imessage")),
+                State(name: "search-all", shown: CommandsShown(query: "e")), State(name: "search-all-small", shown: CommandsShown(query: "e"), small: true),
                 State(name: "search-builtin", shown: CommandsShown(query: "translate")),
                 State(name: "search-nothing", shown: CommandsShown(query: "qwertz")),
             ]
@@ -76,6 +104,10 @@ enum PluginLibraryImages {
 
     private static func show(_ model: SettingsModel, _ state: State) {
         CommandsShown.forImage = state.shown
+        model.config = plain
+        state.change(model)
+        PluginSamples.skipped = state.tile == .unloaded("broken-plugin") ? broken : []
+        model.refreshPlugins()
         let failures = state.fails ? offlineMessages() : nil
         model.showLibrary(state.entries, status: ["days": .update(from: "1.0.0")], error: state.plugin == nil ? failures?.library : nil)
         model.commandsPlace = CommandShelfPlace()
@@ -162,6 +194,15 @@ enum PluginLibraryImages {
         let nowhere = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-sample-plugins/\(manifest.name)")
         return InstalledPlugin(manifest: manifest, directory: nowhere, isLocal: manifest.name == "team")
     }
+
+    private static let broken: [PluginStore.Skipped] = {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-broken-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let plugin = folder.appendingPathComponent("broken-plugin")
+        try? FileManager.default.createDirectory(at: plugin, withIntermediateDirectories: true)
+        try? Data("{".utf8).write(to: plugin.appendingPathComponent("plugin.json"))
+        return PluginStore.load(from: folder).skipped
+    }()
 
     private static let entries: [PluginIndex.Entry] = read(entriesJSON, as: [PluginIndex.Entry].self)
 

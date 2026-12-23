@@ -34,7 +34,7 @@ struct PluginLibraryPage<Extensions: View>: View {
 
     var body: some View {
         let contents = CommandsContents(model: model, query: words, filter: filter)
-        let tile = model.commandsPlace.current(in: contents.shelf, searching: searching, preferring: contents.demo)
+        let tile = model.commandsPlace.current(in: contents.shelf, searching: searching, preferring: searching ? nil : contents.demo)
         let item = tile.flatMap(contents.item), plugin = tile.flatMap(contents.plugin)
         GeometryReader { page in
             askingBeforeAddonGoes(column(contents, tile, compact: page.size.height < CommandsLayout.compactBelow))
@@ -219,15 +219,15 @@ struct PluginLibraryPage<Extensions: View>: View {
                 search(with: press.characters)
                 return .handled
             }
-            .onAppear { reveal(chosen, proxy) }
-            .onChange(of: tab) { reveal(chosen, proxy) }
+            .onAppear { reveal(proxy) }
+            .onChange(of: tab) { reveal(proxy) }
         }
     }
 
-    private func reveal(_ tile: CommandShelf.Tile?, _ proxy: ScrollViewProxy) {
+    private func reveal(_ proxy: ScrollViewProxy) {
         if let spot = model.spot, spot == .scriptExtensions || spot == .extensionSources {
             DispatchQueue.main.async { proxy.scrollTo(spot, anchor: .top) }
-        } else if let tile {
+        } else if let tile = model.commandsPlace.picked(searching: searching) {
             CommandTiles.reveal(tile, proxy)
         }
     }

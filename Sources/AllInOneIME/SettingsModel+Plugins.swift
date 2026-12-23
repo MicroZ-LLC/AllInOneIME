@@ -3,7 +3,7 @@ import AppKit
 
 extension SettingsModel {
     func refreshPlugins() {
-        let (plugins, skipped) = PluginStore.load(from: pluginsFolder, or: PluginSamples.shown)
+        let (plugins, skipped) = PluginStore.load(from: pluginsFolder, or: PluginSamples.shown, skipped: PluginSamples.skipped)
         take(plugins: plugins, skipped: skipped)
         updateLibraryStatus()
     }
@@ -16,14 +16,14 @@ extension SettingsModel {
     }
 
     private func reloadPlugins() async {
-        let (plugins, skipped) = await Self.loadPlugins(from: pluginsFolder, or: PluginSamples.shown)
+        let (plugins, skipped) = await Self.loadPlugins(from: pluginsFolder, or: PluginSamples.shown, skipped: PluginSamples.skipped)
         take(plugins: plugins, skipped: skipped)
         await readLibraryStatus()
     }
 
-    private nonisolated static func loadPlugins(from folder: URL, or shown: [InstalledPlugin]?) async
+    private nonisolated static func loadPlugins(from folder: URL, or shown: [InstalledPlugin]?, skipped: [PluginStore.Skipped]) async
         -> (plugins: [InstalledPlugin], skipped: [PluginStore.Skipped]) {
-        PluginStore.load(from: folder, or: shown)
+        PluginStore.load(from: folder, or: shown, skipped: skipped)
     }
 
     private func take(plugins: [InstalledPlugin], skipped: [PluginStore.Skipped]) {
