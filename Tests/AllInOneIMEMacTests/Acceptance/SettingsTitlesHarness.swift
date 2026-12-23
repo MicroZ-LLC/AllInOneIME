@@ -1,0 +1,154 @@
+enum SettingsTitlesHarness {
+    static let swift = #"""
+
+@MainActor protocol ButtonOfAView {}
+extension SwiftUI.Button: ButtonOfAView {}
+
+@MainActor protocol MenuOfAView {}
+extension SwiftUI.Menu: MenuOfAView {}
+
+extension NamesChild {
+    static func first<Found>(in value: Any, _ depth: Int = 0, _ wanted: (Any, Mirror) -> Found?) -> Found? {
+        if let each = value as? any RowsOfAView {
+            for row in each.rowsOfAView { if let found = first(in: row, depth + 1, wanted) { return found } }
+            return nil
+        }
+        let mirror = Mirror(reflecting: value)
+        guard depth < 80, mirror.displayStyle != .class else { return nil }
+        if let found = wanted(value, mirror) { return found }
+        for child in mirror.children { if let found = first(in: child.value, depth + 1, wanted) { return found } }
+        return nil
+    }
+
+    static func items(ofMenu title: String, in view: some View) -> [String] {
+        first(in: view.body) { value, mirror in
+            value is any MenuOfAView && mirror.descendant("label").map { strings($0) } == [title] ? mirror.descendant("content").map { strings($0) } : nil
+        } ?? ["no menu: " + title]
+    }
+
+    static func lines(_ value: Any, _ depth: Int = 0) -> [String] {
+        if let text = value as? Text { return [strings(text).joined()] }
+        let mirror = Mirror(reflecting: value)
+        guard depth < 80, mirror.displayStyle != .class else { return [] }
+        return mirror.children.flatMap { lines($0.value, depth + 1) }
+    }
+
+    static func lines(ofTile id: String, in view: some View) -> [String] {
+        let tile = first(in: view.body) { value, mirror in mirror.descendant("id") as? String == id ? value : nil }
+        let label = tile.flatMap { first(in: $0) { value, mirror in value is any ButtonOfAView ? mirror.descendant("label") : nil } }
+        return label.map { lines($0) } ?? ["no tile: " + id]
+    }
+
+    static func role(_ node: NSObject) -> NSAccessibility.Role? { (ax(node, "accessibilityRole") as? String).map(NSAccessibility.Role.init(rawValue:)) }
+
+    static func heading(_ title: String, _ name: String, in window: NSWindow) -> [String] {
+        let texts = nodes([window]).filter { role($0) == .staticText }.compactMap { node -> (text: String, place: NSRect)? in
+            guard let text = words(node).first(where: { !$0.isEmpty }), [title, name].contains(text) else { return nil }
+            return (ax(node, "accessibilityFrame") as? NSValue).map { (text, $0.rectValue) }
+        }
+        let left = texts.map(\.place.minX).min() ?? 0
+        return texts.filter { $0.place.minX < left + 1 }.sorted { $0.place.minY > $1.place.minY }.map(\.text)
+    }
+
+    static func spoken(_ title: String, in window: NSWindow) -> [String] {
+        nodes([window]).filter { role($0) == .button }.compactMap { words($0).first { !$0.isEmpty } }
+            .filter { label in label == title || [", ", "，"].contains { label.hasPrefix(title + $0) } }
+    }
+
+    static func sidebar(of window: NSWindow) -> [String] {
+        let split = window.contentView.map(views)?.compactMap { $0 as? NSSplitView }.first
+        guard let table = split?.arrangedSubviews.first.map(views)?.compactMap({ $0 as? NSTableView }).first else { return ["no sidebar"] }
+        return (0..<table.numberOfRows).compactMap { index in
+            table.rowView(atRow: index, makeIfNecessary: true).flatMap { row in nodes(views(row)).flatMap(words).first { !$0.isEmpty } }
+        }
+    }
+
+    static func choice(_ title: String, in view: some View) -> Binding<String?>? {
+        first(in: view) { _, mirror in
+            guard mirror.descendant("label").map({ strings($0) }) == [title] else { return nil }
+            return mirror.descendant("selection").flatMap { first(in: $0) { value, _ in value as? Binding<String?> } }
+        }
+    }
+}
+
+extension NamesChild {
+    static let titled: Set<CommandShelf.Tile> = [.own("lunch"), .own("weekly"), .own("tickets"), .refused(0), .builtin("question"), .plugin("define")]
+
+    static func titles(_ tile: CommandShelf.Tile, _ model: SettingsModel, _ window: NSWindow) {
+        guard titled.contains(tile) else { return }
+        let contents = CommandsContents(model: model, query: "", filter: .all), look = contents.look(tile)
+        let shelf = CommandTiles(shelf: contents.shelf, chosen: tile, look: contents.look, focused: false, compact: false) { _ in }
+        inOrder("titles.\(tile.id).tile", lines(ofTile: tile.id, in: shelf))
+        inOrder("titles.\(tile.id).stage", heading(look.title, look.name, in: window))
+        inOrder("titles.\(tile.id).spoken", spoken(look.title, in: window))
+    }
+
+    static func changeLanguage(_ way: String, to other: String, _ model: SettingsModel, _ view: SettingsView) {
+        var config = model.config
+        (config.uiLanguage, config.refusedCustomCommands) = (InterfaceLanguage.setting(for: other), [])
+        switch way {
+        case "sync":
+            write(config, to: model.configURL)
+            var report = ICloudSyncEngine.Report(outcome: .synced)
+            report.configKeys = ["uiLanguage"]
+            ICloudSyncController.applyLive(report)
+        case "shownAgain":
+            write(config, to: model.configURL)
+            model.reopened()
+            SettingsWindow.shared.readAgain(model)
+            NotificationCenter.default.post(name: .allInOneIMESettingsReopened, object: nil, userInfo: ["page": SettingsPage.interface.rawValue])
+        default:
+            guard let choice = choice(SettingsSpot.interfaceLanguage.title, in: view.appearanceSection) else { stop("no choice of the interface language") }
+            choice.wrappedValue = other
+        }
+        let deadline = Date().addingTimeInterval(15)
+        while UIText.language != other || model.config.uiLanguage != config.uiLanguage, Date() < deadline { pump() }
+        if UIText.language != other { stop("\(way): the interface language is still \(UIText.language)") }
+    }
+
+    static func checked(_ assistant: AssistantModel) {
+        let deadline = Date().addingTimeInterval(10)
+        repeat { pump(0.1) } while assistant.checking && Date() < deadline
+    }
+
+    static func go(to page: SettingsPage, _ window: NSWindow) {
+        let before = texts(window)
+        NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": page.rawValue])
+        _ = settled(window, after: before)
+    }
+
+    static func languageChange(_ way: String, on page: SettingsPage, as place: String, _ prepare: (SettingsModel) -> Void = { _ in }) {
+        speak(language)
+        let other = language == "en" ? "zh-Hans" : "en", url = home.appendingPathComponent("config-language-\(UUID().uuidString).json")
+        write(config(), to: url)
+        let model = given(url, persists: true), assistant = AssistantModel()
+        model.libraryBusy = true
+        prepare(model)
+        let view = SettingsView(model: model, page: page, assistant: assistant), window = window(view)
+        checked(assistant)
+        let before = settled(window), elsewhere = way == "page" && page != .interface
+        tell("\(place).window.before", before)
+        inOrder("\(place).before", sidebar(of: window))
+        if elsewhere { go(to: .interface, window) }
+        changeLanguage(way, to: other, model, view)
+        _ = settled(window, after: before, atMost: 5)
+        if elsewhere { go(to: page, window) }
+        checked(assistant)
+        tell("\(place).window.after", settled(window))
+        inOrder("\(place).after", sidebar(of: window))
+        close(window)
+        speak(language)
+    }
+
+    static func languageChanges() {
+        for way in ["sync", "shownAgain", "page"] { languageChange(way, on: .interface, as: "interface.\(way)") }
+        for way in ["sync", "page"] { languageChange(way, on: .common, as: "common.\(way)") }
+        languageChange("sync", on: .ai, as: "ai.sync")
+        for (name, tile) in [("plugins", CommandShelf.Tile.plugin("define")), ("mine", .own("lunch"))] {
+            languageChange("sync", on: .commands, as: "\(name).sync") { $0.commandsPlace.land(on: tile) }
+        }
+    }
+}
+
+"""#
+}

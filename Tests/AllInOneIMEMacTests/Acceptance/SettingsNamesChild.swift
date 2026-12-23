@@ -52,7 +52,7 @@ enum SettingsNames {
 
     private static func compile() throws -> URL {
         let harness = MagicKeyNamedHarness.shared + SettingsNamesSamples.swift + SettingsNamesHarness.swift + ShiftWhileRecordingHarness.swift
-            + SettingsNamesPartsHarness.swift
+            + SettingsNamesPartsHarness.swift + SettingsTitlesHarness.swift
         return try MagicKeyNamed.compile("AllInOneIME", harness: harness, until: "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n")
     }
 
@@ -62,7 +62,8 @@ enum SettingsNames {
             try Data(way.utf8).write(to: home.appendingPathComponent("way"))
         }
         guard result.status == 0 else {
-            throw MagicKeyNamed.Failure(description: "the child failed on its way \(way) (exit \(result.status)):\n\(result.output.suffix(3000))")
+            let said = result.output.split(separator: "\n").filter { !$0.hasPrefix("KV\t") }.suffix(20).joined(separator: "\n")
+            throw MagicKeyNamed.Failure(description: "the child failed on its way \(way) (exit \(result.status)):\n\(said)")
         }
         return Output(values: ReviewUI076Process.values(result.output),
                       lines: result.output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init))

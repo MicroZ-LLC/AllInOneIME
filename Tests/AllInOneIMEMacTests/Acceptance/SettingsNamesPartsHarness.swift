@@ -50,18 +50,6 @@ extension NamesChild {
         return mirror.children.flatMap { strings($0.value, depth + 1) }
     }
 
-    static func items(ofMenu title: String, in view: some View) -> [String] {
-        func found(_ value: Any, _ depth: Int = 0) -> [String]? {
-            let mirror = Mirror(reflecting: value)
-            guard depth < 60, mirror.displayStyle != .class else { return nil }
-            if "\(type(of: value))".hasPrefix("Menu<"), mirror.descendant("label").map({ strings($0) }) == [title] {
-                return mirror.descendant("content").map { strings($0) }
-            }
-            return mirror.children.lazy.compactMap { found($0.value, depth + 1) }.first
-        }
-        return found(view.body) ?? ["no menu: " + title]
-    }
-
     static func editor(_ config: Config) {
         let view = CommandEditor(edit: CommandEdit(index: 0, command: NamesSamples.commands[0]), others: [], config: config, onSave: { _ in true })
         show("editor", view, NSSize(width: 560, height: 600))
@@ -137,6 +125,7 @@ extension NamesChild {
 
     static func timed(_ name: String, _ work: @MainActor () -> Void) {
         let start = Date()
+        StepWatch.reached("the start", of: "\(item.name).\(language).\(name)")
         work()
         emit("time.\(item.name).\(language).\(name)", String(format: "%.1f", Date().timeIntervalSince(start)))
         fflush(stdout)
@@ -161,10 +150,12 @@ extension NamesChild {
             timed("fileChanges", fileChanges)
             timed("recorded", recorded)
         }
+        timed("languageChanges", languageChanges)
     }
 }
 
 MainActor.assumeIsolated {
+    StepWatch.start()
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     app.finishLaunching()

@@ -106,6 +106,7 @@ enum ShiftChild {
     static func tell(_ name: String, _ languages: [String]) {
         emit(name, languages.joined(separator: " "))
         fflush(stdout)
+        StepWatch.reached(name, of: "shift")
     }
 
     static func flow(_ name: String, _ switchKey: SwitchKey, _ act: (MagicKeyDialog) -> Void) {
