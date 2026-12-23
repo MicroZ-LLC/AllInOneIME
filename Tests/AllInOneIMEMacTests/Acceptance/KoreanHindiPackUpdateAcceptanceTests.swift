@@ -101,6 +101,8 @@ struct KoreanHindiPackUpdateAcceptanceTests {
         #expect(report["zh-pinyin"] == "1.1.0 installed 1.1.0", "\(report)")
         #expect(report["\(pack).afterTheNextCheck"] == "none not installed", "\(report)")
         let other = pack == "ko-hangul" ? "hi-phonetic" : "ko-hangul"
+        #expect(report["rightAfterTheCall"] == "none not installed", "the removal waits for the Chinese pack: \(report)")
+        #expect(report[other] == "1.1.0 installed 1.1.0", "the other pack is not updated in the same round: \(report)")
         #expect(report["\(other).afterTheNextCheck"] == "1.1.0 installed 1.1.0", "the other pack is never updated: \(report)")
     }
 
@@ -494,6 +496,7 @@ struct KoreanHindiPackUpdateAcceptanceTests {
             try await Stage.until("the new Chinese pack is on trial") { Stage.rime.loaded == Stage.new }
             try await Stage.calm()
             Stage.packs.remove(pack)
+            tell("rightAfterTheCall", pack)
             try await Stage.theEnd()
             tellAll()
             try await theNextCheck()
