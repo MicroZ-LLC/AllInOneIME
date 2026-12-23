@@ -4,10 +4,11 @@ import Foundation
 
 struct AXTree: AccessibilityTree {
     let deadline: TimeInterval
+    var stopped: @Sendable () -> Bool = { false }
 
-    var timeUp: Bool { ProcessInfo.processInfo.systemUptime >= deadline }
+    var timeUp: Bool { stopped() || ProcessInfo.processInfo.systemUptime >= deadline }
 
-    func string(_ element: AXUIElement, _ name: String) -> String? { ConversationReader.string(element, name, by: deadline) }
+    func string(_ element: AXUIElement, _ name: String) -> String? { stopped() ? nil : ConversationReader.string(element, name, by: deadline) }
 
     func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<String?> {
         ask(element, name).map { value in
@@ -22,7 +23,7 @@ struct AXTree: AccessibilityTree {
 
     private func ask(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<CFTypeRef?> {
         let left = deadline - ProcessInfo.processInfo.systemUptime
-        guard left > 0 else { return .timeUp }
+        guard left > 0, !stopped() else { return .timeUp }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(Self.perCall, left))))
         var value: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
@@ -36,7 +37,7 @@ struct AXTree: AccessibilityTree {
 
     func strings(_ element: AXUIElement, _ names: [String]) -> [String: String] {
         let left = deadline - ProcessInfo.processInfo.systemUptime
-        guard left > 0 else { return [:] }
+        guard left > 0, !stopped() else { return [:] }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(0.05, left))))
         var values: CFArray?
         AXUIElementCopyMultipleAttributeValues(element, names as CFArray, [], &values)
@@ -48,23 +49,23 @@ struct AXTree: AccessibilityTree {
         return strings
     }
 
-    func parent(of element: AXUIElement) -> AXUIElement? { ConversationReader.element(element, kAXParentAttribute, by: deadline) }
+    func parent(of element: AXUIElement) -> AXUIElement? { stopped() ? nil : ConversationReader.element(element, kAXParentAttribute, by: deadline) }
 
-    func children(of element: AXUIElement) -> [AXUIElement] { ConversationReader.children(element, by: deadline) }
+    func children(of element: AXUIElement) -> [AXUIElement] { stopped() ? [] : ConversationReader.children(element, by: deadline) }
 
     func frame(of element: AXUIElement) -> CGRect? { timeUp ? nil : PageContextReader.frame(element) }
 
     func visibleText(of element: AXUIElement) -> String? {
         var range: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXVisibleCharacterRangeAttribute as CFString, &range) == .success,
+        guard !stopped(), AXUIElementCopyAttributeValue(element, kAXVisibleCharacterRangeAttribute as CFString, &range) == .success,
               let range, CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
         var text: CFTypeRef?
-        guard AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, range,
+        guard !stopped(), AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, range,
                                                          &text) == .success else { return nil }
         return text as? String
     }
 
-    func selectsText(_ element: AXUIElement) -> Bool { ConversationReader.selectsText(element, by: deadline) }
+    func selectsText(_ element: AXUIElement) -> Bool { !stopped() && ConversationReader.selectsText(element, by: deadline) }
 
     func same(_ element: AXUIElement, _ other: AXUIElement) -> Bool { CFEqual(element, other) }
 }

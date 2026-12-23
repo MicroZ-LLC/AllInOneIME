@@ -19,6 +19,28 @@ public enum ConversationRows {
     }
 
     public static func messages(_ pieces: [Piece], list: CGRect? = nil, timeZone: TimeZone = .current) -> [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var day: String?
+        return told(pieces, list: list).flatMap { row -> [String] in
+            let speaker = row.message.speaker
+            let line = speaker != .unknown ? "\(speaker.rawValue): \(row.message.text)" : row.message.text
+            guard let its = row.sent.map({ dayLine($0, calendar) }), its != day else { return [line] }
+            day = its
+            return [its, line]
+        }
+    }
+
+    public static func spoken(_ pieces: [Piece], list: CGRect? = nil) -> [ChatTranscript.Message] {
+        told(pieces, list: list).map(\.message)
+    }
+
+    private struct Told {
+        var message: ChatTranscript.Message
+        var sent: Date?
+    }
+
+    private static func told(_ pieces: [Piece], list: CGRect?) -> [Told] {
         var rows: [[Piece]] = []
         var current: Int?
         for piece in pieces.reversed() {
@@ -29,15 +51,10 @@ public enum ConversationRows {
         }
         let sides = rows.map { side(of: $0, in: list) }
         let labelled = sides.contains(.them) && sides.contains(.me)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        var day: String?
-        return zip(rows, sides).flatMap { row, side -> [String] in
-            guard let text = message(row) else { return [] }
-            let line = labelled && side != .unknown ? "\(side.rawValue): \(text)" : text
-            guard let its = row.first?.sent.map({ dayLine($0, calendar) }), its != day else { return [line] }
-            day = its
-            return [its, line]
+        return zip(rows, sides).compactMap { row, side in
+            message(row).map { text in
+                Told(message: ChatTranscript.Message(speaker: labelled ? side : .unknown, text: text), sent: row.first?.sent)
+            }
         }
     }
 

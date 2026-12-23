@@ -8,6 +8,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var pieces: [ConversationRows.Piece] = []
     private var listFrame: CGRect?
     public var tellsSides = true
+    public var looksForName = true
     private var sides: Bool { tellsSides && !inPage }
     private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
     private var shape = ConversationShape(role: nil)
@@ -16,6 +17,11 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private var fieldMet = false
     private var unanswered = false
     private var outOfTime = false
+    private var wholeRows = false
+    private var fieldFrame: CGRect?
+    private var rowsBesideField: Set<Int> = []
+    private var unfinishedRow: Int?
+    public private(set) var endedByTime = false
     public private(set) var rows: [String]?
     public private(set) var name: String?
     public private(set) var refusal: ConversationShape.Refusal?
@@ -29,51 +35,91 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     private var timeUp: Bool { outOfTime || tree.timeUp }
-    private var full: Bool {
-        count >= characters || visited >= elements - conversationNameElements || timeUp
-    }
+    private var usedUp: Bool { count >= characters || visited >= elements - conversationNameElements }
+    private var full: Bool { usedUp || timeUp }
     private var done: Bool { full || listRead || paneEnded || fieldMet || unanswered || cutShort }
     private var readBeforeList: Bool { count > conversationTypingCharacters || pieces.count > conversationTypingPieces }
 
     public mutating func messages(above field: Tree.Element) -> String? {
+        guard readPieces(above: field) else { return nil }
+        rows = listRead ? ConversationRows.messages(pieces, list: listFrame) : nil
+        let lines = rows ?? pieces.reversed().map(\.text)
+        return String(lines.joined(separator: "\n").suffix(characters))
+    }
+
+    public mutating func lastMessages(above field: Tree.Element) -> [ChatTranscript.Message] {
+        wholeRows = true
+        guard readPieces(above: field), listRead else { return [] }
+        let onlyRow = Set(pieces.map(\.row)).count == 1
+        if let unfinishedRow, !(onlyRow && count >= characters) { pieces.removeAll { $0.row == unfinishedRow } }
+        guard pieces.contains(where: { $0.row.map(rowsBesideField.contains) == true }) else { return [] }
+        return newest(ConversationRows.spoken(pieces, list: listFrame))
+    }
+
+    private func newest(_ messages: [ChatTranscript.Message]) -> [ChatTranscript.Message] {
+        guard var last = messages.last else { return [] }
+        last.text = String(last.text.suffix(characters))
+        var kept = [last], left = characters - last.text.count
+        for message in messages.dropLast().reversed() {
+            left -= message.text.count
+            guard left >= 0 else { break }
+            kept.append(message)
+        }
+        return kept.reversed()
+    }
+
+    private mutating func readPieces(above field: Tree.Element) -> Bool {
         shape.role = decisive(field, kAXRoleAttribute, rules: true)
         shape.subrole = decisive(field, kAXSubroleAttribute, rules: true)
+        if wholeRows {
+            guard !unanswered, !timeUp, ![shape.role, shape.subrole].contains(kAXSecureTextFieldSubrole as String) else {
+                noteTime()
+                return false
+            }
+            fieldFrame = tree.frame(of: field)
+            guard fieldFrame != nil else {
+                noteTime()
+                return false
+            }
+        }
         shape.selectsText = !shape.isTextField && tree.selectsText(field)
         guard shape.isTextField else {
             refusal = unanswered ? .unanswered : .noTextField
-            return nil
+            return false
         }
         let (chain, whole) = ancestors(of: field)
         shape.above = chain.map(\.role)
         if let refused = shape.fieldRefusal {
             refusal = refused
-            return nil
+            return false
         }
         guard whole, !unanswered else {
             refusal = .unanswered
-            return nil
+            return false
         }
         readLevels(of: chain, from: field)
         if listRead { pieces.removeAll { $0.row == nil } }
-        guard !pieces.isEmpty else { return nil }
+        guard !pieces.isEmpty else { return false }
         (shape.pieces, shape.fields) = (pieces.map(\.text.count), fieldsMet)
-        if let refused = shape.refusal {
+        if let refused = shape.refusal, !(refused == .notConversation && filledByRows) {
             refusal = refused
-            return nil
+            return false
         }
-        rows = listRead ? ConversationRows.messages(pieces, list: listFrame) : nil
-        let lines = rows ?? pieces.reversed().map(\.text)
-        return String(lines.joined(separator: "\n").suffix(characters))
+        return true
     }
+
+    private var filledByRows: Bool { wholeRows && listRead && fieldsMet == 0 && count >= characters }
+
+    private mutating func noteTime() { endedByTime = endedByTime || !usedUp && timeUp }
 
     private mutating func readLevels(of chain: [(element: Tree.Element, role: String?)], from field: Tree.Element) {
         var reading = true
         var child = field
         for (parent, role) in chain {
             defer { child = parent }
-            if !inPage, name == nil { lookForName(in: parent, besides: child) }
+            if looksForName, !inPage, name == nil { lookForName(in: parent, besides: child) }
             guard reading, !done else {
-                if inPage || name != nil || nameVisited >= conversationNameElements || timeUp { break }
+                if inPage || !looksForName || name != nil || nameVisited >= conversationNameElements || timeUp { break }
                 continue
             }
             let before = pieces.count
@@ -97,6 +143,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 reading = false
             }
         }
+        if !listRead, !paneEnded { noteTime() }
     }
 
     public mutating func source(above field: Tree.Element) -> FrontContext.Source? {
@@ -111,7 +158,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         var chain: [(element: Tree.Element, role: String?)] = []
         var current = field
         for _ in 0..<Self.levels {
-            guard !timeUp, let parent = tree.parent(of: current) else { return (chain, false) }
+            guard !timeUp, let parent = tree.parent(of: current) else {
+                noteTime()
+                return (chain, false)
+            }
             let role = decisive(parent, kAXRoleAttribute, rules: true)
             if role == kAXWindowRole as String { return (chain, true) }
             chain.append((parent, role))
@@ -129,10 +179,13 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private mutating func heed<Value>(_ answer: AccessibilityAnswer<Value>, rules: Bool = false) -> AccessibilityAnswer<Value> {
         switch answer {
         case .told: break
-        case .timeUp: outOfTime = true
+        case .timeUp:
+            outOfTime = true
+            endedByTime = true
         case .unanswered:
             if timeUp {
                 outOfTime = true
+                endedByTime = true
             } else if rules {
                 unanswered = true
             } else {
@@ -168,7 +221,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         place.link = place.link || role == "AXLink"
         let goesInto = inPage ? collectPage(element, role: role, subrole: subrole, depth: depth, in: place)
             : collectNative(element, role: role, subrole: subrole, depth: depth, in: place)
-        guard goesInto else { return }
+        guard goesInto, !(wholeRows && done) else { return }
         if place.row == nil, conversationListRoles.contains(role) {
             guard !readBeforeList else {
                 paneEnded = true
@@ -180,7 +233,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         }
         guard case let .told(children) = heed(tree.answer(childrenOf: element)) else { return }
         if inPage, place.row != nil, role == kAXButtonRole as String, children.isEmpty,
-           let title = tree.string(element, kAXTitleAttribute) {
+           let title = string(element, kAXTitleAttribute) {
             return add(title, place, label: true)
         }
         for child in children.reversed() {
@@ -192,7 +245,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private mutating func collectPage(_ element: Tree.Element, role: String, subrole: String?, depth: Int,
                                       in place: Place) -> Bool {
         if conversationPageSkippedRoles.contains(role) { return false }
-        if role == kAXStaticTextRole as String, let text = tree.string(element, kAXValueAttribute) {
+        if role == kAXStaticTextRole as String, let text = string(element, kAXValueAttribute) {
             add(text, place, of: element)
             return false
         }
@@ -220,14 +273,28 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         for index in items.indices.reversed() where !done {
             let id = known.flatMap { index >= $0.scanned ? $0.ids[index] : domID(items[index]) }
             let message = known == nil || ConversationRows.isMessageID(id)
-            guard message || thread, tree.string(items[index], kAXRoleAttribute) != kAXColumnRole as String else { continue }
+            guard message || thread, string(items[index], kAXRoleAttribute) != kAXColumnRole as String else { continue }
             rowsMet += 1
             let before = pieces.count
+            let beside = wholeRows && rowsBesideField.isEmpty && isBesideField(items[index])
             collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread, sent: ConversationRows.sent(id)))
+            let ended = wholeRows && done
             if fieldMet || !message || thread && cutShort { drop(from: before) }
             read = read || pieces.count > before
+            if beside, pieces.count > before { rowsBesideField.insert(rowsMet) }
+            if ended {
+                unfinishedRow = rowsMet
+                noteTime()
+                break
+            }
+            if index > items.startIndex { noteTime() }
         }
         listRead = read
+    }
+
+    private func isBesideField(_ row: Tree.Element) -> Bool {
+        guard let fieldFrame, let frame = tree.frame(of: row) else { return false }
+        return min(frame.maxX, fieldFrame.maxX) > max(frame.minX, fieldFrame.minX)
     }
 
     private mutating func messageIDs(_ items: [Tree.Element], inPage: Bool) -> (ids: [Int: String], scanned: Int)? {
@@ -246,7 +313,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
 
     private mutating func domID(_ item: Tree.Element) -> String? {
         visited += 1
-        return tree.string(item, "AXDOMIdentifier")
+        return string(item, "AXDOMIdentifier")
     }
 
     private func endsPane(_ element: Tree.Element, role: String, subrole: String?, inPage: Bool) -> Bool {
@@ -263,9 +330,16 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         count += text.count
     }
 
-    private func text(of element: Tree.Element) -> String? {
-        tree.string(element, kAXValueAttribute) ?? tree.string(element, kAXDescriptionAttribute)
-            ?? tree.string(element, kAXTitleAttribute)
+    private mutating func text(of element: Tree.Element) -> String? {
+        for name in [kAXValueAttribute, kAXDescriptionAttribute, kAXTitleAttribute] {
+            if let text = string(element, name) { return text }
+            if wholeRows, done { return nil }
+        }
+        return nil
+    }
+
+    private mutating func string(_ element: Tree.Element, _ name: String) -> String? {
+        wholeRows ? decisive(element, name) : tree.string(element, name)
     }
 
     private mutating func lookForName(in parent: Tree.Element, besides child: Tree.Element) {
