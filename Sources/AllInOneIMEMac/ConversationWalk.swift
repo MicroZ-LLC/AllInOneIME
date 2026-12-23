@@ -231,11 +231,13 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             } else {
                 collect(items[index], depth: depth + 1, inPage: inPage, in: place)
             }
-            if fieldMet || !message || thread && cutShort { drop(from: before) }
+            if fieldMet || !message || thread && cutShort || standsBelowTheMessages { drop(from: before) }
             read = read || pieces.count > before
         }
         listRead = read
     }
+
+    private var standsBelowTheMessages: Bool { catalystList != nil && pieces.allSatisfy { $0.row == nil || $0.label } }
 
     private func isCatalystList(_ element: Tree.Element, role: String) -> Bool {
         guard let catalystList, role == kAXGroupRole as String else { return false }
