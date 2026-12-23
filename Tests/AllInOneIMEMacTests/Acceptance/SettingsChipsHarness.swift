@@ -164,9 +164,9 @@ enum SettingsChipsChild {
             for item in "abcdef" {
                 for x in stride(from: CGFloat(5), through: 165, by: 10) {
                     let upper = drop(item, among: "abcdef", at: CGPoint(x: x, y: 10)), lower = drop(item, among: "abcdef", at: CGPoint(x: x, y: 40))
-                    for y in [CGFloat(21), 23, 25, 27, 29] {
+                    for (y, wanted) in [(CGFloat(20.5), [upper]), (23, [upper]), (24.5, [upper]), (25, [upper, lower]), (25.5, [lower]), (27, [lower]), (29.5, [lower])] {
                         let order = drop(item, among: "abcdef", at: CGPoint(x: x, y: y))
-                        expect([upper, lower].contains(order), "\(item) let go at (\(x), \(y)) between two lines: \(order), not \(upper) or \(lower)")
+                        expect(wanted.contains(order), "\(item) let go at (\(x), \(y)), the lines end at 20 and begin at 30: \(order), not \(wanted)")
                     }
                 }
             }
