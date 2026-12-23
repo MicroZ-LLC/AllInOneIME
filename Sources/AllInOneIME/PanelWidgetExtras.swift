@@ -65,7 +65,7 @@ struct AutocompleteWidget: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 3) {
-                if let model = panel.autocompleteModel {
+                if let model = panel.autocompleteModel, panel.autocompleteDestination?.contains(model) != true {
                     Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2)
                 }
                 if let destination = panel.autocompleteDestination {
