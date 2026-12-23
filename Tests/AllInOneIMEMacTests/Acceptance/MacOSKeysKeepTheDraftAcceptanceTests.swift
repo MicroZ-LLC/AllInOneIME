@@ -13,7 +13,7 @@ struct MacOSKeysKeepTheDraftAcceptanceTests {
         ("Shift-Command-5", Press(code: 23, characters: "5", flags: 0x12_0000)), ("Shift-Command-6", Press(code: 22, characters: "6", flags: 0x12_0000)),
     ]
 
-    static let open: [Act] = [Notice.chord] + [(17, "t"), (15, "r"), (0, "a")].map { .press(Press(code: $0.0, characters: $0.1)) }
+    static let open: [Act] = [.theFieldIsKnownAgain, Notice.chord] + [(17, "t"), (15, "r"), (0, "a")].map { .press(Press(code: $0.0, characters: $0.1)) }
     static let next = Act.press(Press(code: 45, characters: "n"))
 
     static func play(_ acts: [Act], in place: KeyInTheMiddle.Place) throws -> [LarkSuggestion.Step] {

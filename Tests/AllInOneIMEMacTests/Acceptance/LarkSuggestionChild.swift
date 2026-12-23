@@ -301,6 +301,7 @@ enum LarkSuggestionChild {
                 controller.applySettings()
                 controller.showNotice("Autocomplete off", client: nil, lasting: seconds)
             case let .theFieldTellsItsPlace(told): Questions.placeIsTold = told
+            case .theFieldIsKnownAgain: KnownField.standIn(in: controller)
             case .leaveTheField: controller.deactivateServer(field)
             case .enterTheField: controller.activateServer(field)
             case .goToAnotherApp:

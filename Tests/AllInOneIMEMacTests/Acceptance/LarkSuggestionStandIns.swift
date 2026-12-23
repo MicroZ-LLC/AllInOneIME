@@ -67,6 +67,19 @@ enum LarkSuggestionStandIns {
         }
     }
 
+    enum KnownField {
+        @MainActor
+        static func standIn(in controller: AllInOneIMEInputController) {
+            let keeper = DraftKeeper.shared
+            keeper.readers.identity = { FieldIdentity(element: "the field typed in" as CFString) }
+            (keeper.readers.sourceIsOurs, keeper.readers.frontmostProcess) = ({ true }, { nil })
+            (keeper.readers.distributed, keeper.settle) = (NotificationCenter(), 0.01)
+            AllInOneIMEInputController.anchorReaders.listedWindow = { _ in nil }
+            AllInOneIMEInputController.anchorReaders.process = { _ in nil }
+            controller.clientOverride = nil
+        }
+    }
+
     enum MacOSKeys {
         @MainActor
         static func press(_ key: LarkSuggestion.Press, in controller: AllInOneIMEInputController) -> Bool {

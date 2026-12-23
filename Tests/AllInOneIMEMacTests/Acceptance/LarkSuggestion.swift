@@ -32,6 +32,7 @@ enum LarkSuggestion {
         case pointer(Pointer, onThePanel: Bool)
         case turnAutocompleteOff(noticeFor: TimeInterval)
         case theFieldTellsItsPlace(Bool)
+        case theFieldIsKnownAgain
         case leaveTheField
         case enterTheField
         case goToAnotherApp
