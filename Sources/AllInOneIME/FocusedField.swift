@@ -125,7 +125,7 @@ enum FocusedField {
               let selected, CFGetTypeID(selected) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
         guard AXValueGetValue(unsafeDowncast(selected, to: AXValue.self), .cfRange, &range),
-              range.location >= 0 else { return nil }
+              range.location >= 0, range.length == 0 else { return nil }
         return range.location
     }
 
