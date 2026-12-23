@@ -59,11 +59,22 @@ struct PublishedPackInstallerAcceptanceTests {
     }
 
     @Test func itDoesSoBeforeTheOldAppIsDeleted() throws {
-        let install = try AuditCSource.block(try AuditCSource.code("Sources/AllInOneIMEInstaller/Installer.swift"), "static func install(")
+        let install = try Self.body(of: "install", in: try AuditCSource.code("Sources/AllInOneIMEInstaller/Installer.swift"))
         let swapped = try #require(install.range(of: "BundleSwap.perform("), "the installer swaps the apps")
         let adopted = try #require(install.range(of: "adoptChinesePack(from: swap.movedAside"), "the installer looks in the apps it moved aside")
         let deleted = try #require(install.range(of: "swap.commit()"), "the installer deletes them at the end")
         #expect(swapped.upperBound < adopted.lowerBound && adopted.upperBound < deleted.lowerBound, "from the old app, while it is still there")
+    }
+
+    private static func body(of function: String, in code: String) throws -> String {
+        let head = try #require(code.range(of: "static func \(function)("), "no static func \(function)")
+        var index = head.upperBound, open = 1
+        while open > 0, index < code.endIndex {
+            if code[index] == "(" { open += 1 }
+            if code[index] == ")" { open -= 1 }
+            index = code.index(after: index)
+        }
+        return try AuditCSource.block(code, from: index)
     }
 
     static let harness = #"""
