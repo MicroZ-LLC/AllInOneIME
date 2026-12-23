@@ -71,14 +71,22 @@ enum LarkSuggestionStandIns {
         private var typed = "", latin = false
 
         func processKey(_ key: Int32, mask: Int32) -> Bool {
-            let tones: [Int32: String] = [0x33: "ˇ", 0x34: "ˋ", 0x36: "ˊ", 0x37: "˙"]
-            guard !latin, mask == 0, let tone = tones[key] else { return false }
-            typed += tone
+            let sounds: [Int32: String] = [0x33: "ˇ", 0x34: "ˋ", 0x35: "ㄓ", 0x36: "ˊ", 0x37: "˙"]
+            if key == RimeKey.escape, !typed.isEmpty {
+                typed = ""
+                return true
+            }
+            guard !latin, mask == 0, let sound = sounds[key] else { return false }
+            typed += sound
             return true
         }
 
         func takeCommit() -> String? { nil }
-        func snapshot() -> EngineSnapshot { EngineSnapshot(isComposing: !typed.isEmpty, preedit: typed, cursor: typed.count, isAsciiMode: latin) }
+        func snapshot() -> EngineSnapshot {
+            let found = typed == "ㄓ" ? [EngineCandidate(label: "1", text: "之"), EngineCandidate(label: "2", text: "知")] : []
+            return EngineSnapshot(isComposing: !typed.isEmpty, preedit: typed, cursor: typed.count, candidates: found, isAsciiMode: latin)
+        }
+
         func selectCandidate(onPage index: Int) -> Bool { false }
         func commitComposition() -> String? {
             defer { typed = "" }
@@ -99,9 +107,9 @@ enum LarkSuggestionStandIns {
         func standsIn(for settings: inout Config, _ services: inout SessionServices) {
             switch self {
             case .french: settings.setOrder([Language.english, .french])
-            case .zhuyin:
+            case .zhuyin, .zhuyinFirst:
                 let engine = Zhuyin()
-                settings.setOrder([Language.english, .chinese])
+                settings.setOrder(self == .zhuyin ? [Language.english, .chinese] : [Language.chinese, .english])
                 settings.pinyinScheme = PinyinScheme.zhuyin.rawValue
                 (services.levelOne, services.engineIsValid, services.englishDictionary) = ({ .engine(engine) }, { $0 === engine }, { nil })
                 services.usableLanguages = { $0 }

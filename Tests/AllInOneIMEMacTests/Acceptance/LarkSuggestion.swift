@@ -20,7 +20,7 @@ enum LarkSuggestion {
         case wheel = "the wheel", left = "the left button", right = "the right button", other = "another button"
     }
 
-    enum Second: String, Codable { case french, zhuyin, korean, code }
+    enum Second: String, Codable { case french, zhuyin, zhuyinFirst, korean, code }
 
     enum Act: Codable {
         case press(Press)
@@ -30,8 +30,18 @@ enum LarkSuggestion {
         case wait(TimeInterval)
         case pointer(Pointer, onThePanel: Bool)
         case turnAutocompleteOff(noticeFor: TimeInterval)
+        case theFieldTellsItsPlace(Bool)
         case leaveTheField
+        case enterTheField
         case goToAnotherApp
+    }
+
+    enum Counted: String, Codable { case onceTheModelIsAsked, onceTheReminderIsFound, onceTheActBegins, onceTheActIsOver, onceTheSuggestionIsDismissed }
+
+    struct KeysInTheMiddle: Codable {
+        var keys: [Press]
+        var counted: Counted
+        var act: Int?
     }
 
     struct Round: Codable {
@@ -41,11 +51,14 @@ enum LarkSuggestion {
         var atTheKeyTap = false
         var lookedAtAfterAKey: TimeInterval = 1
         var second = Second.french
+        var middle: KeysInTheMiddle?
     }
 
     struct Request: Codable {
         var hosts: [Host]
+        var build: String? = "like Chrome, under its own name"
         var rounds: [Round] = []
+        var atEachQuestion: [Round] = []
         var watchesThePointer = false
     }
 
@@ -92,12 +105,17 @@ enum LarkSuggestion {
     }
 
     struct Played: Codable {
+        var keysInTheMiddle = 0
+        var lines: [String] = []
+        var text = ""
         var start: Shown
         var steps: [Step]
+        var announced = 0
     }
 
     struct Report: Codable {
         var placed: [Placed] = []
         var rounds: [Played] = []
+        var atEachQuestion: [[Played]] = []
     }
 }
