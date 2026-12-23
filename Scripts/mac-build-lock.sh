@@ -2,6 +2,8 @@
 # The one lock for full Mac test runs, shared by CI and the agents: mac-build-lock.sh <command> [args...]
 # The lock is a directory made with mkdir, its file `pid` naming the holder. A live holder is waited for, a dead one
 # (or a lock without a valid PID over 60 s old) is taken over, and a holder's descendant runs without taking it.
+# The file `boot` names the start of the computer the lock was made in: after a restart another process can have the
+# holder's PID, so a lock from an earlier start is taken over whatever its PID.
 # In GitHub Actions the wait ends when the step that started this script is gone (a cancelled job).
 #   MAC_BUILD_LOCK_DIR   default ~/agent-work/.mac-build.lock, or ~/.mac-build.lock without ~/agent-work
 #   MAC_BUILD_LOCK_WAIT  whole seconds to wait at most (1800)
@@ -35,7 +37,7 @@ while [ "$lock" != / ] && [ "${lock%/}" != "$lock" ]; do lock=${lock%/}; done
 # Every change of the lock directory happens here, under an flock the kernel frees if the process dies. The guard file
 # is never deleted: a new file of the same name would be a second, independent lock.
 guard_program='
-import fcntl, os, re, shutil, signal, stat, sys, time
+import fcntl, os, re, shutil, signal, stat, subprocess, sys, time
 
 action, lock, me = sys.argv[1:]
 HELD = 10
@@ -48,6 +50,29 @@ def read_pid():
     except FileNotFoundError:
         return None
     return int(found.group(1)) or None if found else None
+
+
+def this_boot():
+    try:
+        with open("/proc/sys/kernel/random/boot_id") as file:
+            return file.read().strip()
+    except OSError:
+        pass
+    try:
+        return subprocess.run(["/usr/sbin/sysctl", "-n", "kern.bootsessionuuid"], stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10).stdout.decode().strip()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+
+
+def from_an_earlier_boot():
+    try:
+        with open(os.path.join(lock, "boot")) as file:
+            made_in = file.read(200).strip()
+    except (OSError, ValueError):
+        return False
+    now = this_boot() if made_in else ""
+    return bool(now) and made_in != now
 
 
 def alive(pid):
@@ -74,6 +99,8 @@ def make():
     try:
         with open(os.path.join(lock, "pid"), "w") as file:
             file.write(me + "\n")
+        with open(os.path.join(lock, "boot"), "w") as file:
+            file.write(this_boot() + "\n")
     except BaseException:
         remove()
         raise
@@ -100,6 +127,8 @@ def take():
         running = None if holder is None else alive(holder)
     except OverflowError:
         holder, running = None, None
+    if from_an_earlier_boot():
+        running = False
     if running or (running is None and time.time() - found.st_mtime <= 60):
         print(holder or "")
         sys.exit(HELD)
