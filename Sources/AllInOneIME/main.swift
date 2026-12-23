@@ -74,6 +74,7 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         finishQuit {
+            guard RimeService.endedBeforeExit else { _exit(0) }
             RunLoop.main.perform(inModes: [.common, .modalPanel]) { NSApp.reply(toApplicationShouldTerminate: true) }
         }
         return .terminateLater
@@ -127,8 +128,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
         }
     }
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
-    MainActor.assumeIsolated { LanguagePackManager.shared.launch() }
-    MainActor.assumeIsolated { InputSourceStatus.shared.start() }
+    MainActor.assumeIsolated { LanguagePackManager.shared.launch(); InputSourceStatus.shared.start() }
     MainActor.assumeIsolated { UpdateController.shared.start() }
     if UpdateLocations.runningIsInstalled {
         IdentityFinish.system(say: { line in log.notice("\(line, privacy: .public)") }).start()
