@@ -8,8 +8,10 @@ struct KeyDuringTheReminderAcceptanceTests {
     typealias Act = LarkSuggestion.Act
     typealias Middle = KeyInTheMiddle
 
+    static let promise = "I will call you tomorrow at 8pm"
+
     static func round(_ keys: [LarkSuggestion.Press], _ acts: [Act]) -> LarkSuggestion.Round {
-        Middle.round(keys, acts, after: Panel.promise, counted: .onceTheReminderIsFound)
+        Middle.round(keys, acts, after: promise, counted: .onceTheReminderIsFound)
     }
 
     static func stands(_ shown: LarkSuggestion.Shown, in place: Middle.Place) -> Bool {
@@ -18,7 +20,7 @@ struct KeyDuringTheReminderAcceptanceTests {
 
     @Test(arguments: Middle.Place.allCases)
     func aKeyThatEndsTheReminderWhileItsPlaceIsAskedLeavesNoDeadLineAndNothingIsAnnounced(place: Middle.Place) throws {
-        let keys = [("another letter", Middle.k, Panel.promise + "k"), ("Esc", Panel.escape, Panel.promise), ("Return", Panel.enter, "")]
+        let keys = [("another letter", Middle.k, Self.promise + "k"), ("Esc", Panel.escape, Self.promise), ("Return", Panel.enter, "")]
         let acts: [Act] = [Notice.tab, Notice.escape, .leaveTheField]
         for ((key, _, text), loop) in zip(keys, try Middle.play(keys.map { Self.round([$0.1], acts) }, in: place).loops) {
             #expect(Self.stands(loop.without.start, in: place), "without a key in the middle: \(loop.without.start)")
