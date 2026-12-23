@@ -98,6 +98,10 @@ enum CatalystChatChild {
         exit(3)
     }
 
+    func printError(_ message: String) { FileHandle.standardError.write(Data((message + "\n").utf8)) }
+
+    func option(_ name: String, in arguments: [String]) -> String? { nil }
+
     final class HeldClock: @unchecked Sendable {
         static let shared = HeldClock(), reader = "the reader"
         private let lock = NSLock()
