@@ -45,6 +45,8 @@ final class KeyGuard {
 
     func isAttached(_ owner: AnyObject) -> Bool { disabled || self.owner === owner }
 
+    func handedOver(_ event: NSEvent) { keyTap.handedOver(Int64(event.keyCode)) }
+
     func detach(_ owner: AnyObject) {
         guard self.owner === owner else { return }
         self.owner = nil
@@ -167,6 +169,7 @@ private final class KeyTap: @unchecked Sendable {
     private let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "KeyGuard")
     private var loop: CFRunLoop?
     private let loopLock = NSLock()
+    private let handOver = DispatchSemaphore(value: 0)
 
     func start(_ source: CFRunLoopSource?) {
         let thread = Thread { [self] in
@@ -192,6 +195,7 @@ private final class KeyTap: @unchecked Sendable {
         let keyDown = type == .keyDown
         let (route, generation, moved) = state.withLock { state -> (KeyTapState.Route, UInt64, Bool) in
             let route = state.route(keyDown: keyDown, keyCode: code, flags: flags)
+            if keyDown, route == .pass { state.wentOn(keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime) }
             let moved = keyDown && state.mayMoveFocus(keyCode: code, flags: flags)
             if moved { state.focusMayMove() }
             return (route, state.generation, moved)
@@ -203,7 +207,23 @@ private final class KeyTap: @unchecked Sendable {
             let held = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
             if type == .keyDown, code == 9, held == .maskCommand { answerLater(event, generation: generation) }
             return nil
-        case .askMain: return ask(event, code: code, generation: generation) ? nil : pass
+        case .askMain:
+            waitForHandOver()
+            return ask(event, code: code, generation: generation) ? nil : pass
+        }
+    }
+
+    func handedOver(_ keyCode: Int64) {
+        let awaited = state.withLock { state in
+            state.handedOver(keyCode: keyCode)
+            return state.handOverAwaited
+        }
+        if awaited { handOver.signal() }
+    }
+
+    private func waitForHandOver() {
+        while let seconds = state.withLock({ $0.waitForHandOver(at: ProcessInfo.processInfo.systemUptime) }) {
+            _ = handOver.wait(timeout: .now() + seconds)
         }
     }
 

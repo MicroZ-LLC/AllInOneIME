@@ -1,5 +1,6 @@
 import AllInOneIMECore
 import CoreGraphics
+import Foundation
 
 public struct KeyTapState: Sendable {
     public enum Route: Sendable, Equatable {
@@ -17,6 +18,9 @@ public struct KeyTapState: Sendable {
     public private(set) var mainBehind = false
     public private(set) var noTextField = false
     public private(set) var focusEpoch: UInt64 = 0
+    public private(set) var handOverAwaited = false
+    private var onTheWay: [(keyCode: Int64, until: TimeInterval)] = []
+    public static let handOverLimit: TimeInterval = 0.15
 
     static let v: Int64 = 9
     private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
@@ -31,6 +35,7 @@ public struct KeyTapState: Sendable {
         attached = true
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
         takenKeys.removeAll()
+        onTheWay.removeAll()
         mainBehind = false
         focusMayMove()
     }
@@ -38,6 +43,7 @@ public struct KeyTapState: Sendable {
     public mutating func detach() {
         (attached, wantsKeys, mainBehind, suggestionOnly) = (false, false, false, false)
         takenKeys.removeAll()
+        onTheWay.removeAll()
         focusMayMove()
     }
 
@@ -77,6 +83,23 @@ public struct KeyTapState: Sendable {
 
     public mutating func took(keyCode: Int64) {
         if attached { takenKeys.insert(keyCode) }
+    }
+
+    public mutating func wentOn(keyCode: Int64, flags: UInt64, at now: TimeInterval) {
+        guard attached, flags & CGEventFlags([.maskCommand, .maskControl]).rawValue == 0 else { return }
+        onTheWay.removeAll { $0.until <= now }
+        onTheWay.append((keyCode, now + Self.handOverLimit))
+    }
+
+    public mutating func handedOver(keyCode: Int64) {
+        guard let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
+        onTheWay.removeSubrange(...index)
+    }
+
+    public mutating func waitForHandOver(at now: TimeInterval) -> TimeInterval? {
+        onTheWay.removeAll { $0.until <= now }
+        handOverAwaited = !onTheWay.isEmpty
+        return onTheWay.last.map { $0.until - now }
     }
 
     public mutating func mainDidNotAnswer() { mainBehind = true }

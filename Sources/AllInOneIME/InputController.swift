@@ -349,7 +349,7 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func handleKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
         if !atTap, TerminalPaste.isOurs(event) { return false }
-        if !atTap, !KeyGuard.shared.isAttached(self) { attachKeyGuard() }
+        if !atTap { handedOver(event) }
         commitRow()
         return answeredOnce(event) { handleNewKeyDown(event, client: client) }
     }

@@ -63,6 +63,11 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
+    func handedOver(_ event: NSEvent) {
+        if KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) } else { attachKeyGuard() }
+    }
+
+    @MainActor
     func attachKeyGuard() {
         composer.magicChord = services.loadSettings().magicChord
         KeyGuard.shared.attach(self, wantsKeys: { [weak self] in self?.wantsKeysAtTap ?? false }) { [weak self] event in
