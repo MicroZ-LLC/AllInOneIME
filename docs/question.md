@@ -59,10 +59,12 @@ quoted as a block of its own. With the mouse, one click on the button at the rig
 ("↗ Continue in Claude Code", naming the place) goes straight on, without the list: in the input method's own session,
 resumed in Terminal, when the questions went to it (see below); after an AI provider's answer, in the coding CLI of the
 model's maker, in Terminal, interactive, the conversation its first message: Claude Code for a Claude model (the Claude
-API, Bedrock's Claude, AllInOneIME Cloud), Codex for a GPT model, Gemini CLI for a Gemini model, with your CLI's own
+API, Bedrock's Claude), Codex for a GPT model, Gemini CLI for a Gemini model, with your CLI's own
 model. Without that CLI, the maker's desktop app (found by its bundle id): Claude's Claude Code view, or the Codex app,
 the conversation in its message box to send (a long one on the clipboard: paste it); without either, the maker's web
-chat, as below. Any other model's answer goes to the first of the list below. The button never takes the keys: ⏎, ⇧⏎,
+chat, as below. After an answer of AllInOneIME Cloud, of Apple's on-device model or of any other model it names an AI that is on
+this Mac: the agent `@agent` hands to, else Claude Code, Codex, Gemini CLI or Kiro CLI, else the Claude, Codex or ChatGPT
+app; with none of them it copies the conversation. An order set in `questionContinueIn` counts there: its first entry. The button never takes the keys: ⏎, ⇧⏎,
 the digits and the arrows do what they did, and its tooltip names ⌘⏎. The choices:
 
 - **The coding agents installed** on this Mac, each by its name: the one `@agent` hands to first (⌥1), then the others
