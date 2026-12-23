@@ -156,6 +156,7 @@ provider or network is needed. It runs in the same places as Autocomplete, only 
 
 | You type | Gray text |
 |---|---|
+| `3+5=` | `8`. A sum answers only after `=`. In apps with the Mac's own text field (TextEdit, Notes, Mail) macOS answers it, so the input method doesn't. |
 | `下周三`, `in 3 days` | The date |
 | `3pm PST`, `美西时间下午3点` | The time where you are |
 | `5 miles`, `5英里` | Metric: `8 km` |
