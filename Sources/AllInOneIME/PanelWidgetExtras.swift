@@ -55,6 +55,8 @@ struct AutocompleteWidget: View {
             HStack {
                 IconView(icon: Self.icon, size: 18)
                 Spacer(minLength: 4)
+                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
+                    .accessibilityHidden(true)
                 Toggle(title, isOn: Binding(get: { panel.autocomplete }, set: { on in panel.click { panel.setAutocomplete(on) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.mini)
                     .disabled(!panel.autocompleteAvailable)
