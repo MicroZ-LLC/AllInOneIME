@@ -874,7 +874,7 @@ struct SettingsView: View {
                     Spacer()
                 }
                 HStack(spacing: 6) {
-                    LanguageChips(items: model.config.inputLanguages,
+                    SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
                                   firstNote: tr("默认", "default"),
                                   keepsOne: !(model.config.inputLanguages.count == 1 && model.config.inputLanguages.first != .english),
@@ -1001,16 +1001,12 @@ struct SettingsView: View {
                         .fixedSize()
                     }
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LanguageChips(items: model.continueChoices,
-                                  name: {
-                                      SessionText.shortName($0, picked: model.config.agent, custom: model.config.agentCommand,
-                                                            language: UIText.language)
-                                  },
-                                  firstNote: tr("默认", "default"),
-                                  reorder: { model.setContinueIn($0) }, remove: { model.removeContinueIn($0) })
-                        .fixedSize()
-                }
+                SettingsChips(items: model.continueChoices,
+                              name: {
+                                  SessionText.shortName($0, picked: model.config.agent, custom: model.config.agentCommand, language: UIText.language)
+                              },
+                              firstNote: tr("默认", "default"), wraps: true,
+                              reorder: { model.setContinueIn($0) }, remove: { model.removeContinueIn($0) })
             }
             .settingsRow(.questionContinueIn, shown: model.spot)
             Toggle(isOn: Binding(get: { model.config.rememberQuestions }, set: { model.setRememberQuestions($0) })) {
@@ -1030,7 +1026,7 @@ struct SettingsView: View {
         LabeledContent {
             HStack(spacing: 6) {
                 let chinese = model.config.typedChinese
-                LanguageChips(items: model.config.outputLanguages, name: { UIText.name($0, typing: chinese) },
+                SettingsChips(items: model.config.outputLanguages, name: { UIText.name($0, typing: chinese) },
                               firstNote: nil,
                               reorder: { model.config.setOrder($0) }, remove: removeOutputLanguage)
                 Menu(tr("添加…", "Add…")) {
@@ -2126,136 +2122,6 @@ final class SettingsWindow {
 final class AuthPresenter: NSObject, ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         MainActor.assumeIsolated { NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor() }
-    }
-}
-
-private struct LanguageChips<Item: Hashable>: View {
-    let items: [Item]
-    let name: (Item) -> String
-    let firstNote: String?
-    var keepsOne = true
-    let reorder: ([Item]) -> Void
-    let remove: (Item) -> Void
-    var move: ((Item, Int) -> Void)? = nil
-    @State private var frames: [Item: CGRect] = [:]
-    @State private var dragging: Item?
-    @State private var offset: CGFloat = 0
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(items, id: \.self) { item in
-                chip(item)
-                    .background(GeometryReader { geometry in
-                        Color.clear.preference(key: ChipFrames.self, value: [AnyHashable(item): geometry.frame(in: .global)])
-                    })
-                    .offset(x: dragging == item ? offset : 0)
-                    .zIndex(dragging == item ? 1 : 0)
-                    .opacity(dragging == item ? 0.8 : 1)
-            }
-        }
-        .padding(1)
-        .onPreferenceChange(ChipFrames.self) { all in
-            frames = Dictionary(uniqueKeysWithValues: all.compactMap { key, frame in (key.base as? Item).map { ($0, frame) } })
-        }
-        .animation(.easeOut(duration: 0.15), value: items)
-    }
-
-    private func chip(_ item: Item) -> some View {
-        let first = item == items.first && firstNote != nil
-        let label = first && items.count > 1 ? name(item) + " · " + (firstNote ?? "") : name(item)
-        return HStack(spacing: 2) {
-            Text(label).foregroundStyle(first ? .primary : .secondary)
-                .overlay {
-                    if items.count > 1 {
-                        DragHandle(onChanged: { dx in
-                            dragging = item
-                            offset = dx
-                        }, onEnded: { x in
-                            let moved = ChipOrder.moved(item, in: items, to: x, midX: { frames[$0]?.midX })
-                            dragging = nil
-                            offset = 0
-                            if moved != items { reorder(moved) }
-                        })
-                    }
-                }
-            if items.count > 1 || !keepsOne {
-                Button { remove(item) } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless)
-                    .help(tr("移除\(name(item))", "Remove \(name(item))"))
-                    .accessibilityLabel(tr("移除\(name(item))", "Remove \(name(item))"))
-            }
-        }
-        .padding(.horizontal, 6).padding(.vertical, 2)
-        .background(Color.secondary.opacity(first ? 0.22 : 0.1), in: Capsule())
-        .help(firstNote.map { tr("拖动排序，第一个是\($0)", "Drag to reorder; the first is \($0)") } ?? tr("拖动排序", "Drag to reorder"))
-        .contextMenu {
-            if let move, items.count > 1 {
-                Button(tr("左移", "Move Left")) { move(item, -1) }.disabled(item == items.first)
-                Button(tr("右移", "Move Right")) { move(item, 1) }.disabled(item == items.last)
-            }
-        }
-        .accessibilityActions {
-            if let move, items.count > 1 {
-                if item != items.first { Button(tr("左移", "Move Left")) { move(item, -1) } }
-                if item != items.last { Button(tr("右移", "Move Right")) { move(item, 1) } }
-            }
-        }
-    }
-}
-
-private struct DragHandle: NSViewRepresentable {
-    var onChanged: (CGFloat) -> Void
-    var onEnded: (CGFloat) -> Void
-
-    func makeNSView(context: Context) -> HandleView { HandleView() }
-
-    func updateNSView(_ view: HandleView, context: Context) {
-        view.onChanged = onChanged
-        view.onEnded = onEnded
-    }
-
-    final class HandleView: NSView {
-        var onChanged: ((CGFloat) -> Void)?
-        var onEnded: ((CGFloat) -> Void)?
-
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-        override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
-
-        override func mouseDown(with event: NSEvent) {
-            let start = event.locationInWindow.x
-            var moved = false
-            while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-                let dx = next.locationInWindow.x - start
-                if next.type == .leftMouseUp {
-                    if moved { onEnded?(next.locationInWindow.x) }
-                    break
-                }
-                if abs(dx) > 3 { moved = true }
-                if moved {
-                    NSCursor.closedHand.set()
-                    onChanged?(dx)
-                }
-            }
-            window?.invalidateCursorRects(for: self)
-        }
-    }
-}
-
-private struct ChipFrames: PreferenceKey {
-    static let defaultValue: [AnyHashable: CGRect] = [:]
-    static func reduce(value: inout [AnyHashable: CGRect], nextValue: () -> [AnyHashable: CGRect]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-enum ChipOrder {
-    static func moved<Item: Equatable>(_ item: Item, in items: [Item], to x: CGFloat, midX: (Item) -> CGFloat?) -> [Item] {
-        let others = items.filter { $0 != item }
-        let index = others.filter { (midX($0) ?? .infinity) < x }.count
-        var result = others
-        result.insert(item, at: index)
-        return result
     }
 }
 

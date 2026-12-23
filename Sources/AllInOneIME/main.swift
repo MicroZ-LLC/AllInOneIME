@@ -129,8 +129,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
     MainActor.assumeIsolated { ChineseStart.shared.beginAndLaunchPacks(started: showStart) }
-    MainActor.assumeIsolated { InputSourceStatus.shared.start() }
-    MainActor.assumeIsolated { UpdateController.shared.start() }
+    MainActor.assumeIsolated { InputSourceStatus.shared.start(); UpdateController.shared.start() }
     if UpdateLocations.runningIsInstalled {
         IdentityFinish.system(say: { line in log.notice("\(line, privacy: .public)") }).start()
     }
