@@ -101,6 +101,7 @@ extension SessionServices {
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
         }
         services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
+        services.emptiedUnseen = { app in app.map { AllInOneIMEInputController.chromiumApps.isChromium($0) } ?? false }
         @Sendable func paths(_ rows: [SearchResult]) -> [String] { rows.filter { $0.webURL == nil }.map(\.path) }
         services.searchFiles = { query, history in
             let found = FileSearchProgress.found.map { told in

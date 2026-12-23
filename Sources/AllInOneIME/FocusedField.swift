@@ -129,6 +129,21 @@ enum FocusedField {
         return range.location
     }
 
+    private static let smallestBox = CGSize(width: 40, height: 12)
+
+    static func tellsEmpty(in app: String?) -> Bool? {
+        guard let caret = accessibilityCaretOffset(in: app) else { return nil }
+        guard caret == 0 else { return false }
+        var characters: CFTypeRef?, value: CFTypeRef?
+        guard let element = element(in: app), let box = frame(of: element, top: 0)?.size,
+              AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &characters) == .success,
+              let count = characters as? Int else { return nil }
+        guard count <= 2, box.width >= smallestBox.width, box.height >= smallestBox.height else { return false }
+        guard count > 0 else { return true }
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success, let text = value as? String else { return nil }
+        return text.unicodeScalars.allSatisfy { $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint }
+    }
+
     static func isSecure(in app: String?) -> Bool? {
         guard let element = element(in: app) else { return nil }
         var subrole: CFTypeRef?
