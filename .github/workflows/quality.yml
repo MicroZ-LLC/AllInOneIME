@@ -137,12 +137,13 @@ jobs:
     # and for the core's in its Scripts/hosted-runner-skips.txt, which the Core repository's CI skips and `make test-mac`
     # runs here, from the pinned core.
     runs-on: [self-hosted, macmini-ci]
-    timeout-minutes: 150
+    timeout-minutes: 420
     # This job and the jobs handed to the Mac mini's main user take turns at full test runs (Scripts/mac-build-lock.sh;
     # the agent pipeline's builds run as another macOS user and don't take that lock). Three steps here
-    # may each wait, and 3 x 30 minutes stay well under timeout-minutes.
+    # may each wait, and 3 x 90 minutes and the tests themselves stay under timeout-minutes. With 30 minutes a run
+    # failed only because two long test runs were before it (2026-12-23).
     env:
-      MAC_BUILD_LOCK_WAIT: "1800"
+      MAC_BUILD_LOCK_WAIT: "5400"
     permissions:
       contents: read
     outputs:
