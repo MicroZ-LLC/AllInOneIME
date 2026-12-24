@@ -86,6 +86,9 @@ struct AutocompleteWidget: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .help(panel.autocompleteModel ?? "")
                 }
+                if panel.autocompleteReason == nil, let summary = panel.autocompleteSummary {
+                    Text(summary).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(12)
