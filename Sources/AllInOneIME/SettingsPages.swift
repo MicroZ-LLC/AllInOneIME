@@ -20,7 +20,7 @@ extension SettingsView {
         case .ai:
             if model.route.cameFrom != nil { CommandsLink(back: backToCommands) }
             providerSection
-            autocompleteDestinationSection
+            autocompleteSection(saysWhy: false)
             if let agent = model.config.questionSessionAgent { MCPServersSection(model: model, agent: agent) }
             aiCommandsSection
             requestSection
@@ -36,14 +36,6 @@ extension SettingsView {
         case .inputAndKeys, .suggestions, .privacy, .interface, .advanced:
             GroupTitle(group: page) { page = .more }
             groupContent
-        }
-    }
-
-    @ViewBuilder private var autocompleteDestinationSection: some View {
-        let reason = model.autocompleteState.reason
-        if model.config.autocomplete, reason != .signIn || model.config.ai.agent != nil, let asks = model.autocompleteConfig, case .cloud = Autocomplete.route(asks),
-           let destination = AutocompleteSwitch.destination(asks) {
-            Section { titled(SettingsSpot.autocomplete.title, destination) }
         }
     }
 

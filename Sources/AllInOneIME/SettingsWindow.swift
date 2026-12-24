@@ -1046,7 +1046,9 @@ struct SettingsView: View {
         config.jargonFile != nil || config.improveAsksForJargon
     }
 
-    @ViewBuilder var autocompleteSection: some View {
+    var autocompleteSection: some View { autocompleteSection(saysWhy: true) }
+
+    @ViewBuilder func autocompleteSection(saysWhy: Bool) -> some View {
         let state = model.autocompleteState
         Section {
             Toggle(isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) })) {
@@ -1054,14 +1056,14 @@ struct SettingsView: View {
                     Text(SettingsSpot.autocomplete.title)
                     Text(SettingsSpot.autocomplete.note ?? "").font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let reason = state.reason {
+                    if let reason = state.reason, saysWhy || ![.signIn, .turnOnAgain].contains(reason) {
                         HStack {
                             Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                             if reason == .signIn { signInButtons(choosing: false).controlSize(.small) }
                         }
-                        if reason == .signIn, let error = model.accountError {
-                            Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                        }
+                    }
+                    if state.reason == .signIn, saysWhy || model.config.ai.agent != nil, let error = model.accountError {
+                        Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                     }
                     if let fast = model.autocompleteConfig, let destination = AutocompleteSwitch.destination(fast) {
                         Text(destination).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
