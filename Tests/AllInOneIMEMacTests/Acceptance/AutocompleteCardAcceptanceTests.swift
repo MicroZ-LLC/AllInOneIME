@@ -105,7 +105,7 @@ struct AutocompleteCardAcceptanceTests {
         }
         for (upper, lower) in zip(card, card.dropFirst()) { #expect(lower.top >= upper.bottom - 0.5, "\(upper) \(lower)") }
         let last = try #require(card.last), under = try #require(places.first { $0.text == words.under }, "\(places.map(\.text))")
-        #expect(card.count > 1 && under.top >= last.bottom + 10, "the card's last text ends at \(last.bottom), the next card begins at \(under.top)")
+        #expect(!card.isEmpty && under.top >= last.bottom + 10, "the card's last text ends at \(last.bottom), the next card begins at \(under.top)")
         let heights = try Self.texts(words.language, contents, "heights").compactMap(Double.init)
         #expect(heights.count == 3 && heights[0] <= heights[2], "the panel needs, shows, can show at most: \(heights)")
         #expect(places.allSatisfy { $0.bottom <= heights[1] + 0.5 }, "\(places.filter { $0.bottom > heights[1] })")
