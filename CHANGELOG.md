@@ -43,14 +43,21 @@ English | [中文](CHANGELOG.zh-CN.md)
 - With Autocomplete on, a promise with a time offers a reminder: after `I'll send you the quote tomorrow at 3pm`, press
   `Tab` to add it to Apple Reminders. Your sentence does not change, and nothing is sent to an AI.
 - Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and
-  LINE, not tested yet), with an AI provider of your own (Bedrock, Claude API, Gemini, OpenAI-compatible), each pause
-  also sends it the last messages above the field (up to 600 characters, other people's included), with sensitive
-  information hidden first when that is turned on. With AllInOneIME Cloud or Apple Intelligence, autocomplete stays on
-  this Mac and reads no messages. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the
-  window in front and the Chrome page" turns the messages off.
+  LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's
+  included) to AllInOneIME Cloud, with sensitive information hidden first when that is turned on. Autocomplete stays off
+  by default. Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns the messages
+  off.
+- Settings → Common → Autocomplete shows how it works: point at the ⓘ beside its name, or click it, for a small example.
 
 ### Changed
 
+- Autocomplete now always uses AllInOneIME Cloud and needs the AllInOneIME sign-in, whatever AI you chose for commands.
+  Apple Intelligence, Bedrock, your own keys and the other AI services are no longer used for it. If you had autocomplete
+  on, it is off until you turn it on again and sign in, once on each Mac. If you chose Apple Intelligence or your own key
+  so that your text stays there, leave it off: once it is on, each pause sends the text near the caret (at most 1,500
+  characters before it and 200 after it) to AllInOneIME Cloud. Signed out, or before you turn it on, nothing is sent.
+  Suggestions have their own daily allowance and never use up a command's requests. The AI for your commands doesn't
+  change, and sums and dates in gray stay as they are.
 - The keys at the bottom of the panels use one word for each action, the bare verb: `insert`, `close`, `↑↓ choose`,
   `pick`, `as typed`, `back to edit`, `previous`, `ask`, `select more`, `type the filter`, `delete` (clipboard history
   said "⏎ inserts · ↑↓ to pick · Esc hides", suggestions the same; "@" alone now says "⏎ / Tab pick · ↑↓ choose").
@@ -71,11 +78,10 @@ English | [中文](CHANGELOG.zh-CN.md)
   bottom show as keys, as in English: the space bar by its name in that language ("Espace", "スペース", "空白鍵"), two keys
   for one action joined by "/" ("→ / Esc fermer", where it said "→ ou Esc"), and `@reportissue`'s "⏎ opens it in the
   browser once written" with ⏎ first.
-- Settings and help texts say only what is true. With AllInOneIME Cloud as a CLI's faster AI, the line under the CLI's
-  card says "What has to be fast (rewriting, translating) uses AllInOneIME Cloud." (autocomplete never uses it). Notion's
-  messages point to Settings → Commands → Notes, not Plugins. Troubleshoot's "Accessibility isn't allowed" names the
-  commands with your Magic key ("~ commands", "~agent and ~reply"). This Week and the installer's last dialog say to type
-  @ at the start of a line. "No extensions yet" quotes the button: "in a folder under “Folders and sources…”".
+- Settings and help texts say only what is true. Notion's messages point to Settings → Commands → Notes, not
+  Plugins. Troubleshoot's "Accessibility isn't allowed" names the commands with your Magic key ("~ commands", "~agent and
+  ~reply"). This Week and the installer's last dialog say to type @ at the start of a line. "No extensions yet" quotes the
+  button: "in a folder under “Folders and sources…”".
 - Settings › AI, a CLI's card: the row is "Conversation" (it said "Session: kiro-session"); its line says "Each @question
   starts a new conversation. Start Over begins one now; the old one stays in Kiro CLI's history, as “kiro-session”."
   The help of "Choose the AI" is "Pick the AI your @ commands use".
@@ -269,8 +275,7 @@ English | [中文](CHANGELOG.zh-CN.md)
   other session variables of the Claude Code or other agent that Terminal was started from. Settings you set yourself, such as
   `CLAUDE_CONFIG_DIR` or `CLAUDE_CODE_USE_BEDROCK`, are kept.
 - "Continue in Kiro" opens in a folder of its own, so Kiro asks to trust it once, not every time.
-- In an app set to No AI, or with autocomplete off, AllInOneIME no longer loads Apple Intelligence's on-device model just
-  to name it in the input menu; so the menu only says the model isn't available while autocomplete is on.
+- AllInOneIME no longer loads Apple Intelligence's on-device model just to name it in the input menu.
 - VoiceOver can now read the line in the panel that says what `@reply` will send (e.g. "Slack: conversation, 4 messages").
 - Typing in an app kept on an external or network disk no longer makes macOS ask for access to files on that volume. The
   input method doesn't look into such an app's files; it knows an app built like Chrome, such as Slack, by the helper
@@ -356,14 +361,13 @@ English | [中文](CHANGELOG.zh-CN.md)
 - Sync through iCloud merges the jargon list line by line. Changed on two Macs at the same time, the newer list replaced
   the other one, and the other Mac's lines were gone on both; now a line added on either Mac stays and a line removed on
   either Mac goes. A Mac still on 0.7.8 or earlier replaces the whole list as before, so update every Mac.
-- Autocomplete with your own AI provider no longer shows what the model writes about its task ("The user is typing …")
+- Autocomplete no longer shows what the model writes about its task ("The user is typing …")
   when the text asks for something it can't know, such as `The room code is`.
 - Autocomplete works in Lark too, where nothing showed before. The suggestion stands in the panel under the line, because
   Lark has its buttons right behind the text.
 - A suggestion is no longer cut at the full stop of a number, a file name or a web address (`3.5 hours` showed only
   `3.`), and suggestions in Korean keep their spaces and end with a whole word.
 - The autocomplete card in the menu bar panel says On or Off beside the switch, which looks gray there in both states.
-  With your own AI provider it names the provider once, instead of the model twice; point at the line to see the model.
 - `@question`: after an answer of AllInOneIME Cloud the button at the title said "Continue in Claude" to everybody. It now
   names an AI that is on your Mac, and copies the conversation when there is none. After an answer of your own
   subscription (Claude Code, Codex, Antigravity, Kiro) or API key it names that company, as before.

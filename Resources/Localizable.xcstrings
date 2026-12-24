@@ -1140,6 +1140,53 @@
         }
       }
     },
+    " next Wednesday?" : {
+      "comment" : "一起去吃火锅吧？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " nächsten Mittwoch legen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " próximo miércoles?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " mercredi prochain ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍋を食べに行かない？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 훠궈 먹으러 갈래?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " a próxima quarta?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起去吃火鍋吧？"
+          }
+        }
+      }
+    },
     ", background" : {
       "comment" : "，后台",
       "localizations" : {
@@ -4910,53 +4957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這是示範。安裝後可以在這裡親自試用。"
-          }
-        }
-      }
-    },
-    "A few minutes of pauses would use up AllInOneIME Cloud's free requests for the day, and your @ commands would fail" : {
-      "comment" : "AllInOneIME 云每天的免费次数，停顿几分钟就会用完，当天的 @ 命令就用不了了",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein paar Minuten Pausen würden die täglichen Gratis-Anfragen von AllInOneIME Cloud aufbrauchen, und deine @-Befehle würden fehlschlagen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unos minutos de pausas agotarían las solicitudes gratuitas del día de AllInOneIME Cloud, y tus comandos @ fallarían"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quelques minutes de pauses épuiseraient les requêtes gratuites du jour d’AllInOneIME Cloud, et vos commandes @ échoueraient"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数分間の一時停止でAllInOneIME Cloudのその日の無料リクエストを使い切り、@コマンドが使えなくなります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "몇 분만 멈춰도 AllInOneIME Cloud의 하루 무료 요청을 다 써서 @ 명령이 실패하게 됩니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alguns minutos de pausas esgotariam as solicitações gratuitas do dia do AllInOneIME Cloud, e seus comandos @ falhariam"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIME Cloud 每天的免費次數，停頓幾分鐘就會用完，當天的 @ 指令就無法使用了"
           }
         }
       }
@@ -10357,100 +10357,6 @@
         }
       }
     },
-    "Autocomplete on, but Apple Intelligence on this Mac isn't available, so nothing shows: " : {
-      "comment" : "续写 已开启，但本机的 Apple Intelligence 不可用，不会出灰字：",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autovervollständigen an, aber Apple Intelligence ist auf diesem Mac nicht verfügbar, daher erscheint nichts: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar activado, pero Apple Intelligence no está disponible en este Mac, así que no aparecerá nada: "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complétion automatique activée, mais Apple Intelligence n’est pas disponible sur ce Mac : rien ne s’affichera. "
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オートコンプリートはオンですが、このMacのApple Intelligenceが使えないため何も表示されません："
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자동 완성이 켜졌지만 이 Mac의 Apple Intelligence를 쓸 수 없어 아무것도 표시되지 않습니다: "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar ativado, mas o Apple Intelligence não está disponível neste Mac, então nada aparece: "
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "續寫已開啟，但本機的 Apple Intelligence 無法使用，不會出現灰字："
-          }
-        }
-      }
-    },
-    "Autocomplete on: " : {
-      "comment" : "续写 已开启：",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autovervollständigen an: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar activado: "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complétion automatique activée : "
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オートコンプリート：オン："
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자동 완성 켜짐: "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar ativado: "
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "續寫已開啟："
-          }
-        }
-      }
-    },
     "Autocomplete with %@" : {
       "comment" : "续写用 %@",
       "extractionState" : "stale",
@@ -11835,6 +11741,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用 bc 計算"
+          }
+        }
+      }
+    },
+    "Can we push the deadline to" : {
+      "comment" : "这周五晚上我们",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Können wir den Termin auf"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Podemos mover la entrega al"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peut-on repousser la date à"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金曜の夜、みんなで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이번 금요일 저녁에 같이"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podemos adiar o prazo para"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這週五晚上我們"
           }
         }
       }
@@ -19024,6 +18977,53 @@
         }
       }
     },
+    "Example" : {
+      "comment" : "示例",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejemplo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemple"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예시"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemplo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範例"
+          }
+        }
+      }
+    },
     "Example: " : {
       "comment" : "示例：",
       "localizations" : {
@@ -25430,53 +25430,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型："
-          }
-        }
-      }
-    },
-    "Model: %@" : {
-      "comment" : "模型：%@",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle : %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モデル：%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모델: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo: %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型：%@"
           }
         }
       }
@@ -32472,6 +32425,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停一下，游標後出現灰字，按 Tab 接受。「一律」在這裡不管全域開關，也不會因為沒用上而停下。程式碼編輯器（Xcode、VS Code、Cursor、JetBrains 等）裡預設關閉，設成「一律續寫」才開。"
+          }
+        }
+      }
+    },
+    "Pause, then press Tab to take it" : {
+      "comment" : "停一下，按 Tab 接受灰字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz innehalten, dann mit Tab übernehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una pausa y pulsa Tab para aceptarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquez une pause, puis appuyez sur Tab pour l’accepter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し手を止めて、Tab で採用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 멈춘 다음 Tab을 눌러 수락하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça uma pausa e pressione Tab para aceitar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停一下，按 Tab 接受灰字"
           }
         }
       }
@@ -41250,6 +41250,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出"
+          }
+        }
+      }
+    },
+    "Signed in as %@" : {
+      "comment" : "已登录：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet als %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada como %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté en tant que %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ でサインイン中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(으)로 로그인됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado como %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登入：%@"
           }
         }
       }
@@ -50755,53 +50802,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開著編碼模式時，所有裝好的語言包都會用上（輸入框分不出是哪種語言）。"
-          }
-        }
-      }
-    },
-    "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)" : {
-      "comment" : "选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit einer CLI und ohne schnellere KI läuft Autovervollständigen nicht (Einstellungen → KI)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con una CLI elegida y sin una IA más rápida, autocompletar no funciona (Ajustes → IA)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avec une CLI choisie et sans IA plus rapide, la complétion automatique ne fonctionne pas (Réglages → IA)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLIを選んでいて、より速いAIがないときは、オートコンプリートは動きません（設定 → AI）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI를 골랐고 더 빠른 AI가 없으면 자동 완성은 작동하지 않습니다(설정 → AI)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Com uma CLI escolhida e sem IA mais rápida, o autocompletar não funciona (Ajustes → IA)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選了 CLI、又沒有更快的 AI 時，續寫不會執行（設定 →「AI」）"
           }
         }
       }

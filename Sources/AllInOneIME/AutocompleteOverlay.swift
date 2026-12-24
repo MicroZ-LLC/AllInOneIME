@@ -165,22 +165,29 @@ final class GhostView: NSView {
 enum AutocompleteSwitch {
     static var store = AutocompleteStore(defaults: UserDefaultsStore())
 
-    static var isOn: Bool { LiveConfig.current.autocomplete }
+    static var cloudState: @MainActor () -> Autocomplete.CloudState = { store.cloudState() }
+    static var openSignIn: @MainActor () -> Void = { showSignIn() }
 
     @discardableResult
     static func set(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
-        if on, lacksModel(LiveConfig.current) {
-            field?.showNotice(noFasterAI, client: nil, long: true)
+        let now = shown(LiveConfig.current)
+        if on, now.reason == .signIn {
+            openSignIn()
             return false
         }
+        if on, !now.available { return false }
+        return write(on, notify: field)
+    }
+
+    @discardableResult
+    static func write(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
         do {
-            let saved = try Config.change { $0.autocomplete = on }
+            try Config.change { $0.turnAutocomplete(on) }
             store.switched(on: on)
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-            let config = fastConfig(saved) ?? saved
-            log.notice("autocomplete \(on ? "on" : "off", privacy: .public) (\(String(describing: Autocomplete.route(config)), privacy: .public))")
+            log.notice("autocomplete \(on ? "on" : "off", privacy: .public)")
             field?.applySettings()
-            field?.showNotice(on ? onNotice(config) : tr("续写 已关闭", "Autocomplete off"), client: nil, long: on && !modelReady(config))
+            field?.showNotice(on ? onNotice : tr("续写 已关闭", "Autocomplete off"), client: nil)
             return true
         } catch {
             log.error("could not turn autocomplete \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
@@ -190,126 +197,58 @@ enum AutocompleteSwitch {
 
     struct Shown: Equatable {
         var on: Bool
-        var model: String?
-        var line: String?
-        var fast: Config?
         var available: Bool
+        var reason: Autocomplete.Reason?
     }
 
     static func shown(_ config: Config) -> Shown {
-        guard let (fast, looked) = route(config) else { return Shown(on: false, model: nil, line: noFasterAI, fast: nil, available: false) }
-        return Shown(on: looked && config.autocomplete, model: modelName(fast), line: destination(fast), fast: fast, available: looked)
-    }
-
-    static func lacksModel(_ config: Config, ask: () -> AppleModelAvailability = { AppleModel.system.availability }) -> Bool {
-        guard case .cli = config.ai else { return false }
-        guard let provider = fastConfig(config)?.provider else { return found?.look.config == config }
-        return provider == .apple && ask() != .available
-    }
-
-    static var noFasterAI: String {
-        tr("选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）", "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)")
-    }
-
-    static func fastConfig(_ config: Config) -> Config? { route(config)?.fast }
-
-    private static func route(_ config: Config) -> (fast: Config, looked: Bool)? {
-        guard case .cli = config.ai else { return (config, true) }
         lookUp(config)
-        guard let found else { return nil }
-        let looked = found.look.config.provider == config.provider
-        guard let provider = looked ? found.provider : config.provider else { return nil }
-        var fast = config
-        fast.provider = provider
-        return (fast, looked)
+        guard let found else { return Shown(on: false, available: false) }
+        let state = Autocomplete.switchState(config, signedIn: found.signedIn, cloud: cloudState())
+        return Shown(on: state.on, available: state.available, reason: state.reason)
     }
 
-    private struct Look {
-        var config: Config
-        var asked: Bool
+    private struct Found {
+        var service: ProviderSettings
+        var signedIn: Bool
+        var at: TimeInterval
     }
 
-    private static var found: (look: Look, provider: Provider?, at: TimeInterval)?
-    private static var looking: Look?
+    private static var found: Found?
+    private static var looking: ProviderSettings?
     private static var looks = 0
     static var foundAnother: @MainActor () -> Void = { FloatingPanel.shared.setAutocomplete(nil) }
 
     static func lookUp(_ config: Config) {
-        let now = ProcessInfo.processInfo.systemUptime
-        let asks = mayAsk(config)
-        guard case .cli = config.ai, looking.map({ $0.config != config || (asks && !$0.asked) }) ?? true else { return }
-        if let found, found.look.config == config, found.look.asked || !asks, now - found.at < 5 { return }
+        let service = config.settings(for: .hosted)
+        guard looking != service else { return }
+        if let found, found.service == service, ProcessInfo.processInfo.systemUptime - found.at < 5 { return }
         looks += 1
-        let (look, _) = (looks, looking = Look(config: config, asked: asks))
+        let look = looks
+        looking = service
         Task.detached(priority: .userInitiated) {
-            let provider = sharedConverter.fastConfig(config, readingKeys: config.autocomplete, asksOnDevice: asks)?.provider
+            let signedIn = APIKeys.source(.hosted).sent(by: .hosted, in: config) != .none
             await MainActor.run {
                 guard look == looks else { return foundAnother() }
                 looking = nil
-                let another = found.map { $0.provider != provider || $0.look.config.provider != config.provider } ?? true
-                found = (Look(config: config, asked: asks), provider, ProcessInfo.processInfo.systemUptime)
+                let another = found?.signedIn != signedIn
+                found = Found(service: service, signedIn: signedIn, at: ProcessInfo.processInfo.systemUptime)
                 if another { foundAnother() }
             }
         }
     }
 
-    static func mayAsk(_ config: Config) -> Bool {
-        let app = AllInOneIMEInputController.activeController?.activeApp
-        return Autocomplete.isOn(in: app, config: config, stopped: false) && config.allowsAI(in: app)
+    static func cloudAccountChanged() {
+        store.cloudAccountChanged()
+        looking = nil
+        found?.at = -.infinity
+        lookUp(LiveConfig.current)
+        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+        AllInOneIMEInputController.activeController?.received(.configChanged)
     }
 
-    static func availability(_ config: Config) -> AppleModelAvailability {
-        mayAsk(config) ? AppleModel.system.availability : AppleModel.system.presumedAvailability
-    }
-
-    static func modelName(_ config: Config) -> String {
-        Autocomplete.Words(language: UIText.language).model(config, onDeviceAvailable: recentlyAvailable(config))
-    }
-
-    private static func recentlyAvailable(_ config: Config) -> Bool {
-        let onDevice = mayAsk(config) ? recentAvailability.availability(
-            now: ProcessInfo.processInfo.systemUptime, ask: { AppleModel.system.availability }) : AppleModel.system.presumedAvailability
-        return onDevice == .available
-    }
-
-    static var recentAvailability = RecentAvailability()
-
-    static func destination(_ config: Config) -> String? {
-        Autocomplete.Words(language: UIText.language).destination(config)
-    }
-
-    static func lineItems(_ shown: Shown) -> [NSMenuItem] {
-        let sentences = shown.fast.map { Autocomplete.Words(language: UIText.language).destinationLines($0) }
-        return (sentences ?? shown.line.map { [$0] } ?? []).map { lineItem($0, provider: shown.fast?.provider) }
-    }
-
-    private static func lineItem(_ text: String, provider: Provider?) -> NSMenuItem {
-        let line = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-        line.isEnabled = false
-        line.indentationLevel = 1
-        if provider == .hosted {
-            line.toolTip = UIText.triggered(tr("AllInOneIME 云每天的免费次数，停顿几分钟就会用完，当天的 @ 命令就用不了了",
-                                               "A few minutes of pauses would use up AllInOneIME Cloud's free requests for the day, and your @ commands would fail"))
-        }
-        return line
-    }
-
-    static func modelReady(_ config: Config) -> Bool {
-        Autocomplete.route(config) != .onDevice || availability(config) == .available
-    }
-
-    static func onNotice(_ config: Config) -> String {
-        if Autocomplete.route(config) == .onDevice {
-            let availability = Self.availability(config)
-            guard availability == .available else {
-                return tr("续写 已开启，但本机的 Apple Intelligence 不可用，不会出灰字：", "Autocomplete on, but Apple Intelligence on this Mac isn't available, so nothing shows: ")
-                    + UIText.describe(AppleModelError.unavailable(availability))
-            }
-            if config.provider == .hosted, let destination = destination(config) {
-                return tr("续写 已开启：", "Autocomplete on: ") + destination
-            }
-        }
-        let model = modelName(config)
+    static var onNotice: String {
+        let model = Provider.hosted.displayName
         return tr("续写 已开启（\(model)）：停一下，灰字出现后按 Tab 接受", "Autocomplete on (\(model)): pause, and Tab takes the gray text")
     }
 }

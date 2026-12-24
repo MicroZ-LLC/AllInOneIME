@@ -49,11 +49,6 @@ struct AutocompleteWidget: View {
     @Environment(\.colorScheme) private var scheme
     private static let icon = CandidateView.Icon(symbol: "text.cursor", color: .systemIndigo)
 
-    static func withoutModel(_ destination: String, _ model: String?) -> String {
-        guard let model, let provider = model.components(separatedBy: " · ").first, provider != model else { return destination }
-        return destination.replacingOccurrences(of: model, with: provider)
-    }
-
     var body: some View {
         let title = tr("续写（Beta）", "Autocomplete (Beta)")
         VStack(alignment: .leading, spacing: 3) {
@@ -70,17 +65,18 @@ struct AutocompleteWidget: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 2) {
-                if let model = panel.autocompleteModel, panel.autocompleteDestination?.contains(model) != true {
-                    Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2)
-                }
-                if let destination = panel.autocompleteDestination {
-                    Text(Self.withoutModel(destination, panel.autocompleteModel)).font(.system(size: 11))
-                        .foregroundStyle(panel.autocompleteModel == nil ? Color.panelWarning : Color.panelQuiet)
+                if let reason = panel.autocompleteReason {
+                    Text(AutocompleteSwitch.words.reason(reason)).font(.system(size: 11)).foregroundStyle(Color.panelWarning)
                         .fixedSize(horizontal: false, vertical: true)
-                        .help(panel.autocompleteModel ?? "")
                 }
-                Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
-                    .font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                if panel.autocompleteReason == .signIn {
+                    Button(tr("登录…", "Sign In…")) { panel.click { panel.setAutocomplete(true) } }.controlSize(.small)
+                }
+                Text(panel.autocompleteDestination).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
+                    .fixedSize(horizontal: false, vertical: true)
+                if panel.autocompleteReason == nil, let summary = panel.autocompleteSummary {
+                    Text(summary).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(12)

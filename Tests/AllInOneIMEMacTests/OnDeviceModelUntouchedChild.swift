@@ -63,19 +63,13 @@ enum OnDeviceModelUntouchedChild {
             say("members", model.touched.joined(separator: ","))
         }
 
-        static func tell(_ shown: AutocompleteSwitch.Shown) {
-            say("on", shown.on)
-            say("available", shown.available)
-            say("model", shown.model ?? "none")
-        }
-
         static func onDeviceSwitchShownOff() {
             let model = countingModel()
             let config = onDeviceConfig(autocomplete: false)
             write(config, to: home.appendingPathComponent("on-device-config.json"))
-            let shown = AutocompleteSwitch.shown(config)
+            _ = AutocompleteSwitch.shown(config)
             pump(0.5)
-            tell(shown)
+            _ = AutocompleteSwitch.shown(config)
             tell(model)
         }
 
@@ -123,20 +117,9 @@ enum OnDeviceModelUntouchedChild {
             let model = countingModel(state)
             let config = onDeviceConfig(autocomplete: true)
             write(config, to: home.appendingPathComponent("on-device-config.json"))
-            let shown = AutocompleteSwitch.shown(config)
+            _ = AutocompleteSwitch.shown(config)
             pump(0.5)
-            tell(shown)
-            tell(model)
-        }
-
-        static func onDeviceSwitchShownForACloudProvider() {
-            let model = countingModel()
-            var config = onDeviceConfig(autocomplete: true)
-            config.provider = .bedrock
-            write(config, to: home.appendingPathComponent("on-device-config.json"))
-            let shown = AutocompleteSwitch.shown(config)
-            pump(0.5)
-            tell(shown)
+            _ = AutocompleteSwitch.shown(config)
             tell(model)
         }
 
@@ -147,7 +130,6 @@ enum OnDeviceModelUntouchedChild {
             case "on-device-menu-no-ai": onDeviceMenuInANoAIApp()
             case "on-device-switch-on": onDeviceSwitchShownOn(.available)
             case "on-device-switch-on-unavailable": onDeviceSwitchShownOn(.appleIntelligenceNotEnabled)
-            case "on-device-switch-cloud": onDeviceSwitchShownForACloudProvider()
             default: return false
             }
             return true

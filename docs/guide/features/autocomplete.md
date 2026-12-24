@@ -10,7 +10,7 @@ You want the rest of the sentence suggested as you write.
 
 ## How to use it
 
-1. Turn it on in **Settings → Common → Autocomplete (Beta)**. It is off by default.
+1. Turn it on in **Settings → Common → Autocomplete (Beta)**. It is off by default. If you are not signed in to AllInOneIME, the switch asks you to sign in, and then it is on.
 2. Pause while you write. The rest of the sentence shows in gray.
 3. Press `Tab` to take it, or keep typing to ignore it.
 
@@ -30,5 +30,8 @@ Type one of these, then press `Tab` to put the gray answer in:
 
 ## Tips
 
+- Autocomplete always uses AllInOneIME Cloud, whatever AI you chose for commands. If you chose Apple Intelligence or your own key so that your text stays there, autocomplete is different: leave it off.
+- Suggestions have their own daily allowance and never use up your commands' requests.
+- If autocomplete was on before 0.7.9, it is off now. Turn it on again and sign in, once on each Mac.
 - `⌘Z` right after `Tab` takes it back.
-- While it is on, each pause sends the current line and a little text around it to your AI provider. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. To stop that, turn off **@ reads the window in front and the Chrome page** in **Settings → More Settings → Privacy**. It does not run in terminals, password managers or the password fields it can recognize. Without the Accessibility permission it cannot recognize a few of them, so allow it.
+- While it is on, each pause sends the text near the cursor to AllInOneIME Cloud: at most 1,500 characters before it and 200 after it. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. To stop that, turn off **@ reads the window in front and the Chrome page** in **Settings → More Settings → Privacy**. It does not run in terminals, password managers or the password fields it can recognize. Without the Accessibility permission it cannot recognize a few of them, so allow it.

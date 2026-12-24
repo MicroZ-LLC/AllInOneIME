@@ -329,6 +329,7 @@ func installPack(_ arguments: [String]) -> Int32 {
 signal(SIGPIPE, SIG_IGN)
 
 Platform.current = .mac
+Platform.current.machineID = MachineIdentity.syncID()
 
 let arguments = Array(CommandLine.arguments.dropFirst())
 
@@ -339,9 +340,7 @@ if arguments.first == "--run-plugin" {
     }
     exit(PluginHost.run(directory: invocation.directory, language: invocation.language, preferences: invocation.preferences))
 }
-if arguments.first == InlineCode.javaScriptHostOption {
-    exit(InlineCode.runJavaScriptHost())
-}
+if arguments.first == InlineCode.javaScriptHostOption { exit(InlineCode.runJavaScriptHost()) }
 
 if arguments.first == "--version" {
     print(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? AppVersion.string)

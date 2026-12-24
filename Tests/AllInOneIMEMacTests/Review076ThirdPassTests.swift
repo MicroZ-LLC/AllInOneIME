@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite("0.7.6 review, third pass: keys changed after a failed listing, a fast fallback not looked at yet, Settings told", .serialized)
+@Suite("0.7.6 review, third pass: keys changed after a failed listing, Settings told", .serialized)
 struct Review076ThirdPassTests {
     @Test func aKeyRemovedOrSavedAfterACopyBackThatCouldNotListIsLeftAsItIs() throws {
         let report = try Review076SecondPassChild.run("copy-back-changed-later")
@@ -9,27 +9,6 @@ struct Review076ThirdPassTests {
                 "not a failed listing, the keys changed, then a listing: \(report)")
         #expect(report["removedKey"] == "none", "the next run copied the removed key back: \(report)")
         #expect(report["savedKey"] == "sk-test-new-EXAMPLE", "the next run wrote over the key saved here: \(report)")
-    }
-
-    @Test func aFastFallbackJustChosenWithoutAKeyIsNotShownAsAvailable() throws {
-        let report = try Review076SecondPassChild.run("menu-no-key-yet")
-        #expect(report["before"] == "openai true true", "the first fallback was not established: \(report)")
-        #expect(report["atOnceProvider"] == "anthropic" && report["atOnceLine"] == report["destination"] && report["atOnceModel"] != "",
-                "the new destination isn't shown at once: \(report)")
-        #expect(report["atOnceAvailable"] == "false" && report["atOnceOn"] == "false", "shown as able to run before anything looked: \(report)")
-        #expect(report["answered"] == "true", "the look never came back: \(report)")
-        #expect(report["laterProvider"] == report["route"], "the switch and the requests disagree: \(report)")
-        #expect(report["laterAvailable"] == (report["route"] == "none" ? "false" : "true"), "\(report)")
-    }
-
-    @Test func aFastFallbackJustChosenIsAvailableOnceLookedAt() throws {
-        let report = try Review076SecondPassChild.run("menu-key-not-looked-at")
-        #expect(report["before"] == "openai true true", "the first fallback was not established: \(report)")
-        #expect(report["atOnceProvider"] == "gemini" && report["atOnceLine"] == report["destination"], "the new destination isn't shown at once: \(report)")
-        #expect(report["atOnceAvailable"] == "false" && report["atOnceOn"] == "false", "shown as able to run before anything looked: \(report)")
-        #expect(report["answered"] == "true" && report["route"] == "gemini", "the look never came back: \(report)")
-        #expect(report["laterProvider"] == "gemini" && report["laterAvailable"] == "true" && report["laterOn"] == "true",
-                "not on again once looked at: \(report)")
     }
 
     @Test func settingsToldOfAChangedConfigOrAKeyFieldDoesNotReadItOnTheMainThread() throws {

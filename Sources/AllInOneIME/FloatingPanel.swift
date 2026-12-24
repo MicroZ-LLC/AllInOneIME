@@ -63,12 +63,12 @@ struct DashboardSources {
     var autocompleteOn: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).on }
     var setAutocomplete: @MainActor (_ on: Bool) -> Bool = { on in
         AutocompleteSwitch.set(on, notify: AllInOneIMEInputController.activeController)
-        return AutocompleteSwitch.isOn
+        return AutocompleteSwitch.shown(LiveConfig.current).on
     }
     var autocompleteSummary: @MainActor () -> String? = { AutocompleteSwitch.store.metrics.summary(language: UIText.language) }
-    var autocompleteModel: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).model }
     var autocompleteAvailable: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).available }
-    var autocompleteDestination: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).line }
+    var autocompleteDestination: @MainActor () -> String = { AutocompleteSwitch.words.destination(LiveConfig.current) }
+    var autocompleteReason: @MainActor () -> Autocomplete.Reason? = { AutocompleteSwitch.shown(LiveConfig.current).reason }
     var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
     var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
         WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
@@ -163,9 +163,9 @@ final class FloatingPanel: ObservableObject {
     @Published private(set) var weekStats: WeekStatsMenuBar.Row?
     @Published private(set) var autocomplete = false
     @Published private(set) var autocompleteSummary: String?
-    @Published private(set) var autocompleteModel: String?
     @Published private(set) var autocompleteAvailable = false
-    @Published private(set) var autocompleteDestination: String?
+    @Published private(set) var autocompleteDestination = ""
+    @Published private(set) var autocompleteReason: Autocomplete.Reason?
     @Published var listHeight: CGFloat = 0 {
         didSet { if listHeight != oldValue { resize() } }
     }
@@ -422,7 +422,8 @@ final class FloatingPanel: ObservableObject {
 
     func setAutocomplete(_ on: Bool?) {
         if let on { _ = sources.setAutocomplete(on) }
-        (autocomplete, autocompleteSummary, autocompleteModel, autocompleteDestination, autocompleteAvailable) = (sources.autocompleteOn(), sources.autocompleteSummary(), sources.autocompleteModel(), sources.autocompleteDestination(), sources.autocompleteAvailable())
+        (autocomplete, autocompleteAvailable, autocompleteReason) = (sources.autocompleteOn(), sources.autocompleteAvailable(), sources.autocompleteReason())
+        (autocompleteSummary, autocompleteDestination) = (sources.autocompleteSummary(), sources.autocompleteDestination())
     }
 
     func open(_ note: SavedNotes.Note) {
@@ -526,10 +527,6 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    func openReminderSettings() { sources.openReminderSettings() }
-
-    func openReminders() { sources.openReminders() }
-
     func complete(_ reminder: RemindersBridge.Reminder) {
         guard !completing.contains(reminder.id) else { return }
         completing.insert(reminder.id)
@@ -610,8 +607,6 @@ final class FloatingPanel: ObservableObject {
             }
         }
     }
-
-    func open(_ task: AgentTaskRow) { sources.openAgent(task.id) }
 
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)

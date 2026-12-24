@@ -96,7 +96,7 @@ until you turn it off (`autocomplete` in the config).
   they always do). ⌘Z right after Tab (the next key, within a few seconds) takes it back, and the suggestion counts as
   not taken.
 - **When:** after a pause that follows how you type: half as long again as your usual time between keys (once it has
-  seen a few), at least 350 ms with the model on this Mac (500 ms with a cloud provider) and at most 1.2 s; in an app
+  seen a few), at least 500 ms and at most 1.2 s; in an app
   where you wave suggestions away one after another (Esc, or typing past them), a tenth longer for each, up to twice as
   long after ten in a row. So nothing is asked while you type, only when you stop. Only at the end of a line that has a word to go on from (not one
   or two letters alone), never while pinyin or a command is being written (in Chinese it waits until the words are
@@ -119,29 +119,32 @@ until you turn it off (`autocomplete` in the config).
   write it again. What it shows is still checked against all the text before the caret (up to 1,500 characters): a
   sentence already there isn't suggested again.
   In a chat app it can read (Slack, Discord, WhatsApp; by design also Messages, Telegram, Signal and LINE) also the last messages above the field, other people's included, at most 600 characters, the newest last, so that the suggestion fits what you answer. They are read with Accessibility after the pause, for that request only, for at most 0.2 seconds; where that isn't enough, fewer messages go, or none. In Slack and Discord it can tell your messages from the others' only when "Your name" (Settings → More Settings → Privacy) is filled in. Not in Microsoft Teams and Lark, which would have to be woken for it, not in WeChat, which tells no text, and not in mail apps or on web pages. "@ reads the window in front and the Chrome page", on the same page, turns the messages off. See [Privacy](privacy.md).
-- **The model:** the AI provider you picked in Settings → AI, the one commands use, with its model and
-  settings (Bedrock, Claude API, Gemini, OpenAI-compatible). Turning Autocomplete on is the choice to send it your text,
-  so the switch says where it goes, on or off: the input menu's item and the menu bar panel name the provider and its
-  model ("Autocomplete (Beta) · Claude API · claude-haiku-5-5") with the lines "Each pause sends the text near the caret to …", "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included" (only while "@ reads the window in front and the Chrome page" is on) and "Hidden words are removed first" (only when hiding sensitive information is on, as for commands); the search's Change: … says the same in its row. Nothing asks first and nothing is
-  kept: pick another provider (in Settings, through its search's Change: … or on another Mac with iCloud sync) and the next
-  pause asks that one. Each request is small: a dozen words back (48 tokens), no thinking where the model can be asked
-  for none (Claude Haiku 5.5, Sonnet 5 and 5.5, Opus 5), the lowest effort otherwise; a slow model (one that always
-  thinks, Claude Opus 5.5 or Fable, or a reasoning model) may answer later than a suggestion is still wanted (3 seconds),
-  and then nothing shows: pick a fast one. Where the provider can't answer (no key, the network, a refusal) nothing
-  shows, no other model is asked, and it says so once per text field. With **Apple Intelligence** picked, the model on
-  this Mac (macOS 26 and later, loaded ahead when a text field takes the focus); where it isn't available nothing shows
-  and the field isn't read (it says so once). With **AllInOneIME Cloud** picked, the model on this Mac too: its free
-  requests a day are kept for commands, and a few minutes of pauses would use them up; turning Autocomplete on says
-  "Uses Apple Intelligence; set your own AI provider for faster suggestions". Requests are cheap but frequent: a heavy
-  day can be 1,000–2,000 of them.
+- **The model:** always AllInOneIME Cloud, whatever AI you picked in Settings → AI for commands (Apple Intelligence,
+  Bedrock, your own key, a CLI such as Claude Code). There is no other choice, and no other AI stands in for it. If you
+  picked Apple Intelligence or your own key so that your text stays there, Autocomplete is different: it never uses them.
+  It is off by default. Turning it on is the choice to send AllInOneIME Cloud your text, so the switch says where it goes,
+  on or off: the input menu's item reads "Autocomplete (Beta) · AllInOneIME Cloud",
+  with the lines "Each pause sends the text near the caret to …", "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included" (only while "@ reads the window in front and the Chrome page" is on) and "Hidden words are removed first" (only when hiding sensitive information is on, as for commands); the search's Change: … says the same in its row.
+  An answer that takes longer than 3 seconds isn't shown.
+- **Sign-in and turning it on** (since 0.7.9; before, autocomplete used the AI picked for commands, or Apple Intelligence):
+  - It needs the AllInOneIME sign-in, for everybody. While nobody is signed in, nothing is sent and no suggestion shows.
+    The switch is off and says "Sign in to AllInOneIME to use it". Click the switch or the sign-in button: once you are
+    signed in, Autocomplete is on, and the AI for commands stays as it was. Cancel, and it stays off.
+  - You turn Autocomplete on once on each Mac. If you had it on before 0.7.9, it is off until you turn it on again
+    ("Autocomplete now uses AllInOneIME Cloud; turn it on again"). Changing the AI for commands doesn't turn it on or
+    off. Signing in to AllInOneIME anywhere but at Autocomplete's switch doesn't turn it on: if it was on, turn it on
+    again. The settings search's Change: … counts as turning it on: its row says where the text goes.
+  - Suggestions have their own daily allowance and never use up a command's requests. When it is used up, no more is sent
+    until midnight UTC, and the switch says "Today's suggestions are used up". When the service has trouble, nothing
+    shows, and it waits at least a minute before it asks again.
 - **Each app:** in an app where none of the last 30 suggestions was taken it stops by itself and says so once (kept on
   this Mac, with the rest of what it learns); turning Autocomplete off and on again (here, or through the search's
   Change: …) starts every app over. Code editors (Xcode, VS Code, Cursor, JetBrains…, where Tab indents and takes their
   own completion) are off. An app set to always or never in an earlier version keeps it (see
-  [Per-app settings](settings.md#per-app-settings-new)); that choice is this Mac's own, as the switch is: it doesn't sync; with Autocomplete off, an app set to always sends no messages.
+  [Per-app settings](settings.md#per-app-settings-new)); that choice is this Mac's own, as the switch is: it doesn't sync; with Autocomplete off, an app set to always sends nothing.
 - **What it counts**, only on this Mac: suggestions shown and taken, how much of what was shown went in, how long they took
   to come up (90% within … ms), Tabs undone right away, apps where it stopped, times it was turned off within a day, the
-  tokens a cloud provider read. The input menu's Autocomplete item and the menu bar panel show the first lines.
+  tokens the service read. The input menu's Autocomplete item and the menu bar panel show the first lines.
 - The gray text sits on the caret's line as the candidate panel finds it, on the line's baseline, in the field's own font,
   and stops at the field's edge where Accessibility tells the field's frame; too close to it for a few of its
   characters, it doesn't show at all, and Tab is the app's. Where a text field doesn't tell where its
@@ -151,8 +154,8 @@ until you turn it off (`autocomplete` in the config).
 ### Answers in gray (new)
 
 With Autocomplete on, what you just typed can have an answer of its own. It shows at once, in the same gray, and takes
-the same keys: **Tab** puts it in, Esc or typing on leaves it. It is worked out on this Mac: no AI is asked, and no
-provider or network is needed. It runs in the same places as Autocomplete, only at the end of the line.
+the same keys: **Tab** puts it in, Esc or typing on leaves it. It is worked out on this Mac: no AI is asked, nothing is
+sent, and no network is needed. It runs in the same places as Autocomplete, only at the end of the line.
 
 | You type | Gray text |
 |---|---|

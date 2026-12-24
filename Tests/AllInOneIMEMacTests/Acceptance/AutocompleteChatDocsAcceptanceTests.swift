@@ -63,10 +63,28 @@ struct AutocompleteChatDocsAcceptanceTests {
         ("docs/privacy.md", "Each pause sends the caret's line and up to 200 characters"),
         ("docs/zh-CN/input.md", "每次停顿会把光标所在行和它前面同一语言的最多 200 字"),
         ("docs/zh-CN/privacy.md", "每次停顿会把光标所在行和它前面同一语言的最多 200 字"),
+        ("docs/privacy.md", "With Apple Intelligence or AllInOneIME Cloud picked"),
+        ("docs/privacy.md", "never AllInOneIME Cloud)"),
+        ("docs/zh-CN/privacy.md", "选的是 Apple Intelligence 或 AllInOneIME 云时"),
+        ("docs/zh-CN/privacy.md", "从不发给 AllInOneIME 云"),
+        ("docs/input.md", "Uses Apple Intelligence; set your own AI provider for faster suggestions"),
+        ("docs/input.md", "a few minutes of pauses would use them up"),
+        ("docs/zh-CN/input.md", "用的是 Apple Intelligence；设置自己的"),
+        ("docs/zh-CN/input.md", "停顿几分钟就会用完"),
     ])
     func p29_theOldTextIsGone(file: String, words: String) throws {
         let document = try Self.document(file)
         #expect(!document.contains(words), "\(file) still says: \(words)")
+    }
+
+    @Test(arguments: [("CHANGELOG.md", "AllInOneIME Cloud", "stays on this Mac"), ("CHANGELOG.zh-CN.md", "AllInOneIME 云", "只在这台 Mac 上")])
+    func r8_theReleasedNotesDoNotSayThatWithTheCloudAutocompleteStaysOnThisMac(file: String, cloud: String, stays: String) throws {
+        let entries = ReleaseNotes.entries(try ReleaseNotes.section("0.7.9", of: file, root: AuditCSource.root))
+        for entry in entries.map(Self.spaced) {
+            for sentence in Self.sentences(entry) where sentence.contains(stays) {
+                #expect(!sentence.contains(cloud) || !(sentence.contains("utocomplete") || sentence.contains("续写")), "\(sentence)")
+            }
+        }
     }
 
     @Test func p29_eachSectionOfTheUserGuideHasAtMost1000Characters() throws {

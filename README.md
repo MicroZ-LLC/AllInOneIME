@@ -128,7 +128,7 @@ AllInOneIME is an input method, so it types wherever macOS lets you type: Mac ap
 
 ## Setting up the AI
 
-A new install starts on AllInOneIME Cloud: sign in, and there are 200 free requests a day. You can also use your own provider (Amazon Bedrock, Claude API, Gemini or an OpenAI-compatible service) or Apple Intelligence on this Mac, and a CLI you already use (Claude Code, Codex, Antigravity or Kiro CLI) can answer `@question`. Before a request goes out, sensitive information such as email addresses and API keys can be hidden. How to set up each one: [Setting up the AI](docs/ai-setup.md).
+A new install starts on AllInOneIME Cloud: sign in, and there are 200 free requests a day. You can also use your own provider (Amazon Bedrock, Claude API, Gemini or an OpenAI-compatible service) or Apple Intelligence on this Mac, and a CLI you already use (Claude Code, Codex, Antigravity or Kiro CLI) can answer `@question`. Autocomplete is the exception: it always uses AllInOneIME Cloud, whichever AI you pick. It is off by default. Before a request goes out, sensitive information such as email addresses and API keys can be hidden. How to set up each one: [Setting up the AI](docs/ai-setup.md).
 
 ### @question in a session of its own (new)
 
@@ -193,11 +193,12 @@ page shows, the others only while you are choosing (after Change ▾), and when 
 showing the page again runs no CLI before then; never at launch nor for a question. The one chosen is tried as a question comes; one found
 signed in after it wasn't has its session's process started again by the next question. A CLI takes a second or more to
 answer, so
-what has to be fast (rewriting, translating, replies, autocomplete) goes to the provider you set up before (a key added,
+what has to be fast (rewriting, translating, replies) goes to the provider you set up before (a key added,
 an AWS profile, AllInOneIME Cloud signed in), else to Apple Intelligence on this Mac where it's available; with
-neither, autocomplete is off (its switch in Settings → Common, the input menu and the menu bar panel shows off and can't
-be turned on, saying why; with a fallback, they name its model), and rewriting and translating go to the session too, more slowly, each request in a conversation of its own with no web
-tools (never an `@question` conversation, however long it waits behind a question being answered). Settings says which
+neither, rewriting and translating go to the session too, more slowly, each request in a conversation of its own with no web
+tools (never an `@question` conversation, however long it waits behind a question being answered). Autocomplete doesn't
+follow this choice: it always uses AllInOneIME Cloud and needs its sign-in, whatever AI is chosen. Signed out, it is off,
+and nothing stands in for it. Settings says which
 under the chosen CLI, and the line at the right of the AI title that `@question` uses the CLI. When the session can't answer (not
 installed, signed out, it can't start, it can't be kept to the web, its usage limit, an expired AWS sign-in, nothing
 within 30 seconds, still answering an earlier question after 30 seconds, or the CLI compacting the conversation before

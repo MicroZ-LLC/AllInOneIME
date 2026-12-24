@@ -3,27 +3,24 @@ enum AutocompleteCardHarness {
 
 @MainActor
 enum CardChild {
-    static let tallest: (inout Config) -> Void = {
-        $0.modelId = "us.anthropic.claude-haiku-5-5"
-        ($0.redaction.enabled, $0.autocomplete, $0.agentPageContext) = (true, true, true)
-    }
+    static let tallest: (inout Config) -> Void = { ($0.redaction.enabled, $0.agentPageContext) = (true, true) }
 
     static let states: [(name: String, change: (inout Config) -> Void)] = [
         ("on", { _ in }),
         ("again", { _ in }),
-        ("off", { $0.autocomplete = false }),
+        ("off", { $0.turnAutocomplete(false) }),
         ("hiddenWords", { $0.redaction = RedactionSettings(enabled: true, customWords: ["Project Atlas"]) }),
-        ("otherModel", { $0.modelId = "us.anthropic.claude-sonnet-4-5-20250929-v1:0" }),
         ("claude", { $0.provider = .anthropic }),
-        ("noModel", { $0.modelId = "" }),
+        ("cli", { $0.ai = .cli(.claude) }),
+        ("cloud", { $0.provider = .hosted }),
+        ("apple", { $0.provider = .apple }),
         ("tallest", tallest),
-        ("apple", { ($0.provider, $0.autocomplete) = (.apple, false) }),
-        ("cloud", { ($0.provider, $0.autocomplete) = (.hosted, false) }),
     ]
 
     static func panel(_ change: (inout Config) -> Void, in stand: PanelStandIns? = nil) -> FloatingPanel {
         var config = Config.default
-        (config.provider, config.modelId, config.autocomplete) = (.bedrock, "us.anthropic.claude-haiku-4-5-20251001-v1:0", true)
+        config.provider = .bedrock
+        config.turnAutocomplete(true)
         config.redaction.enabled = false
         change(&config)
         let url = URL(fileURLWithPath: testHome).appendingPathComponent("card-\(UUID().uuidString).json")
@@ -32,7 +29,9 @@ enum CardChild {
         let live = DashboardSources.live
         var sources = (stand ?? PanelStandIns()).sources
         (sources.autocompleteOn, sources.autocompleteAvailable) = (live.autocompleteOn, live.autocompleteAvailable)
-        (sources.autocompleteModel, sources.autocompleteDestination) = (live.autocompleteModel, live.autocompleteDestination)
+        (sources.autocompleteReason, sources.autocompleteDestination) = (live.autocompleteReason, live.autocompleteDestination)
+        let end = Date().addingTimeInterval(8)
+        while Date() < end, !AutocompleteSwitch.shown(LiveConfig.current).available { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
         let panel = FloatingPanel(sources: sources)
         panel.setAutocomplete(nil)
         return panel
@@ -54,11 +53,6 @@ enum CardChild {
     }
 
     static func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
-
-    static func tips(_ window: NSWindow) -> [String] {
-        let said = nodes(window).compactMap { ax($0, "accessibilityHelp") as? String }
-        return (said + (window.contentView.map(views) ?? []).compactMap(\.toolTip)).filter { !$0.isEmpty }
-    }
 
     static func written(_ value: Any, _ depth: Int = 0) -> [String] {
         func strings(_ value: Any, _ depth: Int) -> [String] {
@@ -93,8 +87,7 @@ enum CardChild {
         emit("\(place).heard", nodes.filter { $0.1 == .staticText }.map { heard($0.0) }.joined(separator: "\u{1E}"))
         emit("\(place).switch", nodes.filter { $0.1 == .checkBox }.map { "\(ax($0.0, "accessibilityValue") ?? "")" }.joined(separator: "\u{1E}"))
         emit("\(place).written", written(card.body).joined(separator: "\u{1E}"))
-        emit("\(place).sentence", panel.autocompleteDestination ?? "")
-        emit("\(place).tips", tips(window).joined(separator: "\u{1E}"))
+        emit("\(place).sentence", panel.autocompleteDestination)
         emit("\(place).picture", picture(host))
         window.contentView = nil
         window.close()
@@ -138,6 +131,10 @@ MainActor.assumeIsolated {
     app.setActivationPolicy(.accessory)
     app.finishLaunching()
     _ = app.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
+    Platform.current.machineID = "test-mac-one"
+    Platform.current.secrets = .inMemory()
+    do { try APIKeys.save("test-session-not-a-real-one", for: .hosted) } catch { stop("no keychain of the test's own: \(error)") }
+    AutocompleteSwitch.foundAnother = {}
     for language in ["en", "zh-Hans"] {
         speak(language)
         for state in CardChild.states { CardChild.show("\(language).\(state.name)", CardChild.panel(state.change)) }

@@ -14,9 +14,9 @@ struct AppAutocompleteDestinationTests {
     }
 
     @Test func settingsCommonSaysWhereTheTextGoes() throws {
-        let text = try Self.source("SettingsWindow.swift")
+        let text = try Self.source("SettingsSignIn.swift")
         let row = try #require(Self.part(text, from: "var autocompleteSection: some View {", to: ".settingsRow(.autocomplete"))
-        #expect(row.contains("let fast = model.fastConfig") && row.contains("AutocompleteSwitch.destination(fast)"), "\(row)")
+        #expect(row.contains("AutocompleteSwitch.words.destination(model.config)"), "\(row)")
     }
 
     @Test func thisAppMenuHasNoAutocompleteChoice() throws {

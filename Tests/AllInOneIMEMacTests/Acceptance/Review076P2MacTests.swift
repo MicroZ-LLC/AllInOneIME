@@ -63,19 +63,6 @@ struct Review076P2MacTests {
         #expect(report["launched"] == "false", "a timed-out Terminal query was reported as success: \(report)")
     }
 
-    @Test func changedFastFallbackIsShownAsTheNewDestinationImmediately() throws {
-        let report = try Review076P2Child.run("menu-switch")
-        #expect(report["beforeProvider"] == "openai", "the first fallback was not established: \(report)")
-        #expect(report["route"] == "gemini", "the actual route did not change: \(report)")
-        #expect(report["atOnceProvider"] == "gemini", "the menu still names the old fallback: \(report)")
-    }
-
-    @Test func aLateOldLookupDoesNotReplaceTheNewAutocompleteDestination() throws {
-        let report = try Review076P2Child.run("menu-race")
-        #expect(report["nowAnswered"] == "true" && report["beforeAnswered"] == "true", "both lookups did not finish: \(report)")
-        #expect(report["afterLateAnswerProvider"] == report["route"], "an old lookup replaced the new route: \(report)")
-    }
-
     @Test func autocompleteOffWithCLIChosenDoesNotReadAKeyAtLaunchOrMenuOpen() throws {
         let launch = try Review076P2Child.run("menu-off")
         let menu = try Review076P2Child.run("menu-only")

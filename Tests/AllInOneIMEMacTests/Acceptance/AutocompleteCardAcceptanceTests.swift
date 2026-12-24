@@ -15,11 +15,8 @@ struct AutocompleteCardAcceptanceTests {
     }
 
     static let languages = ["en", "zh-Hans"]
-    static let services = [("on", "Amazon Bedrock", "us.anthropic.claude-haiku-4-5-20251001-v1:0"),
-                           ("otherModel", "Amazon Bedrock", "us.anthropic.claude-sonnet-4-5-20250929-v1:0"),
-                           ("hiddenWords", "Amazon Bedrock", "us.anthropic.claude-haiku-4-5-20251001-v1:0"),
-                           ("tallest", "Amazon Bedrock", "us.anthropic.claude-haiku-5-5"),
-                           ("claude", "Claude API", "claude-")]
+    static let on = ["on", "hiddenWords", "claude", "cli", "cloud", "apple", "tallest"]
+    static let cloud = "AllInOneIME Cloud"
 
     static func opening(_ language: String, _ name: String) -> String {
         language == "en" ? "Each pause sends the text near the caret to \(name). In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included."
@@ -53,49 +50,23 @@ struct AutocompleteCardAcceptanceTests {
         return try !picture.isEmpty && picture == value(language, other, "picture")
     }
 
-    @Test(arguments: languages, services)
-    func theServiceIsNamedOnceWithoutItsModelAndTheSentenceAboutTheTextIsWhole(_ language: String, _ service: (state: String, name: String, model: String)) throws {
-        let heard = try Self.texts(language, service.state, "heard"), sentence = try Self.value(language, service.state, "sentence")
-        #expect(sentence.contains(service.name + " · " + service.model), "the premise: the sentence says where the text goes: \(sentence)")
-        let hiding = ["hiddenWords", "tallest"].contains(service.state)
-        #expect(heard.contains(Self.whole(language, service.name, hiding: hiding)), "\(heard)")
-        #expect(Self.times(service.model, in: heard) == 0 && Self.times(service.name, in: heard) == 1, "\(heard)")
+    @Test(arguments: languages, on)
+    func theCloudIsNamedOnceAndTheSentenceAboutTheTextIsWhole(_ language: String, _ state: String) throws {
+        let heard = try Self.texts(language, state, "heard"), sentence = try Self.value(language, state, "sentence")
+        #expect(sentence == Self.whole(language, Self.cloud, hiding: ["hiddenWords", "tallest"].contains(state)), "\(sentence)")
+        #expect(heard.contains(sentence) && Self.times(Self.cloud, in: heard) == 1, "\(heard)")
     }
 
-    @Test(arguments: languages, services)
-    func theTooltipSaysTheServiceWithItsModel(_ language: String, _ service: (state: String, name: String, model: String)) throws {
-        let tips = try Self.texts(language, service.state, "tips"), full = service.name + " · " + service.model
-        #expect(tips.contains { service.model.hasSuffix("-") ? $0.hasPrefix(full) && $0.count > full.count : $0 == full }, "\(tips)")
-    }
-
-    @Test(arguments: languages)
-    func aServiceWithoutAModelStaysAsItIs(_ language: String) throws {
-        let heard = try Self.texts(language, "noModel", "heard"), sentence = try Self.value(language, "noModel", "sentence")
-        #expect(sentence == Self.whole(language, "Amazon Bedrock", hiding: false), "the premise: no model is named: \(sentence)")
-        #expect(heard.contains(sentence) && Self.times("Amazon Bedrock", in: heard) == 1, "\(heard)")
-    }
-
-    @Test(arguments: languages)
-    func theEyeSeesWhichServiceTheTextGoesToAndNotItsModel(_ language: String) throws {
-        let again = try Self.looksTheSame(language, "on", "again"), other = try Self.looksTheSame(language, "on", "otherModel")
-        let service = try Self.looksTheSame(language, "on", "claude")
-        #expect(again, "the premise: the same card is the same picture")
-        #expect(other, "the card looks different with another model of the same service")
-        #expect(!service, "the card looks the same with another service")
+    @Test(arguments: languages, ["again", "claude", "cli", "cloud", "apple"])
+    func theCardLooksTheSameWhateverTheAIForTheCommands(_ language: String, _ state: String) throws {
+        let same = try Self.looksTheSame(language, "on", state)
+        #expect(same, "\(state)")
     }
 
     @Test(arguments: languages)
     func theEyeSeesTheEndOfTheSentence(_ language: String) throws {
         let same = try Self.looksTheSame(language, "on", "hiddenWords")
         #expect(!same, "the card looks the same when hidden words are taken out before the text goes")
-    }
-
-    @Test(arguments: [("en", "Model: Apple Intelligence on this Mac"), ("zh-Hans", "模型：本机 Apple Intelligence")], ["apple", "cloud"])
-    func whatRunsOnThisMacKeepsItsModelLine(_ words: (language: String, line: String), _ state: String) throws {
-        let heard = try Self.texts(words.language, state, "heard")
-        #expect(heard.filter { $0 == words.line }.count == 1, "\(state): \(heard)")
-        let sentence = try Self.value(words.language, state, "sentence")
-        #expect(sentence.isEmpty == (state == "apple") && (sentence.isEmpty || heard.contains(sentence)), "\(state): \(heard)")
     }
 
     @Test(arguments: [("en", "Background Commands"), ("zh-Hans", "后台命令")], ["least", "usual", "tallest", "hiddenWords"])
@@ -106,7 +77,7 @@ struct AutocompleteCardAcceptanceTests {
         }
         for (upper, lower) in zip(card, card.dropFirst()) { #expect(lower.top >= upper.bottom - 0.5, "\(upper) \(lower)") }
         let last = try #require(card.last), under = try #require(places.first { $0.text == words.under }, "\(places.map(\.text))")
-        #expect(card.count > 1 && under.top >= last.bottom + 10, "the card's last text ends at \(last.bottom), the next card begins at \(under.top)")
+        #expect(!card.isEmpty && under.top >= last.bottom + 10, "the card's last text ends at \(last.bottom), the next card begins at \(under.top)")
         let heights = try Self.texts(words.language, contents, "heights").compactMap(Double.init)
         #expect(heights.count == 3 && heights[0] <= heights[2], "the panel needs, shows, can show at most: \(heights)")
         #expect(places.allSatisfy { $0.bottom <= heights[1] + 0.5 }, "\(places.filter { $0.bottom > heights[1] })")

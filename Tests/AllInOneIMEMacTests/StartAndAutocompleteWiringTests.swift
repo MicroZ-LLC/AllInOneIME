@@ -53,20 +53,17 @@ struct StartAndAutocompleteWiringTests {
         #expect(own.contains("!= settings.config.ai"), "\(own)")
     }
 
-    @Test func theInputMenuAndThePanelGoByTheFastConfig() throws {
+    @Test func theInputMenuAndThePanelGoByTheSwitchsState() throws {
         let menu = try code("Sources/AllInOneIME/InputMenu.swift")
         let item = try block(menu, "func addingAutocomplete(to menu: NSMenu)")
-        #expect(item.contains("AutocompleteSwitch.shown("), "the input menu's switch doesn't go by the fast config: \(item)")
+        #expect(item.contains("AutocompleteSwitch.shown("), "the input menu's switch has a rule of its own: \(item)")
         #expect(item.contains("shown.available"), "the input menu's switch can be turned on where it can't run: \(item)")
-        #expect(!item.contains("AutocompleteSwitch.modelName(current)"), "the menu names the provider, not the fast fallback")
         let panel = try code("Sources/AllInOneIME/FloatingPanel.swift")
-        #expect(!panel.contains("AutocompleteSwitch.modelName(LiveConfig.current)"), "the panel names the provider, not the fast fallback")
-        #expect(!panel.contains("AutocompleteSwitch.destination(LiveConfig.current)"), "the panel's destination isn't the fast fallback's")
-        #expect(panel.contains("AutocompleteSwitch.shown(LiveConfig.current)"), "the panel doesn't go by the fast config")
+        #expect(panel.contains("AutocompleteSwitch.shown(LiveConfig.current)"), "the panel's switch has a rule of its own")
         let toggle = try block(try code("Sources/AllInOneIME/PanelWidgetExtras.swift"), "struct AutocompleteWidget: View")
         #expect(toggle.contains(".disabled(!panel.autocompleteAvailable)"), "the panel's switch can be turned on where it can't run: \(toggle)")
         let settings = try code("Sources/AllInOneIME/ClaudeSessionSettings.swift")
-        #expect(settings.contains("config.fastConfig(aiFacts)"), "Settings goes by another rule than the menu")
+        #expect(settings.contains("Autocomplete.switchState(config, signedIn: "), "Settings goes by another rule than the menu")
     }
 
     @Test func theProviderNoteIsTrueWithACLIInBothLanguages() throws {
