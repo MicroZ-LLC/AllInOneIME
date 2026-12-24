@@ -258,6 +258,7 @@ extension CandidateView {
         for changed in marks.changed {
             guard let range = Self.markRange(changed, in: said) else { continue }
             text.addAttribute(.foregroundColor, value: new, range: range)
+            embolden(text, range)
         }
         guard !marks.warned.isEmpty else { return }
         let warning = warningInk(selected: selected)
@@ -265,6 +266,14 @@ extension CandidateView {
             guard let range = Self.markRange(warned, in: said) else { continue }
             text.addAttributes([.foregroundColor: warning, .underlineStyle: NSUnderlineStyle.single.rawValue,
                                 .underlineColor: warning], range: range)
+            embolden(text, range)
+        }
+    }
+
+    private func embolden(_ text: NSMutableAttributedString, _ range: NSRange) {
+        text.enumerateAttribute(.font, in: range) { value, part, _ in
+            guard let font = value as? NSFont else { return }
+            text.addAttribute(.font, value: NSFont.systemFont(ofSize: font.pointSize, weight: .bold), range: part)
         }
     }
 
