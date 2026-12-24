@@ -3,8 +3,6 @@ import AppKit
 import InputMethodKit
 import os
 
-/// A Claude API endpoint for the @reply checks: answers every request with three replies (streamed) and keeps each body,
-/// so what left the Mac is read back. Nothing goes to the network.
 final class ReplySelfTestEndpoint: URLProtocol, @unchecked Sendable {
     private static let bodies = OSAllocatedUnfairLock(initialState: [String]())
     static var sent: [String] { bodies.withLock { $0 } }
@@ -61,8 +59,6 @@ final class ReplySelfTestEndpoint: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-/// A text field that keeps its marked text in its text, as NSTextView does (`FakeTextClient` keeps it apart): the text
-/// around the caret is read past it.
 final class MarkedInTextClient: FakeTextClient {
     private var whole: String {
         let text = document as NSString
@@ -86,8 +82,6 @@ final class MarkedInTextClient: FakeTextClient {
 }
 
 extension SelfTest {
-    /// A PNG of `lines` drawn black on white, as a screenshot of a conversation: the first on the left, the next on the
-    /// right, and so on.
     static func screenshotPNG(_ lines: [String], size: NSSize = NSSize(width: 900, height: 320)) -> Data? {
         guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
                                             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -107,10 +101,6 @@ extension SelfTest {
         return bitmap.representation(using: .png, properties: [:])
     }
 
-    /// Screenshots and @reply on this Mac: Vision reads a rendered screenshot quickly once warmed up; the clipboard gives
-    /// a PNG or a TIFF, never a concealed one, its text before an image; nothing is read during secure input; the text
-    /// around the caret comes through IMK, past the draft; a screenshot pasted into @reply is read here and only its text
-    /// is sent; @reply in Chrome takes the page along; a custom @reply renamed is said once.
     static func testReply(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         section("screenshots: read on this Mac (Vision)")
         let conversation = ["明天能来加班吗？", "Meeting moved to Friday"]
@@ -121,7 +111,6 @@ extension SelfTest {
         _ = runAsync(40) { await vision.prepare(languages: ["zh-Hans", "en-US"]) }
         print(String(format: "  Vision warmed up in %.2fs", Date().timeIntervalSince(warm)))
         if let png {
-            // The first real read may still load what the warm-up didn't need.
             let first = Date()
             _ = runAsync(30) { try await ScreenText.recognize(png, with: vision, languages: ["zh-Hans", "en-US"]) }
             print(String(format: "  the first read after it: %.2fs", Date().timeIntervalSince(first)))
@@ -250,7 +239,6 @@ extension SelfTest {
         check(controller.readFieldText(from: vault) == nil, "none in a password manager, as in a terminal")
 
         section("@reply in Chrome takes the page", needs: .composing)
-        // A process that doesn't exist: the page tree is asked of no one (the page is the stand-in's).
         var pid: pid_t = 99_999
         while kill(pid, 0) == 0 || errno != ESRCH { pid -= 1 }
         controller.pageProcess = { _ in pid }

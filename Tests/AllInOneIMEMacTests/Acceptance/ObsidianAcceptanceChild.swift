@@ -1,5 +1,3 @@
-// ObsidianChild's Swift (ObsidianAcceptanceHarness.swift): what follows main.swift's `let arguments = …` in the child,
-// the input method's controller, a field of the child's own and the ways the Obsidian acceptance tests run.
 extension ObsidianChild {
 
     static let swift = #"""
@@ -46,6 +44,7 @@ final class ObsField: NSObject, IMKTextInput {
     var text = ""
     var selection = NSRange(location: 0, length: 0)
     var marked: NSRange?
+    var tellsLength = true
     private(set) var calls: [String] = []
 
     init(app: String, tells: Tells = .readable) {
@@ -87,7 +86,7 @@ final class ObsField: NSObject, IMKTextInput {
         guard tells == .readable, fits(range) else { return nil }
         return NSAttributedString(string: (text as NSString).substring(with: range))
     }
-    func length() -> Int { (text as NSString).length }
+    func length() -> Int { tellsLength ? (text as NSString).length : 0 }
     func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
                         inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int { NSNotFound }
     func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!) -> [AnyHashable: Any]! {
@@ -137,11 +136,33 @@ enum Obs {
         return done()
     }
 
+    static let arrivalLimit: TimeInterval = 10
+
+    static func pump(atLeast seconds: TimeInterval, until arrived: () -> Bool) {
+        pump(seconds)
+        guard !arrived() else { return }
+        pump(arrivalLimit, until: arrived)
+        pump(seconds)
+    }
+
+    static var identityReads = 0
+
+    static func passwordFieldAnswered(in app: String) -> Bool {
+        let trigger = KeyEvent(keyCode: 0x32, characters: controller.services.loadSettings().commandTrigger, modifiers: .shift)
+        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+        let wants = controller.session.fieldWants(for: trigger, given: context)
+        return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
+    }
+
     // MARK: Accessibility, as the stand-ins tell it
 
     /// The process that runs `electron` (the Dock's): the stand-ins' app element is "app:<pid>".
     static var pid: pid_t {
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: electron)
+        var running: [NSRunningApplication] = []
+        pump(arrivalLimit) {
+            running = NSRunningApplication.runningApplications(withBundleIdentifier: electron)
+            return running.count == 1
+        }
         guard running.count == 1, let pid = running.first?.processIdentifier else {
             fail("no single process runs \(electron) (\(running.count)): the app the tests type in needs one")
         }
@@ -152,6 +173,14 @@ enum Obs {
     /// `name`, a field of the app `pid` runs (`role`, `subrole` nil: none), has the focus in `owner` ("sys", an app's).
     static func focus(_ name: String, in owner: String, role: String = "AXTextArea", subrole: String? = nil, pid: pid_t? = nil) {
         obsPutString(owner, "AXFocusedUIElement", name)
+        if owner == "sys" {
+            // As on macOS (#362): the system-wide focus is the focused application's: the system-wide element tells that
+            // application (a read made through it, never its focused element), and the application's own element tells
+            // the same field.
+            let application = "app:\(pid ?? Obs.pid)"
+            obsPutString(owner, "AXFocusedApplication", application)
+            obsPutString(application, "AXFocusedUIElement", name)
+        }
         obsPutString(name, "AXRole", role)
         if let subrole { obsPutString(name, "AXSubrole", subrole) } else { obsRemove(name, "AXSubrole") }
         if let pid { obsPutPid(name, pid) }
@@ -214,6 +243,11 @@ enum Obs {
         LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
         if case let .some(told) = passwordField { AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in told } }
         let keeper = DraftKeeper.shared
+        let readIdentity = keeper.readers.fieldIdentity
+        keeper.readers.fieldIdentity = { app in
+            defer { DispatchQueue.main.async { MainActor.assumeIsolated { Obs.identityReads += 1 } } }
+            return readIdentity(app)
+        }
         keeper.readers.sourceIsOurs = { true }
         keeper.readers.distributed = NotificationCenter()
         keeper.settle = 0.01
@@ -284,13 +318,19 @@ enum Obs {
 
     /// "~q" typed into the field (the command list, "q" typed after the trigger), the field activated first; the reads
     /// its focus and the key start (the password field, the element typed in) settle.
-    static func startDraft() {
+    static func startDraft(inPasswordField: Bool = false) {
         controller.activateServer(field)
         controller.composer.setInputMode(.english)
         pump(0.3)
+        if inPasswordField { say("passwordFieldAnswered", pump(arrivalLimit) { passwordFieldAnswered(in: field.app) }) }
+        let readsBefore = identityReads
         trigger()
         press("q", 12)
-        pump(0.4)
+        if inPasswordField {
+            pump(atLeast: 0.4) { !controller.composer.isComposing || identityReads > readsBefore }
+        } else {
+            pump(atLeast: 0.4) { DraftKeeper.shared.elementTypedIn(by: controller) != nil }
+        }
         say("inputBefore", input)
     }
 
@@ -302,7 +342,7 @@ enum Obs {
         pump(0.2)
         meanwhile()
         controller.activateServer(field)
-        pump(0.6)
+        pump(atLeast: 0.6) { !controller.session.keepsDraft }
         say("restored" + round, restored)
         say("input" + round, input)
         say("composing" + round, controller.composer.isComposing)
@@ -339,7 +379,7 @@ enum Obs {
         // never woken (`electronApp` no: FirstLetterWakeAcceptanceTests).
         if way.hasPrefix("chrome-") { controller.electronApp = { _ in false } }
         field = ObsField(app: way == "native-none" ? native : electron)
-        startDraft()
+        startDraft(inPasswordField: way == "obsidian-password")
         switch way {
         case "obsidian-wakes":
             pump(0.5)  // a live draft's field is watched meanwhile
@@ -349,7 +389,7 @@ enum Obs {
         case "obsidian-focus-moves":
             // No click, no key: the page's script moves the focus to the search field while the draft is live.
             focus("obsidian-search", in: app, role: "AXTextField", pid: pid)
-            pump(0.8)
+            pump(atLeast: 0.8) { !controller.composer.isComposing }
             say("composingAfterMove", controller.composer.isComposing)
             say("keptAfterMove", controller.session.keepsDraft)
             say("typedAfterMove", field.text)
@@ -380,7 +420,7 @@ enum Obs {
         field.selection = NSRange(location: 0, length: 5)
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
-        pump(0.6)
+        pump(atLeast: 0.6) { passwordFieldAnswered(in: app) }
         controller.composer.setInputMode(.english)
     }
 
@@ -390,11 +430,11 @@ enum Obs {
         let start = ProcessInfo.processInfo.systemUptime
         trigger()
         say("triggerCalls", field.calls.joined(separator: " | "))
-        pump(3) { !controller.composer.selectionPending }
+        pump(arrivalLimit) { !controller.composer.selectionPending }
         say("settled", String(format: "%.2f", ProcessInfo.processInfo.systemUptime - start))
         let typing = field.calls.count
         type("bold")
-        pump(0.4)
+        pump(atLeast: 0.4) { field.marked == nil }
         say("typingCalls", field.calls[typing...].joined(separator: " | "))
         say("beforeReturn", "\(field.text)|\(ObsField.shown(field.selection))")
         say("selectionRead", controller.composer.selection?.text ?? "")
@@ -402,7 +442,7 @@ enum Obs {
         say("rows", controller.panelModel().rows.map { "\($0.label)|\($0.text)" }.joined(separator: " ¦ "))
         let before = field.calls.count
         press("\r", VirtualKey.returnKey)
-        pump(2) { field.marked == nil && field.text.contains("**") }
+        pump(arrivalLimit) { field.marked == nil && field.text.contains("**") }
         pump(0.5)
         say("pickCalls", field.calls[before...].joined(separator: " | "))
         say("returnReachedPage", keysReachingPage.contains("\r"))
@@ -528,9 +568,119 @@ enum Obs {
         say("fieldAppWakesWeChatToldElectron", controller.fieldApp(weChat).chromium)
     }
 
+
+    static let lark = "com.larksuite.larkApp"
+    static let larkBrowser = "com.google.Chrome"
+    static let finder = "com.apple.finder"
+    static let larkPlaceholder = "Message yourself to keep a memo\u{FEFF}"
+
+    static func asChromiumNotElectron(_ id: String) {
+        controller.chromiumApp = { $0 == id }
+        controller.electronApp = { _ in false }
+    }
+
+    static func keyDown(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [], on target: AllInOneIMEInputController,
+                        in typed: ObsField) -> Bool {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                     windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                                     isARepeat: false, keyCode: code)!
+        let took = target.handle(event, client: typed)
+        if !took, characters.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value < 0xF700 }) {
+            typed.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        pump(0.05)
+        return took
+    }
+
+    static func larkKept(_ way: String) {
+        obsTrusted(1)
+        make()
+        let first = controller!
+        make()
+        let second = controller!
+        controller = first
+        let id = way == "browser" ? larkBrowser : lark
+        asChromiumNotElectron(id)
+        let firstField = ObsField(app: id)
+        let secondField = ObsField(app: finder)
+        field = firstField
+        startDraft()
+        if way == "caret-saved-unknown" { firstField.tells = .noRange }
+        first.deactivateServer(firstField)
+        say("keptOnLeave", first.session.keepsDraft)
+        say("panelOnLeave", panel)
+        pump(0.2)
+        focus("finder-field", in: "sys", role: "AXTextField", pid: 1)
+        second.activateServer(secondField)
+        pump(0.3)
+        say("keptAfterSettle", first.session.keepsDraft)
+        if way == "key-elsewhere" {
+            (controller, field) = (second, secondField)
+            press("s", 1)
+            (controller, field) = (first, firstField)
+            say("keptAfterKey", first.session.keepsDraft)
+        }
+        second.deactivateServer(secondField)
+        obsRemove("sys", "AXFocusedUIElement")
+        obsRemove("sys", "AXFocusedApplication")
+        if way == "caret" { firstField.insertText("zz", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        if way == "secure" { first.services.secureInputActive = { true } }
+        if way == "caret-saved-unknown" { firstField.tells = .readable }
+        if way == "caret-now-unknown" { firstField.tells = .noRange }
+        first.activateServer(firstField)
+        pump(atLeast: 0.6) { !first.session.keepsDraft }
+        say("restored", restored)
+        say("input", input)
+        say("composing", first.composer.isComposing)
+        say("kept", first.session.keepsDraft)
+        say("panel", panel)
+        say("typed", firstField.text + secondField.text)
+        say("drops", logLines().filter { $0.hasPrefix("the kept draft is dropped") || $0.hasPrefix("back in the field") }.joined(separator: " ¶ "))
+    }
+
+    static func larkKey(_ way: String) {
+        obsTrusted(1)
+        make(passwordField: Bool??.some(nil))
+        let magic = way.hasPrefix("at-") ? "@" : "~"
+        var settings = controller.services.loadSettings()
+        settings.commandTrigger = magic
+        let changed = settings
+        controller.services.loadSettings = { changed }
+        controller.applySettings()
+        asChromiumNotElectron(lark)
+        let typedIn = ObsField(app: lark)
+        typedIn.tellsLength = false
+        if way.hasSuffix("-ab") {
+            typedIn.text = "ab"
+            typedIn.selection = NSRange(location: 2, length: 0)
+        } else {
+            typedIn.text = larkPlaceholder
+            typedIn.selection = NSRange(location: (larkPlaceholder as NSString).length, length: 0)
+        }
+        field = typedIn
+        controller.clientOverride = typedIn
+        say("textBefore", typedIn.text)
+        controller.activateServer(typedIn)
+        pump(atLeast: 0.6) { passwordFieldAnswered(in: lark) }
+        controller.composer.setInputMode(.english)
+        let took = magic == "@" ? keyDown("@", 0x13, .shift, on: controller, in: typedIn) : keyDown("~", 0x32, .shift, on: controller, in: typedIn)
+        pump(atLeast: 0.6) { typedIn.marked == nil }
+        say("took", took)
+        say("panel", panel)
+        say("draft", controller.composer.draft)
+        say("text", typedIn.text)
+        say("calls", typedIn.calls.joined(separator: " | "))
+        say("composing", controller.composer.isComposing)
+        say("drops", logLines().joined(separator: " ¶ "))
+    }
+
     static func main() {
         let way = arguments.first ?? ""
-        if way.hasPrefix("kept:") {
+        if way.hasPrefix("lark-kept:") {
+            larkKept(String(way.dropFirst("lark-kept:".count)))
+        } else if way.hasPrefix("lark-key:") {
+            larkKey(String(way.dropFirst("lark-key:".count)))
+        } else if way.hasPrefix("kept:") {
             kept(String(way.dropFirst("kept:".count)))
         } else if way.hasPrefix("sel:") {
             selection(String(way.dropFirst("sel:".count)))

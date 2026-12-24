@@ -1,10 +1,6 @@
 import Foundation
 import Testing
 
-/// A CLI that only came with a desktop app (`ClaudeSessionMac.desktopBundled`: the Claude app's Claude Code, the ChatGPT
-/// app's codex, agy where its installer puts it) is looked for in the apps' own layout, as the input method finds it:
-/// no environment variable switches the lookup off (the input method's sources and `make test` name none; read from
-/// them: the executable target can't be linked into a test).
 struct DesktopBundledCLITests {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 

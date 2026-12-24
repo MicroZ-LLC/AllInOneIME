@@ -2,16 +2,6 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The child of HangSuspectsAcceptanceTests: all of Sources/AllInOneIME (an executable target, which can't be imported),
-/// main.swift's dispatch (what follows `let arguments = …`) replaced by the child's, and the child's own files
-/// (`HangSuspectsChildSources`). Compiled once for the whole suite; each way (`panel`, `settings`, `legend`, `publish`,
-/// `watched`) runs once, in a process of its own, in a home of its own (a fresh folder: no config or history of the
-/// user's) and defaults emptied before and after it (`run`), with the AWS files pointed at nothing, a keychain in memory
-/// and every request answered by a stub on the Mac (the ways that open Settings or the start), and the menu bar panel
-/// on the self-test's stand-ins (nothing reaches Notes, EventKit or Claude Code). Its windows are invisible and
-/// click-through. The installed input method is never started or opened.
-///
-/// The child prints one line per check, "key<TAB>pass|fail<TAB>detail", and "DONE" once the way ran to its end.
 enum HangSuspectsChild {
     static let repository = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -23,7 +13,6 @@ enum HangSuspectsChild {
     static let publish: Result<[String: String], Error> = Result { try run("publish") }
     static let watched: Result<[String: String], Error> = Result { try run("watched") }
 
-    /// `way`'s report, by its name.
     static func report(_ way: String) -> Result<[String: String], Error>? {
         switch way {
         case "panel": panel
@@ -39,7 +28,6 @@ enum HangSuspectsChild {
         let description: String
     }
 
-    /// `key` passed in `way`'s report; else what it said, what else failed and how its output ended.
     static func expect(_ way: Result<[String: String], Error>, _ key: String) throws {
         let report = try way.get()
         let failed = report.filter { $0.value == "fail" }.keys.sorted().joined(separator: ", ")
@@ -47,13 +35,10 @@ enum HangSuspectsChild {
         #expect(result == "pass", "\(key): \(report["detail.\(key)"]?.prefix(3000) ?? "") (failed: \(failed))")
     }
 
-    /// The way ran to its end (no crash, no hang, no unknown way).
     static func expectDone(_ way: Result<[String: String], Error>) throws {
         let report = try way.get()
         #expect(report["done"] == "yes", "the child stopped (\(report["status"] ?? "?")); its output ends:\n\(report["output"] ?? "")")
     }
-
-    // MARK: - Compiling
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
@@ -85,17 +70,12 @@ enum HangSuspectsChild {
         return executable
     }
 
-    // MARK: - Running
-
-    /// The child run in `way`, in a home of its own: its checks by key ("detail.<key>" what it saw), "done", "status"
-    /// and the end of its output.
     private static func run(_ way: String) throws -> [String: String] {
         let fm = FileManager.default
         let executable = try compiled.get()
         let home = TestScratch.temporary("hang-suspects-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
-        // A file, not a pipe: what the child prints can fill a pipe's buffer.
         let log = TestScratch.temporary("hang-suspects-\(way)-\(UUID().uuidString).log")
         fm.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -103,11 +83,6 @@ enum HangSuspectsChild {
             try? handle.close()
             try? fm.removeItem(at: log)
         }
-        // The fresh home doesn't hold the child's defaults: an executable without a bundle keeps UserDefaults.standard in
-        // the domain named after it, in the real user's preferences (cfprefsd doesn't follow CFFIXED_USER_HOME), shared
-        // by every run on this Mac. That domain is removed before the run, so nothing an earlier one stored counts (the
-        // start seen: Settings instead of the start), and after it, so nothing is left behind; and the start is not seen
-        // in the child's arguments (their domain comes first), whatever that domain holds meanwhile.
         let domain = executable.lastPathComponent
         forgetDefaults(of: domain)
         defer { forgetDefaults(of: domain) }
@@ -150,16 +125,12 @@ enum HangSuspectsChild {
         return values
     }
 
-    /// `domain`'s defaults gone: emptied in cfprefsd (which would otherwise still hand them out) by `defaults delete`,
-    /// whose change is in the file by the time it ends (one made by this process, which lives on, was written seconds
-    /// later or as it ended, after the file was removed), then that file, left as an empty dictionary, removed from the
-    /// real user's preferences.
     private static func forgetDefaults(of domain: String) {
         let defaults = Process()
         defaults.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
         defaults.arguments = ["delete", domain]
         defaults.standardOutput = FileHandle.nullDevice
-        defaults.standardError = FileHandle.nullDevice  // "Domain … not found" when there is nothing to delete
+        defaults.standardError = FileHandle.nullDevice
         if (try? defaults.run()) != nil {
             let deadline = Date().addingTimeInterval(10)
             while defaults.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }

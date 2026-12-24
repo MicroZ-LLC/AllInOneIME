@@ -1,9 +1,4 @@
 extension HangSuspectsChildSources {
-    /// R2: Settings reacts only to its own window (or a sheet on it) becoming key. `SettingsWindow.concerns` asked of
-    /// real windows (a sheet attached with `beginSheet`, a child window, another window and its sheet); then the real
-    /// Settings window, offline, and `NSWindow.didBecomeKeyNotification` posted for other windows and for its own: what
-    /// its handler reads is seen in the count of saved questions it shows (`SettingsModel.recentQuestions`, read again
-    /// by the handler), the questions kept in a file of the child's home, made up.
     static let settings = #"""
         import AllInOneIMECore
         import AllInOneIMEMac

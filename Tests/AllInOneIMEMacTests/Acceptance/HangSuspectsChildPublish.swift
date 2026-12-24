@@ -1,7 +1,4 @@
 extension HangSuspectsChildSources {
-    /// R5.1 to R5.3 and the default report: `OffMainPublishLog.watch` on models of the child's own (their types named
-    /// only here, so that a type's name in a report is the report's doing), their changes sent on the main thread and on
-    /// named threads of the child's. What the default report writes is read back from this process's unified log.
     static let publish = #"""
         import AllInOneIMEMac
         import AppKit
@@ -110,9 +107,6 @@ extension HangSuspectsChildSources {
         }
         """#
 
-    /// R5.4: the product's own watches. The models as the app makes them: Settings opened (its settings, their AWS
-    /// profiles, the Assistant's checks, the coding packs) and closed, the start opened (fresh defaults) and closed; then
-    /// a change of each sent off the main thread, and the unified log read for a report naming each model's type.
     static let watched = #"""
         import AllInOneIMECore
         import AllInOneIMEMac

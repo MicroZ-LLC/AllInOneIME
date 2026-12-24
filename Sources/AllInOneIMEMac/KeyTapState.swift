@@ -1,80 +1,177 @@
 import AllInOneIMECore
 import CoreGraphics
+import Foundation
 
-/// Where the key tap's thread sends each key (0.7.8, the owner's decision: the tap off the main run loop, so that a key
-/// of any app never waits on the input method's main thread unless a panel of ours may want it), from what the main
-/// thread publishes: whether this input method is the one in use (`attached`) and something of ours that takes keys
-/// shows (`wantsKeys`: a panel, the field's autocomplete suggestion, a command that takes ⌘V), and the keys whose key
-/// down it took (their key up is taken too). Asked only for a key down one of those may want, and ⌃V (which opens
-/// clipboard history); never while the main thread is behind (it didn't answer the last key asked in time), until it
-/// answers again. Until then only ⌃V, ⌘V while something wants keys (not while an autocomplete suggestion alone shows:
-/// `suggestionOnly`), and plain panel keys are intercepted, along with releases of keys taken.
-public struct KeyTapState: Sendable, Equatable {
+public struct KeyTapState: Sendable {
     public enum Route: Sendable, Equatable {
-        /// On to the app, untouched.
         case pass
-        /// Kept from every app.
         case take
-        /// The main thread's to answer (`MainQueueAsk`): taken if the input method took it.
         case askMain
     }
 
-    /// Each activation gets its own identity, even when IMK reuses the controller.
+    public enum Order: Sendable, Equatable {
+        case ask
+        case follow
+        case wait(TimeInterval)
+    }
+
     public private(set) var generation: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
-    /// Of what takes keys, only the field's autocomplete suggestion shows: ⌘V is the app's, the main thread behind or not.
+    public var takesOption = false
+    public private(set) var takenOptions: Set<Int64> = []
     public var suggestionOnly = false
+    public var chord: (keyCode: Int64, flags: UInt64)?
     public private(set) var takenKeys: Set<Int64> = []
     public private(set) var mainBehind = false
+    public private(set) var noTextField = false
+    public private(set) var focusEpoch: UInt64 = 0
+    public private(set) var handOverAwaited = false
+    private var onTheWay: [(keyCode: Int64, held: UInt64, until: TimeInterval)] = []
+    public static let handOverLimit: TimeInterval = 0.15
 
     static let v: Int64 = 9
+    private static let optionKeys: Set<Int64> = [58, 61]
     private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
                                         VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab].map(Int64.init))
-    /// ⌘ ⌥ ⌃ ⇧: of these, ⌃ alone is ⌃V (Caps Lock, a side's bit, non-coalesced aren't looked at).
+    private static let waitingKeys = panelKeys.union([VirtualKey.left, VirtualKey.delete, VirtualKey.forwardDelete, VirtualKey.home,
+                                                      VirtualKey.end, VirtualKey.pageUp, VirtualKey.pageDown].map(Int64.init))
+    private static let focusKeys = Set([VirtualKey.tab, VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.escape].map(Int64.init))
     static let held = CGEventFlags([.maskShift, .maskControl, .maskAlternate, .maskCommand]).rawValue
 
     public init() {}
 
-    /// A field of this input method's in use: its keys may be ours.
     public mutating func attach(wantsKeys: Bool = false) {
         generation &+= 1
         attached = true
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
+        onTheWay.removeAll()
         mainBehind = false
+        focusMayMove()
     }
 
-    /// None in use: every key goes on, the keys taken and what showed forgotten.
     public mutating func detach() {
         (attached, wantsKeys, mainBehind, suggestionOnly) = (false, false, false, false)
+        (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
+        onTheWay.removeAll()
+        focusMayMove()
     }
 
-    /// Where a key down (`keyDown`) or up of `keyCode` with `flags` (`CGEventFlags`' bits) goes.
+    @discardableResult
+    public mutating func focusMayMove() -> UInt64 {
+        noTextField = false
+        focusEpoch &+= 1
+        return focusEpoch
+    }
+
+    public mutating func focusTold(noTextField: Bool, epoch: UInt64) {
+        guard attached, epoch == focusEpoch else { return }
+        self.noTextField = noTextField
+    }
+
+    public func mayMoveFocus(keyCode: Int64, flags: UInt64) -> Bool {
+        guard attached, let chord else { return false }
+        let modifiers = flags & Self.held
+        if keyCode == chord.keyCode && modifiers == chord.flags { return false }
+        let commandOrControl = CGEventFlags([.maskCommand, .maskControl]).rawValue
+        return noTextField || Self.focusKeys.contains(keyCode) || modifiers & commandOrControl != 0
+    }
+
     public mutating func route(keyDown: Bool, keyCode: Int64, flags: UInt64) -> Route {
         guard attached else { return .pass }
-        guard keyDown else { return takenKeys.remove(keyCode) != nil ? .take : .pass }
+        guard keyDown else {
+            if takenKeys.remove(keyCode) != nil { return .take }
+            passed(flags: flags)
+            return .pass
+        }
         let modifiers = flags & Self.held
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
-        guard wantsKeys || controlV else { return .pass }
+        let chord = (wantsKeys || !noTextField) && (self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false)
+        guard wantsKeys || controlV || chord else {
+            passed(flags: flags)
+            return .pass
+        }
         guard mainBehind else { return .askMain }
-        // A hung main thread can't publish a change of focus. Keep typing and system shortcuts working, while still
-        // keeping ⌘V out of apps such as Terminal and Notes when a command draft or panel is active.
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
-        guard controlV || commandV || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else { return .pass }
+        guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else {
+            passed(flags: flags)
+            return .pass
+        }
         took(keyCode: keyCode)
         return .take
     }
 
-    /// The main thread took `keyCode`'s key down: its key up is taken too.
+    public mutating func routeModifier(keyCode: Int64, flags: UInt64) -> Route {
+        guard attached else { return .pass }
+        if Self.optionKeys.contains(keyCode) {
+            if takenOptions.remove(keyCode) != nil { return .askMain }
+            if takesOption, !mainBehind, flags & Self.held == CGEventFlags.maskAlternate.rawValue { return .askMain }
+        }
+        passed(flags: flags)
+        return .pass
+    }
+
+    public mutating func passed(flags: UInt64) {
+        if flags & CGEventFlags.maskAlternate.rawValue != 0 { takenOptions.removeAll() }
+    }
+
+    public mutating func tookOption(keyCode: Int64) {
+        if attached { takenOptions.insert(keyCode) }
+    }
+
     public mutating func took(keyCode: Int64) {
         if attached { takenKeys.insert(keyCode) }
     }
 
-    /// The main thread didn't answer a key in time: route keys without asking it until it answers again.
+    private static func isShortcut(_ flags: UInt64) -> Bool { flags & CGEventFlags([.maskCommand, .maskControl]).rawValue != 0 }
+
+    public mutating func wentOn(keyCode: Int64, flags: UInt64, at now: TimeInterval) {
+        guard attached, !Self.isShortcut(flags) else { return }
+        onTheWay.removeAll { $0.until <= now }
+        onTheWay.append((keyCode, flags & Self.held, now + Self.handOverLimit))
+    }
+
+    public mutating func answered(_ answer: Bool?, keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
+        guard answer == false else {
+            took(keyCode: keyCode)
+            return true
+        }
+        passed(flags: flags)
+        wentOn(keyCode: keyCode, flags: flags, at: now)
+        return false
+    }
+
+    public mutating func handedOver(keyCode: Int64, flags: UInt64 = 0) {
+        guard !Self.isShortcut(flags), let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
+        onTheWay.removeSubrange(...index)
+    }
+
+    public mutating func order(keyCode: Int64, flags: UInt64, since came: TimeInterval, at now: TimeInterval) -> Order {
+        onTheWay.removeAll { $0.until <= came }
+        handOverAwaited = false
+        guard let last = onTheWay.last else { return .ask }
+        let shortcut = flags & CGEventFlags([.maskCommand, .maskControl, .maskAlternate]).rawValue != 0
+        let repeats = last.keyCode == keyCode && last.held == flags & Self.held
+        if last.until > now, !repeats, shortcut || Self.waitingKeys.contains(keyCode) {
+            handOverAwaited = true
+            return .wait(last.until - now)
+        }
+        guard !shortcut else { return .ask }
+        passed(flags: flags)
+        onTheWay.append((keyCode, flags & Self.held, now + Self.handOverLimit))
+        return .follow
+    }
+
+    public static func pressed(eventTime: UInt64, now: TimeInterval) -> TimeInterval {
+        eventTime == 0 ? now : min(max(TimeInterval(eventTime) / 1_000_000_000, now - longestDelay), now)
+    }
+
+    private static let longestDelay: TimeInterval = 1
+
     public mutating func mainDidNotAnswer() { mainBehind = true }
 
-    /// The main thread got to what it was asked: it is asked again.
     public mutating func mainAnswers() { mainBehind = false }
 }

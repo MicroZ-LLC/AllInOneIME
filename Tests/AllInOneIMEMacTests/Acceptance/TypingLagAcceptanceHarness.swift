@@ -1,6 +1,5 @@
 import Foundation
 
-/// Source for an isolated executable. Compiles against the production code, never the app's self-tests.
 enum Issue23AcceptanceHarness {
     static let swift = #"""
 import AllInOneIMECore
@@ -24,6 +23,9 @@ final class UpdateController {
     struct Available { var version: String }
     static let shared = UpdateController()
     var available: Available? = nil
+}
+enum AppProfileText {
+    static func codingTitle(_ language: String) -> String { CodingLanguagePack.title(of: language) }
 }
 @objc final class AllInOneIMEInputController: NSObject {
     var services = AcceptanceMenuServices()
@@ -372,9 +374,6 @@ enum Acceptance {
 }
 """#
 
-    // Observe real Foundation config opens, rather than assuming a source-level cache means no I/O.
-    // Both regular and cancellation-safe Darwin entry points are covered. The direct Config.load
-    // positive control makes an unsupported observer fail visibly instead of silently passing.
     static let readObserver = #"""
 #include <dlfcn.h>
 #include <fcntl.h>

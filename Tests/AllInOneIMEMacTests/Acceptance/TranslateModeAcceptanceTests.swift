@@ -3,22 +3,6 @@ import os
 import Testing
 @testable import AllInOneIMECore
 
-// Acceptance tests for Translate as You Type (「边打边译」, 0.6.4), written from the spec (the user's decisions of
-// 2026-10-16/17), independently of the implementation's own tests. Each test names the clause it checks: "hold" the
-// long press of Shift, "draft" typing in the mode, "keys" ⏎ ⇧⏎ Esc and typing while it translates, "fail" failures,
-// "same" text already in the target language, "where" No-AI apps and secure input, "target" the target language,
-// "chip" the chip, "tone" the tone by app, "apps" switching apps and `translateAlways`, "privacy" redaction and the
-// prompts, "cmd" no @mode / @exit, "ui" the app-side wording (read from the app target's source: it isn't in Core).
-//
-// The composer is driven as the input controller drives it: keys (`k`, `enterKey` …), modifier changes, the chip's
-// clicks, and the translation delivered to `receive` (by hand, or end to end through a `Converter` whose provider is a
-// Claude API endpoint stubbed at the HTTP level, `TMAccStub`). What the controller keeps for every field (on or off,
-// the language picked last) is `TranslateMode.State`; the long press is `TranslateMode.ShiftHold` on a test clock.
-
-// MARK: - A provider that records every request
-
-/// Answers each request to its host with the next queued reply, else with "EN: <the user's message as sent>" (the
-/// format of a translation line), streamed as the Claude API streams; keeps every body.
 final class TMAccStub: URLProtocol, @unchecked Sendable {
     enum Reply: Sendable {
         case answer(String)
@@ -106,11 +90,9 @@ final class TMAccStub: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-/// A Claude API request as it was sent.
 struct TMAccSent {
     var raw: Data
     var system: String
-    /// (role, text), oldest first.
     var messages: [(role: String, text: String)]
 
     init(_ data: Data) throws {
@@ -133,7 +115,6 @@ struct TMAccSent {
     var body: String { String(decoding: raw, as: UTF8.self) }
 }
 
-/// A `Converter` whose provider is `TMAccStub` at a host of its own (a fresh one has an empty cache).
 struct TMAccWire {
     let host: String
     let config: Config
@@ -155,7 +136,6 @@ struct TMAccWire {
     var requests: [TMAccSent] { TMAccStub.bodies(host).compactMap { try? TMAccSent($0) } }
     var requestCount: Int { TMAccStub.bodies(host).count }
 
-    /// Everything a stream gave: its updates and how it ended.
     static func drain(_ stream: AsyncThrowingStream<ConversionUpdate, Error>) async -> (updates: [ConversionUpdate], error: Error?) {
         var updates: [ConversionUpdate] = []
         do {
@@ -166,14 +146,11 @@ struct TMAccWire {
         }
     }
 
-    /// Translate as You Type on `input` into `target` in `app`, to the end.
     func mode(_ input: String, into target: OutputLanguage = .english, app: String? = nil)
         async -> (updates: [ConversionUpdate], error: Error?) {
         await Self.drain(converter.translateMode(input, target: target, app: app))
     }
 }
-
-// MARK: - Keys and clock
 
 private let tmCommandKey: UInt16 = 0x37
 private let tmControlKey: UInt16 = 0x3B
@@ -182,29 +159,18 @@ private let tmShiftReturn = acceptanceShiftReturn
 private let tmAt = KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift)
 private let tmShiftA = KeyEvent(keyCode: 0x00, characters: "A", charactersIgnoringModifiers: "A", modifiers: .shift)
 
-/// The clock a long press is timed by (seconds), set by hand.
 final class TMAccClock {
     var t: TimeInterval = 0
 }
 
-// MARK: - The input controller, stood in for
-
-/// A composer with the fake pinyin engine ("nihao" → 你好, "wo" → 我), the mode on (into `target`) as the controller
-/// turns it on, and what reached the field: commits, text typed out, keys passed to the app as they were.
-/// Requests (`Effect.startTranslateMode`) are kept: a test delivers their translation by hand (`deliver`, `failRequest`),
-/// or, with a `wire`, `runRequests` sends them through the converter as the controller does.
 final class TMAccRig {
     let engine = FakeEngine()
     let composer: Composer
     var wire: TMAccWire?
-    /// The app of the field (for the converter: its tone and its settings).
     var app: String?
 
     private(set) var log: [Composer.Effect] = []
-    /// What went into the field, in order: commits, text typed out, a selection replaced, and printable keys the app
-    /// got as they were (the composer let them through).
     private(set) var inserted: [String] = []
-    /// Keys the composer let through to the app (⏎ among them would send in a chat app).
     private(set) var passedThrough: [KeyEvent] = []
     private(set) var notices: [String] = []
     private(set) var starts: [(input: String, target: OutputLanguage, id: Int)] = []
@@ -212,9 +178,7 @@ final class TMAccRig {
     private(set) var languageChanges: [Language] = []
     private var pending: [(input: String, target: OutputLanguage, id: Int)] = []
 
-    /// Secure input on: the composer is told (as the controller tells it).
     var secure = false { didSet { let on = secure; composer.secureInputActive = { on } } }
-    /// The app has no AI (`AppProfile.noAI`): the composer's refusal, as the controller sets it.
     var noAI: String? { didSet { let refusal = noAI; composer.aiRefusal = { refusal } } }
 
     init(actionKey: ActionKey = .enter, english: Bool = false, target: OutputLanguage? = .english,
@@ -241,7 +205,6 @@ final class TMAccRig {
         return response
     }
 
-    /// Each character as a key (Space as the Space key, capitals with Shift).
     func type(_ text: String) {
         for ch in text {
             if ch == " " { key(spaceKey); continue }
@@ -249,13 +212,11 @@ final class TMAccRig {
         }
     }
 
-    /// Pinyin, then Space: its first candidate picked.
     func pick(_ pinyin: String) {
         type(pinyin)
         key(spaceKey)
     }
 
-    /// Turns the mode on (`target`) or off (nil) here, as the controller does.
     @discardableResult
     func setMode(_ target: OutputLanguage?) -> [Composer.Effect] {
         let out = composer.setTranslateMode(target.map(TranslateMode.Session.init(target:)))
@@ -281,7 +242,6 @@ final class TMAccRig {
         }
     }
 
-    /// The translation of request `id` (`text` in its target), as the converter delivers it.
     @discardableResult
     func deliver(_ text: String, id: Int, isFinal: Bool = true, complete: Bool = true) -> [Composer.Effect] {
         let target = starts.first { $0.id == id }?.target ?? .english
@@ -298,8 +258,6 @@ final class TMAccRig {
         return out
     }
 
-    /// The requests started and not yet sent, through the wire's converter, their updates to `receive` (a failure to
-    /// `fail`), as the controller does.
     func runRequests() async {
         guard let wire else { return }
         while !pending.isEmpty {
@@ -315,10 +273,8 @@ final class TMAccRig {
     }
 
     var lastStart: (input: String, target: OutputLanguage, id: Int)? { starts.last }
-    /// The id of the last request started (-1, which no request has, before any).
     var lastID: Int { starts.last?.id ?? -1 }
 
-    /// What the effects of one key asked the model for.
     static func starts(_ effects: [Composer.Effect]) -> [(input: String, target: OutputLanguage)] {
         effects.compactMap {
             if case let .startTranslateMode(input, session, _) = $0 { return (input, session.target) }
@@ -331,7 +287,6 @@ final class TMAccRig {
     }
 }
 
-/// A config whose output languages are `outputs`, in that order (the first in use).
 private func tmConfig(_ outputs: [OutputLanguage], configure: (inout Config) -> Void = { _ in }) -> Config {
     var config = Config.default
     config.setOrder(outputs)
@@ -347,9 +302,6 @@ private let tmSlack = "com.tinyspeck.slackmacgap"
 private let tmMail = "com.apple.mail"
 private let tmTextEdit = "com.apple.TextEdit"
 
-// MARK: - The long press of Shift
-
-/// A press of Shift timed as the controller times it (`TranslateMode.ShiftHold`), on a clock set by hand.
 final class TMAccPress {
     private let clock: TMAccClock
     var hold: TranslateMode.ShiftHold
@@ -360,7 +312,6 @@ final class TMAccPress {
         hold = TranslateMode.ShiftHold(now: { clock.t })
     }
 
-    /// A modifier changed at `t`: whether a long press is now being timed.
     @discardableResult
     func flags(_ keyCode: UInt16, _ modifiers: KeyModifiers, at t: TimeInterval) -> Bool {
         clock.t = t
@@ -372,13 +323,11 @@ final class TMAccPress {
 
     func up(at t: TimeInterval) { flags(VirtualKey.leftShift, [], at: t) }
 
-    /// A key went down at `t` (a letter with Shift: a capital).
     func key(at t: TimeInterval) {
         clock.t = t
         hold.keyDown()
     }
 
-    /// What was due at each of `times`, in order (the timers going off then).
     func polls(_ times: [TimeInterval]) -> [TranslateMode.ShiftHold.Due?] {
         times.map { time in
             clock.t = time
@@ -405,13 +354,11 @@ struct TranslateModeAcceptanceHoldTests {
     }
 
     @Test func hold_releasedBeforeOneSecondTogglesNothing() {
-        // Released after the hint.
         let press = TMAccPress()
         #expect(press.down(at: 0))
         #expect(press.polls([0.5]) == [.hint])
         press.up(at: 0.9)
         #expect(press.polls([1.0, 1.5, 3.0]) == [nil, nil, nil])
-        // Released before the hint: no hint either.
         let early = TMAccPress()
         #expect(early.down(at: 5))
         early.up(at: 5.3)
@@ -419,12 +366,10 @@ struct TranslateModeAcceptanceHoldTests {
     }
 
     @Test func hold_shiftWithALetterNeverToggles() {
-        // A capital before the hint.
         let press = TMAccPress()
         #expect(press.down(at: 0))
         press.key(at: 0.2)
         #expect(press.polls([0.5, 1.0, 2.0]) == [nil, nil, nil])
-        // A capital after the hint.
         let late = TMAccPress()
         #expect(late.down(at: 4))
         #expect(late.polls([4.5]) == [.hint])
@@ -433,7 +378,6 @@ struct TranslateModeAcceptanceHoldTests {
     }
 
     @Test func hold_shiftWithALetterTypesACapitalAndNeverToggles() {
-        // The composer and the press on one timeline, as the controller runs them: Shift down, A, still held.
         let rig = TMAccRig(english: true, target: nil)
         let press = TMAccPress()
         rig.record(rig.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0))
@@ -453,7 +397,7 @@ struct TranslateModeAcceptanceHoldTests {
             let press = TMAccPress()
             #expect(press.down(at: 0))
             press.flags(keyCode, [.shift, modifier], at: 0.2)
-            press.flags(keyCode, .shift, at: 0.3)  // let go again, Shift still down
+            press.flags(keyCode, .shift, at: 0.3)
             #expect(press.polls([0.5, 1.0, 1.5]) == [nil, nil, nil], "\(modifier)")
         }
     }
@@ -473,7 +417,6 @@ struct TranslateModeAcceptanceHoldTests {
         #expect(press.polls([0.5, 1.0, 1.5]) == [nil, nil, nil])
     }
 
-    /// Reading: Caps Lock already on is a state, not another modifier pressed in between.
     @Test func hold_capsLockAlreadyOnStillCounts() {
         let press = TMAccPress()
         #expect(press.flags(VirtualKey.leftShift, [.shift, .capsLock], at: 0))
@@ -500,7 +443,6 @@ struct TranslateModeAcceptanceHoldTests {
         #expect(rig.languageChanges == [.english])
         #expect(rig.c.inputLanguage == .english)
         #expect(press.polls([0.5, 1.0]) == [nil, nil], "a tap toggles nothing")
-        // Off as well.
         let off = TMAccRig(target: nil)
         off.record(off.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0))
         off.record(off.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 0.12))
@@ -519,8 +461,6 @@ struct TranslateModeAcceptanceHoldTests {
         #expect(rig.c.inputLanguage == .chinese)
     }
 
-    /// Released after the hint, before the toggle: nothing at all (no mode, and no switch of language either: that's a
-    /// short tap's, as before).
     @Test func hold_releasedAfterTheHintSwitchesNothing() {
         let rig = TMAccRig(target: nil)
         let press = TMAccPress()
@@ -534,18 +474,13 @@ struct TranslateModeAcceptanceHoldTests {
     }
 }
 
-// MARK: - Typing in the mode
-
 @Suite("TranslateModeAcceptance: typing, ⏎ and the other keys")
 struct TranslateModeAcceptanceTypingTests {
-    /// The mode on into English, "你好" picked: the draft.
     func drafted(actionKey: ActionKey = .enter, messages: TranslateMode.Messages = .chinese) -> TMAccRig {
         let rig = TMAccRig(actionKey: actionKey, target: .english, messages: messages)
         rig.pick("nihao")
         return rig
     }
-
-    // draft
 
     @Test func draft_wordsPickedCollectIntoADraftShownAsTyped() {
         let rig = TMAccRig(target: .english)
@@ -576,13 +511,10 @@ struct TranslateModeAcceptanceTypingTests {
             #expect(!rig.c.markedText.contains("→"), "\(target.code) while translating: \(rig.c.markedText)")
             #expect(rig.c.markedText.hasPrefix("你好"))
         }
-        // Typed in English letters, into Japanese.
         let english = TMAccRig(english: true, target: tmJapanese)
         english.type("see you")
         #expect(english.c.markedText == "see you", "\(english.c.markedText)")
     }
-
-    // keys: ⏎
 
     @Test func keys_enterTranslatesAndInsertsTheResultDirectly() throws {
         let rig = drafted()
@@ -591,7 +523,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(TMAccRig.starts(enter.effects).map(\.input) == ["你好"])
         #expect(TMAccRig.starts(enter.effects).map(\.target) == [.english])
         #expect(rig.inserted.isEmpty, "nothing in the field until the translation is in")
-        // While it comes the panel shows the wait, as other commands do: the chip, the draft, "Translating…", no rows.
         #expect(rig.c.wantsPanel)
         #expect(enter.effects.contains(.showPanel), "\(enter.effects)")
         func waiting(_ language: String, says text: String) {
@@ -615,14 +546,11 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(!done.contains(.showPanel))
         #expect(rig.c.draft.isEmpty && rig.c.markedText.isEmpty && !rig.c.isComposing)
         #expect(rig.c.choices.isEmpty)
-        // It doesn't send: no line break inserted, no key passed on.
         #expect(rig.passedThrough.isEmpty)
         #expect(!rig.inserted.joined().contains("\n") && !rig.inserted.joined().contains("\r"))
-        // The next ⏎ (nothing typed) is the app's as usual.
         #expect(!rig.key(enterKey).handled)
     }
 
-    /// "It doesn't send": ⏎ pressed again while it translates doesn't reach the app either, and the translation goes in once.
     @Test func keys_enterAgainWhileItTranslatesDoesNotSend() throws {
         let rig = drafted()
         rig.key(enterKey)
@@ -659,7 +587,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(rig.c.choices.isEmpty)
     }
 
-    /// While it translates the panel's loading status says so (as other commands); the input line is just the draft.
     @Test func keys_translatingMarkerFollowsTheDraft() {
         func loading(_ rig: TMAccRig, _ language: String) -> String? {
             if case let .loading(text) = PanelPresenter(config: .default, language: language).model(for: rig.c).status { text } else { nil }
@@ -671,7 +598,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(loading(rig, "zh-Hans")?.contains("翻译中") == true, "\(String(describing: loading(rig, "zh-Hans")))")
         rig.deliver("Hello", id: rig.lastID)
         #expect(rig.c.markedText.isEmpty, "\(rig.c.markedText)")
-        // English UI.
         let english = drafted(messages: .english)
         english.key(enterKey)
         #expect(english.c.markedText == "你好", "\(english.c.markedText)")
@@ -699,10 +625,8 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(rig.c.draft == "你好")
         #expect(rig.c.markedText == "你好", "\(rig.c.markedText)")
         #expect(rig.inserted.isEmpty)
-        // The cancelled request's answer, arriving late, changes nothing.
         rig.deliver("Hello", id: first)
         #expect(rig.inserted.isEmpty && rig.c.draft == "你好")
-        // ⏎ translates the draft again.
         rig.key(enterKey)
         #expect(rig.starts.map(\.input) == ["你好", "你好"])
         #expect(rig.lastID != first)
@@ -716,7 +640,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(esc.handled)
         #expect(rig.c.draft.isEmpty && rig.c.markedText.isEmpty)
         #expect(rig.inserted.isEmpty && rig.starts.isEmpty)
-        // Pinyin being typed on a draft: Esc as usual.
         let typing = drafted()
         typing.type("wo")
         typing.key(escKey)
@@ -744,8 +667,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(rig.inserted == ["Hello me"])
     }
 
-    // fail
-
     @Test func fail_aNetworkFailureKeepsTheDraftWithAOneLineNoticeAndEnterRetries() {
         let rig = drafted()
         rig.key(enterKey)
@@ -757,7 +678,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(notices.count == 1, "\(failed)")
         #expect(notices.allSatisfy { !$0.isEmpty && !$0.contains("\n") }, "one line: \(notices)")
         #expect(notices.first?.contains("The network connection was lost.") == true, "\(notices)")
-        // ⏎ again retries.
         let retry = rig.key(enterKey)
         #expect(TMAccRig.starts(retry.effects).map(\.input) == ["你好"])
         rig.deliver("Hello", id: rig.lastID)
@@ -792,7 +712,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(rig.starts.map(\.input) == ["你好"])
     }
 
-    /// The controller refuses a request itself during secure input (`fail`): as any failure.
     @Test func fail_secureInputRefusedByTheControllerKeepsTheDraft() {
         let rig = drafted()
         rig.key(enterKey)
@@ -802,8 +721,6 @@ struct TranslateModeAcceptanceTypingTests {
         rig.key(enterKey)
         #expect(rig.starts.count == 2)
     }
-
-    // same
 
     @Test func same_englishTypedWhileTheTargetIsEnglishGoesInAsTyped() {
         let rig = TMAccRig(english: true, target: .english)
@@ -823,18 +740,15 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(rig.starts.isEmpty)
     }
 
-    /// A draft that is in the target language all the same (letters picked as they are): ⏎ inserts it as typed.
     @Test func same_aDraftAlreadyInTheTargetGoesInAsTypedAtEnter() {
         let rig = TMAccRig(target: .english)
         rig.type("hello")
-        rig.key(spaceKey)  // no such pinyin: the letters as typed
+        rig.key(spaceKey)
         #expect(rig.inserted.isEmpty || rig.inserted == ["hello"], "\(rig.inserted)")
         rig.key(enterKey)
         #expect(rig.starts.isEmpty, "\(rig.starts.map(\.input))")
         #expect(rig.inserted.joined() == "hello", "\(rig.inserted)")
     }
-
-    // where
 
     @Test func where_inANoAIAppTextGoesInAsTypedWithANotice() {
         let rig = drafted()
@@ -852,7 +766,6 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(out.error != nil, "refused")
         #expect(out.updates.allSatisfy { $0.result.isEmpty })
         #expect(wire.requestCount == 0)
-        // Another app of the same settings does send.
         let elsewhere = await wire.mode("你好", app: tmTextEdit)
         #expect(elsewhere.error == nil)
         #expect(wire.requestCount == 1)
@@ -866,13 +779,10 @@ struct TranslateModeAcceptanceTypingTests {
         #expect(rig.c.draft.isEmpty)
         rig.key(enterKey)
         #expect(rig.starts.isEmpty)
-        // Secure input off again: it collects again.
         rig.secure = false
         rig.pick("wo")
         #expect(rig.c.draft == "我")
     }
-
-    // end to end
 
     @Test func keys_endToEndEnterSendsTheDraftAndInsertsTheTranslation() async {
         let rig = drafted()
@@ -905,8 +815,6 @@ struct TranslateModeAcceptanceTypingTests {
     }
 }
 
-// MARK: - The target language
-
 @Suite("TranslateModeAcceptance: the target language")
 struct TranslateModeAcceptanceTargetTests {
     @Test func target_beforeAnyPickItIsTheFirstOutputLanguageTheTypedLanguageCanBeTranslatedInto() throws {
@@ -916,17 +824,14 @@ struct TranslateModeAcceptanceTargetTests {
         let session = try #require(entered)
         #expect(session.target == tmJapanese)
         #expect(state.isOn)
-        // English alone typed, English first among the outputs: the first output it can translate into (spec, 0.6.5.1).
         var other = TranslateMode.State()
         #expect(other.enter(last: nil, config: tmConfig([.english, .chinese]))?.target == .chinese)
-        // Chinese and English typed: the first output, as before.
         var bilingual = TranslateMode.State()
         #expect(bilingual.enter(last: nil, config: tmConfig([.english, .chinese]) { $0.inputLanguages = [.chinese, .english] })?.target == .english)
     }
 
     @Test func target_theLastPickIsRemembered() throws {
         let config = tmConfig([tmJapanese, .english, tmFrench])
-        // Turned on again later (or after a restart: a new state), with the language picked last.
         var state = TranslateMode.State()
         #expect(state.enter(last: tmFrench, config: config)?.target == tmFrench)
         state.leave()
@@ -934,7 +839,6 @@ struct TranslateModeAcceptanceTargetTests {
         #expect(state.enter(last: tmFrench, config: config)?.target == tmFrench)
         var afterRestart = TranslateMode.State()
         #expect(afterRestart.enter(last: tmFrench, config: config)?.target == tmFrench)
-        // In another app that translates always, too.
         var configAlways = config
         configAlways.appProfiles = [tmSlack: AppProfile(translateAlways: true)]
         var elsewhere = TranslateMode.State()
@@ -949,7 +853,6 @@ struct TranslateModeAcceptanceTargetTests {
     }
 
     @Test func target_theInputLanguageNeverChangesIt() {
-        // Typing Chinese with Chinese first among the outputs: still Chinese (what is typed in it goes in as typed).
         let config = tmConfig([.chinese, .english])
         for typing in [Language.chinese, .english] {
             let rig = TMAccRig(english: typing == .english, target: nil)
@@ -965,15 +868,11 @@ struct TranslateModeAcceptanceTargetTests {
         }
     }
 
-    /// The language picked last is kept in the input method's defaults under `translateModeTarget` (the app target: read
-    /// from its source, Core can't reach it).
     @Test func ui_theLastPickIsKeptUnderItsDefaultsKey() throws {
         let source = try TMAccSource.app()
         #expect(source.contains("\"translateModeTarget\""))
     }
 }
-
-// MARK: - The chip
 
 @Suite("TranslateModeAcceptance: the chip")
 struct TranslateModeAcceptanceChipTests {
@@ -1003,12 +902,10 @@ struct TranslateModeAcceptanceChipTests {
         #expect(rig.languageChanges == [.english])
         #expect(rig.c.inputLanguage == .english)
         #expect(try #require(rig.c.translateModeChip()).text == "英 → 日")
-        // The same as a tap of Shift in a twin field.
         let twin = TMAccRig(target: tmJapanese)
         _ = twin.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: .shift, timestamp: 0)
         let tapped = twin.c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 0.1)
         #expect(clicked == tapped)
-        // Again: back to Chinese.
         rig.record(rig.c.shiftTapped())
         #expect(rig.c.inputLanguage == .chinese)
         #expect(rig.c.translateModeChip()?.text == "中 → 日")
@@ -1025,7 +922,6 @@ struct TranslateModeAcceptanceChipTests {
     }
 
     @Test func chip_aLanguageClickedIsTheTargetAtOnceAndRemembered() throws {
-        // Chinese and English typed (pinyin below): the first output, English, until Japanese is clicked.
         let config = tmConfig([.english, tmJapanese, tmFrench]) { $0.inputLanguages = [.chinese, .english] }
         var state = TranslateMode.State()
         let rig = TMAccRig(target: nil)
@@ -1033,7 +929,6 @@ struct TranslateModeAcceptanceChipTests {
         #expect(entered?.target == .english)
         rig.setMode(try #require(entered).target)
         rig.pick("nihao")
-        // The target part clicked, then Japanese in its list (as the controller does with the row clicked).
         let chip = try #require(rig.c.translateModeChip(choices: config.outputLanguages))
         let picked = try #require(chip.choice(at: 1))
         #expect(picked == tmJapanese)
@@ -1046,13 +941,10 @@ struct TranslateModeAcceptanceChipTests {
         #expect(rig.c.translateModeChip(choices: config.outputLanguages).map { config.outputLanguages.filter($0.checks) } == [tmJapanese])
         rig.key(enterKey)
         #expect(rig.lastStart?.target == tmJapanese, "the next translation")
-        // Remembered: turned on again (anywhere, later), it's the one picked.
         state.leave()
         #expect(state.enter(last: picked, config: config)?.target == tmJapanese)
     }
 }
-
-// MARK: - Tone
 
 @Suite("TranslateModeAcceptance: the tone")
 struct TranslateModeAcceptanceToneTests {
@@ -1077,7 +969,6 @@ struct TranslateModeAcceptanceToneTests {
         #expect(TranslateMode.tone(app: "com.apple.Notes", config: config) == .natural)
     }
 
-    /// The tone reaches what is sent: the same instructions for apps of one tone, others for another.
     @Test func tone_reachesTheRequest() async throws {
         func system(_ app: String?, configure: @escaping (inout Config) -> Void = { _ in }) async throws -> String {
             let wire = TMAccWire(configure: configure)
@@ -1095,8 +986,6 @@ struct TranslateModeAcceptanceToneTests {
     }
 }
 
-// MARK: - Switching apps
-
 @Suite("TranslateModeAcceptance: apps")
 struct TranslateModeAcceptanceAppTests {
     @Test func apps_switchingToAnotherAppTurnsTheModeOffWithoutANotice() throws {
@@ -1107,16 +996,13 @@ struct TranslateModeAcceptanceAppTests {
         let session = try #require(entered)
         let rig = TMAccRig(target: nil)
         rig.setMode(session.target)
-        // Another field of the same app: still on.
         #expect(state.activated(app: tmTextEdit, last: nil, config: config) == .unchanged)
         #expect(state.isOn)
-        // Another app: off.
         #expect(state.activated(app: tmSlack, last: nil, config: config) == .left(session))
         #expect(!state.isOn && state.session == nil)
         let off = rig.setMode(nil)
         #expect(TMAccRig.notices(off).isEmpty, "no notice: \(off)")
         #expect(rig.c.translateMode == nil && rig.c.translateModeChip() == nil)
-        // Back in the first app: still off.
         #expect(state.activated(app: tmTextEdit, last: nil, config: config) == .unchanged)
         #expect(!state.isOn)
     }
@@ -1131,15 +1017,12 @@ struct TranslateModeAcceptanceAppTests {
         #expect(!state.isOn)
         #expect(state.activated(app: tmSlack, last: nil, config: config) == .entered(TranslateMode.Session(target: tmJapanese)))
         #expect(state.isOn)
-        // Leaving it for an app that doesn't: off.
         #expect(state.activated(app: tmTextEdit, last: nil, config: config) == .left(TranslateMode.Session(target: tmJapanese)))
-        // Already on when switching to it: stays on, into what it was.
         var on = TranslateMode.State()
         _ = on.activated(app: tmTextEdit, last: nil, config: config)
         _ = on.enter(last: .english, config: config)
         _ = on.activated(app: "COM.TinySpeck.SlackMacGap", last: .english, config: config)
         #expect(on.isOn && on.session?.target == .english)
-        // The first field of the input method's life in it, too.
         var fresh = TranslateMode.State()
         #expect(fresh.activated(app: tmSlack, last: .english, config: config) == .entered(TranslateMode.Session(target: .english)))
     }
@@ -1156,15 +1039,12 @@ struct TranslateModeAcceptanceAppTests {
         #expect(!AppProfile(translateAlways: true).isEmpty)
     }
 
-    /// Settings → Apps names it (the app target: read from its source).
     @Test func ui_settingsNameTheSwitch() throws {
         let source = try TMAccSource.app()
         #expect(source.contains("总是边打边译"))
         #expect(source.contains("Always Translate as You Type"))
     }
 }
-
-// MARK: - Privacy and prompts
 
 @Suite("TranslateModeAcceptance: privacy and prompts")
 struct TranslateModeAcceptancePrivacyTests {
@@ -1180,12 +1060,10 @@ struct TranslateModeAcceptancePrivacyTests {
         #expect(!sent.body.contains(Self.secret), "the value hidden from the model")
         #expect(sent.lastUser.contains("[EMAIL_1]"), "\(sent.lastUser)")
         #expect(sent.system.hasSuffix(Redaction.note), "the placeholder note, as for @translate")
-        // Put back in what goes in.
         let final = try #require(out.updates.last { $0.isFinal })
         #expect(final.hidden == 1)
         let line = final.result.translations.first?.line.text ?? final.result.versions.first?.text ?? ""
         #expect(line == "Please send the contract to \(Self.secret), thanks.", "\(line)")
-        // @translate on the same text hides it the same way.
         let translate = TMAccWire { $0.redaction = RedactionSettings(enabled: true) }
         _ = await TMAccWire.drain(translate.converter.convert(Self.input, mode: .translate))
         let sentByTranslate = try #require(translate.requests.first)
@@ -1209,7 +1087,6 @@ struct TranslateModeAcceptancePrivacyTests {
         #expect(!sent.body.contains("Project Falcon"), "\(sent.body)")
     }
 
-    /// Its request is its own: the mode's instructions aren't any existing request's.
     @Test func privacy_theModeHasAPromptOfItsOwn() {
         let config = Config.default
         let mode = Prompt.translateModeRequest(for: "你好", target: .english, tone: .natural, config: config)
@@ -1220,9 +1097,6 @@ struct TranslateModeAcceptancePrivacyTests {
         #expect(mode.messages.last?.content.map(\.text).joined() == "你好")
     }
 
-    /// Every existing prompt is byte-identical to release 0.6.3's (the goldens the other acceptance tests use). 0.7.8
-    /// (AI commands, spec rule 9): `@improve` and `@translate` are AI commands, whose writing requests changed on purpose
-    /// (the `drafts` block they ask for now); the other requests (`@question`, `@edit`, `@reply` …) stay byte-identical.
     @Test func privacy_existingPromptsAreByteIdenticalTo063() throws {
         let groups = AcceptanceGolden.groups()
         #expect(groups.count == AcceptanceGolden.golden063.count)
@@ -1232,7 +1106,6 @@ struct TranslateModeAcceptancePrivacyTests {
                 #expect(text.contains("```drafts"), "\(name): an AI command's writing request without its drafts block")
                 continue
             }
-            // 0.6.4's live-data rule and 0.7.8's drafts rule are in @question's requests only, once each (`AcceptanceLiveRule`).
             var compared = text
             if name.hasSuffix("/commands") {
                 let questions = AcceptanceGolden.commands().map { $0.1 == .question }
@@ -1244,14 +1117,11 @@ struct TranslateModeAcceptancePrivacyTests {
                 #expect(text.components(separatedBy: added).count == 2, "\(name) lacks \(added)")
                 compared = compared.replacingOccurrences(of: added, with: "")
             }
-            // D1 (the owner, 2026-12-01): `voiceInput` is kept as `voiceInputOn`, off by default; put back, the rest
-            // is 0.6.3's (`AcceptanceGolden.changedSince063`).
             compared = try #require(AcceptanceGolden.text(compared, as063: name), "\(name) lacks a change since 0.6.3")
             #expect(AcceptanceGolden.sha256(compared) == golden, "\(name) differs from 0.6.3")
         }
     }
 
-    /// An app that translates always sends the same existing requests as one without a profile.
     @Test func privacy_translateAlwaysLeavesTheAppsExistingRequestsAlone() async throws {
         var config = Config.default
         config.appProfiles = [tmSlack: AppProfile(translateAlways: true)]
@@ -1264,7 +1134,6 @@ struct TranslateModeAcceptancePrivacyTests {
             let expected = AcceptanceGolden.actualCommandRequest(command, input: input, config: .default)
             #expect(actual == expected, "\(command.name)")
         }
-        // Over the wire as well: @translate in it.
         let always = TMAccWire { $0.appProfiles = [tmSlack: AppProfile(translateAlways: true)] }
         let plain = TMAccWire()
         _ = await TMAccWire.drain(always.converter.convert("我今天有点不舒服", mode: .translate, app: tmSlack))
@@ -1274,8 +1143,6 @@ struct TranslateModeAcceptancePrivacyTests {
     }
 }
 
-// MARK: - No commands
-
 @Suite("TranslateModeAcceptance: no commands")
 struct TranslateModeAcceptanceCommandTests {
     @Test func cmd_noModeOrExitCommand() {
@@ -1283,7 +1150,6 @@ struct TranslateModeAcceptanceCommandTests {
             let names = Set(list.map(\.name))
             #expect(!names.contains("mode") && !names.contains("exit"), "\(names.sorted())")
         }
-        // Typed in the mode: nothing to pick, and the mode stays on.
         for name in ["mode", "exit"] {
             let rig = TMAccRig(english: true, target: tmJapanese)
             rig.key(tmAt)
@@ -1295,10 +1161,7 @@ struct TranslateModeAcceptanceCommandTests {
     }
 }
 
-// MARK: - The app's wording (not in Core: read from the app target's source)
-
 enum TMAccSource {
-    /// Every Swift file of the input method's app target, joined.
     static func app() throws -> String {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()

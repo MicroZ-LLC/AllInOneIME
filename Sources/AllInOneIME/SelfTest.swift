@@ -7,28 +7,18 @@ import Carbon
 import InputMethodKit
 import SwiftUI
 
-/// Records what the input method does to a text field. With `selection` set, it behaves like NSTextView:
-/// marked or inserted text takes the selection's place when nothing is marked (empty marked text too,
-/// which deletes it), and goes where the selection was (`insertionPoint`).
 class FakeTextClient: NSObject, IMKTextInput {
     var marked = ""
     var markedSelection = NSRange(location: 0, length: 0)
     var inserted: [String] = []
     var document = ""
     var selection: NSRange?
-    /// Inserts that replaced a range of the document (`replacementRange`), as a typo is taken back.
     var replacements = 0
-    /// False: like a field that knows no ranges, it tells no caret and reads nothing back.
     var knowsRanges = true
-    /// True: like a field that reads back but ignores `replacementRange`, everything goes in at the end.
     var ignoresRanges = false
-    /// Empty text with a replacement range never arrives, as through the input method connection (an NSTextView
-    /// in the real-app test got none of them).
     var dropsEmptyReplacements = true
 
-    /// Where marked and inserted text goes once selected text was typed over: where it was (nil: at the end).
     var insertionPoint: Int?
-    /// `insertionPoint`, or the end of the document.
     private var point: Int { min(insertionPoint ?? .max, (document as NSString).length) }
 
     private func replaceSelection() {
@@ -37,7 +27,6 @@ class FakeTextClient: NSObject, IMKTextInput {
         if range.length > 0 { insertionPoint = range.location }
         selection = nil
     }
-    /// Screen rect of the caret line, used to position the candidate panel.
     var caretRect = NSRect(x: 420, y: 560, width: 1, height: 18)
 
     private static func plain(_ value: Any?) -> String {
@@ -107,7 +96,6 @@ class FakeTextClient: NSObject, IMKTextInput {
     func overrideKeyboard(withKeyboardNamed keyboardUniqueName: String!) {}
     func selectMode(_ modeIdentifier: String!) {}
     func supportsUnicode() -> Bool { true }
-    /// Pretend to be another application (nil: this one).
     var bundleIDOverride: String?
     func bundleIdentifier() -> String! { bundleIDOverride ?? Bundle.main.bundleIdentifier ?? "com.allinoneime.selftest" }
     func windowLevel() -> CGWindowLevel { CGWindowLevelForKey(.normalWindow) }
@@ -117,7 +105,6 @@ class FakeTextClient: NSObject, IMKTextInput {
     func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { caretRect }
 }
 
-/// Records what `@imessage` would send; sends nothing.
 final class StandInSender: MessageSender, @unchecked Sendable {
     private let lock = NSLock()
     private var _sent: [(text: String, to: Recipient)] = []
@@ -134,26 +121,21 @@ final class StandInSender: MessageSender, @unchecked Sendable {
     }
 }
 
-/// End-to-end check of the input controller without the system text input server.
 @MainActor
 enum SelfTest {
     static var failures = 0
-    /// What the controller under test reads as its settings (the self-test's own config, adjusted per section).
     static var settings: Config = {
         var config = Config.default
-        config.claudeInBackground = false  // @agent records a Terminal launch here; nothing starts in the background
-        config.setOrder([Language.chinese, .english])  // pinyin first, Shift to English (a new install has English only)
+        config.claudeInBackground = false
+        config.setOrder([Language.chinese, .english])
         return config
     }()
-    /// Live Bedrock calls with the self-test's own config (`useOwnConfig`), the translation languages English then
-    /// Chinese like `settings`: the checks and the README images read English versions.
     static let liveConverter = Converter(loadConfig: {
         var config = try Config.load()
         config.setOrder([OutputLanguage.english, .chinese])
         return config
     })
 
-    /// Counts a check, or, while this Mac can't give the section what it needs (`needing`), reports it skipped.
     static func check(_ condition: Bool, _ message: String) {
         if let skipping { return skip(message, skipping) }
         print("\(condition ? "✓" : "✗") \(message)")
@@ -195,25 +177,22 @@ enum SelfTest {
         press(c, client, " ", code: VirtualKey.space)
     }
 
-    /// ⌥Space as a US layout delivers it (it types a no-break space).
     static func optionSpace(_ c: AllInOneIMEInputController, _ client: FakeTextClient) -> Bool {
         press(c, client, "\u{A0}", code: VirtualKey.space, flags: .option)
     }
 
-    /// Left Option pressed and released on its own, as the system reports it (with the device bit).
     static func tapOption(_ c: AllInOneIMEInputController, _ client: FakeTextClient) {
         let down = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.option.rawValue | AllInOneIMEInputController.leftOptionBit)
         _ = c.handle(event("", code: VirtualKey.leftOption, flags: down, type: .flagsChanged), client: client)
         _ = c.handle(event("", code: VirtualKey.leftOption, flags: [], type: .flagsChanged), client: client)
     }
 
-    /// Presses the action key the controller is set to.
     @discardableResult
     static func act(_ c: AllInOneIMEInputController, _ client: FakeTextClient) -> Bool {
         switch c.composer.actionKey {
         case .enter: return enter(c, client)
         case .optionSpace: return optionSpace(c, client)
-        case .optionTap: tapOption(c, client); return true  // modifier changes always reach the app too
+        case .optionTap: tapOption(c, client); return true
         case .space: return space(c, client)
         case let .shortcut(key):
             var flags: NSEvent.ModifierFlags = []
@@ -225,18 +204,14 @@ enum SelfTest {
         }
     }
 
-    // ⇧Return (`shiftEnter`): ChatEditingSelfTest.swift.
-
-    /// "@i" and Tab: an @improve draft ("@improve "), whose sentence the action key then improves.
     @discardableResult
     static func improve(_ c: AllInOneIMEInputController, _ client: FakeTextClient) -> Bool {
-        press(c, client, "@", code: 0x13, flags: .shift)  // ⇧2
+        press(c, client, "@", code: 0x13, flags: .shift)
         type("i", c, client)
         press(c, client, "\t", code: VirtualKey.tab)
         return c.preedit == "improve › "
     }
 
-    /// The hint shown under a draft in `input`, for the current action key and interface language.
     static func draftHint(_ c: AllInOneIMEInputController, input: Language) -> PanelModel.Status {
         let key = c.composer.actionKey
         let how = key != .space ? UIText.name(key) : c.composer.spaceActs ? UIText.name(ActionKey.space) : tr("连按两次空格", "Space twice")
@@ -251,8 +226,6 @@ enum SelfTest {
         press(c, client, "\u{1B}", code: VirtualKey.escape)
     }
 
-    /// Selected text survives a Shift tap and a field change (nothing of ours is marked, so no empty marked
-    /// text is sent, which NSTextView puts in the selection's place); a Shift-click isn't a tap.
     static func testSelectionKept(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         section("Selected text left alone", needs: .composing)
         let (document, inserted) = (client.document, client.inserted)
@@ -262,30 +235,21 @@ enum SelfTest {
         client.selection = NSRange(location: 6, length: 5)
         tapShift(controller, client)
         check(client.document == "hello world" && client.selection != nil, "a Shift tap keeps the selected text (\(client.document))")
-        tapShift(controller, client)  // back
+        tapShift(controller, client)
         controller.commitComposition(client)
         controller.activateServer(client)
         check(client.document == "hello world" && client.selection != nil, "so does a field change (\(client.document))")
-        // Shift held for a click that extends the selection: no switch.
         controller.services.pointerUsedWithin = { _ in true }
         tapShift(controller, client)
         controller.services.pointerUsedWithin = { _ in false }
         check(controller.composer.engineState.isAsciiMode == latin && client.document == "hello world",
               "a Shift-click doesn't switch Chinese and English")
-        // Typing still replaces it, as typing over a selection does: the word picked goes in its place (the pinyin is on
-        // the panel's input line meanwhile, nothing marked in the field, since 0.7.5).
         type("ni", controller, client)
         check(client.document == "hello world" && client.marked.isEmpty, "the pinyin isn't put in the field (\(client.document)|\(controller.preedit))")
         _ = space(controller, client)
         check(!client.document.contains("world") && client.document.hasPrefix("hello ") && client.selection == nil, "the word picked replaces the selection (\(client.document))")
     }
 
-    /// Commands on the selected text (`Composer.selection`). The fake field models a selection as NSTextView does
-    /// (marked text would take its place). "@" reads it, and the command is written in the panel: nothing is marked in
-    /// the field, which keeps its text and its selection through pinyin, Esc, ⇧⏎, the field left and secure input; a
-    /// selection moved meanwhile gives the command up; the setting off, or secure input on, it isn't read (marked as
-    /// before). A result picked replaces exactly the selection, by its range, and where the field ignores ranges, as
-    /// the selected text (`@js` here; `@improve` live on Bedrock).
     static func testCommandsOnSelection(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         section("commands on the selected text", needs: .composing)
         let (document, inserted, secureBefore) = (client.document, client.inserted, controller.services.secureInputActive)
@@ -300,9 +264,7 @@ enum SelfTest {
             controller.commitComposition(client)
             (client.document, client.selection, client.insertionPoint, client.marked) = (document, selected ?? range, nil, "")
         }
-        /// The field as it was, its selection still selected, nothing marked.
         func untouched(_ document: String = text, _ selected: NSRange? = nil) -> Bool {
-            // Nothing marked in the field (what is typed is on the panel's input line, `preedit`, since 0.7.5).
             client.document == document && client.selection == (selected ?? range) && client.marked.isEmpty
         }
         func command(_ letters: String) {
@@ -310,7 +272,6 @@ enum SelfTest {
             type(letters, controller, client)
             press(controller, client, "\t", code: VirtualKey.tab)
         }
-        // The fake field itself: marked text where the selection was, then the text inserted there.
         select()
         client.setMarkedText("x", selectionRange: NSRange(location: 1, length: 0), replacementRange: AllInOneIMEInputController.notFound)
         let markedAt = client.markedRange().location
@@ -325,7 +286,6 @@ enum SelfTest {
               "\"@improve\" on the selection: nothing marked, the text and its selection untouched ('\(client.document)', marked '\(controller.preedit)')")
         check(model.inputText == "improve › ▏" && (model.headerText ?? "").contains(part) && (model.headerText ?? "").contains("27"),
               "the panel shows the command as typed, then the selection (\(model.inputText ?? "-") / \(model.headerText ?? "-"))")
-        // Pinyin in the command's text: in the panel's input line, its candidates below; Space picks.
         type("nihao", controller, client)
         let pinyin = controller.panelModel()
         check(untouched() && pinyin.inputText?.hasPrefix("improve › ") == true && pinyin.inputText?.contains("ni") == true
@@ -352,7 +312,6 @@ enum SelfTest {
         controller.perform(controller.composer.passwordFieldTakesOver(), client: client)
         check(untouched() && client.inserted.count == insertedBefore, "secure input turning on: nothing goes in")
 
-        // The selection moved meanwhile (a click): the command is given up, and the key acts as usual (pinyin).
         select()
         command("i")
         client.selection = NSRange(location: 0, length: 4)
@@ -361,7 +320,6 @@ enum SelfTest {
               "a selection moved meanwhile gives the command up; the key then types as usual (marked '\(controller.preedit)')")
         _ = escape(controller, client)
 
-        // Never read during secure input, nor with the setting off: "@" is marked over it as before.
         select()
         controller.services.secureInputActive = { true }
         press(controller, client, "@", code: 0x13, flags: .shift)
@@ -374,7 +332,6 @@ enum SelfTest {
         check(controller.composer.selection == nil && controller.preedit == "@", "not read with \"Use the selected text\" off")
         settings.useSelection = true
         _ = escape(controller, client)
-        // Nor in a password manager, whatever its field says: "@" starts as in a terminal (`FieldInfo.textStaysHere`).
         select()
         let bundleBefore = client.bundleIDOverride
         client.bundleIDOverride = "com.1password.1password"
@@ -383,7 +340,6 @@ enum SelfTest {
         _ = escape(controller, client)
         client.bundleIDOverride = bundleBefore
 
-        // A result replaces exactly the selection: by its range, and where the field ignores ranges, as the selected text.
         for ignores in [false, true] {
             let sum = "Total: 6*7 apples"
             select(sum, (sum as NSString).range(of: "6*7"))
@@ -399,7 +355,6 @@ enum SelfTest {
             client.ignoresRanges = false
         }
 
-        // @improve on it (live Bedrock): row 0 is the selection; the version picked replaces only it.
         needing([.composing, .bedrock])
         select()
         command("i")
@@ -411,7 +366,6 @@ enum SelfTest {
             check(client.document == "Dear team, " + picked + " Thanks!" && picked != part && controller.preedit.isEmpty,
                   "the version picked replaces the selection, the rest unchanged ('\(client.document)')")
         }
-        // Esc in level two goes back to the command, Esc again gives it up: the field as it was.
         select()
         command("i")
         _ = enter(controller, client)
@@ -423,7 +377,6 @@ enum SelfTest {
         controller.commitComposition(client)
     }
 
-    /// Shift pressed and released on its own.
     static func tapShift(_ c: AllInOneIMEInputController, _ client: FakeTextClient) {
         _ = c.handle(event("", code: VirtualKey.leftShift, flags: .shift, type: .flagsChanged), client: client)
         _ = c.handle(event("", code: VirtualKey.leftShift, flags: [], type: .flagsChanged), client: client)
@@ -438,12 +391,6 @@ enum SelfTest {
         return true
     }
 
-    /// Settings window, run against a temporary copy of the config (the real file is never written).
-    /// Dragging a language chip in the real settings form (offscreen; events posted to this app's own
-    /// queue, so the pointer doesn't move): the mouse reaches the chip's drag handle, not the form's
-    /// table view, and letting go left of the first chip makes it the default. Nothing is saved.
-    /// Switching the interface language redraws the page at once, controls of its own too (the action key
-    /// showed 「回车」 in English until the page was opened again).
     static func testLanguageSwitchRedraws(in directory: URL) {
         let pickedBefore = UIText.choice
         defer { UIText.choice = pickedBefore }
@@ -460,15 +407,12 @@ enum SelfTest {
         _ = pump(timeout: 0.5) { false }
         model.setUILanguage("en")
         _ = pump(timeout: 0.6) { false }
-        // The page as drawn now (the accessibility tree is empty offscreen): looked at for the action key's name.
         if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
             host.cacheDisplay(in: host.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: directory.appendingPathComponent("settings-switched-to-english.png"))
         }
     }
 
-    /// The settings window names commands with the trigger its settings have, as soon as it changes (`SettingsModel.
-    /// triggered`), and its search finds a page by a command typed with it. Nothing is saved.
     static func testCommandTriggerText() {
         let pickedBefore = UIText.choice
         defer { UIText.choice = pickedBefore }
@@ -485,7 +429,6 @@ enum SelfTest {
         check(tilde.first == .agent && SettingsSpot.search("@agent", trigger: "~", config: model.config).first == .agent
               && !SettingsPage.common.matches("~agent", trigger: "~") && !SettingsPage.commands.matches("~agent"),
               "the search finds ~agent's row (Commands) with ~ the trigger (\(tilde.map(\.rawValue)))")
-        // The action key's note with the trigger picked in the menu, the process's still the one before (~ → #).
         let triggerBefore = UIText.commandTrigger
         defer { UIText.commandTrigger = triggerBefore }
         UIText.commandTrigger = "~"
@@ -495,8 +438,6 @@ enum SelfTest {
               "the action key's note names the trigger the menu has: \(note)")
     }
 
-    /// The candidate layout's picker (Input) saves as soon as it changes, like the other settings: the input
-    /// method reads it from the file when a text field becomes active. On a copy of the config, in `directory`.
     static func testCandidateLayoutSaves(in directory: URL) {
         let url = directory.appendingPathComponent("layout-config.json")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -512,7 +453,7 @@ enum SelfTest {
         defer { window.close() }
         host.layoutSubtreeIfNeeded()
         _ = pump(timeout: 0.5) { false }
-        model.config.candidateLayout = .horizontal  // as the segmented control sets it
+        model.config.candidateLayout = .horizontal
         let saved = pump(timeout: 2) { (try? Config.load(from: url))?.candidateLayout == .horizontal }
         check(saved, "the candidate layout is saved as soon as it changes (\((try? Config.load(from: url))?.candidateLayout.rawValue ?? "-"))")
         model.config.candidateLayout = .vertical
@@ -520,10 +461,6 @@ enum SelfTest {
         check(back, "and back")
     }
 
-    /// Interface text in a language besides Chinese and English: the catalog compiled into the app, and a stand-in app
-    /// with a test fr.lproj/Localizable.strings of two entries (as the Makefile compiles the catalog), picked in the
-    /// settings: that text in French (the core's too, through the same `InterfaceText.lookup`), what isn't translated in
-    /// English, and Chinese for Simplified Chinese.
     static func testInterfaceTranslations(in directory: URL) {
         let english = Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:))
         check(english?.path(forResource: "Localizable", ofType: "strings") != nil
@@ -556,13 +493,10 @@ enum SelfTest {
         UIText.choice = "zh"
         let chinese = tr("运行超过 \(n) 秒，已停止", "Stopped after \(n) seconds")
         check(UIText.language == "zh-Hans" && chinese == "运行超过 12 秒，已停止", "Simplified Chinese still comes from the code: \(chinese)")
-        UIText.choice = "de"  // not shipped: follows the system
+        UIText.choice = "de"
         check(UIText.language == UIText.systemLanguage, "a language that isn't shipped follows the system (\(UIText.language))")
     }
 
-    /// The interface languages the app ships besides Simplified Chinese and English, each with its name in itself, and
-    /// some of its text (the catalog's, compiled into `<code>.lproj`): "Interface language" and the first page's title
-    /// (`general`: Common since #120).
     static let interfaceLanguages: [(code: String, name: String, interfaceLanguage: String, general: String)] = [
         ("de", "Deutsch", "Sprache der Benutzeroberfläche", "Häufig"),
         ("es", "Español", "Idioma de la interfaz", "Frecuentes"),
@@ -573,10 +507,6 @@ enum SelfTest {
         ("zh-Hant", "繁體中文", "介面語言", "常用"),
     ]
 
-    /// Each interface language besides Simplified Chinese and English, picked in the settings: its text from its
-    /// `.lproj` (Traditional Chinese's too, never the Simplified Chinese of the code), the core's through the same
-    /// lookup, and Settings → General and Privacy drawn in it, to build/l10n-shots/<code>/ (next to the app)
-    /// to look at: labels that don't fit, text left in English.
     static func testInterfaceLanguages() {
         let shots = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("l10n-shots")
         let pickedBefore = UIText.choice
@@ -584,7 +514,6 @@ enum SelfTest {
         for language in interfaceLanguages {
             UIText.choice = InterfaceLanguage.setting(for: language.code)
             let label = tr("界面语言", "Interface language"), common = SettingsPage.common.title
-            // The core's text through the same lookup ("Vertical" is Spanish and Portuguese too: compared with the .lproj).
             let core = AIConfig.Text(language: UIText.language).layout(.vertical)
             let lproj = InterfaceText.bundle(language.code, app: .main).flatMap { InterfaceText.translate("Vertical", in: $0) }
             check(UIText.language == language.code && label == language.interfaceLanguage && common == language.general
@@ -599,14 +528,13 @@ enum SelfTest {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for page in [SettingsPage.common, .privacy] {
                 let preview = SettingsModel(configURL: Config.defaultURL, persists: false)
-                preview.profileShownAs = "default"  // never the user's own profile name in a picture
+                preview.profileShownAs = "default"
                 SettingsImage.render(preview, page: page, to: folder.appendingPathComponent("\(page.rawValue).png")) { seconds in
                     _ = pump(timeout: seconds) { false }
                 }
             }
             check(FileManager.default.fileExists(atPath: folder.appendingPathComponent("common.png").path),
                   "\(language.name): Settings → Common drawn in it (\(folder.path))")
-            // The custom command editor: its "What it does" picker whole, segmented or a menu.
             let editor = folder.appendingPathComponent("command-editor.png")
             renderLight(CommandEditor(edit: CommandEdit(index: nil, command: CustomCommand(name: "sig", type: .snippet, text: "{name?}\n{date}")),
                                       others: []) { _ in true },
@@ -617,15 +545,14 @@ enum SelfTest {
 
     static func testLanguageDrag() {
         var config = (try? Config.load()) ?? .default
-        // The translate languages are dragged into order (Common since 0.7.5, #120: "Translate to", after the input languages).
         let japanese = OutputLanguage("ja")
         config.setOrder([OutputLanguage.english, japanese])
         config.rewriteStyles = []
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         model.config = config
-        config.setOrder([Language.english])  // one input chip above them
+        config.setOrder([Language.english])
         model.config = config
-        let host = NSHostingView(rootView: SettingsView(model: model, page: SettingsSpot.outputLanguages.page))  // its chips' page
+        let host = NSHostingView(rootView: SettingsView(model: model, page: SettingsSpot.outputLanguages.page))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
@@ -636,8 +563,6 @@ enum SelfTest {
         func handles(in view: NSView) -> [NSView] {
             (String(describing: Swift.type(of: view)).contains("HandleView") ? [view] : []) + view.subviews.flatMap(handles)
         }
-        // The translate languages' row is the first from the top with two handles (no rewrite style's chip above it):
-        // its two handles, left to right.
         let all = handles(in: host).map { ($0, $0.convert($0.bounds, to: nil)) }
         let rows = Dictionary(grouping: all) { Int(($0.1.midY / 4).rounded()) }.sorted { $0.key > $1.key }.map(\.value)
         guard !rows.isEmpty else { return check(false, "language chips have drag handles") }
@@ -652,7 +577,7 @@ enum SelfTest {
             NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: start.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
         }
-        let target = row[0].1.minX - 10  // left of the first chip
+        let target = row[0].1.minX - 10
         for event in [mouse(.leftMouseDragged, x: start.x - 20), mouse(.leftMouseDragged, x: target), mouse(.leftMouseUp, x: target)] {
             if let event { NSApp.postEvent(event, atStart: false) }
         }
@@ -669,24 +594,21 @@ enum SelfTest {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("config.json")
-        let own = (try? Config.load()) ?? .default  // the self-test's (`useOwnConfig`)
+        let own = (try? Config.load()) ?? .default
         try? own.write(to: url)
         let realBefore = try? Data(contentsOf: Config.userURL)
 
         let model = SettingsModel(configURL: url)
         check(model.canSave && model.config == own, "loads the config")
-        // A custom command named like a built-in (a `note` from before @note was built in) is hidden by it: the
-        // custom commands list marks it 「和内置命令重名，不会生效，请改名」.
         func custom(_ name: String) -> CustomCommand { CustomCommand(name: name, type: .prompt, prompt: "Reply.") }
-        check(["note", "Reminder", "open", "settings"].map(custom).allSatisfy(SettingsView.hiddenByBuiltIn)
-              && !["notes", "respond", "remind"].map(custom).contains(where: SettingsView.hiddenByBuiltIn),
+        check(["note", "Reminder", "open", "settings"].map(custom).allSatisfy { Config.default.isBuiltinName($0.name) }
+              && !["notes", "respond", "remind"].map(custom).contains { Config.default.isBuiltinName($0.name) },
               "custom commands a built-in hides are marked in the list, the others aren't")
         check(model.profiles.contains(own.awsProfile), "profile picker lists \(own.awsProfile) (\(model.profiles))")
         needing(.bedrock)
         model.aws.load(profile: model.config.awsProfile)
         check(model.credentialsReady, "credentials found: \(model.credentialStatus)")
         needing([])
-        // An AI command edited saves at once: @improve's summary (Settings → AI → AI commands), then restored.
         model.store.savePreset(.improve, name: "improve", summary: "Self-test summary", prompt: model.config.preset(.improve).prompt)
         let saved = (try? Config.load(from: url))?.presetCommands["improve"]?.summary
         check(saved == "Self-test summary", "editing @improve's summary saves at once (\(saved ?? "none"))")
@@ -697,8 +619,6 @@ enum SelfTest {
         check((try? Config.load(from: url))?.actionKey == model.config.actionKey, "the action key is saved")
         model.config.actionKey = key
         model.save()
-        // Changed elsewhere while the window is open (the input method's menu): read again, so the window's
-        // next save doesn't put the old value back.
         if var outside = try? Config.load(from: url) {
             outside.improveTranslates.toggle()
             try? outside.write(to: url)
@@ -711,7 +631,6 @@ enum SelfTest {
             model.reloadIfChanged()
         }
 
-        // The test button makes a live request with the window's settings.
         needing(.bedrock)
         model.runTest()
         _ = pump(timeout: 20) { model.testStatus != .running }
@@ -722,15 +641,11 @@ enum SelfTest {
         }
         needing([])
 
-        // Rendered offscreen (nothing appears on screen) for a visual check and the README: the
-        // self-test's config, read-only, on General.
         let list = dir.appendingPathComponent("jargon.txt")
         try? Data("# 我们组的\nbandwidth：精力\nLP\tLeadership Principles\n抓手 - 着力点\n".utf8).write(to: list)
         model.config.jargonFile = list.path
         model.refreshJargon()
         check(model.jargonExists && model.jargonCount == 3, "the user's jargon list is counted (\(model.jargonCount) terms)")
-        // The window follows the system language among those the app ships (its .lproj folders): Chinese only when it
-        // comes before English, Traditional Chinese in Traditional Chinese, a region in its language.
         let shipped = UIText.shipped
         let picks = [(["en-US", "zh-Hans-US"], "en"), (["zh-Hans-CN", "en-US"], "zh-Hans"), (["zh-Hant-TW", "en"], "zh-Hant"),
                      (["zh-HK"], "zh-Hant"), (["ja-JP", "zh-Hant-TW", "en"], "ja"), (["ko-KR"], "ko"), (["de-AT"], "de"),
@@ -738,12 +653,10 @@ enum SelfTest {
         let wrong = picks.filter { InterfaceLanguage.pick(preferred: $0.0, shipped: shipped) != $0.1 }
         check(shipped == InterfaceLanguage.builtIn + interfaceLanguages.map(\.code).sorted() && wrong.isEmpty,
               "the settings language follows the preferred languages (\(shipped); wrong: \(wrong); this Mac: \(UIText.systemLanguage))")
-        // Unless one is picked in the window: it applies at once and is saved.
         let pickedBefore = UIText.choice
         defer { UIText.choice = pickedBefore }
         for picked in ["en", "zh"] {
             model.setUILanguage(picked)
-            // The profile's line (keys found, where they are) in that language too.
             check(UIText.chinese == (picked == "zh") && (try? Config.load(from: url))?.uiLanguage == picked
                   && model.credentialsReady == bedrockReady,
                   "界面语言 \(picked): applies at once and is saved (\(model.credentialStatus))")
@@ -754,31 +667,26 @@ enum SelfTest {
         func render(_ name: String, chinese: Bool) {
             UIText.choice = chinese ? "zh" : "en"
             let preview = SettingsModel(configURL: Config.defaultURL, persists: false)
-            preview.profileShownAs = "default"  // README images are public: not the user's own profile name
+            preview.profileShownAs = "default"
             if chinese {
-                // The Chinese README's: pinyin and English, translating into English.
                 preview.config.setOrder([Language.chinese, .english])
             } else {
-                // The English README's: someone who writes English, translating into Spanish, French and German.
                 preview.config.setOrder([Language.english])
                 preview.config.setOrder(["es", "fr", "de"].map(OutputLanguage.init))
                 preview.config.uiLanguage = "en"
             }
-            // The checks behind the banners and the sidebar's dots: stand-ins that find nothing wrong, never this Mac's
-            // own probes, whose findings differ from Mac to Mac.
             let rig = AssistantRig(snapshotDirectory, name: "\(name)-checks.json", config: assistantSampleConfig)
             defer { rig.restore() }
             let fine = sampleAssistant(rig, fine: true)
             fine.dismissPreview()
-            // Common, the page the window opens on: what the README's setup shows. Nothing is asked of the AI.
             SettingsImage.render(preview, page: .common, assistant: fine,
                                  to: snapshotDirectory.appendingPathComponent("\(name).png")) { seconds in
                 _ = pump(timeout: seconds) { false }
             }
             check(fine.allFine, "the README's Settings: no banner or dot (\(name): \(fine.issues.map(\.element.title)))")
         }
-        render("6-settings", chinese: true)  // README
-        render("6-settings-en", chinese: false)  // README (docs/en)
+        render("6-settings", chinese: true)
+        render("6-settings-en", chinese: false)
         UIText.choice = pickedBefore
         testLanguageDrag()
         testLanguageSwitchRedraws(in: snapshotDirectory)
@@ -788,7 +696,6 @@ enum SelfTest {
         testCommandTriggerText()
         check(SettingsView.version?.isEmpty == false, "the window ends with the version (AllInOneIME \(SettingsView.version ?? "?"))")
 
-        // A config file that doesn't parse is shown as an error and never overwritten.
         try? Data("{ broken".utf8).write(to: url)
         let broken = SettingsModel(configURL: url)
         broken.config.improveTranslates.toggle()
@@ -799,7 +706,6 @@ enum SelfTest {
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
     }
 
-    /// Runs `work` while pumping the main run loop (the self-test is synchronous main-thread code).
     static func runAsync<T>(_ timeout: TimeInterval, _ work: @escaping () async throws -> T) -> T? {
         var result: T?
         var done = false
@@ -811,7 +717,6 @@ enum SelfTest {
         return result
     }
 
-    /// Waits for a live conversion to finish; returns false (and records a failure) if it failed.
     static func finishConversion(_ controller: AllInOneIMEInputController, _ what: String) -> Bool {
         let started = Date()
         _ = pump(timeout: 20) { if case .translating = controller.composer.phase { return false } else { return true } }
@@ -824,14 +729,11 @@ enum SelfTest {
         return controller.composer.phase == .choosing
     }
 
-    /// Refining the results: @improve a long English sentence, then "shorter" typed in level two and ⇧⏎ asks again with
-    /// the results as context; the new versions are shorter, the header names the step, Esc goes back to the results
-    /// before it, secure input refuses a refine like any request, and a pick inserts the refined text.
     static func testRefine(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("refine the results: shorter (live Bedrock)", needs: [.composing, .bedrock])
         func versions() -> [String] { controller.composer.choices.filter { $0.kind == .version }.map(\.text) }
         func average(_ lines: [String]) -> Double { lines.isEmpty ? 0 : Double(lines.map(\.count).reduce(0, +)) / Double(lines.count) }
-        tapShift(controller, client)  // English: the sentence and the instruction are typed as letters
+        tapShift(controller, client)
         improve(controller, client)
         let sentence = "i wanted to let you know that the meeting we planned for tomorrow morning has been moved to "
             + "three in the afternoon because the big room was not available and several people could not join earlier"
@@ -848,7 +750,7 @@ enum SelfTest {
         check(controller.composer.refineLine == "shorter" && typing.inputText == "修改 › shorter▏" && controller.composer.phase == .choosing,
               "letters start the refine line, the results stay (\(typing.inputText ?? "no line"))")
         check(typing.footer.hasPrefix("⇧⏎ 修改 · ⏎ 上屏"), "the footer says ⇧⏎ refines, ⏎ inserts (\(typing.footer))")
-        readmeSnapshot("refine-typing", controller, client, in: snapshotDirectory)  // release notes
+        readmeSnapshot("refine-typing", controller, client, in: snapshotDirectory)
         check(shiftEnter(controller, client) && controller.composer.isRefining, "⇧⏎ runs the refine")
         if finishConversion(controller, "refine: shorter") {
             let after = versions()
@@ -856,18 +758,15 @@ enum SelfTest {
                   String(format: "the refined versions are shorter (%.0f → %.0f characters on average)", average(before), average(after)))
             let header = controller.panelModel().headerText ?? ""
             check(header == "已修改：shorter", "the header names the step (\(header))")
-            readmeSnapshot("refine", controller, client, in: snapshotDirectory)  // release notes
+            readmeSnapshot("refine", controller, client, in: snapshotDirectory)
             check(controller.panelModel().footer.contains("Esc 上一版"), "the footer offers the step back (\(controller.panelModel().footer))")
-            // Esc: the results before it, as they were.
             _ = escape(controller, client)
             check(controller.composer.result == beforeResult && controller.composer.refineHistory.isEmpty
                   && controller.composer.phase == .choosing, "Esc goes back to the results before the refine")
-            // The same refine again comes from the cache.
             type("shorter", controller, client)
             _ = shiftEnter(controller, client)
             _ = pump(timeout: 2) { controller.composer.phase == .choosing }
             check(controller.composer.phase == .choosing && versions() == after, "the same refine again is answered from the cache")
-            // Secure input refuses a refine like any request: the results stay, the instruction comes back.
             controller.services.secureInputActive = { true }
             type("warmer", controller, client)
             _ = shiftEnter(controller, client)
@@ -875,19 +774,17 @@ enum SelfTest {
             check(refusal.contains("安全输入") && versions() == after && controller.composer.refineText == "warmer"
                   && controller.panelModel().status == .error(refusal), "secure input refuses the refine (\(refusal))")
             controller.services.secureInputActive = { false }
-            _ = escape(controller, client)  // clears the line
+            _ = escape(controller, client)
             let first = controller.composer.choices[controller.composer.highlighted].text
             _ = press(controller, client, "1", code: 0x12)
             check(client.inserted.last == first && controller.preedit.isEmpty && !controller.composer.isComposing,
                   "1 inserts the refined version: \(client.inserted.last ?? "")")
         }
         controller.commitComposition(client)
-        tapShift(controller, client)  // back to Chinese
-        _ = pump(timeout: 3) { controller.panelModel().detail == nil }  // the 中 (Chinese mode) notice
+        tapShift(controller, client)
+        _ = pump(timeout: 3) { controller.panelModel().detail == nil }
     }
 
-    /// @improve with English typed in English mode → English polish (and English rewrites, incl. jargon,
-    /// 黑话); Chinese output; the default input mode.
     static func testEnglishAndOutput(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                                      snapshotDirectory: URL) {
         section("English input → English polish + 黑话 (live Bedrock)", needs: [.composing, .bedrock])
@@ -905,7 +802,6 @@ enum SelfTest {
         check(controller.panelModel().status == draftHint(controller, input: .english),
               "the hint names the action key (\(controller.panelModel().status))")
         snapshot("7a-english-draft", in: snapshotDirectory)
-        // ← moves the cursor in the command's text, and the app's caret with it; End back to the end.
         let end = client.markedSelection.location
         for _ in 0..<4 { _ = press(controller, client, "", code: VirtualKey.left) }
         check(client.markedSelection.location == end - 4 && controller.preedit == "improve › " + sentence + " ",
@@ -922,7 +818,6 @@ enum SelfTest {
             check(!rewrites.isEmpty && rewrites.allSatisfy { !$0.text.containsHan }, "rewrites stay in English")
             check(rewrites.contains { $0.kind == .rewrite("黑话") }, "黑话 rewrite present")
             readmeSnapshot("7-english-light", controller, client, in: snapshotDirectory)
-            // The user's own jargon list: the jargon (黑话) row notes what the list's terms in it mean.
             let jargonFile = snapshotDirectory.appendingPathComponent("jargon.txt"), jargonBefore = settings.jargonFile
             try? Data("bandwidth：精力、时间\nminor issue：小问题（其实很严重）\n".utf8).write(to: jargonFile)
             settings.jargonFile = jargonFile.path
@@ -931,7 +826,7 @@ enum SelfTest {
                 let comment = controller.panelModel().rows[row].comment
                 check(comment == (note.map { "黑话 · \($0)" } ?? "黑话"), "黑话 row explains the user's terms: \(comment)")
             }
-            settings.jargonFile = jargonBefore  // the self-test's (none), never the user's
+            settings.jargonFile = jargonBefore
             try? FileManager.default.removeItem(at: jargonFile)
             _ = space(controller, client)
             check(client.inserted.last == versions.first?.text, "Space inserts the first polished version")
@@ -959,7 +854,7 @@ enum SelfTest {
             _ = enter(controller, client)
             check(client.inserted.last == highlighted, "Enter inserts the highlighted line (\(highlighted))")
         }
-        if controller.composer.isComposing { controller.commitComposition(client) }  // after a failure
+        if controller.composer.isComposing { controller.commitComposition(client) }
         settings.outputLanguage = .english
 
         section("default input mode", needs: .composing)
@@ -974,8 +869,6 @@ enum SelfTest {
         check(!controller.composer.engineState.isAsciiMode, "default back to Chinese")
     }
 
-    /// Hold fn: audio (synthesized speech played from a file instead of the
-    /// microphone) is recognized on the Mac and inserted, or continues an @improve draft.
     static func testVoice(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                           snapshotDirectory: URL) {
         section("voice input (on-device recognition of synthesized speech)", needs: .composing)
@@ -1023,13 +916,9 @@ enum SelfTest {
         defer { controller.services.isVoiceKeyHeld = SessionServices.macVoiceKeyHeld }
         func voiceKey(down: Bool) {
             holding = down
-            // As the system reports it: fn's key code, with the function flag while it is down.
             let flags: NSEvent.ModifierFlags = down ? .function : []
             _ = controller.handle(event("", code: VirtualKey.function, flags: flags, type: .flagsChanged), client: client)
         }
-        /// Holds the key for the length of the file, then releases it and waits for the transcript.
-        /// With `sendWhileHolding`, Return is pressed before the key is released: the recording stops
-        /// and the sentence goes to the model once the transcript is final.
         func dictate(_ url: URL, snapshotName: String? = nil, snapshotAt: Int = 4, sendWhileHolding: Bool = false) -> Bool {
             controller.voiceFile = (url, speed: 1)
             let seconds = (try? AVAudioFile(forReading: url)).map { Double($0.length) / $0.processingFormat.sampleRate } ?? 2
@@ -1072,25 +961,21 @@ enum SelfTest {
             try? FileManager.default.removeItem(at: englishAudio)
         }
 
-        // A tap is not dictation: released before the hold is confirmed, nothing is recorded. It says how to talk only
-        // where macOS does nothing on fn (System Settings → Keyboard, as this Mac has it: `Composer.fnKeyAction`).
         controller.voiceFile = (chineseAudio, speed: 1)
         voiceKey(down: true)
         voiceKey(down: false)
         let tapNotice = controller.panelModel().detail
-        _ = pump(timeout: 0.5) { false }  // past the arming delay
+        _ = pump(timeout: 0.5) { false }
         controller.voiceFile = nil
         check(controller.composer.voice == .off && controller.composer.draft.isEmpty && tapNotice == (VoiceInput.fnKeyAction == .nothing ? "按住 fn 说话" : nil),
               "a quick tap of fn records nothing, and shows the hint where macOS does nothing on fn")
-        _ = pump(timeout: 3) { controller.panelModel().detail == nil }  // let the hint expire
+        _ = pump(timeout: 3) { controller.panelModel().detail == nil }
 
-        // Without a command, what was said goes straight into the text.
         if dictate(chineseAudio) {
             check(client.inserted.last?.wordingKey.contains("不舒服") == true && controller.preedit.isEmpty
                   && !controller.composer.isComposing, "without a command the transcript is inserted: \(client.inserted.last ?? "")")
         }
 
-        // Chinese mode: Chinese speech continues an @improve draft, the action key translates it.
         needing([.composing, .bedrock])
         improve(controller, client)
         let before = controller.composer.draft
@@ -1105,13 +990,11 @@ enum SelfTest {
         }
         controller.commitComposition(client)
 
-        // English mode with Return as the action key: English speech continues an English @improve
-        // draft; Return while still holding fn sends it as soon as it is recognized.
         settings.actionKey = .enter
         controller.applySettings()
         tapShift(controller, client)
         improve(controller, client)
-        if dictate(englishAudio, snapshotName: "8-voice-english", snapshotAt: 17, sendWhileHolding: true) {  // README (docs/en)
+        if dictate(englishAudio, snapshotName: "8-voice-english", snapshotAt: 17, sendWhileHolding: true) {
             let draft = controller.composer.draft
             check(controller.composer.isLatinDraft && draft.lowercased().contains("blocker"), "English transcript: \(draft)")
             if finishConversion(controller, "voice + Return → English polish") {
@@ -1126,14 +1009,12 @@ enum SelfTest {
         controller.applySettings()
         needing(.composing)
 
-        // A key with fn (fn-⌫, forward delete: a key while fn is down) is not dictation, and fn's release says nothing.
         controller.voiceFile = (chineseAudio, speed: 1)
         voiceKey(down: true)
         _ = press(controller, client, "\u{F728}", code: VirtualKey.forwardDelete, flags: .function)
-        _ = pump(timeout: 0.5) { false }  // past the arming delay
+        _ = pump(timeout: 0.5) { false }
         check(controller.composer.voice == .off, "a key with fn doesn't start a recording")
         voiceKey(down: false)
-        // A key during dictation cancels it.
         voiceKey(down: true)
         _ = pump(timeout: 1) { if case .listening = controller.composer.voice { return true } else { return false } }
         _ = escape(controller, client)
@@ -1143,9 +1024,6 @@ enum SelfTest {
         controller.commitComposition(client)
     }
 
-    /// @ commands through the controller, with ⏎ as the action key: the palette, @question (live
-    /// Bedrock) and ⌘C, @agent (starts nothing here), @open as you type (real Spotlight and folder
-    /// listings; nothing is opened), and "@name" mentions.
     static func testCommands(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("@ commands (live Bedrock, Spotlight)", needs: .composing)
         var opened: [String] = [], terminal: [String] = [], copied: [String] = []
@@ -1153,9 +1031,9 @@ enum SelfTest {
         controller.openItem = { opened.append($0) }
         var agentArguments: [[String]] = []
         controller.services.runInTerminal = { agentArguments.append($0); terminal.append($1) }
-        controller.services.startAgent = { _ in "selftest" }  // never a real background task
+        controller.services.startAgent = { _ in "selftest" }
         controller.copyText = { copied.append($0) }
-        controller.services.programInstalled = { _ in true }  // @agent runs here even without its agent
+        controller.services.programInstalled = { _ in true }
         controller.setCommands(Command.catalog(controller.services.loadSettings().customCommands), recheck: true)
         controller.composer.commands = Command.catalog(controller.services.loadSettings().customCommands)
         defer {
@@ -1163,28 +1041,26 @@ enum SelfTest {
             controller.services.runInTerminal = saved.runInTerminal
             controller.copyText = saved.copyText
         }
-        func at() { _ = press(controller, client, "@", code: 0x13, flags: .shift) }  // ⇧2
+        func at() { _ = press(controller, client, "@", code: 0x13, flags: .shift) }
         func copy() { _ = press(controller, client, "c", code: 0x08, flags: .command) }
         func live(_ what: String) -> [SearchResult] {
             _ = pump(timeout: 5) { !controller.composer.currentLiveResults.isEmpty }
             return controller.composer.currentLiveResults
         }
-        // Lets a notice from before (the 中 / 英 mode switch, Claude Code opened in Terminal) expire: not in the README images.
         func settle() { _ = pump(timeout: 6) { controller.panelModel().detail == nil } }
 
         settle()
         at()
         let commands = controller.panelModel().rows.map(\.text)
-        // One @'s list for the key alone: the commands by name alone (the trigger was just typed), seven shown.
         check(controller.preedit == "@" && commands == ["improve", "translate", "question", "agent", "open", "reply", "note"],
               "@ opens one @'s list, the commands first (\(commands))")
         readmeSnapshot("10-palette", controller, client, in: snapshotDirectory)
         type("q", controller, client)
         _ = enter(controller, client)
         check(controller.preedit == "question › ", "⏎ picks @question ('\(controller.preedit)')")
-        type("shenmeshiliangzijisuan", controller, client)  // 什么是量子计算: what is quantum computing
+        type("shenmeshiliangzijisuan", controller, client)
         needing([.composing, .bedrock])
-        _ = enter(controller, client)  // converts the pinyin and asks
+        _ = enter(controller, client)
         if finishConversion(controller, "@question") {
             let answer = controller.composer.choices.last
             check(answer?.kind == .answer && answer?.text.containsHan == true && controller.composer.chatRounds.first?.question.hasPrefix("什么") == true,
@@ -1198,21 +1074,18 @@ enum SelfTest {
         controller.commitComposition(client)
         needing(.composing)
 
-        // A name's start and Tab pick the command (Space after a part of a name is a space: one @).
         at()
         type("ag", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
-        type("bangwoxiegeshellxiaojiaoben", controller, client)  // 帮我写个shell小脚本: write me a small shell script
+        type("bangwoxiegeshellxiaojiaoben", controller, client)
         let insertedBefore = client.inserted
         _ = enter(controller, client)
         check(terminal.count == 1 && terminal.first?.hasPrefix("帮我写") == true && client.inserted == insertedBefore
               && controller.preedit.isEmpty && !controller.composer.isComposing,
               "@agent starts a Claude Code session with the text, inserts nothing (\(terminal) | \(controller.panelModel().detail ?? "-"))")
         check(agentArguments.first == ["claude", "--"], "…as `claude -- <text>` (\(agentArguments))")
-        // While secure input is on it doesn't start: the text stays in the draft until it is off.
         let secureInput = controller.services.secureInputActive
         controller.services.secureInputActive = { true }
-        // The whole name and Space write it, as "@agent " always did.
         at()
         type("agent", controller, client)
         _ = space(controller, client)
@@ -1224,8 +1097,6 @@ enum SelfTest {
         _ = enter(controller, client)
         check(terminal.count == 2 && terminal.last == "你好" && controller.preedit.isEmpty,
               "…and starts it once secure input is off (\(terminal))")
-        // Another agent picked in Settings whose program isn't on this Mac: @agent goes with the next key, without the
-        // text field becoming active again; picked back, it's there again.
         let installedBefore = controller.services.programInstalled
         controller.services.programInstalled = { $0 == "claude" }
         func nextKey() {
@@ -1253,11 +1124,10 @@ enum SelfTest {
               "@open shows Calculator as you type (\(found.prefix(3).map(\.path)))")
         let shownAs = controller.panelModel().rows.first?.text
         check(shownAs == "计算器", "…under its Chinese name in a Chinese interface (\(shownAs ?? "-"))")
-        // README images are public: the panel shows only what ships with macOS, never the user's own files.
         let shipped = found.filter { $0.path.hasPrefix("/System/Applications/") }
         controller.perform(controller.composer.receiveLive(shipped, for: controller.composer.liveQuery ?? ""), client: client)
         readmeSnapshot("12-open", controller, client, in: snapshotDirectory)
-        let userHistory = UserDefaults.standard.data(forKey: OpenHistoryStore.key)  // only read
+        let userHistory = UserDefaults.standard.data(forKey: OpenHistoryStore.key)
         _ = enter(controller, client)
         check(opened == ["/System/Applications/Calculator.app"] && controller.preedit.isEmpty
               && !controller.composer.engineState.isAsciiMode, "⏎ opens it, inserts nothing, and Chinese is back")
@@ -1274,7 +1144,7 @@ enum SelfTest {
         check(listed.first?.name == "Utilities" && listed.first?.isFolder == true
               && listed.dropFirst().allSatisfy { $0.path.hasSuffix(".app") },
               "a path lists the folder, folders first (\(listed.map(\.name)))")
-        readmeSnapshot("12b-open-path", controller, client, in: snapshotDirectory)  // only macOS's own apps in there
+        readmeSnapshot("12b-open-path", controller, client, in: snapshotDirectory)
         typePath("Util")
         let folders = live("/System/Applications/Util")
         check(folders.first?.name == "Utilities" && folders.first?.isFolder == true, "typing narrows it (\(folders.map(\.name)))")
@@ -1288,8 +1158,6 @@ enum SelfTest {
         _ = enter(controller, client)
         check(opened.last == "/System/Applications/Utilities/Terminal.app", "⏎ opens it")
 
-        // A web address: "https://…" is only the browser's row; ⏎ opens it there, and it isn't kept in
-        // the @open history (what that history ranks are files).
         at()
         type("o", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
@@ -1301,10 +1169,6 @@ enum SelfTest {
         check(opened.last == "https://example.com" && !controller.services.loadOpenHistory().entries.contains { $0.path.hasPrefix("https:") },
               "⏎ opens it in the browser, not kept in the history")
 
-        // Apps by their Chinese names (Spotlight knows them by the system language's only), several keywords
-        // across those names too, and Finder and the standard folders by theirs; an app or folder found, so no
-        // full-text search adds the user's documents. An English interface shows each as Finder names it (Image
-        // Playground, not its bundle's "Playground"). ⌃V puts the Chinese into the draft (a stand-in clipboard).
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let finderApp = "/System/Library/CoreServices/Finder.app", imagePlayground = "/System/Applications/Image Playground.app"
         var byChineseName = [("计算器", "/System/Applications/Calculator.app", "计算器"),
@@ -1332,8 +1196,6 @@ enum SelfTest {
             _ = escape(controller, client)
         }
         controller.readClipboard = { .none }
-        // Typed in letters, Finder (listed with the apps first), and nothing from Python's folders (compiled
-        // files, caches, packages) that is named like it.
         at()
         type("o", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
@@ -1343,8 +1205,6 @@ enum SelfTest {
               && !finder.contains { FileSearchRanking.isNoise($0.path) },
               "@open finder shows Finder, nothing from Python's folders (\(finder.prefix(3).map(\.path)))")
         _ = escape(controller, client)
-        // One letter isn't searched as it is typed (most paths have an "a" in them: seconds of Spotlight); ⏎ searches it.
-        // The rows after ⏎ are drawn as when typing: a web address opens in the browser, a content match says so.
         let (searchFiles, instantResults) = (controller.services.searchFiles, controller.services.instantResults)
         var searched: [String] = []
         let mention = SearchResult(name: "notes.txt", path: "/tmp/notes.txt", matchedContent: true)
@@ -1352,7 +1212,7 @@ enum SelfTest {
             searched.append(query)
             return query == "a" ? [SearchResult.web("example.com")!, mention] : [mention]
         }
-        controller.services.instantResults = { _, _ in [] }  // only the stand-in's rows: no app of this Mac's for "a"
+        controller.services.instantResults = { _, _ in [] }
         at()
         type("o", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
@@ -1368,7 +1228,6 @@ enum SelfTest {
         _ = escape(controller, client)
         _ = escape(controller, client)
         check(controller.preedit.isEmpty, "Esc twice: back to the draft, then nothing")
-        // Only content matches as you type: ⏎ doesn't open the first, it lists them to pick from.
         at()
         type("o", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
@@ -1385,7 +1244,6 @@ enum SelfTest {
         (controller.services.searchFiles, controller.services.instantResults) = (searchFiles, instantResults)
         check(controller.preedit.isEmpty, "…Esc twice: nothing left")
 
-        // "@" with a letter no command starts with is one @'s text (a mention, say): Esc puts it in as typed.
         at()
         let insertedBeforeMention = client.inserted
         type("z", controller, client)
@@ -1397,20 +1255,14 @@ enum SelfTest {
         controller.commitComposition(client)
     }
 
-    /// @note and @reminder through the controller, with stand-ins for Notes and Reminders (nothing is
-    /// saved or added for real): what they get, the notices, the reminder's row to confirm (read by
-    /// the real parser, by the real clock), that secure input doesn't hold them back, and that a text that
-    /// couldn't be saved comes back: into the draft, or onto the clipboard when something else is being
-    /// typed or its text field is gone.
     static func testNotesAndReminders(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                                       snapshotDirectory: URL) {
         section("@note, @reminder (stand-ins for Notes and Reminders)", needs: .composing)
         var notes: [String] = [], reminders: [ReminderDraft] = [], copied: [String] = []
         var failure: Error?
-        var held = false  // a save waits while this is set (something is typed meanwhile)
+        var held = false
         let saved = (controller.services.noteDestination, controller.services.addReminder, controller.services.parseReminder, controller.services.secureInputActive,
                      controller.readClipboard, controller.copyText)
-        // Notes, as the settings have it by default: a stand-in for it.
         controller.services.noteDestination = { _ in
             StandInNotes { text in
                 while held { try await Task.sleep(nanoseconds: 10_000_000) }
@@ -1424,7 +1276,6 @@ enum SelfTest {
             reminders.append(reminder)
         }
         controller.copyText = { copied.append($0) }
-        // The menu bar panel hears of saves from Notes and Reminders themselves, never from these stand-ins.
         @MainActor final class Tally { var count = 0 }
         let posted = Tally()
         let observers = [Notification.Name.allInOneIMENoteSaved, .allInOneIMEReminderAdded].map { name in
@@ -1439,7 +1290,6 @@ enum SelfTest {
         }
         func at() { _ = press(controller, client, "@", code: 0x13, flags: .shift) }
         func tab() { _ = press(controller, client, "\t", code: VirtualKey.tab) }
-        /// "@n", Tab and `pinyin` typed into `field`.
         func note(_ pinyin: String, in c: AllInOneIMEInputController, _ field: FakeTextClient) {
             _ = press(c, field, "@", code: 0x13, flags: .shift)
             type("n", c, field)
@@ -1449,11 +1299,9 @@ enum SelfTest {
         func notice() -> String? { controller.panelModel().detail }
         func settle() { _ = pump(timeout: 6) { notice() == nil } }
         let insertedBefore = client.inserted
-        // Times with the 24-hour clock: pinned for the README images (`UIText.clock24`; checked below unpinned).
         let clock24 = UIText.clock24 ?? ReminderDraft.systemUses24HourClock
         func clock(_ hour: Int) -> String { ReminderDraft.clock(hour: hour, minute: 0, chinese: true, clock24: clock24) }
 
-        // @note: "@n" offers it, ⏎ saves, nothing goes in.
         settle()
         at()
         type("n", controller, client)
@@ -1471,13 +1319,11 @@ enum SelfTest {
               "⏎ inserts nothing, clears the draft and says 「正在存到备忘录…」 at once (\(notice() ?? "no notice"))")
         check(pump(timeout: 2) { notice() == "已存到备忘录" } && notes == ["你好"],
               "the text goes to Notes, then 「已存到备忘录」 (\(notes), \(notice() ?? "no notice"))")
-        // Secure input on (a password field elsewhere) doesn't hold it back: nothing goes to a model.
         controller.services.secureInputActive = { true }
         note("nihao", in: controller, client)
-        _ = enter(controller, client)  // converts the pinyin and saves
+        _ = enter(controller, client)
         check(pump(timeout: 2) { notes.count == 2 } && notes.last == "你好", "…also while secure input is on (\(notes))")
         controller.services.secureInputActive = saved.3
-        // ⌃V takes the clipboard's text, its lines too, shown with 「 ↵ 」; ⏎ saves it as it was.
         controller.readClipboard = { .text("牛奶\n鸡蛋\n面包") }
         note("", in: controller, client)
         check(press(controller, client, "v", code: 0x09, flags: .control) && pump(timeout: 1) { controller.preedit == "note › 牛奶 ↵ 鸡蛋 ↵ 面包" } && notes.count == 2,
@@ -1486,8 +1332,6 @@ enum SelfTest {
         _ = enter(controller, client)
         check(pump(timeout: 2) { notes.count == 3 } && notes.last == "牛奶\n鸡蛋\n面包",
               "…and ⏎ again saves its three lines (\(notes.last.map { $0.replacingOccurrences(of: "\n", with: "⏎") } ?? "-"))")
-        // The note's body is escaped HTML, a line per line, its runs of spaces kept; the text reaches a script
-        // as its argument, never as its source, off the main thread; the scripts compile (none is sent to Notes here).
         check(NotesBridge.html("a<b> & \"c\"\n\nd") == "<div>a&lt;b&gt; &amp; &quot;c&quot;</div><div><br></div><div>d</div>"
               && NotesBridge.html("牛奶\r\n鸡蛋  面包") == "<div>牛奶</div><div>鸡蛋&nbsp;&nbsp;面包</div>",
               "the note's body is escaped HTML, a line per line")
@@ -1501,7 +1345,6 @@ enum SelfTest {
             return NSAppleScript(source: source)?.compileAndReturnError(&error) == true
         }, "the Notes scripts compile")
 
-        // @reminder: read by the real parser, shown to confirm, then added.
         settle()
         at()
         type("r", controller, client)
@@ -1509,7 +1352,6 @@ enum SelfTest {
         check(both.prefix(2) == ["reply", "reminder"], "@r offers @reply and @reminder first (\(both))")
         type("em", controller, client)
         let rows = controller.panelModel().rows
-        // The command its letters start comes first; one @'s other rows for the text follow it.
         check(rows.first?.text == "reminder" && rows.first?.comment == "加到提醒事项，时间直接写在里面"
               && controller.panelModel().highlighted == 0,
               "@rem offers @reminder first (\(rows.map(\.text)), \(rows.first?.comment ?? "-"))")
@@ -1547,8 +1389,6 @@ enum SelfTest {
               && controller.preedit.isEmpty && !controller.composer.isComposing,
               "⏎ adds it, due tomorrow 15:00 (\(reminders.map { "\($0.title) · \(UIText.when($0))" }))")
         check(pump(timeout: 2) { notice() == "已加到提醒事项：" + tomorrowAt3 }, "notice: \(notice() ?? "none")")
-        // The clock override: the README images' 24-hour times on any Mac; unpinned (nil), the Mac's own setting
-        // (System Settings → General → Date & Time), as for the user.
         let added = ReminderDraft(title: "给张三打电话", due: threePM, hasTime: true, date: threePMDate)
         let pinnedClock = UIText.clock24
         let shown = [nil, false, true].map { (clock: Bool?) -> String in
@@ -1560,8 +1400,6 @@ enum SelfTest {
               && shown[0] == (ReminderDraft.systemUses24HourClock ? shown[2] : shown[1]),
               "times: 24-hour when pinned, 12-hour when set so, the Mac's otherwise (this Mac: \(shown[0]))")
 
-        // How the row shows a day, no date and a time that is over (stand-ins for the parser); Space, 1
-        // and ⏎ add it; secure input doesn't hold it back.
         func confirmRow(_ reminder: ReminderDraft) -> PanelModel.Row? {
             controller.services.parseReminder = { _ in reminder }
             at()
@@ -1593,8 +1431,6 @@ enum SelfTest {
               "a day: 「\(dayComment)」")
         _ = enter(controller, client)
         check(pump(timeout: 2) { reminders.count == 4 } && reminders.last == day, "⏎ adds it")
-        // Only a time: nothing to be reminded of. ⏎ and Space go back to the text, like Esc (they don't type the
-        // time into the app).
         check(confirmRow(ReminderDraft(title: "", due: threePM, hasTime: true)) == nil
               && controller.composer.phase == .failed(Composer.Messages.chinese.reminderWithoutTitle)
               && controller.panelModel().footer == "Esc 返回修改",
@@ -1602,7 +1438,7 @@ enum SelfTest {
         _ = enter(controller, client)
         check(controller.composer.phase == .drafting && controller.preedit == "reminder › 你好" && client.inserted == insertedBefore,
               "⏎ goes back to the text (\(controller.preedit))")
-        _ = enter(controller, client)  // read again: still only a time
+        _ = enter(controller, client)
         _ = space(controller, client)
         check(controller.composer.phase == .drafting && client.inserted == insertedBefore, "so does Space")
         _ = enter(controller, client)
@@ -1610,9 +1446,6 @@ enum SelfTest {
         check(controller.composer.phase == .drafting, "and Esc")
         _ = escape(controller, client)
 
-        // What couldn't be saved is never lost. Not allowed to control Notes: the note comes back as the draft it
-        // was, the notice says where to allow it (and stays up longer); ⏎ then saves it. Going to System Settings
-        // takes the focus, which commits the draft: its text is on the clipboard too, and the notice says so.
         failure = NotesBridge.NotesError.notPermitted
         var copies = copied.count
         note("nihao", in: controller, client)
@@ -1624,7 +1457,6 @@ enum SelfTest {
         failure = nil
         _ = enter(controller, client)
         check(pump(timeout: 2) { notes.count == 4 } && notes.last == "你好" && controller.preedit.isEmpty, "…and ⏎ saves it then")
-        // Not allowed to use Reminders: the text it was read from comes back, and goes onto the clipboard.
         failure = RemindersBridge.RemindersError.notPermitted
         copies = copied.count
         _ = confirmRow(day)
@@ -1634,7 +1466,6 @@ enum SelfTest {
               && reminders.count == 4 && copied.count == copies + 1 && copied.last == "你好",
               "without permission the reminder's text comes back, and onto the clipboard: \(controller.preedit) | \(notice() ?? "-")")
         _ = escape(controller, client)
-        // No account for reminders (the Reminders app has to set one up first): the same.
         failure = RemindersBridge.RemindersError.noAccount
         copies = copied.count
         _ = confirmRow(day)
@@ -1644,7 +1475,6 @@ enum SelfTest {
               && reminders.count == 4 && copied.count == copies + 1 && copied.last == "你好",
               "no account: the reminder's text comes back, and onto the clipboard (\(notice() ?? "-"))")
         _ = escape(controller, client)
-        // A failure the user can't fix (a script error): back in the draft only.
         failure = NotesBridge.NotesError.failed(number: -1743)
         copies = copied.count
         note("nihao", in: controller, client)
@@ -1652,7 +1482,6 @@ enum SelfTest {
         check(pump(timeout: 2) { controller.preedit == "note › 你好" && notice() == "没有存到备忘录（错误 -1743）" } && copied.count == copies,
               "a script error: back in the draft, not on the clipboard (\(notice() ?? "no notice"))")
         _ = escape(controller, client)
-        // Something else is being typed when it fails: the text goes to the clipboard, and the notice says so.
         held = true
         failure = NotesBridge.NotesError.failed(number: -1728)
         copies = copied.count
@@ -1664,8 +1493,6 @@ enum SelfTest {
         check(pump(timeout: 2) { copied.count == copies + 1 && copied.last == "你好" && notice() == onClipboard } && controller.preedit == "wo",
               "while something else is typed, it goes to the clipboard: \(notice() ?? "no notice") (typing: \(controller.preedit))")
         _ = escape(controller, client)
-        // Its text field went away meanwhile (IMK closed that controller): the clipboard too, the notice near the
-        // pointer, and nothing kept the controller alive.
         held = true
         let otherClient = FakeTextClient()
         var other = AllInOneIMEInputController(server: controller.server(), delegate: nil, client: nil)
@@ -1682,7 +1509,7 @@ enum SelfTest {
             field.ensureEngine()
             field.applySettings()
             note("", in: field, otherClient)
-            _ = press(field, otherClient, "v", code: 0x09, flags: .control)  // ⌃V: the clipboard's text in
+            _ = press(field, otherClient, "v", code: 0x09, flags: .control)
             _ = pump(timeout: 1) { field.preedit == "note › 买牛奶" }
             _ = enter(field, otherClient)
             field.inputControllerWillClose()
@@ -1693,9 +1520,6 @@ enum SelfTest {
               "its text field gone, it goes to the clipboard and the notice shows by itself (\(copied.last ?? "-"))")
         check(closed == nil, "the save kept no controller alive")
         failure = nil
-        // A note with line breaks is never typed into the app as it is (in a terminal each line would run as a
-        // command): when the app ends the composition, the field loses focus or ⇧⏎ asks for it as typed, its text
-        // goes to the clipboard and a notice says the note wasn't saved. In a terminal's field of its own.
         let terminalClient = FakeTextClient()
         terminalClient.bundleIDOverride = "com.mitchellh.ghostty"
         if let terminal = AllInOneIMEInputController(server: controller.server(), delegate: nil, client: nil) {
@@ -1710,7 +1534,6 @@ enum SelfTest {
             terminal.services.noteDestination = controller.services.noteDestination
             terminal.services.addReminder = controller.services.addReminder
             terminal.activateServer(terminalClient)
-            /// ⌃V in an empty @note: the clipboard's lines in the draft.
             func pending() -> Bool {
                 note("", in: terminal, terminalClient)
                 _ = press(terminal, terminalClient, "v", code: 0x09, flags: .control)
@@ -1731,7 +1554,6 @@ enum SelfTest {
             keptOnClipboard("the field loses focus") { terminal.deactivateServer(terminalClient) }
             terminal.activateServer(terminalClient)
             keptOnClipboard("⇧⏎") { _ = shiftEnter(terminal, terminalClient) }
-            // ⌘V pastes into the note there too, as in every app (#125, f0e4c60e): the terminal gets nothing; the note stays.
             let before = copied.count
             if pending() {
                 check(press(terminal, terminalClient, "v", code: 0x09, flags: .command) && copied.count == before
@@ -1741,9 +1563,7 @@ enum SelfTest {
             _ = escape(terminal, terminalClient)
             terminal.inputControllerWillClose()
         }
-        controller.activateServer(client)  // the field being typed in again
-        // A slow save (Notes launching, the first permission prompt): 「正在存到备忘录…」 stays up until the outcome
-        // replaces it, longer than a notice of its length (about 1.7 s), at most `progressNoticeLimit`.
+        controller.activateServer(client)
         held = true
         note("nihao", in: controller, client)
         _ = enter(controller, client)
@@ -1761,7 +1581,6 @@ enum SelfTest {
         held = false
         AllInOneIMEInputController.progressNoticeLimit = limit
         check(pump(timeout: 2) { notes.count == 6 }, "…and saved after all (\(notes.count) notes)")
-        // Told elsewhere when its field lost focus meanwhile (near the pointer here): 「正在存到备忘录…」 goes then too.
         held = true
         note("nihao", in: controller, client)
         _ = enter(controller, client)
@@ -1770,24 +1589,19 @@ enum SelfTest {
         check(pump(timeout: 2) { notes.count == 7 && CandidatePanel.shared.view.model.status == .hint("已存到备忘录") } && notice() == nil,
               "its field gone, the outcome shows by itself and the progress notice is taken down (\(notice() ?? "none"))")
         controller.activateServer(client)
-        _ = pump(timeout: 3) { !CandidatePanel.shared.isShowing }  // the notice near the pointer goes before the next section
+        _ = pump(timeout: 3) { !CandidatePanel.shared.isShowing }
         check(posted.count == 0, "the stand-ins post nothing for the menu bar panel (\(posted.count))")
         check(client.inserted == insertedBefore && !controller.composer.isComposing, "@note and @reminder inserted nothing")
         controller.commitComposition(client)
     }
 
-    /// `@imessage` with stand-ins for Contacts and Messages: nothing is read from the address book and
-    /// nothing is sent.
-    /// `@reportissue`: ⏎ shows what the page will hold (versions, kinds, counts: nothing of the user's), Esc goes back
-    /// to the title, ⏎ ⏎ opens GitHub's new-issue page with it (recorded here, never opened); nothing is inserted.
     static func testReportIssue(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("@reportissue (nothing opened)", needs: .composing)
-        _ = pump(timeout: 8) { controller.panelModel().detail == nil }  // a notice from before: not in the image
+        _ = pump(timeout: 8) { controller.panelModel().detail == nil }
         var opened: [String] = []
         let (saved, usesAI) = (controller.openItem, controller.composer.report.usesAI)
         controller.openItem = { opened.append($0) }
         controller.setCommands(Command.catalog([]), recheck: true)
-        // The template, no live request (the AI's draft is the core's tests'): what it shows is the same.
         (controller.composer.commands, controller.composer.report.usesAI) = (Command.catalog([]), { false })
         controller.composer.setInputMode(.english)
         defer {
@@ -1803,7 +1617,6 @@ enum SelfTest {
         check(controller.preedit == "reportissue › panel stuck", "@reporti Tab picks @reportissue, the title after it (\(controller.preedit))")
         _ = enter(controller, client)
         let model = controller.panelModel()
-        // What it fills in besides the title, as the panel says it (a list under the hint).
         let shown = model.statusText ?? ""
         check(controller.composer.phase == .choosing && opened.isEmpty && model.rows.first?.text == "panel stuck",
               "⏎ shows the issue first, nothing opened (\(model.rows.map(\.text)))")
@@ -1882,11 +1695,8 @@ enum SelfTest {
         check(recent == ["+1 555 0100"], "the handle is remembered for next time")
         _ = pump(timeout: 6) { controller.panelModel().detail == nil }
 
-        // The recent one comes first with nothing typed.
         start()
         check(found() == [Recipient(name: "张三", handle: "+1 555 0100")], "the recent recipient is offered at once")
-        // A number typed in full, without Contacts access. The rows of the text before (the recent one) stay listed until
-        // the search for the number answers (0.7.0: the rows no longer go blank on each key), with what it says.
         contacts = nil
         type("+15550199", controller, client)
         _ = pump(timeout: 3) { controller.composer.recipientNote != nil }
@@ -1896,7 +1706,6 @@ enum SelfTest {
                                                          "No access to Contacts: System Settings → Privacy & Security → Contacts → turn on AllInOneIME; or type a phone number or email")),
               "without Contacts: says so, a typed number still works (\(typed.map(\.handle)))")
         _ = enter(controller, client)
-        // Not allowed to control Messages: the notice says where to allow it.
         sender.error = MessageSendError.notPermitted
         type("hi", controller, client)
         _ = space(controller, client)
@@ -1908,7 +1717,6 @@ enum SelfTest {
         sender.error = nil
         _ = pump(timeout: 8) { controller.panelModel().detail == nil }
 
-        // Secure input: not sent.
         contacts = []
         let secureInput = controller.services.secureInputActive
         controller.services.secureInputActive = { true }
@@ -1926,8 +1734,6 @@ enum SelfTest {
         check(client.inserted == insertedBefore, "nothing went into the text field")
     }
 
-    /// The candidates in a row (`candidateLayout`): the panel is a line of cells under the caret, ← → move the
-    /// highlight and ↑↓ turn the page; in a column, → turns the page. Nothing is picked, so nothing is learned.
     static func testHorizontalCandidates(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("candidates in a row", needs: .composing)
         let panel = CandidatePanel.shared
@@ -1969,7 +1775,6 @@ enum SelfTest {
         check(controller.preedit.replacingOccurrences(of: " ", with: "") == "nihao" && client.inserted.last != first,
               "nothing was picked on the way (\(controller.preedit))")
 
-        // A long candidate is cut with "…", its cell no wider than what's left of it.
         let long = String(repeating: "这是一个很长很长的句子", count: 6)
         let fitted = CandidateView.fitted(NSAttributedString(string: long, attributes: [.font: CandidateView.Fonts.candidate]),
                                           width: CandidateView.Metrics.maxCellTextWidth)
@@ -1977,24 +1782,20 @@ enum SelfTest {
         check(fitted.string.hasSuffix("…") && width <= CandidateView.Metrics.maxCellTextWidth
               && width > CandidateView.Metrics.maxCellTextWidth - CandidateView.Fonts.candidate.pointSize * 2,
               "a long candidate is cut to fit, no gap after the … (\(Int(width)) of \(Int(CandidateView.Metrics.maxCellTextWidth)) pt)")
-        panel.hide()  // a scene of its own: as wide as its candidates, not as the pages before
+        panel.hide()
         panel.show(PanelModel(rows: ["你好", long, "拟好"].enumerated().map {
             PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
         }, highlighted: 1, footer: "空格 选词 · 开头打 @ 用命令", horizontal: true), anchor: client.caretRect)
         snapshot("1c-pinyin-horizontal-long", in: snapshotDirectory)
-        // The setting is on Common, with the input languages (#120), and the search finds it there.
         let layout = ["candidate layout", "横排"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(layout.allSatisfy { $0 == .candidateLayout } && SettingsSpot.candidateLayout.page == .common
               && !SettingsPage.inputAndKeys.matches("横排") && !SettingsPage.advanced.matches("横排"),
               "searching for the candidate layout finds its row on Common, not in Input and keys or Advanced (\(layout))")
-        // @agent's settings are with the command, in Commands.
-        // ("kiro" alone finds the AI page's Kiro CLI card first, the choices open: testAIPageChoosing, #174.)
         let agents = ["后台 通知", "claude tasks"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(agents.allSatisfy { $0 == .agent } && SettingsSpot.agent.page == .commands && !SettingsPage.common.matches("kiro"),
               "searching for the agents or Claude Code's background finds @agent's row in Commands (\(agents))")
     }
 
-    /// Height of the content of the outermost scroll view in `view` (what a SwiftUI form scrolls).
     static func scrolledHeight(_ view: NSView) -> CGFloat? {
         if let scroll = view as? NSScrollView, let document = scroll.documentView { return document.frame.height }
         return view.subviews.lazy.compactMap(scrolledHeight).first
@@ -2003,7 +1804,7 @@ enum SelfTest {
     static func snapshot(_ name: String, in directory: URL, appearance: NSAppearance.Name = .aqua) {
         let view = CandidatePanel.shared.view
         view.appearance = NSAppearance(named: appearance)
-        view.drawsBackground = true  // nothing behind an offscreen image to blur
+        view.drawsBackground = true
         defer {
             view.appearance = nil
             view.drawsBackground = false
@@ -2016,10 +1817,6 @@ enum SelfTest {
         }
     }
 
-    /// The English README's images (docs/en, `en-*`): what someone who writes English sees, not the
-    /// Chinese scenes with the interface in English. English is the only input language, @translate goes
-    /// into Spanish, French and German, and the interface is English. Live requests; the settings it
-    /// started with come back afterwards.
     static func englishReadmeScenes(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                                     in snapshotDirectory: URL) {
         section("the English README's scenes (live Bedrock)", needs: [.composing, .bedrock])
@@ -2032,7 +1829,7 @@ enum SelfTest {
         }
         let languages = ["es", "fr", "de"].map(OutputLanguage.init)
         settings = (try? Config.load()) ?? .default
-        (settings.typeOut, settings.typeOutMistakes) = (false, false)  // inserted at once, no typos
+        (settings.typeOut, settings.typeOutMistakes) = (false, false)
         settings.setOrder([Language.english])
         settings.setOrder(languages)
         settings.uiLanguage = "en"
@@ -2046,13 +1843,12 @@ enum SelfTest {
             return config
         })
         controller.composer.setInputMode(.english)
-        _ = pump(timeout: 6) { controller.panelModel().detail == nil }  // a notice from before isn't in the images
+        _ = pump(timeout: 6) { controller.panelModel().detail == nil }
         func shown() -> Bool {
             let model = controller.panelModel()
             return !([model.footer, model.detail ?? ""] + model.rows.map(\.comment)).joined().containsHan
         }
 
-        // @translate: one sentence into each language added.
         press(controller, client, "@", code: 0x13, flags: .shift)
         type("t", controller, client)
         press(controller, client, "\t", code: VirtualKey.tab)
@@ -2071,7 +1867,6 @@ enum SelfTest {
         _ = escape(controller, client)
         controller.commitComposition(client)
 
-        // @improve: English polished, plus rewrites, in English.
         improve(controller, client)
         let rough = "this is a blocker bug your team need fix it asap"
         type(rough, controller, client)
@@ -2086,7 +1881,6 @@ enum SelfTest {
         _ = escape(controller, client)
         controller.commitComposition(client)
 
-        // The command list, then @question asked in English.
         press(controller, client, "@", code: 0x13, flags: .shift)
         snapshot("en-palette", in: snapshotDirectory)
         type("q", controller, client)
@@ -2103,10 +1897,6 @@ enum SelfTest {
         check(shown(), "English README: an English interface throughout")
     }
 
-    /// A panel the README shows: snapshotted as it is (Chinese interface, docs/), then the same state
-    /// with the English interface as `<name>-en` (docs/en), so both show the same results and no
-    /// request is made twice. Each as the panel comes up with it, as wide as its own rows: while it shows it only widens
-    /// (`CandidateView.minimumWidth`), and neither language's image (nor a dark one after) is as wide as the other's.
     static func readmeSnapshot(_ name: String, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                                in directory: URL, appearance: NSAppearance.Name = .aqua) {
         let panel = CandidatePanel.shared
@@ -2120,29 +1910,21 @@ enum SelfTest {
         settings.uiLanguage = "en"
         controller.applySettings()
         var model = controller.panelModel()
-        // A notice still up keeps the words it was shown with; an English interface shows the English ones.
         if let detail = model.detail, let english = englishNotices[detail] { model.detail = english }
         let interface = [model.footer, model.detail ?? ""] + model.rows.map(\.comment)
         check(!interface.joined().containsHan, "\(name)-en: English interface (\(model.footer) | \(model.detail ?? "-"))")
         showAfresh(model)
         snapshot(name + "-en", in: directory, appearance: appearance)
-        // The text line above the panel, for the README image (a transcript isn't known beforehand).
         try? Data(controller.preedit.utf8).write(to: directory.appendingPathComponent("\(name).marked.txt"))
         settings.uiLanguage = language
         controller.applySettings()
         showAfresh(controller.panelModel())
     }
 
-    /// @py and @js through the controller, with ⏎ as the action key: results come back as candidates (from their
-    /// child processes), output with several lines goes in as printed (in a terminal as one line).
-    /// Typed out with typos fixed on the way (`Config.typeOutMistakes`): the field ends up with exactly the text,
-    /// each typo taken back by its range. Esc or another key while a typo is in the field leaves none behind. No
-    /// typos in a terminal, nor in a field that tells no caret. Seeded "random" numbers, short pauses.
     static func testTypos(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, clear: () -> Void) {
         let (mistakesBefore, sleepBefore, documentBefore) = (settings.typeOutMistakes, controller.typeOutSleep, client.document)
         settings.typeOutMistakes = true
         controller.applySettings()
-        // The apps remembered for not keeping a fix: the self-test's own, in memory (the user's stay as they are).
         let learnedBefore = LearnedShared.store
         LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
         defer {
@@ -2161,7 +1943,6 @@ enum SelfTest {
                 return Double(state >> 11) / Double(UInt64(1) << 53)
             }
         }
-        /// Types `text` out after "Re: " in the field; how many typos were taken back.
         func typeOut(_ text: String, until stop: (() -> Bool)? = nil) -> Int {
             (client.document, client.selection, client.replacements) = ("Re: ", nil, 0)
             controller.perform([.typeOut(text)], client: client)
@@ -2178,7 +1959,6 @@ enum SelfTest {
         }
         check(exact && fixed.reduce(0, +) > 0, "typed out with typos fixed on the way: the text exact (\(fixed) taken back)")
 
-        // A typo in the field when typing stops: taken out first. "Random" 0: one wherever one may be.
         controller.typeOutRandom = { 0.001 }
         controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 30_000_000) }
         let intended = "Re: " + text
@@ -2188,7 +1968,7 @@ enum SelfTest {
         check(caught && !controller.isTypingOut && intended.hasPrefix(client.document) && client.document.count > 4,
               "Esc while a typo is in the field takes it out and stops there ('\(client.document)')")
         if typeOut(text, until: typo) == 0, typo() {
-            press(controller, client, "a", code: keyCodes["a"] ?? 0)  // the typo out, the rest at once, then the key
+            press(controller, client, "a", code: keyCodes["a"] ?? 0)
             check(!controller.isTypingOut && client.document.hasPrefix(intended),
                   "another key while a typo is in the field: it's taken out and the rest typed (\(client.document.count - intended.count) more)")
             clear()
@@ -2196,8 +1976,6 @@ enum SelfTest {
             check(false, "a typo to stop at")
         }
 
-        // The caret moved while a typo is in the field (a click): the typo is taken out where it was typed, the
-        // rest typed plainly; every character there once.
         if typeOut(text, until: typo) == 0, typo() {
             client.selection = NSRange(location: 4, length: 0)
             _ = pump(timeout: 20) { !controller.isTypingOut }
@@ -2207,8 +1985,6 @@ enum SelfTest {
             check(false, "a typo to move the caret at")
         }
 
-        // A field that reads back but ignores replacement ranges: the typo can't be taken back, so it stays (one
-        // character off at most, nothing more added), and its app is remembered: no typos there the next time.
         controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 1_000_000) }
         (client.bundleIDOverride, client.ignoresRanges) = ("com.example.ignores-ranges", true)
         controller.typeOutRandom = seeded(1)
@@ -2225,7 +2001,6 @@ enum SelfTest {
               "…until forgotten (its row in the Learned list); never an app without a bundle identifier")
         (client.bundleIDOverride, client.ignoresRanges) = (nil, false)
 
-        // No typos where they couldn't be taken back.
         client.bundleIDOverride = "com.mitchellh.ghostty"
         let inTerminal = typeOut(text)
         check(inTerminal == 0 && client.document == intended, "no typos in a terminal (\(inTerminal) taken back)")
@@ -2235,7 +2010,6 @@ enum SelfTest {
         check(noRanges == 0 && client.document == intended, "no typos in a field that tells no caret (\(noRanges) taken back)")
     }
 
-    /// Whether `a` and `b` are the same, or one character substituted, added or left out.
     static func oneEditApart(_ a: String, _ b: String) -> Bool {
         let (x, y) = (Array(a), Array(b))
         if x == y { return true }
@@ -2244,9 +2018,6 @@ enum SelfTest {
         return max(x.count, y.count) - min(prefix + suffix, min(x.count, y.count)) <= 1
     }
 
-    /// An answer with line breaks (code) in a terminal: they go in as a paste, which the shell or Claude Code
-    /// takes as text, not as Return; typed out, the characters are typed and each line break pasted. Without
-    /// that (no Accessibility permission) on one line. A live @question; the paste is recorded here.
     static func testAnswerLinesInTerminal(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                                           start: (String) -> Bool, typeText: (String) -> Void, clear: () -> Void) {
         var pasted: [String] = []
@@ -2258,19 +2029,18 @@ enum SelfTest {
         }
         func ask() -> String? {
             guard start("question") else { check(false, "@question is picked from the list ('\(controller.preedit)')"); return nil }
-            typeText("yongpythonxiekuaisupaixu")  // 用 python 写快速排序: code, several lines
+            typeText("yongpythonxiekuaisupaixu")
             _ = act(controller, client)
             guard finishConversion(controller, "@question in a terminal") else { clear(); return nil }
             return controller.composer.choices.first { $0.kind == .answer }?.text
         }
         let before = client.inserted
         if let answer = ask() {
-            _ = shiftEnter(controller, client)  // an @question answer goes in on ⇧⏎
+            _ = shiftEnter(controller, client)
             _ = pump(timeout: 1) { !pasted.isEmpty }
             check(answer.contains("\n") && pasted == [answer] && client.inserted == before,
                   "an answer with line breaks goes into a terminal as a paste (\(pasted.map { $0.replacingOccurrences(of: "\n", with: "\\n") }))")
         }
-        // Typed out: characters typed, line breaks pasted one at a time.
         settings.typeOut = true
         controller.applySettings()
         let sleep = controller.typeOutSleep
@@ -2295,8 +2065,6 @@ enum SelfTest {
     static func testToolCommands(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                                  snapshotDirectory: URL) {
         section("@py, @js", needs: .composing)
-        // These commands run nothing while secure input is on, and a locked screen holds it. Nothing typed
-        // here is secret, and the secure input refusal has its own checks, so this section runs without it.
         let (secureInput, installed, commands) =
             (controller.services.secureInputActive, controller.services.programInstalled, controller.composer.commands)
         controller.services.secureInputActive = { false }
@@ -2306,33 +2074,30 @@ enum SelfTest {
             controller.services.programInstalled = installed
             controller.setCommands(commands)
         }
-        // The built-ins and Settings' example @py, so the user's own commands can't come first in the list.
         let catalog = Command.catalog([CommandExamples.python])
         func offersPy() -> Bool { controller.composer.commands.contains { $0.name == "py" } }
         controller.setCommands(catalog, recheck: true)
         let python = CommandRunner.isInstalled("python3", path: ShellEnvironment.current["PATH"])
         check(pump(timeout: 10) { offersPy() == python }, "@py is offered only with python3 installed (python3: \(python))")
-        // A check of the programs that ends while a command is being written applies once that's done.
         controller.services.programInstalled = { $0 != "python3" }
-        press(controller, client, "@", code: 0x13, flags: .shift)  // composing: the list is up
+        press(controller, client, "@", code: 0x13, flags: .shift)
         controller.setCommands(catalog, recheck: true)
-        _ = pump(timeout: 1) { false }  // the check runs in the background meanwhile
+        _ = pump(timeout: 1) { false }
         let keptWhileComposing = offersPy() == python
         _ = escape(controller, client)
-        press(controller, client, "@", code: 0x13, flags: .shift)  // the next key outside a command applies it
+        press(controller, client, "@", code: 0x13, flags: .shift)
         check(keptWhileComposing && !offersPy(), "a program check that ended while a command was written hides @py once it's done")
         _ = escape(controller, client)
         controller.services.programInstalled = { CommandRunner.isInstalled($0, path: ShellEnvironment.current["PATH"]) }
         controller.setCommands(catalog, recheck: true)
         _ = pump(timeout: 10) { offersPy() == python }
 
-        // Symbols with their US-layout keys (`type` sends key code 0 for anything not in `keyCodes`).
         let symbols: [Character: (UInt16, NSEvent.ModifierFlags)] = [
             "*": (0x1C, .shift), "/": (0x2C, []), "+": (0x18, .shift), ".": (0x2F, []),
             "(": (0x19, .shift), ")": (0x1D, .shift), ";": (0x29, []),
         ]
         func start(_ name: String) -> Bool {
-            press(controller, client, "@", code: 0x13, flags: .shift)  // ⇧2
+            press(controller, client, "@", code: 0x13, flags: .shift)
             type(name, controller, client)
             press(controller, client, "\t", code: VirtualKey.tab)
             return controller.preedit == name + " › "
@@ -2352,7 +2117,6 @@ enum SelfTest {
         func clear() {
             for _ in 0..<4 where controller.composer.isComposing { _ = escape(controller, client) }
         }
-        /// Runs `@name text` and inserts its result; true if `expected` was inserted.
         func insertsResult(_ name: String, _ text: String, _ expected: String) -> Bool {
             guard start(name) else {
                 check(false, "@\(name) is picked from the list ('\(controller.preedit)')")
@@ -2367,10 +2131,8 @@ enum SelfTest {
                 && controller.preedit.isEmpty && !controller.composer.isComposing
         }
 
-        // Typed out (`Config.typeOut`): the result goes in one character at a time; Esc stops it there,
-        // another key types the rest at once. Short pauses here.
         let (typedBefore, mistakesBefore, sleepBefore) = (settings.typeOut, settings.typeOutMistakes, controller.typeOutSleep)
-        (settings.typeOut, settings.typeOutMistakes) = (true, false)  // one character at a time, no typos (`testTypos` has those)
+        (settings.typeOut, settings.typeOutMistakes) = (true, false)
         controller.applySettings()
         controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 40_000_000) }
         func typedOut(_ text: String) -> Bool {
@@ -2380,10 +2142,10 @@ enum SelfTest {
             guard finishConversion(controller, "@js \(text)") else { clear(); return false }
             let before = client.inserted.count
             _ = enter(controller, client)
-            return client.inserted.count == before && controller.isTypingOut  // nothing at once: it's being typed
+            return client.inserted.count == before && controller.isTypingOut
         }
         var before = client.inserted.count
-        if typedOut("2**40") {  // 1099511627776
+        if typedOut("2**40") {
             _ = pump(timeout: 3) { !controller.isTypingOut }
             let typed = Array(client.inserted.dropFirst(before))
             check(typed.joined() == "1099511627776" && typed.allSatisfy { $0.count == 1 },
@@ -2403,7 +2165,7 @@ enum SelfTest {
         before = client.inserted.count
         if typedOut("2**40") {
             _ = pump(timeout: 0.2) { client.inserted.count >= before + 2 }
-            press(controller, client, "a", code: keyCodes["a"] ?? 0)  // another key: the rest at once, then the key
+            press(controller, client, "a", code: keyCodes["a"] ?? 0)
             let typed = client.inserted.dropFirst(before).joined()
             check(!controller.isTypingOut && typed.hasPrefix("1099511627776"), "another key types the rest at once (\(typed))")
             clear()
@@ -2411,7 +2173,6 @@ enum SelfTest {
         testTypos(controller, client, clear: clear)
         (settings.typeOut, settings.typeOutMistakes) = (typedBefore, mistakesBefore)
         controller.applySettings(); controller.typeOutSleep = sleepBefore
-        // The settings applied again load the commands from them: Settings' example @py back in the list (#131).
         controller.setCommands(catalog, recheck: true); _ = pump(timeout: 10) { offersPy() == python }
 
         if python {
@@ -2429,17 +2190,15 @@ enum SelfTest {
         }
         check(insertsResult("js", "6*7", "42"), "@js 6*7 inserts 42 from the JavaScriptCore child process (\(client.inserted.last ?? ""))")
 
-        // Output with several lines: inserted as printed, except in a terminal, which would run all but the
-        // last line. (Terminals refuse composing while secure input is on, so that check needs it off.)
         func shown(_ text: String?) -> String { (text ?? "").replacingOccurrences(of: "\n", with: "\\n") }
         if python {
             check(insertsResult("py", "print(1);print(2)", "1\n2"), "@py output keeps its lines in other apps (\(shown(client.inserted.last)))")
             if SecureInput.ownerPID() == nil {
                 client.bundleIDOverride = "com.mitchellh.ghostty"
-                controller.activateServer(client); controller.setCommands(catalog, recheck: true); _ = pump(timeout: 10) { offersPy() == python }  // the settings applied again
+                controller.activateServer(client); controller.setCommands(catalog, recheck: true); _ = pump(timeout: 10) { offersPy() == python }
                 check(insertsResult("py", "print(1);print(2)", "1 2"),
                       "…and goes in as one line in a terminal (\(shown(client.inserted.last)))")
-                let local = needing([.composing, .bedrock])  // a live @question
+                let local = needing([.composing, .bedrock])
                 testAnswerLinesInTerminal(controller, client, start: start, typeText: typeText, clear: clear)
                 needing(local)
                 client.bundleIDOverride = nil
@@ -2458,17 +2217,12 @@ enum SelfTest {
         check(!controller.composer.isComposing && controller.preedit.isEmpty, "nothing left composing")
     }
 
-    /// Script extensions, made in a temporary folder (never the user's own): one that takes no input completes
-    /// on Tab and runs on the action key, its line goes in; a Raycast silent one inserts nothing; a missing
-    /// argument runs nothing; a list as you type, its row picked; a bundle's preference and the language reach
-    /// the script; a background one notifies when it's done.
     static func testExtensions(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, start: (String) -> Bool,
                                typeText: (String) -> Void, waitForEnd: () -> Void, clear: () -> Void) {
         section("script extensions (a temporary folder)", needs: .composing)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-selftest-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder.appendingPathComponent("stbundle"), withIntermediateDirectories: true)
         let (loadExtensions, notify, ask) = (controller.services.loadExtensions, controller.scriptTasks.notify, controller.scriptTasks.askToNotify)
-        // Preferences that take a while to read (as the keychain may): a key never waits for them.
         let preferences = controller.services.extensionPreferences
         controller.services.extensionPreferences = { bundle, _ in
             Thread.sleep(forTimeInterval: 0.3)
@@ -2503,11 +2257,9 @@ enum SelfTest {
             + #""commands": [{"script": "greet.sh", "name": "stgreet", "title": "Self-test Greet", "input": "optional"}]}"#
         try? Data(manifest.utf8).write(to: folder.appendingPathComponent("stbundle/extension.json"))
         var index = ExtensionStore.load([.init(path: folder.path, found: false)])
-        index.generation = 1_000_000  // another than the empty one's: the command list is built again for it
+        index.generation = 1_000_000
         check(index.commands.map(\.name) == ["stgreet", "sthello", "stlist", "stneeds", "stwait", "stquiet"] && index.skipped.isEmpty,
               "extensions read from a folder: the bundle's first, Raycast's last (\(index.commands.map(\.name)), \(index.skipped.count) skipped)")
-        // A copy of the folder found by Spotlight (another checkout): only its Raycast script is read, and that is
-        // a copy of one loaded, left out without a warning.
         let copy = folder.deletingLastPathComponent().appendingPathComponent(folder.lastPathComponent + "-copy")
         try? FileManager.default.copyItem(at: folder, to: copy)
         defer { try? FileManager.default.removeItem(at: copy) }
@@ -2516,7 +2268,7 @@ enum SelfTest {
               && withCopy.identical.map(\.path) == [copy.appendingPathComponent("stquiet.sh").path],
               "a found copy of the folder adds nothing and warns of nothing (\(withCopy.identical.map(\.lastPathComponent)), \(withCopy.skipped.count) skipped)")
         controller.services.loadExtensions = { _, _ in index }
-        controller.composer.setInputMode(.english)  // the texts below are typed as letters
+        controller.composer.setInputMode(.english)
 
         let before = client.inserted.count
         if start("sthello") {
@@ -2573,8 +2325,6 @@ enum SelfTest {
             check(notified.first?.hasSuffix("| waited\n0.3 s") == true && controller.scriptTasks.background.first?.outcome == .done,
                   "…it notifies with its summary and detail when done, and the menu bar panel lists it (\(notified))")
             controller.scriptTasks.background.forEach { controller.scriptTasks.remove($0.id) }
-            // Started from no text field at all (as when the field's controller is gone while the environment is
-            // made): ScriptTasks holds it, and it runs.
             notified = []
             let wait = index.commands.first { $0.name == "stwait" }!
             controller.scriptTasks.startInBackground(wait, arguments: [], prepare: {
@@ -2589,7 +2339,6 @@ enum SelfTest {
         check(client.inserted.count == before + 3, "only the extensions' results went in")
     }
 
-    /// The composer's notices (`Composer.Messages`): Chinese wording → English wording.
     static let englishNotices: [String: String] = Dictionary(
         zip(Mirror(reflecting: Composer.Messages.chinese).children.compactMap { $0.value as? String },
             Mirror(reflecting: Composer.Messages.english).children.compactMap { $0.value as? String }),
@@ -2598,62 +2347,41 @@ enum SelfTest {
     static func run(snapshotDirectory: URL, typingLagOnly: Bool = false, autocompleteOnly: Bool = false, settingsOnly: Bool = false,
                     suggestionsOnly: Bool = false, clipboardOnly: Bool = false, aiCommandsOnly: Bool = false) -> Int32 {
         waitForOtherSelfTests()
-        // The AI commands' images are drawn offscreen, with secure input stood in for: a locked screen doesn't stop them.
         drawsOffscreen = aiCommandsOnly
         endIfScreenLocked()
         _ = NSApplication.shared
-        KeyGuard.shared.disabled = true  // the user's real keys meanwhile are never the fake fields'
-        // The recent @questions in a file of the self-test's own: the user's are neither listed nor changed.
+        KeyGuard.shared.disabled = true
         QuestionHistoryStore.url = snapshotDirectory.appendingPathComponent("recent-questions.json")
-        QuestionHistoryStore.clear()  // none left from a run before
-        // Voice tests play audio files; the microphone and its permission prompt are never used.
         AllInOneIMEInputController.microphoneAllowed = false
         try? FileManager.default.createDirectory(at: snapshotDirectory, withIntermediateDirectories: true)
-        // A config of its own (`useOwnConfig`): the user's is read for its AWS profile and region, and to check that
-        // nothing touched it; its settings windows never ask the user's keychain or shell which keys there are.
         let userConfig = try? Data(contentsOf: Config.userURL)
         useOwnConfig(in: snapshotDirectory)
         SettingsModel.looksUpKeys = false
-        // Sync through iCloud, if anything starts it, with the self-test's config and folders of its own: never the
-        // user's iCloud Drive, config or sync record.
         ICloudSyncController.shared.engine = ICloudSyncEngine(
             folder: ICloudSyncFolder(url: snapshotDirectory.appendingPathComponent("icloud-unused/CloudDocs/AllInOneIME")),
             configURL: Config.defaultURL, stateURL: snapshotDirectory.appendingPathComponent("icloud-unused/state.json"),
             questionsURL: QuestionHistoryStore.url, machineID: MachineIdentity.syncID)
-        // Keys saved, read or removed by anything it runs go to a keychain in memory: the user's is never touched (nor
-        // moved between the login keychain and iCloud Keychain when a section turns sync on).
+        QuestionHistoryStore.clear()
         APIKeys.keychain = .inMemory()
         ICloudSyncController.shared.keys = nil
-        // Suggestions keep nothing where the user's are (the lists' cache, the coding packs).
         isolateSuggestions(in: snapshotDirectory)
-        ClipboardHistoryShared.isolated = true  // no history but a check's own: never the user's clipboard or file
-        // This week's stats counted in a file of the self-test's own: the user's are neither shown nor changed.
+        ClipboardHistoryShared.isolated = true
         WeekStatsShared.use(WeekStatsStore(applicationSupportDirectory: snapshotDirectory.appendingPathComponent("week-stats")))
-        // Autocomplete learns and counts in memory, never in the input method's defaults; its suggestion is drawn
-        // invisible, and the user's clicks don't take it down.
         AutocompleteSwitch.store = AutocompleteStore()
-        // What is learned (Settings v2 §3.2: the rows picked, the apps without typos, the starting inputs) in memory, never
-        // in the user's store; the checks' fields teach no starting input (they switch inputs in field after field, each
-        // expecting the one its field starts in).
         LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteSwitch.store, temperature: TemperatureSupport(file: nil))
         LearnedShared.store.learnsStartingInputs = false
         (GhostOverlay.invisible, GhostOverlay.watchesPointer) = (true, false)
-        // The candidate panel too, wherever a section makes it invisible and click-through (its alpha 0): kept so as it
-        // comes up, and the window server isn't asked whether it can be seen (`CandidatePanel.checkPresence`).
         CandidatePanel.invisible = true
-        _ = secureInputGoes()  // held elsewhere just now (a password field): a while for it to go
+        _ = secureInputGoes()
 
         let className = Bundle.main.object(forInfoDictionaryKey: "InputMethodServerControllerClass") as? String ?? ""
         check(NSClassFromString(className) == AllInOneIMEInputController.self,
               "Info.plist controller class '\(className)' resolves")
 
-        // Level one: the Chinese data (`--rime-data`, which `make selftest` passes, else the installed pack)
-        // with a throw-away user directory.
         guard let shared = RimeDirectories.shared, FileManager.default.fileExists(atPath: shared.path) else {
             check(false, "no Rime data: pass --rime-data ThirdParty/rime-data or install the Chinese pack")
             return summary()
         }
-        // A downloaded pack: the app's own Lua linked into its lua/ (rime-ice's scripts are the pack's), as at launch.
         if FileManager.default.fileExists(atPath: shared.appendingPathComponent("install.json").path) {
             check((try? LanguagePackStore(directory: shared.deletingLastPathComponent())
                 .linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)) != nil, "the app's Rime scripts linked into the pack")
@@ -2687,50 +2415,38 @@ enum SelfTest {
             check(false, "could not create AllInOneIMEInputController")
             return summary()
         }
-        // The self-test's config, but results inserted at once: checks read what went in right away (the
-        // typing-out section turns it on for itself).
         controller.services.loadSettings = {
             var config = LiveConfig.current
             config.typeOut = false
             return config
         }
         controller.clientOverride = client
-        // No keys posted, the clipboard left alone: line breaks into a terminal go in on one line unless a
-        // check pastes them itself.
         controller.canPasteInTerminal = { false }
         controller.pasteInTerminal = { _ in true }
-        // Never a key posted to the user's frontmost app: the app's paste key and a kept image's paste are counted or
-        // dropped by the checks that use them.
         controller.passPasteKey = {}
         controller.passCommandV = {}
         controller.pasteImage = { _, _, _ in }
-        controller.setCapsLock = { _ in }  // the user's Caps Lock (its light) left as it is
-        controller.services.pointerUsedWithin = { _ in false }  // the user's own clicks meanwhile aren't Shift-clicks
-        controller.services.buttonUsedWithin = { _ in false }  // …nor clicks in the fake field
-        controller.selectionByAccessibility = false  // the fake field's selection only, never the user's frontmost app's
-        controller.services.loadCommandUsage = { CommandUsage() }  // leave the user's command order alone
-        // Never the user's own extensions (the extension check makes its own) or plugins (the sections that need one bring
-        // their own: the GitHub plugin from Core/Plugins): what @ lists is the same on every Mac (One @'s "cal" listed a
-        // plugin installed on the Mac before Calendar).
+        controller.setCapsLock = { _ in }
+        controller.services.pointerUsedWithin = { _ in false }
+        controller.services.buttonUsedWithin = { _ in false }
+        controller.selectionByAccessibility = false
+        controller.services.loadCommandUsage = { CommandUsage() }
         (controller.services.loadExtensions, controller.services.plugins) = ({ _, _ in .empty }, { _ in [] })
         controller.services.saveCommandUsage = { _ in }
-        controller.recordApp = { _ in }  // the user's recent apps (Settings → Apps) left alone
-        controller.services.takeRenameNotice = { _ in nil }  // the user's own rename notice left for them (the @reply section has its own)
-        controller.warmsUpVision = false  // the real clipboard's types left alone (the @reply section reads its own)
-        // The fake fields are no Chromium page, and no Electron app's tree is woken for them, whatever apps this Mac has
-        // (the Chromium section says which of them is).
+        controller.recordApp = { _ in }
+        controller.services.takeRenameNotice = { _ in nil }
+        controller.warmsUpVision = false
         (controller.chromiumApp, controller.electronApp) = ({ _ in false }, { _ in false })
         giveUp = { for _ in 0..<4 where controller.composer.isComposing { _ = escape(controller, client) } }
         if let status = sectionOnly(clipboard: clipboardOnly, aiCommands: aiCommandsOnly, controller, client,
                                     snapshotDirectory: snapshotDirectory, userConfig: userConfig) { return status }
         testTypingLag(controller, client)
         if typingLagOnly {
-            needing([])  // read whatever the last section needed
+            needing([])
             check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
             return summary()
         }
         if autocompleteOnly {
-            // The self-test's settings, as the sections below have them, and nothing else (no AI requests).
             controller.services.loadSettings = { SelfTest.settings }
             controller.services.secureInputActive = { false }
             CandidatePanel.shared.alphaValue = 0
@@ -2739,14 +2455,11 @@ enum SelfTest {
             controller.applySettings()
             testAutocomplete(controller, client, snapshotDirectory: snapshotDirectory)
             controller.deactivateServer(client)
-            needing([])  // read whatever the last section needed
+            needing([])
             check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
             return summary()
         }
         if settingsOnly {
-            // The settings window's checks that ask no AI (stand-ins, canned answers, no connection to a provider): its
-            // pages, the search and its Change, the banners and Troubleshoot, what it writes, the per-app settings and
-            // the input menu's This App, the chips, Privacy → Learned…; and their images.
             controller.services.loadSettings = { SelfTest.settings }
             CandidatePanel.shared.alphaValue = 0
             CandidatePanel.shared.ignoresMouseEvents = true
@@ -2763,22 +2476,16 @@ enum SelfTest {
             testThisAppMenu(controller, client, app: "com.example.chat")
             testPerAppImages(snapshotDirectory: snapshotDirectory)
             testLearnedList(snapshotDirectory: snapshotDirectory)
-            // With no text field active, as the full run has them (This App's menu above left its field active): a field
-            // takes the settings again when a switch in them is saved, and with them the interface language, this Mac's
-            // here, under checks that read English.
             controller.deactivateServer(client)
             testExtensionSourceTrust(snapshotDirectory: snapshotDirectory)
             testExtensionSourceLimits(snapshotDirectory: snapshotDirectory)
             testExtensionSourceReading(snapshotDirectory: snapshotDirectory)
             testSuggestionsOnByDefault(snapshotDirectory: snapshotDirectory)
-            needing([])  // read whatever the last section needed
+            needing([])
             check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
             return summary()
         }
         if suggestionsOnly {
-            // Suggestions' checks that ask no AI (the GitHub plugin with a stand-in for api.github.com, Code's packs,
-            // Return on a row in Slack's composer with the Electron harness where there is one, a Suggestions command's
-            // program of the self-test's own and its name no @ command), the results inserted at once.
             (settings.typeOut, settings.typeOutMistakes) = (false, false)
             controller.services.loadSettings = { SelfTest.settings }
             CandidatePanel.shared.alphaValue = 0
@@ -2790,20 +2497,16 @@ enum SelfTest {
             testRowKeysInChromium(controller, client, snapshotDirectory: snapshotDirectory)
             testCustomSuggestions(controller, client, snapshotDirectory: snapshotDirectory)
             controller.deactivateServer(client)
-            needing([])  // read whatever the last section needed
+            needing([])
             check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
             return summary()
         }
-        // @translate: into the output languages but the sentence's own; with @improve, one request. For the
-        // README image the live requests translate into English only (three versions).
-        // It runs before `settings` is pinned below: its own settings here (the README's Chinese interface,
-        // English only), and the self-test's back afterwards.
         section("@translate for the README (live Bedrock)", needs: [.composing, .bedrock])
         let (converterBefore, settingsBefore, loadBefore) = (controller.services.converter, settings, controller.services.loadSettings)
         settings = (try? Config.load()) ?? .default
-        (settings.typeOut, settings.typeOutMistakes) = (false, false)  // inserted at once, no typos
-        settings.setOrder([OutputLanguage.english])  // the hint under the draft says the same
-        settings.setOrder([Language.chinese, .english])  // pinyin first
+        (settings.typeOut, settings.typeOutMistakes) = (false, false)
+        settings.setOrder([OutputLanguage.english])
+        settings.setOrder([Language.chinese, .english])
         settings.uiLanguage = "zh"
         controller.services.loadSettings = { SelfTest.settings }
         controller.applySettings()
@@ -2816,11 +2519,10 @@ enum SelfTest {
         type("t", controller, client)
         press(controller, client, "\t", code: VirtualKey.tab)
         type("wojintianyoudianbushufu", controller, client)
-        readmeSnapshot("2-translate-pinyin", controller, client, in: snapshotDirectory)  // README: the first image
+        readmeSnapshot("2-translate-pinyin", controller, client, in: snapshotDirectory)
         _ = enter(controller, client)
         if finishConversion(controller, "@translate") {
             readmeSnapshot("3-translate", controller, client, in: snapshotDirectory)
-            // Three versions with one translation language, a line each with several.
             let lines = controller.composer.choices.filter {
                 if case .translation = $0.kind { return true }
                 return $0.kind == .version
@@ -2838,35 +2540,26 @@ enum SelfTest {
         oneAtScenes(controller, client, in: snapshotDirectory, english: true)
         oneAtScenes(controller, client, in: snapshotDirectory, english: false)
         testNothingToTranslateInto(controller, client, in: snapshotDirectory)
-        // @open's history in memory: the user's is neither read (it would reorder the results checked
-        // here) nor changed (what the test opens would come first in their searches).
         var openHistory = OpenHistory()
         controller.services.loadOpenHistory = { openHistory }
         controller.services.recordOpen = { openHistory.record($0) }
-        controller.readClipboard = { .none }  // never the real clipboard; the ⌘V section supplies its text
-        // Never the real Contacts or Messages, nor the user's recent recipients (the @imessage section has its own).
+        controller.readClipboard = { .none }
         controller.services.loadContacts = { [] }
         controller.services.messageSender = StandInSender()
         controller.services.loadRecentHandles = { [] }
         controller.services.saveRecentHandles = { _ in }
-        // The self-test's config (Bedrock with the user's AWS profile and region, all else the defaults) with the
-        // options the checks rely on pinned; sections below change `settings` and the controller follows (nothing
-        // is written to disk).
         settings = (try? Config.load()) ?? .default
-        (settings.typeOut, settings.typeOutMistakes) = (false, false)  // inserted at once, no typos
+        (settings.typeOut, settings.typeOutMistakes) = (false, false)
         settings.setOrder([OutputLanguage.english, .chinese])
-        settings.setOrder([Language.chinese, .english])  // Shift switches
-        settings.claudeInBackground = false  // @agent records a Terminal launch; nothing starts in the background
+        settings.setOrder([Language.chinese, .english])
+        settings.claudeInBackground = false
         settings.voiceInput = true
-        settings.actionKey = .enter  // the default; the action key section tries the others
-        settings.uiLanguage = "zh"  // README images; the interface language section tries English
-        settings.claudeInBackground = false  // @agent records a Terminal launch; nothing starts in the background
-        // In a column (horizontal is the default): the checks and README images below read the candidates one under
-        // the other; `testHorizontalCandidates` tries the row.
+        settings.actionKey = .enter
+        settings.uiLanguage = "zh"
+        settings.claudeInBackground = false
         settings.candidateLayout = .vertical
         controller.services.loadSettings = { SelfTest.settings }
         controller.services.converter = liveConverter
-        // README images read the same on every Mac: times with the 24-hour clock, whatever this one uses.
         let clockBefore = UIText.clock24
         UIText.clock24 = true
         defer { UIText.clock24 = clockBefore }
@@ -2875,15 +2568,11 @@ enum SelfTest {
         controller.applySettings()
         check(controller.composer.engine != nil, "Rime session created")
         let panel = CandidatePanel.shared
-        // Invisible and click-through while testing (someone may be using the Mac); snapshots
-        // render the view directly, so they are unaffected.
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
 
         section("secure input (password fields)")
         if SecureInput.ownerPID() != nil {
-            // Another app (e.g. the lock screen) holds it: that must not stop us from composing here. When macOS
-            // can't tell who holds it, composing stops everywhere (`SecureInput.blocksComposing`): nothing to check.
             print("  secure input is \(SecureInput.ownerDescription()); checking it doesn't block other apps")
             if SecureInput.ownerPID() == -1 { skipping = secureInputOn }
             type("ni", controller, client)
@@ -2893,7 +2582,6 @@ enum SelfTest {
         } else {
             _ = EnableSecureEventInput()
             if SecureInput.ownerPID() != getpid() {
-                // While the lock screen is up, macOS attributes secure input to loginwindow.
                 print("  macOS attributes secure input to \(SecureInput.ownerDescription()), not this process")
                 for what in ["letters pass through in the app holding secure input", "nothing is composed",
                              "key passes through when secure input turns on mid-composition", "pending letters committed as typed"] {
@@ -2910,10 +2598,8 @@ enum SelfTest {
             }
             _ = DisableSecureEventInput()
         }
-        controller.commitComposition(client)  // start the next section from a clean state
+        controller.commitComposition(client)
         client.inserted.removeAll()
-        // Its notice goes by itself (its timer, in the run loop's default mode), as any notice does. Nothing below runs the
-        // run loop before the README scene of the next sentence (1b-sentence-pinyin): the notice would still be on its footer.
         check(pump(timeout: 5) { controller.notice == nil }, "the secure input notice goes by itself (\(controller.notice ?? "-"))")
 
         section("pass-through when idle", needs: .composing)
@@ -2938,9 +2624,8 @@ enum SelfTest {
         check(controller.panelModel().footer == "空格 选词 · ⏎ 润色 / 改写", "the footer names the command (\(controller.panelModel().footer))")
         readmeSnapshot("1b-sentence-pinyin", controller, client, in: snapshotDirectory)
         needing([.composing, .bedrock])
-        _ = enter(controller, client)  // converts the pinyin and runs @improve
+        _ = enter(controller, client)
         if finishConversion(controller, "@improve") {
-            // @improve polishes in the sentence's own language (a version only re-punctuating it is hidden).
             let versions = controller.composer.choices.filter { $0.kind == .version }
             check(versions.count >= 2 && versions.allSatisfy { $0.text.containsHan } && controller.composer.choices.first?.text == "我今天有点不舒服",
                   "polished Chinese versions of 我今天有点不舒服, not translated")
@@ -2952,7 +2637,6 @@ enum SelfTest {
         }
         controller.commitComposition(client)
 
-        // ⌘V in the command: the clipboard's text (a fake one here) goes into it, not the document.
         section("@improve + ⌘V (live Bedrock)", needs: .composing)
         let clipboard = "这个项目的进度太慢了\n我们需要尽快想办法"
         controller.readClipboard = { .text(clipboard) }
@@ -2961,7 +2645,7 @@ enum SelfTest {
         _ = enter(controller, client)
         let insertedBefore = client.inserted.count
         check(press(controller, client, "v", code: 0x09, flags: .command), "⌘V in the command is the input method's (the app doesn't paste)")
-        _ = pump(timeout: 1) { controller.preedit != "improve › " }  // the clipboard is read once the key is answered
+        _ = pump(timeout: 1) { controller.preedit != "improve › " }
         check(controller.preedit == "improve › 这个项目的进度太慢了我们需要尽快想办法" && client.inserted.count == insertedBefore,
               "the clipboard's text goes into the command, as one line ('\(controller.preedit)')")
         needing([.composing, .bedrock])
@@ -2976,15 +2660,13 @@ enum SelfTest {
         check(!press(controller, client, "v", code: 0x09, flags: .command), "⌘V with nothing pending is the app's")
         controller.commitComposition(client)
         needing(.composing)
-        // In a terminal (it pastes on ⌘V itself) ⌘V stays the terminal's. ⏎ on the empty command only hints:
-        // the clipboard isn't read (⌃V brings its text in).
         client.bundleIDOverride = "com.mitchellh.ghostty"
         controller.activateServer(client)
         var clipboardReads = 0
         controller.readClipboard = { clipboardReads += 1; return .text(clipboard) }
         press(controller, client, "@", code: 0x13, flags: .shift)
         type("i", controller, client)
-        _ = enter(controller, client)  // picks @improve
+        _ = enter(controller, client)
         check(controller.panelModel().status == .hint("写点内容，或按 ⌃V 粘贴"), "the hint says to write or paste (\(controller.panelModel().status))")
         _ = enter(controller, client)
         _ = pump(timeout: 0.5) { false }
@@ -2994,7 +2676,6 @@ enum SelfTest {
         check(press(controller, client, "v", code: 0x09, flags: .command) && client.inserted.last != "@improve ",
               "in a terminal too ⌘V pastes into the command not run yet: the terminal doesn't get it, nothing is typed in")
         controller.commitComposition(client)
-        // ⌃V works in a terminal too (it doesn't paste on ⌃V itself), also after text already typed.
         press(controller, client, "@", code: 0x13, flags: .shift)
         type("i", controller, client)
         _ = enter(controller, client)
@@ -3009,7 +2690,6 @@ enum SelfTest {
         client.bundleIDOverride = nil
         controller.activateServer(client)
         controller.readClipboard = { .none }
-        // What is taken from a clipboard, on private pasteboards (the real one is never read here).
         func reads(_ fill: (NSPasteboard) -> Void) -> ClipboardContent {
             let board = NSPasteboard.withUniqueName()
             defer { board.releaseGlobally() }
@@ -3038,8 +2718,6 @@ enum SelfTest {
         snapshot("1-pinyin", in: snapshotDirectory)
         check(escape(controller, client) && controller.preedit.isEmpty && !controller.composer.isComposing, "Esc cancels the pinyin")
 
-        // A click on a row (the panel's own handler, as its mouseDown calls it) picks it, as its digit would. On
-        // today's date ("rq", rime-ice's Lua): a word picked would be learned, and move up in the checks below.
         type("rq", controller, client)
         let clicked = controller.composer.engineState.candidates.dropFirst().first?.text ?? "-"
         panel.view.pointer.clicked(1)
@@ -3106,9 +2784,8 @@ enum SelfTest {
             check(false, "expected the translation to be refused, got \(controller.composer.phase)")
         }
         check(press(controller, client, "0", code: 0x1D) && client.inserted.last == "你好", "0 still inserts the Chinese")
-        // The rest exercises the normal state (the real flag may be on now, e.g. while the screen is locked).
         controller.services.secureInputActive = { false }
-        _ = pump(timeout: 3) { controller.panelModel().detail == nil }  // the 中/英 (Chinese/English) notice, not in the README images
+        _ = pump(timeout: 3) { controller.panelModel().detail == nil }
 
         section("level two: translate + polish (live Bedrock)", needs: [.composing, .bedrock])
         improve(controller, client)
@@ -3135,13 +2812,12 @@ enum SelfTest {
         check(finished, String(format: "translation finished in %.2fs", Date().timeIntervalSince(started)))
         if case let .failed(message) = controller.composer.phase {
             check(false, "translation failed: \(message)")
-            if skipping == nil { return summary() }  // what follows reads its results (skipped, it runs on, counting nothing)
+            if skipping == nil { return summary() }
         }
         let choices = controller.composer.choices
         for choice in choices { print("  \(choice.label) \(choice.text)") }
         check(choices.filter { $0.kind == .version && !$0.text.isEmpty }.count >= 2, "polished versions")
         check(choices.first?.kind == .original && choices.first?.text == sentence, "row 0 is the sentence as typed")
-        // Rewrite rows are only shown when their wording differs from the original (and from each other).
         let rewrites = choices.filter { $0.kind.isRewrite }
         check(!rewrites.isEmpty && rewrites.allSatisfy { $0.text.wordingKey != sentence.wordingKey },
               "Chinese rewrites really reword the sentence (\(rewrites.map { "\($0.label) \($0.kind) \($0.text)" }))")
@@ -3167,15 +2843,14 @@ enum SelfTest {
         improve(controller, client)
         type("nihao", controller, client)
         _ = space(controller, client)
-        act(controller, client)  // translation starts
-        type("ma", controller, client)  // keep typing instead of choosing
+        act(controller, client)
+        type("ma", controller, client)
         check(controller.composer.phase == .drafting && controller.preedit.hasPrefix("improve › 你好"), "back to the draft (\(controller.preedit))")
         _ = space(controller, client)
         check(controller.composer.draft == "@improve 你好吗", "sentence is now 你好吗 (\(controller.composer.draft))")
         _ = shiftEnter(controller, client)
         check(client.inserted.last == "@improve 你好吗", "⇧⏎ inserts it as typed")
 
-        // The cached sentence again, so these need no requests.
         section("action key setting: a tap of ⌥, ⌥Space, Space", needs: [.composing, .bedrock])
         improve(controller, client)
         type("nihao", controller, client)
@@ -3222,8 +2897,6 @@ enum SelfTest {
         controller.applySettings()
         check(controller.composer.actionKey == .enter, "back to ⏎")
 
-        // The cached sentence once more, with the interface in English (an English system, or the
-        // Interface language setting, 界面语言, set to English).
         section("interface language: English", needs: [.composing, .bedrock])
         settings.uiLanguage = "en"
         controller.applySettings()
@@ -3254,7 +2927,7 @@ enum SelfTest {
         settings.uiLanguage = "zh"
         controller.applySettings()
         check(controller.composer.messages == .chinese && UIText.chinese, "back to Chinese")
-        _ = pump(timeout: 3) { controller.panelModel().detail == nil }  // let the 中 (Chinese mode) notice expire
+        _ = pump(timeout: 3) { controller.panelModel().detail == nil }
 
         testEnglishAndOutput(controller, client, snapshotDirectory: snapshotDirectory)
         testVoice(controller, client, snapshotDirectory: snapshotDirectory)
@@ -3269,7 +2942,6 @@ enum SelfTest {
         testReportIssue(controller, client, snapshotDirectory: snapshotDirectory)
         testSelectionKept(controller, client)
         testCommandsOnSelection(controller, client)
-        // One @ and the magic key after a word, with "@" and with another magic key, put back after.
         for key in ["@", "~"] {
             withMagicKey(key, controller) {
                 testOneAtList(controller, client)
@@ -3319,7 +2991,6 @@ enum SelfTest {
         } else {
             check(false, "expected an error, got \(controller.composer.phase)")
         }
-        // Space asks again (the model is still invalid, so it fails again).
         check(space(controller, client) && !failed() && pump(timeout: 15) { failed() }, "Space retries")
         _ = escape(controller, client)
         check(controller.composer.phase == .drafting && controller.preedit == "improve › 测试", "Esc returns to the draft")
@@ -3329,7 +3000,6 @@ enum SelfTest {
         section("commitComposition, the input menu", needs: .composing)
         type("nihao", controller, client)
         controller.commitComposition(client)
-        // The field left with pinyin not picked yet leaves nothing of it (owner, 2026-11-15; #126): 你好 never goes in.
         check(client.inserted.last != "你好" && !controller.composer.isComposing, "commitComposition drops pinyin not picked (\(client.inserted.last ?? "-"))")
 
         needing([])
@@ -3337,16 +3007,13 @@ enum SelfTest {
         let menuTitles = menu?.items.map(\.title) ?? []
         check(menuTitles.count > 2 && menuTitles[2].hasPrefix("模型："), "menu shows the model right after 设置… (\(menuTitles.prefix(3)))")
         check(menuTitles.suffix(2) == ["报告问题…", "检查更新…"], "the menu ends with 报告问题… and 检查更新… (\(menuTitles.suffix(2)))")
-        // No rewrite styles any more (0.7.8): they are in @improve's prompt (Settings → AI → AI commands).
         check(!menuTitles.contains { $0.hasPrefix("改写风格") }, "the menu has no rewrite styles (\(menuTitles))")
-        // IMK's info-dictionary form of the sender (no config is written here).
-        if let item = menu?.items.first(where: { $0.action == #selector(AllInOneIMEInputController.toggleImproveTranslates(_:)) }) {
+        if let item = menu?.items.first(where: { $0.action == #selector(AllInOneIMEInputController.toggleAutocomplete(_:)) }) {
             let info: NSDictionary = [kIMKCommandMenuItemName as Any: item]
             check(AllInOneIMEInputController.menuItem(from: info) === item, "menu action finds its item in IMK's info dictionary")
         }
         check(menu?.items.first?.action == #selector(AllInOneIMEInputController.showPreferences(_:)),
               "menu starts with 设置… (IMK showPreferences:)")
-        // Output and input languages in submenus, listing the languages added in the config.
         let languages = (try? Config.load()) ?? .default
         let outputItems = menu?.items.first { $0.title.hasPrefix("翻译成：") }?.submenu?.items
             .filter { $0.action == #selector(AllInOneIMEInputController.setOutputLanguage(_:)) } ?? []
@@ -3358,7 +3025,6 @@ enum SelfTest {
         check(inputItems.compactMap { $0.representedObject as? String } == languages.inputLanguages.map(\.rawValue)
               && inputItems.filter { $0.state == .on }.compactMap { $0.representedObject as? String } == [languages.defaultInput.rawValue],
               "menu lists the added input languages, the default checked")
-        // Dragging a chip: it lands before the chips whose middle is right of the pointer.
         let mids: [String: CGFloat] = ["zh": 50, "en": 150, "ja": 250]
         check(ChipOrder.moved("en", in: ["zh", "en", "ja"], to: 20, midX: { mids[$0] }) == ["en", "zh", "ja"]
               && ChipOrder.moved("zh", in: ["zh", "en", "ja"], to: 200, midX: { mids[$0] }) == ["en", "zh", "ja"]
@@ -3373,10 +3039,6 @@ enum SelfTest {
         testSettingsWindow(snapshotDirectory: snapshotDirectory)
         testUpdates(controller, snapshotDirectory: snapshotDirectory)
         testExtensionSources(snapshotDirectory: snapshotDirectory)
-        // Settings' own checks, with no text field active as with --settings-only: a field takes the settings again when a
-        // switch in them is saved (`SuggestionsShared.settingsChanged`, a press of these checks' own, or a Settings
-        // window's plugins read in the background landing late), the self-test's Chinese interface with them, under
-        // checks that read English.
         controller.deactivateServer(client)
         testExtensionSourceTrust(snapshotDirectory: snapshotDirectory)
         testExtensionSourceLimits(snapshotDirectory: snapshotDirectory)

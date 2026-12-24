@@ -1,22 +1,6 @@
 import AllInOneIMETestSupport
 import Foundation
 
-// The child of ObsidianKeptDraftAcceptanceTests and ObsidianSelectionAcceptanceTests (one compile for both): the input
-// method's own controller (Sources/AllInOneIME compiled with main.swift's dispatch replaced by `swift`, in
-// ObsidianAcceptanceChild.swift), its keys pressed through `handle(_:client:)` into a field of the child's own, as on
-// screen in Obsidian 1.15.1.
-//
-// Accessibility is the C stand-ins' (`stubs`), linked in ahead of the system's: every AXUIElement call the input
-// method's code makes goes to a table the child fills, never to a real app. An element is a CFString ("sys" the
-// system-wide one, "app:<pid>" an app's, any other name a field's). An app's element may sleep, as Obsidian's tree does
-// (Chromium builds it only for an assistive app): it tells nothing (kAXErrorNoValue) until `AXManualAccessibility` is
-// set true on it, then from `wakeAfter` seconds later (never, below 0). Every call is recorded, with whether it was made
-// on the main thread. `AXIsProcessTrusted` says what the child sets; secure input is off; no key is posted, no key tap.
-//
-// The app typed in, told as built on Chromium or Electron (the controller's `chromiumApp`), is the Dock's bundle id:
-// its process runs on every Mac with a login, so the input method finds a process for it (`FocusedField.process(of:)`)
-// as it finds Obsidian's on screen. Nothing is asked of the Dock itself: its pid only names the stand-ins' element.
-// Nothing is typed into another app, nothing is sent anywhere (a snippet; the on-device model's stand-in answers no one).
 enum ObsidianChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
     struct Report: CustomStringConvertible {
@@ -29,7 +13,6 @@ enum ObsidianChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: what it said ("KV <key> <base64>" lines).
     static func run(_ way: String) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -112,8 +95,6 @@ enum ObsidianChild {
         return executable
     }
 
-    // MARK: - The C stand-ins
-
     static let stubs = #"""
 #include <ApplicationServices/ApplicationServices.h>
 #include <pthread.h>
@@ -129,6 +110,18 @@ static CFMutableDictionaryRef aio_sleeping;  // app element -> CFNumber: seconds
 static CFMutableDictionaryRef aio_awake_at;  // app element -> CFNumber: the uptime it is awake from
 static CFMutableSetRef aio_manual;           // app elements AXManualAccessibility was set true on
 static CFMutableArrayRef aio_calls;          // "kind|element|attribute|value|main or off"
+static CFTypeRef aio_hook_element, aio_hook_attribute, aio_hook_to_element, aio_hook_to_attribute, aio_hook_to_value;
+static CFMutableDictionaryRef aio_failing;   // "element\tattribute" -> CFNumber: copies still to fail with CannotComplete (< 0: all)
+static int aio_hook_armed = 0;               // off unless a test arms it: the first copy of one attribute moves another
+static CFTypeRef aio_nth_element, aio_nth_attribute;
+static CFMutableDictionaryRef aio_nth_sets; static int aio_nth_left = 0;
+void (*aio_after_copy)(CFTypeRef, CFTypeRef) = NULL;
+static void aio_nth_apply(const void *key, const void *value, void *context) {
+    if (CFGetTypeID(value) == CFNumberGetTypeID()) CFDictionarySetValue(aio_failing, key, value);
+    else if (CFEqual(key, CFSTR("hook\tarm"))) aio_hook_armed = 1;
+    else if (CFGetTypeID(value) == CFNullGetTypeID()) CFDictionaryRemoveValue(aio_values, key);
+    else CFDictionarySetValue(aio_values, key, value);
+}
 
 static double aio_now(void) { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1e9; }
 
@@ -139,12 +132,29 @@ static void aio_init(void) {
     aio_awake_at = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     aio_manual = CFSetCreateMutable(NULL, 0, &kCFTypeSetCallBacks);
     aio_calls = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    aio_failing = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
 }
 
 static CFStringRef aio_cf(const char *s) { return CFStringCreateWithCString(NULL, s, kCFStringEncodingUTF8); }
 
 static CFStringRef aio_key(CFTypeRef element, CFStringRef attribute) {
     return CFStringCreateWithFormat(NULL, NULL, CFSTR("%@\t%@"), element, attribute);
+}
+
+// Under the lock: this copy fails while the element's attribute has failures left.
+static int aio_fails(CFTypeRef element, CFStringRef attribute) {
+    CFStringRef key = aio_key(element, attribute);
+    CFNumberRef left = CFDictionaryGetValue(aio_failing, key);
+    int count = 0;
+    if (left) CFNumberGetValue(left, kCFNumberIntType, &count);
+    if (count > 0) {
+        int next = count - 1;
+        CFNumberRef number = CFNumberCreate(NULL, kCFNumberIntType, &next);
+        CFDictionarySetValue(aio_failing, key, number);
+        CFRelease(number);
+    }
+    CFRelease(key);
+    return count != 0;
 }
 
 static CFStringRef aio_describe(CFTypeRef value) {
@@ -243,6 +253,8 @@ AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attrib
     AXError result = kAXErrorNoValue;
     if (!aio_trusted) {
         result = kAXErrorAPIDisabled;
+    } else if (attribute && aio_fails(element, attribute)) {
+        result = kAXErrorCannotComplete;
     } else if (attribute && CFEqual(attribute, CFSTR("AXManualAccessibility")) && CFDictionaryContainsKey(aio_sleeping, element)) {
         if (value) *value = CFRetain(CFSetContainsValue(aio_manual, element) ? kCFBooleanTrue : kCFBooleanFalse);
         result = kAXErrorSuccess;
@@ -254,6 +266,15 @@ AXError AXUIElementCopyAttributeValue(AXUIElementRef element, CFStringRef attrib
             if (value) *value = CFRetain(found);
             result = kAXErrorSuccess;
         }
+    }
+    if (aio_nth_left > 0 && element && attribute && CFEqual(element, aio_nth_element) && CFEqual(attribute, aio_nth_attribute)
+        && --aio_nth_left == 0) CFDictionaryApplyFunction(aio_nth_sets, aio_nth_apply, NULL);
+    if (aio_after_copy) aio_after_copy(element, attribute);
+    if (aio_hook_armed && element && attribute && CFEqual(element, aio_hook_element) && CFEqual(attribute, aio_hook_attribute)) {
+        aio_hook_armed = 0;
+        CFStringRef moved = aio_key(aio_hook_to_element, aio_hook_to_attribute);
+        CFDictionarySetValue(aio_values, moved, aio_hook_to_value);
+        CFRelease(moved);
     }
     pthread_mutex_unlock(&aio_lock);
     return result;

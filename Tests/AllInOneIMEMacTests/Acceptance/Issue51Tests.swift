@@ -2,30 +2,8 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// Issue #51: a word typed into Settings → Privacy → Words to hide without Return isn't applied or saved. The field's
-// text lives only in the view (`PrivacySection`'s `@State`) and goes into `redaction.customWords` only on Return
-// (`onSubmit`) or when the page goes away (`onDisappear`). Until then the input method, which reads config.json for each
-// request, sends the word unredacted (`@improve` on "ProjectX ships Monday" sends ProjectX as typed), and if the input
-// method ends meanwhile (SIGTERM: logging out, an update, `make install`) the word is lost: `SettingsWindow.save()`,
-// which #40's quit paths call, saves only the window's settings, never the field's text. Expected: the word is saved,
-// and so applied, when the field loses focus and when the input method ends, as #40's fields are.
-//
-// The input method's own code can't be imported here (it is an executable target): as Issue40Tests does it, all of
-// Sources/AllInOneIME is compiled into a child process, with the Mac library, the core and librime, as the input method
-// is built. Only main.swift's dispatch (what follows `let arguments = …`) is replaced: the child does what `runServer`
-// does about ending (the app's delegate, and the signal sources it sets up and resumes, taken from main.swift as
-// written; no IMKServer, nothing else started), shows the real Settings window on the Privacy page, and types into the
-// Words to hide field as the field editor takes keystrokes (no Return). Then, as the user would: SIGTERM ends the input
-// method, or the focus leaves the field (Tab to the next control, a click on no field) while Settings stays open on the
-// Privacy page. The child's home is a folder of the test's (the config file is never the user's), its keychain an
-// in-memory one and the window looks up no keys (`SettingsModel.looksUpKeys`): nothing asks the user's keychain or the
-// network. The child is never made the active app (macOS doesn't grant it to a test's process), so its window is never
-// key: another app taking the focus, the issue's trigger, can't be shown here; Tab and a click away can.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue51Tests {
-    /// Typed without Return, then the input method gets SIGTERM (logging out, an update, `make install`): the word is in
-    /// config.json once it has ended, and what `@improve` sends hides it.
     @Test func aWordTypedWithoutReturnIsSavedWhenSIGTERMEndsTheInputMethod() throws {
         let report = try Issue51Child.run(.sigterm)
         #expect(report.typed == Issue51Child.typed, "the field shows what was typed: \(report)")
@@ -35,8 +13,6 @@ struct Issue51Tests {
         #expect(report.hides, "\"\(Issue51Child.request)\" is sent with \"\(Issue51Child.word)\" as typed: \(report)")
     }
 
-    /// Typed without Return, then the focus leaves the field (`way`), Settings left open on the Privacy page: the word is
-    /// in config.json (what the input method reads for each request) right away, and what `@improve` sends hides it.
     @Test(arguments: Issue51Child.Mode.focusLost)
     func aWordTypedWithoutReturnIsSavedWhenTheFieldLosesFocus(_ way: Issue51Child.Mode) throws {
         let report = try Issue51Child.run(way)
@@ -49,22 +25,14 @@ struct Issue51Tests {
 }
 
 enum Issue51Child {
-    /// What config.json's Words to hide has before: what the field shows when the page opens.
     static let before = "Acme"
-    /// The word the user adds.
     static let word = "ProjectX"
-    /// What the user types over the field, without Return.
     static let typed = "Acme, ProjectX"
-    /// The text `@improve` is run on in another app.
     static let request = "ProjectX ships on Monday"
 
-    /// What happens once the field is typed in.
     enum Mode: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// SIGTERM: logging out, an update, `make install`.
         case sigterm
-        /// Tab: the focus goes to the next control.
         case tab
-        /// A click on no field: the window itself takes the focus.
         case click
         var testDescription: String { rawValue }
 
@@ -80,13 +48,9 @@ enum Issue51Child {
     }
 
     struct Report: CustomStringConvertible {
-        /// What the field showed once typed in (nil: the child never got there).
         var typed: String?
-        /// Whether the field had lost the focus (nil: not asked).
         var left: Bool?
-        /// `redaction.customWords` in config.json once the child has ended.
         var saved: [String]?
-        /// What `@improve` would send for `request`, hidden with config.json's settings as they are then.
         var sent: String?
         var status: Int32
         var output: String
@@ -113,7 +77,6 @@ enum Issue51Child {
     static func run(_ mode: Mode) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
-        // The child's home: its config.json there, never the user's.
         let home = fm.temporaryDirectory.appendingPathComponent("issue51-home-\(UUID().uuidString)", isDirectory: true)
         let file = home.appendingPathComponent(".config/allinoneime/config.json")
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -134,8 +97,6 @@ enum Issue51Child {
                       status: result.status, output: result.output)
     }
 
-    /// The lines of `runServer` (main.swift) that set up a signal (`signal(…)`) or resume a signal source: SIGTERM handled
-    /// as the input method handles it.
     static func signalSetUp(_ main: String) -> String {
         guard let start = main.range(of: "func runServer(") else { return "" }
         let body = main[start.lowerBound...]
@@ -146,10 +107,9 @@ enum Issue51Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue51-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue51-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -159,7 +119,6 @@ enum Issue51Child {
         try harness.write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue51")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             executable: executable,
@@ -170,7 +129,6 @@ enum Issue51Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue51-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -199,8 +157,6 @@ enum Issue51Child {
     }
 }
 
-/// What follows main.swift's `let arguments = …` in the child: the input method as `runServer` sets it up for ending,
-/// the Settings window on the Privacy page, Words to hide typed in, then what the mode says.
 private enum Issue51Harness {
     static let swift = #"""
 

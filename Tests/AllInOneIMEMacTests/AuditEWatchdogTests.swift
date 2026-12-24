@@ -4,11 +4,6 @@ import Foundation
 import os
 import Testing
 
-/// Audit E (0.7.8, after the input method froze its owner's Mac on 2026-12-13), the watchdog: a wait of the main thread
-/// of a quarter second or more logged as slow, without a stack; a stall told with the main thread's stack at 1 s and
-/// again at 10 and 30 s, with the top frames of every other thread of the process, not only the main one's
-/// (`StallWatch`, `MainThreadWatchdog`, `ThreadTops`). Serialized: each test holds the main thread, and a hold of one
-/// queued on the main queue ahead of another's first ping would lengthen the wait that test measures.
 @Suite(.serialized)
 struct AuditEWatchdogTests {
     static let stalledPrefix = "main thread stalled: no answer for "
@@ -16,18 +11,13 @@ struct AuditEWatchdogTests {
     static let othersPrefix = "other threads while the main one is stalled ("
     static let answersPrefix = "main thread answers again after "
     static let slowPrefix = "main thread was slow: answered after "
-    /// What the tests' `stalled` closure adds to the lines told, to count its calls among them.
     static let stalledCalled = "<the stalled closure called>"
-
-    // MARK: - StallWatch: the stages of a stall
 
     @Test func theStandardWatchIsTheInputMethods() {
         let watch = StallWatch.standard
         #expect(watch.limit == 1 && watch.again == [10, 30] && watch.brief == 0.25)
     }
 
-    /// Ticks a quarter second apart through a 40 s stall: told at 1, 10 and 30 s, three times, never more; its
-    /// end with the whole wait.
     @Test func theStandardWatchTellsAStallAtOneTenAndThirtySecondsOnceEach() {
         var watch = StallWatch.standard
         #expect(watch.tick(now: 0) == (true, nil))
@@ -76,7 +66,6 @@ struct AuditEWatchdogTests {
         #expect(watch.answered(now: 2) == .recovered(seconds: 2))
     }
 
-    /// The watch made as before 0.7.8's audit: no stage after the first, never slow.
     @Test func theOldWatchTellsAStallOnceAndNothingSlow() {
         var watch = StallWatch(limit: 2)
         #expect(watch.again.isEmpty && watch.brief == nil)
@@ -91,10 +80,6 @@ struct AuditEWatchdogTests {
         #expect(watch.answered(now: 201.5) == nil, "a wait under the limit without a brief is nothing")
     }
 
-    // MARK: - ThreadTops: every thread's top frames
-
-    /// A thread of the test's own, named, waiting on a semaphore: read from another thread with its name, its id and
-    /// (once it is in its wait) the wait's frames.
     @Test func aNamedThreadWaitingIsReadWithItsNameIdAndWait() async throws {
         let waiting = AuditEWaitingThread(name: "AuditE.blocked")
         defer { waiting.release() }
@@ -122,7 +107,6 @@ struct AuditEWatchdogTests {
         #expect(Self.isSemaphoreWait(line), "the frames aren't symbolized in its line: \(line)")
     }
 
-    /// A thread without a name of its own is "thread <id>".
     @Test func aThreadWithoutANameIsToldByItsID() async throws {
         let waiting = AuditEWaitingThread(name: nil)
         defer { waiting.release() }
@@ -139,8 +123,6 @@ struct AuditEWatchdogTests {
         #expect(ThreadTops.lines([top]).first?.hasPrefix(top.name) == true)
     }
 
-    /// Read from a thread other than the main one: the main thread once, the calling thread not at all, at most the
-    /// frames asked for.
     @Test func everyThreadButTheCallingOneTheMainOneOnce() async throws {
         let mainID = await MainActor.run { AuditEWaitingThread.currentID() }
         let (own, tops) = Self.readHere()
@@ -153,7 +135,6 @@ struct AuditEWatchdogTests {
         #expect(ThreadTops.lines(tops).count == tops.count, "not one line per thread")
     }
 
-    /// Read on the main thread: the main thread is the calling one, so none is told as the main one.
     @MainActor @Test func readOnTheMainThreadLeavesItOut() {
         let mainID = AuditEWaitingThread.currentID()
         let tops = ThreadTops.read()
@@ -161,7 +142,6 @@ struct AuditEWatchdogTests {
         #expect(!tops.contains { $0.isMain || $0.id == mainID })
     }
 
-    /// The calling thread's id and the tops read on it (no suspension point between: the same thread).
     static func readHere() -> (UInt64, [ThreadTop]) {
         let own = AuditEWaitingThread.currentID()
         return (own, ThreadTops.read())
@@ -171,22 +151,17 @@ struct AuditEWatchdogTests {
         text.contains("semaphore_wait_trap") || text.contains("semaphore_timedwait_trap")
     }
 
-    // MARK: - The watchdog
-
-    /// The main thread held past the limit and the next stage: each stage told with the main thread's stack and the
-    /// other threads' tops (a waiting thread of the test's own among them, by its name), `stalled` called once, then the
-    /// stall's end. The watchdog is made and the main thread held at once, so its first ping waits through the hold;
-    /// what other tests of this process do with the main thread later is after that ping's answer, and not looked at.
     @MainActor @Test func aStallIsToldAtEachStageWithEveryThreadsTopsThenItsEnd() async throws {
         let waiting = AuditEWaitingThread(name: "AuditE.watched")
         defer { waiting.release() }
         _ = try await waiting.started()
         let told = OSAllocatedUnfairLock(initialState: [String]())
-        let watchdog = MainThreadWatchdog(limit: 0.3, again: [0.8], brief: 0.1, every: 0.05,
+        let clock = AuditEStagedClock { told.withLock { $0.filter { $0.hasPrefix(Self.othersPrefix) }.count } }
+        let watchdog = MainThreadWatchdog(limit: 0.3, again: [0.8], brief: 0.1, every: 0.05, clock: { clock.now() },
                                           report: { line in told.withLock { $0.append(line) } },
                                           stalled: { _ in told.withLock { $0.append(Self.stalledCalled) } })
-        Self.holdUp(seconds: 1.5)  // the main thread held up, as a hang holds it
-        let lines = try await Self.lines(told, until: Self.answersPrefix, within: 20)
+        Self.holdUp(atMost: 60) { clock.isPastBothStages }
+        let lines = try await Self.lines(told, until: Self.answersPrefix, within: 60)
         withExtendedLifetime(watchdog) {}
 
         let end = try #require(lines.firstIndex { $0.hasPrefix(Self.answersPrefix) }, "the stall's end wasn't told: \(lines)")
@@ -205,20 +180,16 @@ struct AuditEWatchdogTests {
         #expect(total >= 0.8, "the end told after \(total) s, not the whole wait")
     }
 
-    /// The main thread held under the limit but past `brief`: told as slow, with no stall and no stack. (The limit is
-    /// well past the hold: other suites' tests hold the main thread too, and one queued ahead of the first ping adds
-    /// its hold to the wait.)
     @MainActor @Test func aShortWaitIsToldAsSlowWithoutAStack() async throws {
         let told = OSAllocatedUnfairLock(initialState: [String]())
         let limit: TimeInterval = 10
         let watchdog = MainThreadWatchdog(limit: limit, again: [], brief: 0.1, every: 0.05,
                                           report: { line in told.withLock { $0.append(line) } },
                                           stalled: { _ in told.withLock { $0.append(Self.stalledCalled) } })
-        Self.holdUp(seconds: 0.5)  // held under the limit
+        Self.holdUp(seconds: 0.5)
         let lines = try await Self.lines(told, until: Self.slowPrefix, within: 2 * limit)
         withExtendedLifetime(watchdog) {}
 
-        // The first ping waited through the hold: what is told first is its answer.
         let first = try #require(lines.first, "nothing told")
         #expect(first.hasPrefix(Self.slowPrefix), "\(lines)")
         let seconds = try #require(Self.seconds(first, after: Self.slowPrefix), "\(first)")
@@ -228,8 +199,6 @@ struct AuditEWatchdogTests {
         }
     }
 
-    /// The input method's watch (`StallWatch.standard`'s thresholds, ticks a quarter second apart): a main thread held
-    /// 2.5 s is told as stalled once (the next stage is at 10 s), then its end.
     @MainActor @Test func theInputMethodsWatchTellsAStallPastOneSecondOnce() async throws {
         let told = OSAllocatedUnfairLock(initialState: [String]())
         let watchdog = MainThreadWatchdog(limit: StallWatch.standard.limit, again: StallWatch.standard.again, brief: 0.25,
@@ -245,11 +214,8 @@ struct AuditEWatchdogTests {
         #expect(seconds.map { $0 >= 1 && $0 < 10 } == true, "\(stages)")
     }
 
-    // MARK: - The input method's watchdog, in its sources
-
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// The Swift source at `path` without comments.
     func code(_ path: String) throws -> String {
         try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -257,7 +223,6 @@ struct AuditEWatchdogTests {
             .joined(separator: "\n")
     }
 
-    /// The text of the first call of `name` in `code`: from its name to its closing parenthesis.
     static func call(_ name: String, in code: String) -> String? {
         guard let start = code.range(of: name + "(") else { return nil }
         var depth = 0
@@ -272,8 +237,6 @@ struct AuditEWatchdogTests {
         return nil
     }
 
-    /// HangLog makes the input method's watchdog from `StallWatch.standard` (its defaults are the old watch's), with
-    /// ticks at most a quarter second apart so it can catch a brief wait.
     @Test func theInputMethodsWatchdogIsMadeFromTheStandardWatch() throws {
         let hangLog = try code("Sources/AllInOneIME/HangLog.swift")
         let made = try #require(Self.call("MainThreadWatchdog", in: hangLog), "HangLog makes no MainThreadWatchdog")
@@ -283,9 +246,6 @@ struct AuditEWatchdogTests {
         #expect(interval > 0 && interval <= 0.25, "the watchdog can miss a quarter-second wait: \(made)")
     }
 
-    // MARK: - Helpers
-
-    /// The lines told so far, once one starting with `prefix` is among them (or `seconds` passed).
     static func lines(_ told: OSAllocatedUnfairLock<[String]>, until prefix: String, within seconds: TimeInterval) async throws -> [String] {
         let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline, !told.withLock({ $0.contains { $0.hasPrefix(prefix) } }) {
@@ -294,7 +254,6 @@ struct AuditEWatchdogTests {
         return told.withLock { $0 }
     }
 
-    /// Which of the watchdog's messages `line` starts: nil for a message continuing one before it.
     static func kind(_ line: String) -> String? {
         if line.hasPrefix(stalledPrefix) { return "stalled" }
         if line.hasPrefix(stackPrefix) { return "stack" }
@@ -304,18 +263,38 @@ struct AuditEWatchdogTests {
         return nil
     }
 
-    /// The seconds told in `line` right after `prefix` ("… after 1.5 s").
     static func seconds(_ line: String, after prefix: String) -> Double? {
         guard line.hasPrefix(prefix) else { return nil }
         return Double(line.dropFirst(prefix.count).prefix { $0 != " " })
     }
 
-    /// Holds up the calling thread (a test's own: no shipped code waits on the main one).
     static func holdUp(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
+    static func holdUp(atMost seconds: TimeInterval, until done: () -> Bool) {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline, !done() { Thread.sleep(forTimeInterval: 0.02) }
+    }
 }
 
-/// A thread of a test's own, named `name` (its pthread name too) or not named at all, waiting on a semaphore until
-/// released.
+final class AuditEStagedClock: Sendable {
+    private let stagesTold: @Sendable () -> Int
+    private let state = OSAllocatedUnfairLock(initialState: (started: false, pastBothStages: false))
+
+    init(stagesTold: @escaping @Sendable () -> Int) { self.stagesTold = stagesTold }
+
+    var isPastBothStages: Bool { state.withLock { $0.pastBothStages } }
+
+    func now() -> TimeInterval {
+        let stages = stagesTold(), onWatchdog = !Thread.isMainThread
+        return state.withLock { state in
+            defer { state.started = true }
+            guard state.started else { return 0 }
+            if stages >= 2, onWatchdog { state.pastBothStages = true }
+            return stages == 0 ? 0.7 : 0.9
+        }
+    }
+}
+
 final class AuditEWaitingThread: Sendable {
     private let semaphore = DispatchSemaphore(value: 0)
     private let state = OSAllocatedUnfairLock(initialState: (id: UInt64?.none, name: ""))
@@ -334,12 +313,11 @@ final class AuditEWaitingThread: Sendable {
         thread.start()
     }
 
-    /// Its system thread id, once it runs.
     func started() async throws -> UInt64 {
         let deadline = Date().addingTimeInterval(20)
         while Date() < deadline {
             if let id = state.withLock({ $0.id }) {
-                try await Task.sleep(for: .milliseconds(50))  // a few instructions more and it is in its wait
+                try await Task.sleep(for: .milliseconds(50))
                 return id
             }
             try await Task.sleep(for: .milliseconds(10))
@@ -347,12 +325,10 @@ final class AuditEWaitingThread: Sendable {
         throw CancellationError()
     }
 
-    /// Its pthread name as it read it itself ("" for none).
     func pthreadName() -> String { state.withLock { $0.name } }
 
     func release() { semaphore.signal() }
 
-    /// The calling thread's system id (`pthread_threadid_np`'s).
     static func currentID() -> UInt64 {
         var id: UInt64 = 0
         _ = pthread_threadid_np(nil, &id)

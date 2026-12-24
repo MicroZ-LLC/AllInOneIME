@@ -3,68 +3,38 @@ import AllInOneIMEMac
 import Carbon
 import Foundation
 
-/// Apple Notes, which only AppleScript reaches: `@note` saves to it, and a dashboard can list what was
-/// saved and open it. Everything is in a folder named "AllInOneIME" in the default account, made when
-/// missing.
-///
-/// Scripts run one at a time on a queue of their own, never on the main thread: that one handles the
-/// keystrokes, and the first script waits until the user answers macOS's prompt to allow controlling
-/// Notes (System Settings → Privacy & Security → Automation). NSAppleScript may be used off the main
-/// thread (AppleScript release notes, Mac OS X 10.6), one script per thread at a time: each run makes
-/// its own. Text goes to a script as an argument (`on run argv`), never into its source. Each script gives Notes
-/// `appleEventTimeout` seconds for each event, so that a Notes that never answers holds the queue, and the scripts after
-/// it, that long and no longer.
 enum NotesBridge {
     static let folderName = "AllInOneIME"
-    /// Seconds Notes has to answer each event of a script (AppleScript's own limit is two minutes): enough for it to
-    /// start cold and for the user to answer macOS's first prompt to let AllInOneIME control it. Past that the script
-    /// fails (errAETimeout, -1712).
     static let appleEventTimeout = 30
 
-    /// A note in the folder.
     struct Note: Equatable, Sendable {
-        /// Notes' identifier (`x-coredata://…`), for `show(id:)`.
         let id: String
-        /// The note's first line.
         let title: String
         let modified: Date
     }
 
     enum NotesError: Error, Equatable {
-        /// Not allowed to control Notes (System Settings → Privacy & Security → Automation).
         case notPermitted
-        /// The script failed: AppleScript's error number (its message is in the system's language, and may
-        /// quote the note: it is neither shown nor logged).
         case failed(number: Int)
     }
 
-    /// Saves `text` as a new note (its first line is the note's title, its lines stay lines); returns the
-    /// note's identifier (`AppleNotesDestination`; the controller tells the menu bar panel).
     @discardableResult
     static func save(_ text: String) async throws -> String {
         try await run(saveScript, [folderName, html(text)]) { $0.stringValue ?? "" }
     }
 
-    /// The `limit` notes in the folder changed last, newest first; nil when the default account has no such
-    /// folder (the user switched accounts or renamed it) or Notes replies with something other than the three
-    /// lists asked for (`NotesFormat.entries`), which says nothing of the notes saved.
     static func recent(limit: Int = 10) async throws -> [Note]? {
         try await run(recentScript, [folderName]) { result in
             NotesFormat.entries(from: result, limit: limit)?.map { Note(id: $0.id, title: $0.title, modified: $0.modified) }
         }
     }
 
-    /// Opens the note in Notes, in front.
     static func show(id: String) async throws {
         try await run(showScript, [id]) { _ in () }
     }
 
-    /// A note's body (`NotesFormat.html`): a line per line, the text escaped, runs of spaces kept.
     static func html(_ text: String) -> String { NotesFormat.html(text) }
 
-    // MARK: - Scripts
-
-    /// argv: the folder's name, the note's HTML body.
     private static let saveScript = """
         on run argv
             set folderName to item 1 of argv
@@ -81,8 +51,6 @@ enum NotesBridge {
         end run
         """
 
-    /// argv: the folder's name. Three lists, one Apple event each (not three per note): the ids, names
-    /// and modification dates. Asked of the folder itself: a list of notes fetched first has no `id of`.
     private static let recentScript = """
         on run argv
             set folderName to item 1 of argv
@@ -98,7 +66,6 @@ enum NotesBridge {
         end run
         """
 
-    /// argv: the note's identifier.
     private static let showScript = """
         on run argv
             with timeout of \(appleEventTimeout) seconds
@@ -110,13 +77,10 @@ enum NotesBridge {
         end run
         """
 
-    /// Every script above, for the self-test (it compiles them; nothing is sent to Notes).
     static var scripts: [String] { [saveScript, recentScript, showScript] }
 
     private static let queue = DispatchQueue(label: "AllInOneIME.notes", qos: .userInitiated)
 
-    /// Runs `source`'s run handler with `arguments` on the scripts' queue; `read` turns the result into
-    /// what the caller gets, still on that queue (Apple event descriptors stay there).
     static func run<T: Sendable>(_ source: String, _ arguments: [String],
                                  read: @escaping @Sendable (NSAppleEventDescriptor) throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
@@ -124,8 +88,6 @@ enum NotesBridge {
         }
     }
 
-    /// Runs the script's run handler the way osascript does: an "open application" event whose direct
-    /// object is the list of arguments.
     private static func execute(_ source: String, _ arguments: [String]) throws -> NSAppleEventDescriptor {
         guard let script = NSAppleScript(source: source) else { throw NotesError.failed(number: 0) }
         let argv = NSAppleEventDescriptor.list()
@@ -140,7 +102,6 @@ enum NotesBridge {
         let result = script.executeAppleEvent(event, error: &error)
         if let error {
             let number = error[NSAppleScript.errorNumber] as? Int ?? 0
-            // -1743: the user said no (or hasn't been asked and can't be); -1744: it would need asking.
             if number == Int(errAEEventNotPermitted) || number == Int(errAEEventWouldRequireUserConsent) {
                 throw NotesError.notPermitted
             }
@@ -157,7 +118,6 @@ extension NotesBridge.NotesError: InterfaceDescribedError {
             return tr("没有权限控制「备忘录」：在 系统设置 → 隐私与安全性 → 自动化 里允许 AllInOneIME",
                       "Not allowed to control Notes: allow AllInOneIME in System Settings → Privacy & Security → Automation")
         case let .failed(number):
-            // Our words and AppleScript's number, never its message (in the system's language).
             return tr("没有存到备忘录（错误 \(number)）", "Not saved to Notes (error \(number))")
         }
     }

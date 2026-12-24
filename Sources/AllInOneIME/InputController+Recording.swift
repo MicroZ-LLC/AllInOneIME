@@ -2,9 +2,6 @@ import AllInOneIMEMac
 import AppKit
 import InputMethodKit
 
-/// The keys' IMK entry points, and the field's client as the controller asks it: IMK's own, or, while a developer
-/// records the calls made of it (`IMKRecorder`, off unless `ALLINONEIME_IMK_RECORD` is set when the input method
-/// starts), a proxy that records each call and its answer, with the key or change it came in.
 extension AllInOneIMEInputController {
     override func recognizedEvents(_ sender: Any!) -> Int {
         Int(NSEvent.EventTypeMask.keyDown.rawValue | NSEvent.EventTypeMask.flagsChanged.rawValue)
@@ -21,20 +18,17 @@ extension AllInOneIMEInputController {
     }
 
     private func handleEvent(_ event: NSEvent, client: IMKTextInput?) -> Bool {
+        MainActor.assumeIsolated { UpdateController.shared.lastKey = ProcessInfo.processInfo.systemUptime }
         switch event.type {
         case .keyDown:
             return MainActor.assumeIsolated { handleKeyDown(event, client: client) }
         case .flagsChanged:
-            // The application sees modifier changes too, but for the right ⌥'s press and release that may be the shape
-            // codes' tap.
             return MainActor.assumeIsolated { handleFlagsChanged(event, client: client) }
         default:
             return false
         }
     }
 
-    /// IMK's client, through the recorder's proxy while it records: every call the controller makes of the field
-    /// recorded, wherever it asks for the client (its outputs after a key, a timer's, the session's work's).
     override func client() -> (any IMKTextInput & NSObjectProtocol)! {
         let client = super.client()
         guard IMKRecorder.shared.isOn else { return client }

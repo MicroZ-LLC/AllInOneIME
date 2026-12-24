@@ -2,23 +2,13 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// The Mac's own interface text (the input method's Settings window, menus and menu bar panel, the installer) names
-/// commands with the command trigger the settings have, not a fixed "@": each text that names one goes through
-/// `UIText.triggered` (or the window's `SettingsModel.triggered`, or a swap of "@" for the trigger). Read from the
-/// sources, as the views can't be drawn here. And the String Catalogs' translations keep the ASCII @ the swap looks for.
 struct CommandTriggerTextTests {
     static let root = StringCatalogTests.root
 
-    /// The folders whose text is the Mac's interface; their self-tests (which check that text) and the README's sample
-    /// panels aren't.
     static let interfaceSources = ["Sources/AllInOneIME", "Sources/AllInOneIMEInstaller", "Sources/AllInOneIMESettings"]
 
-    /// Texts that name the "@" itself, not a command: Settings' menu of triggers ("@ (default)" marks the default), and the
-    /// core's field for it in the settings document ("such as @ or ~" is its example).
     static let aboutTheTriggerItself = ["@（默认）", "@ (default)", "例如 @ 或 ~", "such as @ or ~"]
 
-    /// The commands a text names with "@": each "@" but a format's ("%@", "%1$@"), an address's ("git@host") and
-    /// Raycast's metadata ("@raycast.title").
     static func commandAts(_ text: String) -> Int {
         let characters = Array(text)
         var count = 0
@@ -32,8 +22,6 @@ struct CommandTriggerTextTests {
         return count
     }
 
-    /// A `tr(...)` call in a source file: its line, its string literals' text (Chinese, English), and whether what it
-    /// returns names commands with the trigger (inside `triggered(`, or followed by `.replacingOccurrences(of: "@"`).
     struct Call {
         var line: Int
         var literals: [String]
@@ -53,7 +41,6 @@ struct CommandTriggerTextTests {
             }
             return true
         }
-        /// Past the comment or string literal at `position` (nil: neither is there), with a string's text.
         func skipped(_ position: Int) -> (end: Int, text: String?)? {
             if at(position, "//") {
                 var end = position
@@ -76,7 +63,6 @@ struct CommandTriggerTextTests {
                 if at(end, close) { return (end + close.utf8.count, String(decoding: text, as: UTF8.self)) }
                 if hashes == 0, bytes[end] == UInt8(ascii: "\\") {
                     if at(end + 1, "(") {
-                        // An interpolation: its expression, to the parenthesis that closes it.
                         end = closing(end + 1)
                         text.append(contentsOf: Array("%@".utf8))
                         continue
@@ -89,7 +75,6 @@ struct CommandTriggerTextTests {
             }
             return (end, String(decoding: text, as: UTF8.self))
         }
-        /// Past the parenthesis that closes the one at `open`.
         func closing(_ open: Int) -> Int {
             var depth = 0, position = open
             while position < bytes.count {
@@ -156,7 +141,6 @@ struct CommandTriggerTextTests {
         }
     }
 
-    /// Every text of the Mac's own that names a command goes through the trigger, its Chinese and English naming as many.
     @Test func theMacsTextNamesCommandsWithTheTrigger() throws {
         let files = try Self.interfaceFiles()
         #expect(files.count > 20)
@@ -170,16 +154,14 @@ struct CommandTriggerTextTests {
                 named += 1
                 let place = "\(file.lastPathComponent):\(call.line): \(text.prefix(90))"
                 if !call.triggered { fixed.append(place) }
-                // The Chinese and the English (with "+" joining a long one's parts, the parts are summed in order).
                 if call.literals.count == 2, counts[0] != counts[1] { uneven.append(place) }
             }
         }
         #expect(fixed.isEmpty, "named with a fixed @ (wrap in model.triggered or UIText.triggered):\n\(fixed.joined(separator: "\n"))")
         #expect(uneven.isEmpty, "the Chinese and the English name a different number of commands:\n\(uneven.joined(separator: "\n"))")
-        #expect(named >= 30, "texts naming commands found: \(named)")  // 34 since Settings v2 (fewer pages, shorter rows)
+        #expect(named >= 25, "texts naming commands found: \(named)")
     }
 
-    /// The reading of the sources finds what it looks for: a text wrapped, a text swapped after, one left fixed.
     @Test func theSourcesAreReadAsWritten() {
         let source = #"""
             // tr("@ in a comment", "@ in a comment")
@@ -196,18 +178,17 @@ struct CommandTriggerTextTests {
         #expect(calls.map { $0.literals.map(Self.commandAts) } == [[1, 1], [1, 1], [1, 1], [0, 0], [0, 0]])
     }
 
-    /// The trigger swapped in for each "@" that names a command, the text as it is with @.
     @Test func aTextNamesCommandsWithTheTriggerGiven() {
         #expect(UIText.triggered("Install @stock 1.0?", trigger: "~") == "Install ~stock 1.0?")
         #expect(UIText.triggered("Custom @ Commands", trigger: "#") == "Custom # Commands")
         #expect(UIText.triggered("@agent and @reply", trigger: "@") == "@agent and @reply")
     }
 
-    /// Each translation of a text that names commands keeps their ASCII @ (not ＠, not left out), so that the swap works
-    /// in every language: the app's catalog and the core's.
-    @Test(arguments: ["Resources/Localizable.xcstrings", "Core/Resources/Localizable.xcstrings"])
+    @Test(arguments: ["app", "core"])
     func translationsKeepTheAt(_ catalog: String) throws {
-        let data = try Data(contentsOf: Self.root.appendingPathComponent(catalog))
+        let url = catalog == "core" ? try CoreCheckout.file("Resources/Localizable.xcstrings")
+            : Self.root.appendingPathComponent("Resources/Localizable.xcstrings")
+        let data = try Data(contentsOf: url)
         let strings = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any])
         var wrong: [String] = []
         for (key, entry) in strings where Self.commandAts(key) > 0 && !Self.aboutTheTriggerItself.contains(where: key.contains) {

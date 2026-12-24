@@ -3,68 +3,28 @@ import Carbon
 import Foundation
 import Security
 
-// What the move to this system identity left for the input method to finish (`IdentityHandover`), at each launch:
-//
-// 1. the cleanup record (`CleanupRecord`), once the version that moved has handed it over (or stopped): each step it
-//    lists done with the identifiers it lists, those that succeed taken out of it, the record deleted once it is empty.
-//    The login keychain's originals first (each only when its handover item is there and it is the key handed over),
-//    then the input source, the defaults domains, the apps, the launch agents, the old group's keychain items and the
-//    caches; nothing of this identity's is ever touched (`ownBundleIDs`, `KeySync.accessGroup`), an app only when its
-//    bundle ID is one of the record's, a launch agent only when its label is under theirs, a cache folder only when it is
-//    the user's named after one of them. The input source (by its ID) only once this identity's own is enabled: macOS
-//    lets only the user add a new input method, and until then the one before's entry in the user's input sources may be
-//    what Text Input Sources files this one under; that step waits, and runs when the input method finds its source
-//    enabled (`InputSourceCheck`: the app active again, a text field activating it);
-// 2. the login keychain's keys handed over: each handover item imported into the login keychain, where the item is
-//    created by this identity (its own access list: macOS never asks for it), read back, then the handover item deleted.
-//    A key whose original the record still lists waits for it to go; an item there already that this identity reads is
-//    its own (a key saved since, or an earlier import), kept, and the handover item deleted.
-//
-// While the version that moved is still at it (the record not handed over), nothing is done: tried again shortly. Runs
-// one at a time (`queue`). The code never names the identity before: everything it removes is the record's. Logged by
-// service and account, never with a key.
-
-/// What the record's steps do on this Mac (`SystemIdentityCleanup`; tests have their own), by the record's identifiers.
 public protocol IdentityCleanupActions {
-    /// Whether the input source `id` is enabled as itself (`InputSourceState.isEnabled(as:)`): the user added it.
     func isInputSourceEnabled(_ id: String) -> Bool
-    /// Whether the input source `id` is enabled or in the user's input sources.
     func isInputSourceAdded(_ id: String) -> Bool
-    /// `id` disabled and out of the user's input sources, by its input source ID (never an entry Text Input Sources files
-    /// another source under); true when it is neither afterwards.
     func disableInputSource(_ id: String) -> Bool
-    /// The domain removed, and its file deleted once cfprefsd has emptied it; true when nothing is left in it.
     func removeDefaultsDomain(_ name: String) -> Bool
-    /// The bundle ID of the app at `path`; nil when there is none there (or it doesn't say).
     func bundleID(ofAppAt path: String) -> String?
-    /// The app at `path` unregistered from Launch Services and deleted; true when it is gone.
     func removeApp(at path: String) -> Bool
-    /// The launch agent unloaded, and its property list deleted when its label is the agent's; true when both are gone.
     func removeLaunchAgent(_ agent: CleanupRecord.LaunchAgent) -> Bool
-    /// Whether this process may use the keychain access group `group`.
     func isEntitled(to group: String) -> Bool
-    /// The item deleted from `group`; true when it is gone.
     func deleteKeychainItem(_ item: CleanupRecord.KeychainItem, from group: String) -> Bool
-    /// The folder at `path` deleted; true when it is gone.
     func removeCache(at path: String) -> Bool
 }
 
-/// The move's leftovers finished at launch (see above): `run`, or `start` in the background.
 public struct IdentityFinish {
     public var record: URL
     public var actions: any IdentityCleanupActions
-    /// The login keychain's keys of a service (`IdentityHandover.loginServices`), nothing asked.
     public var login: (String) -> APIKeys.Keychain
-    /// The handover items of a service's keys, in this identity's access group.
     public var handover: (String) -> APIKeys.Keychain
-    /// Whether this build can read the handover items (entitled to its access group): without, none is imported.
     public var handoverAvailable: Bool
-    /// This identity's bundle IDs and keychain access group: never removed, whatever a record says.
     public var ownBundleIDs = [Updater.bundleID, Updater.settingsBundleID]
     public var ownKeychainGroup = KeySync.accessGroup
-    /// This identity's input source (its ID is the input method's bundle ID): the record's goes only once it is enabled.
     public var ownInputSource = Updater.bundleID
-    /// The user's caches folder: a cache the record lists goes only when it is in it, named after one of its bundle IDs.
     public var caches = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Caches", isDirectory: true)
     public var say: (String) -> Void
     public var now: () -> Date = { Date() }
@@ -79,8 +39,6 @@ public struct IdentityFinish {
         self.say = say
     }
 
-    /// The Mac's: the record in Application Support, the user's defaults, Text Input Sources, Launch Services, launchd,
-    /// the login keychain and this identity's access group.
     public static func system(say: @escaping (String) -> Void) -> IdentityFinish {
         IdentityFinish(record: CleanupRecord.defaultURL, actions: SystemIdentityCleanup(bundle: Bundle.main.bundleURL),
                        login: IdentityHandover.loginStore(service:),
@@ -89,13 +47,10 @@ public struct IdentityFinish {
     }
 
     public enum Outcome: Equatable, Sendable {
-        /// The version that moved is still at it (the record isn't handed over): nothing done, tried again shortly.
         case waiting
-        /// Done for this launch; `left`: something waits for the next (a step that failed, a key not imported).
         case done(left: Bool)
     }
 
-    /// The record's steps, then the keys' import (see above).
     public func run() -> Outcome {
         var waiting: Set<LoginKey> = []
         var left = false
@@ -117,11 +72,8 @@ public struct IdentityFinish {
         return .done(left: left)
     }
 
-    /// Where the runs go, one at a time (the one at launch, and those once the input source is enabled).
     public static let queue = DispatchQueue(label: "com.allinoneime.identity-finish", qos: .utility)
 
-    /// At launch, in the background: `run`, and while it is `waiting`, again every `interval` seconds, `attempts` times
-    /// at most; then it waits for the next launch.
     public func start(queue: DispatchQueue = IdentityFinish.queue, attempts: Int = 18, interval: TimeInterval = 10) {
         queue.async {
             for attempt in 1...max(attempts, 1) {
@@ -131,14 +83,10 @@ public struct IdentityFinish {
         }
     }
 
-    /// Whether the record, handed over, still lists an input source to take out: the step that waits for this identity's
-    /// own to be enabled.
     public var waitsForInputSource: Bool {
         guard case let .handedOver(record) = readRecord() else { return false }
         return record.inputSource != nil
     }
-
-    // MARK: - The record
 
     enum Found {
         case absent, unknownFormat
@@ -146,7 +94,6 @@ public struct IdentityFinish {
         case handedOver(CleanupRecord)
     }
 
-    /// The record, if there is one: one that can't be read is deleted (logged), one of a later layout left alone.
     func readRecord() -> Found {
         let found: CleanupRecord?
         do {
@@ -164,12 +111,9 @@ public struct IdentityFinish {
         return found.isHandedOver(now: now()) ? .handedOver(found) : .notYet(found)
     }
 
-    /// The record's steps (see above), each that succeeds taken out of it; the record deleted once it is empty, else
-    /// written with what is left (returned).
     func finish(_ found: CleanupRecord) -> CleanupRecord? {
         var record = found
         let ids = Set(record.bundleIDs).subtracting(ownBundleIDs)
-        // The reverse-DNS name the old identity's IDs share ("com.example." of "com.example.app"): its launch agents' labels.
         let prefixes = Set(ids.map { $0.split(separator: ".").prefix(2).joined(separator: ".") + "." }).filter { $0.count > 2 }
         let ours = Set(ownBundleIDs.map { $0.split(separator: ".").prefix(2).joined(separator: ".") + "." })
 
@@ -180,8 +124,6 @@ public struct IdentityFinish {
                 say("cleanup: the input source \(id) isn't one of the record's apps; left")
                 record.inputSource = nil
             } else if actions.isInputSourceAdded(id), !actions.isInputSourceEnabled(ownInputSource) {
-                // Not before the user has added this one: the entry of the one before may be what it is filed under. That
-                // entry is all that is left of it: it can't be used (nothing of AllInOneIME types until this one is added).
                 say("cleanup: the input source \(id) can't be used any more; its entry is kept only to be taken out once this one "
                     + "is added (System Settings → Keyboard → Input Sources → + → English → AllInOneIME)")
             } else if actions.disableInputSource(id) {
@@ -201,7 +143,7 @@ public struct IdentityFinish {
         }
 
         record.apps = record.apps.filter { path in
-            guard let id = actions.bundleID(ofAppAt: path) else { return false }  // gone
+            guard let id = actions.bundleID(ofAppAt: path) else { return false }
             guard ids.contains(id) else {
                 say("cleanup: \(path) is \(id), not one of the record's apps; left")
                 return false
@@ -226,7 +168,6 @@ public struct IdentityFinish {
                 say("cleanup: \(group) is this version's own keychain group; its items are left")
                 record.keychainItems = []
             } else if !actions.isEntitled(to: group) {
-                // Only the version that moved could reach them: they stay, unused (synced ones on every Mac).
                 say("cleanup: this version isn't entitled to \(group): its \(record.keychainItems.count) item(s) stay there, unused")
                 record.keychainItems = []
             } else {
@@ -273,10 +214,6 @@ public struct IdentityFinish {
         return record
     }
 
-    /// A login keychain original the record lists: deleted when its handover item is there and it is still the key handed
-    /// over (its save time the handover item's), so that the handover item can be imported in its place. True when it is
-    /// out of the record: deleted, gone already, or kept (no handover item for it, or a key saved again since, whose
-    /// handover item is deleted then).
     func removeOriginal(_ key: LoginKey) -> Bool {
         guard IdentityHandover.loginServices.contains(key.service) else { return true }
         let (login, handover) = (self.login(key.service), self.handover(key.service))
@@ -299,10 +236,6 @@ public struct IdentityFinish {
         return true
     }
 
-    // MARK: - The keys
-
-    /// Each handover item imported into the login keychain (see above), except those of `waiting` (their originals are
-    /// still there). False when one is left for the next launch.
     func importKeys(waiting: Set<LoginKey>) -> Bool {
         guard handoverAvailable else { return true }
         var imported: [LoginKey] = [], kept: [LoginKey] = []
@@ -330,8 +263,6 @@ public struct IdentityFinish {
                     continue
                 }
                 if login.attributes(account) != nil {
-                    // An item there already: this identity's own if it reads it without asking (a key saved since, or an
-                    // earlier import), else one it would have to ask for, which it never writes over.
                     guard let ours = login.read(account) else {
                         say("keys: the login keychain has an item for \(key) this version can't read without asking; its handover item waits")
                         complete = false
@@ -358,22 +289,14 @@ public struct IdentityFinish {
     }
 }
 
-// MARK: - The Mac's
-
-/// The record's steps on this Mac: Text Input Sources (on the main thread), the user's defaults, Launch Services and
-/// launchd, the data protection keychain, the caches.
 public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
     public var preferences = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences", isDirectory: true)
-    /// This input method's bundle, registered again when Text Input Sources files its source under another bundle ID
-    /// (`InputSourceCheck`); nil: never.
     public var bundle: URL?
 
     public init(bundle: URL? = nil) {
         self.bundle = bundle
     }
 
-    /// On the cleanup's queue (`IdentityFinish.queue`), where registering the source again waits up to 2 seconds: the
-    /// check goes to the main thread only for each call to Text Input Sources (`InputSourceCheck.system`).
     public func isInputSourceEnabled(_ id: String) -> Bool {
         InputSourceCheck.system(id: id, bundle: bundle).isEnabled()
     }
@@ -414,8 +337,6 @@ public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
         }
     }
 
-    /// Removed with `removePersistentDomain`; its file, which cfprefsd empties a few seconds later, deleted once it is
-    /// empty (15 seconds at most), never one with anything in it.
     public func removeDefaultsDomain(_ name: String) -> Bool {
         UserDefaults.standard.removePersistentDomain(forName: name)
         CFPreferencesAppSynchronize(name as CFString)
@@ -466,23 +387,15 @@ public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
         return status == errSecSuccess || status == errSecItemNotFound
     }
 
-    /// A tool's exit status (its output dropped); -1 when it can't be started or hasn't ended within a minute.
     static func run(_ path: String, _ arguments: [String]) -> Int32 {
         (try? ProcessOutput.run(URL(fileURLWithPath: path), arguments, timeout: 60))?.status ?? -1
     }
 }
 
-// MARK: - This identity's input source
-
-/// An input source as Text Input Sources and the user's input sources have it.
 public struct InputSourceState: Equatable, Sendable {
     public var registered = false
-    /// Enabled, as Text Input Sources says (`kTISPropertyInputSourceIsEnabled`).
     public var enabled = false
-    /// In the user's input sources (`InputSourceList`), by its bundle ID.
     public var listed = false
-    /// The bundle ID Text Input Sources files it under (nil: it doesn't say): its cache can keep the one the app at the
-    /// same path had before (the identity before this one's), and then enabled means that one's entry.
     public var bundleID: String?
 
     public init(registered: Bool = false, enabled: Bool = false, listed: Bool = false, bundleID: String? = nil) {
@@ -492,28 +405,17 @@ public struct InputSourceState: Equatable, Sendable {
         self.bundleID = bundleID
     }
 
-    /// Enabled, or in the user's input sources.
     public var added: Bool { enabled || listed }
 
-    /// Enabled as itself: filed under `bundleID` (an AllInOneIME input source's ID is its bundle ID), not another's.
     public func isEnabled(as bundleID: String) -> Bool {
         registered && enabled && (self.bundleID == nil || self.bundleID == bundleID)
     }
 }
 
-/// Whether this input method's own input source is enabled: macOS lets only the user add a new input method (System
-/// Settings → Keyboard → Input Sources), so after an install or the move to this identity it may not be yet; the
-/// settings show that step until it is. A source Text Input Sources doesn't list, or files under another bundle ID, is
-/// registered again first (that files it under its own: the move left the cache with the identity before's), which
-/// can wait up to 2 seconds: `isEnabled()` is for a background thread; the main thread asks with
-/// `isEnabled(completion:)` and gets the answer later (InputSourceCheck+Async.swift, with the Mac's `system`). Sendable:
-/// its seams run off the main thread, on the check's own queue or the identity cleanup's.
 public struct InputSourceCheck: Sendable {
     public var id: String
     public var state: @Sendable () -> InputSourceState
-    /// Registers this input method's bundle again.
     public var register: @Sendable () -> Void
-    /// The looks the main thread asked for (`isEnabled(completion:)`), shared by this check's copies.
     let looks = InputSourceLooks()
 
     public init(id: String, state: @escaping @Sendable () -> InputSourceState, register: @escaping @Sendable () -> Void) {
@@ -546,7 +448,6 @@ public struct InputSourceCheck: Sendable {
         return Unmanaged<CFString>.fromOpaque(pointer).takeUnretainedValue() as String
     }
 
-    /// The user's input sources (`InputSourceList`), read again.
     static func userList() -> [[String: Any]]? {
         let domain = InputSourceList.domain as CFString
         CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
@@ -554,15 +455,12 @@ public struct InputSourceCheck: Sendable {
                                       kCFPreferencesAnyHost) as? [[String: Any]]
     }
 
-    /// Every input source installed: its ID and the bundle ID it is filed under.
     static func filed() -> [InputSourceList.Filed] {
         ((TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TISInputSource]) ?? []).compactMap { source in
             string(source, kTISPropertyInputSourceID).map { InputSourceList.Filed(id: $0, bundleID: string(source, kTISPropertyBundleID)) }
         }
     }
 
-    /// `id` as Text Input Sources and the user's input sources have it now, from any thread: Text Input Sources asked on
-    /// the main thread (`onMain`), the user's input sources' preferences read (and synchronized) on the caller's.
     public static func state(of id: String) -> InputSourceState {
         var state = onMain { registration(of: id) }
         state.listed = userList().map { InputSourceList.contains($0, bundleID: id) } ?? false

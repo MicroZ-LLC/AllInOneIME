@@ -1,7 +1,3 @@
-// The ways of Review076ThirdPassTests in the child process of Review076SecondPassChild (compiled into it, after the
-// acceptance harness's `P2` and before that suite's dispatch, which asks `P2.third` for a way it doesn't know): what the
-// third review of the 0.7.6 review's fixes found in the input method's own code.
-
 enum Review076ThirdPassChild {
     static let ways = #"""
 
@@ -54,37 +50,6 @@ enum Review076ThirdPassChild {
             say("marker", KeySync.Marker.read(at: sync.keysSyncedURL).map { $0.text.replacingOccurrences(of: "\n", with: "|") } ?? "none")
         }
 
-        // MARK: A fast fallback just chosen, not looked at yet
-
-        /// A CLI chosen, OpenAI its fast fallback with a key, looked up. Then `provider` chosen instead: the switch shown
-        /// at once, and again once the look for it came back.
-        static func menuNotLookedAtYet(_ chosen: Provider, key: Bool) {
-            useKeys()
-            keys.keep(.openai, host: "api.openai.com")
-            if key { keys.keep(chosen, host: HTTPProviders.host(of: .defaults(for: chosen)) ?? "") }
-            var answers = 0
-            AutocompleteSwitch.foundAnother = { answers += 1 }
-            let before = cli(.openai), after = cli(chosen)
-            _ = AutocompleteSwitch.shown(before)
-            pump(5) { AutocompleteSwitch.shown(before).fast != nil }
-            let first = AutocompleteSwitch.shown(before)
-            say("before", "\(provider(first)) \(first.available) \(first.on)")
-            let looks = answers
-            let atOnce = AutocompleteSwitch.shown(after)
-            say("atOnceProvider", provider(atOnce))
-            say("atOnceAvailable", atOnce.available)
-            say("atOnceOn", atOnce.on)
-            say("atOnceLine", atOnce.line ?? "")
-            say("atOnceModel", atOnce.model ?? "")
-            say("destination", AutocompleteSwitch.destination(after) ?? "")
-            say("answered", pump(8) { answers > looks })
-            let later = AutocompleteSwitch.shown(after)
-            say("laterProvider", provider(later))
-            say("laterAvailable", later.available)
-            say("laterOn", later.on)
-            say("route", sharedConverter.fastConfig(after)?.provider.rawValue ?? "none")
-        }
-
         // MARK: Settings told the config changed, or to show a key's field
 
         /// Settings open on the AI page; the config file changed elsewhere and the window told (`allInOneIMEConfigChanged`),
@@ -131,8 +96,6 @@ enum Review076ThirdPassChild {
         static func third(_ way: String) -> Bool {
             switch way {
             case "copy-back-changed-later": copyBackChangedAfterFailedListing()
-            case "menu-no-key-yet": menuNotLookedAtYet(.anthropic, key: false)
-            case "menu-key-not-looked-at": menuNotLookedAtYet(.gemini, key: true)
             case "settings-told": settingsTold()
             default: return false
             }

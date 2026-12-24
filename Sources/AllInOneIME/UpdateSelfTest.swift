@@ -3,24 +3,18 @@ import AllInOneIMEMac
 import AppKit
 
 extension SelfTest {
-    /// The updater as the user sees it (nothing is checked, downloaded or installed, no notification is posted): the
-    /// About page's Updates card in each state, drawn offscreen (settings-about-update-*.png; with checking off:
-    /// -not-checking), the input menu's item,
-    /// and a new version's notification's text.
     static func testUpdates(_ controller: AllInOneIMEInputController, snapshotDirectory: URL) {
         section("updates (nothing checked, downloaded or installed)")
         let updates = UpdateController.shared
         let before = (updates.state, updates.lastChecked, updates.lastResult, updates.updatesInPlace)
         defer { (updates.state, updates.lastChecked, updates.lastResult, updates.updatesInPlace) = before }
-        updates.updatesInPlace = true  // drawn as the installed copy shows it
+        updates.updatesInPlace = true
         let pickedBefore = UIText.choice
         defer { UIText.choice = pickedBefore }
         UIText.choice = "en"
         let sample = UpdateManifest.sample(version: "9.9.0")
         updates.lastChecked = Date().addingTimeInterval(-3600)
 
-        // The input menu (in the self-test's interface language, which it sets): "Check for Updates…" until a newer
-        // version is known, then "Update to …".
         updates.state = .upToDate
         let titles = controller.menu()?.items.map(\.title) ?? []
         check(titles.last == tr("检查更新…", "Check for Updates…"), "the input menu ends with Check for Updates… (\(titles.suffix(2)))")
@@ -39,13 +33,10 @@ extension SelfTest {
         check(UpdateText.available("9.9.0") == "AllInOneIME 9.9.0 可以更新了"
               && UpdateText.describe(UpdateError.hashMismatch).hasPrefix("下载的文件"), "…in Chinese too")
         UIText.choice = "en"
-        // Here, in English as checked: the pages drawn below set the interface language their config has (the
-        // self-test's: none, so this Mac's), as the input menu above did.
         let notice = UpdateNotice.available(sample)
         check(notice.title == "AllInOneIME 9.9.0 is available" && notice.body == "Updates from inside the app, with one click.",
               "a new version's notification says which and what's new (\(notice.title) | \(notice.body))")
 
-        // Every state of the card renders (the images are looked at by hand).
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         let states: [(String, UpdateController.State, UpdateResult?)] = [
             ("current", .upToDate, nil),
@@ -56,7 +47,6 @@ extension SelfTest {
             ("failed", .failed(UpdateText.describe(UpdateError.hashMismatch), sample), nil),
             ("needs-macos", .needsNewerSystem(UpdateManifest.sample(version: "9.9.0", minimumSystem: "99.0")), nil),
             ("updated", .upToDate, UpdateResult(from: "0.6.2", to: AppVersion.string, ok: true)),
-            // Moved to this system identity: the permissions to allow again (`UpdateText.moved`).
             ("moved", .upToDate, UpdateResult(from: "0.7.1", to: SystemIdentity.since, ok: true)),
             ("rolled-back", .upToDate, UpdateResult(from: AppVersion.string, to: "9.9.0", ok: false, error: "it didn't start")),
             ("not-started", .upToDate, UpdateResult(from: "0.6.2", to: AppVersion.string, ok: true, launchError: "open exited 1: -600")),
@@ -71,7 +61,6 @@ extension SelfTest {
             if FileManager.default.fileExists(atPath: url.path) { rendered += 1 }
         }
         check(rendered == states.count, "the About page's Updates card renders in each state (\(rendered)/\(states.count))")
-        // Moved, the input source not added yet (macOS leaves it to the user): the step to add it first, then the notice.
         let status = InputSourceStatus.shared
         let needed = status.needsAdding
         status.needsAdding = true
@@ -82,7 +71,6 @@ extension SelfTest {
         SettingsImage.render(model, page: .about, to: step) { _ = pump(timeout: $0) { false } }
         status.needsAdding = needed
         check(FileManager.default.fileExists(atPath: step.path), "the About page puts the step to add the input source first")
-        // Checking off (the model saves nothing).
         model.config.checkForUpdates = false
         updates.state = .available(sample)
         updates.lastResult = nil
@@ -91,6 +79,16 @@ extension SelfTest {
         SettingsImage.render(model, page: .about, to: off) { _ = pump(timeout: $0) { false } }
         check(FileManager.default.fileExists(atPath: off.path), "…and with checking off")
         check(Config.default.checkForUpdates, "checking for updates is on by default")
+        testInstallingSetting(model, snapshotDirectory: snapshotDirectory)
+    }
+
+    private static func testInstallingSetting(_ model: SettingsModel, snapshotDirectory: URL) {
         check(Config.default.notifiesUpdates, "…and so is its notification")
+        check(Config.default.installsUpdates, "…and installing them")
+        (model.config.checkForUpdates, model.config.installsUpdates) = (true, false)
+        let manual = snapshotDirectory.appendingPathComponent("settings-about-update-not-installing.png")
+        try? FileManager.default.removeItem(at: manual)
+        SettingsImage.render(model, page: .about, to: manual) { _ = pump(timeout: $0) { false } }
+        check(FileManager.default.fileExists(atPath: manual.path), "the About page renders with installing updates off")
     }
 }

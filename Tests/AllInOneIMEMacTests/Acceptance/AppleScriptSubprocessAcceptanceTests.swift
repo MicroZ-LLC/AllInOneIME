@@ -2,22 +2,7 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// Reproduces item 26 for the app executable's AppleScript runners:
-/// - `TerminalLauncher.osascript` calls `waitUntilExit()` before draining stdout (pipe deadlock past 64 KB)
-///   and enforces no total timeout.
-/// - `AppleScriptMessageSender.run` waits on `osascript` with no timeout.
-/// - `NotesBridge` runs `NSAppleScript` on a serial queue with no timeout (blocking subsequent calls) and its
-///   AppleScripts do not wrap `tell application "Notes"` in `with timeout of N seconds`.
-///
-/// Seams: the three types live in the `AllInOneIME` executable target, so this suite compiles the real
-/// production files (`TerminalLauncher.swift`, `MessageSending.swift`, `NotesBridge.swift`) into an isolated
-/// test child via `SourceCompiler` (exposing `private static func osascript` / `private static func run` in
-/// the temporary copy). Because `TerminalLauncher.osascript`, `AppleScriptMessageSender.run`, and
-/// `NotesBridge.run` currently have no timeout parameters, production fixes can honor optional positive
-/// `TimeInterval` overrides in `ALLINONEIME_OSASCRIPT_TIMEOUT` (for TerminalLauncher and
-/// AppleScriptMessageSender) and `ALLINONEIME_NOTES_TIMEOUT` (or wrap every script in `NotesBridge.scripts`
-/// with `with timeout of N seconds ... end timeout`) so these tests stay under a few seconds.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct AppleScriptSubprocessAcceptanceTests {
     @Test func terminalOsascriptReadsMoreThan64KBWithoutDeadlock() throws {
         let result = try AppleScriptChild.run(["terminal-large"], limit: 2.5)
@@ -84,7 +69,7 @@ private enum AppleScriptChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("applescript-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("applescript-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let appSources = repository.appendingPathComponent("Sources/AllInOneIME")
 

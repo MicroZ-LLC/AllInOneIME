@@ -1,15 +1,3 @@
-// Makes the logos of Settings → AI's choices, Resources/AILogos/<name>.pdf, from the SVGs beside them: each drawn by
-// macOS's own SVG support into a vector PDF page of 24 × 24 points (a logo that isn't square centred in it), black on
-// clear, which the app draws as a template image (in the text's color: AIPicker.swift). PDF because every macOS the app
-// runs on draws it (NSImage reads SVG on recent ones only). Run when an SVG changes:
-//
-//   swift Scripts/make-ai-logos.swift
-//
-// The SVGs: Simple Icons' (CC0: claude, anthropic, openai, googlegemini, amazonwebservices, apple) as they publish them,
-// Kiro's mark from kiro.dev made one color, its eyes cut out of it (kiro.svg), and Google Antigravity's mark from
-// antigravity.google/favicon.svg, its outline alone, one color (antigravity.svg). The marks are their owners' trademarks,
-// shown to name their products.
-
 import AppKit
 
 let folder = URL(fileURLWithPath: "Resources/AILogos", isDirectory: true)

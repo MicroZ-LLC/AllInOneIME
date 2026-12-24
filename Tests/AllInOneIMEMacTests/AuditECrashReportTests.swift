@@ -3,17 +3,9 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// Audit E (0.7.8, after the input method froze its owner's Mac on 2026-12-13): the newest crash report macOS wrote for
-/// the input method (an .ips file) read at launch into `RecentProblems`, so `@reportissue` includes it: when, what, and
-/// the input method's own frames, never the report's free text (`CrashReports`); and (the owner's decision) an
-/// Objective-C exception AppKit catches crashes the process with a report (`NSApplicationCrashOnExceptions`) instead of
-/// letting it run on with locks held (`ExceptionLog.crashOnExceptions`).
 struct AuditECrashReportTests {
-    /// What an exception's reason in the report's application-specific information says: never in what is read.
     static let secretReason = "the words the user typed 4711"
 
-    /// A crash report as macOS writes it (bug type 309): a JSON header on the first line, then the report, one JSON
-    /// object over many lines. The faulting thread is `faulting` (the third), after the main thread and another.
     static func report(bugType: String = "309", timestamp: String = "2026-12-13 10:12:13.00 +0800",
                        exception: String = #"{"codes":"0x0000000000000000, 0x0000000000000000","rawCodes":[0,0],"type":"EXC_CRASH","signal":"SIGABRT"}"#,
                        lastExceptionBacktrace: String? = nil) -> String {
@@ -72,7 +64,6 @@ struct AuditECrashReportTests {
         return header + "\n" + body
     }
 
-    /// The faulting thread's frames, top first, as `stack` has them.
     static let faultingStack = [
         "libsystem_kernel.dylib __pthread_kill + 8",
         "libsystem_pthread.dylib pthread_kill + 296",
@@ -82,8 +73,6 @@ struct AuditECrashReportTests {
         "AllInOneIME AllInOneIMEInputController.handle + 120",
         "libsystem_pthread.dylib _pthread_start + 136",
     ]
-
-    // MARK: - A report read
 
     @Test func aCrashReportIsItsTimeNameAndStack() throws {
         let report = try #require(CrashReports.parse(Self.report()), "the report isn't read")
@@ -102,7 +91,6 @@ struct AuditECrashReportTests {
         #expect(report.name == "EXC_GUARD")
     }
 
-    /// An uncaught Objective-C exception: the backtrace it was raised from, not the abort the faulting thread shows.
     @Test func theLastExceptionBacktraceIsTheStackWhenThereIsOne() throws {
         let backtrace = #"[{"imageOffset":45000,"symbol":"__exceptionPreprocess","symbolLocation":176,"imageIndex":5},{"imageOffset":102400,"symbol":"objc_exception_throw","symbolLocation":88,"imageIndex":6},{"imageOffset":65536,"symbol":"SettingsWindow.save()","symbolLocation":64,"imageIndex":0},{"imageOffset":4096,"imageIndex":0},{"imageOffset":61440,"symbol":"closure #2 in HangLog.start()","symbolLocation":12,"imageIndex":0}]"#
         let report = try #require(CrashReports.parse(Self.report(lastExceptionBacktrace: backtrace)))
@@ -121,7 +109,6 @@ struct AuditECrashReportTests {
         #expect(CrashReports.parse(#"{"bug_type":"309","timestamp":"2026-12-13 10:12:13.00 +0800"}"# + "\nnot json") == nil)
     }
 
-    /// The application-specific information (where an uncaught exception's reason is) is never read into it.
     @Test func theReportsFreeTextIsNeverInIt() throws {
         let plain = try #require(CrashReports.parse(Self.report()))
         let backtrace = #"[{"imageOffset":45000,"symbol":"__exceptionPreprocess","symbolLocation":176,"imageIndex":5}]"#
@@ -134,10 +121,6 @@ struct AuditECrashReportTests {
         }
     }
 
-    // MARK: - The newest of a folder
-
-    /// A writer truncating a mapped report can kill the reader with SIGBUS. Check the read options directly
-    /// rather than racing the writer against the test process.
     @Test func reportsStillBeingWrittenAreNeverMemoryMapped() throws {
         let file = StringCatalogTests.root.appendingPathComponent("Sources/AllInOneIMEMac/CrashReports.swift")
         let source = try String(contentsOf: file, encoding: .utf8)
@@ -158,11 +141,9 @@ struct AuditECrashReportTests {
             try Self.report(exception: exception).write(to: file, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: file.path)
         }
-        // The name sorts first, the modification is the latest of the input method's reports.
         try write("AllInOneIME-2026-12-01-080000.ips", type: "EXC_NEWEST", modified: now.addingTimeInterval(-3600))
         try write("AllInOneIME-2026-12-12-101010.ips", type: "EXC_OLDER", modified: now.addingTimeInterval(-2 * 86400))
         try write("AllInOneIME-2026-12-11-101010.ips", type: "EXC_OLDEST", modified: now.addingTimeInterval(-3 * 86400))
-        // Later, but not the input method's .ips reports.
         try write("AllInOneIMESettings-2026-12-13-111111.ips", type: "EXC_SETTINGS", modified: now)
         try write("Safari-2026-12-13-111111.ips", type: "EXC_SAFARI", modified: now)
         try write("AllInOneIME-2026-12-13-120000.diag", type: "EXC_DIAG", modified: now)
@@ -196,16 +177,12 @@ struct AuditECrashReportTests {
         #expect(CrashReports.newest(in: folder.appendingPathComponent("missing")) == nil, "a folder that isn't there")
     }
 
-    // MARK: - An exception AppKit catches crashes
-
     @Test func crashOnExceptionsIsRegisteredInTheDefaultsGiven() throws {
         let suite = "AuditECrashReportTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         let key = "NSApplicationCrashOnExceptions"
         defer {
             defaults.removePersistentDomain(forName: suite)
-            // The registration domain is the process's own, whichever defaults register in it: back to what it reads
-            // as when nothing is registered, for the other tests of this process.
             defaults.register(defaults: [key: false])
         }
         ExceptionLog.crashOnExceptions(defaults)

@@ -1,15 +1,9 @@
 import Foundation
 import Testing
 
-/// Compiles the executable's real CandidateView with AppKit, as CandidatePanelLayoutTests does.
-/// Assumed implementation seam: CandidateView.palette(appearance:increaseContrast:) returns the colors
-/// actually used to draw row comments, pinyin numbers, and selected rows (selectedFill,
-/// selectedBorder, selectedBorderWidth). CandidateView.handoffTargets exposes each clickable
-/// destination's shortcut, keycapFrame, and targetFrame. PanelPointer.Handlers accepts a
-/// handoff callback carrying the one-based digit used by the matching ⌘digit shortcut.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelContrastTests {
-    @Test func rowCommentsAndPinyinNumbersUseAccessibleSemanticColors() throws {
+    @Test func rowCommentsNumbersAndFooterAreReadableAndQuieterThanTheText() throws {
         try PanelContrastChild.run("text")
     }
 
@@ -39,7 +33,7 @@ private enum PanelContrastChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-contrast-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-contrast-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
@@ -112,13 +106,32 @@ private enum PanelContrastChild {
                 appearance.performAsCurrentDrawingAppearance { body(appearance, label) }
             }
         }
+        static func readability(_ foreground: NSColor, onWhite white: CGFloat) -> Double {
+            let ink = foreground.usingColorSpace(.sRGB)!
+            let alpha = Double(ink.alphaComponent), base = Double(white)
+            let mixed = (Double(ink.redComponent) * alpha + base * (1 - alpha),
+                         Double(ink.greenComponent) * alpha + base * (1 - alpha),
+                         Double(ink.blueComponent) * alpha + base * (1 - alpha))
+            let a = luminance(mixed), b = luminance((base, base, base))
+            return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        }
         static func text() {
             appearances { appearance, label in
+                let backdrops: [CGFloat] = label == "dark" ? [0.16, 0.3] : [0.995, 0.8]
                 for increased in [false, true] {
                     let palette = CandidateView.palette(appearance: appearance, increaseContrast: increased)
-                    let expected: NSColor = increased ? .labelColor : .secondaryLabelColor
-                    expect(same(palette.rowComment, expected), "\(label) comment color at increased=\(increased)")
-                    expect(same(palette.pillNumber, expected), "\(label) pinyin number color at increased=\(increased)")
+                    for (name, color) in [("comment", palette.rowComment), ("number", palette.pillNumber), ("footer", palette.footerColor)] {
+                        if increased {
+                            expect(same(color, .labelColor), "\(label) \(name) color with Increase Contrast")
+                            continue
+                        }
+                        for white in backdrops {
+                            let quiet = readability(color, onWhite: white)
+                            let candidate = readability(.labelColor, onWhite: white)
+                            expect(quiet >= 4.499, "\(label) \(name) contrast \(quiet) < 4.5 on \(white)")
+                            expect(quiet < candidate, "\(label) \(name) \(quiet) isn't weaker than the candidate text \(candidate) on \(white)")
+                        }
+                    }
                 }
             }
         }

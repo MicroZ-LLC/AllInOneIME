@@ -4,13 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMERime
 
-/// A candidate a filter of rime-ice's made from a word, removed, on the real librime and rime-ice set up as the app sets
-/// them up (`RemovedCandidatesFilterRimeTests`): its emoji filter puts 👏 after 鼓掌, 🔑 after 钥匙 (鑰匙 in Traditional
-/// characters), a radical after its name (讠 after 言部), and librime's delete of one would forget what it learned of
-/// the word. Removed, it is only left out: the word stays where the user's picks put it, and the page stays full, the
-/// highlight on the removed one's row. A word removed (纽币, 紐幣 in Traditional) is still forgotten, in Simplified too.
-/// Without AllInOneIME's filter (the user's own patch), an emoji is not deleted either. In a process of its own each
-/// (`RimeWorker`): librime starts once per process, and these start it on shared data and a user folder of their own.
 struct RemovedDerivedCandidatesRimeTests {
     let root = TestScratch.temporary("rime-derived-\(UUID().uuidString)")
 
@@ -36,14 +29,8 @@ struct RemovedDerivedCandidatesRimeTests {
 
     typealias Filter = RemovedCandidatesFilterRimeTests
 
-    /// The script as the app has it.
     static var script: String { get throws { try String(contentsOf: Filter.script, encoding: .utf8) } }
 
-    /// `word` (on the pages of `letters`, at `place`, with `derived` after it, a filter's of it) picked three times
-    /// comes first, `derived` after it. ⌃⌦ on `derived[0]` (↓ onto it) or a right-click on it (`highlighted: false`)
-    /// removes it, and only it: the page full, laid out by librime, the one after it moved up into its row, the highlight
-    /// there (or still on the word); gone from every page, for good. For a composer without the list, the pages are as
-    /// they were with the word learned: librime kept what it learned of the word. The pages learned.
     @discardableResult
     static func removingDerived(_ derived: [String], of word: String, at place: Int, for letters: String,
                                 highlighted: Bool = true) throws -> [[String]] {
@@ -74,14 +61,11 @@ struct RemovedDerivedCandidatesRimeTests {
         let again = Paging.pages(letters, c)
         #expect(again.first?.first == word && !again.joined().contains(derived[0]) && again.dropLast().allSatisfy { $0.count == 5 },
                 "\(letters) again: \(again)")
-        // librime: the word where the picks put it, the one removed where it was (the list leaves it out).
         let kept = Paging.pages(letters, try Filter.levelOne().0, count: 4)
         #expect(kept == learned, "\(letters): librime kept what it learned of \(word): \(kept)")
         return learned
     }
 
-    /// `word` (on the pages of `letters`, not first; at `place` if given) picked `times` times moves up; removed, librime
-    /// forgets it: for a composer without the list, the pages are as they were, the word back where the dictionary puts it.
     static func removingAWordForgetsIt(_ word: String, at place: Int? = nil, for letters: String, times: Int) throws {
         let before = Array(Paging.pages(letters, try Filter.levelOne().0, count: 4).joined())
         let found = try #require(before.firstIndex(of: word), "\(letters): \(before)")
@@ -101,12 +85,8 @@ struct RemovedDerivedCandidatesRimeTests {
         "removed-derived": { root in
             let pack = try Filter.pack(root, code: "rime-lua", script: script)
             #expect(try Filter.start(pack, user: root.appendingPathComponent("Rime")) == .written)
-            // The emoji (the owner's case): ⌃⌦ on it.
             try removingDerived(["👏"], of: "鼓掌", at: 1, for: "guzhang")
-            // A radical after its name (rime-ice's others.txt, the emoji filter's too): a right-click on it.
             try removingDerived(["讠", "訁"], of: "言部", at: 3, for: "yanbu", highlighted: false)
-            // An emoji whose word was removed before, picked since (which librime learns as the word's): its word as it
-            // was too, though nothing before it on the page is of the word now.
             let yaoshi = Paging.pages("yaoshi", try Filter.levelOne().0, count: 4)
             try #require(Array(yaoshi[0].prefix(4)) == ["要是", "钥匙", "🔑", "🗝"], "\(yaoshi)")
             let (key, _) = try Filter.levelOne()
@@ -121,19 +101,15 @@ struct RemovedDerivedCandidatesRimeTests {
             #expect(Paging.removals(key.deleteCandidate(index: 0)) == ["🔑"] && Paging.rows(key).first == "🗝" && Paging.rows(key).count == 5)
             Paging.escape(key)
             #expect(Paging.pages("yaoshi", try Filter.levelOne().0, count: 4) == picked, "librime kept what it learned of 钥匙")
-            // A word of the dictionary removed: forgotten.
             try removingAWordForgetsIt("减淡", for: "jiandan", times: 2)
         },
 
         "removed-derived-traditional": { root in
             let pack = try Filter.pack(root, code: "rime-lua", script: script)
             #expect(try Filter.start(pack, user: root.appendingPathComponent("Rime"), characters: .taiwan) == .written)
-            // 鑰匙, Traditional for 钥匙, and its emoji: the three of the word 钥匙, none of them its text.
             try removingDerived(["🔑", "🗝"], of: "鑰匙", at: 1, for: "yaoshi")
-            // 紐幣 is the word 纽币 in Traditional characters: removed, librime forgets 纽币.
             try removingAWordForgetsIt("紐幣", at: 4, for: "niubi", times: 3)
         },
-        // The same user folder in Simplified characters: 纽币 where the dictionary puts it, 钥匙 where the picks put it.
         "removed-derived-simplified-after": { root in
             let pack = try Filter.pack(root, code: "rime-lua-simplified", script: script)
             #expect(try Filter.start(pack, user: root.appendingPathComponent("Rime")) == .written)
@@ -145,8 +121,6 @@ struct RemovedDerivedCandidatesRimeTests {
             #expect(Array(Paging.pages("niubi", c, count: 4).joined()) == niubi, "a Simplified text isn't the Traditional one removed")
         },
 
-        // No filter of AllInOneIME's in the schema (the user's own patch file): level one leaves the emoji out, and librime
-        // isn't asked to delete it.
         "removed-derived-without-filter": { root in
             let pack = try Filter.pack(root, code: "rime-lua-old", script: nil)
             #expect(try Filter.start(pack, user: root.appendingPathComponent("Rime")) == .unchanged)
@@ -164,7 +138,6 @@ struct RemovedDerivedCandidatesRimeTests {
 }
 
 extension Paging {
-    /// `word` picked `times` times for `letters`, where it is on the pages: librime learns it.
     static func learn(_ word: String, for letters: String, _ c: Composer, times: Int) throws {
         for _ in 0..<times {
             type(letters, c)

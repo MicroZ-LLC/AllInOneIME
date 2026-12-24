@@ -2,14 +2,8 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// Common → Typing's voice input (`Features.voiceInput`): its switch, held on fn or tapped with ⌃ (`ModifierRoles.mac`),
-/// with what macOS itself does on fn said under it where it acts (`FnKeyAction.voiceAdvice`, while it's on); while it's
-/// on, how long hands-free talking goes on in all (`Config.voiceLimitMinutes`, as the settings document has it:
-/// SettingsSchema+Voice.swift); the speech models; the microphone.
 struct VoiceInputRows: View {
     @ObservedObject var model: SettingsModel
-    /// What macOS itself does on fn: read as the switch shows, and again each time a window of ours becomes key (the
-    /// user may have changed it in System Settings meanwhile, as the note says to).
     @State private var fnKeyAction = FnKeyAction.nothing
 
     var body: some View {
@@ -18,13 +12,11 @@ struct VoiceInputRows: View {
             titled(UIText.voiceInputLabel, [UIText.voiceInputHelp, advice].compactMap { $0 }.joined(separator: "\n"))
         }
         .onAppear { fnKeyAction = VoiceInput.fnKeyAction }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in
             fnKeyAction = VoiceInput.fnKeyAction
         }
         if model.config.voiceInput { limitRow }
         if VoiceInput.isSupported, let ready = voiceReady {
-            // Nothing to do: one quiet line for the three (owner, 0.7.8: three status rows read as settings to change),
-            // a spinner on it while the models are still being looked at (no three rows that then fold into one).
             LabeledContent(tr("语音模型和麦克风", "Speech models and microphone")) {
                 if ready { Text(tr("都已就绪", "Ready")).foregroundStyle(.secondary) } else { ProgressView().controlSize(.small) }
             }
@@ -47,15 +39,12 @@ struct VoiceInputRows: View {
         }
     }
 
-    /// The microphone allowed and neither speech model missing or downloading: nothing to do, said in one line (true
-    /// both installed, false one still being looked at); nil, a row each, with what to do (download, allow).
     private var voiceReady: Bool? {
         guard case .granted = model.microphone, model.voiceError == nil else { return nil }
         let installed = [Language.chinese, .english].map { model.modelProgress[$0] == nil ? model.installedModels[$0] : false }
         return installed.contains(false) ? nil : !installed.contains(nil)
     }
 
-    /// How long hands-free talking goes on in all: the minutes offered, and one set by hand in the file among them.
     private var limitRow: some View {
         Picker(selection: Binding(get: { Config.clampedVoiceLimit(model.config.voiceLimitMinutes) }, set: { model.setVoiceLimit($0) })) {
             ForEach(model.config.voiceLimitChoices, id: \.self) { minutes in
@@ -85,7 +74,6 @@ struct VoiceInputRows: View {
 }
 
 extension SettingsModel {
-    /// How long hands-free talking goes on in all, picked (1…60 minutes), saved: the next recording has it.
     func setVoiceLimit(_ minutes: Int) {
         config.voiceLimitMinutes = Config.clampedVoiceLimit(minutes)
         save()

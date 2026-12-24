@@ -1,9 +1,7 @@
 import Foundation
 import Testing
 
-/// Independent acceptance of the production Settings model, with real local dictionary persistence.
-/// No file dialog, installed IME, live configuration, or implementation-author tests are used.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PersonalDictionarySettingsAcceptanceTests {
     @Test func mutationsRunInBackgroundRefreshAndAutomaticallyRedeploy() throws {
         try DictionarySettingsChild.run("mutations")
@@ -38,7 +36,7 @@ private enum DictionarySettingsChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("dictionary-settings-harness-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("dictionary-settings-harness-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let source = try String(contentsOf: repository.appendingPathComponent("Sources/AllInOneIME/PersonalDictionariesSettings.swift"), encoding: .utf8)
         guard let end = source.range(of: "\nstruct PersonalDictionariesSection:") else {
@@ -296,8 +294,6 @@ struct Fixture {
 }
 """#
 
-    // Deterministically pause the real source-file open in a detached import. If the model ever
-    // performs it on the main thread, record the failure without deadlocking the test process.
     static let readGateSource = #"""
 #include <fcntl.h>
 #include <stdarg.h>

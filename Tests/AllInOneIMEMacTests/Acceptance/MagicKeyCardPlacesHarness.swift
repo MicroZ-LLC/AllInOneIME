@@ -1,0 +1,93 @@
+enum MagicKeyCardPlacesHarness {
+    static let swift = #"""
+
+extension OnlyOneChild {
+    @MainActor
+    struct Drawing {
+        let bytes: [UInt8]
+        let wide: Int
+        let high: Int
+        let height: CGFloat
+        let step: CGFloat
+
+        init?(_ window: NSWindow) {
+            guard let size = window.contentView?.bounds.size, let image = bitmap(window)?.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                          space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            guard let data = context.data else { return nil }
+            bytes = Array(UnsafeRawBufferPointer(start: data, count: image.width * image.height * 4))
+            (wide, high) = (image.width, image.height)
+            height = size.height
+            step = size.width / CGFloat(image.width)
+        }
+
+        func pixel(_ column: Int, _ row: Int) -> ArraySlice<UInt8> { bytes[((row * wide + column) * 4)...].prefix(3) }
+
+        func lines(in area: NSRect, over contrast: Int) -> [NSRect] {
+            let columns = max(0, Int(area.minX / step))..<min(wide, Int(area.maxX / step))
+            let rows = max(0, Int((height - area.maxY) / step))..<min(high, Int((height - area.minY) / step))
+            let paper = pixel(columns.lowerBound, (rows.lowerBound + rows.upperBound) / 2)
+            var lines: [NSRect] = []
+            var inkedRow: Int?
+            for row in rows {
+                let inked = columns.filter { zip(pixel($0, row), paper).contains { abs(Int($0) - Int($1)) > contrast } }
+                guard let first = inked.first, let last = inked.last else { continue }
+                let ink = NSRect(x: CGFloat(first) * step, y: height - CGFloat(row + 1) * step, width: CGFloat(last + 1 - first) * step, height: step)
+                let goesOn = inkedRow.map { CGFloat(row - $0 - 1) * step < 2 } ?? false
+                if goesOn { lines[lines.count - 1] = lines[lines.count - 1].union(ink) } else { lines.append(ink) }
+                inkedRow = row
+            }
+            return lines
+        }
+    }
+
+    static func places(_ home: URL) throws {
+        MagicChordStatus.shared.frozen = true
+        let states: [(String, KeyShortcut?, [MagicChordTaker])] = [
+            ("character", nil, []), ("optionF5", optionF5, []), ("optionSpace", MagicChord.recommended, []), ("taken", MagicChord.recommended, [spotlight]),
+        ]
+        for language in ["en", "zh"] {
+            for (state, chord, takers) in states {
+                for width in [620, 720] as [CGFloat] {
+                    let model = try rig(home, character: "~", chord: chord).model
+                    UIText.choice = language
+                    MagicChordStatus.shared.check = takers.isEmpty ? nil : .taken(takers)
+                    let sentence = takers.isEmpty ? MagicKeyText.cardLine(chord: chord, trigger: "~", language: UIText.language)
+                        : MagicKeyText.cardTakenOff(chord: MagicChord.recommended, takers: takers, language: UIText.language)
+                    place("\(language).\(state).\(Int(width))", model, sentence, width: width)
+                }
+            }
+        }
+        UIText.choice = "en"
+    }
+
+    static func place(_ name: String, _ model: SettingsModel, _ sentence: String, width: CGFloat) {
+        let form = Form {
+            MagicKeyCard(model: model)
+            Section { Color.black.frame(height: 4).accessibilityElement().accessibilityLabel("row") }
+        }.formStyle(.grouped)
+        let window = host(form, size: NSSize(width: width, height: 300))
+        defer { window.close() }
+        let all = window.contentView.map { nodes($0) } ?? []
+        let spoken = ChordInlineText.spoken(sentence, language: UIText.language)
+        let parts: [(String, NSObject?)] = [
+            ("key", field(window)), ("change", all.first { words($0).contains(tr("更换", "Change")) }), ("row", all.first { words($0).contains("row") }),
+            ("words", all.last { words($0).contains { $0.contains(spoken) } }),
+        ]
+        var found: [String: NSRect] = [:]
+        for (part, node) in parts {
+            guard let place = node.flatMap({ frame($0, in: window) }) else { continue }
+            found[part] = place
+            emit("\(name).\(part)", NSStringFromRect(place))
+        }
+        guard let key = found["key"], let row = found["row"], let drawing = Drawing(window) else { return }
+        let plate = drawing.lines(in: NSRect(x: row.minX - 6, y: key.midY, width: 126, height: 1), over: 12)
+        let beside = NSRect(x: key.maxX + 4, y: key.minY - 12, width: row.maxX - key.maxX, height: key.height + 24)
+        emit("\(name).plate", plate.first.map { "\($0.minX)" } ?? "nothing drawn")
+        emit("\(name).lines", drawing.lines(in: beside, over: 60).map(NSStringFromRect).joined(separator: "|"))
+        emit("\(name).needs", "\(ChordInlineText.width(sentence, fontSize: MagicKeyCard.calloutSize))")
+    }
+}
+"""#
+}

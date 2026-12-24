@@ -2,31 +2,8 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// Issue #73: the French keyboard layout picked in Settings isn't saved or applied. Settings → More Settings → Input and
-// keys → French's Keyboard layout picker sets only the window's settings (`model.config.keyboardLayouts`), and no save
-// follows it (the window's save hooks have none for `keyboardLayouts`). The input method reads config.json for each
-// field (`LiveConfig`, then `applyKeyboardLayout`), so French keeps typing AZERTY (`qwerty` comes out as `azerty`)
-// until something else saves, the window closes or the input method quits; and if config.json is rewritten first (the
-// Assistant's Apply, iCloud sync, a learned word), the window reads it again and the pick is gone: the picker shows
-// AZERTY again. Expected: the pick is written at once and used from the next field, as every other picker's
-// (SettingsModel: "Every change is written to the config file right away"; README: "after a change, the next
-// translation uses the new settings").
-//
-// The input method's own code can't be imported here (it is an executable target): as Issue51Tests does it, all of
-// Sources/AllInOneIME is compiled into a child process, with the Mac library, the core and librime, as the input method
-// is built. Only main.swift's dispatch (what follows `let arguments = …`) is replaced: the child shows the real
-// Settings window on the Input and keys page (More Settings), with French among the input languages and no layout
-// picked for it (AZERTY, its default), opens French's Keyboard layout picker as VoiceOver presses it (SwiftUI draws it
-// without an NSPopUpButton) and chooses ABC from the menu it shows, as TranslateTargetSelfTest chooses from Translate
-// to's. Settings stays open. The child then reads the settings as the input method does for the next field
-// (`LiveConfig.current`); or something else rewrites config.json first (another setting changed in it, as the
-// Assistant's Apply does, which then tells the window to read it again) and the child says what the picker shows after.
-// The child's home is a folder of the test's (the config file is never the user's), its keychain an in-memory one and
-// the window looks up no keys (`SettingsModel.looksUpKeys`): nothing asks the user's keychain or the network.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue73Tests {
-    /// ABC picked for French, Settings left open: the next field's French types with ABC, as config.json has it.
     @Test func aLayoutPickedForFrenchIsUsedFromTheNextField() throws {
         let report = try Issue73Child.run(.pick)
         #expect(report.before == Issue73Child.azerty, "French's picker showed AZERTY (its default) before the pick: \(report)")
@@ -37,9 +14,6 @@ struct Issue73Tests {
                 "ABC picked for French in Settings isn't in config.json while Settings is open: \(report)")
     }
 
-    /// ABC picked for French, then config.json rewritten by something else before anything in Settings saved (another
-    /// setting changed in it, as the Assistant's Apply does) and the window told to read it again: the picker still shows
-    /// ABC, and the input method types French with it.
     @Test func aLayoutPickedForFrenchIsKeptWhenConfigJSONIsRewritten() throws {
         let report = try Issue73Child.run(.rewritten)
         #expect(report.before == Issue73Child.azerty, "French's picker showed AZERTY (its default) before the pick: \(report)")
@@ -54,31 +28,21 @@ struct Issue73Tests {
 }
 
 enum Issue73Child {
-    /// French's default layout (AZERTY), and the one the user picks.
     static let azerty = "com.apple.keylayout.French"
     static let abc = "com.apple.keylayout.ABC"
-    /// What something else writes into config.json meanwhile.
     static let temperature = 0.25
 
-    /// What happens once ABC is picked.
     enum Mode: String, CaseIterable, CustomTestStringConvertible, Sendable {
-        /// Nothing more: the next field is typed in, Settings still open.
         case pick
-        /// config.json rewritten elsewhere (another setting), and the window told to read it again.
         case rewritten
         var testDescription: String { rawValue }
     }
 
     struct Report: CustomStringConvertible {
-        /// The layout French's picker showed before the pick (nil: no picker found).
         var before: String?
-        /// The layout French's picker shows at the end.
         var shown: String?
-        /// Whether config.json was rewritten elsewhere (nil: not asked).
         var rewrote: Bool?
-        /// The layout the input method types French with, as it reads the settings for the next field.
         var typesWith: String?
-        /// config.json once the child has ended.
         var saved: Config?
         var status: Int32
         var output: String
@@ -103,7 +67,6 @@ enum Issue73Child {
     static func run(_ mode: Mode) throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
-        // The child's home: its config.json there, never the user's.
         let home = fm.temporaryDirectory.appendingPathComponent("issue73-home-\(UUID().uuidString)", isDirectory: true)
         let file = home.appendingPathComponent(".config/allinoneime/config.json")
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -130,10 +93,9 @@ enum Issue73Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue73-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue73-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
-        // main.swift as written up to its dispatch, then the harness.
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
@@ -141,7 +103,6 @@ enum Issue73Child {
         try (String(main[..<cut.upperBound]) + Issue73Harness.swift).write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
-        // The Mac library, the core and librime's wrapper, as `swift test` built them.
         let executable = scratch.appendingPathComponent("issue73")
         let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
             executable: executable,
@@ -152,7 +113,6 @@ enum Issue73Child {
 
     private static func command(_ executable: URL, _ arguments: [String], environment: [String: String] = [:],
                                 timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: a long compiler output never blocks the child.
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("issue73-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -181,8 +141,6 @@ enum Issue73Child {
     }
 }
 
-/// What follows main.swift's `let arguments = …` in the child: the Settings window on the Input and keys page, ABC
-/// picked from French's Keyboard layout menu, then what the mode says.
 private enum Issue73Harness {
     static let swift = #"""
 

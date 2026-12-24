@@ -3,37 +3,27 @@ import AppKit
 import SwiftUI
 
 extension KeyState {
-    /// The status as the row draws it: the checkmark in green, a missing key in orange.
     func label(missing: String) -> Text {
         switch self {
         case .saved, .shell:
-            return Text("✓").foregroundColor(.green) + Text(text(missing: missing).dropFirst()).foregroundColor(.primary)
+            return Text("✓").foregroundColor(.doneText) + Text(text(missing: missing).dropFirst()).foregroundColor(.primary)
         case .missing:
-            return Text(missing).foregroundColor(.orange)
+            return Text(missing).foregroundColor(.warningText)
         case .loading:
             return Text("")
         }
     }
 }
 
-/// The content of a key row (the label is the caller's): with a key, its status and Replace… and Remove…, the paste
-/// field shown only once Replace… is clicked, so that an empty field never stands for a key that is saved; without one,
-/// "No API key yet" and the paste field with Save. An empty or blank field saves nothing and removes nothing; removing is
-/// Remove…, confirmed.
 struct KeyRowContent: View {
     let state: KeyState
-    /// What a missing key is called: "No API key yet".
     let missing: String
-    /// The paste field's placeholder.
     let prompt: String
-    /// Remove…'s question, naming the key and where it goes from (`everywhere`: every Mac, while keys sync through iCloud
-    /// Keychain; else this Mac), and what removing means (nil: nothing to add).
     let removeTitle: (_ everywhere: Bool) -> String
     var removeMessage: String? = nil
+    var formFieldWidth: CGFloat? = nil
     let save: (String) -> Void
-    /// Nil: no Remove… (a key in the shell isn't ours to remove).
     let remove: (() -> Void)?
-    /// The paste field shown and focused (Replace…, or asked from outside: Settings → Assistant opening the key).
     @Binding var editing: Bool
     @State private var text = ""
     @State private var removing = false
@@ -44,17 +34,20 @@ struct KeyRowContent: View {
     var body: some View {
         Group {
             if state == .missing || editing {
-                VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: formFieldWidth == nil ? .trailing : .leading, spacing: 4) {
                     HStack {
-                        SecureField("", text: $text, prompt: Text(prompt))
+                        SecureField("", text: $text, prompt: formFieldWidth == nil ? Text(prompt) : nil)
                             .labelsHidden()
+                            .quietPrompt(prompt, shown: formFieldWidth != nil && text.isEmpty, inset: 8)
+                            .accessibilityLabel(prompt)
+                            .frame(maxWidth: formFieldWidth)
                             .focused($focused)
                             .onSubmit(commit)
                             .onExitCommand(perform: cancel)
                         Button(tr("保存", "Save"), action: commit).disabled(blank)
                         if state != .missing { Button(tr("取消", "Cancel"), action: cancel) }
                     }
-                    if state == .missing { state.label(missing: missing).font(.callout) }
+                    if state == .missing { state.label(missing: missing).font(formFieldWidth == nil ? .callout : .caption) }
                 }
             } else {
                 HStack(spacing: 8) {
@@ -63,11 +56,10 @@ struct KeyRowContent: View {
                     if state.isSet {
                         Button(tr("替换…", "Replace…")) { editing = true }
                         if let remove {
-                            Button(tr("删除…", "Remove…", key: "keyRow.delete")) { removing = true }
+                            Button(tr("移除…", "Remove…", key: "keyRow.delete")) { removing = true }
                                 .alert(removeQuestion, isPresented: $removing) {
-                                    // ⏎ is Cancel: removing is a choice of its own.
                                     Button(tr("取消", "Cancel"), role: .cancel) {}.keyboardShortcut(.defaultAction)
-                                    Button(tr("删除", "Remove", key: "remove.delete"), role: .destructive, action: remove)
+                                    Button(tr("移除", "Remove", key: "remove.delete"), role: .destructive, action: remove)
                                 } message: {
                                     if let message = removeDetail { Text(message) }
                                 }
@@ -80,20 +72,15 @@ struct KeyRowContent: View {
         .onChange(of: editing) { if editing { focused = true } else { text = "" } }
     }
 
-    /// Remove…'s question: while keys sync through iCloud Keychain, removing one removes it from every Mac; otherwise
-    /// from this Mac alone (the copy in iCloud Keychain, if any, stays for the other Macs). It says which.
     private var removeQuestion: String { removeTitle(removesEverywhere) }
 
     private var removesEverywhere: Bool { ICloudSyncController.shared.keys?.syncing == true }
 
-    /// What removing means (`removeMessage`), and, while it removes the key from every Mac, the Macs it can't reach.
     private var removeDetail: String? {
         let parts = [removeMessage, removesEverywhere ? Self.unreachedMacs : nil].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
-    /// Remove… while keys sync can't reach a Mac with "API keys and passwords" off, or one still on 0.6.4: it keeps its
-    /// copy, and puts it back if it turns key sync on later.
     static var unreachedMacs: String {
         tr("关了「API 密钥和密码」的 Mac，或还在用 0.6.4 的 Mac，会留着自己的那份；那台 Mac 以后打开密钥同步时，会把它放回来。",
            "A Mac with “API keys and passwords” off, or one still on 0.6.4, keeps its own copy, and puts it back if it turns key sync on later.")
@@ -112,9 +99,6 @@ struct KeyRowContent: View {
     }
 }
 
-/// Settings' sheet for the key of a provider other than the one in use (Settings → Assistant asked for it): nothing
-/// about that provider is drawn on the current one's page. Save keeps the key; Save and Use also switches to the
-/// provider and runs Test Connection; Cancel and Esc change nothing.
 struct KeySheet: View {
     @ObservedObject var model: SettingsModel
     let provider: Provider
@@ -125,7 +109,6 @@ struct KeySheet: View {
     private var blank: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var name: String { UIText.name(provider) }
 
-    /// "Gemini", "Claude": the name on "Save and Use …".
     static func shortName(_ provider: Provider) -> String {
         switch provider {
         case .anthropic: return "Claude"
@@ -173,7 +156,6 @@ struct KeySheet: View {
     }
 }
 
-/// The provider whose key the sheet asks for.
 struct KeySheetRequest: Identifiable, Equatable {
     let provider: Provider
     var id: String { provider.rawValue }

@@ -2,21 +2,16 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// Regression tests for Settings search (`SettingsSpot.search`) finding Chinese typing ways (including Quick /
-/// Simplified Cangjie) and input languages by their common alternative names across English, Simplified Chinese, and
-/// Traditional Chinese interfaces, without breaking "simplified" for Chinese characters.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct SettingsSearchInputAliasesTests {
     static let interfaces = ["en", "zh", "zh-Hant"]
 
-    /// Quick / Simplified Cangjie, in English and Chinese (Simplified & Traditional), plus partial second word while typing.
     static let quickQueries = [
         "simplified cangjie", "Simplified Cangjie", "simplified cang",
         "quick", "sucheng", "jianyi",
         "速成", "簡易", "简易", "簡易倉頡", "简易仓颉", "簡化倉頡", "简化仓颉",
     ]
 
-    /// Other Chinese typing ways and shape codes by their common alternative names.
     static let chineseTypingQueries = [
         "zhuyin", "bopomofo", "注音", "注音符號", "注音符号", "大千", "ㄅㄆㄇ", "ㄅㄆㄇㄈ",
         "shuangpin", "double pinyin", "双拼", "雙拼", "xiaohe", "小鹤", "小鶴", "ziranma", "自然码", "自然碼",
@@ -25,13 +20,10 @@ struct SettingsSearchInputAliasesTests {
         "full pinyin", "quanpin", "全拼",
     ]
 
-    /// Queries that belong to Chinese characters: "simplified" alone must still rank Chinese characters first, never
-    /// pulled below Chinese typing by Simplified Cangjie.
     static let chineseCharacterQueries = [
         "simplified", "simplified chinese", "traditional", "简体", "簡體", "繁体", "繁體",
     ]
 
-    /// Input languages by their native and common alternative names.
     static let inputLanguageQueries = [
         "mandarin", "汉语", "漢語",
         "英语", "英語",
@@ -107,20 +99,20 @@ struct SettingsSearchInputAliasesTests {
     }
 }
 
-/// Like `TypingPickerSearchChild`, but loads the shipped String Catalogs via `UIText.useCatalog` so non-built-in
-/// interface languages such as `zh-Hant` resolve their real translated titles and notes rather than falling back to English.
 private enum SettingsSearchCatalogChild {
     static let repository = StringCatalogTests.root
     static let compiled: Result<URL, Error> = Result { try compile() }
 
     static func run(scheme: String, searches: [(interface: String, query: String)]) throws -> TypingPickerSearchChild.Report {
         let executable = try compiled.get()
+        let core = try CoreCheckout.require()
         let fm = FileManager.default
         let home = fm.temporaryDirectory.appendingPathComponent("settings-search-catalog-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: home) }
         let arguments = [scheme] + searches.flatMap { [$0.interface, $0.query] }
-        let result = try command(executable, arguments, environment: ["CFFIXED_USER_HOME": home.path, "HOME": home.path], timeout: 60)
+        let environment = ["CFFIXED_USER_HOME": home.path, "HOME": home.path, CoreCheckout.variable: core.path]
+        let result = try command(executable, arguments, environment: environment, timeout: 60)
         if result.status != 0 { throw TypingPickerSearchChild.Failure(description: "the child failed (\(result.status)):\n\(result.output)") }
         let found = result.output.split(separator: "\n").filter { $0.hasPrefix("FOUND\t") }.compactMap { line -> TypingPickerSearchChild.Search? in
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
@@ -136,7 +128,7 @@ private enum SettingsSearchCatalogChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("settings-search-catalog-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("settings-search-catalog-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -203,8 +195,14 @@ MainActor.assumeIsolated {
         exit(2)
     }
     var tables: [String: [String: String]] = [:]
-    for relative in ["Core/Resources/Localizable.xcstrings", "Resources/Localizable.xcstrings"] {
-        let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(relative)
+    // The core's catalog (in the core's checkout, ALLINONEIME_CORE_DIR), then the app's (the child runs in the repository).
+    let core = ProcessInfo.processInfo.environment["ALLINONEIME_CORE_DIR"] ?? ""
+    guard !core.isEmpty else {
+        print("FAIL ALLINONEIME_CORE_DIR (the core's checkout) isn't set")
+        exit(3)
+    }
+    for url in [URL(fileURLWithPath: core).appendingPathComponent("Resources/Localizable.xcstrings"),
+                URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Localizable.xcstrings")] {
         guard let data = try? Data(contentsOf: url), let catalog = try? StringCatalog.tables(from: data) else {
             print("FAIL could not load String Catalog at \(url.path)")
             exit(3)

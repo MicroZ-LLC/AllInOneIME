@@ -1,8 +1,6 @@
 import AllInOneIMECore
 import AppKit
 
-/// A stand-in for Apple Notes: what `save` is given goes to `saveText` (nothing reaches Notes), and the menu bar panel
-/// isn't told of it (no id).
 final class StandInNotes: NoteDestination, @unchecked Sendable {
     let name: String
     var leavesDevice: Bool { false }
@@ -21,8 +19,6 @@ final class StandInNotes: NoteDestination, @unchecked Sendable {
     func check() async throws -> String { name }
 }
 
-/// Notion's API as the self-test has it: canned answers in Notion's shapes for one database (its id in a page lookup is
-/// 404, as Notion answers), and a page made for each `POST /v1/pages`. Nothing reaches Notion.
 final class NotionSelfTestStub: URLProtocol {
     struct Seen {
         var method: String
@@ -83,11 +79,6 @@ final class NotionSelfTestStub: URLProtocol {
 }
 
 extension SelfTest {
-    /// Where @note saves (`Config.notes`): Settings → Plugins → Notes rendered for each destination in both languages;
-    /// the folder picker (answered here) keeps a folder in the home folder as "~/…"; a save to a folder of the
-    /// self-test's own, which the menu bar panel lists and would open (the URL built, nothing opened), and drops once the
-    /// file is gone; Notion with a stubbed session (nothing reaches Notion): the token only in the keychain in memory,
-    /// Test's ✓, a save that tells the panel the page's URL, and nothing sent during secure input. Notes is never reached.
     static func testNoteDestinations(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("where @note saves: a folder of the self-test's own, Notion stubbed (Notes and Notion never reached)")
         let fm = FileManager.default
@@ -107,10 +98,9 @@ extension SelfTest {
             try? fm.removeItem(at: root)
         }
         var copied: [String] = []
-        controller.copyText = { copied.append($0) }  // never the user's clipboard
+        controller.copyText = { copied.append($0) }
         let stub = NotionSelfTestStub.session()
         NoteSaving.notionSession = stub
-        // Notes is a stand-in that fails: a save that reached it would show.
         var reachedNotes = 0
         struct NotesReached: Error {}
         controller.services.noteDestination = { notes in
@@ -121,7 +111,6 @@ extension SelfTest {
         }
         let token = "secret_selftest_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
 
-        // Settings → Plugins → Notes, each destination in both languages (previews: nothing saved, no keychain asked).
         needing([])
         let samples: [NoteSettings.Destination: NoteSettings] = [
             .notes: NoteSettings(),
@@ -137,7 +126,7 @@ extension SelfTest {
                 preview.config.notes = samples[destination] ?? NoteSettings()
                 let url = snapshotDirectory.appendingPathComponent("settings-notes-\(destination.rawValue)-\(language).png")
                 try? fm.removeItem(at: url)
-                SettingsImage.render(preview, page: .commands, to: url) { seconds in _ = pump(timeout: seconds) { false } }
+                SettingsImage.render(preview, page: .notes, to: url) { seconds in _ = pump(timeout: seconds) { false } }
                 check(fm.fileExists(atPath: url.path), "Settings → Commands → Notes rendered: \(destination.rawValue), \(language)")
             }
         }
@@ -145,7 +134,6 @@ extension SelfTest {
         check(["notion", "obsidian", "笔记"].allSatisfy { SettingsSpot.search($0, trigger: "@", config: .default).first == .notes },
               "the search finds Settings → Commands → Notes")
 
-        // The folder picker (answered here, nothing made): a folder in the home folder is kept as "~/…"; cancelled, as it was.
         let configURL = root.appendingPathComponent("config.json")
         try? Config.default.write(to: configURL)
         let model = SettingsModel(configURL: configURL)
@@ -166,12 +154,10 @@ extension SelfTest {
         check(stored?.destination == .notes && stored?.folder == "~/Notes Vault (self-test)",
               "back to Notes, and Choose Folder… cancelled changes nothing (\(stored?.destination.rawValue ?? "-"))")
 
-        // Notion's token: in the keychain (the self-test's, in memory), never in the config.
         model.saveNotionToken(token)
         let configText = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
         check(APIKeys.hasKeychainKey(account: NotionAPI.keyAccount) && !configText.contains(token) && !configText.contains("secret_"),
               "the Notion token goes into the keychain (the self-test's, in memory), never into the config")
-        // Test: a database's link (its view in the query) resolved through the stub, kept in the config.
         model.setNotesDestination(.notion)
         model.notionLink = "https://www.notion.so/selftest/Inbox-\(NotionSelfTestStub.databaseHex)?v=aaaabbbbccccddddeeeeffff00001111"
         let lookups = NotionSelfTestStub.seen.count
@@ -192,7 +178,6 @@ extension SelfTest {
         check(model.notesTestStatus == .failed(tr("不是 Notion 链接", "Not a Notion link")), "…and a link elsewhere isn't one (\(model.notesTestStatus))")
         let notion = stored ?? NoteSettings()
 
-        // Through the controller.
         needing(.composing)
         func notice() -> String? { controller.panelModel().detail }
         func settle() { _ = pump(timeout: 6) { notice() == nil } }
@@ -208,7 +193,6 @@ extension SelfTest {
             MainActor.assumeIsolated { posted.ids.append(info.userInfo?["id"] as? String ?? "") }
         }
         defer { NotificationCenter.default.removeObserver(observer) }
-        // The menu bar panel, with stand-ins (nothing is opened), invisible.
         let stand = PanelStandIns()
         let panel = FloatingPanel(sources: stand.sources)
         panel.prepareWindow = { window in
@@ -224,7 +208,6 @@ extension SelfTest {
         let screen = NSScreen.screens.first?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 875)
         let anchor = CGRect(x: screen.maxX - 200, y: screen.maxY, width: 22, height: 24)
 
-        // A folder of the self-test's own: one new file, the notice names the folder.
         let inbox = root.appendingPathComponent("Inbox", isDirectory: true)
         try? fm.createDirectory(at: inbox, withIntermediateDirectories: true)
         settings.notes = NoteSettings(destination: .folder, folder: inbox.path)
@@ -248,7 +231,6 @@ extension SelfTest {
               "the menu bar panel is told of the file (\(saved?.id ?? "-"))")
         panel.toggleDropDown(below: anchor)
         check(pump(timeout: 2) { panel.notes.first?.id == file.absoluteString }, "…and lists it")
-        // Looked at off the main thread, then opened: only a Markdown file in the notes folder.
         func opened(_ row: SavedNotes.Note?) -> URL? {
             let count = stand.openedURLs.count
             if let row { panel.open(row) }
@@ -258,7 +240,6 @@ extension SelfTest {
         check(plainOpen.map { $0.isFileURL && $0.resolvingSymlinksInPath().path == file.resolvingSymlinksInPath().path } == true
               && stand.shownNotes.isEmpty,
               "a file opens in its default app (the URL built, not opened)")
-        // In an Obsidian vault (`.obsidian` in a parent): opened in Obsidian, by its path.
         try? fm.createDirectory(at: root.appendingPathComponent(".obsidian", isDirectory: true), withIntermediateDirectories: true)
         let obsidian = opened(panel.notes.first).flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
         check(obsidian?.scheme == "obsidian" && obsidian?.host == "open"
@@ -267,19 +248,16 @@ extension SelfTest {
               } == true,
               "…in a vault it opens in Obsidian (\(stand.openedURLs.last?.absoluteString ?? "-"))")
         check(MarkdownFolderDestination(folder: inbox).name == "Obsidian", "…and its notices say Obsidian (remembered, not looked up here)")
-        // Outside the notes folder: not opened.
         stand.notesFolder = root.appendingPathComponent("Elsewhere", isDirectory: true)
         let openedBefore = stand.openedURLs.count
         if let row = panel.notes.first { panel.open(row) }
         check(pump(timeout: 3) { panel.message == tr("打不开这条笔记", "Couldn't open this note") } && stand.openedURLs.count == openedBefore,
               "a file outside the notes folder isn't opened (\(panel.message ?? "no message"))")
         stand.notesFolder = inbox
-        // Gone (deleted, moved): no longer listed.
         try? fm.removeItem(at: file)
         panel.refresh()
         check(pump(timeout: 2) { panel.notes.isEmpty } && SavedNotesStore.load(stand.defaults).notes.isEmpty,
               "a file that's gone is dropped from the panel")
-        // A folder that's gone: not made, the text back in the draft.
         settings.notes = NoteSettings(destination: .folder, folder: root.appendingPathComponent("Moved away").path)
         controller.applySettings()
         settle()
@@ -293,7 +271,6 @@ extension SelfTest {
         _ = escape(controller, client)
         controller.commitComposition(client)
 
-        // Notion, stubbed: the save posts the page's URL, which the panel opens.
         settings.notes = notion
         controller.applySettings()
         check(controller.composer.noteLeavesDevice && UIText.summary(.note) == tr("存一条笔记到 Notion", "Save a note to Notion"),
@@ -309,7 +286,6 @@ extension SelfTest {
               "a save to Notion is one POST, and the panel is told of the page's URL (\(notice() ?? "no notice"))")
         let page = opened(panel.notes.first(where: { $0.id == NotionSelfTestStub.pageURL }))
         check(page?.absoluteString == NotionSelfTestStub.pageURL, "…which opens by its URL (not opened here)")
-        // Secure input on: nothing goes to Notion, the draft stays, a notice says why.
         controller.services.secureInputActive = { true }
         let sentBefore = NotionSelfTestStub.seen.count
         settle()

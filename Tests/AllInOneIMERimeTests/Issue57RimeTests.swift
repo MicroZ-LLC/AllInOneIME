@@ -7,11 +7,6 @@ import Testing
 import Darwin
 #endif
 
-/// #57 on the real librime and rime-ice with the app's own OpenCC data (ThirdParty/opencc, as `make deps` takes it):
-/// Characters set to Traditional (Hong Kong), the candidates pinyin gives carry Hong Kong's forms that Simplified writes
-/// alike (s2hk's HKVariants: 温, 户, 悦), and what the user typed so is Traditional (Hong Kong) by `Config.writtenLanguage`,
-/// what `@improve`, the rewrite styles and translation go by. The rest is Core's Issue57Tests. librime starts once per
-/// process: the scenario runs in a copy of this test executable with a Rime user folder of its own.
 private enum Issue57Rime {
     static let workerKey = "ALLINONEIME_ISSUE57_RIME_WORKER"
     static let rootKey = "ALLINONEIME_ISSUE57_RIME_ROOT"
@@ -23,7 +18,6 @@ private enum Issue57Rime {
             && FileManager.default.fileExists(atPath: openCC.appendingPathComponent("s2hk.json").path)
     }
 
-    /// Runs the scenario in a copy of this process with a folder of its own, and waits for it.
     static func run() throws {
         let root = TestScratch.temporary("issue57-rime-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -57,7 +51,6 @@ private enum Issue57Rime {
         try #require(text.contains("ISSUE57_RIME_WORKER_FINISHED"), "the scenario didn't run:\n\(text)")
     }
 
-    /// The candidates for `pinyin` in a new session.
     static func candidates(_ pinyin: String) throws -> [String] {
         let session = try #require(RimeService.shared.makeSession())
         defer { session.clearComposition() }
@@ -65,8 +58,6 @@ private enum Issue57Rime {
         return session.snapshot().candidates.map(\.text)
     }
 
-    /// Hong Kong's characters picked (the patch as Settings writes it), librime given the app's OpenCC data; pinyin
-    /// typed, the candidate with Hong Kong's form taken.
     static func hongKong(_ root: URL) throws {
         let user = root.appendingPathComponent("Rime", isDirectory: true)
         try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
@@ -78,7 +69,6 @@ private enum Issue57Rime {
         config.chineseCharacters = .hongkong
         for (pinyin, form, taiwan) in [("wendu", "温", "溫"), ("hukou", "户", "戶"), ("xiyue", "悦", "悅")] {
             let found = try candidates(pinyin)
-            // The app's OpenCC data gives Hong Kong's form, the one Simplified writes too.
             let typed = try #require(found.first { $0.contains(form) }, "\(pinyin): no candidate with \(form): \(found.prefix(8))")
             #expect(!found.prefix(3).contains { $0.contains(taiwan) }, "\(pinyin): \(found.prefix(8))")
             #expect(config.writtenLanguage(of: typed) == .traditionalHongKong,

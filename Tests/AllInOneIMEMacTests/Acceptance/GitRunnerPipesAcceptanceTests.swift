@@ -4,14 +4,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The 0.7.8 audit's H31: something git starts in the background (a credential-cache daemon) inherits its standard
-/// output and error and keeps them open after git has exited. `ProcessGitRunner.run` read each pipe to its end, and
-/// once git had exited waited up to 5 s for those reads, then returned what they had: nothing, as neither had reached
-/// its end. Required: once git has exited, `run` returns within about a second and a half, with what git printed
-/// before it exited.
 struct GitRunnerPipesAcceptanceTests {
-    /// A reader can live as long as a helper holding the pipe open. It should have no bytes left after handoff,
-    /// even as more arrive from the helper.
     @Test func takingTheOutputEmptiesBothBuffersAndDiscardsLaterWrites() {
         let captured = ProcessGitRunner.Captured()
         let output = Data("output".utf8), errors = Data("errors".utf8)
@@ -49,14 +42,12 @@ struct GitRunnerPipesAcceptanceTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let background = directory.appendingPathComponent("background.pid")
         defer {
-            // The sleep git left behind.
             if let text = try? String(contentsOf: background, encoding: .utf8),
                let pid = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)) {
                 kill(pid, SIGKILL)
             }
             try? FileManager.default.removeItem(at: directory)
         }
-        // A git that starts a daemon in the background (sharing its stdout and stderr), says what it did, and exits.
         let git = directory.appendingPathComponent("git")
         let script = """
             #!/bin/sh

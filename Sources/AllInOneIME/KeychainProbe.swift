@@ -3,12 +3,6 @@ import CryptoKit
 import Foundation
 import Security
 
-/// `AllInOneIME --keychain-probe write|read|delete|list [ACCOUNT] [--service NAME]`, hidden (not in the usage): the
-/// two-Mac check of key sync. It acts on the synced items of the self-test's own service, "AllInOneIME self-test key",
-/// in the shared access group (`KeySync.accessGroup`) of the data protection keychain, never on the user's keys: any
-/// other `--service` is refused. `write` stores a random test token (never given on the command line) with a random
-/// comment and the save time; every command prints one JSON line, the token only as the first 12 hex digits of its
-/// SHA-256, so the other Mac's `read` can be compared with it.
 enum KeychainProbe {
     static let service = "AllInOneIME self-test key"
 
@@ -83,7 +77,7 @@ enum KeychainProbe {
                 base["label"] = attributes.label ?? NSNull()
             }
             return emit(base.merging(stored(account, group: group)) { $1 }, code: 0)
-        default:  // delete: the synced item only (the store's own query says kSecAttrSynchronizable true)
+        default:
             let status = store.delete(account)
             base["ok"] = status == .ok || status == .notFound
             base["status"] = Int(status.code)
@@ -93,7 +87,6 @@ enum KeychainProbe {
         }
     }
 
-    /// The item's sync, access group and accessibility as the keychain keeps them (`sync`, `agrp`, `pdmn`).
     private static func stored(_ account: String, group: String) -> [String: Any] {
         guard let stored = APIKeys.Keychain.storedAttributes(service: service, account: account, group: group, eitherSync: true)
         else { return ["stored": NSNull()] }

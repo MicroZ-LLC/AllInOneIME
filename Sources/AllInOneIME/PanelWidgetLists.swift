@@ -2,11 +2,6 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-// The panel's cards that list things (`FloatingPanelView`): the reminders, the notes, the Claude tasks and the background
-// commands, each row clicked to open, swiped or right-clicked away, and each card's loading, permission, failed and
-// empty states.
-
-/// The reminders as a to-do card: how many at the top right, a round check circle on each.
 struct RemindersWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -16,7 +11,7 @@ struct RemindersWidget: View {
             if case let .list(items) = panel.reminders, !items.isEmpty {
                 Text(verbatim: items.count >= FloatingPanel.reminderReadLimit ? "\(items.count)+" : "\(items.count)")
                     .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
-                    .accessibilityHidden(true)  // the header's counts say it
+                    .accessibilityHidden(true)
             }
         } content: {
             VStack(alignment: .leading, spacing: 7) { rows }
@@ -37,7 +32,7 @@ struct RemindersWidget: View {
             Button(tr("打开系统设置", "Open System Settings")) { panel.openReminderSettings() }
                 .buttonStyle(.link).font(.system(size: 12))
         case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true)
         case let .list(items) where items.isEmpty:
             WidgetLine(text: FloatingPanel.emptyLine(.reminders, trigger: panel.commandTrigger))
         case let .list(items):
@@ -46,7 +41,7 @@ struct RemindersWidget: View {
                 let more = items.count - FloatingPanel.remindersShown
                 Button { panel.openReminders() } label: {
                     Text(items.count >= FloatingPanel.reminderReadLimit ? tr("还有更多…", "More…") : tr("还有 \(more) 个…", "\(more) more…"))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
@@ -66,10 +61,10 @@ struct RemindersWidget: View {
             Button { panel.click { panel.openReminders() } } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(reminder.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        .foregroundStyle(done ? Color.secondary : Color.primary)
+                        .foregroundStyle(done ? Color.panelQuiet : Color.primary)
                     if let due {
                         Text(due).font(.system(size: 11)).lineLimit(1)
-                            .foregroundStyle(reminder.overdue ? Color.red : Color.secondary)
+                            .foregroundStyle(reminder.overdue ? Color.panelError : Color.panelQuiet)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,7 +79,6 @@ struct RemindersWidget: View {
     }
 }
 
-/// A to-do's round check circle; filled with a check while it's being ticked off.
 struct CheckCircle: View {
     let done: Bool
 
@@ -103,8 +97,6 @@ struct CheckCircle: View {
     }
 }
 
-/// The notes on a yellow sticky note inside the card, a title on up to two lines: dark ink on the paper in light and
-/// dark mode alike.
 struct NotesWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -130,7 +122,7 @@ struct NotesWidget: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(RelativeTime.ago(note.saved, now: panel.now, language: UIText.language, style: .short))
-                    .font(.system(size: 10.5)).foregroundStyle(Color.black.opacity(0.5)).lineLimit(1)
+                    .font(.system(size: 10.5)).foregroundStyle(Color.black.opacity(0.65)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .rowHover()
@@ -141,7 +133,6 @@ struct NotesWidget: View {
         .swipeable(.note(note.id), in: panel, scheme: .light)
     }
 
-    /// Yellow paper with a darker strip where it sticks, a little dimmer in dark mode.
     private var paper: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let dim = scheme == .dark ? 0.86 : 1.0
@@ -157,7 +148,6 @@ struct NotesWidget: View {
     }
 }
 
-/// The Claude tasks, each with its status ring; a search field once there are more than fit.
 struct TasksWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -176,11 +166,10 @@ struct TasksWidget: View {
         case .notInstalled:
             WidgetLine(text: tr("没有安装 Claude Code（找不到 claude 命令）", "Claude Code isn't installed (no claude command)"))
         case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(.red).lineLimit(3)
+            Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).lineLimit(3)
         case let .list(rows) where rows.isEmpty:
             WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
         case let .list(rows):
-            // A few at a time: the rest scroll into view, or a search finds them.
             let shown = AgentTaskList.matching(rows, panel.taskQuery)
             if rows.count > AgentTaskList.shown { search }
             if shown.isEmpty {
@@ -198,12 +187,12 @@ struct TasksWidget: View {
 
     private var search: some View {
         HStack(spacing: 4) {
-            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
             TextField(tr("搜索任务", "Search tasks"), text: $panel.taskQuery)
                 .textFieldStyle(.plain).font(.system(size: 12))
             if !panel.taskQuery.isEmpty {
                 Button { panel.taskQuery = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .buttonStyle(.plain).foregroundStyle(Color.panelQuiet)
                     .accessibilityLabel(tr("清除搜索", "Clear the search"))
             }
         }
@@ -227,7 +216,6 @@ struct TasksWidget: View {
     }
 }
 
-/// The script extensions in the background, as the tasks: running, done or failed; a click opens what they printed.
 struct ScriptRunsWidget: View {
     @ObservedObject var panel: FloatingPanel
     @Environment(\.colorScheme) private var scheme
@@ -260,7 +248,6 @@ struct ScriptRunsWidget: View {
     }
 }
 
-/// A task's row: its status ring, its title and when, and the line it last said.
 struct StatusRow: View {
     let title: String
     let progress: AgentSession.Progress
@@ -274,17 +261,15 @@ struct StatusRow: View {
                 HStack(spacing: 6) {
                     Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Spacer(minLength: 6)
-                    if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1) }
+                    if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(1).layoutPriority(1) }
                 }
-                if let line { Text(line).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                if let line { Text(line).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(1) }
             }
         }
         .rowHover()
     }
 }
 
-/// Running: an open ring in the status's color; done: a filled circle with a check; waiting for the user: filled, with
-/// an exclamation mark. The colors are the status icons' (`IconToken.progress`).
 struct StatusRing: View {
     let progress: AgentSession.Progress
 
@@ -310,19 +295,15 @@ struct StatusRing: View {
     }
 }
 
-/// A gray line in a card: loading, an empty list, a permission to give.
 struct WidgetLine: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).fixedSize(horizontal: false, vertical: true)
     }
 }
 
-// MARK: - What the header and the rows say
-
 extension FloatingPanel {
-    /// 「3 个提醒 · 1 个任务进行中 · 1 个等你」 (nothing when there's nothing).
     var counts: String {
         var reminderCount = 0, more = false
         if case let .list(items) = reminders {
@@ -338,21 +319,17 @@ extension FloatingPanel {
                                     language: UIText.language)
     }
 
-    /// When a reminder is due, as @reminder says it (nil without a date).
     func due(_ reminder: RemindersBridge.Reminder) -> String? {
         guard reminder.due != nil else { return nil }
         return UIText.when(ReminderDraft(title: reminder.title, due: reminder.due, hasTime: reminder.hasTime), now: now)
     }
 
-    /// The checkbox's VoiceOver label: 「完成「交房租」」 / "Complete “Pay the rent”".
     static func completeLabel(_ title: String) -> String {
         tr("完成「\(title)」", "Complete \u{201C}\(title)\u{201D}")
     }
 
-    /// A list of the panel's with nothing in it yet.
     enum EmptyList { case notes, reminders, tasks }
 
-    /// What an empty list says: the command that fills it, named with the command trigger (`trigger`).
     static func emptyLine(_ list: EmptyList, trigger: String) -> String {
         switch list {
         case .notes:

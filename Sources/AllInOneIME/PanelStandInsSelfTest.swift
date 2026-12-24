@@ -2,42 +2,27 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
 
-/// Stand-ins for everything the menu bar panel reads and opens, for the self-test and `--showcase`: sample data, and a
-/// record of what it asked for. Nothing reaches Notes, EventKit or Claude Code; the setting, the frame and the saved
-/// notes stay in memory; this week's stats are fixed.
 @MainActor
 final class PanelStandIns {
     var now = Date()
     var notesRunning = false
-    /// What Notes would say of the folder.
     var listedNotes = NotesListing.notAllowed
-    /// Opening a note, listing the folder: they wait while these are set (the panel is turned off
-    /// meanwhile); opening fails with `showError`.
     var holdShow = false, holdList = false
     var showError: Error?
     var access = ReminderAccess.allowed
-    /// The user's answer when the panel's button has macOS ask.
     var answer = ReminderAccess.allowed
     var reminders: [RemindersBridge.Reminder] = []
-    /// What `claude agents` lists (nil: Claude Code isn't installed).
     var sessions: [AgentSession]? = []
-    /// The transcripts' last replies (session id → reply): one changed is a transcript changed.
     var replies: [String: String] = [:]
     var monitorWatching = false
-    /// Autocomplete's switch, as the panel turns it (nothing is written).
     var autocomplete = false
-    /// The command trigger the settings would have.
     var commandTrigger = "@"
-    /// This week's stats as the panel's card shows them (nil: no command counted yet), never the user's.
     var week: WeekStatsMenuBar.Row?
     let defaults = MemoryKeyValueStore()
 
-    /// `transcriptReads`: the transcripts read (not those the panel already read as they are).
     private(set) var noteLists = 0, reminderReads = 0, agentLooks = 0, transcriptReads = 0
     private(set) var shownNotes: [String] = [], completed: [String] = [], openedAgents: [String] = []
-    /// The files and Notion pages the panel would have opened (nothing is).
     private(set) var openedURLs: [URL] = []
-    /// The folder notes are saved to, as the config would say it: only files in it are opened.
     var notesFolder: URL?
     private(set) var openedReminders = 0, openedSettings = 0
 
@@ -60,7 +45,7 @@ final class PanelStandIns {
             reminderAccess: { self.access },
             reminders: { _ in
                 self.reminderReads += 1
-                if self.access == .notDetermined { self.access = self.answer }  // macOS asked
+                if self.access == .notDetermined { self.access = self.answer }
                 guard self.access == .allowed else { throw RemindersBridge.RemindersError.notPermitted }
                 return self.reminders
             },
@@ -93,16 +78,14 @@ final class PanelStandIns {
         sources.autocompleteOn = { self.autocomplete }
         sources.setAutocomplete = { self.autocomplete = $0; return $0 }
         sources.autocompleteSummary = { nil }
-        sources.autocompleteModel = { tr("本机 Apple Intelligence", "Apple Intelligence on this Mac") }
         sources.autocompleteAvailable = { true }
-        sources.autocompleteDestination = { nil }
+        sources.autocompleteDestination = { AutocompleteSwitch.words.destination(.default) }
+        sources.autocompleteReason = { nil }
         sources.commandTrigger = { self.commandTrigger }
         sources.weekStats = { self.week }
         return sources
     }
 
-    /// Neutral sample data (README images are public), as of a fixed time so the images stay the same:
-    /// two notes, a reminder that is overdue and one tomorrow, a task in progress and one done, 132 commands this week.
     func sample(chinese: Bool) {
         let calendar = ReminderParser.localCalendar
         now = calendar.date(from: DateComponents(year: 2026, month: 10, day: 17, hour: 9, minute: 41)) ?? now
@@ -114,7 +97,7 @@ final class PanelStandIns {
                                      overdue: false),
         ]
         let ms = now.timeIntervalSince1970 * 1000
-        let language = chinese ? "zh" : "en"  // other sessions for the other language (their replies are read anew)
+        let language = chinese ? "zh" : "en"
         sessions = [
             AgentSession(id: "a1b2c3d4", sessionId: "a1b2c3d4-\(language)", name: chinese ? "重构登录模块" : "Refactor the login module",
                          state: "working", startedAt: ms - 25 * 60_000),
@@ -128,8 +111,6 @@ final class PanelStandIns {
         notes.add(id: "x-coredata://sample/p1", title: chinese ? "周会要点" : "Weekly meeting notes", at: now - 10 * 60)
         SavedNotesStore.save(notes, to: defaults)
         let title = chinese ? "本周 132 次指令" : "132 commands this week"
-        // Each day's commands so far this week, the week as the system cuts it (as This Week's stats do): by weekday,
-        // Sunday (1) to Saturday (7).
         let byWeekday = [1: 10, 2: 18, 3: 15, 4: 22, 5: 17, 6: 19, 7: 31]
         let weeks = WeekStats.defaultCalendar()
         let days = WeekStats(now: { [now] in now }, calendar: weeks).snapshot(for: .current).days.filter { !$0.isFuture }

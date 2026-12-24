@@ -1,17 +1,10 @@
 import Foundation
 import Testing
 
-// Spec (0.7.6 review item 7, Settings -> AI): "Save and Use" in the API key sheet saves the key, chooses that provider
-// as the AI and runs Test Connection. The user must then SEE the result: Settings -> AI shows the connection-test
-// row only while collapsed, so after Save and Use the page must be collapsed (not choosing), the provider in use,
-// and the test result passed. Offline: key in an in-memory keychain, connection test stubbed, home in a temp folder.
-// Compiles all of Sources/AllInOneIME into a child (as Regress076UnreadableConfigPickerTests does).
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct SaveAndUseTestResultAcceptanceTests {
     private func report() throws -> [String: String] { try SaveUseChild.report.get() }
 
-    /// Must stay true (guards against over-fixing): the key is saved, the provider chosen, the test run once.
     @Test func saveAndUseSavesTheKeyChoosesTheProviderAndRunsTheTestOnce() throws {
         let report = try report()
         #expect(report["keyStored"] == "true", "\(report)")
@@ -75,7 +68,7 @@ exit(0)
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("saveuse-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("saveuse-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let home = fm.temporaryDirectory.appendingPathComponent("saveuse-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)

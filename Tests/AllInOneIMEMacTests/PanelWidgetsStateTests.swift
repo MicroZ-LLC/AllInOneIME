@@ -1,13 +1,7 @@
 import Foundation
 import Testing
 
-/// The menu bar panel drawn as widgets (`FloatingPanelView`) in each of its states: loading, Reminders not allowed or not
-/// asked yet, reading failed, Claude Code not installed, nothing yet, more than fits, a row swiped open; each drawn
-/// offscreen without a crash, at the panel's width and the height it measured. This week's card gets its numbers through
-/// `DashboardSources.weekStats` (read again on Refresh), never from the stats store. The panel is in the input method's
-/// executable target, so (as Regress076FollowUpTests does) all of Sources/AllInOneIME is compiled into a child with
-/// main.swift's dispatch replaced, with the self-test's stand-ins (`PanelStandIns`) for everything it reads. Offline.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelWidgetsStateTests {
     private func report() throws -> [String: String] { try PanelWidgetsStateChild.report.get() }
 
@@ -33,10 +27,6 @@ struct PanelWidgetsStateTests {
         #expect(report["week.none"] == "true", "no card before the first command: \(report["output"] ?? "")")
     }
 
-    /// The height the view measures (`FloatingPanel.measured(height:)`): not a number, infinite or within half a point of
-    /// the height now changes nothing; another changes neither the height nor the window inside the call (inside SwiftUI's
-    /// update, as the view measures), both on a later turn of the main queue, the last one measured by then. Dropped
-    /// down, it is at its measured height at once, as `show` returns.
     @Test func aMeasuredHeightIsTakenOnALaterTurnTheLastOne() throws {
         let report = try report()
         for key in ["height.ignored", "height.notInsideTheCall", "height.lastOneLater", "height.back", "height.atOnce"] {
@@ -44,7 +34,6 @@ struct PanelWidgetsStateTests {
         }
     }
 
-    /// The cards draw what the panel holds: none of them reads the stats store itself.
     @Test func noWidgetReadsTheStatsStore() throws {
         let folder = PanelWidgetsStateChild.repository.appendingPathComponent("Sources/AllInOneIME")
         for name in ["PanelWidgets.swift", "PanelWidgetLists.swift", "PanelWidgetExtras.swift", "PanelParts.swift"] {
@@ -245,7 +234,7 @@ exit(0)
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-widgets-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-widgets-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let home = fm.temporaryDirectory.appendingPathComponent("panel-widgets-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
@@ -263,7 +252,6 @@ exit(0)
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else { throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(swift.output)") }
 
-        // A file, not a pipe: what it prints can fill a pipe's buffer.
         let log = scratch.appendingPathComponent("child.log")
         fm.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)

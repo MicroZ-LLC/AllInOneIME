@@ -2,11 +2,7 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-/// A kept clipboard-history image pasted from ⌃V's panel had its PNG read from disk on the main thread
-/// (`ClipboardHistoryStore.imageData`, H14). The store now says where the file is (`imageFile`, no file read) and the input
-/// method reads it off the main thread.
 struct AuditCKeptImageFileTests {
-    /// A kept image's file holds its PNG, as `imageData` reads it; an image not kept has none.
     @Test func aKeptImagesFileHoldsItsPNG() throws {
         let folder = try ClipboardHistoryRecordingTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -24,8 +20,6 @@ struct AuditCKeptImageFileTests {
         store.waitForWrites()
     }
 
-    /// From the input method's sources (its executable target can't be linked into a test): pasting a kept image reads
-    /// its file nowhere on the main thread.
     @Test func pastingAKeptImageReadsItsFileOffTheMainThread() throws {
         let pictures = try AuditCSource.code("Sources/AllInOneIME/InputController+Pictures.swift")
         let paste = try AuditCSource.block(pictures, "func pasteKeptImage(")

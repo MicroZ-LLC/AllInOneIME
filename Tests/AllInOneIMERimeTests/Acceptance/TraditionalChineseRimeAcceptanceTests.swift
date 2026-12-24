@@ -6,23 +6,6 @@ import Testing
 import Darwin
 #endif
 
-// Acceptance tests for pinyin in Traditional characters with the real pack and librime (spec-traditional-chinese.md,
-// Part A, items 2–4 and 8), written from the spec by an independent reviewer; the implementer may not edit them. The
-// patch is written as the app writes it (`FuzzyPinyin.apply`, Settings → Input → Chinese → Characters), librime is
-// given the OpenCC data as the app gives it (a copy of ThirdParty/opencc standing in for Contents/SharedSupport/opencc).
-// librime starts once per process: each case runs in a copy of this test executable with a temporary Rime user folder
-// of its own; the user's ~/Library/Rime is never used.
-//
-//   switchingCharacters          one librime, deployed again at each change (no restart): Taiwan 软件 → 軟體, 网络 → 網路,
-//                                信息 → 資訊, 视频 → 影片, " 「」 and ' 『』, the switch on in every new session, the app's
-//                                OpenCC data in the user folder's opencc/ (copied again when the app's changed); then Hong
-//                                Kong 軟件, 網絡; then Simplified as before (软件, 网络, “)
-//   hongKongFromTheStart         a fresh folder set to Hong Kong: 軟件, 網絡, 「」
-//   withoutOpenCCData            Taiwan set but the app's OpenCC data missing: pinyin still types, and the Doctor reads
-//                                librime's log as the OpenCC data missing, with what to do
-//   theAppCarriesEveryFileItNeeds  every dictionary s2twp.json, s2hk.json and s2tw.json name is in the app's list and in
-//                                ThirdParty/opencc
-
 private enum TCRime {
     static let workerKey = "ALLINONEIME_TRADITIONAL_CHINESE_ACCEPTANCE_WORKER"
     static let rootKey = "ALLINONEIME_TRADITIONAL_CHINESE_ACCEPTANCE_ROOT"
@@ -36,7 +19,6 @@ private enum TCRime {
     }
     static var required: Bool { RimeFixture.dataRequired }
 
-    /// Runs `scenario` in a copy of this process with a folder of its own, and waits for it.
     static func run(_ scenario: String) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tc-rime-acceptance-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -71,9 +53,6 @@ private enum TCRime {
         try #require(text.contains("TRADITIONAL_CHINESE_WORKER_FINISHED:\(scenario)"), "\(scenario) didn't run:\n\(text)")
     }
 
-    // MARK: In the worker
-
-    /// The user folder, and the app's OpenCC data (a copy the scenario may change, as an update would).
     static func folders(_ root: URL) throws -> (user: URL, bundled: URL) {
         let user = root.appendingPathComponent("Rime", isDirectory: true)
         let bundled = root.appendingPathComponent("App/Contents/SharedSupport/opencc", isDirectory: true)
@@ -89,7 +68,6 @@ private enum TCRime {
         try #require(service.waitUntilReady(timeout: 180), "librime didn't deploy")
     }
 
-    /// Settings → Input → Chinese → Characters changed: the patch written, Rime deployed again as the app does it.
     static func change(to characters: ChineseCharacters, user: URL, expect outcome: FuzzyPinyin.Outcome) throws {
         #expect(try FuzzyPinyin.apply([], characters: characters, schema: schema, userDir: user) == outcome, "\(characters)")
         RimeService.shared.redeploy()
@@ -99,7 +77,6 @@ private enum TCRime {
 
     static func session() throws -> RimeSession { try #require(RimeService.shared.makeSession()) }
 
-    /// The candidates for `pinyin` in a new session.
     static func candidates(_ pinyin: String) throws -> [String] {
         let session = try session()
         defer { session.clearComposition() }
@@ -107,7 +84,6 @@ private enum TCRime {
         return session.snapshot().candidates.map(\.text)
     }
 
-    /// What `key` typed twice puts in, in a new session (nothing composed).
     static func punctuation(_ key: Character) throws -> [String] {
         let session = try session()
         let code = Int32(key.asciiValue ?? 0)
@@ -122,7 +98,6 @@ private enum TCRime {
         #expect(found.first == expected, "\(note): \(pinyin) → \(found.prefix(5))")
     }
 
-    /// Whether the switch is on in a new session.
     static func traditionalizationOn() throws -> Bool {
         let session = try session()
         return session.api.pointee.get_option(session.id, "traditionalization") != 0
@@ -133,13 +108,11 @@ private enum TCRime {
             let (user, bundled) = try folders(root)
             #expect(try FuzzyPinyin.apply([], characters: .taiwan, schema: schema, userDir: user) == .written)
             try start(user: user, openCC: bundled)
-            // The app's OpenCC data in the user folder's opencc/.
             for name in ChineseCharacters.openCCFiles {
                 let copy = user.appendingPathComponent("opencc/\(name)")
                 #expect(FileManager.default.contentsEqual(atPath: copy.path, andPath: bundled.appendingPathComponent(name).path),
                         "\(name) copied into the Rime folder's opencc")
             }
-            // Taiwan's characters and words.
             #expect(try traditionalizationOn(), "the switch is on in a new session")
             try expectFirst("ruanjian", "軟體", "Taiwan")
             try expectFirst("wangluo", "網路", "Taiwan")
@@ -148,11 +121,9 @@ private enum TCRime {
             try expectFirst("nihao", "你好", "Taiwan")
             #expect(try punctuation("\"") == ["「", "」"], "Taiwan's quotation marks")
             #expect(try punctuation("'") == ["『", "』"], "Taiwan's inner quotation marks")
-            // An update brings other OpenCC data: copied at the next deployment.
             let changed = bundled.appendingPathComponent("s2tw.json")
             let text = try String(contentsOf: changed, encoding: .utf8)
             try (text + "\n").write(to: changed, atomically: true, encoding: .utf8)
-            // Hong Kong: deployed again, no restart.
             try change(to: .hongkong, user: user, expect: .written)
             #expect(FileManager.default.contentsEqual(atPath: user.appendingPathComponent("opencc/s2tw.json").path, andPath: changed.path),
                     "the app's changed OpenCC file copied again")
@@ -161,13 +132,11 @@ private enum TCRime {
             try expectFirst("wangluo", "網絡", "Hong Kong")
             #expect(try punctuation("\"") == ["「", "」"], "Hong Kong's quotation marks")
             #expect(try punctuation("'") == ["『", "』"], "Hong Kong's inner quotation marks")
-            // Simplified: as before.
             try change(to: .simplified, user: user, expect: .removed)
             try expectFirst("ruanjian", "软件", "Simplified")
             try expectFirst("wangluo", "网络", "Simplified")
             try expectFirst("xinxi", "信息", "Simplified")
             #expect(try punctuation("\"") == ["“", "”"], "rime-ice's own quotation marks")
-            // And back: Taiwan again.
             try change(to: .taiwan, user: user, expect: .written)
             try expectFirst("ruanjian", "軟體", "Taiwan again")
         },
@@ -184,11 +153,9 @@ private enum TCRime {
             try FileManager.default.createDirectory(at: user, withIntermediateDirectories: true)
             #expect(try FuzzyPinyin.apply([], characters: .taiwan, schema: schema, userDir: user) == .written)
             try start(user: user, openCC: nil, logs: logs)
-            // Pinyin still types (in Simplified characters).
             let found = try candidates("ruanjian")
             #expect(!found.isEmpty && found.contains { $0.contains("软") || $0.contains("軟") }, "\(found)")
             _ = try candidates("wangluo")
-            // What the Doctor reads of librime's error log (the app's: the files with .ERROR. in their name).
             Thread.sleep(forTimeInterval: 0.5)
             let files = (try? FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)) ?? []
             let lines = files.filter { $0.lastPathComponent.contains(".ERROR.") }

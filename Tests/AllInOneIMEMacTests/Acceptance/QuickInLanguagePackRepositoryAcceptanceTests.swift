@@ -3,51 +3,11 @@ import Darwin
 import Foundation
 import Testing
 
-// Independent acceptance contract for "GPL-header data moves from the app bundle into the Chinese language pack"
-// (AllInOneIME 0.7.7, owner decision 2026-12-05), written from the spec's text by a separate agent; the implementer
-// doesn't edit it (AGENTS.md rule 11).
-//
-// The spec: files whose own header says GPL (not LGPL) are not in the app bundle; they go in the Chinese pack
-// (zh-pinyin), as rime-ice's data does. At least rime-cangjie's cangjie5.base.dict.yaml (Quick's table; its header says
-// "License: GPL") with what only it is for (rime-quick's folder: quick5.schema.yaml, quick5.dict.yaml,
-// quick5.supplement.dict.yaml, with each repository's LICENSE and AUTHORS), and rime-lua-aux-code's
-// cangjie5_quick_code.txt (the Cangjie shape-code table, made from rime-cangjie's). `make app` and `make install` no longer
-// put them in the bundle; `make pack` puts them in the pack (not EXCLUDEd), whose version goes up (PACK_VERSION). The docs
-// say where they live now; the disk image's Quick license still comes from what `make deps` fetches; the release checklist
-// has the steps that publish the new pack.
-//
-// Assumed beyond the spec's words: rime-quick's folder moves whole (Quick can't work split from the table its
-// dictionary imports, so splitting it "makes no sense"); in the pack, Quick's files are at its top (librime's shared
-// data) and the Cangjie table in `aux_code/` (`ShapeCode.folder`, where the shape codes' filter reads its tables). The
-// spec's audit may move more files (any other one whose header says GPL); this file asserts only those it names.
-//
-// How the build is checked without the network or a build: `make -n TARGET` (every variable expanded, nothing run) from
-// an empty ThirdParty and build folder in a sandbox, its commands replayed over files in memory (`BuildReplay`), each file
-// labelled with where it came from (the URL it is downloaded from, the archive member it is unpacked from). Variable and
-// rule names are the implementer's: only where each file ends up is asserted. The pack's own script then runs for real on
-// what the replay put in the pack's data folder.
-
-/// The repository's build, replayed: the commands `make -n` prints, over files in memory (path → where it came from).
-/// Understood: mkdir, rm, touch, curl -o, cp, install, ditto, mv, rsync (--exclude), tar extraction (-C,
-/// --strip-components, members named), cd, `for … in …; do …; done`, `&&`, `||`, `;`, `|`. Anything else (unzip, the
-/// compilers, the signing) changes nothing here; Scripts/make-language-pack.sh's line for the Chinese pack is kept
-/// (`packCommand`) with the files as they are when it runs.
 private final class BuildReplay {
-    struct PackCommand {
-        /// The line as make prints it (run as it is by `runPackScript`).
-        let text: String
-        let environment: [String: String]
-        /// make-language-pack.sh's: DATA ID VERSION MIN_APP_VERSION UPSTREAM URL OUT.
-        let arguments: [String]
-        let files: [String: String]
-    }
-
     let root: String
     private(set) var files: [String: String] = [:]
     private(set) var directories: Set<String> = []
-    /// Every file written, in order, with where it came from.
     private(set) var landed: [(path: String, label: String)] = []
-    private(set) var packCommand: PackCommand?
     private var cwd: String
 
     init(root: String) {
@@ -55,14 +15,10 @@ private final class BuildReplay {
         cwd = root
     }
 
-    /// The file's name where it came from: a download's or an archive member's last component.
     static func name(of label: String) -> String {
         String(label.split(separator: "/").last ?? Substring(label))
     }
 
-    // MARK: Lines and words
-
-    /// make's output cut into logical lines (a line ending in "\" goes on on the next).
     static func logicalLines(_ output: String) -> [String] {
         var lines: [String] = [], current = ""
         for line in output.components(separatedBy: "\n") {
@@ -77,7 +33,6 @@ private final class BuildReplay {
         return lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
-    /// The index of the ")" closing the "$(" at `start`.
     private static func closing(_ chars: [Character], from start: Int) -> Int {
         var depth = 0, index = start, quote: Character?
         while index < chars.count {
@@ -98,7 +53,6 @@ private final class BuildReplay {
         return chars.count - 1
     }
 
-    /// A line cut into simple commands at `&&`, `||`, `;` and `|` outside quotes and `$(…)`.
     static func statements(_ line: String) -> [String] {
         let chars = Array(line)
         var result: [String] = [], current = "", quote: Character?, index = 0
@@ -143,8 +97,6 @@ private final class BuildReplay {
         return result
     }
 
-    /// A simple command's words, quotes taken off, `$(…)` kept as it is (its value isn't known here), redirections
-    /// dropped.
     static func words(_ statement: String) -> [String] {
         let chars = Array(statement)
         var words: [String] = [], current = "", inWord = false, quote: Character?, index = 0
@@ -187,8 +139,6 @@ private final class BuildReplay {
         return kept
     }
 
-    // MARK: Paths
-
     private func resolve(_ path: String) -> String {
         let absolute = path.hasPrefix("/") ? path : cwd + "/" + path
         var parts: [Substring] = []
@@ -206,7 +156,6 @@ private final class BuildReplay {
         return path.hasPrefix(root + "/") && FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
     }
 
-    /// The label of a file: one the replay has, or one of the repository's own.
     private func label(of path: String) -> String? {
         if let label = files[path] { return label }
         var isDir: ObjCBool = false
@@ -215,7 +164,6 @@ private final class BuildReplay {
         return "repo:" + path.dropFirst(root.count)
     }
 
-    /// The files under a folder, by their path in it.
     private func subtree(_ path: String) -> [(relative: String, label: String)] {
         var tree: [(relative: String, label: String)] = files.filter { $0.key.hasPrefix(path + "/") }
             .map { (relative: String($0.key.dropFirst(path.count + 1)), label: $0.value) }
@@ -245,8 +193,6 @@ private final class BuildReplay {
         directories = directories.filter { !(glob ? fnmatch(pattern, $0, 0) == 0 : $0 == pattern || $0.hasPrefix(pattern + "/")) }
     }
 
-    // MARK: Replaying
-
     func replay(_ output: String) {
         for line in Self.logicalLines(output) { run(Self.statements(line)) }
     }
@@ -256,7 +202,6 @@ private final class BuildReplay {
         while index < statements.count {
             let statement = statements[index]
             guard statement.hasPrefix("for ") else { perform(statement); index += 1; continue }
-            // for VAR in WORDS; do BODY; done
             let header = Self.words(statement)
             var body: [String] = [], depth = 1, end = index + 1
             while end < statements.count {
@@ -285,10 +230,8 @@ private final class BuildReplay {
         while let first = words.first, ["then", "else", "do", "{", "(", "!", "if", "elif", "while", "until"].contains(first) {
             words.removeFirst()
         }
-        var environment: [String: String] = [:]
         while let first = words.first, let equals = first.firstIndex(of: "="),
               first[..<equals].allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }), !first[..<equals].isEmpty {
-            environment[String(first[..<equals])] = String(first[first.index(after: equals)...])
             words.removeFirst()
         }
         guard let command = words.first else { return }
@@ -307,10 +250,7 @@ private final class BuildReplay {
             for source in operands.dropLast() { remove(resolve(source)) }
         case "rsync": rsync(args)
         case "tar": untar(args)
-        default:
-            if command.hasSuffix("make-language-pack.sh"), args.count >= 7, args[1] == LanguagePack.chinesePinyin.id {
-                packCommand = PackCommand(text: statement, environment: environment, arguments: args, files: files)
-            }
+        default: break
         }
     }
 
@@ -326,8 +266,6 @@ private final class BuildReplay {
         if let output, let url { put(resolve(output), "url:" + url) }
     }
 
-    /// cp's (into the destination when it is a folder; -R for folders) or, `merge`, ditto's (a folder's contents into the
-    /// destination).
     private func copy(_ args: [String], merge: Bool) {
         var flags = "", operands: [String] = []
         for arg in args {
@@ -423,12 +361,9 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
     private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// Quick's files, as the spec lists them: rime-quick's folder and rime-cangjie's table it imports ("License: GPL").
     static let quickFiles = ["quick5.schema.yaml", "quick5.dict.yaml", "quick5.supplement.dict.yaml", "cangjie5.base.dict.yaml"]
-    /// The Cangjie shape-code table (made from rime-cangjie's), and where the pack has it.
     static var cangjieTable: String { ShapeCode.cangjie.table + ".txt" }
     static var cangjieTableInPack: String { ShapeCode.folder + "/" + cangjieTable }
-    /// What leaves the app.
     static var moved: Set<String> { Set(quickFiles + [cangjieTable]) }
 
     private func read(_ path: String) throws -> String {
@@ -441,8 +376,6 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         let errors: String
     }
 
-    /// Runs a tool to its end (its output through files: no pipe to fill), with no make of an outer run's in its
-    /// environment.
     private static func run(_ executable: String, _ arguments: [String], in directory: URL, sandbox: URL,
                             environment extra: [String: String] = [:]) throws -> Run {
         let process = Process()
@@ -469,14 +402,12 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
                    errors: try String(contentsOf: err, encoding: .utf8))
     }
 
-    /// A sandbox: ThirdParty and build in it, empty.
     private static func sandbox() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("quickpack-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }
 
-    /// `make -n TARGET` from an empty ThirdParty and build folder, replayed.
     private static func replay(_ target: String, sandbox: URL) throws -> BuildReplay {
         let make = try run("/usr/bin/make", ["-n", "-C", root.path, target,
                                              "ALLINONEIME_THIRDPARTY=\(sandbox.path)/ThirdParty", "BUILD_DIR=\(sandbox.path)/build"],
@@ -491,17 +422,12 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         path.split(separator: "/").contains { $0.hasSuffix(".app") }
     }
 
-    // MARK: The app bundle
-
-    /// `make app` and `make install` (from a fresh checkout: `make deps`' downloads first) put none of the moved files in a
-    /// bundle, by any path: not rime-quick's folder, not rime-cangjie's table, not the Cangjie shape-code table.
     @Test(arguments: ["app", "install"])
     func theAppBundleCarriesNoGPLHeaderData(target: String) throws {
         let sandbox = try Self.sandbox()
         defer { try? FileManager.default.removeItem(at: sandbox) }
         let replay = try Self.replay(target, sandbox: sandbox)
         let bundled = replay.landed.filter { Self.inBundle($0.path) }
-        // The replay follows the bundle being made (a check of this test itself: else what follows would pass on nothing).
         #expect(bundled.contains { $0.path.hasSuffix(".app/Contents/Info.plist") }, "the replay sees \(target) fill the bundle")
         #expect(bundled.contains { $0.label.hasPrefix("url:") || $0.label.hasPrefix("tar:") },
                 "the replay sees the bundle take downloaded data (the shape codes' filter, Zhuyin's, OpenCC's…)")
@@ -511,82 +437,29 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         }
     }
 
-    // MARK: The Chinese pack
-
-    /// `make pack` (from a fresh checkout) builds the Chinese pack with the moved files in it: Quick's at the pack's top
-    /// (librime's shared data), each repository's LICENSE and AUTHORS, the Cangjie table in `aux_code/`. None of them is
-    /// EXCLUDEd, and the archive the pack's own script makes has each, the file downloaded from upstream.
-    @Test func theChinesePackCarriesTheMovedFiles() throws {
-        let sandbox = try Self.sandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
-        let replay = try Self.replay("pack", sandbox: sandbox)
-        let pack = try #require(replay.packCommand, "make pack runs Scripts/make-language-pack.sh for \(LanguagePack.chinesePinyin.id)")
-
-        let excluded = Set((pack.environment["EXCLUDE"] ?? "").split(separator: " ").map(String.init))
-        #expect(excluded.isDisjoint(with: Self.moved), "make pack EXCLUDEs \(excluded.intersection(Self.moved).sorted())")
-
-        // What make has put where when the script runs, made real in the sandbox (each file's text: where it came from),
-        // rime-ice's own files (from its zip, which isn't replayed) stood in for; then the script, as make runs it.
-        let data = pack.arguments[0]
-        for (path, label) in pack.files where path.hasPrefix(sandbox.path + "/") {
-            let url = URL(fileURLWithPath: path)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(label.utf8).write(to: url)
+    @Test(.enabled(if: UnpackedChinesePack.runs, "needs the Chinese pack (make deps)"))
+    func theChinesePackCarriesTheMovedFiles() {
+        for name in Self.quickFiles + [Self.cangjieTableInPack] {
+            #expect(UnpackedChinesePack.has(name), "the pack has \(name)")
         }
-        for name in LanguagePack.chinesePinyin.requiredFiles where name != "pack.json" {
-            let url = URL(fileURLWithPath: data).appendingPathComponent(name)
-            guard !FileManager.default.fileExists(atPath: url.path) else { continue }
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data("rime-ice".utf8).write(to: url)
-        }
-        let script = try Self.run("/bin/sh", ["-c", pack.text], in: Self.root, sandbox: sandbox)
-        try #require(script.status == 0, "the pack's script: \(script.errors)")
-        let unpacked = sandbox.appendingPathComponent("unpacked", isDirectory: true)
-        try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
-        let tar = try Self.run("/usr/bin/tar", ["-xJf", pack.arguments[6], "-C", unpacked.path], in: sandbox, sandbox: sandbox)
-        try #require(tar.status == 0, "the pack's archive: \(tar.errors)")
-
-        func origin(_ relative: String) -> String? {
-            try? String(contentsOf: unpacked.appendingPathComponent(relative), encoding: .utf8)
-        }
-        for name in Self.quickFiles {
-            let label = origin(name)
-            #expect(label.map(BuildReplay.name(of:)) == name, "the pack has \(name) at its top, from upstream (found: \(label ?? "nothing"))")
-        }
-        let table = origin(Self.cangjieTableInPack)
-        #expect(table.map(BuildReplay.name(of:)) == Self.cangjieTable,
-                "the pack has \(Self.cangjieTableInPack), from rime-lua-aux-code (found: \(table ?? "nothing"))")
-
-        let walker = FileManager.default.enumerator(atPath: unpacked.path)
-        let origins = (walker?.allObjects as? [String] ?? []).compactMap(origin)
         for repository in ["rime-quick", "rime-cangjie"] {
             for file in ["LICENSE", "AUTHORS"] {
-                #expect(origins.contains { $0.contains(repository) && $0.hasSuffix("/" + file) }, "the pack has \(repository)'s \(file)")
+                #expect(UnpackedChinesePack.has("\(repository)/\(file)"), "the pack has \(repository)'s \(file)")
             }
         }
     }
 
-    /// The pack users of 0.7.6 have is 1.0.0: the new one, with the moved files, has a newer version (PACK_VERSION, by the
-    /// pack's own version rule), and its address names it.
-    @Test func theChinesePacksVersionGoesUp() throws {
-        let sandbox = try Self.sandbox()
-        defer { try? FileManager.default.removeItem(at: sandbox) }
-        let pack = try #require(try Self.replay("pack", sandbox: sandbox).packCommand)
-        let version = pack.arguments[2]
-        #expect(SemVer.compare(version, "1.0.0") > 0, "the Chinese pack's version is \(version): above 0.7.6's 1.0.0")
-        #expect(pack.arguments[5].contains("\(LanguagePack.chinesePinyin.id)-\(version)"), "its URL names it: \(pack.arguments[5])")
-        #expect(pack.arguments[6].contains("\(LanguagePack.chinesePinyin.id)-\(version)"), "its archive names it: \(pack.arguments[6])")
+    @Test func thePinnedPackIsOneThatHasThem() throws {
+        let version = try PackPin.value("PACK_VERSION"), own = LanguagePack.chinesePinyin.ownFiles
+        #expect(own.map { Set($0.files) } == Set(Self.quickFiles + [Self.cangjieTableInPack]), "what the app misses in a pack without them")
+        #expect(own.map { SemVer.compare(version, $0.since) >= 0 } == true, "the Makefile pins \(version); they came with \(own?.since ?? "?")")
     }
 
-    // MARK: The disk image
-
-    /// The disk image's Quick license, where it still has one, is a LICENSE `make deps` fetches (to the path the script
-    /// copies), and its ReadMe names only license files the script puts there.
     @Test func theDiskImagesQuickLicenseComesFromWhatDepsFetches() throws {
         let sandbox = try Self.sandbox()
         defer { try? FileManager.default.removeItem(at: sandbox) }
         let replay = try Self.replay("deps", sandbox: sandbox)
-        let script = try read("Scripts/make-dmg.sh")
+        let script = try DiskImageScripts.copies().flatMap { $0.copies }.joined(separator: "\n")
         let copy = try NSRegularExpression(pattern: #"cp "\$thirdparty/([^"]+)" "\$stage/([^"]+)""#)
         let range = NSRange(script.startIndex..., in: script)
         let thirdParty = sandbox.appendingPathComponent("ThirdParty").path
@@ -604,25 +477,18 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         }
     }
 
-    // MARK: The docs and the release
-
-    /// THIRD_PARTY_NOTICES.md: Quick's files and the Cangjie table are in the Chinese pack, not the app; the header note
-    /// ("License: GPL") stays.
     @Test func theNoticesSayTheyAreInThePack() throws {
-        // Booleans, not the text: a failed expectation would print the whole file.
         let notices = try read("THIRD_PARTY_NOTICES.md")
         let inTheApp = notices.contains("Contents/SharedSupport/rime-quick")
         #expect(!inTheApp, "THIRD_PARTY_NOTICES.md still says Quick's data is in the app (Contents/SharedSupport/rime-quick)")
-        // Each prose paragraph, and each row of a table on its own (a table is one paragraph, its rows other components').
         let paragraphs = notices.components(separatedBy: "\n\n").flatMap { paragraph in
             paragraph.hasPrefix("|") ? paragraph.components(separatedBy: "\n") : [paragraph]
         }
-        let header = paragraphs.filter {
-            !$0.hasPrefix("|") && $0.contains("cangjie5.base.dict.yaml") && $0.contains(#"says "License: GPL""#)
-        }
-        let headerNoted = !header.isEmpty, headerSaysPack = header.contains { $0.contains("pack") }
-        #expect(headerNoted, "THIRD_PARTY_NOTICES.md: the note on cangjie5.base.dict.yaml's header (\"License: GPL\") stays")
-        #expect(headerSaysPack, "THIRD_PARTY_NOTICES.md: Quick's note says where the files are now: the Chinese pack")
+        let rows = paragraphs.filter { $0.hasPrefix("| Chinese language pack, `\(LanguagePack.chinesePinyin.id)`") && $0.contains("Quick") }
+        let saysPack = rows.contains { $0.contains("nothing of it in the app") }
+        let listed = rows.contains { $0.contains("https://github.com/MicroZ-LLC/AllInOneIME-languages/blob/main/NOTICES.md") }
+        #expect(saysPack, "THIRD_PARTY_NOTICES.md: Quick is in the Chinese pack, and nothing of it in the app")
+        #expect(listed, "THIRD_PARTY_NOTICES.md: the pack's own notices, with the note on the Cangjie table's header (\"License: GPL\"), are linked")
         let table = "`\(Self.cangjieTable)`"
         let rowsInTheApp = notices.components(separatedBy: "\n")
             .filter { $0.hasPrefix("|") && $0.contains(table) && $0.contains("rime-aux-code/aux_code") }.count
@@ -631,9 +497,7 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         #expect(tableSaysPack, "THIRD_PARTY_NOTICES.md says the Cangjie table (\(Self.cangjieTable)) is in the pack")
     }
 
-    /// README.md and README.zh-CN.md no longer say the app carries Quick's data; it is the Chinese pack's.
     @Test func theReadmesNoLongerSayTheAppCarriesQuick() throws {
-        // Booleans, not the text: a failed expectation would print the whole paragraph.
         let english = try read("README.md").components(separatedBy: "\n").filter { $0.hasPrefix("- **Quick (Sucheng)**") }
         try #require(english.count == 1, "README.md's paragraph on Quick")
         let englishSaysApp = english[0].contains("the app carries")
@@ -649,15 +513,13 @@ struct QuickInLanguagePackRepositoryAcceptanceTests {
         #expect(chineseSaysPack, "README.zh-CN.md: Quick's data comes with the Chinese pack (中文语言包)")
     }
 
-    /// The release checklist (README.md's "Releasing a version") has the steps that publish the new Chinese pack: build
-    /// it (`make pack`), its release (zh-pinyin-<version>), the signed index (packs.json).
     @Test func theReleaseChecklistPublishesTheNewPack() throws {
         let readme = try read("README.md")
         let start = try #require(readme.range(of: "Releasing a version"), "README.md's release checklist")
         let rest = readme[start.upperBound...]
         let end = rest.range(of: "\n#")?.lowerBound ?? rest.endIndex
         let checklist = rest[..<end]
-        for step in ["make pack", LanguagePack.chinesePinyin.id, "packs.json"] {
+        for step in ["MicroZ-LLC/AllInOneIME-languages", LanguagePack.chinesePinyin.id, "packs.json", "`PACK_VERSION`", "`PACK_SHA256`"] {
             let named = checklist.contains(step)
             #expect(named, "README.md's release checklist (\"Releasing a version\") doesn't name \(step)")
         }

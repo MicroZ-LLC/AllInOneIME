@@ -1,29 +1,12 @@
 import AllInOneIMECore
 import AppKit
 
-// Clipboard history's larger look at a text (0.7.8), beside the candidate panel where its image preview goes (the input
-// method's ImagePreview.swift shows both, TextPreview.swift the text): which row is the image preview's rule
-// (`ImagePreviewLayout.row`, over the rows with either), what of the text the core says to show
-// (`ClipboardTextPreview`), and here how much of it fits and where, as AppKit's coordinates (points, y up).
-
-/// How much of a clipboard text shows beside the panel, and where: up to `maxLines` lines as wrapped, in a window at most
-/// `maxWidth` wide; on the panel's right, `ImagePreviewLayout.gap` from it, narrower there where the room up to the
-/// screen's edge is less (`minWidth` at least), on its left only where even that doesn't fit; never over the panel.
 public enum TextPreviewLayout {
-    /// The widest the preview's window is, in points.
     public static let maxWidth: CGFloat = 340
-    /// The narrowest it is made to fit on the panel's right (`frame`): narrower, too few words show on a line; it goes on
-    /// the panel's left then.
     public static let minWidth: CGFloat = 160
-    /// The most lines drawn, as the text wraps.
     public static let maxLines = 12
-    /// The most of a text laid out: `maxLines` lines at `maxWidth` hold far fewer characters, so a 100,000-character copy
-    /// is never laid out whole (on the main thread) to show its start.
     static let laidOutLimit = 4_000
 
-    /// What of a text shows: its start, `text` (with "…" after it where `ellipsis`: it stops inside a line), on `lines`
-    /// lines as wrapped; `cut` when that isn't all of it, `hiddenLines` the text's lines not started (a line partly shown
-    /// counts as shown); `size` the room it takes.
     public struct Fitted: Equatable, Sendable {
         public var text: String
         public var lines: Int
@@ -37,9 +20,6 @@ public enum TextPreviewLayout {
         }
     }
 
-    /// `text` (a body: `ClipboardTextPreview.body`, its lines parted by "\n") wrapped at `width` in `font`, as `laidOut`
-    /// draws it (`attributes`): whole when it takes `maxLines` lines or fewer; else its first `maxLines` lines, the last
-    /// made room for a "…" when the text goes on within it. Laid out from its first `laidOutLimit` characters only.
     @MainActor public static func fit(_ text: String, width: CGFloat, font: NSFont, maxLines: Int = TextPreviewLayout.maxLines) -> Fitted {
         let end = text.index(text.startIndex, offsetBy: laidOutLimit, limitedBy: text.endIndex) ?? text.endIndex
         let attributes = Self.attributes(font)
@@ -62,7 +42,6 @@ public enum TextPreviewLayout {
         }
         var shown = string.substring(to: lines[count - 1].end)
         if shown.last?.isNewline == true { shown.removeLast() }
-        // Stopped inside a line (not at its end): its last line shortened to make room for the "…".
         let ellipsis = text.utf8.dropFirst(shown.utf8.count).first != UInt8(ascii: "\n")
         if ellipsis {
             let start = count > 1 ? lines[count - 2].end : 0
@@ -76,9 +55,6 @@ public enum TextPreviewLayout {
                       size: CGSize(width: min(ceil(widest), width), height: height))
     }
 
-    /// A preview's text in `font`, `color` (nil: none, to measure): its lines `lineSpacing` further apart than the font's
-    /// own (the mockup's, owner-approved: a line about 1.5 times the font's size), each from the left edge (a right-to-left
-    /// one too: the window hugs the widest line, so there may be no room right of it to align to).
     public static func attributes(_ font: NSFont, color: NSColor? = nil) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .left
@@ -88,11 +64,8 @@ public enum TextPreviewLayout {
         return attributes
     }
 
-    /// Between two lines of the text, more than the font's own.
     public static let lineSpacing: CGFloat = 3
 
-    /// `text` laid out at `width` from the top (TextKit's, no padding in its line: as `fit` measures it and the preview
-    /// draws it), for `body` to read or draw.
     public static func laidOut<T>(_ text: NSAttributedString, width: CGFloat, _ body: (NSLayoutManager, NSTextContainer) -> T) -> T {
         let storage = NSTextStorage(attributedString: text), layout = NSLayoutManager()
         let container = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
@@ -102,8 +75,6 @@ public enum TextPreviewLayout {
         return withExtendedLifetime(storage) { body(layout, container) }
     }
 
-    /// The longest start of `line` that fits `width` with "…" after it (whole characters, the spaces before the "…"
-    /// dropped), and how wide it is with it.
     static func shortened(_ line: String, width: CGFloat, attributes: [NSAttributedString.Key: Any]) -> (text: String, width: CGFloat) {
         let characters = Array(line)
         func head(_ count: Int) -> String {
@@ -121,11 +92,6 @@ public enum TextPreviewLayout {
         return (shown, measured(shown))
     }
 
-    /// Where the preview goes beside `panel`, its top at `rowTop` (the row it shows), sized by `size` (the window's size
-    /// at most the width it is given: the text wrapped there): on the panel's right, `ImagePreviewLayout.gap` from it,
-    /// every time the room there up to `visible`'s right edge is `minWidth` at least, given that room up to `maxWidth`;
-    /// only where it isn't (the panel at the screen's right edge), on the panel's left the same way. Moved up or down onto
-    /// `visible`; never over the panel. Nil: no room on either side (or it is taller than `visible`).
     public static func frame(panel: CGRect, rowTop: CGFloat, visible: CGRect, size: (CGFloat) -> CGSize) -> CGRect? {
         let right = panel.maxX + ImagePreviewLayout.gap, left = panel.minX - ImagePreviewLayout.gap
         let roomRight = (visible.maxX - right).rounded(.down), roomLeft = (left - visible.minX).rounded(.down)

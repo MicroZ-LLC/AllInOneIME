@@ -2,14 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Step 4's wait (the try step; step 3 before 0.7.7's Permissions step) for an example's two Escapes (#198, PR #206's
-/// review): what tells it they are through is the input method's own state (a draft, a panel, a result typed out), an
-/// Escape's key up in the app, or the field's text changed, then the field quiet for a moment; else its limit. Nothing
-/// of a draft is marked in the field, and the key tap may take both of an Escape's events, so neither "no marked text"
-/// nor "both key ups seen" may be waited for. Then a wait stopped (a newer ask, the window closed) never runs.
-/// `StartFieldSettle` is in the app's executable, which this target can't import: its source is compiled here with the
-/// core into a small program (a real NSTextView, no window), as CandidatePanelPresenceTests does.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct StartFieldSettleTests {
     @Test func anEscapeSeenThenTheFieldQuietSettles() throws {
         try SettleChild.run("escape")
@@ -23,12 +16,10 @@ struct StartFieldSettleTests {
         try SettleChild.run("changed")
     }
 
-    /// The input method's draft open: waited for while it is, settled once it ends and the field is quiet.
     @Test func aDraftStillOpenIsWaitedForAndOneEndedSettles() throws {
         try SettleChild.run("draft")
     }
 
-    /// A newer ask's `cancel` (or a newer watch): the old wait's `then` never runs.
     @Test func aWaitCancelledOrReplacedNeverRuns() throws {
         try SettleChild.run("cancel")
     }
@@ -44,7 +35,6 @@ private enum SettleChild {
         #expect(result.status == 0 && result.output.contains("SETTLE PASS \(scenario)"), "\(result.output)")
     }
 
-    /// StartFieldSettle.swift and `program`, against the core as `swift build` built it (.build/debug).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("start-field-settle-\(UUID().uuidString)")
@@ -65,7 +55,6 @@ private enum SettleChild {
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: the output can fill a pipe's buffer.
         let log = TestScratch.temporary("start-field-settle-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)

@@ -1,10 +1,6 @@
 import Foundation
 import Testing
 
-/// Edges of the bundle licence audit (Scripts/check-bundle-licenses.sh) beyond its acceptance tests
-/// (BundleLicenseAuditAcceptanceTests, BundleAuditAllOfRimeIceAcceptanceTests, whose clean app and checks these use): text
-/// in UTF-16, the GPL named after the LGPL, a shape code that reads "gpl", the LGPL's own text, what librime builds from
-/// rime-ice by its prefix.
 @Suite(.serialized)
 struct BundleLicenseAuditEdgeTests {
     typealias Audit = BundleLicenseAuditAcceptanceTests
@@ -17,7 +13,6 @@ struct BundleLicenseAuditEdgeTests {
         return data
     }
 
-    /// UTF-16 text (with its byte-order mark, or without) is read as text: the GPL in it fails, the LGPL passes.
     @Test func utf16TextIsRead() throws {
         let gpl = "-- This file is under the GNU General Public License, version 3.\nreturn {}\n"
         try Audit.expectRefused("Contents/SharedSupport/rime-lua/marked.lua", Self.utf16(gpl, bigEndian: false, mark: true), "UTF-16LE with its mark")
@@ -27,8 +22,6 @@ struct BundleLicenseAuditEdgeTests {
                                 "the LGPL in UTF-16")
     }
 
-    /// Each name counts: the LGPL named first, then the GPL, fails; the LGPL's own text (its title first), which names
-    /// the GPL it adds to, passes.
     @Test func theGPLAfterTheLGPLFails() throws {
         try Audit.expectRefused("Contents/SharedSupport/rime-wubi/mixed.dict.yaml",
                                 Data("# License: LGPL-3.0\n# Its table from a project under the GPL-3.0\n---\nname: mixed\n...\n".utf8),
@@ -50,8 +43,6 @@ struct BundleLicenseAuditEdgeTests {
         try Audit.expectAllowed("Contents/SharedSupport/rime-zhuyin/rime-stroke/LICENSE", Data(lgplText.utf8), "the LGPL-3.0's own text")
     }
 
-    /// Lowercase: a versioned name fails (gplv3, gpl-2.0-only), a shape code that reads "gpl" passes (rime-lua-aux-code's
-    /// Wubi table has 珲=gpl).
     @Test func lowercaseNamesAndCodes() throws {
         try Audit.expectRefused("Contents/Resources/lower.txt", Data("licensed gplv3\n".utf8), "gplv3")
         try Audit.expectRefused("Contents/Resources/spdx.txt", Data("spdx: gpl-2.0-only\n".utf8), "a lowercase SPDX tag")
@@ -59,7 +50,6 @@ struct BundleLicenseAuditEdgeTests {
                                 "a shape code that reads gpl")
     }
 
-    /// What librime builds from rime-ice, by its name's prefix, in a build/ folder: fails; the same prefix elsewhere passes.
     @Test func whatLibrimeBuildsFromRimeIceFails() throws {
         try Audit.expectRefused("Contents/SharedSupport/rime/build/melt_eng.prism.bin", Data("Rime::Prism/3.0".utf8) + Data(count: 64),
                                 "melt_eng's prism")

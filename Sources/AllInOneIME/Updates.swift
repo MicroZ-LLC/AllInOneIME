@@ -3,47 +3,12 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-// AllInOneIME's own updates, from Settings → About (and the input menu's "Check for Updates…"):
-//
-// 1. Checking (`UpdateController.check`): update-v2.json and its signature from allinoneime.com, checked with the
-//    releases' key built into the app (`Updater`); the manifest's request carries this Mac's random install ID in its
-//    User-Agent, unless Privacy turns it off (`installID`). By itself once a day, at launch or when a text field is
-//    activated, in the background (`UpdateSchedule`; never on a keystroke); turned off in About (and with it the Chinese
-//    language pack's automatic update, which each check starts: `LanguagePackManager.updateSilently`). A newer version
-//    is a quiet line on the About page and in the menu bar panel, never a dialog; one this Mac can install, found by
-//    a check in the background, is told once in a macOS notification too (0.7.0: `UpdateNotifier`), with Update (step
-//    2 on) and Don't Show Again (`notifiesUpdates`: no switch of its own since 0.7.4; turned off, About shows it with
-//    Restore Default).
-// 2. Update (`UpdateController.install`): the archive is downloaded and checked against the manifest's size and
-//    sha256, unpacked into a folder of its own (`UpdateLocations.work`), and both apps are checked (bundle IDs,
-//    version and build, code signatures, and the new input method has to start: `--version`) — all before
-//    anything installed is touched (`UpdateStaging`).
-// 3. The input method can't replace itself while macOS has it loaded: it starts its own executable as a helper
-//    (`--apply-update`, in a session of its own so it outlives it) and quits. The helper (`UpdateHelper`) waits
-//    for it to end, moves the installed apps aside and the new ones in (`BundleSwap`, as the installer does),
-//    checks that the new input method starts and registers it; on any failure it puts the previous apps back
-//    and registers those again. Then it starts the input method again (with the settings window, if it was
-//    open; a new instance, checked to run: `UpdateRelaunch`), which reads what happened (`UpdateResult`) and says so
-//    on the About page. Each step goes to update.log and to the unified log.
-//
-// Only the two apps change: the settings, language packs, learned words and extensions live elsewhere
-// (~/.config/allinoneime, ~/Library/Application Support/AllInOneIME) and are never touched.
-
-/// Where an update goes: the user's own folders, or a test's (`--target-dir`), which nothing else touches.
 struct UpdateLocations {
     var inputMethods: URL
     var applications: URL
-    /// Where updates are downloaded, unpacked and checked, and the helper leaves its result: in the user's
-    /// Application Support (the same volume as the apps, so moving them is a rename; ".noindex": Spotlight doesn't
-    /// list the apps waiting there).
     var work: URL
-    /// The helper's log.
     var log: URL
     var isTest: Bool
-    /// Where the input method is installed, found once (`Updater.installedInputMethod`): this process's own bundle when
-    /// it is the one in `inputMethods`, else the app there with this bundle ID, whatever its folder's name (0.7.2's
-    /// AllInOneIME.app, or AllInOneIME Input.app); where a new install goes (`Updater.installedInputMethodName`) when
-    /// there is none. An update swaps the apps there: it keeps the folder it finds (a path keeps the bundle ID it had).
     var inputMethod: URL
 
     init(inputMethods: URL, applications: URL, work: URL, log: URL, isTest: Bool) {
@@ -67,7 +32,6 @@ struct UpdateLocations {
                                log: RimeDirectories.logs.appendingPathComponent("update.log"), isTest: false)
     }
 
-    /// `root`/Input Methods, `root`/Applications, `root`/Updates.noindex: a test's install, not the user's.
     static func test(root: URL) -> UpdateLocations {
         UpdateLocations(inputMethods: root.appendingPathComponent("Input Methods", isDirectory: true),
                         applications: root.appendingPathComponent("Applications", isDirectory: true),
@@ -75,19 +39,14 @@ struct UpdateLocations {
                         log: root.appendingPathComponent("update.log"), isTest: true)
     }
 
-    /// The version of the input method installed here; nil if there's none.
     var installedVersion: String? { UpdateStaging.version(of: inputMethod) }
 
-    /// Whether this process is the installed input method (only that one is updated in place), wherever it is installed.
     static var runningIsInstalled: Bool {
         Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL.path
             == real.inputMethod.resolvingSymlinksInPath().standardizedFileURL.path
     }
 }
 
-// MARK: - Staging
-
-/// Step 2: the update downloaded, unpacked and checked, ready for the helper. Nothing installed is touched.
 enum UpdateStaging {
     struct Staged {
         var folder: URL
@@ -98,8 +57,6 @@ enum UpdateStaging {
         NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String
     }
 
-    /// Downloads `manifest`'s archive into a new folder under `locations.work` and unpacks and checks it there.
-    /// Any failure removes the folder.
     static func stage(_ manifest: UpdateManifest, updater: Updater, locations: UpdateLocations,
                       progress: @escaping @Sendable (Double) -> Void) async throws -> Staged {
         let manager = FileManager.default
@@ -112,7 +69,6 @@ enum UpdateStaging {
             try manager.createDirectory(at: apps, withIntermediateDirectories: false)
             let payload = try Updater.unpack(archive, into: apps, manifest: manifest)
             try? manager.removeItem(at: archive)
-            // The new input method has to start (its libraries load, its signature holds) before it goes in.
             try launchCheck(payload.inputMethod, version: manifest.version)
             return Staged(folder: folder, payload: payload)
         } catch {
@@ -121,7 +77,6 @@ enum UpdateStaging {
         }
     }
 
-    /// `app`'s input method runs (`--version`) and says it's `version`.
     static func launchCheck(_ app: URL, version: String) throws {
         let executable = app.appendingPathComponent("Contents/MacOS/AllInOneIME")
         let result = ProcessOutput.tool(executable.path, ["--version"], timeout: 30)
@@ -130,8 +85,6 @@ enum UpdateStaging {
         }
     }
 
-    /// Step 3: starts `executable` (this app's) as the helper, in a session of its own (it outlives this process),
-    /// its output appended to the log. Returns its process ID.
     @discardableResult
     static func launchHelper(_ staged: Staged, executable: String, locations: UpdateLocations, waitPID: pid_t?,
                              reopenSettings: Bool, simulateFailure: String? = nil) throws -> pid_t {
@@ -162,8 +115,6 @@ enum UpdateStaging {
 }
 
 extension ProcessOutput {
-    /// One of the updater's tools run to its end (stopped after `timeout`): its status and what it printed, standard
-    /// output then standard error, trimmed; -1 and why when it couldn't start or was stopped.
     static func tool(_ path: String, _ arguments: [String], timeout: TimeInterval) -> (status: Int32, output: String) {
         do {
             let result = try run(URL(fileURLWithPath: path), arguments, timeout: timeout)
@@ -175,15 +126,10 @@ extension ProcessOutput {
     }
 }
 
-// MARK: - Helper
-
-/// `--apply-update STAGED [--wait-pid PID] [--target-dir DIR] [--reopen-settings] [--simulate-failure STEP]`:
-/// step 3, run by the input method (its own executable, as it is installed) on an update it staged.
 enum UpdateHelper {
     static let lsregister =
         "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
-    /// A line in update.log (its standard output) and in the unified log (no key is ever in one).
     static func say(_ text: String) {
         print("\(ISO8601DateFormatter().string(from: Date())) [\(getpid())] \(text)")
         fflush(stdout)
@@ -197,13 +143,11 @@ enum UpdateHelper {
         }
         let locations = option("--target-dir", in: arguments).map { UpdateLocations.test(root: URL(fileURLWithPath: $0)) } ?? .real
         let staged = URL(fileURLWithPath: path).standardizedFileURL
-        // Only an update staged where the input method stages them (a folder of the user's, not any folder).
         guard staged.deletingLastPathComponent().resolvingSymlinksInPath().path == locations.work.resolvingSymlinksInPath().path,
               staged.lastPathComponent.hasPrefix("update-") else {
             printError("--apply-update: \(staged.path) isn't in \(locations.work.path)")
             return 2
         }
-        // A failure on purpose, for the tests' rollback: never on the user's own install.
         let simulate = locations.isTest ? option("--simulate-failure", in: arguments) : nil
         return apply(staged: staged, locations: locations, waitPID: option("--wait-pid", in: arguments).flatMap { pid_t($0) },
                      reopenSettings: arguments.contains("--reopen-settings"), simulateFailure: simulate)
@@ -230,10 +174,6 @@ enum UpdateHelper {
             }
             write()
             if !keepStaged { try? manager.removeItem(at: staged) }
-            // The input method back (new or previous), with its settings window if it was open: macOS would only
-            // start it on the next keystroke, and the menu bar icon is its. Already started again by macOS, it's left
-            // alone unless the settings window is wanted (`open` then only shows it). Else a new instance, looked for
-            // until it runs: one that doesn't is said in the result, which it reads once it is started some other way.
             let running = !inputMethodPIDs(locations, staged: staged).isEmpty
             if !locations.isTest, BundleSwap.exists(locations.inputMethod), reopenSettings || !running {
                 let executable = locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME")
@@ -254,8 +194,6 @@ enum UpdateHelper {
         if let waitPID { waitForExit(waitPID) }
         if !locations.isTest { stopInputMethod(locations, staged: staged) }
 
-        // Checked again: they waited in a folder of the user's since the input method checked them. Signed by this app's
-        // team, as the installer checks them (none for an ad-hoc signed build, a developer's).
         do {
             for (app, id) in [(new.inputMethod, Updater.bundleID), (new.settingsApp, Updater.settingsBundleID)] {
                 guard NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == id else {
@@ -282,20 +220,17 @@ enum UpdateHelper {
 
         do {
             if simulateFailure == "after-swap" { throw UpdateError.invalidApp("a failure simulated after the swap (--simulate-failure)") }
-            // The new input method starts where it is now (its libraries load, its signature holds).
             try UpdateStaging.launchCheck(locations.inputMethod, version: to)
             if !locations.isTest {
-                stopInputMethod(locations, staged: staged)  // in case macOS started the previous one again meanwhile
+                stopInputMethod(locations, staged: staged)
                 let register = registerInstalled(locations)
                 say("--register (\(register.status)):\n\(register.output)")
                 guard register.status == 0 else { throw UpdateError.invalidApp("registering \(to) failed (\(register.status))") }
             }
         } catch {
-            // What went wrong, without an update check's wording (an `invalidApp` by its detail): here it's the rollback's.
             var reason = error.localizedDescription
             if case let UpdateError.invalidApp(detail) = error { reason = detail }
             say("rolling back: \(reason)")
-            // The new input method may have started meanwhile (registering it lets macOS start it): stopped first.
             if !locations.isTest { stopInputMethod(locations, staged: staged) }
             do {
                 try swap.rollBack(reason: reason)
@@ -312,16 +247,12 @@ enum UpdateHelper {
         return finish(nil)
     }
 
-    /// The apps installed now registered with Launch Services, and the input method with the text input system by its own
-    /// `--register`: what that said.
     static func registerInstalled(_ locations: UpdateLocations) -> (status: Int32, output: String) {
         _ = ProcessOutput.tool(lsregister, ["-f", locations.inputMethod.path, locations.settingsApp.path], timeout: 60)
         return ProcessOutput.tool(locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME").path,
                                   ["--register"], timeout: 300)
     }
 
-    /// Waits for the input method that started this helper to quit (it does once the helper runs); ends it
-    /// if it hangs.
     static func waitForExit(_ pid: pid_t) {
         func alive() -> Bool { kill(pid, 0) == 0 }
         var deadline = Date().addingTimeInterval(15)
@@ -334,8 +265,6 @@ enum UpdateHelper {
         if alive() { kill(pid, SIGKILL) }
     }
 
-    /// Stops the input method started from the installed copy (macOS may start it again at any keystroke), not
-    /// this helper and not a copy elsewhere (a developer's build, a test's).
     static func stopInputMethod(_ locations: UpdateLocations, staged: URL) {
         let pids = inputMethodPIDs(locations, staged: staged)
         guard !pids.isEmpty else { return }
@@ -346,7 +275,6 @@ enum UpdateHelper {
         for pid in pids where kill(pid, 0) == 0 { kill(pid, SIGKILL) }
     }
 
-    /// The input method's processes started from the installed copy (or from it where it waits aside), not this one.
     static func inputMethodPIDs(_ locations: UpdateLocations, staged: URL) -> [pid_t] {
         let installed = locations.inputMethod.resolvingSymlinksInPath().path
         let aside = staged.resolvingSymlinksInPath().path + "/"
@@ -358,10 +286,6 @@ enum UpdateHelper {
     }
 }
 
-// MARK: - Developer commands
-
-/// `--check-update` and `--install-update`: what About does, from a terminal, and against a test server (another
-/// key, plain http to this Mac) and a test install (`--target-dir`).
 enum UpdateCommands {
     static func updater(_ arguments: [String], currentVersion: String) -> Updater? {
         var updater = Updater(manifestURL: Updater.defaultManifestURL, currentVersion: currentVersion, allowsLocalHTTP: true)
@@ -376,7 +300,6 @@ enum UpdateCommands {
         return updater
     }
 
-    /// Runs `work` while the main thread waits (these commands have no run loop of their own otherwise).
     static func wait<T>(_ work: @escaping @Sendable () async throws -> T) -> Result<T, Error> {
         let box = ResultBox<T>()
         Task.detached { box.set(await Result { try await work() }) }
@@ -406,11 +329,6 @@ enum UpdateCommands {
         }
     }
 
-    /// `--install-update [--manifest-url URL] [--key BASE64] [--target-dir DIR] [--detach] [--simulate-failure STEP]`.
-    /// With `--target-dir`: the install in DIR/Input Methods and DIR/Applications is updated, as if it were the
-    /// user's, without registering anything; the version it has is the one compared. Without: only from the
-    /// installed copy itself. `--detach`: this process quits once the helper runs, as the input method does, and
-    /// the helper waits for it; otherwise it waits for the helper and prints the result.
     static func install(_ arguments: [String]) -> Int32 {
         let target = option("--target-dir", in: arguments)
         let locations = target.map { UpdateLocations.test(root: URL(fileURLWithPath: $0).standardizedFileURL) } ?? .real
@@ -460,8 +378,6 @@ enum UpdateCommands {
     }
 }
 
-/// The outcome of work in the background, polled by the main thread (a developer command's: `UpdateCommands.wait`,
-/// `installPack`).
 final class ResultBox<T>: @unchecked Sendable {
     private let lock = NSLock()
     private var value: Result<T, Error>?
@@ -475,25 +391,18 @@ extension Result where Failure == Error {
     }
 }
 
-// MARK: - Controller
-
-/// The updates as the settings, the input menu and the menu bar panel show them. Main thread.
 @MainActor
 final class UpdateController: ObservableObject {
     static let shared = OffMainPublishLog.watched(UpdateController())
 
     enum State: Equatable {
-        /// Not checked since launch, nothing known.
         case idle
         case checking
         case upToDate
         case available(UpdateManifest)
         case needsNewerSystem(UpdateManifest)
-        /// The share downloaded (nil: starting).
         case downloading(UpdateManifest, Double?)
-        /// Checked and handed to the helper: the input method quits and starts again in a moment.
         case installing(UpdateManifest)
-        /// A check or an update that didn't work, with the update known before, if any.
         case failed(String, UpdateManifest?)
 
         var manifest: UpdateManifest? {
@@ -506,28 +415,22 @@ final class UpdateController: ObservableObject {
     }
 
     @Published var state: State = .idle
-    /// When a check last got an answer.
     @Published var lastChecked: Date?
-    /// What the last update did, shown on the About page after the restart.
     @Published var lastResult: UpdateResult?
-    /// What this launch shows first, of its own (`start`, FirstShown.swift): the step to add the input source right after
-    /// the move. nil: not decided yet (it waits for the first look at the input source).
     var firstShown: SystemIdentity.FirstShown?
-    /// Waiting for `firstShown` (`whenFirstShown`).
     var waitingForFirstShown: [(SystemIdentity.FirstShown) -> Void] = []
 
     var updater = Updater(manifestURL: Updater.defaultManifestURL)
     var locations = UpdateLocations.real
     var defaults = UserDefaults.standard
-    /// Only the installed copy updates itself; any other (a developer's build) links to the download instead.
     var updatesInPlace = UpdateLocations.runningIsInstalled
     var now: () -> Date = Date.init
-    /// Whether a text field's activation checks when one is due (`checkIfDue`). Off in the self-test: its fields ask
-    /// allinoneime.com nothing, post no notification and leave this Mac's update state (the input method's defaults) alone.
     var checksInBackground = true
-    private var task: Task<Void, Never>?
-    /// A new version's notification and its buttons (`UpdateNotifier`): macOS's notification center, the settings as the
-    /// input method reads them, the defaults the rest of this state is in.
+    private(set) var task: Task<Void, Never>?
+    var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
+    var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
+    var quietTimer: Timer?
+    lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {
         let notifier = UpdateNotifier(poster: SystemUpdateNotices.shared, defaults: defaults)
         notifier.config = { LiveConfig.currentIfValid }
@@ -548,14 +451,11 @@ final class UpdateController: ObservableObject {
 
     private init() {}
 
-    /// A newer version this Mac can install (the panel's and the menu's notice).
     var available: UpdateManifest? {
         if case let .available(m) = state { return m }
         return nil
     }
 
-    /// At launch: what the last update did (a notification if one started it and it didn't go in), the update known
-    /// from the last check (its signature checked again), and a check soon if one is due.
     func start() {
         if let result = UpdateResult.read(locations.result) {
             lastResult = result
@@ -563,6 +463,7 @@ final class UpdateController: ObservableObject {
             log.notice("update \(result.from, privacy: .public) → \(result.to, privacy: .public): \(result.ok ? "installed" : (result.error ?? "failed"), privacy: .public)")
         }
         let result = lastResult
+        automaticStarted(after: result)
         Task { await notifier.restarted(after: result) }
         decideFirstShown(after: result)
         clearLeftovers()
@@ -571,18 +472,15 @@ final class UpdateController: ObservableObject {
            let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey) {
             show(manifest)
         }
-        // Not while the input method is still starting up.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.checkIfDue() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            self?.checkIfDue()
+        }
     }
 
-    /// Updates staged by a helper that never ran (the Mac restarted in between): not a second copy of the apps.
-    /// Only those an hour old: macOS may start the input method while a helper is still at work on one. Deleted off the
-    /// main thread (each a copy of the apps; at launch, before the first key).
     private func clearLeftovers() {
         let (work, now, key) = (locations.work, now(), URLResourceKey.contentModificationDateKey)
         DispatchQueue.global(qos: .utility).async {
             for folder in (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: [key])) ?? [] where folder.lastPathComponent.hasPrefix("update-") {
-                // One whose previous apps couldn't be put back is the user's to recover: kept (the result named it).
                 guard !BundleSwap.exists(folder.appendingPathComponent("previous")),
                       let modified = (try? folder.resourceValues(forKeys: [key]))?.contentModificationDate, now.timeIntervalSince(modified) > 3600 else { continue }
                 try? FileManager.default.removeItem(at: folder)
@@ -590,8 +488,17 @@ final class UpdateController: ObservableObject {
         }
     }
 
-    /// A check in the background if one is due (`UpdateSchedule`): quick enough for a text field's activation.
+    func releaseNotes(for version: String) -> URL {
+        guard let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey),
+              let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey),
+              manifest.version == version, let notes = manifest.notesURL.flatMap(URL.init(string:)),
+              notes.scheme == "https" else { return Self.releasesPage }
+        return notes
+    }
+
     func checkIfDue() {
+        activity.used(at: ProcessInfo.processInfo.systemUptime)
+        watchForQuiet()
         guard checksInBackground, task == nil,
               UpdateSchedule.isDue(now: now(), lastSuccess: defaults.object(forKey: Self.successKey) as? Date,
                                    lastAttempt: defaults.object(forKey: Self.attemptKey) as? Date,
@@ -599,9 +506,6 @@ final class UpdateController: ObservableObject {
         check(userInitiated: false)
     }
 
-    /// Asks allinoneime.com. A check the user asked for shows its progress and its errors; one in the background
-    /// changes nothing on screen unless it finds something, and a newer version it finds gets its notification
-    /// (`UpdateNotifier.found`; one the user's check showed on the About page counts as told).
     func check(userInitiated: Bool) {
         guard task == nil else { return }
         let before = state
@@ -619,38 +523,35 @@ final class UpdateController: ObservableObject {
                 self.defaults.set(self.lastChecked, forKey: Self.successKey)
                 self.defaults.set(found.data, forKey: Self.manifestKey)
                 self.defaults.set(found.signature, forKey: Self.signatureKey)
-                self.show(found.manifest)
+                self.show(found.manifest, userInitiated: userInitiated)
                 log.notice("update check: \(found.manifest.version, privacy: .public) (\(String(describing: found.availability), privacy: .public))")
                 if userInitiated {
                     self.notifier.shown(found.manifest, availability: found.availability)
-                } else {
+                } else if self.automatic.reminds(found.manifest) {
                     await self.notifier.found(found.manifest, availability: found.availability, installable: self.updatesInPlace)
                 }
             case let .failure(error):
                 log.error("update check failed: \(String(describing: error), privacy: .public)")
                 self.state = userInitiated ? .failed(UpdateText.describe(error), before.manifest) : before
             }
-            // The Chinese pack's newer version too, with the app's own check (`LanguagePackAutoUpdate`).
+            if case .success = result { self.watchForQuiet() }
             LanguagePackManager.shared.updateSilently()
         }
     }
 
-    private func show(_ manifest: UpdateManifest) {
+    private func show(_ manifest: UpdateManifest, userInitiated: Bool = false) {
         switch updater.availability(of: manifest) {
-        case .available: state = .available(manifest)
+        case .available: state = userInitiated || automatic.includes(manifest) ? .available(manifest) : .idle
         case .needsNewerSystem: state = .needsNewerSystem(manifest)
         case .upToDate: state = .upToDate
         }
     }
 
-    /// The Update button (and a notification's): downloads, checks and stages the update, hands it to the helper and
-    /// quits; the input method starts again as the new version (or, if anything fails, as this one). The version it is
-    /// installing; nil when it started nothing (busy, nothing to install, or the download page opened instead).
     @discardableResult
     func install() -> String? {
         guard task == nil, let manifest = state.manifest, updater.availability(of: manifest) == .available else { return nil }
         guard updatesInPlace else {
-            NSWorkspace.shared.open(Self.releasesPage)
+            NSWorkspace.shared.openWithoutWaiting(Self.releasesPage)
             return nil
         }
         state = .downloading(manifest, nil)
@@ -673,17 +574,18 @@ final class UpdateController: ObservableObject {
                                                    locations: locations, waitPID: getpid(), reopenSettings: reopenSettings)
                     self.state = .installing(manifest)
                     log.notice("update \(manifest.version, privacy: .public) staged; quitting for the helper")
-                    // A moment to say so, then quit: the helper waits for this process to end.
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     NSApp.terminate(nil)
                 } catch {
                     try? FileManager.default.removeItem(at: staged.folder)
+                    self.automatic.failed(manifest.version, error)
                     self.state = .failed(UpdateText.describe(error), manifest)
                     self.task = nil
                     await self.notifier.installFailed(manifest.version)
                 }
             case let .failure(error):
                 log.error("update failed: \(String(describing: error), privacy: .public)")
+                self.automatic.failed(manifest.version, error)
                 self.state = .failed(UpdateText.describe(error), manifest)
                 self.task = nil
                 await self.notifier.installFailed(manifest.version)
@@ -692,7 +594,6 @@ final class UpdateController: ObservableObject {
         return manifest.version
     }
 
-    /// What the user did with one of the updater's notifications (`AgentMonitor` hands it over).
     func respond(_ action: UpdateNoticeAction) {
         do {
             try notifier.respond(action)
@@ -702,10 +603,7 @@ final class UpdateController: ObservableObject {
     }
 }
 
-// MARK: - Text
-
 enum UpdateText {
-    /// An error as the About page says it.
     static func describe(_ error: Error) -> String {
         guard let error = error as? UpdateError else { return error.localizedDescription }
         switch error {
@@ -729,16 +627,9 @@ enum UpdateText {
         }
     }
 
-    /// After the move to this system identity (`SystemIdentity.moved`): the permissions macOS asks for again, as they
-    /// apply (voice input's only while it is offered), and where to see those still to allow; the commands named with the
-    /// trigger the settings have.
     static var moved: String {
-        var text = UIText.triggered(tr("AllInOneIME 现在有了自己的系统身份，所以 macOS 会重新询问你给过它的权限：辅助功能（读取选中的文字、自动补全）、从其他 App 粘贴（剪贴板历史）、自动化（@agent、@note 和 @imessage 用到的终端、备忘录和信息）、通讯录（@imessage）、提醒事项（@reminder）和通知（新版本）。macOS 询问时选允许，或者在 系统设置 → 隐私与安全性 里打开；「排查问题…」会列出还没允许的。在输入法列表里，它在「英语」下面。",
-                      "AllInOneIME now has its own system identity, so macOS asks again for the permissions you gave it: Accessibility (reading the selection, autocomplete), Paste from Other Apps (clipboard history), Automation (Terminal, Notes and Messages, for @agent, @note and @imessage), Contacts (@imessage), Reminders (@reminder) and Notifications (new versions). Allow them when macOS asks, or in System Settings → Privacy & Security; Troubleshoot… lists those still to allow. In your input sources, it's listed under English."))
-        if Features.voiceInput {
-            text += " " + tr("语音输入也会重新询问麦克风和语音识别。", "Voice input asks for the microphone and speech recognition again too.")
-        }
-        return text
+        tr("AllInOneIME 现在有了自己的系统身份，所以 macOS 会重新询问你给过它的权限。macOS 询问时选允许；「排查问题…」会列出还没允许的。在输入法列表里，它在「英语」下面。",
+           "AllInOneIME now has its own system identity, so macOS asks again for the permissions you gave it. Allow them when macOS asks; Troubleshoot… lists those still to allow. In your input sources, it's listed under English.")
     }
 
     static func available(_ version: String) -> String {
@@ -752,148 +643,7 @@ enum UpdateText {
     }
 }
 
-// MARK: - About page
-
-/// The About page's Updates card: what's known, the button that fits, and the switch for checking by itself. A new
-/// version's notification has no switch of its own (owner, 0.7.4): turned off (its Don't Show Again, by hand), it shows
-/// with Restore Default while checking is on.
-struct UpdateSection: View {
-    @ObservedObject var updates: UpdateController
-    @ObservedObject var model: SettingsModel
-
-    var body: some View {
-        Section {
-            if let result = updates.lastResult { resultRow(result) }
-            status
-            Toggle(isOn: Binding(get: { model.config.checkForUpdates }, set: { model.config.checkForUpdates = $0; model.save() })) {
-                titled(tr("自动检查更新", "Check for updates automatically"),
-                       tr("每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句；只有你点「更新」才会安装。",
-                          "Once a day, in the background; a new version is mentioned here and in the menu bar panel, and only installed when you click Update."))
-            }
-            .disabled(!model.canSave)
-            // A new version's notification (`UpdateNotifier`), while checking is on: on by default.
-            if model.config.checkForUpdates, !model.config.notifiesUpdates {
-                RestoreDefaultRow(title: tr("有新版本时通知我", "Notify me when a new version is out") + tr("：", ": ") + tr("关", "Off"),
-                                  note: RestoreDefaultRow.defaultIs(tr("开", "On"))) {
-                    model.config.notifiesUpdates = true
-                    model.save()
-                }
-                .disabled(!model.canSave)
-            }
-        } header: {
-            Text(tr("更新", "Updates")).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary).padding(.top, 6)
-        }
-    }
-
-    @ViewBuilder private var status: some View {
-        let now = updates.now()
-        switch updates.state {
-        case .idle, .upToDate:
-            LabeledContent {
-                Button(tr("检查更新", "Check for Updates")) { updates.check(userInitiated: true) }
-            } label: {
-                titled(updates.state == .upToDate ? tr("已经是最新版本", "AllInOneIME is up to date") : tr("软件更新", "Software Update"),
-                       UpdateText.checked(updates.lastChecked, now: now))
-            }
-        case .checking:
-            LabeledContent {
-                ProgressView().controlSize(.small)
-            } label: {
-                titled(tr("正在检查更新…", "Checking for updates…"), UpdateText.checked(updates.lastChecked, now: now))
-            }
-        case let .available(m):
-            LabeledContent {
-                Button(updates.updatesInPlace ? tr("更新到 \(m.version)", "Update to \(m.version)") : tr("下载…", "Download…")) {
-                    updates.install()
-                }
-                .buttonStyle(.borderedProminent)
-            } label: {
-                titled(UpdateText.available(m.version), details(m, extra: updates.updatesInPlace
-                    ? tr("下载、校验后安装，输入法自动重启；设置、语言包、学到的词和扩展都保留。",
-                         "Downloaded, verified and installed; the input method restarts by itself. Your settings, language packs, learned words and extensions stay.")
-                    : tr("这份不是装好的那份（~/Library/Input Methods），请下载安装程序。",
-                         "This copy isn't the installed one (~/Library/Input Methods); download the installer instead.")))
-            }
-            notesLink(m)
-        case let .needsNewerSystem(m):
-            LabeledContent {
-                Button(tr("检查更新", "Check for Updates")) { updates.check(userInitiated: true) }
-            } label: {
-                titled(tr("AllInOneIME \(m.version) 需要 macOS \(m.minimumSystemVersion) 或更新", "AllInOneIME \(m.version) needs macOS \(m.minimumSystemVersion) or later"),
-                       details(m, extra: UpdateText.checked(updates.lastChecked, now: now)))
-            }
-        case let .downloading(m, share):
-            LabeledContent {
-                ProgressView(value: share ?? 0).frame(width: 140)
-            } label: {
-                titled(tr("正在下载 \(m.version)…", "Downloading \(m.version)…"),
-                       share.map { tr("已下载 \(Int($0 * 100))%", "\(Int($0 * 100))% downloaded") } ?? tr("正在连接…", "Connecting…"))
-            }
-        case let .installing(m):
-            LabeledContent {
-                ProgressView().controlSize(.small)
-            } label: {
-                titled(tr("正在安装 \(m.version)…", "Installing \(m.version)…"),
-                       tr("AllInOneIME 马上重启，设置窗口会再打开。", "AllInOneIME restarts in a moment, and the settings window opens again."))
-            }
-        case let .failed(message, m):
-            LabeledContent {
-                Button(tr("再试一次", "Try Again")) {
-                    if m != nil, case .available = updates.updater.availability(of: m!) { updates.install() } else { updates.check(userInitiated: true) }
-                }
-            } label: {
-                titled(m.map { tr("没能更新到 \($0.version)", "Couldn't update to \($0.version)") } ?? tr("没能检查更新", "Couldn't check for updates"),
-                       message)
-            }
-            .foregroundStyle(.primary)
-            if let m { notesLink(m) }
-        }
-    }
-
-    private func resultRow(_ result: UpdateResult) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(result.ok ? tr("已从 \(result.from) 更新到 \(result.to)。", "Updated from \(result.from) to \(result.to).")
-                               : tr("更新到 \(result.to) 没成功，仍是 \(result.from)：", "The update to \(result.to) didn't go in; this is still \(result.from): ")
-                                 + (result.error ?? ""))
-                // The helper couldn't get it started again: it ran only once chosen or opened.
-                if let failure = result.launchError {
-                    Text(tr("更新后它没能自己重新启动（\(failure)），是之后才启动的。", "It didn't start again by itself after the update (\(failure)); it started later."))
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                if SystemIdentity.moved(result) {
-                    Text(UpdateText.moved).font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: result.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(result.ok ? Color.green : Color.orange)
-        }
-    }
-
-    private func notesLink(_ m: UpdateManifest) -> some View {
-        LabeledContent(tr("更新内容", "Release notes")) {
-            if let notes = m.notesURL.flatMap(URL.init(string:)), notes.scheme == "https" {
-                Link(tr("在 GitHub 上看", "Read on GitHub"), destination: notes)
-            }
-        }
-    }
-
-    private func details(_ m: UpdateManifest, extra: String) -> String {
-        [m.summary(chinese: UIText.chinese), extra].compactMap { $0 }.joined(separator: "\n")
-    }
-
-    private func titled(_ title: String, _ note: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 extension UpdateManifest {
-    /// A made-up release for the About page's images (`--settings-image … update=available`) and the self-test.
     static func sample(version: String = "0.7.0", minimumSystem: String = "14.0") -> UpdateManifest {
         let json = """
             {"schema":1,"version":"\(version)","build":"99","minimumSystemVersion":"\(minimumSystem)",

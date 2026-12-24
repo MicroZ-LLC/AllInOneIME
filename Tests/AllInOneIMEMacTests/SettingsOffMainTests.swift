@@ -2,20 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Opening Settings, the one flow found that does, on threads other than the main one, all that the 0.7.8 hang's log
-/// showed before SwiftUI was updated off the main thread (SwiftUILockHangTests: the mechanism): the keychain read for
-/// the AllInOneIME Cloud session and `/me` asked on `URLSession.shared` with a 15 s timeout (`refreshAccount`), the
-/// Reminders permission asked of EventKit (the Doctor's probes), the voice models looked up (`refreshVoice`: Speech's
-/// supported languages). The child is the input method's own code (Sources/AllInOneIME, an executable target that can't
-/// be imported), compiled with Swift's dynamic actor-isolation checks (`-enable-actor-data-race-checks`: a main-actor
-/// closure run on another thread stops the child), the real Settings window (an `NSHostingController` in an `NSWindow`)
-/// opened on each page in turn, a keychain in memory holding a made-up session token, and every request answered by a
-/// stub (`URLProtocol`): nothing leaves the Mac. It tells each `objectWillChange` of the window's models, each change of
-/// a window's frame and each exception raised on a thread other than the main one, with its stack.
-///
-/// The hang's trigger was not found this way: opened here, Settings changes nothing off the main thread. This keeps it
-/// so, and `aChangeMadeOffTheMainThreadIsTold` shows the hooks would tell one.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct SettingsOffMainTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -31,8 +18,6 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "the child stopped (an isolation check?):\n\(output)")
     }
 
-    /// The hooks' own check: the window shown, a change sent from another thread is told; SwiftUI still updates the
-    /// window on the main thread then (it only says so in the log), so no frame changes off it.
     @Test func aChangeMadeOffTheMainThreadIsTold() throws {
         let output = try Self.run("control")
         let lines = output.split(separator: "\n").map(String.init)
@@ -41,8 +26,6 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "\(output)")
     }
 
-    /// Settings reads again as its own window, or a sheet on it, becomes key (`SettingsWindow.concerns`), never as
-    /// another window of the process does: the config file changed meanwhile is read then, and only then.
     @Test func settingsReadsAgainOnlyAsItsOwnWindowBecomesKey() throws {
         let output = try Self.run("key")
         let lines = output.split(separator: "\n").map(String.init)
@@ -53,8 +36,22 @@ struct SettingsOffMainTests {
         #expect(lines.last == "DONE", "\(output)")
     }
 
-    /// Each model a window observes is watched from when the input method makes it (`OffMainPublishLog.watched`):
-    /// sent off the main thread, it's told in the input method's log, with its type and stack, and none of its values.
+    @Test func anUpdateKeepsAUsedAddonOnceAndNeverPutsARemovedOneBack() throws {
+        let output = try Self.run("addons")
+        let lines = output.split(separator: "\n").map(String.init)
+        #expect(lines.contains("ADDONS used first=true again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unused first=false again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unreadable first=error again=error"), "\(output)")
+    }
+
+    @Test func sumsAreLeftToMacOSInItsOwnTextFieldsOnly() throws {
+        let output = try Self.run("sums")
+        let lines = output.split(separator: "\n").map(String.init)
+        for (app, system) in [("com.apple.TextEdit", true), ("com.google.Chrome", false), ("com.tencent.xinWeChat", false), ("none", false)] {
+            #expect(lines.contains("SUMS \(app) system=\(system)"), "\(app):\n\(output)")
+        }
+    }
+
     @Test func eachModelAWindowObservesIsWatchedOffTheMainThread() throws {
         let output = try Self.run("watched")
         let lines = output.split(separator: "\n").map(String.init)
@@ -69,7 +66,6 @@ struct SettingsOffMainTests {
 
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child's output, run with `way` (compiled once), its home a folder of its own.
     static func run(_ way: String) throws -> String {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -100,7 +96,6 @@ struct SettingsOffMainTests {
 
     struct CompileFailure: Error, CustomStringConvertible { let description: String }
 
-    /// main.swift up to its dispatch, then the child's; the rest of Sources/AllInOneIME as it is.
     private static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("settings-off-main-\(UUID().uuidString)", isDirectory: true)
@@ -115,9 +110,11 @@ struct SettingsOffMainTests {
         try childSource.write(to: child, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
+        let library = scratch.appendingPathComponent("PluginLibraryChild.swift")
+        try PluginLibraryPageTests.childSource.write(to: library, atomically: true, encoding: .utf8)
         let executable = scratch.appendingPathComponent("settings-off-main")
         let swift = try SourceCompiler.compile(repository: repository,
-                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path] + others,
+                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
             let errors = swift.output.split(separator: "\n").filter { $0.contains("error:") }
@@ -126,8 +123,6 @@ struct SettingsOffMainTests {
         return executable
     }
 
-    /// The child: the hooks (a window's frame changed, a model's `objectWillChange`, an exception, each told with its
-    /// thread when that isn't the main one), the stub, the keychain in memory, then Settings opened.
     static let childSource = #"""
         import AllInOneIMECore
         import AllInOneIMEMac
@@ -178,6 +173,7 @@ struct SettingsOffMainTests {
                                    HostedService.host ?? "", nil, Date())
                 APIKeys.keychain = keychain
                 let model = SettingsWindow.shared.settings
+                model.library = PluginLibraryChild.stubbed
                 watch(model, "SettingsModel")
                 watch(model.aws, "AWSProfileModel")
                 watch(AssistantModel.shared, "AssistantModel")
@@ -197,8 +193,17 @@ struct SettingsOffMainTests {
                     SettingsWindow.shared.show(page: .common)
                     pump(2)
                     becomingKey(model)
+                case "library":
+                    PluginLibraryChild.run(model)
                 case "watched":
                     watched(model)
+                case "addons":
+                    usedAddons()
+                case "sums":
+                    for app in ["com.apple.TextEdit", "com.google.Chrome", "com.tencent.xinWeChat"] {
+                        say("SUMS \(app) system=\(SessionServices.mac.systemAnswersSums(app))")
+                    }
+                    say("SUMS none system=\(SessionServices.mac.systemAnswersSums(nil))")
                 default:
                     say("FAIL unknown way \(way)")
                     _exit(2)
@@ -213,6 +218,29 @@ struct SettingsOffMainTests {
         }
 
         extension SettingsOffMainChild {
+            @MainActor static func usedAddons() {
+                var used = CommandUsage()
+                used.record("imessage")
+                for (name, usage, text) in [("used", used, "{}"), ("unused", CommandUsage(), "{}"), ("unreadable", used, "{")] {
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent("addons-\(UUID().uuidString).json")
+                    let suite = "addons-\(UUID().uuidString)"
+                    guard let defaults = UserDefaults(suiteName: suite), (try? Data(text.utf8).write(to: url)) != nil else { return say("FAIL no store") }
+                    func settle() { CommandNames.keepUsedAddons(configURL: url, defaults: defaults, usage: usage) }
+                    func has() -> String { (try? Config.load(from: url)).map { String($0.addonCommands?.contains("imessage") == true) } ?? "error" }
+                    settle()
+                    let first = has()
+                    if first == "true" {
+                        let store = SettingsStore(configURL: url)
+                        store.config.setAddon("imessage", installed: false)
+                        store.save()
+                    }
+                    settle()
+                    say("ADDONS \(name) first=\(first) again=\(has())")
+                    defaults.removePersistentDomain(forName: suite)
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+
             /// `SettingsWindow.concerns`, then the config file changed by something else: another window becoming key
             /// reads nothing, Settings' own window becoming key reads it again.
             @MainActor static func becomingKey(_ model: SettingsModel) {

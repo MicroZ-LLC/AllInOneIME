@@ -1,16 +1,7 @@
 import Foundation
 import Testing
 
-// 0.7.6 regress finding 2 (aio-notes/regress076.md): with a config file that cannot be read (`loadError != nil`,
-// `canSave == false`) Settings → AI is disabled, so its choices must never open: pointing at them (the settings search,
-// the start, the Doctor) would show cards whose Cancel, Esc and clicks are all disabled, with no way out on the page.
-// Expected: `SettingsModel.point(at: .provider, …)` leaves the picker collapsed while `canSave` is false.
-//
-// The input method's code is an executable target, so (as Settings121MacTests does) all of Sources/AllInOneIME is
-// compiled into a child with main.swift's dispatch replaced; the child's home is a folder of the test's and it reads a
-// config of its own with a syntax error. Offline: no network, no keys, no CLI.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Regress076UnreadableConfigPickerTests {
     private func report() throws -> [String: String] { try Regress076Child.report.get() }
 
@@ -72,7 +63,7 @@ exit(0)
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("regress076-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("regress076-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let home = fm.temporaryDirectory.appendingPathComponent("regress076-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)

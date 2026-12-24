@@ -5,9 +5,6 @@ import AppKit
 import Foundation
 import Testing
 
-/// What the review of PR #162 found in `@open`'s safety and the #61 anchors: a link to a script is shown in Finder as the
-/// script is; the row's words and `FileOpenPolicy.label` are the same words; a placement says which app anchor it
-/// dropped (so the input controller clears only that one, not another controller's newer one).
 struct OpenSafetyReviewTests {
     @Test(arguments: ["payload.terminal", "payload.command", "payload.sh", "payload.tool"])
     func aLinkToAScriptIsShownInFinder(_ target: String) throws {
@@ -15,7 +12,7 @@ struct OpenSafetyReviewTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let payload = folder.appendingPathComponent(target)
-        try Data("echo test\n".utf8).write(to: payload)  // 0644: no execute bit
+        try Data("echo test\n".utf8).write(to: payload)
         let link = folder.appendingPathComponent("readme")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: payload)
         #expect(FileOpenPolicy.action(for: link) == .reveal, "a link named readme to \(target) runs it when opened")

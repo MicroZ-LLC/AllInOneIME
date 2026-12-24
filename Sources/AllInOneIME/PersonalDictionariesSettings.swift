@@ -1,16 +1,13 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AllInOneIMERime
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The local vocabulary files, separate from settings and iCloud. File reading and parsing run on
-/// a worker task; only the Rime lifecycle calls and the state shown in Settings use the main actor.
 @MainActor
 final class PersonalDictionariesModel: ObservableObject {
     @Published private(set) var dictionaries: [PersonalDictionary] = []
-    /// Copies in the folder kept unlisted: their list was lost and they can't say what they are
-    /// (`PersonalDictionaryStore.keptCopies`), by file name.
     @Published private(set) var kept: [String] = []
     @Published private(set) var isWorking = false
     @Published private(set) var status: String?
@@ -94,9 +91,6 @@ final class PersonalDictionariesModel: ObservableObject {
             return
         }
 
-        // A settings or iCloud change during parsing may have changed fuzzy pinyin (or the characters). Reconcile the
-        // latest saved choice before deployment, using the same writer that preserves these imports;
-        // not from the defaults of a config file that doesn't parse (left as the import wrote it then).
         if let valid = LiveConfig.currentIfValid {
             let currentFuzzy = valid.fuzzyPinyin, characters = valid.typedChinese, scheme = valid.typedPinyin
             let shapeCode = valid.typedShapeCode
@@ -142,8 +136,6 @@ struct PersonalDictionariesSection: View {
     var body: some View {
         Section {
             LabeledContent {
-                // Not while the config file doesn't parse: the patch it writes has the config's fuzzy pinyin, the
-                // defaults' then (`canSave`, as every section that writes the settings).
                 Button(tr("导入或更新…", "Import or Update…")) {
                     dictionaries.chooseDictionary(fuzzyPinyin: model.config.fuzzyPinyin)
                 }
@@ -176,7 +168,6 @@ struct PersonalDictionariesSection: View {
                     }
                 }
             }
-            // Copies whose list was lost and that can't say what they are: kept as they are, never deleted.
             if !dictionaries.kept.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(tr("词库文件夹里还有 \(dictionaries.kept.count) 个副本没列出：它们的清单丢了，也看不出是哪个词库。没有删掉，也不会用；需要的话请重新导入原文件，再从文件夹里删掉这些副本。",
@@ -184,7 +175,7 @@ struct PersonalDictionariesSection: View {
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Text(dictionaries.kept.joined(separator: "\n")).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                     Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) {
-                        NSWorkspace.shared.open(RimeDirectories.user.appendingPathComponent("allinoneime_personal"))
+                        NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user.appendingPathComponent("allinoneime_personal"))
                     }
                 }
             }
@@ -197,8 +188,8 @@ struct PersonalDictionariesSection: View {
             if let error = dictionaries.error {
                 Text(error).font(.callout).foregroundStyle(.red).textSelection(.enabled)
                 HStack {
-                    Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) { NSWorkspace.shared.open(RimeDirectories.user) }
-                    Button(tr("打开 Rime 日志", "Open Rime Logs")) { NSWorkspace.shared.open(RimeDirectories.logs) }
+                    Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user) }
+                    Button(tr("打开 Rime 日志", "Open Rime Logs")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.logs) }
                 }
             }
         } header: {
@@ -207,14 +198,13 @@ struct PersonalDictionariesSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(tr("副本只留在这台 Mac 上，不同步也不发给 AI；移除词库后，学到的词保留。",
                         "Copies stay on this Mac, never synced or sent to the AI; removing one keeps the words learned."))
-                // What is picked is learned into rime_ice's user dictionary, which RimeSync syncs.
                 Text(tr("从词库里选过的词和别的词一样学进拼音，随学到的词同步。",
                         "A word you pick from one is learned like any other, and syncs with the learned words."))
-                // The wrapper takes in all of rime-ice's words: each change compiles them again.
                 Text(tr("每次改动都会重新编译拼音词库，中文输入暂停一分钟左右。",
                         "Each change compiles pinyin's dictionary again, pausing Chinese input for a minute or so."))
             }
             .font(.caption).foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave || !model.store.persists)
         .task { if model.store.persists { await dictionaries.refresh() } }

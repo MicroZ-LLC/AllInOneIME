@@ -1,15 +1,7 @@
 import Foundation
 import Testing
 
-// PR #192's review (0.7.6 regress findings 1 and 2, follow-up). Settings' model is in the input method's executable
-// target, so (as Regress076UnreadableConfigPickerTests does) all of Sources/AllInOneIME is compiled into a child with
-// main.swift's dispatch replaced; its home is a folder of the test's and it reads config files of its own. Offline.
-//
-// 1. Two reads started at the same date arrive in order: the first is taken, the second (the newer file) is dropped as
-//    the store moved on; it must then be read again, not leave Settings on the older file.
-// 2. Settings → AI's choices open (Change ▾), then the config file can't be read any more: they collapse, as the page,
-//    its Cancel and Esc are disabled.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Regress076FollowUpTests {
     private func report() throws -> [String: String] { try Regress076FollowUpChild.report.get() }
 
@@ -104,7 +96,7 @@ exit(0)
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("regress076b-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("regress076b-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let home = fm.temporaryDirectory.appendingPathComponent("regress076b-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)

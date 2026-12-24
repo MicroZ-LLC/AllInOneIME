@@ -4,10 +4,6 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMERime
 
-/// Where librime's start got to (`RimeStartTrail`): each step written down before it runs, in a file of the process's
-/// own, and the step a crash or a kill stopped in said in the next start's log, once the process is gone. In a folder
-/// of the test's own; librime isn't started. Several processes are played by trails given a process number each (and
-/// told which of them run): what is logged names the file, so each test hears its own only.
 struct RimeStartTrailTests {
     let root = TestScratch.temporary("rime-start-trail-\(UUID().uuidString)")
 
@@ -28,14 +24,11 @@ struct RimeStartTrailTests {
         #expect(RimeStartTrail.unfinished("not a trail line") == nil)
     }
 
-    /// librime's deployment thread writes "deploy start" as `start_maintenance` starts it, before or after the start's
-    /// own "started": a deployment that crashed is found either way, and one that ended is not taken for a crash.
     @Test func theDeploymentThreadsStepsAreReadApartFromTheStartsInWhateverOrderTheyCame() {
         #expect(RimeStartTrail.unfinished(Self.trail("start maintenance", "deploy start", "started")) == "deploy start")
         #expect(RimeStartTrail.unfinished(Self.trail("start maintenance", "started", "deploy start")) == "deploy start")
         #expect(RimeStartTrail.unfinished(Self.trail("start maintenance", "deploy start", "started", "deploy success")) == nil)
         #expect(RimeStartTrail.unfinished(Self.trail("start maintenance", "deploy start", "deploy success")) == "start maintenance")
-        // A redeploy's, later.
         #expect(RimeStartTrail.unfinished(Self.trail("deploy start", "started", "deploy success", "deploy start")) == "deploy start")
     }
 
@@ -48,7 +41,6 @@ struct RimeStartTrailTests {
         first.begin(in: root)
         first.step("setup")
         first.step("initialize")
-        // Written already, as a crash right now would leave it: no close, no flush (not the main thread).
         let written = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
         #expect(written.count == 2)
         #expect(written.last?.hasSuffix(" pid \(pid) initialize") == true)
@@ -57,7 +49,6 @@ struct RimeStartTrailTests {
         let stop = CoreLog.listen { message in heard.withLock { $0.append(message) } }
         defer { stop() }
         let errors = { heard.withLock { $0 }.filter { $0.contains("(\(RimeStartTrail.fileName(pid: pid)))") } }
-        // That process gone, the next one (here of the same number) finds its trail.
         let next = RimeStartTrail(pid: pid, isRunning: { _ in false })
         next.begin(in: root)
         #expect(errors().contains { $0.contains("the last start of librime ended during \"initialize\"") }, "\(errors())")
@@ -70,9 +61,6 @@ struct RimeStartTrailTests {
         #expect(!FileManager.default.fileExists(atPath: file.path), "the trail of a process gone is removed once read")
     }
 
-    /// Two processes starting librime at once (`--register` and the input method macOS starts for it) on one logs
-    /// folder: before, the second emptied the file the first was writing (whose next lines then landed after a run of
-    /// NULs, or over the second's), and took the first's start under way for a crash.
     @Test func aTrailOfAProcessStillRunningIsNeitherEmptiedNorTakenForACrash() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -105,14 +93,11 @@ struct RimeStartTrailTests {
         let secondFile = try String(contentsOf: root.appendingPathComponent(RimeStartTrail.fileName(pid: secondPid)), encoding: .utf8)
         #expect(secondFile.split(separator: "\n").count == 2)
 
-        // Both gone: the second's crash is found, and the first's, which got through, isn't taken for one.
         RimeStartTrail(pid: 910_013, isRunning: { _ in false }).begin(in: root)
         #expect(errors().count == 1)
         #expect(errors().first?.contains("ended during \"initialize\" (\(RimeStartTrail.fileName(pid: secondPid)))") == true)
     }
 
-    /// Written from the main thread without waiting (InputMethodKit's: never a wait there), by the trail's queue, in the
-    /// order of the steps; the deployment thread's meanwhile written in between, before its `step` returns.
     @Test @MainActor func stepsFromTheMainThreadAreWrittenInTheirOrderByTheTrailsQueue() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

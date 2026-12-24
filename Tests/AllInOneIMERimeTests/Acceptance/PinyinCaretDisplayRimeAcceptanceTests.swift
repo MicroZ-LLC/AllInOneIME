@@ -7,36 +7,6 @@ import Testing
 import Darwin
 #endif
 
-// The pinyin line and its arrows like Apple's Pinyin – Simplified (owner's decisions, 2026-12-03, 0.7.7), with the real
-// librime and rime-ice (`make deps`), written from the spec by an author other than the implementation's (AGENTS.md rule
-// 11). Typing `zheshixitongpinyin` in a field's session (`FakeHost`), in a row (the default layout):
-//   - The pinyin line is always split into syllables with spaces: `zhe shi xi tong pin yin` (the caret at the end).
-//   - The caret at a syllable boundary: every syllable whole, `zhe shi xi| tong pin yin`.
-//   - The caret INSIDE a syllable: that syllable's letters apart, the others whole: `zhe shi xi t|o n g pin yin`; the
-//     candidates follow the text before the caret (这是系统 …). librime's own line runs the rest together
-//     (`zhe shi xi t|ongpinyin`): that must change.
-//   - → moves ONE LETTER on (at a boundary into the next syllable); ← goes to the syllable boundary before the caret (at a
-//     boundary a syllable back, inside a syllable to its start). At the end → browses the candidates; at the start ←
-//     does nothing; ⌘← ⌘→, ⌥← ⌥→, a click in the line, panel only (nothing marked in the field): as #242/#245.
-//   - Double pinyin and Zhuyin the same where they share the code path (a syllable is what the engine's line groups;
-//     Xiaohe: two keys a syllable); Wubi has no syllables: its letters as today.
-//   - The panel's line and caret (`PanelModel.Input`), the composer's `markedText` and `markedCursor` agree; a click maps
-//     to the right letter with the new spacing.
-// The owner's decisions on the first run: "|" is where the panel draws the caret; at a boundary the caret follows the
-// syllable before it, the space after it (`xi| tong`); inside a syllable the caret takes the place of the space between
-// two letters (`zhe shi xi to n g pin yin`, caret 12): `line(_:caretAfter:)`. The syllables are the whole pinyin's, also
-// where librime writes the part before the caret otherwise (after seven letters librime shows `z he shi x|itongpinyin`;
-// the line `zhe shi x|i tong pin yin`). While the candidates are browsed the line is the whole pinyin in syllables, no
-// caret. Double pinyin and Zhuyin inside a syllable: loose (the other syllables whole, the keys before the caret as the
-// engine spells them); exact at the boundaries. The candidates are compared with librime's own, a session of its own
-// given the same text and its caret moved there with its own ← (a letter, or a key, at a time: what librime showed on
-// the Mac mini, 2026-12-03); librime's state is only read, through the panel and the composer, never set.
-//
-// Full pinyin with the process's librime (`RimeEngineTests`, serialized); Xiaohe, Zhuyin (Standard keys: `su3cl3ji3`,
-// ㄋㄧˇ ㄏㄠˇ ㄨㄛˇ) and Wubi 86 (`wqvb`) each in a process of its own, deployed as the app deploys them. Skipped without
-// the data, unless `make test` requires it. The same rules with a stand-in librime: PinyinCaretDisplayAcceptanceTests
-// (Core).
-
 enum PinyinCaretDisplayRime {
     static let typed = "zheshixitongpinyin"
     static let syllables = ["zhe", "shi", "xi", "tong", "pin", "yin"]
@@ -45,12 +15,6 @@ enum PinyinCaretDisplayRime {
     typealias R = PinyinCaretRime
     static let librimeLeft: R.LibrimeKey = (RimeKey.left, 0)
 
-    // MARK: The line as the spec draws it
-
-    /// The panel's pinyin line for `syllables` (the whole pinyin's), the caret after `letters` of its letters: at a
-    /// syllable boundary every syllable whole, the caret right after the one before it ("zhe shi xi| tong pin yin": text
-    /// "zhe shi xi tong pin yin", caret 10); inside a syllable its letters apart, the caret in place of the space between
-    /// the two it falls between ("zhe shi xi t|o n g pin yin": text "zhe shi xi to n g pin yin", caret 12).
     static func line(_ syllables: [String], caretAfter letters: Int) -> (text: String, caret: Int) {
         var text = "", caret = 0, seen = 0
         for syllable in syllables {
@@ -73,23 +37,16 @@ enum PinyinCaretDisplayRime {
         return (text, letters <= 0 ? 0 : caret)
     }
 
-    /// `text` with "|" where `caret` is (none: no caret drawn).
     static func drawn(_ text: String?, _ caret: Int?) -> String {
         guard let text else { return "nil" }
         guard let caret, caret >= 0, caret <= text.count else { return "\"\(text)\" (no caret)" }
         return "\"\(text.prefix(caret))|\(text.dropFirst(caret))\""
     }
 
-    // MARK: The rig
-
-    /// librime's own candidates (the first page) with its caret after `keys` of `typed`'s keys: `typed` typed into a
-    /// session of its own, then its ← (a key at a time) from the end.
     static func candidates(after keys: Int, typed: String, session: () throws -> RimeSession) throws -> [String] {
         try R.librime(Array(repeating: librimeLeft, count: typed.count - keys), typed: typed, session: session).where.candidates
     }
 
-    /// A field's session over `engine` (librime on the scheme the settings pick), `typed` typed, the candidates in a row or
-    /// a column.
     final class Field {
         let host: FakeHost
         let typed: String
@@ -121,13 +78,10 @@ enum PinyinCaretDisplayRime {
         var shown: String { PinyinCaretDisplayRime.drawn(input?.text, input?.caret) }
         var rows: [String] { host.panel?.rows.map(\.text) ?? [] }
         var whole: String { syllables.joined(separator: " ") }
-        /// The letters before librime's caret, as its line has them (full pinyin: the letters typed).
         var lettersBeforeCaret: Int {
             PinyinCaret.letters(before: host.composer.engineState.cursor, in: host.composer.engineState.preedit)
         }
 
-        /// Presses `key`, a key of the pinyin line: taken (never the app's), nothing put in or marked in the field, the
-        /// keys as typed.
         func press(_ key: KeyEvent, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             #expect(host.press(key), "\(what): taken, not the app's", sourceLocation: sourceLocation)
             #expect(host.document.isEmpty && host.marked.isEmpty && host.composer.engineState.isComposing
@@ -136,11 +90,8 @@ enum PinyinCaretDisplayRime {
                     sourceLocation: sourceLocation)
         }
 
-        /// A click in the panel's line at `index` of its text (`SessionEvent.placeCaret`).
         func click(_ index: Int) { host.send(.placeCaret(index)) }
 
-        /// The panel and the composer show `expected`, the first candidate highlighted, the candidates librime's own for
-        /// the caret after `keys` keys.
         func expect(_ expected: (text: String, caret: Int), keys: Int, _ what: String,
                     sourceLocation: SourceLocation = #_sourceLocation) throws {
             let wanted = PinyinCaretDisplayRime.drawn(expected.text, expected.caret)
@@ -152,14 +103,10 @@ enum PinyinCaretDisplayRime {
             try expectCandidates(keys: keys, what, sourceLocation: sourceLocation)
         }
 
-        /// The caret after `letters` letters as the spec draws it (full pinyin: a letter a key).
         func expectCaret(after letters: Int, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
             try expect(PinyinCaretDisplayRime.line(syllables, caretAfter: letters), keys: letters, what, sourceLocation: sourceLocation)
         }
 
-        /// The caret inside a syllable, loosely (double pinyin, Zhuyin): the line before the caret is `before` (the
-        /// syllables before it whole, the keys typed of this one as the engine spells them), the line after it ends with
-        /// `after` (the syllables after it whole); the candidates librime's own for the caret after `keys` keys.
         func expectInside(before: String, after: String, keys: Int, _ what: String,
                           sourceLocation: SourceLocation = #_sourceLocation) throws {
             let text = input?.text ?? "", caret = input?.caret ?? -1
@@ -179,7 +126,15 @@ enum PinyinCaretDisplayRime {
                     sourceLocation: sourceLocation)
         }
 
-        /// The candidates are browsed: the line is the whole pinyin in syllables, no caret drawn.
+        func expectOpenRows(_ what: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+            let rows = try #require(host.composer.candidateRows, "\(what): the rows open", sourceLocation: sourceLocation)
+            let above = rows.pages.prefix(rows.current).map(\.candidates.count).reduce(0, +)
+            let shown = rows.pages.flatMap(\.candidates).map(\.text)
+            #expect(host.panel?.rows.map(\.text) == shown && host.panel?.highlighted == above + host.composer.engineState.highlighted,
+                    "\(what): the panel \(self.rows) (highlight \(String(describing: host.panel?.highlighted))), the open rows \(shown)",
+                    sourceLocation: sourceLocation)
+        }
+
         func expectBrowsing(_ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             #expect(input?.text == whole && input?.caret == nil, "\(what): the line \(shown), the whole pinyin and no caret wanted",
                     sourceLocation: sourceLocation)
@@ -189,22 +144,18 @@ enum PinyinCaretDisplayRime {
 }
 
 extension RimeEngineTests {
-    /// In the serialized suite of the process's librime (`RimeEngineTests`), named so for `--filter PinyinCaretDisplay`.
     @Suite(.enabled(if: PinyinCaretRime.dataAvailable || RimeFixture.dataRequired, "needs rime-ice's data (make deps)"))
     struct PinyinCaretDisplayRimeAcceptanceTests {
         typealias D = PinyinCaretDisplayRime
         typealias R = PinyinCaretRime
         static let letters = D.typed.count
 
-        /// Typed: `zhe shi xi tong pin yin|`, the candidates all of it's (这是系统拼音 first).
         @Test func theLineIsInSyllablesWithTheCaretAtTheEnd() throws {
             let field = try D.Field()
             try field.expectCaret(after: Self.letters, "typed")
             #expect(field.rows.first == "这是系统拼音", "\(field.rows)")
         }
 
-        /// ← from the end step by step: `pin| yin`, `tong| pin`, `xi| tong`, `shi| xi`, `zhe| shi`, `|zhe`, every syllable
-        /// whole, the candidates librime's for the text before the caret; at the start ← does nothing (taken).
         @Test func leftAtABoundaryGoesASyllableBack() throws {
             let field = try D.Field()
             for letters in [15, 12, 8, 6, 3, 0] {
@@ -218,8 +169,6 @@ extension RimeEngineTests {
             }
         }
 
-        /// From `xi| tong`, → a letter at a time: `t|o n g`, `t o|n g`, `t o n|g`, `tong|` (whole again), `p|i n` … to the
-        /// end, librime's caret a letter on each time; there → browses: candidate 2, the line whole, no caret.
         @Test func rightMovesOneLetterAtATime() throws {
             let field = try D.Field()
             for _ in 0..<3 { field.press(R.left, "←") }
@@ -234,7 +183,6 @@ extension RimeEngineTests {
             field.expectBrowsing("→ at the end")
         }
 
-        /// The caret inside `tong` (`t|o n g`): the candidates follow the text before it, 这是系统 first.
         @Test func theCandidatesFollowTheTextBeforeTheCaret() throws {
             let field = try D.Field()
             for _ in 0..<3 { field.press(R.left, "←") }
@@ -243,8 +191,6 @@ extension RimeEngineTests {
             #expect(field.rows.first == "这是系统", "t|o n g: \(field.rows)")
         }
 
-        /// ← inside a syllable goes to its start: `t o|n g` → `xi| tong`; `x|i` → `shi| xi` (librime writes `z he shi x|`
-        /// there; the line keeps the whole pinyin's syllables); `p|i n` → `tong| pin`. Then ← a syllable back.
         @Test func leftInsideASyllableGoesToItsStart() throws {
             let field = try D.Field()
             for _ in 0..<3 { field.press(R.left, "←") }
@@ -268,8 +214,6 @@ extension RimeEngineTests {
             try field.expectCaret(after: 12, "← inside pin: its start")
         }
 
-        /// While the candidates are browsed the line is the whole pinyin, no caret: at the end (→ →), and with the caret
-        /// inside `tong` (↓ a page); back on candidate 1 the caret is drawn again where it was.
         @Test func whileBrowsingTheLineIsTheWholePinyin() throws {
             let field = try D.Field()
             field.press(R.right, "→ at the end")
@@ -282,11 +226,19 @@ extension RimeEngineTests {
             field.press(R.right, "→ into tong")
             field.press(downKey, "↓ a page")
             field.expectBrowsing("↓ with the caret inside tong")
+            try field.expectOpenRows("↓ with the caret inside tong")
             field.press(upKey, "↑ back")
+            try field.expectOpenRows("↑ back on the first row")
+            let shown = field.shown, rows = field.rows
+            field.press(R.left, "← on the first cell of the open rows")
+            #expect(field.shown == shown && field.rows == rows && field.host.panel?.highlighted == 0 && field.lettersBeforeCaret == 9,
+                    "← on the first cell of the open rows changes nothing: \(field.shown) \(field.rows), was \(shown) \(rows)")
+            try field.expectOpenRows("← on the first cell")
+            field.press(escKey, "Esc: one row")
+            #expect(!field.host.composer.candidatesExpanded, "Esc: one row")
             try field.expectCaret(after: 9, "↑ back on the first page")
         }
 
-        /// ⌘← to the start, ⌘→ to the end: from the end, and from a caret a click put inside `tong`.
         @Test func commandArrowsGoToTheStartAndTheEnd() throws {
             let field = try D.Field()
             field.press(R.commandLeft, "⌘←")
@@ -302,7 +254,6 @@ extension RimeEngineTests {
             try field.expectCaret(after: Self.letters, "⌘→ from inside tong")
         }
 
-        /// ⌥← ⌥→ keep their syllable steps (librime's own), the line whole at each: `pin|`, `tong|`, `pin|`.
         @Test func optionArrowsKeepTheirSyllableSteps() throws {
             let field = try D.Field()
             field.press(R.optionLeft, "⌥←")
@@ -313,9 +264,6 @@ extension RimeEngineTests {
             try field.expectCaret(after: 15, "⌥→")
         }
 
-        /// A click puts the caret between the letters of the line as shown: 12 of `zhe shi xi tong pin yin` is `t|o`; then
-        /// 15 of `zhe shi xi to n g pin yin` is `n|g`; 12 of `zhe shi xi t o ng pin yin` `t|o` again; 10 (the space before
-        /// `t`) `xi|`; 1 `z|h`; 0 the start; past the end the end. While browsing, a click places the caret too.
         @Test func aClickPutsTheCaretBetweenTheLettersOfTheLineShown() throws {
             let field = try D.Field()
             for (index, letters) in [(12, 9), (15, 11), (12, 9), (10, 8), (1, 1), (0, 0), (99, Self.letters)] {
@@ -329,7 +277,6 @@ extension RimeEngineTests {
             try field.expectCaret(after: 15, "a click at 19 while browsing")
         }
 
-        /// In a column ← → keep turning the page (AGENTS.md rule 1); the line stays whole, the caret at the end.
         @Test func aColumnKeepsLeftAndRightForThePage() throws {
             let field = try D.Field(horizontal: false)
             field.press(R.right, "→ in a column")
@@ -340,8 +287,6 @@ extension RimeEngineTests {
     }
 }
 
-// MARK: - Double pinyin, Zhuyin, Wubi: each in a process of its own
-
 enum PinyinCaretDisplayWorker {
     static let workerKey = "ALLINONEIME_PINYIN_DISPLAY_WORKER"
     static let rootKey = "ALLINONEIME_PINYIN_DISPLAY_ROOT"
@@ -349,9 +294,7 @@ enum PinyinCaretDisplayWorker {
     typealias D = PinyinCaretDisplayRime
     typealias R = PinyinCaretRime
 
-    /// Xiaohe's keys for 这是系统拼音: ve ui xi ts pb yb (zhe shi xi tong pin yin), two keys a syllable.
     static let xiaohe = "veuixitspbyb"
-    /// Zhuyin's Standard keys for 你好我: su3 cl3 ji3 (ㄋㄧˇ ㄏㄠˇ ㄨㄛˇ), a key a symbol.
     static let zhuyin = "su3cl3ji3"
     static let zhuyinSyllables = ["ㄋㄧˇ", "ㄏㄠˇ", "ㄨㄛˇ"]
 
@@ -366,7 +309,6 @@ enum PinyinCaretDisplayWorker {
         "wubi": { root in try WubiCaretRime.start(root); try wubi() },
     ]
 
-    /// Runs `scenario` in a copy of this test process with a folder of its own, and waits for it.
     static func run(_ scenario: String) throws {
         let root = TestScratch.temporary("pinyin-display-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -400,8 +342,6 @@ enum PinyinCaretDisplayWorker {
         try #require(report.contains("PINYIN_DISPLAY_WORKER_FINISHED:\(scenario)"), "\(scenario) didn't run:\n\(report)")
     }
 
-    /// librime started in `root` as the app starts it with `scheme` picked: the Chinese pack, Zhuyin's data linked into it
-    /// (`LanguagePackStore.linkData`), the patch and the schema list the settings write, a full check.
     static func start(_ root: URL, scheme: PinyinScheme) throws {
         let fm = FileManager.default
         let pack = try RemovedCandidatesFilterRimeTests.pack(root, code: "rime-lua",
@@ -420,16 +360,12 @@ enum PinyinCaretDisplayWorker {
         try #require(RimeService.shared.waitUntilReady(timeout: 180), "librime didn't deploy")
     }
 
-    /// A session of the worker's librime on `scheme`'s schema.
     static func session(_ scheme: PinyinScheme) throws -> RimeSession {
         let session = try #require(RimeService.shared.makeSession())
         try #require(session.selectSchema(scheme.schema), "couldn't select \(scheme.schema)")
         return session
     }
 
-    /// Xiaohe, `veuixitspbyb`: at the end and at each boundary the line is exact (`zhe shi xi tong pin yin`, the caret
-    /// after a syllable: two keys); inside a syllable (one key of it typed) loose; ← at a boundary a syllable back, inside
-    /// a syllable to its start; → a key on; at the end → browses.
     static func doublePinyin() throws {
         let field = try D.Field(typed: xiaohe, scheme: .xiaohe, session: { try session(.xiaohe) })
         func boundary(_ syllables: Int, _ what: String) throws {
@@ -457,8 +393,6 @@ enum PinyinCaretDisplayWorker {
         field.expectBrowsing("Xiaohe → at the end")
     }
 
-    /// Zhuyin, `su3cl3ji3` (ㄋㄧˇ ㄏㄠˇ ㄨㄛˇ): at the end and the boundaries exact (three keys a syllable here), inside a
-    /// syllable loose; ← at a boundary a syllable back, inside one to its start, at the start nothing; → a key on.
     static func zhuyinScenario() throws {
         let field = try D.Field(typed: zhuyin, syllables: zhuyinSyllables, scheme: .zhuyin, session: { try session(.zhuyin) })
         func boundary(_ syllables: Int, _ what: String) throws {
@@ -483,7 +417,6 @@ enum PinyinCaretDisplayWorker {
         try boundary(3, "Zhuyin ⌘→: the end")
     }
 
-    /// Wubi 86, `wqvb`: no syllables, its letters as today (no spaces put in), the caret a letter at a time.
     static func wubi() throws {
         let field = try D.Field(typed: WubiCaretRime.code, syllables: ["wqvb"], scheme: .wubi, session: { try WubiCaretRime.session() })
         func at(_ letters: Int, _ what: String) {
@@ -518,9 +451,6 @@ struct PinyinCaretDisplayRimeWorker {
     }
 }
 
-/// Double pinyin, Zhuyin and Wubi show their line by the same rules (a syllable what the engine's line groups; Wubi
-/// letters, as today). Named as full pinyin's suite (`RimeEngineTests.PinyinCaretDisplayRimeAcceptanceTests`), so that
-/// `--filter PinyinCaretDisplayRimeAcceptanceTests` runs both.
 @Suite(.serialized, .enabled(if: PinyinCaretDisplayWorker.runs, "needs rime-ice, the Zhuyin and Wubi data and OpenCC's data (make deps)"))
 struct PinyinCaretDisplayRimeAcceptanceTests {
     @Test func doublePinyinShowsSyllablesAndMovesAKeyAtATime() throws { try PinyinCaretDisplayWorker.run("xiaohe") }

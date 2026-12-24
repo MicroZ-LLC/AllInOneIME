@@ -2,26 +2,18 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
-    /// One section alone, once `run` has set up what every section shares: clipboard history's (`--clipboard-only`), or
-    /// the AI commands' images and their conversation's text selected and line edited (`--ai-commands-only`). Nil:
-    /// neither, the whole run goes on.
     static func sectionOnly(clipboard: Bool, aiCommands: Bool, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
                             snapshotDirectory: URL, userConfig: Data?) -> Int32? {
         if clipboard { return clipboardOnly(controller, client, snapshotDirectory: snapshotDirectory, userConfig: userConfig) }
         guard aiCommands else { return nil }
         controller.ensureEngine()
         testAICommandImages(controller, client, snapshotDirectory: snapshotDirectory)
-        testChatEditing(controller, client, snapshotDirectory: snapshotDirectory)  // its text selected, its line edited
+        testChatEditing(controller, client, snapshotDirectory: snapshotDirectory)
         controller.deactivateServer(client)
         check((try? Data(contentsOf: Config.userURL)) == userConfig, "the user's config was left unchanged")
         return summary()
     }
 
-    /// The AI commands' images (0.7.8; `--ai-commands-only`): the conversation of `@improve` (round 1 and 2), of
-    /// `@translate` into English and Japanese (round 1 and 2) and of a prompt command (`@weekly`, round 1), each light and
-    /// dark, and Settings → AI with the AI commands' list, then with `@improve`'s editor open. No AI is asked: canned
-    /// answers behind the on-device model's interface (`CannedChatModel`), by the text each round sends. Made-up text
-    /// only. The panel and the window are drawn offscreen: the screen may be locked.
     static func testAICommandImages(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("AI commands: the conversation and Settings → AI commands (canned answers, no AI asked)")
         let saved = (converter: controller.services.converter, settings: settings, load: controller.services.loadSettings,
@@ -40,7 +32,7 @@ extension SelfTest {
         let fixed = settings
         controller.services.converter = Converter(loadConfig: { fixed }, appleModel: aiCommandAnswers())
         controller.services.loadSettings = { fixed }
-        controller.services.secureInputActive = { false }  // a locked screen's secure input: nothing here leaves the Mac
+        controller.services.secureInputActive = { false }
         controller.applySettings()
         controller.setCommands(Command.catalog(fixed.customCommands), recheck: true)
         controller.composer.setInputMode(.english)
@@ -48,7 +40,6 @@ extension SelfTest {
         aiCommandsSettingsImages(fixed, snapshotDirectory: snapshotDirectory)
     }
 
-    /// The texts the images type, and the canned answer to each (`CannedChatModel`, by what each round sends).
     private enum AIImageText {
         static let improve = "明天会议我来不了了，帮我跟大家说一下", improveMore = "发给老板的，再客气一点"
         static let translate = "这个功能下周上线", translateMore = "英文更口语一点"
@@ -70,7 +61,6 @@ extension SelfTest {
         ])
     }
 
-    /// @improve's rounds 1 and 2, @translate's, @weekly's round 1: checked, and drawn light and dark.
     private static func aiCommandConversations(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         func labels() -> [String] { controller.panelModel().rows.map(\.label).filter { !$0.isEmpty } }
         func shoot(_ name: String) {
@@ -107,7 +97,6 @@ extension SelfTest {
         _ = escape(controller, client)
     }
 
-    /// `text` put in after `@command` as a paste (⌘V: what is typed in Chinese without its pinyin), then ⏎.
     private static func runAICommand(_ command: String, _ text: String, _ controller: AllInOneIMEInputController,
                                      _ client: FakeTextClient) -> Bool {
         controller.readClipboard = { .text(text) }
@@ -120,7 +109,6 @@ extension SelfTest {
         return finishConversion(controller, "@\(command), round 1")
     }
 
-    /// The next round's instruction pasted on the line (⌃V, the follow-up's paste), then ⏎.
     private static func nextAIRound(_ text: String, _ controller: AllInOneIMEInputController, _ client: FakeTextClient) -> Bool {
         controller.readClipboard = { .text(text) }
         _ = press(controller, client, "v", code: 0x09, flags: .control)
@@ -129,9 +117,6 @@ extension SelfTest {
         return finishConversion(controller, "round \(controller.composer.chatRound)")
     }
 
-    /// Settings → AI, light and dark: the AI commands' list, the presets first (`a-settings-ai-commands`); then
-    /// `@improve`'s editor open, its prompt edited (a version added), so that Restore Default shows
-    /// (`g-settings-improve-editor`). Each from a config file of its own in `snapshotDirectory`.
     private static func aiCommandsSettingsImages(_ config: Config, snapshotDirectory: URL) {
         UIText.choice = "zh"
         var edited = config

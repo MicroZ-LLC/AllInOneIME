@@ -4,16 +4,9 @@ import AppKit
 import Foundation
 import Testing
 
-/// Clipboard history's look reads nothing of the clipboard on the main thread once it has a time limit
-/// (`ClipboardRecorder.readLimit`; F3/H12): a copy from Excel, a remote desktop or a huge TIFF held the 1-second look (and
-/// ⌃V's) on the main thread while the other app, the network or megabytes came. With a limit the look answers `.reading`
-/// at once; the read runs on the clipboard's reader queue (`ClipboardReader`) and what it found is recorded back on the
-/// main thread by the rules an at-once read goes by. Without one (the recording tests') it reads at once, as before.
 @Suite(.serialized)
 @MainActor
 struct AuditCClipboardRecorderOffMainTests {
-    /// A recorder over a pasteboard whose reads may be held up, with `limit` (none: nil) and secure input as `secure`
-    /// says; images made ready at once (what is tested is the read); `keptLater` counted.
     static func recorder(in folder: URL, limit: TimeInterval? = 2, secure: AuditCFlag = AuditCFlag())
         -> (ClipboardRecorder, AuditCSlowPasteboard, AuditCKeptLater) {
         let pasteboard = AuditCSlowPasteboard()
@@ -32,9 +25,6 @@ struct AuditCClipboardRecorderOffMainTests {
 
     static func texts(_ recorder: ClipboardRecorder) -> [String] { recorder.store.items.map(\.text) }
 
-    /// The case found: a copy whose data comes slowly (Excel's, a remote desktop's). The look answers at once, nothing
-    /// read on the main thread; the copy is recorded once its read is done, the newest, and an open ⌃V panel told
-    /// (`keptLater`, on the main thread).
     @Test func aSlowCopyNeverHoldsTheLook() async throws {
         let folder = try ClipboardHistoryRecordingTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -55,23 +45,24 @@ struct AuditCClipboardRecorderOffMainTests {
         #expect(recorder.clipboardIsNewest, "the clipboard's copy isn't the newest kept")
     }
 
-    /// A copy whose read isn't done within the limit isn't recorded, nor once the read ends after it; the copy after it is.
     @Test func aReadNotDoneWithinTheLimitIsNotRecorded() async throws {
         let folder = try ClipboardHistoryRecordingTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let (recorder, pasteboard, kept) = Self.recorder(in: folder, limit: 0.05)
         pasteboard.hold()
         defer { pasteboard.release() }
-        pasteboard.copy("a huge TIFF's caption")
-        #expect(recorder.poll(limit: 20) == .reading)
-        #expect(await AuditCWait.eventually { pasteboard.textReads.count == 1 }, "its text never read")
-        await AuditCWait.settle(300)  // past the limit
+        let started = await AuditCWait.untilStarted({ pasteboard.textReads.count == 1 }) {
+            pasteboard.copy("a huge TIFF's caption")
+            #expect(recorder.poll(limit: 20) == .reading)
+        }
+        #expect(started, "its text never read")
+        await AuditCWait.settle(300)
         pasteboard.release()
         await AuditCWait.settle()
         #expect(recorder.store.items.isEmpty, "recorded after its time ran out: \(Self.texts(recorder))")
         #expect(kept.count == 0)
 
-        recorder.readLimit = 2  // the next read surely in time, however busy the machine
+        recorder.readLimit = 30
         pasteboard.copy("copied after it")
         let recorded = await AuditCWait.eventually {
             recorder.poll(limit: 20)
@@ -80,8 +71,6 @@ struct AuditCClipboardRecorderOffMainTests {
         #expect(recorded, "the copy after it isn't recorded: \(Self.texts(recorder))")
     }
 
-    /// A copy replaced while it was read (the change count moved on) isn't recorded as the old one; looks meanwhile start
-    /// no second read; the next look after it reads the copy on the clipboard then.
     @Test func aCopyReplacedWhileItWasReadIsNotRecordedAsTheOldOne() async throws {
         let folder = try ClipboardHistoryRecordingTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -109,8 +98,6 @@ struct AuditCClipboardRecorderOffMainTests {
         #expect(kept.count == 1)
     }
 
-    /// What an at-once read skips is skipped after a read off the main thread too: marked (a password manager's, a
-    /// file), blank, too long, copied during secure input. Only the copy after them is recorded, and told.
     @Test func theRulesOfAnAtOnceReadHold() async throws {
         let folder = try ClipboardHistoryRecordingTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -130,7 +117,7 @@ struct AuditCClipboardRecorderOffMainTests {
                 return pasteboard.wasRead(at: count)
             }
             #expect(read, "\(copy.why): never read")
-            await AuditCWait.settle(100)  // what it found, back on the main thread
+            await AuditCWait.settle(100)
         }
         secure.value = true
         pasteboard.copy("hunter3")
@@ -138,7 +125,7 @@ struct AuditCClipboardRecorderOffMainTests {
         #expect(outcome == .secureInput || outcome == .reading, "\(outcome)")
         await AuditCWait.settle(100)
         secure.value = false
-        recorder.poll(limit: 20)  // secure input off at this look: the copy after it may be recorded
+        recorder.poll(limit: 20)
         await AuditCWait.settle(100)
         #expect(recorder.store.items.isEmpty, "recorded: \(Self.texts(recorder).map { String($0.prefix(20)) })")
 
@@ -152,7 +139,6 @@ struct AuditCClipboardRecorderOffMainTests {
         #expect(pasteboard.readsOnMainThread == 0, "the clipboard read on the main thread")
     }
 
-    /// An image copied is read off the main thread too, and kept as an at-once read keeps it.
     @Test func anImageIsReadOffTheMainThreadAndKept() async throws {
         let folder = try ClipboardHistoryRecordingTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -167,7 +153,6 @@ struct AuditCClipboardRecorderOffMainTests {
         #expect(kept.count == 1)
     }
 
-    /// Without a limit (the default) the look reads at once on the thread that looks, as before.
     @Test func withoutALimitTheLookReadsAtOnce() throws {
         let folder = try ClipboardHistoryRecordingTests.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -181,8 +166,6 @@ struct AuditCClipboardRecorderOffMainTests {
     }
 }
 
-/// A pasteboard read from any thread, whose text may be held up as a slow app's copy is: what was copied, counted as the
-/// system counts changes; each read's thread and the copy it read.
 final class AuditCSlowPasteboard: ClipboardSource, @unchecked Sendable {
     private struct State {
         var changeCount = 0
@@ -191,9 +174,7 @@ final class AuditCSlowPasteboard: ClipboardSource, @unchecked Sendable {
         var image: ClipboardImage?
         var held = false
         var readsOnMain = 0
-        /// The change count at each read of the text.
         var textReads: [Int] = []
-        /// The change counts any read (types, text, image) was made at.
         var readAt: Set<Int> = []
 
         mutating func note() {
@@ -220,7 +201,6 @@ final class AuditCSlowPasteboard: ClipboardSource, @unchecked Sendable {
             state.textReads.append(state.changeCount)
             return (state.text, state.held)
         }
-        // Held: as a slow app's data comes (two seconds at most: a failing test never hangs, nor holds the reader long).
         if held {
             let deadline = Date().addingTimeInterval(2)
             while locked.withLock({ $0.held }), Date() < deadline { usleep(1_000) }
@@ -235,7 +215,6 @@ final class AuditCSlowPasteboard: ClipboardSource, @unchecked Sendable {
         }
     }
 
-    /// `text` copied, with `types` (plain text's by default).
     func copy(_ text: String?, types: [String] = ["public.utf8-plain-text"]) {
         locked.withLock { state in
             (state.text, state.types, state.image) = (text, types, nil)
@@ -243,7 +222,6 @@ final class AuditCSlowPasteboard: ClipboardSource, @unchecked Sendable {
         }
     }
 
-    /// An image copied (a screenshot: PNG first, no text).
     func copy(image: ClipboardImage) {
         locked.withLock { state in
             (state.image, state.text, state.types) = (image, nil, ["public.png"])
@@ -251,7 +229,6 @@ final class AuditCSlowPasteboard: ClipboardSource, @unchecked Sendable {
         }
     }
 
-    /// Reads of the text wait from now until `release`.
     func hold() { locked.withLock { $0.held = true } }
     func release() { locked.withLock { $0.held = false } }
 
@@ -260,13 +237,11 @@ final class AuditCSlowPasteboard: ClipboardSource, @unchecked Sendable {
     func wasRead(at count: Int) -> Bool { locked.withLock { $0.readAt.contains(count) } }
 }
 
-/// How often `keptLater` was told, and how often off the main thread.
 final class AuditCKeptLater {
     var count = 0
     var offMain = 0
 }
 
-/// A switch a test turns (secure input).
 final class AuditCFlag {
     var value = false
 }

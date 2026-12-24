@@ -1,0 +1,88 @@
+import AllInOneIMECore
+import AppKit
+import Foundation
+import Testing
+
+@testable import AllInOneIMEMac
+
+@MainActor
+@Suite(.serialized)
+struct MagicKeyCardTakenLineAcceptanceTests {
+    typealias Lines = MagicKeyOneLineAcceptanceTests
+
+    static let callout = NSFont.preferredFont(forTextStyle: .callout).pointSize
+    static let controlSpace = KeyShortcut(keyCode: 0x31, modifiers: .control, name: "⌃Space")
+    static let outlook = "Microsoft Outlook (Work Profile)"
+    static let contoso = "Contoso Remote Desktop Connection Manager Enterprise"
+
+    struct Taken {
+        var label: String
+        var chord: KeyShortcut
+        var taker: (String) -> MagicChordTaker
+        var name: (String) -> String
+    }
+
+    static func takens() -> [Taken] {
+        [
+            Taken(label: "Outlook", chord: Lines.optionSpace, taker: { MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: $0) }, name: { _ in outlook }),
+            Taken(label: "Contoso", chord: Lines.optionSpace, taker: { MagicChordTaker(kind: .app(bundleID: "com.contoso.remotedesktop"), name: $0) }, name: { _ in contoso }),
+            Taken(label: "input source", chord: controlSpace, taker: { MagicChordTaker(kind: .systemHotkey(ids: [60]), name: $0) },
+                  name: { SymbolicHotkeys.displayName(id: 60, language: $0) }),
+        ]
+    }
+
+    @Test func theTakenCardIsOneFittedLineWhateverTheCharacter() throws {
+        let card = try InputMenuWritesTests.source("MagicKeyCard.swift")
+        let taken = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func taken(", in: card)))
+        #expect(!taken.contains("trigger") && !taken.contains("commandTriggerOn"), "the taken card still depends on the character: \(taken)")
+        #expect(!card.contains("hasSuffix(restText)") && !card.contains("dropLast(restText"), "the card still splits the fitted line by its suffix")
+        let fitted = try MagicKeyPopoverWiringAcceptanceTests.window(taken, around: "ChordInlineText.fitting(", before: 80, after: 360)
+        #expect(fitted.contains("MagicKeyText.cardTakenOff(") && fitted.contains("MagicKeyLayout.cardLineWidth"), "\(fitted)")
+    }
+
+    @Test(arguments: MagicKeyOneLineAcceptanceTests.languages)
+    func theTakenCardTextKeepsTheChordAndFitsTheLine(_ language: String) {
+        MagicKeyCoreCatalogSupport.withCatalog {
+            for taken in Self.takens() {
+                let name = taken.name(language)
+                let line = ChordInlineText.fitting(name, width: MagicKeyLayout.cardLineWidth, fontSize: Self.callout) {
+                    MagicKeyText.cardTakenOff(chord: taken.chord, takers: MagicChordTaker.renamingPrimary(of: [taken.taker(name)], to: $0), language: language)
+                }
+                #expect(ChordInlineText.width(line, fontSize: Self.callout) <= MagicKeyLayout.cardLineWidth, "\(language) \(taken.label): \(line)")
+                #expect(line.contains("⌥␣") || line.contains("⌃␣"), "\(language) \(taken.label): the chord was cut away: \(line)")
+            }
+        }
+    }
+
+    @Test func theJapaneseOffTextWithOutlookKeepsItsVerbPhrase() {
+        MagicKeyCoreCatalogSupport.withCatalog {
+            let taker = MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: "Microsoft Outlook")
+            let line = ChordInlineText.fitting("Microsoft Outlook", width: MagicKeyLayout.cardLineWidth, fontSize: Self.callout) {
+                MagicKeyText.cardTakenOff(chord: Lines.optionSpace, takers: MagicChordTaker.renamingPrimary(of: [taker], to: $0), language: "ja")
+            }
+            #expect(line.contains("を使用中"), "\(line)")
+        }
+    }
+
+    @Test func aChineseNameOfTwentyCharactersKeepsTheChordInTheOffText() {
+        MagicKeyCoreCatalogSupport.withCatalog {
+            let name = "超长中文应用名称企业专业国际版本测试工具套件"
+            let taker = MagicChordTaker(kind: .app(bundleID: "com.example.long"), name: name)
+            let line = ChordInlineText.fitting(name, width: MagicKeyLayout.cardLineWidth, fontSize: Self.callout) {
+                MagicKeyText.cardTakenOff(chord: Lines.optionSpace, takers: MagicChordTaker.renamingPrimary(of: [taker], to: $0), language: "zh-Hans")
+            }
+            #expect(line.contains("⌥␣"), "\(line)")
+            #expect(ChordInlineText.width(line, fontSize: Self.callout) <= MagicKeyLayout.cardLineWidth, "\(line)")
+        }
+    }
+
+    @Test func theEnglishOffTextWithOutlookEndsAfterWorkWithoutAnyDanglingWord() {
+        MagicKeyCoreCatalogSupport.withCatalog {
+            let taker = MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: "Microsoft Outlook")
+            let line = ChordInlineText.fitting("Microsoft Outlook", width: MagicKeyLayout.cardLineWidth, fontSize: Self.callout) {
+                MagicKeyText.cardTakenOff(chord: Lines.optionSpace, takers: MagicChordTaker.renamingPrimary(of: [taker], to: $0), language: "en")
+            }
+            #expect(line == "Microsoft Outlook uses ⌥␣, so the magic key doesn't work…", "\(line)")
+        }
+    }
+}

@@ -7,45 +7,13 @@ import Testing
 import Darwin
 #endif
 
-// 速成 (Quick) moves its caret as Wubi 86 does (issue #234, owner approved 2026-12-04: "Keys and panel exactly as Wubi
-// (#242/#245/#250)"; AGENTS.md rule 1), with the real librime on rime-quick's quick5 schema set up as the app sets it up
-// (`make deps`' rime-quick data linked into the pack, the patch and schema list the settings write). Written from the spec
-// by a separate agent; the implementer doesn't edit it (AGENTS.md rule 11). Mirrors WubiCaretRimeAcceptanceTests.
-//
-// A Quick code is letters, never syllables: each letter is one caret step. In a row (the default layout), the highlight
-// on the first candidate of the first page: ← moves the caret one letter back (nothing at the start, the key still taken),
-// → one letter on while it is inside the code; the candidates are those of the letters before the caret (as librime shows
-// them for those letters typed alone). → with the caret at the end, and ← → while the candidates are browsed, move the
-// highlight, across pages; the caret isn't drawn while browsing (`Composer.hidesPinyinCaret`). ⌘← ⌘→ go to the code's
-// start and end; a click on the panel's line (`Composer.placeCaret(atIndex:)`, `SessionEvent.placeCaret`) puts the caret
-// between letters. In a column ← → turn the page, ↑↓ move. Space, digits, Return, ⌫, Esc as Wubi's; a code with one
-// candidate waits for a pick; a fifth letter is typed on. The panel's line is the Latin letters typed (not Rime's
-// radicals). Each step is checked against librime itself (a session of its own given librime's own keys: its ← → move a
-// letter on quick5, Home End to either end; seen on this Mac, 2026-12-04).
-//
-// Unlike Wubi's table, quick5's script translator writes its line in the parts it reads, a space between them, and reads
-// them anew as the caret moves: "ofhi" is "of hi" with the caret at the end, "o fh|i" a letter back, "of|hi" two back.
-// So where the caret is is counted in letters here (`PinyinCaret.letters`), the delimiters aside.
-//
-// Codes (librime 1.16.1 on rime-quick @207d1ef with rime-cangjie's cangjie5.base.dict.yaml @fcb3d7d, Hong Kong's
-// characters, what picking Quick chooses for one who never chose): ofhi 你的 你得 你我 … (ofh 人少 仯 你 …, of 你 無 係 焦 偽 …,
-// o 人); of more than a page; x 的 alone, z 我 alone; ofhia (a fifth letter) composed on. Each scenario in a process of its
-// own (librime starts once per process), in temporary folders, never the user's Rime data. Quick at level two, in one @'s
-// text, Hindi and voice: QuickCaretAcceptanceTests (Core).
-// Assumed (the spec's names): PinyinScheme.quick (schema "quick5"), FuzzyPinyin.apply(..., scheme: .quick, ...),
-// PinyinScheme.applySchemaList(.quick, userDir:); Quick's data in ThirdParty/rime-quick or beside rime-ice's in
-// ThirdParty/rime-data (the Makefile's), its files those the spec lists.
-
 private enum QuickCaretRime {
     static let workerKey = "ALLINONEIME_QUICK_CARET_WORKER"
     static let rootKey = "ALLINONEIME_QUICK_CARET_ROOT"
     static var worker: String? { ProcessInfo.processInfo.environment[workerKey] }
-    /// rime-quick's files and the Cangjie table its dictionary imports, as the spec lists them (the app carries them in
-    /// Contents/SharedSupport/rime-quick and links them into the Chinese pack).
     static let quickFiles = ["quick5.schema.yaml", "quick5.dict.yaml", "quick5.supplement.dict.yaml", "cangjie5.base.dict.yaml"]
     static let openCC = RimeFixture.thirdParty.appendingPathComponent("opencc", isDirectory: true)
 
-    /// Where `make deps` puts Quick's data: a folder of its own, or beside rime-ice's.
     static var quickData: URL? {
         [RimeFixture.thirdParty.appendingPathComponent("rime-quick"), RimeFixture.sharedData].first { folder in
             quickFiles.allSatisfy { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
@@ -70,7 +38,6 @@ private enum QuickCaretRime {
     static let home = KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")
     static let end = KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")
 
-    /// librime's own keys.
     typealias LibrimeKey = (keycode: Int32, mask: Int32)
     static let librimeLeft: LibrimeKey = (RimeKey.left, 0)
     static let librimeRight: LibrimeKey = (RimeKey.right, 0)
@@ -78,13 +45,10 @@ private enum QuickCaretRime {
     static let pageDown: LibrimeKey = (RimeKey.pageDown, 0)
     static let librimeSpace: LibrimeKey = (RimeKey.space, 0)
 
-    /// What librime's line puts between the parts it reads: no letters.
     static let delimiters: Set<Character> = [" ", "'"]
 
-    /// The letters of a line, the delimiters aside.
     static func typedLetters(_ line: String) -> String { line.filter { !delimiters.contains($0) } }
 
-    /// The place in `line` after its `count`th letter (before the delimiter that may follow it): what a click there gives.
     static func index(afterLetters count: Int, in line: String) -> Int {
         guard count > 0 else { return 0 }
         var seen = 0
@@ -95,7 +59,6 @@ private enum QuickCaretRime {
         return line.count
     }
 
-    /// Runs `scenario` in a copy of this test process with a folder of its own, and waits for it.
     static func run(_ scenario: String) throws {
         let root = TestScratch.temporary("quick-caret-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -129,9 +92,6 @@ private enum QuickCaretRime {
         try #require(report.contains("QUICK_CARET_WORKER_FINISHED:\(scenario)"), "\(scenario) didn't run:\n\(report)")
     }
 
-    /// librime started in `root` as the app starts it with Quick picked: the Chinese pack (rime-ice's data) with the app's
-    /// Quick data linked into it (`LanguagePackStore.linkData`), Quick's patch (Hong Kong's characters) and the schema
-    /// list written, a full check.
     static func start(_ root: URL) throws {
         let fm = FileManager.default
         let quick = try #require(quickData, "Quick's data (make deps)")
@@ -148,14 +108,12 @@ private enum QuickCaretRime {
         try #require(RimeService.shared.waitUntilReady(timeout: 180), "librime didn't deploy")
     }
 
-    /// A session of the worker's librime, on quick5.
     static func session() throws -> RimeSession {
         let session = try #require(RimeService.shared.makeSession())
         try #require(session.selectSchema("quick5"), "couldn't select quick5")
         return session
     }
 
-    /// The code's line and the candidates: the text, the caret in it, the page and the highlight.
     struct Where: Equatable, CustomStringConvertible {
         var preedit: String
         var cursor: Int
@@ -168,7 +126,6 @@ private enum QuickCaretRime {
             candidates = snapshot.candidates.map(\.text)
         }
 
-        /// How many letters are before the caret.
         var letters: Int { PinyinCaret.letters(before: cursor, in: preedit) }
         var atTheEnd: Bool { cursor == preedit.count }
         var description: String {
@@ -176,7 +133,6 @@ private enum QuickCaretRime {
         }
     }
 
-    /// librime alone (a session of its own): `typed` typed, then `keys` given as they are. Cleared after.
     static func librime(_ keys: [LibrimeKey], typed: String = code) throws -> (where: Where, raw: String, commit: String?) {
         let session = try session()
         defer { session.clearComposition() }
@@ -189,11 +145,8 @@ private enum QuickCaretRime {
         return (Where(session.snapshot()), session.rawInput, commit)
     }
 
-    /// The candidates librime shows for `letters` typed alone (the first page).
     static func alone(_ letters: String) throws -> [String] { try librime([], typed: letters).where.candidates }
 
-    /// A composer of its own over a quick5 session, typing Quick (`pinyinScheme` `.quick`), `typed` typed, the candidates in
-    /// a row or a column.
     final class Typing {
         let composer: Composer
         private(set) var committed: [String] = []
@@ -209,7 +162,6 @@ private enum QuickCaretRime {
         var now: Where { Where(composer.engineState) }
         var raw: String { composer.engine?.rawInput ?? "-" }
 
-        /// Presses `key`, a key of the code's line: taken (never the app's), nothing put in, the code still typed.
         func press(_ key: KeyEvent, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             let response = composer.handleKeyDown(key)
             #expect(response.handled, "\(what): taken, not the app's", sourceLocation: sourceLocation)
@@ -217,7 +169,6 @@ private enum QuickCaretRime {
                     "\(what): nothing put in (\(commits(response.effects)), \(now))", sourceLocation: sourceLocation)
         }
 
-        /// Presses `key` (one that may put text in: Space, a digit, Return, Esc), keeping what went in.
         @discardableResult
         func pick(_ key: KeyEvent) -> Bool {
             let response = composer.handleKeyDown(key)
@@ -239,11 +190,7 @@ private enum QuickCaretRime {
     ]
 }
 
-// MARK: - The scenarios
-
 extension QuickCaretRime {
-    /// ← step by step: one letter back each time (librime's ←), the candidates those of the letters before the caret; at
-    /// the start ← does nothing (taken); → step by step back to the end, one letter each; there → browses.
     static func letters() throws {
         let typing = try Typing()
         let start = typing.now
@@ -284,7 +231,6 @@ extension QuickCaretRime {
                 "→ at the end: candidate 2, the caret stays (\(typing.now))")
     }
 
-    /// → at the end: candidate 2, the caret not drawn; ← back to candidate 1, drawn again; the next ← moves the caret.
     static func browse() throws {
         let one = try librime([librimeLeft]).where
         let typing = try Typing()
@@ -299,8 +245,6 @@ extension QuickCaretRime {
         #expect(typing.now == one && one.letters == code.count - 1, "← on candidate 1: one letter back (\(typing.now)), librime's ←: \(one)")
     }
 
-    /// A code with more than a page (of): → goes on across the page, ← back to the previous page's last; ↓ (the next page
-    /// in a row) is browsing too; back on candidate 1 of the first page, ← moves the caret.
     static func pages() throws {
         let one = try librime([librimeLeft], typed: "of").where
         let typing = try Typing(typed: "of")
@@ -319,12 +263,16 @@ extension QuickCaretRime {
         typing.press(left, "← on the page turned")
         #expect(typing.now.page == 0 && typing.now.highlighted == size - 1, "← there: the previous page's last (\(typing.now))")
         for _ in 0..<(size - 1) { typing.press(left, "← while browsing") }
+        typing.press(left, "← on the first cell of the open rows")
+        #expect(typing.now == start && typing.composer.candidatesExpanded,
+                "← on the first cell of the open rows changes nothing (\(typing.now))")
+        typing.press(escKey, "Esc: one row")
+        #expect(typing.now == start && !typing.composer.candidatesExpanded, "Esc: one row, still on candidate 1 (\(typing.now))")
         typing.press(left, "← on candidate 1")
         #expect(typing.now == one && one.letters == 1, "← on candidate 1: one letter back (\(typing.now)), librime's ←: \(one)")
         #expect(typing.now.candidates == (try alone("o")), "the candidates of o: \(typing.now)")
     }
 
-    /// ⌘← goes to the start (librime's Home), ⌘→ to the end, from anywhere, browsing too; Home and End the same.
     static func edges() throws {
         let first = try librime([librimeHome]).where
         let typing = try Typing()
@@ -347,8 +295,6 @@ extension QuickCaretRime {
         #expect(typing.raw == code)
     }
 
-    /// A click on the panel's line at each place in the code: the caret after the letters before it (librime's ← that
-    /// many from the end), the candidates theirs, the first highlighted; past the code its end; while browsing too.
     static func click() throws {
         let typing = try Typing()
         for letters in [2, 1, 3, 0, 4] {
@@ -376,8 +322,6 @@ extension QuickCaretRime {
         #expect(effects.contains(.updateMarkedText) && commits(effects).isEmpty && typing.raw == code, "\(effects)")
     }
 
-    /// Space and a digit pick from the candidates of the letters before the caret (librime's own), the rest going on
-    /// being typed; a letter typed goes in at the caret, ⌫ takes the letter before it.
     static func picks() throws {
         let picked = try librime([librimeLeft, librimeLeft, librimeSpace])
         let typing = try Typing()
@@ -411,8 +355,6 @@ extension QuickCaretRime {
         edit.pick(escKey)
     }
 
-    /// In a column ← → turn the page (librime's Page Down and Up), ← on the first page does nothing, ↑↓ move; the caret
-    /// stays at the end.
     static func column() throws {
         let nextPage = try librime([pageDown], typed: "of").where
         let typing = try Typing(horizontal: false, typed: "of")
@@ -429,8 +371,6 @@ extension QuickCaretRime {
         #expect(typing.now == start, "↑: candidate 1 (\(typing.now))")
     }
 
-    /// As Wubi's: Space, a digit and Return at the end; ⌫ and Esc; a code with one candidate (x 的, z 我) waits for a pick;
-    /// a fifth letter is typed on (librime's own), nothing put in by itself.
     static func unchanged() throws {
         let picks: [(KeyEvent, [LibrimeKey], String)] = [
             (spaceKey, [librimeSpace], "Space"), (key("2"), [(0x32, 0)], "2"), (enter, [(RimeKey.returnKey, 0)], "Return"),
@@ -464,9 +404,6 @@ extension QuickCaretRime {
         }
     }
 
-    /// Through a field's session (`FakeHost`) with Quick picked, in a row: the panel shows the letters typed and the caret
-    /// where it is, none while browsing; a click on its line places it; no key of the code's line reaches the app, nothing
-    /// goes into the field.
     static func throughASession() throws {
         var config = Config.default
         config.uiLanguage = "en"
@@ -484,7 +421,6 @@ extension QuickCaretRime {
         for character in code { host.press(key(character)) }
         try #require(host.composer.pinyinScheme == .quick && host.composer.engineState.isComposing, "Quick typed (\(host.composer.engineState))")
         func input() -> String { String(describing: host.panel?.input) }
-        /// Letters before the panel's caret, nil when none is drawn.
         func caretLetters() -> Int? {
             guard let input = host.panel?.input, let caret = input.caret else { return nil }
             return PinyinCaret.letters(before: caret, in: input.text)
@@ -507,7 +443,10 @@ extension QuickCaretRime {
             #expect(host.press(event), "\(name): taken, not the app's")
             #expect(host.document.isEmpty && host.composer.engineState.isComposing && host.composer.engine?.rawInput == code,
                     "\(name): nothing put in (\(host.document)), the code as typed")
-            #expect(host.panel?.rows.map(\.text) == host.composer.engineState.candidates.map(\.text),
+            let state = host.composer.engineState, rows = host.composer.candidateRows
+            let above = rows?.pages.prefix(rows?.current ?? 0).map(\.candidates.count).reduce(0, +) ?? 0
+            let shown = rows?.pages.flatMap(\.candidates).map(\.text) ?? state.candidates.map(\.text)
+            #expect(host.panel?.rows.map(\.text) == shown && host.panel?.highlighted == above + state.highlighted,
                     "\(name): the panel shows the engine's candidates")
             let line = host.panel?.input?.text ?? ""
             #expect(!line.containsHan, "\(name): the letters, no radicals (\(input()))")

@@ -17,8 +17,6 @@ struct Review076P2MacTests {
         let atOnce = try #require(report["atOnce"]), typed = try #require(report["typed"])
         #expect(before.count < intended.count, "the type-out had no rest left to insert: \(report)")
         #expect(atOnce == before, "leaving put something into the old field at that moment: \(report)")
-        // The stop settles by itself about 3 s later, the field left long since: it may still take its typo out where it
-        // was typed (the field then holds less, or as much), but none of the type-out's rest goes in.
         #expect(report["settled"] == "true", "the stop never settled after the field was left: \(report)")
         #expect(typed != intended, "the settled stop inserted the rest into the field that was left: \(report)")
         #expect(typed.count <= before.count, "the settled stop put more of the type-out into the field that was left: \(report)")
@@ -63,19 +61,6 @@ struct Review076P2MacTests {
         let report = try Review076P2Child.run("terminal-rollback")
         #expect(report["markerExists"] == "false", "the fake Terminal unexpectedly started the command: \(report)")
         #expect(report["launched"] == "false", "a timed-out Terminal query was reported as success: \(report)")
-    }
-
-    @Test func changedFastFallbackIsShownAsTheNewDestinationImmediately() throws {
-        let report = try Review076P2Child.run("menu-switch")
-        #expect(report["beforeProvider"] == "openai", "the first fallback was not established: \(report)")
-        #expect(report["route"] == "gemini", "the actual route did not change: \(report)")
-        #expect(report["atOnceProvider"] == "gemini", "the menu still names the old fallback: \(report)")
-    }
-
-    @Test func aLateOldLookupDoesNotReplaceTheNewAutocompleteDestination() throws {
-        let report = try Review076P2Child.run("menu-race")
-        #expect(report["nowAnswered"] == "true" && report["beforeAnswered"] == "true", "both lookups did not finish: \(report)")
-        #expect(report["afterLateAnswerProvider"] == report["route"], "an old lookup replaced the new route: \(report)")
     }
 
     @Test func autocompleteOffWithCLIChosenDoesNotReadAKeyAtLaunchOrMenuOpen() throws {

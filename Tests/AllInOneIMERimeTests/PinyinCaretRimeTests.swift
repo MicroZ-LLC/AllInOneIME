@@ -4,17 +4,12 @@ import Foundation
 import Testing
 @testable import AllInOneIMERime
 
-/// The caret in the pinyin with the real librime (rime-ice), beyond what PinyinCaretRimeAcceptanceTests checks: with a part
-/// picked ("但我知道w da"), the start of the pinyin is where what is picked ends: ← there does nothing (librime's ⌥←
-/// would go round to the end) and the part stays picked; with English words among the candidates (`EnglishWordsEngine`)
-/// ← → move the caret as with librime alone.
 extension RimeEngineTests {
     @Suite(.enabled(if: PinyinCaretRime.dataAvailable || RimeFixture.dataRequired, "needs rime-ice's data (make deps)"))
     struct PinyinCaretRimeTests {
         static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
         static let right = KeyEvent(keyCode: VirtualKey.right, characters: "\u{F703}")
 
-        /// A composer over `engine` in a row, `typed` typed in `scheme`.
         static func typing(_ engine: PinyinEngine, _ typed: String = "dwzdwda", scheme: PinyinScheme = .full) -> Composer {
             let composer = Composer(engine: engine, actionKey: .enter)
             composer.pinyinScheme = scheme
@@ -32,8 +27,6 @@ extension RimeEngineTests {
             #expect(response.handled && commits(response.effects).isEmpty, "\(what): taken, nothing put in")
         }
 
-        /// "但我知道" picked (the second candidate), "w da" left: ← moves the caret back to where the pick ends, then does
-        /// nothing there; the pick stays, the candidates are those for what follows it.
         @Test func leftStopsWhereWhatIsPickedEnds() throws {
             let composer = Self.typing(try RimeFixture.session())
             defer { composer.engine?.clearComposition() }
@@ -53,9 +46,6 @@ extension RimeEngineTests {
             #expect(Self.line(composer.engineState) == "但我知道w|da", "\(Self.line(composer.engineState))")
         }
 
-        /// With English words (`EnglishWordsEngine`, as the app has it): the same caret, the same keys. "bedrock" has the
-        /// word first (the letters as typed, the caret at their end): ← moves librime's caret, and the page is librime's for
-        /// the letters before it; back at the end (→ a letter at a time), the word is first again, highlighted.
         @Test(arguments: ["dwzdwda", "bedrock"])
         func englishWordsMoveTheSameCaret(typed: String) throws {
             _ = try RimeFixture.startup.get()
@@ -74,15 +64,12 @@ extension RimeEngineTests {
                 #expect(english.engineState.candidates.map(\.text) == alone.engineState.candidates.map(\.text) && english.engineState.highlighted == 0,
                         "\(name): librime's page for the letters before the caret (\(english.engineState.candidates.map(\.text)))")
             }
-            // → a letter at a time (owner, 2026-12-03: as Apple's Pinyin) to the end.
             for _ in 0..<typed.count where english.engineState.cursor < english.engineState.preedit.count {
                 Self.press(english, Self.right, "→ to the end")
             }
             #expect(english.engineState == start, "back at the end: as typed (\(english.engineState))")
         }
 
-        /// "Bedrock" first (`EnglishWordsEngine`), → onto librime's first candidate (librime's own highlight still on it)
-        /// or further, then a click at the end of the pinyin: the highlight back on the word, the caret drawn again.
         @Test(arguments: [1, 3])
         func aClickWithAnEnglishWordFirstHighlightsIt(rights: Int) throws {
             _ = try RimeFixture.startup.get()
@@ -94,15 +81,11 @@ extension RimeEngineTests {
             try #require(start.candidates.first?.text == "Bedrock" && start.highlighted == 0, "\(start)")
             for _ in 0..<rights { Self.press(english, Self.right, "→ at the end") }
             #expect(english.engineState.highlighted == rights && base.snapshot().highlighted == rights - 1 && english.hidesPinyinCaret)
-            // At the end of the line as the panel shows it (`markedText`: the pinyin in syllables, not librime's own line).
             let effects = english.placeCaret(atIndex: english.markedText.count)
             #expect(english.engineState == start && !english.hidesPinyinCaret, "\(english.engineState)")
             #expect(effects.contains(.updateMarkedText) && commits(effects).isEmpty)
         }
 
-        /// rime-ice's reverse lookup by a character's parts (`uU`, its tips "〔拆字〕"): librime keeps the tips out of the
-        /// preedit ("shui", the caret at its end), so → there browses the candidates as at the end of any pinyin, never
-        /// librime's ⌥→ (rime-ice's right_by_syllable, which goes round to the start).
         @Test func rightAtTheEndOfAReverseLookupBrowses() throws {
             let composer = Self.typing(try RimeFixture.session(), "uUshui")
             defer { composer.engine?.clearComposition() }
@@ -114,14 +97,11 @@ extension RimeEngineTests {
                     "\(Self.line(composer.engineState)), highlighted \(composer.engineState.highlighted)")
         }
 
-        /// Each place in the line clicked (`Composer.placeCaret(atIndex:)`): the caret after the letters before it.
         @Test func aClickPlacesTheCaret() throws {
             try Self.checkClicks("full pinyin", typed: "dwzdwda", exact: true) { try RimeFixture.session() }
             try Self.checkClicks("full pinyin", typed: "nihaoshijie", exact: true) { try RimeFixture.session() }
         }
 
-        /// A click with a part picked: in the part, the caret goes to where it ends; after it, between the letters
-        /// clicked. The part stays picked.
         @Test func aClickKeepsWhatIsPicked() throws {
             let composer = Self.typing(try RimeFixture.session())
             defer { composer.engine?.clearComposition() }
@@ -135,24 +115,17 @@ extension RimeEngineTests {
             #expect(Self.line(composer.engineState) == "但我知道w da|", "past the end: \(Self.line(composer.engineState))")
         }
 
-        /// A click where the caret is while the candidates are browsed: the highlight back on the first, the caret drawn.
         @Test func aClickWhileBrowsingHighlightsTheFirst() throws {
             let composer = Self.typing(try RimeFixture.session())
             defer { composer.engine?.clearComposition() }
             Self.press(composer, Self.right, "→ at the end")
             Self.press(composer, Self.right, "→ at the end")
             #expect(composer.engineState.highlighted == 2 && composer.hidesPinyinCaret)
-            // At the end of the line as the panel shows it (`markedText`: the pinyin in syllables, not librime's own line).
             let effects = composer.placeCaret(atIndex: composer.markedText.count)
             #expect(composer.engineState.highlighted == 0 && Self.line(composer.engineState) == "d w z d w da|" && !composer.hidesPinyinCaret)
             #expect(effects.contains(.updateMarkedText) && commits(effects).isEmpty)
         }
 
-        /// Every place in `typed`'s line (as typed, the caret at its end) clicked, each on a composition of its own made by
-        /// `make`: the caret goes to the stop nearest the letters before the click (`PinyinCaret.letters`), of those
-        /// librime's caret has (its own ← → from Home, a letter at a time: a Shuangpin key spells out more than one, so
-        /// it has fewer stops than letters; `exact`: one at each letter). The highlight on the first candidate of the
-        /// first page, nothing put in, the pinyin as typed.
         static func checkClicks(_ label: String, typed: String, scheme: PinyinScheme = .full, exact: Bool,
                                 make: () throws -> PinyinEngine) throws {
             let reference = Self.typing(try make(), typed, scheme: scheme)

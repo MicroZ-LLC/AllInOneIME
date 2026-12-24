@@ -2,12 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The executable's CandidateView is compiled with the core, then constructed offscreen. No window or input field is
-/// opened. The model is the same PanelModel that PanelPresenter gives the Mac panel. Expected implementation seams:
-/// CandidateView.Palette.footerColor is the color actually used to draw footer text, and
-/// CandidateView.announceAccessibility is an injectable (String) -> Void closure whose default posts the
-/// NSAccessibility announcement. The closure lets this test observe announcements without a window server.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelAccessibilityTests {
     @Test func candidateRowsExposeLabelsAndOneSelection() throws {
         try AccessibilityChild.run("rows", program: .structure)
@@ -154,19 +149,50 @@ private enum AccessibilityChild {
     static let colorsProgram = #"""
     import AppKit
 
+    func luminance(_ red: Double, _ green: Double, _ blue: Double) -> Double {
+        func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    func readability(_ foreground: NSColor, onWhite white: CGFloat) -> Double {
+        guard let ink = foreground.usingColorSpace(.sRGB) else { exit(2) }
+        let alpha = Double(ink.alphaComponent), base = Double(white)
+        let mixed = luminance(Double(ink.redComponent) * alpha + base * (1 - alpha),
+                              Double(ink.greenComponent) * alpha + base * (1 - alpha),
+                              Double(ink.blueComponent) * alpha + base * (1 - alpha))
+        let behind = luminance(base, base, base)
+        return (max(mixed, behind) + 0.05) / (min(mixed, behind) + 0.05)
+    }
+
     @main struct Main {
         @MainActor static func main() {
+            var failures = 0
             for name in [NSAppearance.Name.aqua, .darkAqua] {
                 guard let appearance = NSAppearance(named: name) else { exit(2) }
-                for increased in [false, true] {
-                    let palette = CandidateView.palette(appearance: appearance, increaseContrast: increased)
-                    let expected: NSColor = increased ? .labelColor : .secondaryLabelColor
-                    if !palette.rowComment.isEqual(expected) || !palette.footerColor.isEqual(expected) {
-                        print("FAIL: comment or footer color for \(name), increased=\(increased)")
-                        exit(1)
+                let backdrops: [CGFloat] = name == .darkAqua ? [0.16, 0.3] : [0.995, 0.8]
+                appearance.performAsCurrentDrawingAppearance {
+                    for increased in [false, true] {
+                        let palette = CandidateView.palette(appearance: appearance, increaseContrast: increased)
+                        for (part, color) in [("comment", palette.rowComment), ("number", palette.pillNumber), ("footer", palette.footerColor)] {
+                            if increased {
+                                if !color.isEqual(NSColor.labelColor) {
+                                    failures += 1
+                                    print("FAIL: \(part) color with Increase Contrast, \(name.rawValue)")
+                                }
+                                continue
+                            }
+                            for white in backdrops {
+                                let quiet = readability(color, onWhite: white), candidate = readability(.labelColor, onWhite: white)
+                                if quiet < 4.499 || quiet >= candidate {
+                                    failures += 1
+                                    print("FAIL: \(part) \(quiet) against the text's \(candidate) on \(white), \(name.rawValue)")
+                                }
+                            }
+                        }
                     }
                 }
             }
+            if failures > 0 { exit(1) }
             print("ACCESSIBILITY PASS")
         }
     }

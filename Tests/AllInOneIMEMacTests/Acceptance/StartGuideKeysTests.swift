@@ -2,50 +2,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-// The start guide's try step (step 3; step 4 since 0.7.7's Permissions step) types the magic key (on entering the
-// step) and "@" + an example (its buttons) into its field as key events posted to the session, so that the input method
-// sees them (#198). Two defects:
-//
-//   1. An example clicked while the @ list is open with a draft stacks the example onto that draft: the view empties
-//      the field editor, but the input method's draft is left as it was. Required: an example click first cancels any
-//      open @ draft and panel with exactly TWO leading Escape key strokes (key code 0x35, no characters) before the
-//      trigger, so the field ends as "@" + that example only. The plain trigger typed on entering the step posts no
-//      Escape.
-//   2. The keys are posted with US-layout key codes, and only the characters with no key (明) carry a unicode string,
-//      so a non-US layout types other characters. Required: every character stroke carries its own character as the
-//      event's unicode string (CGEventKeyboardSetUnicodeString), keeping its key code (the input method tells keys by
-//      their key code and usage, and reads the text from the characters) and its Shift flag.
-//
-// What Esc does in the @ list (read in Core/Sources/AllInOneIMECore/Composer+OneAt.swift, `handleOneAtKey`): with
-// text typed after the trigger it does NOT discard the draft: it puts it in as typed (`finishOneAsTyped`, "Esc leaves
-// the text as typed"); the trigger alone is given up (the draft emptied); with a selection nothing goes in. But in a
-// command's result list (`Composer.swift`, `phase == .choosing`) one Esc only goes back to the draft (`backToDraft`),
-// so ONE Escape cannot cancel there: it leaves the draft open, and the example would stack onto it. Hence two (decided
-// by the owner's coordinator): the first drops a result list back to the draft; the second gives the draft up, or puts
-// it in as typed, which leaves the old "@…" in the field: the view (not these tests) has to clear the field once the
-// Escapes are handled, before the trigger arrives. No other key cancels a draft without putting it in: the only path
-// that drops it outright is the app's `cancelComposition` (`SessionEvent.cancel`), which is no key, and the view's
-// `discardMarkedText()` leaves the draft as it is today (defect 1). Escape, the panels' cancel key, is used as asked.
-//
-// The code has no seam for this, so this file pins a CONTRACT the implementer must provide on `StartModel`
-// (Sources/AllInOneIME/StartWindow.swift), with the US-layout key tables moved out of StartView so the model has them:
-//
-//     struct Stroke: Equatable { var keyCode: UInt16; var shift: Bool; var characters: String }
-//     static func strokes(for typed: String, cancelFirst: Bool) -> [Stroke]
-//         // one Stroke per character of `typed` (the view makes key down and up from each): its key code as today's
-//         // US-layout table gives it (`KeyEvent.noKeyCode`, 0xFFFF, for a character with no key such as 明), Shift
-//         // where the character takes it, and `characters` that character, always; with `cancelFirst`, exactly two
-//         // Strokes more, first: Stroke(keyCode: 0x35, shift: false, characters: "") (Escape), twice (see above).
-//     static func shouldCancelFirst(example: String?) -> Bool
-//         // true when an example is clicked, false for the plain trigger typed on entering the step.
-//
-// StartView must post `strokes(for: tryField(...).typed, cancelFirst: shouldCancelFirst(example:))`, setting each
-// event's unicode string to the stroke's characters.
-//
-// Until the contract exists the child fails to compile (the first failure); the source test of how StartView posts its
-// keys fails on its own today, for defect 2's reason. Offline, free, deterministic: nothing is posted, no window shown.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct StartGuideKeysTests {
     static let repository = StartWindowChild.repository
 
@@ -59,10 +16,8 @@ struct StartGuideKeysTests {
     }
 
     static let escape = Stroke(keyCode: VirtualKey.escape, shift: false, characters: "")
-    /// What `cancelFirst` puts first: one Escape drops a result list back to the draft, the next gives the draft up.
     static let cancel = [escape, escape]
 
-    /// Today's US-layout table (StartView's), which the contract keeps: letters, digits and marks, without Shift.
     static let keys: [Character: UInt16] = [
         "a": 0x00, "s": 0x01, "d": 0x02, "f": 0x03, "h": 0x04, "g": 0x05, "z": 0x06, "x": 0x07, "c": 0x08, "v": 0x09,
         "b": 0x0B, "q": 0x0C, "w": 0x0D, "e": 0x0E, "r": 0x0F, "y": 0x10, "t": 0x11, "1": 0x12, "2": 0x13, "3": 0x14,
@@ -70,8 +25,6 @@ struct StartGuideKeysTests {
         "o": 0x1F, "u": 0x20, "[": 0x21, "i": 0x22, "p": 0x23, "l": 0x25, "j": 0x26, "'": 0x27, "k": 0x28, ";": 0x29,
         "\\": 0x2A, ",": 0x2B, "/": 0x2C, "n": 0x2D, "m": 0x2E, ".": 0x2F, " ": 0x31, "`": 0x32,
     ]
-
-    // MARK: - Strokes: key codes and Shift
 
     @Test func lettersTakeTheirUSKeysWithoutShift() throws {
         let letters = "abcdefghijklmnopqrstuvwxyz"
@@ -100,7 +53,6 @@ struct StartGuideKeysTests {
         #expect(strokes == zip(digits, codes).map { Stroke(keyCode: $1, shift: false, characters: String($0)) }, "\(report)")
     }
 
-    /// The marks the examples and the magic key use, on their digit or "=" key with Shift; "=" itself without.
     @Test func shiftedMarksTakeShift() throws {
         let typed = "@*%+="
         let report = try Self.ask([Self.strokesArgument(typed, cancelFirst: false)])
@@ -121,8 +73,6 @@ struct StartGuideKeysTests {
                 == typed.map { Stroke(keyCode: KeyEvent.noKeyCode, shift: false, characters: String($0)) }, "\(report)")
     }
 
-    // MARK: - Strokes: each carries its own character (defect 2)
-
     @Test func everyStrokeCarriesItsOwnCharacter() throws {
         let typed = ["@200*15%", "@明天下午三点开会", "@safari", "~Safari", "Hello, World! 1+1=2 (#3) ~`\\|\"'<>?_{}[]"]
         let report = try Self.ask(typed.flatMap { [Self.strokesArgument($0, cancelFirst: false),
@@ -140,8 +90,6 @@ struct StartGuideKeysTests {
         }
     }
 
-    // MARK: - Escape first (defect 1)
-
     @Test func cancelFirstAddsExactlyTwoEscapesFirst() throws {
         let typed = ["@", "@200*15%", "~明天下午三点开会"]
         let report = try Self.ask(typed.flatMap { [Self.strokesArgument($0, cancelFirst: false),
@@ -153,7 +101,6 @@ struct StartGuideKeysTests {
             #expect(cancelling.prefix { $0 == Self.escape }.count == 2, "\(text): not exactly two Escapes first: \(cancelling)")
             #expect(!plain.contains { $0.keyCode == VirtualKey.escape }, "\(text): an Escape without cancelFirst: \(plain)")
         }
-        // The contract's own initializer and equality, as the child sees them: the leading Escapes it counts.
         #expect(report.values["ESC\t1\t" + Self.base64("@")] == "2", "\(report)")
         #expect(report.values["ESC\t0\t" + Self.base64("@")] == "0", "\(report)")
     }
@@ -166,8 +113,6 @@ struct StartGuideKeysTests {
         #expect(report.values["SC\t" + StartWindowChild.none] == "0", "step entry: \(report)")
     }
 
-    /// The view's whole path: the field's keys (`tryField`), cancelled first as `shouldCancelFirst` says: an example's
-    /// button posts Escape twice, then exactly the trigger and the example; entering the step posts the trigger alone.
     @Test func anExampleClickSpellsTwoEscapesThenTriggerAndExampleOnly() throws {
         let triggers = ["@", "~"]
         let report = try Self.ask(triggers.flatMap { trigger in
@@ -193,10 +138,6 @@ struct StartGuideKeysTests {
                 + "safari".map { Stroke(keyCode: Self.keys[$0] ?? 0, shift: false, characters: String($0)) }, "\(report)")
     }
 
-    // MARK: - The view
-
-    /// Observable today: StartView posts the contract's strokes, each with its characters as the event's unicode
-    /// string, whatever its key code (today only a character with no key carries one: `if code == KeyEvent.noKeyCode`).
     @Test func viewPostsEveryStrokeWithItsCharacters() throws {
         let view = try String(contentsOf: Self.repository.appendingPathComponent("Sources/AllInOneIME/StartView.swift"),
                               encoding: .utf8)
@@ -209,9 +150,6 @@ struct StartGuideKeysTests {
         #expect(!body.contains("noKeyCode"), "post still sets the unicode string only for a character with no key: \(body)")
     }
 
-    // MARK: - Child
-
-    /// `StartModel.examples` as the issue names them (the buttons the try step, step 4, shows).
     static let examples = ["200*15%", "明天下午三点开会", "safari"]
 
     static func base64(_ text: String) -> String { Data(text.utf8).base64EncodedString() }
@@ -224,7 +162,6 @@ struct StartGuideKeysTests {
         var values: [String: String]
         var description: String
 
-        /// The strokes the child printed under `prefix`: a COUNT line, then a STROKE line each.
         func strokes(_ prefix: String) -> [Stroke]? {
             guard let count = values["COUNT\t" + prefix].flatMap(Int.init) else { return nil }
             var strokes: [Stroke] = []
@@ -259,7 +196,7 @@ struct StartGuideKeysTests {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("startkeys-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("startkeys-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -280,9 +217,6 @@ struct StartGuideKeysTests {
         return executable
     }
 
-    /// Asked with `st\t<0|1>\t<base64 typed>` (strokes(for:cancelFirst:)), `sc\t<example|<none>>`
-    /// (shouldCancelFirst(example:)) and `click\t<trigger>\t<example|<none>>` (the view's path: tryField's keys, cancelled
-    /// first as shouldCancelFirst says). Each stroke as "<key code>,<shift 0|1>,<base64 characters>".
     static let harness = #"""
 
 func printStrokes(_ prefix: String, _ strokes: [StartModel.Stroke]) {

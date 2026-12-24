@@ -3,7 +3,6 @@ import AllInOneIMEMac
 import Carbon
 import Foundation
 
-/// Thin wrapper over the Text Input Sources API for installing the input method.
 enum InputSourceRegistrar {
     static var sourceID: String {
         Bundle.main.object(forInfoDictionaryKey: "TISInputSourceID") as? String
@@ -14,7 +13,6 @@ enum InputSourceRegistrar {
         TISRegisterInputSource(bundleURL as CFURL)
     }
 
-    /// Finds our input source, including when it is installed but disabled.
     static func source() -> TISInputSource? {
         let filter = [kTISPropertyInputSourceID as String: sourceID] as CFDictionary
         guard let list = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource] else {
@@ -23,7 +21,6 @@ enum InputSourceRegistrar {
         return list.first
     }
 
-    /// Registration is asynchronous inside the text input server; poll briefly.
     static func waitForSource(timeout: TimeInterval = 5) -> TISInputSource? {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
@@ -33,8 +30,6 @@ enum InputSourceRegistrar {
         }
     }
 
-    /// `waitForSource` for the running input method: on the main actor (a UI app calls Text Input Sources on the main
-    /// thread only), which is free between looks.
     @MainActor
     static func waitForSource(timeout: TimeInterval) async -> TISInputSource? {
         let deadline = Date().addingTimeInterval(timeout)
@@ -50,7 +45,6 @@ enum InputSourceRegistrar {
         return CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(pointer).takeUnretainedValue())
     }
 
-    /// Re-queries the source each time (properties of an existing TISInputSource object may be stale).
     static func waitUntilEnabled(timeout: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while true {
@@ -60,7 +54,6 @@ enum InputSourceRegistrar {
         }
     }
 
-    /// `waitUntilEnabled` for the running input method: on the main actor, which is free between looks.
     @MainActor
     static func waitUntilEnabled(timeout: TimeInterval) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
@@ -81,12 +74,8 @@ enum InputSourceRegistrar {
         return string(current, kTISPropertyInputSourceID)
     }
 
-    // MARK: The user's input-source list
-
-    /// What input-source lists file the input method under.
     static var bundleID: String { Bundle.main.bundleIdentifier ?? sourceID }
 
-    /// The user's own input-source list (see `InputSourceList`); nil if macOS hasn't written one.
     static func userList() -> [[String: Any]]? {
         CFPreferencesCopyValue(InputSourceList.key as CFString, InputSourceList.domain as CFString,
                                kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [[String: Any]]
@@ -98,8 +87,6 @@ enum InputSourceRegistrar {
 
     enum ListUpdate { case unchanged, written, failed }
 
-    /// Writes back what `change` makes of the user's list (nil: leave it as it is), and tells the
-    /// text input agents (Input menu, Ctrl+Space) that the enabled sources changed.
     static func updateUserList(_ change: ([[String: Any]]?) -> [[String: Any]]?) -> ListUpdate {
         guard let updated = change(userList()) else { return .unchanged }
         let domain = InputSourceList.domain as CFString

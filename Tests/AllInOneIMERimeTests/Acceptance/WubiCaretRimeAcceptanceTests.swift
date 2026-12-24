@@ -7,33 +7,10 @@ import Testing
 import Darwin
 #endif
 
-// Wubi 86 moves its caret as pinyin does (0.7.7; the owner, 2026-12-02: "Wubi 86 should behave like the Mac's native
-// typing"; by AGENTS.md rule 1 the same arrow, caret and click behaviour as full pinyin's, PR #242), with the real librime
-// on rime-wubi's wubi86 schema set up as the app sets it up (`make deps`' rime-wubi linked into the pack, the patch and
-// schema list the settings write). Written from the spec by a separate agent; the implementer doesn't edit it (AGENTS.md
-// rule 11).
-//
-// A Wubi code is letters only: each letter is one caret step. In a row (the default layout), the highlight on the first
-// candidate of the first page: ← moves the caret one letter back (nothing at the start, the key still taken), → one letter
-// on while it is inside the code; the candidates are those of the letters before the caret (as librime shows them for
-// those letters typed alone). → with the caret at the end, and ← → while the candidates are browsed, move the highlight,
-// across pages; the caret isn't drawn while browsing (`Composer.hidesPinyinCaret`). ⌘← ⌘→ go to the code's start and
-// end; a click on the panel's line (`Composer.placeCaret(atIndex:)`, `SessionEvent.placeCaret`) puts the caret between
-// letters. In a column ← → turn the page, ↑↓ move. Unchanged: Space, digits, Return, ⌫, Esc, a code of four letters
-// waiting for a pick, a fifth letter typed on, "z" then pinyin looked up. Each step is checked against librime itself (a
-// session of its own given librime's own keys: its ← → move a letter on wubi86, Home End to either end).
-//
-// Codes (rime-wubi's wubi86.dict.yaml at the commit the Makefile pins, and what librime showed for them on this Mac):
-// wqvb 你好 您好 (wqv 你好 您好 父女…, wq 你 低 像…, w 人 他 个…); gg 五 一 王 … (more than a page; g 一 不 到…); ggll 一
-// alone; trntg (a fifth letter) composed on; zwo 我 (its code trnt beside it). Each scenario in a process of its own (librime
-// starts once per process), in temporary folders, never the user's Rime data. Wubi at level two, in one @'s text, Hindi
-// and voice: WubiCaretAcceptanceTests (Core).
-
 enum WubiCaretRime {
     static let workerKey = "ALLINONEIME_WUBI_CARET_WORKER"
     static let rootKey = "ALLINONEIME_WUBI_CARET_ROOT"
     static var worker: String? { ProcessInfo.processInfo.environment[workerKey] }
-    /// Where `make deps` puts the Wubi data the app carries (Contents/SharedSupport/rime-wubi).
     static let wubiData = RimeFixture.thirdParty.appendingPathComponent("rime-wubi")
     static let openCC = RimeFixture.thirdParty.appendingPathComponent("opencc", isDirectory: true)
 
@@ -55,7 +32,6 @@ enum WubiCaretRime {
     static let home = KeyEvent(keyCode: VirtualKey.home, characters: "\u{F729}")
     static let end = KeyEvent(keyCode: VirtualKey.end, characters: "\u{F72B}")
 
-    /// librime's own keys.
     typealias LibrimeKey = (keycode: Int32, mask: Int32)
     static let librimeLeft: LibrimeKey = (RimeKey.left, 0)
     static let librimeRight: LibrimeKey = (RimeKey.right, 0)
@@ -63,7 +39,6 @@ enum WubiCaretRime {
     static let pageDown: LibrimeKey = (RimeKey.pageDown, 0)
     static let librimeSpace: LibrimeKey = (RimeKey.space, 0)
 
-    /// Runs `scenario` in a copy of this test process with a folder of its own, and waits for it.
     static func run(_ scenario: String) throws {
         let root = TestScratch.temporary("wubi-caret-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -97,8 +72,6 @@ enum WubiCaretRime {
         try #require(report.contains("WUBI_CARET_WORKER_FINISHED:\(scenario)"), "\(scenario) didn't run:\n\(report)")
     }
 
-    /// librime started in `root` as the app starts it with Wubi picked: the Chinese pack (rime-ice's data) with the app's
-    /// Wubi data linked into it (`LanguagePackStore.linkData`), Wubi's patch and the schema list written, a full check.
     static func start(_ root: URL) throws {
         let fm = FileManager.default
         let pack = try RemovedCandidatesFilterRimeTests.pack(root, code: "rime-lua",
@@ -114,14 +87,12 @@ enum WubiCaretRime {
         try #require(RimeService.shared.waitUntilReady(timeout: 180), "librime didn't deploy")
     }
 
-    /// A session of the worker's librime, on wubi86.
     static func session() throws -> RimeSession {
         let session = try #require(RimeService.shared.makeSession())
         try #require(session.selectSchema("wubi86"), "couldn't select wubi86")
         return session
     }
 
-    /// The code's line and the candidates: the text, the caret in it, the page and the highlight.
     struct Where: Equatable, CustomStringConvertible {
         var preedit: String
         var cursor: Int
@@ -140,7 +111,6 @@ enum WubiCaretRime {
         }
     }
 
-    /// librime alone (a session of its own): `typed` typed, then `keys` given as they are. Cleared after.
     static func librime(_ keys: [LibrimeKey], typed: String = code) throws -> (where: Where, raw: String, commit: String?) {
         let session = try session()
         defer { session.clearComposition() }
@@ -153,11 +123,8 @@ enum WubiCaretRime {
         return (Where(session.snapshot()), session.rawInput, commit)
     }
 
-    /// The candidates librime shows for `letters` typed alone (the first page).
     static func alone(_ letters: String) throws -> [String] { try librime([], typed: letters).where.candidates }
 
-    /// A composer of its own over a wubi86 session, typing Wubi (`pinyinScheme` `.wubi`), `typed` typed, the candidates in
-    /// a row or a column.
     final class Typing {
         let composer: Composer
         private(set) var committed: [String] = []
@@ -173,7 +140,6 @@ enum WubiCaretRime {
         var now: Where { Where(composer.engineState) }
         var raw: String { composer.engine?.rawInput ?? "-" }
 
-        /// Presses `key`, a key of the code's line: taken (never the app's), nothing put in, the code still typed.
         func press(_ key: KeyEvent, _ what: String, sourceLocation: SourceLocation = #_sourceLocation) {
             let response = composer.handleKeyDown(key)
             #expect(response.handled, "\(what): taken, not the app's", sourceLocation: sourceLocation)
@@ -181,7 +147,6 @@ enum WubiCaretRime {
                     "\(what): nothing put in (\(commits(response.effects)), \(now))", sourceLocation: sourceLocation)
         }
 
-        /// Presses `key` (one that may put text in: Space, a digit, Return, Esc), keeping what went in.
         @discardableResult
         func pick(_ key: KeyEvent) -> Bool {
             let response = composer.handleKeyDown(key)
@@ -204,11 +169,7 @@ enum WubiCaretRime {
     ]
 }
 
-// MARK: - The scenarios
-
 extension WubiCaretRime {
-    /// ← step by step: one letter back each time (librime's ←), the candidates those of the letters before the caret; at
-    /// the start ← does nothing (taken); → step by step back to the end, one letter each; there → browses.
     static func letters() throws {
         let typing = try Typing()
         let start = typing.now
@@ -247,7 +208,6 @@ extension WubiCaretRime {
                 "→ at the end: candidate 2, the caret stays (\(typing.now))")
     }
 
-    /// → at the end: candidate 2, the caret not drawn; ← back to candidate 1, drawn again; the next ← moves the caret.
     static func browse() throws {
         let one = try librime([librimeLeft]).where
         let typing = try Typing()
@@ -262,8 +222,6 @@ extension WubiCaretRime {
         #expect(typing.now == one && one.cursor == code.count - 1, "← on candidate 1: one letter back (\(typing.now)), librime's ←: \(one)")
     }
 
-    /// A code with more than a page (gg): → goes on across the page, ← back to the previous page's last; ↓ (the next page
-    /// in a row) is browsing too; back on candidate 1 of the first page, ← moves the caret.
     static func pages() throws {
         let one = try librime([librimeLeft], typed: "gg").where
         let typing = try Typing(typed: "gg")
@@ -282,12 +240,16 @@ extension WubiCaretRime {
         typing.press(left, "← on the page turned")
         #expect(typing.now.page == 0 && typing.now.highlighted == size - 1, "← there: the previous page's last (\(typing.now))")
         for _ in 0..<(size - 1) { typing.press(left, "← while browsing") }
+        typing.press(left, "← on the first cell of the open rows")
+        #expect(typing.now == start && typing.composer.candidatesExpanded,
+                "← on the first cell of the open rows changes nothing (\(typing.now))")
+        typing.press(escKey, "Esc: one row")
+        #expect(typing.now == start && !typing.composer.candidatesExpanded, "Esc: one row, still on candidate 1 (\(typing.now))")
         typing.press(left, "← on candidate 1")
         #expect(typing.now == one && one.cursor == 1, "← on candidate 1: one letter back (\(typing.now)), librime's ←: \(one)")
         #expect(typing.now.candidates == (try alone("g")), "the candidates of g: \(typing.now)")
     }
 
-    /// ⌘← goes to the start (librime's Home), ⌘→ to the end, from anywhere, browsing too; Home and End the same.
     static func edges() throws {
         let first = try librime([librimeHome]).where
         let typing = try Typing()
@@ -310,8 +272,6 @@ extension WubiCaretRime {
         #expect(typing.raw == code)
     }
 
-    /// A click on the panel's line at each place in the code: the caret after the letters before it (librime's ← that
-    /// many from the end), the candidates theirs, the first highlighted; past the code its end; while browsing too.
     static func click() throws {
         let typing = try Typing()
         let text = typing.composer.markedText, preedit = typing.now.preedit
@@ -336,8 +296,6 @@ extension WubiCaretRime {
         #expect(effects.contains(.updateMarkedText) && commits(effects).isEmpty && typing.raw == code, "\(effects)")
     }
 
-    /// Space and a digit pick from the candidates of the letters before the caret (librime's own), the rest going on
-    /// being typed; a letter typed goes in at the caret, ⌫ takes the letter before it.
     static func picks() throws {
         let picked = try librime([librimeLeft, librimeLeft, librimeSpace])
         let typing = try Typing()
@@ -371,8 +329,6 @@ extension WubiCaretRime {
         edit.pick(escKey)
     }
 
-    /// In a column ← → turn the page (librime's Page Down and Up), ← on the first page does nothing, ↑↓ move; the caret
-    /// stays at the end.
     static func column() throws {
         let nextPage = try librime([pageDown], typed: "gg").where
         let typing = try Typing(horizontal: false, typed: "gg")
@@ -389,8 +345,6 @@ extension WubiCaretRime {
         #expect(typing.now == start, "↑: candidate 1 (\(typing.now))")
     }
 
-    /// As before: Space, a digit and Return at the end; ⌫ and Esc; a code of four letters with one candidate waits for a
-    /// pick; a fifth letter is typed on (librime's own), nothing put in by itself.
     static func unchanged() throws {
         let picks: [(KeyEvent, [LibrimeKey], String)] = [
             (spaceKey, [librimeSpace], "Space"), (key("2"), [(0x32, 0)], "2"), (enter, [(RimeKey.returnKey, 0)], "Return"),
@@ -419,7 +373,6 @@ extension WubiCaretRime {
         }
     }
 
-    /// "z" then pinyin: looked up as before (我 with its code trnt), → at the end browses, ← back; Space puts it in.
     static func lookup() throws {
         let typing = try Typing(typed: "zwo")
         let candidates = typing.composer.engineState.candidates
@@ -431,8 +384,6 @@ extension WubiCaretRime {
         #expect(typing.pick(spaceKey) && typing.committed == ["我"], "Space: \(typing.committed)")
     }
 
-    /// Through a field's session (`FakeHost`) with Wubi picked, in a row: the panel shows the caret where it is, none while
-    /// browsing; a click on its line places it; no key of the code's line reaches the app, nothing goes into the field.
     static func throughASession() throws {
         var config = Config.default
         config.uiLanguage = "en"
@@ -467,7 +418,10 @@ extension WubiCaretRime {
             #expect(host.press(event), "\(name): taken, not the app's")
             #expect(host.document.isEmpty && host.composer.engineState.isComposing && host.composer.engine?.rawInput == code,
                     "\(name): nothing put in (\(host.document)), the code as typed")
-            #expect(host.panel?.rows.map(\.text) == host.composer.engineState.candidates.map(\.text),
+            let state = host.composer.engineState, rows = host.composer.candidateRows
+            let above = rows?.pages.prefix(rows?.current ?? 0).map(\.candidates.count).reduce(0, +) ?? 0
+            let shown = rows?.pages.flatMap(\.candidates).map(\.text) ?? state.candidates.map(\.text)
+            #expect(host.panel?.rows.map(\.text) == shown && host.panel?.highlighted == above + state.highlighted,
                     "\(name): the panel shows the engine's candidates")
         }
     }

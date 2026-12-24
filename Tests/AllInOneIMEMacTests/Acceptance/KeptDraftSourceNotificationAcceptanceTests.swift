@@ -2,18 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// Issue #200, second cause: the system posts kTISNotifySelectedKeyboardInputSourceChanged on an app switch although the
-// selected input source stays AllInOneIME, and DraftKeeper.watch() dropped the kept draft on it ("another input
-// source selected") 5-290 ms after the switch. The draft must go only when the selected source is really no longer
-// ours (`readers.sourceIsOurs()` false). The real sequence: draft typed, field loses the focus (kept), another app's
-// controller activated with no text field, the notification posted with the source still ours.
-// Same child/harness style as KeptDraftAppSwitchAcceptanceTests (its helpers `AppSwitch`, `KeptDrafts`).
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct KeptDraftSourceNotificationAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try KeptDraftSourceNotificationChild.run(way) }
 
-    /// App switch, notification with our source still selected: still kept after the settle, shows again back in its field.
     @Test func sourceNotificationOnAppSwitchWithOurSourceKeepsTheDraft() throws {
         let report = try Self.run("srcnote-app-switch")
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -25,7 +17,6 @@ struct KeptDraftSourceNotificationAcceptanceTests {
         #expect(report["typed"] == "", "\(report)")
     }
 
-    /// The same sequence, but the selected source is really another one: dropped, and it doesn't come back.
     @Test func sourceNotificationWithAnotherSourceSelectedDropsTheDraft() throws {
         let report = try Self.run("srcnote-not-ours")
         #expect(report["keptOnLeave"] == "true", "\(report)")
@@ -33,7 +24,6 @@ struct KeptDraftSourceNotificationAcceptanceTests {
         #expect(report["restored"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// Screen locked, sleep, session resign still drop a draft kept across an app switch.
     @Test func lockSleepAndSessionResignStillDropAfterAnAppSwitch() throws {
         let report = try Self.run("srcnote-others")
         #expect(report["kept"] == "true,true,true,true", "\(report)")
@@ -97,7 +87,6 @@ struct KeptDraftSourceNotificationAcceptanceTests {
     """#
 }
 
-/// The child this suite's ways run in: compiled once, run once for each.
 enum KeptDraftSourceNotificationChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
@@ -105,7 +94,6 @@ enum KeptDraftSourceNotificationChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: its "REPORT key=value" lines.
     static func run(_ way: String) throws -> [String: String] {
         let result = try launch([way])
         guard result.status == 0 else { throw Failure(description: "the child (\(way)) failed (\(result.status)):\n\(result.output)") }
@@ -150,8 +138,6 @@ enum KeptDraftSourceNotificationChild {
         return (process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus, output)
     }
 
-    /// main.swift up to its dispatch, then KeptDraftControllerTests' harness, this suite's (with its dispatch) and
-    /// ControllerOffMainTests' (the fields and the controller's set-up they share).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("srcnote-child-\(UUID().uuidString)", isDirectory: true)

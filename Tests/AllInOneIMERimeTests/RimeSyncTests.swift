@@ -4,9 +4,6 @@ import Foundation
 import Testing
 @testable import AllInOneIMERime
 
-/// The learned words through iCloud are librime's own user-data sync (`RimeService.syncUserData`, `RimeSync`): here
-/// against a temporary "iCloud" folder and the test process's own Rime folder, never the user's. In the serialized suite:
-/// a sync drops every session, as a redeploy does.
 extension RimeEngineTests {
     @Test func learnedWordsSyncThroughASharedFolder() throws {
         _ = try RimeFixture.startup.get()
@@ -16,7 +13,6 @@ extension RimeEngineTests {
             _ = try? RimeSync.setSyncDir(nil, userDataDir: RimeFixture.userData)
             try? FileManager.default.removeItem(at: shared.deletingLastPathComponent())
         }
-        // Something learned: a word picked.
         let s = try RimeFixture.session()
         type("nihao", into: s)
         _ = s.processKey(RimeKey.space, mask: 0)
@@ -33,22 +29,18 @@ extension RimeEngineTests {
         let mine = shared.appendingPathComponent(id).appendingPathComponent("rime_ice.userdb.txt")
         let snapshot = try String(contentsOf: mine, encoding: .utf8)
         #expect(snapshot.contains("你好"))
-        // Only the learned words: none of the user's own .yaml or .txt files (custom phrases, settings) is copied there.
         try Data("你好\tnh\n".utf8).write(to: RimeFixture.userData.appendingPathComponent("custom_phrase.txt"))
         defer { try? FileManager.default.removeItem(at: RimeFixture.userData.appendingPathComponent("custom_phrase.txt")) }
         #expect(try FileManager.default.contentsOfDirectory(atPath: shared.appendingPathComponent(id).path).allSatisfy { $0.hasSuffix(".userdb.txt") })
-        // The installation id is still this one's.
         let after = try String(contentsOf: RimeFixture.userData.appendingPathComponent("installation.yaml"), encoding: .utf8)
         #expect(after.contains(id) && RimeSync.syncDir(in: after) == shared.path)
 
-        // Another Mac's snapshot, with a word this one never typed: merged in on the next sync.
         let line = try #require(snapshot.components(separatedBy: "\n").first { $0.contains("你好") && !$0.hasPrefix("#") })
         let other = snapshot.replacingOccurrences(of: line, with: line.replacingOccurrences(of: "你好", with: "拟好"))
             .replacingOccurrences(of: id, with: "other-mac")
         let otherFolder = shared.appendingPathComponent("other-mac")
         try FileManager.default.createDirectory(at: otherFolder, withIntermediateDirectories: true)
         try Data(other.utf8).write(to: otherFolder.appendingPathComponent("rime_ice.userdb.txt"))
-        // A placeholder of a third Mac's (not downloaded yet) is passed over, not read as empty.
         let third = shared.appendingPathComponent("third-mac")
         try FileManager.default.createDirectory(at: third, withIntermediateDirectories: true)
         try Data().write(to: third.appendingPathComponent(".rime_ice.userdb.txt.icloud"))
@@ -63,8 +55,6 @@ extension RimeEngineTests {
         #expect(RimeService.shared.makeSession() != nil)
     }
 
-    /// A redeploy asked for while the learned words sync (fuzzy pinyin changed meanwhile) waits for the sync, then runs.
-    /// The sync ends on the main queue, which starts the redeploy there: what it changes is read there too.
     @Test func aRedeployWaitsForTheLearnedWordsSync() async throws {
         _ = try RimeFixture.startup.get()
         #expect(RimeService.shared.waitUntilReady(timeout: 60))

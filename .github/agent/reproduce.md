@@ -7,16 +7,14 @@ $issue
 
 ## What to do
 
-- Put the tests in `Tests/AllInOneIMECoreTests/Acceptance/Issue${number}Tests.swift` in the core's checkout (the core's
-  repository, MicroZ-LLC/AllInOneIME-Core, checked out beside this one and put in place of the pinned core with `swift
-  package edit`: its folder is the one `Scripts/core-dir.sh` prints; in `Tests/AllInOneIMEMacTests/Acceptance/` here if
-  they need the macOS app's own code, in `Tests/AllInOneIMERimeTests/Acceptance/` here if they need Rime), in Swift Testing like
-  the files beside it.
+- Put the tests in `Tests/AllInOneIMEMacTests/Acceptance/Issue${number}Tests.swift` (they reach the core's code from
+  there too: the package depends on it), or in `Tests/AllInOneIMERimeTests/Acceptance/Issue${number}Tests.swift` if
+  they need Rime, in Swift Testing like the files beside them, in a suite named `Issue${number}Tests` (the PR names
+  it as its reproduction test, and CI's repro-check runs it on the base's code, where it must fail).
 - Test the behaviour the issue describes through the entry points a user's actions go through (Composer for
   keystrokes, Command for `@` commands, Config for settings), not through internals a fix may change.
-- Change nothing outside `Tests/`, here and in the core's checkout: the pipeline drops it. Don't fix the bug.
-- Run them (`swift test --package-path "$(Scripts/core-dir.sh)" --filter Issue${number}` for the core's, `swift test
-  --filter Issue${number}` in the root for the others): they should fail, for the reason the issue gives.
+- Change nothing outside `Tests/`: the pipeline drops it. Don't fix the bug.
+- Run them (`swift test --filter Issue${number}`): they should fail, for the reason the issue gives.
 - If the bug can't be shown in a test (drawing, system integration, timing you can't control), write none and say
   why in `notes`, with what you found about the cause.
 

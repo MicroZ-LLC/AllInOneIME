@@ -5,9 +5,6 @@ import AppKit
 import Foundation
 import Testing
 
-/// ⌃V's look at the clipboard (`ClipboardRecorder.poll(limit:quick:)`), which never waits (0.7.6): a text copied just
-/// before is in the history at once and its file written after, off the main thread; an image is made ready off the main
-/// thread and kept once it is.
 struct ClipboardHistoryQuickLookTests {
     typealias Recording = ClipboardHistoryRecordingTests
 
@@ -26,7 +23,6 @@ struct ClipboardHistoryQuickLookTests {
         #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
     }
 
-    /// Clear History right after: nothing written before it comes back after it.
     @Test func aClearAfterAWriteLeftForLaterLeavesNoFile() throws {
         let folder = try Recording.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -41,15 +37,12 @@ struct ClipboardHistoryQuickLookTests {
         #expect(ClipboardHistoryStore.loaded(url: recorder.store.url).items.isEmpty)
     }
 
-    /// A recorder making its images ready as the input method's does: off the main thread, handed back to it after.
     static func recorderOffTheMainThread(in folder: URL) -> (ClipboardRecorder, Recording.FakePasteboard) {
         let (recorder, pasteboard) = Recording.recorder(in: folder)
         recorder.imageWork = ClipboardRecorder(source: pasteboard, store: recorder.store, secureInput: { false }, frontmostApp: { nil }).imageWork
         return (recorder, pasteboard)
     }
 
-    /// An image copied just before (a screenshot): ⌃V's look never waits for it (0.7.6), made ready off the main thread as
-    /// any is, and kept once it is, told then (`keptLater`): the panel shows its kept row anew.
     @MainActor @Test func anImageCopiedJustBeforeIsKeptOnceReadNeverWaitedFor() async throws {
         let folder = try Recording.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -61,7 +54,6 @@ struct ClipboardHistoryQuickLookTests {
         try await ImagePreviewTests.wait { recorder.store.items.count == 1 }
         let shot = Recording.png(400, 200)
         pasteboard.copy(image: shot)
-        // Not waited for: kept within the look only where it was ready by its end (a small image, at times).
         let outcome = recorder.poll(limit: 20, quick: true)
         #expect(outcome == .imageQueued || outcome == .recorded, "\(outcome)")
         try await ImagePreviewTests.wait { recorder.store.items.first?.image != nil }
@@ -72,7 +64,6 @@ struct ClipboardHistoryQuickLookTests {
         #expect(recorder.store.items.count == 2 && recorder.poll(limit: 20) == .unchanged)
     }
 
-    /// An image made ready already as ⌃V comes, its turn on the main thread not come yet: ⌃V's look keeps it at once.
     @MainActor @Test func anImageReadyBeforeItsTurnIsKeptByControlVsLook() throws {
         let folder = try Recording.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -90,8 +81,6 @@ struct ClipboardHistoryQuickLookTests {
         #expect(recorder.store.items.count == 1, "its turn after: nothing more")
     }
 
-    /// One still being made ready as ⌃V comes: the look doesn't wait for it (the panel offers the image on the clipboard
-    /// meanwhile); it is kept once it is ready.
     @Test func anImageBeingMadeReadyIsNotWaitedFor() throws {
         let folder = try Recording.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -108,19 +97,13 @@ struct ClipboardHistoryQuickLookTests {
         #expect(recorder.store.items.first?.image != nil && recorder.clipboardIsNewest)
     }
 
-    /// The owner's report: two screenshots one after the other, ⌃V right after the second. The panel's rows, as the
-    /// session builds them from what ⌃V's look gives it (the input method's `ClipboardHistoryShared.services`): the second
-    /// screenshot's kept row first, chosen, its thumbnail standing for the second (what its preview shows), then the
-    /// first's. Before, the second was "Image on the clipboard", which has no preview. Since 0.7.6 ⌃V doesn't wait for
-    /// it: the panel opens with "Image on the clipboard" first, and shows the kept row once it is in (`keptLater`, as
-    /// `ClipboardHistoryShared` tells the field's session).
     @MainActor @Test func twoScreenshotsThenControlV() async throws {
         let folder = try Recording.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let (recorder, pasteboard) = Self.recorderOffTheMainThread(in: folder)
         let (first, second) = (Recording.png(640, 400, shade: 0.2), Recording.png(500, 300, shade: 0.8))
         pasteboard.copy(image: first)
-        recorder.poll(limit: 20)  // the look each second
+        recorder.poll(limit: 20)
         try await ImagePreviewTests.wait { recorder.store.items.count == 1 }
         pasteboard.copy(image: second)
         let host = FakeHost(services: SessionServices())
@@ -131,10 +114,9 @@ struct ClipboardHistoryQuickLookTests {
             canPassPasteKey: { true }, imageData: { recorder.store.imageData($0) },
             clipboardIsNewest: { MainActor.assumeIsolated { recorder.clipboardIsNewest } })
         recorder.keptLater = { host.send(.clipboardHistoryChanged) }
-        host.clipboard = .image(Data())  // ⌃V's panel looks at the types only
+        host.clipboard = .image(Data())
         _ = host.press(FakeHost.controlV)
         _ = host.settle { host.panel != nil }
-        // "Image on the clipboard" first unless the second was ready by then (a small image is, at times).
         try await ImagePreviewTests.wait { recorder.store.items.count == 2 && host.panel?.rows.first?.text != "Image on the clipboard" }
         let rows = host.panel?.rows ?? []
         #expect(rows.map(\.text) == ["Image 500 × 300", "Image 640 × 400"] && host.panel?.highlighted == 0, "\(rows.map(\.text))")

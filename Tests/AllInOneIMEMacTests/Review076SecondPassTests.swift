@@ -1,16 +1,13 @@
 import Foundation
 import Testing
 
-/// What the second review of the 0.7.6 review's fixes found in the input method's own code, each test one finding
-/// (the child: Review076SecondPassChild.swift).
 @Suite("0.7.6 review, second pass: autocomplete's switch, keys, a settling stop, Settings opened", .serialized)
 struct Review076SecondPassTests {
-    @Test func aLateLookForTheSameSettingsAskedAgainDoesNotReplaceTheNewOne() throws {
-        let report = try Review076SecondPassChild.run("menu-same-again")
-        #expect(report["otherAnswered"] == "true" && report["firstAnswered"] == "true" && report["lastAnswered"] == "true",
-                "the looks did not all come back: \(report)")
-        #expect(report["route"] == "openai", "the requests don't go to the key just saved: \(report)")
-        #expect(report["shownProvider"] == report["route"], "the first look's late answer replaced the new one: \(report)")
+    @Test func aLookFromBeforeTheSignInThatComesBackLateDoesNotReplaceTheNewOne() throws {
+        let report = try Review076SecondPassChild.run("menu-late-look")
+        #expect(report["newAnswered"] == "true" && report["lateAnswered"] == "true", "the looks did not all come back: \(report)")
+        #expect(report["newSignedIn"] == "true", "the sign-in isn't seen: \(report)")
+        #expect(report["lateSignedIn"] == "true", "the first look's late answer replaced the new one: \(report)")
     }
 
     @Test func aKeyRemovedBeforeACopyBackThatCouldNotListStaysRemoved() throws {
@@ -19,8 +16,6 @@ struct Review076SecondPassTests {
         #expect(report["loginHasKey"] == "false", "the next run copied the removed key back: \(report)")
     }
 
-    /// The stop settles after the field is left: the typo is taken out, the rest isn't typed (the acceptance test of
-    /// item 13 looks only before the stop has settled).
     @Test func aStopSettlingWhenTheFieldIsLeftDropsItsRestOnceItSettles() throws {
         let report = try Review076SecondPassChild.run("settling-left")
         try expectRestDropped(report)
@@ -42,7 +37,6 @@ struct Review076SecondPassTests {
         let report = try Review076SecondPassChild.run("settings-opened")
         #expect(report["reloaded0"] == "true" && report["reloaded1"] == "true" && report["sameModel"] == "true",
                 "the changed config was not read again: \(report)")
-        // Opened on the settings the start built (0), and opened again once closed (1).
         for step in 0..<2 {
             #expect(report["closed\(step)"] == "true", "the window was not closed: \(report)")
             let from = try #require(report.opened.firstIndex(where: { $0.path == report["from\(step)"] }), "no mark before step \(step)")

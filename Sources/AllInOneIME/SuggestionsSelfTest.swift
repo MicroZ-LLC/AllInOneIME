@@ -1,9 +1,6 @@
 import AllInOneIMECore
 import AppKit
 
-/// api.github.com as the GitHub plugin's (Core/Plugins/github) `fetch` reaches it, a stand-in: recorded issues of a
-/// made-up repository (octo-org/octo-repo; `issues` unless others are given), the list and each issue by number; every
-/// request kept. Nothing leaves this Mac.
 final class GitHubStandIn: PluginFetcher, @unchecked Sendable {
     private let lock = NSLock()
     private var asked: [String] = []
@@ -44,9 +41,6 @@ final class GitHubStandIn: PluginFetcher, @unchecked Sendable {
 }
 
 extension SelfTest {
-    /// Suggestions in a field of the self-test's own: nothing kept where the user's are (the lists' cache, the coding
-    /// packs; the rows picked are `LearnedShared`'s, in memory while it runs), no plugin of the user's run. Before the
-    /// controller's session is made (it takes them).
     @MainActor
     static func isolateSuggestions(in directory: URL) {
         SuggestionsShared.store = SuggestionsStore()
@@ -58,14 +52,11 @@ extension SelfTest {
         try? FileManager.default.removeItem(at: directory.appendingPathComponent("coding-packs"))
     }
 
-    /// The GitHub plugin (Core/Plugins/github) copied into `folder` with its issues enabled in `controller`, its script
-    /// run here with a stand-in for api.github.com (`GitHubStandIn`, with `issues`): what enabled them, to give the
-    /// settings again with another Insert. Nil: it didn't load (a failed check says so).
     static func useGitHubPlugin(_ controller: AllInOneIMEInputController, in folder: URL,
                                 issues listed: [(number: Int, title: String, state: String)] = GitHubStandIn.issues) -> CompletionSourceApproval? {
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from Core/Plugins/github") else { return nil }
+        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from the core's Plugins/github") else { return nil }
         guard (try? FileManager.default.copyItem(at: source, to: folder.appendingPathComponent("github"))) != nil,
               let github = PluginStore.load(from: folder).plugins.first(where: { $0.name == "github" }),
               let issues = github.manifest.completions.first, let approval = CompletionSourceApproval(enabling: issues, of: github) else {
@@ -84,17 +75,12 @@ extension SelfTest {
         return approval
     }
 
-    /// `path` in the repository's Core/ (the GitHub plugin, a coding pack: the app doesn't carry them), for `what`: in the
-    /// checkout ALLINONEIME_SOURCE_ROOT names, else in the one this build was made from (this file's place in it, a path
-    /// on the Mac that built it). Nil when it isn't there, said once: skipped when that checkout isn't on this Mac (the
-    /// app built on another), failed when it is, without the file.
     static func coreFile(_ path: String, for what: String) -> URL? {
-        let named = ProcessInfo.processInfo.environment["ALLINONEIME_SOURCE_ROOT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-        let root = named ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let url = root.appendingPathComponent("Core", isDirectory: true).appendingPathComponent(path)
+        let (core, named) = coreFolder
+        let url = core.appendingPathComponent(path)
         if FileManager.default.fileExists(atPath: url.path) { return url }
-        if named == nil, !FileManager.default.fileExists(atPath: root.appendingPathComponent("Core").path) {
-            print("  the checkout this build was made from, \(root.path), isn't on this Mac: ALLINONEIME_SOURCE_ROOT=<a checkout of it> runs this")
+        if !named, !FileManager.default.fileExists(atPath: core.path) {
+            print("  the core's checkout this build was made from, \(core.path), isn't on this Mac: ALLINONEIME_CORE_DIR=<the core's folder> runs this")
             skip(what, noSourceTree)
         } else {
             check(false, "\(what): no \(url.path)")
@@ -102,15 +88,6 @@ extension SelfTest {
         return nil
     }
 
-    /// Suggestions v1 end to end, in the fake field with the candidate panel: the GitHub plugin (Core/Plugins/github)
-    /// installed in the self-test's folder and its issues enabled, its script run here with a stand-in for
-    /// api.github.com (`GitHubStandIn`). "#12" shows its rows (the list's, then the live query, asked once 2 characters
-    /// follow "#"), the first chosen from the start (decision 31), Tab inserts what wasn't typed of it; in Slack (a chat
-    /// app) Return inserts the issue with its address too, and after → Return is Slack's. The child process a completion
-    /// script runs in (`--run-plugin … --completion load`). Code (decision 22): a tap
-    /// of Shift after the languages, its Python pack's rows (Core/CodingPacks), Return taking one at once, a snippet's
-    /// caret, the menu bar icon's mark, the long press saying Translate as You Type isn't available there, an app that
-    /// starts in it. Everything left as it was found.
     static func testSuggestions(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("Suggestions: the GitHub plugin's issues and Code (a stand-in for api.github.com)", needs: .composing)
         let saved = (services: controller.services.suggestions, plugins: controller.services.plugins, settings: settings,
@@ -129,14 +106,14 @@ extension SelfTest {
         }
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from Core/Plugins/github") else { return }
+        guard let source = coreFile("Plugins/github", for: "the GitHub plugin from the core's Plugins/github") else { return }
         guard (try? FileManager.default.copyItem(at: source, to: folder.appendingPathComponent("github"))) != nil,
               let github = PluginStore.load(from: folder).plugins.first(where: { $0.name == "github" }),
               let issues = github.manifest.completions.first else {
             return check(false, "the GitHub plugin from \(source.path), with its issues source")
         }
         check(issues.prefix == "#" && issues.list && issues.query && issues.queryMinChars == 2 && github.manifest.preferences.count == 2,
-              "Core/Plugins/github: #, a list and a query from 2 characters, two preferences (\(github.manifest.completions.count) source)")
+              "the core's Plugins/github: #, a list and a query from 2 characters, two preferences (\(github.manifest.completions.count) source)")
         let standIn = GitHubStandIn()
         var services = saved.services
         services.store = SuggestionsStore()
@@ -154,9 +131,6 @@ extension SelfTest {
         controller.composer.setInputMode(.english)
         client.inserted.removeAll()
 
-        // "#1": the list's rows; no query yet (one character after "#"). The "1" key down handed over a second time, the
-        // same event (the owner's "#17" had the session's token a "1" longer than the field): answered as the first,
-        // nothing else done with it.
         type("#", controller, client)
         let one = event("1", code: keyCodes["1"] ?? 0)
         let first = controller.handle(one, client: client)
@@ -165,7 +139,6 @@ extension SelfTest {
         let rows = controller.session.panelModel().rows.map(\.text)
         check(listed && !standIn.requests.contains { $0.hasSuffix("/issues/1") },
               "\"#1\": the plugin's list as rows (\(rows)), no query yet: \(standIn.requests.count) request(s)")
-        // "#12": filtered at once, the query asked for "12".
         type("2", controller, client)
         let queried = pump(timeout: 5) { standIn.requests.contains { $0.hasSuffix("/issues/12") } }
         let model = controller.session.panelModel()
@@ -178,17 +151,14 @@ extension SelfTest {
         check(CandidatePanel.shared.isShowing && CandidatePanel.shared.view.model.rows.count == model.rows.count,
               "…drawn in the candidate panel")
         let enter = Platform.current.terms.enter
-        let footer = tr("Tab 或 \(enter) 插入 · ↑↓ 选择 · → 或 Esc 隐藏", "Tab or \(enter) inserts · ↑↓ to pick · → or Esc hides")
+        let footer = tr("Tab 或 \(enter) 上屏 · ↑↓ 选择 · → 或 Esc 关闭", "Tab or \(enter) insert · ↑↓ choose · → or Esc close")
         check(model.highlighted == 0 && model.footer == footer,
               "…the first row chosen, drawn selected from the start (decision 31: \(String(describing: model.highlighted))), the footer \"\(model.footer)\"")
-        // Tab: what wasn't typed of the first row, as the plugin's default template has it here ("{arg} {title}").
         check(press(controller, client, "\t", code: VirtualKey.tab) && client.inserted.last == "34 Fix login on the settings page",
               "Tab inserts what wasn't typed of the first row, with its title: \"\(client.inserted.last ?? "")\"")
         check(controller.session.panelModel().rows.isEmpty, "…and the rows go")
         check(!press(controller, client, "\t", code: VirtualKey.tab), "…no rows: Tab is the app's")
 
-        // Slack (a chat app): the same keys (decision 31). Return inserts the chosen row, the issue with its title and
-        // address (the plugin's chat template); after → hid the rows, Return is Slack's (it sends "#12" as typed).
         controller.commitComposition(client)
         client.bundleIDOverride = "com.tinyspeck.slackmacgap"
         controller.activateServer(client)
@@ -206,7 +176,6 @@ extension SelfTest {
         check(slackAgain && hidden && !press(controller, client, "\r", code: VirtualKey.returnKey) && client.inserted.isEmpty,
               "…→ hides the rows, then Return is Slack's: \"#12\" sent as typed (\(client.inserted))")
 
-        // The child process a completion script runs in: a plugin with its own list (no host to reach), loaded there.
         let local = folder.appendingPathComponent("accounts", isDirectory: true)
         try? FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
         try? Data(#"""
@@ -226,13 +195,10 @@ extension SelfTest {
             check(false, "the local accounts plugin loads")
         }
 
-        // Code: an input after the languages, the Python pack's rows, Return picking one at once; the word typed held as
-        // marked text until then (decision 33), a snippet going in its place with its caret at its first tab stop ($0 in
-        // print's); Code's mark on the menu bar icon.
         controller.commitComposition(client)
         client.bundleIDOverride = "com.example.editor"
         controller.activateServer(client)
-        let python = coreFile("CodingPacks/python.json", for: "the Python pack from Core/CodingPacks")
+        let python = coreFile("CodingPacks/python.json", for: "the Python pack from the core's CodingPacks")
         if let python, let pack = try? Data(contentsOf: python), (try? SuggestionsShared.packs.keep(pack, language: "python")) != nil {
             SuggestionsShared.packsChanged()
             controller.services.suggestions.codingPacks = { SuggestionsShared.codingPacks }
@@ -246,22 +212,19 @@ extension SelfTest {
             check(english && controller.composer.input == .code && controller.composer.inputLanguage == .english
                   && controller.notice == code && MenuBarIcon.shared.code == code,
                   "a tap of Shift: 中 → English → Code, said (\(controller.notice ?? "-")), Code's mark on the menu bar icon")
-            // "de" while that's said: its rows take the candidate panel, the notice on its footer's right, and no other
-            // window of ours is where they are (a notice, autocomplete's gray text, Translate as You Type's chip).
             type("de", controller, client)
             let rowsShown = pump(timeout: 2) { !controller.session.panelModel().rows.isEmpty && CandidatePanel.shared.isShowing }
             let others = CandidatePanel.shared.overlapping
             check(rowsShown && others.isEmpty && CandidatePanel.shared.view.model.detail == code,
                   "Code: \"de\"'s rows in the candidate panel, the notice on its footer (\(CandidatePanel.shared.view.model.detail ?? "-")), "
                       + "no other window of ours where they are (\(others.map { "\(Swift.type(of: $0)) \(NSStringFromRect($0.frame))" }))")
-            _ = space(controller, client)  // the token ends: "de" goes in as typed, the space the app's
+            _ = space(controller, client)
             check(client.inserted == ["de"] && controller.preedit.isEmpty, "…a space puts the word in as typed (\(client.inserted))")
             client.inserted.removeAll()
             type("pr", controller, client)
             let coded = pump(timeout: 2) { controller.session.panelModel().rows.contains { $0.text == "print" } }
             check(coded && controller.preedit == "pr" && client.inserted.isEmpty,
                   "Code: \"pr\" held as marked text (\(controller.preedit)) offers the pack's print (\(controller.session.panelModel().rows.map(\.text)))")
-            // ↓ and ↑ are the rows', the word still marked (Chromium's pages hand them to the page when nothing is).
             let down = press(controller, client, "", code: VirtualKey.down), moved = controller.session.panelModel().highlighted
             let up = press(controller, client, "", code: VirtualKey.up)
             check(down && up && moved == 1 && controller.session.panelModel().highlighted == 0 && controller.preedit == "pr",
@@ -277,7 +240,6 @@ extension SelfTest {
             check(client.inserted.last == "print()" && controller.preedit.isEmpty,
                   "…⏎ puts the snippet in as \"print()\" in place of the word held (\(client.inserted.last ?? "-"))")
 
-            // The long press of Shift in Code: Translate as You Type isn't available there, and nothing changes.
             (TranslateModeShared.shiftHeld, TranslateModeShared.pointer, TranslateModeShared.stickyKeys) = ({ true }, { .zero }, { false })
             _ = controller.handle(event("", code: VirtualKey.leftShift, flags: .shift, type: .flagsChanged), client: client)
             let refused = pump(timeout: 1.5) { controller.notice == tr("代码输入里不能边打边译", "Translate as You Type isn't available in Code") }
@@ -289,7 +251,6 @@ extension SelfTest {
             check(controller.composer.input == .language(.chinese) && MenuBarIcon.shared.code == nil,
                   "…a tap of Shift: back to Chinese, the menu bar icon as before")
 
-            // An app that starts in Code (Settings → Apps); another doesn't.
             controller.commitComposition(client)
             settings.appProfiles["com.example.code"] = AppProfile()
             settings.appProfiles["com.example.code"]?.startingInput = .code
@@ -310,13 +271,6 @@ extension SelfTest {
 }
 
 extension SelfTest {
-    /// Suggestion rows scroll (0.6.7.3), in the fake field with the candidate panel: the GitHub plugin's 23 issues
-    /// "#7001" … "#7023" (a stand-in for api.github.com), "#70" typed. The panel shows 5 of them, the first chosen, its
-    /// footer's right saying which ("1–5 / 23", as the command list says it); ↓ past the fifth chooses the sixth and moves
-    /// the rows shown by one, the panel as high; the wheel over the panel moves the choice as ↓ and ↑ do, the rows shown
-    /// following it, as the command list's wheel does (it stops at the last and the first, never around); Return puts in
-    /// the row chosen, one shown; in the next token's rows, a click puts in the row clicked. Snapshots:
-    /// suggestions-scrolled (after ↓), suggestions-wheel.
     static func testRowsScroll(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("Suggestions: 5 rows shown of up to 100, ↓ and the wheel move the choice through them", needs: .composing)
         let saved = (services: controller.services.suggestions, plugins: controller.services.plugins)
@@ -340,7 +294,6 @@ extension SelfTest {
         controller.composer.setInputMode(.english)
         client.inserted.removeAll()
         let panel = CandidatePanel.shared
-        /// The issues the panel shows, by number, the one drawn selected among them, and its footer's right.
         func shown() -> (rows: [String], highlighted: Int?, detail: String) {
             let model = panel.view.model
             return (model.rows.map { String($0.text.prefix(5)) }, model.highlighted, model.detail ?? "")
@@ -357,7 +310,6 @@ extension SelfTest {
         check(moved.rows == numbers(7002...7006) && moved.highlighted == 4 && moved.detail.hasSuffix("2–6 / 23") && panel.frame.height == height,
               "↓ past the fifth: the sixth chosen, the rows shown moved by one (\(moved.rows), \"\(moved.detail)\"), the panel as high "
               + "(\(Int(panel.frame.height)) pt)")
-        /// The wheel over the panel, `lines` notches down (a mouse's wheel).
         func wheel(_ lines: Int32) {
             guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -lines, wheel2: 0, wheel3: 0)
                 .flatMap(NSEvent.init(cgEvent:)) else { return }
@@ -386,7 +338,6 @@ extension SelfTest {
               && controller.session.panelModel().rows.isEmpty,
               "Return after the wheel puts in the row chosen, shown (\(chosen.rows), \(String(describing: chosen.highlighted)): "
               + "\(client.inserted.last.map { "\"\($0)\"" } ?? "nothing")), the rows go")
-        // #7021, just picked, comes first now (picked rows first), then #7001 on.
         type(" #70", controller, client)
         let again = pump(timeout: 5) { shown().rows == ["#7021"] + numbers(7001...7004) }
         wheel(7)
@@ -400,13 +351,6 @@ extension SelfTest {
 }
 
 extension SelfTest {
-    /// A custom command of type Suggestions end to end (spec Suggestions v1, decision 24), in the fake field with the
-    /// candidate panel: a temporary sh script of the self-test's own as its program (lines "match⇥title⇥url" with no
-    /// argument; with one, a query's answer), run as `run` commands run (`CommandCompletionRunner`). "tk-1" shows its
-    /// list's rows, "tk-12" asks it with "12" as its one argument, Tab inserts the row with its title; in Code its rows
-    /// take the same keys as every row (decision 31: the first chosen from the start, Return takes it); "@tk" is no @
-    /// command: not in the list, a word as "@tz" (no command's name) is. Nothing of the user's is run; everything left as it
-    /// was found.
     static func testCustomSuggestions(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("Suggestions: a custom command's program as a source (a temporary sh script)", needs: .composing)
         let saved = (services: controller.services.suggestions, settings: settings)
@@ -456,11 +400,9 @@ extension SelfTest {
         client.inserted.removeAll()
         func calls() -> [String] { ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
 
-        // "tk-1": the list's rows, the program run once with no argument.
         type("tk-1", controller, client)
         let listed = pump(timeout: 5) { controller.session.panelModel().rows.map(\.text).starts(with: ["tk-12", "tk-123"]) }
         check(listed && calls() == ["0:"], "\"tk-1\": the program's list as rows (\(controller.session.panelModel().rows.map(\.text))), run with no argument (\(calls()))")
-        // "tk-12": the query, "12" its one argument; its answer after the list's.
         type("2", controller, client)
         let queried = pump(timeout: 5) { controller.session.panelModel().rows.map(\.text) == ["tk-12", "tk-123", "tk-129"] }
         let model = controller.session.panelModel()
@@ -468,13 +410,10 @@ extension SelfTest {
               "\"tk-12\": the query's row too (\(model.rows.map(\.text))), asked with \"12\" (\(calls())), the footer naming it")
         snapshot("suggestions-command", in: snapshotDirectory)
         check(CandidatePanel.shared.isShowing && CandidatePanel.shared.view.model.rows.count == model.rows.count, "…drawn in the candidate panel")
-        // Tab: the rest of the first row, with its title ("With its title").
         check(press(controller, client, "\t", code: VirtualKey.tab) && client.inserted.last == " Fix login",
               "Tab inserts what wasn't typed of \"tk-12 Fix login\": \"\(client.inserted.last ?? "")\"")
 
-        // Code (its Python pack from Core/CodingPacks for the while): its rows with the same keys as everywhere (decision
-        // 31): the first chosen from the start, Return puts it in.
-        let python = coreFile("CodingPacks/python.json", for: "the Python pack from Core/CodingPacks")
+        let python = coreFile("CodingPacks/python.json", for: "the Python pack from the core's CodingPacks")
         if let python, let pack = try? Data(contentsOf: python), (try? SuggestionsShared.packs.keep(pack, language: "python")) != nil {
             SuggestionsShared.packsChanged()
             controller.services.suggestions.codingPacks = { SuggestionsShared.codingPacks }
@@ -498,10 +437,6 @@ extension SelfTest {
             check(false, "the Python pack from \(python.path)")
         }
 
-        // "@tk": no @ command (a Suggestions command is used by its prefix alone): never in the list, and "@tk" Esc does
-        // what "@tz" Esc does (no command has that name; "@t" is the start of others' as with "@tk"): what reaches the app
-        // (put in, or the keys it gets) is the same, nothing runs, nothing is said. (One @: ⏎ would do the first row, an
-        // AI one for a word; Esc leaves it as typed.)
         func typedAfterTheMagicKey(_ name: String) -> (listed: Bool, app: String, said: String) {
             controller.commitComposition(client)
             controller.activateServer(client)

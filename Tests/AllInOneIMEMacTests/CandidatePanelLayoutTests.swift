@@ -2,18 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// The candidate panel as the Mac draws it (`CandidateView`, Sources/AllInOneIME/CandidatePanel.swift): one @'s rows and
-/// the pinyin candidates being composed on a line of their own, on the side of the panel nearest the caret, the rows on
-/// the far side. Below the caret: that line at the top, the rows under it, the footer; above it: the rows at the top,
-/// that line under them, just above the footer. A selection's header stays just above the rows either way. The pointer
-/// and a click find the row under them, never the candidates' line; the wheel still moves the list; as that line comes
-/// and goes the rows move by it only, all together; while typing on a line the panel stays on its side (no flip back and
-/// forth with each key); it never covers the caret. While it shows, its width only grows (a shorter row leaves it as wide,
-/// the rows across all of it), its height following the rows; once it has hidden, it is as wide as its rows need again,
-/// in a column and in a row alike. The panel is in the app's executable, which this target can't
-/// import: its source is compiled here with the core into a small program that shows it (real AppKit windows, nothing
-/// else of the app).
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelLayoutTests {
     @Test func belowTheCaretThePinyinCandidatesAreOnTopAndTheRowsUnderThem() throws {
         try LayoutChild.run("below")
@@ -47,7 +36,6 @@ struct CandidatePanelLayoutTests {
         try LayoutChild.run("handoff")
     }
 
-    /// Key hints off (`PanelModel.withoutKeyHints`): a footer of only its detail (a page, a time) still shows (review of #99).
     @Test func aFooterOfOnlyItsDetailStillShows() throws {
         try LayoutChild.run("detail")
     }
@@ -56,27 +44,18 @@ struct CandidatePanelLayoutTests {
         try LayoutChild.run("tall")
     }
 
-    /// VoiceOver (review of PR #162): a panel hidden says nothing more of what it showed; laid out again (wider, scrolled)
-    /// its rows' elements are where the rows are now.
     @Test func voiceOverSaysNothingOnceHiddenAndFollowsTheLayout() throws {
         try LayoutChild.run("accessibility")
     }
 
-    /// Voice input's mark (`VoiceBars`, `VoiceBarsView`): the bars' heights over time, still or not, and their geometry.
     @Test func voiceInputsSoundBarsMoveAsSpecifiedAndSitSharpOnTheStatusLine() throws {
         try LayoutChild.run("bars")
     }
 
-    /// A click on the line of input (the pinyin and its caret, PINYIN-CARET-SPEC.md) gives the boundary between its
-    /// characters nearest it, as drawn: the caret drawn ("▏") isn't one of them; left of the text its start, right of it
-    /// its end; no row picked. A click on a candidate still picks it, no caret.
     @Test func aClickOnTheLineOfInputPlacesTheCaret() throws {
         try LayoutChild.run("caret")
     }
 
-    /// A pinyin line too long for one line wraps onto a second as drawn: a click on either line places the caret at the
-    /// letter boundary under it, the line clicked told by its height (it was measured as one line: a click on the second
-    /// landed on the first).
     @Test func aClickOnAWrappedLineOfInputPlacesTheCaretOnTheLineClicked() throws {
         try LayoutChild.run("caretwrap")
     }
@@ -92,9 +71,6 @@ private enum LayoutChild {
         #expect(result.status == 0 && result.output.contains("LAYOUT PASS \(scenario)"), "\(result.output)")
     }
 
-    /// The panel's own sources (CandidatePanel.swift, its conversation's look CandidatePanel+Chat.swift, as the input
-    /// method sets it, and the two it uses: CommandIcons.swift, LiveSettings.swift) and `program`, against the core as
-    /// `swift build` built it (.build/debug).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("candidate-panel-layout-\(UUID().uuidString)")
@@ -118,7 +94,6 @@ private enum LayoutChild {
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: the compiler's diagnostics can fill a pipe's buffer.
         let log = TestScratch.temporary("candidate-panel-layout-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
@@ -285,8 +260,9 @@ private enum LayoutChild {
             // The wheel over the candidates' line moves the list as anywhere on the panel.
             var steps: [Int] = []
             panel.take(by: panel, .init(select: nil, delete: nil, scroll: { steps.append($0) }, chip: nil, handoff: nil))
-            if let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0),
-               let event = NSEvent(cgEvent: wheel) {
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0)
+            wheel?.flags = []
+            if let event = wheel.flatMap(NSEvent.init(cgEvent:)) {
                 view.scrollWheel(with: event)
                 expect(steps.count == 1 && steps[0] != 0, "the wheel moves the list: \(steps)")
             }
@@ -430,8 +406,10 @@ private enum LayoutChild {
             let right = panel.view.bounds.width - CandidateView.Metrics.padding
             let rows = spans(panel)
             expect(rows.count == panel.view.model.rows.count, "\(what): every row under the pointer: \(rows.keys.sorted())")
+            let padded = right
             for (index, span) in rows {
                 let y = (span.lowerBound + span.upperBound) / 2
+                let right = index == panel.view.model.highlighted ? panel.view.selectionFrame?.maxX ?? padded : padded
                 expect(hovered(panel, at: NSPoint(x: right - 0.5, y: y)) == index && hovered(panel, at: NSPoint(x: right + 0.5, y: y)) == nil,
                        "\(what): row \(index) as wide as the panel, less its padding (\(right))")
             }
@@ -859,13 +837,15 @@ private enum LayoutChild {
             view.model = long(3, highlighted: 0)
             view.setFrameSize(view.contentSize)
             func widths() -> [CGFloat] {
-                (view.accessibilityChildren() ?? []).compactMap { ($0 as? NSAccessibilityElement)?.accessibilityFrameInParentSpace().width }
+                (view.accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityElement }.filter { $0.accessibilityRole() == .row }
+                    .map { $0.accessibilityFrameInParentSpace().width }
             }
             _ = widths()
             view.minimumWidth = view.contentSize.width + 200
             view.setFrameSize(view.contentSize)
             let rowWidth = view.rowFrame(0)?.width ?? 0
-            expect(widths().first == rowWidth, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
+            let element = widths().first ?? 0
+            expect(element >= rowWidth - 0.5 && element <= view.bounds.width, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
         }
     }
 

@@ -3,37 +3,8 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// Common's order (owner, 2026-11-29/30). The acceptance tests, written from the owner's words and the integrator's
-// contract by an author other than the implementation's (whose changes don't edit them).
-//
-// The owner fixed the Common page's order on 2026-11-29/30, for this and every later version: its FIRST section is the
-// request field ("Say what to change"), its SECOND the Magic key (the command trigger, `~` or `@` etc.), then Typing,
-// Commands and features, Clipboard history and Autocomplete. "A later reorganisation must fail a test."
-//
-// The contract: `enum CommonSection: CaseIterable { case request, magicKey, input, commands, clipboard, autocomplete }`
-// (in any order) and `SettingsPage.commonSections: [CommonSection]`, the order the Common page draws its sections; the
-// view draws Common by iterating that list. `SettingsSpot.magicKey` was there before (the settings search finds it).
-//
-// Seen here:
-//   1. `commonSections` is `request` first and `magicKey` second, then `input`, `commands`, `clipboard` and
-//      `autocomplete`, and lists every `CommonSection` exactly once; the Common page is drawn from that list (a
-//      `ForEach` over it in the input method's sources), so a page that draws its sections in another order fails too.
-//   2. The settings search, as the sidebar searches, finds the magic key's row first for "magic key" (the English
-//      interface) and "魔法键" (the Chinese one), with `@` or `~` as the trigger, and that row is on the Common page.
-//   3. The config key is unchanged: `commandTrigger`, every symbol it can be (`Config.commandTriggers`) written and read
-//      back, a file that names it read as it says.
-// Not seen here: the window as drawn (where the sections' titles, the field and the picker sit on screen), and what
-// each section holds.
-//
-// As Settings120MacTests does it, the input method's sources (an executable target, which can't be imported) are
-// compiled into a child process with main.swift's dispatch replaced: the child prints the sections' order, the
-// magic key row's page and what the search finds. Its home is a folder of the test's: nothing reads the user's config.
-// Until the contract's `CommonSection` and `commonSections` are there, that compile fails, and so do tests 1 and 2.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CommonOrderAcceptanceTests {
-    /// "section 0 is the request field, section 1 the Magic key": the first two of `commonSections`, and every section
-    /// of the page there exactly once (none left out, none drawn twice).
     @Test func theRequestFieldIsFirstAndTheMagicKeySecond() throws {
         let report = try CommonOrderChild.report.get()
         let sections = try #require(report["SECTIONS"], "the child didn't list Common's sections").split(separator: ",").map(String.init)
@@ -50,16 +21,12 @@ struct CommonOrderAcceptanceTests {
         #expect(sections.count == cases.count, "commonSections \(sections) isn't CommonSection's cases \(cases), each once")
     }
 
-    /// "then input, commands, clipboard, autocomplete": the whole order, fixed for every later version, so a section
-    /// moved, added or taken out fails here.
     @Test func theRestFollowInTheirOrder() throws {
         let report = try CommonOrderChild.report.get()
         let sections = try #require(report["SECTIONS"], "the child didn't list Common's sections").split(separator: ",").map(String.init)
         #expect(sections == CommonOrderChild.order, "Common's sections are \(sections), not \(CommonOrderChild.order)")
     }
 
-    /// "The view draws Common by iterating this list": the input method's sources draw the Common page with a `ForEach`
-    /// over `commonSections`, so the order the list says is the order on screen.
     @Test func theCommonPageIsDrawnFromThatList() throws {
         let sources = CommonOrderChild.repository.appendingPathComponent("Sources/AllInOneIME")
         let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
@@ -69,9 +36,6 @@ struct CommonOrderAcceptanceTests {
                 "no ForEach over commonSections in Sources/AllInOneIME: the Common page isn't drawn from the list")
     }
 
-    /// The settings search finds the magic key: "magic key" with the interface in English, "魔法键" in Chinese (each
-    /// row's title as the interface says it), the trigger `@` or `~`; the row is the first found (its title has the
-    /// words), and it lives on the Common page.
     @Test func theSearchFindsTheMagicKeyOnCommon() throws {
         let report = try CommonOrderChild.report.get()
         for (interface, query) in CommonOrderChild.searches {
@@ -87,9 +51,6 @@ struct CommonOrderAcceptanceTests {
         #expect(commonRows.contains("magicKey"), "Common's rows \(commonRows) don't include the magic key")
     }
 
-    /// The config key is unchanged: `commandTrigger`. Every symbol it can be (`~`, `@` and the rest) is written as that
-    /// key and read back as it was, through JSON and through the config file; a file that says `"commandTrigger": "~"`
-    /// (as an earlier version wrote it) reads as `~`.
     @Test func theCommandTriggerKeyRoundTrips() throws {
         #expect(Config.commandTriggers.contains("~") && Config.commandTriggers.contains("@"), "\(Config.commandTriggers)")
         let folder = TestScratch.temporary("common-order-\(UUID().uuidString)", isDirectory: true)
@@ -102,7 +63,6 @@ struct CommonOrderAcceptanceTests {
             let data = try JSONEncoder().encode(config)
             let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
             if trigger != "@" {
-                // @ is the default, which a file may leave out; every other symbol is written under the same key.
                 #expect(object["commandTrigger"] as? String == trigger, "\(trigger) isn't written as commandTrigger")
             }
             #expect(try JSONDecoder().decode(Config.self, from: data).commandTrigger == trigger, "\(trigger) isn't read back")
@@ -114,7 +74,6 @@ struct CommonOrderAcceptanceTests {
         #expect(try JSONDecoder().decode(Config.self, from: written).commandTrigger == "~", "a file's commandTrigger isn't read")
     }
 
-    /// `source` without its `//` comments (outside string literals): a comment naming the list doesn't draw it.
     static func withoutLineComments(_ source: String) -> String {
         source.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
             var inString = false, escaped = false
@@ -138,24 +97,19 @@ struct CommonOrderAcceptanceTests {
 private enum CommonOrderChild {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
-    /// Common's sections, top to bottom, as the owner fixed them (by case name).
     static let order = ["request", "magicKey", "input", "commands", "clipboard", "autocomplete"]
-    /// What is searched, with the interface in that language: the row's title as each says it.
     static let searches: [(interface: String, query: String)] = [("en", "magic key"), ("zh", "魔法键")]
-    /// The command triggers searched with ("`~` or `@` etc.").
     static let triggers = ["@", "~"]
 
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-    /// The child's lines, compiled and run once for every test: a tag and its keys (tab-separated) to the value.
     static let report: Result<[String: String], Error> = Result { try run() }
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("common-order-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("common-order-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: scratch) }
-        // The child's home: never the user's config.
         let home = scratch.appendingPathComponent("home", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         let executable = try compile(into: scratch)
@@ -188,7 +142,6 @@ private enum CommonOrderChild {
         return values
     }
 
-    /// main.swift as written up to its dispatch, then the harness, with the rest of Sources/AllInOneIME.
     static func compile(into scratch: URL) throws -> URL {
         let fm = FileManager.default
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
@@ -210,9 +163,6 @@ private enum CommonOrderChild {
         return executable
     }
 
-    /// What follows main.swift's `let arguments = …` in the child: SECTIONS (`commonSections`, by case name), CASES
-    /// (`CommonSection.allCases`), SPOT_PAGE (the magic key row's page), COMMON_SPOTS (Common's rows), and for each
-    /// argument (interface, trigger and query, tab-separated) FOUND: the rows the sidebar's search lists, in order.
     static let harness = #"""
 
 // MARK: - CommonOrderAcceptanceTests' child (in place of main.swift's dispatch)

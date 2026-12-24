@@ -2,23 +2,8 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The input controller's work moved off the main thread in 0.7.6, as the review of it found it (each test one finding):
-// a type-out stopped in a field that tells its text late (Chromium) settles later, from a task, and must still take its
-// typo out when the field is left, and type every key pressed meanwhile; what Accessibility tells (a password field
-// after a pause, the field's frame for autocomplete's gray text, the panel's window and caret) is read off the main
-// thread, and an answer for a placement, a field or a suggestion that is gone by then is not gone by; clipboard
-// history's writes are done before the input method ends on SIGTERM.
-//
-// The input method's code isn't a library: Sources/AllInOneIME is compiled into a child process with main.swift's
-// dispatch replaced, as AnchorReentrancyTests does it, once for all of them. Its fields are the child's own; what
-// Accessibility answers is the child's (`AllInOneIMEInputController.anchorReaders`, `focusedFieldReaders`). Nothing
-// is typed into another app; the panel and the gray text are drawn invisible.
-
 @Suite(.serialized)
 struct ControllerOffMainTests {
-    /// A type-out with a typo in a field that tells its text 60 ms late, the field left (another field focused) while
-    /// the typo is in it and the field doesn't tell it yet: the typo is still taken out, in that field, once it tells it;
-    /// the rest isn't typed.
     @Test func leavingTheFieldWhileTheStopSettlesStillTakesTheTypoOut() throws {
         let report = try ControllerOffMainChild.run("blur")
         let typed = report["typed"] ?? ""
@@ -29,8 +14,6 @@ struct ControllerOffMainTests {
         #expect(report["typingOut"] == "false", "still typing out: \(report)")
     }
 
-    /// The same typo, the field telling it late, and three letters typed 15 ms apart while the stop settles: every key is
-    /// typed once it settles, after the rest, in order, as the same keys typed after a type-out would be.
     @Test func keysTypedWhileTheStopSettlesAreTypedOnceItDoes() throws {
         let control = try ControllerOffMainChild.run("control")
         let report = try ControllerOffMainChild.run("keys")
@@ -42,8 +25,6 @@ struct ControllerOffMainTests {
         #expect(report["typingOut"] == "false" && report["fixKept"] == "true", "\(report)")
     }
 
-    /// A letter and then ⏎ while the stop settles: ⏎ can't wait (the app may have to have it: a chat's send), so the stop
-    /// settles at once with the field as it looks, the letter goes in first, then ⏎, as the same keys after a type-out.
     @Test func returnWhileTheStopSettlesSettlesItAndNoKeyIsLost() throws {
         let control = try ControllerOffMainChild.run("control-return")
         let report = try ControllerOffMainChild.run("keys-return")
@@ -51,28 +32,19 @@ struct ControllerOffMainTests {
         let after = control["typed"] ?? ""
         let typed = report["typed"] ?? ""
         #expect(!after.isEmpty && typed.hasSuffix(after), "the field holds \"\(typed)\", not ending in \"\(after)\"")
-        // Settled at once, a typo the field didn't tell yet may stay: one character off at most, nothing lost.
         let text = String(typed.dropLast(after.count))
         #expect(ControllerOffMainChild.oneEditApart(text, ControllerOffMainChild.intended), "the text typed out is \"\(text)\"")
         #expect(report["typingOut"] == "false" && report["fixKept"] == "true", "\(report)")
     }
 
-    /// The field read once typing pauses (autocomplete's, Code's words): whether it is a password field is asked of
-    /// Accessibility off the main thread (it may wait half a second on an app slow to answer), and the read still comes.
     @Test func thePauseReadAsksAccessibilityOffTheMainThread() throws {
         let report = try ControllerOffMainChild.run("pause")
         #expect(report["onMain"] == "0", "Accessibility asked on the main thread \(report["onMain"] ?? "?") times: \(report)")
         #expect(Int(report["offMain"] ?? "") ?? 0 >= 1, "never asked: \(report)")
         #expect(report["read"] == "true", "the field's read after the pause never came: \(report)")
-        // Asked of the app being typed in (the field's), not of whichever app's element is focused system-wide.
         #expect(Int(report["ofTheFieldsApp"] ?? "") ?? 0 >= 1 && report["ofAnother"] == "0", "\(report)")
     }
 
-    /// Whether the field is a password field, asked as it takes the focus (`SessionOutput.readPasswordField`): asked of
-    /// the app being typed in, off the main thread; where no app is told, or none runs by its id, the answer is
-    /// "can't tell", never "none" (the review of 0.7.6's privacy fixes, 4A: the system-wide focused element was asked,
-    /// which as the focus goes from one app to another may still be the app's before). And never while secure input is
-    /// on (4B).
     @Test func thePasswordFieldIsAskedOfTheAppBeingTypedIn() throws {
         let report = try ControllerOffMainChild.run("password-field")
         #expect(report["onMain"] == "0" && report["ofTheFieldsApp"] == "1" && report["ofAnother"] == "0", "\(report)")
@@ -80,8 +52,6 @@ struct ControllerOffMainTests {
         #expect(report["askedInSecureInput"] == "0", "Accessibility asked while secure input is on: \(report)")
     }
 
-    /// Clear History just before SIGTERM (an update, `make install`, logging out), its deletion still queued behind a
-    /// slow read: done before the input method ends, which is within the termination's two seconds.
     @Test func clearHistoryJustBeforeSIGTERMIsDone() throws {
         let folder = TestScratch.temporary("offmain-terminate-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -97,9 +67,6 @@ struct ControllerOffMainTests {
         #expect(took < 10, "\(took) s")
     }
 
-    /// Autocomplete's gray text asks Accessibility for the field's frame off the main thread. A suggestion taken down and
-    /// another shown (another field) before the first's answer comes: the first's answer isn't the second's frame, and
-    /// the first field isn't asked again for the second's place; the second's answer is kept.
     @Test func aStaleFieldFrameIsNotTakenForTheNewerSuggestion() throws {
         let report = try ControllerOffMainChild.run("ghost")
         #expect(report["shown"] == "true", "the gray text never showed (no screen?): \(report)")
@@ -107,8 +74,6 @@ struct ControllerOffMainTests {
         #expect(report["firstAskedAgain"] == "false", "the first field was asked for the second's place: \(report)")
     }
 
-    /// The window's frame read off the main thread for the panel's first placement in a field, its answer in while that
-    /// placement still asks the field (an app slow over XPC runs the run loop): it is still learned.
     @Test func theWindowFrameToldDuringTheFirstPlacementIsLearned() throws {
         let report = try ControllerOffMainChild.run("window")
         #expect(report["asked"] == "1", "\(report)")
@@ -116,8 +81,6 @@ struct ControllerOffMainTests {
         #expect(report["window"] == "learned", "the window's frame was dropped: \(report)")
     }
 
-    /// Without Accessibility allowed, the panel's placement never reads it (nothing would come) and isn't redone for
-    /// the nothing that came: one placement, the field asked once.
     @Test func withoutAccessibilityThePanelIsPlacedOnce() throws {
         let report = try ControllerOffMainChild.run("untrusted")
         #expect(report["shown"] == "true", "\(report)")
@@ -129,14 +92,12 @@ struct ControllerOffMainTests {
 enum ControllerOffMainChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
-    /// What the type-outs type (as the child's harness has it).
     static let intended = "Thanks for the quick reply, I will look into it tomorrow morning and get back to you."
 
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// Whether `a` and `b` are the same, or one character substituted, added or left out (the self-test's `oneEditApart`).
     static func oneEditApart(_ a: String, _ b: String) -> Bool {
         let (x, y) = (Array(a), Array(b))
         if x == y { return true }
@@ -145,7 +106,6 @@ enum ControllerOffMainChild {
         return max(x.count, y.count) - min(prefix + suffix, min(x.count, y.count)) <= 1
     }
 
-    /// The child run in `way`: its "REPORT key=value" lines.
     static func run(_ way: String) throws -> [String: String] {
         let result = try launch([way])
         guard result.status == 0 else { throw Failure(description: "the child (\(way)) failed (\(result.status)):\n\(result.output)") }
@@ -199,30 +159,39 @@ enum ControllerOffMainChild {
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
         let mainFile = scratch.appendingPathComponent("main.swift")
-        // KeptDraftControllerTests' ways run in the same child (one compile for both suites).
         let tap = """
         if let way = arguments.first, way.hasPrefix("tap-") {
             MainActor.assumeIsolated { TapCheck.run(way) }
+            exit(0)
+        }
+        if let way = arguments.first, way.hasPrefix("round-") {
+            MainActor.assumeIsolated { UpdateRound.run(way) }
             exit(0)
         }
 
         """
         try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + harness)
             .write(to: mainFile, atomically: true, encoding: .utf8)
+        let fake = scratch.appendingPathComponent("FakeAccessibility.swift")
+        try MagicChordOutsideFieldAcceptanceTests.fakeAccessibility.write(to: fake, atomically: true, encoding: .utf8)
+        let round = scratch.appendingPathComponent("UpdateRound.swift")
+        try UpdateRoundHarness.swift.write(to: round, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in
-                file.lastPathComponent == "KeyGuard.swift"
-                    ? try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch) : file.path
+                switch file.lastPathComponent {
+                case "KeyGuard.swift": try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch)
+                case "MagicChordSharing.swift": try SharedCombinationHarness.copySharing(file, to: scratch)
+                default: file.path
+                }
             }.sorted()
         let executable = scratch.appendingPathComponent("offmain")
-        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
+        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path, fake.path, round.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else { throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(swift.output)") }
         return executable
     }
 
-    /// After main.swift's `let arguments = …`: the child's fields and its ways.
     static let harness = #"""
 
     /// A text field that tells its text and caret `lag` seconds late (Chromium's), each change in the order made: what it
@@ -237,6 +206,7 @@ enum ControllerOffMainChild {
         var rect = NSRect(x: 420, y: 560, width: 1, height: 18)
         var app = "com.example.offmain"
         var asked = 0
+        var caret: NSRange?
 
         func insertText(_ string: Any!, replacementRange: NSRange) {
             let text = (string as? NSAttributedString)?.string ?? string as? String ?? ""
@@ -252,7 +222,7 @@ enum ControllerOffMainChild {
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {}
         func selectedRange() -> NSRange {
             asked += 1
-            return NSRange(location: (told as NSString).length, length: 0)
+            return caret ?? NSRange(location: (told as NSString).length, length: 0)
         }
         func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
@@ -328,9 +298,10 @@ enum ControllerOffMainChild {
             config.setOrder([Language.english])
             config.typeOutMistakes = true
             config.autocomplete = false
-            // No Raycast scripts of the Mac's: Spotlight isn't asked (it finds Core/Examples/extensions' `@wordcount` in
-            // every copy of this repository there), nor are the folders an earlier child found read back (UserDefaults
-            // are every child's, CFFIXED_USER_HOME doesn't move them): a rebuild took them in, in time for an "@" or not.
+            // No Raycast scripts of the Mac's: Spotlight isn't asked (it finds the core's checkout's
+            // Examples/extensions' `@wordcount` in every copy of this repository there), nor are the folders an earlier
+            // child found read back (UserDefaults are every child's, CFFIXED_USER_HOME doesn't move them): a rebuild
+            // took them in, in time for an "@" or not.
             config.findRaycastScripts = false
             LiveExtensions.shownFound = []
             controller.services.loadSettings = { config }
@@ -590,7 +561,8 @@ enum ControllerOffMainChild {
         case "untrusted": OffMain.untrusted()
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")
         default:
-            guard KeptDrafts.run(arguments.first ?? "") else {
+            guard KeptDrafts.run(arguments.first ?? "") || Stable079KeptDrafts.run(arguments.first ?? "")
+                || DraftClickAway.run(arguments.first ?? "") else {
                 print("FAIL way \(arguments.first ?? "")")
                 exit(3)
             }

@@ -1,32 +1,46 @@
 import AllInOneIMECore
 import CoreGraphics
+import Foundation
 
-/// What `ConversationWalk` read above a chat's composer, piece by piece, and the messages it makes of them where they are
-/// rows of a list: a message is a row, its sender and its text once (0.7.7, revision 7). Where the pieces are no list's
-/// rows, nothing can tell where one message ends: the reader says lines then (`FrontContext.Source.conversation`'s
-/// `rows`).
 public enum ConversationRows {
-    /// A piece of text as the walk read it: the row of the list it is in (numbered as the walk came to them, last row
-    /// first), whether it is in a link (a link may show again a text its message shows: Slack's), and whether it is a
-    /// label (a button's title: a sender's name, before its message's text; the buttons after it are reactions and
-    /// actions); a row's text's frame, where it tells one (`side`).
     public struct Piece: Equatable, Sendable {
         public var text: String
         public var row: Int?
         public var link = false
         public var label = false
         public var frame: CGRect?
+        public var sent: Date?
 
-        public init(text: String, row: Int? = nil, link: Bool = false, label: Bool = false, frame: CGRect? = nil) {
+        public init(text: String, row: Int? = nil, link: Bool = false, label: Bool = false, frame: CGRect? = nil,
+                    sent: Date? = nil) {
             (self.text, self.row, self.link, self.label, self.frame) = (text, row, link, label, frame)
+            self.sent = sent
         }
     }
 
-    /// The messages `pieces` (as the walk read them: nearest the field first) are, oldest first, one a line: each row's
-    /// pieces in their order, its labels before its first text only, a link's text left out where another piece of the
-    /// row shows it, line breaks as spaces. Pieces in no row are none. A bubble chat's, where `list` (the list's frame)
-    /// tells both sides (`side`): "them: …" and "me: …", as a screenshot's transcript (`ChatTranscript`).
-    public static func messages(_ pieces: [Piece], list: CGRect? = nil) -> [String] {
+    public static func messages(_ pieces: [Piece], list: CGRect? = nil, timeZone: TimeZone = .current) -> [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var day: String?
+        return told(pieces, list: list).flatMap { row -> [String] in
+            let speaker = row.message.speaker
+            let line = speaker != .unknown ? "\(speaker.rawValue): \(row.message.text)" : row.message.text
+            guard let its = row.sent.map({ dayLine($0, calendar) }), its != day else { return [line] }
+            day = its
+            return [its, line]
+        }
+    }
+
+    public static func spoken(_ pieces: [Piece], list: CGRect? = nil) -> [ChatTranscript.Message] {
+        told(pieces, list: list).map(\.message)
+    }
+
+    private struct Told {
+        var message: ChatTranscript.Message
+        var sent: Date?
+    }
+
+    private static func told(_ pieces: [Piece], list: CGRect?) -> [Told] {
         var rows: [[Piece]] = []
         var current: Int?
         for piece in pieces.reversed() {
@@ -38,14 +52,28 @@ public enum ConversationRows {
         let sides = rows.map { side(of: $0, in: list) }
         let labelled = sides.contains(.them) && sides.contains(.me)
         return zip(rows, sides).compactMap { row, side in
-            message(row).map { labelled && side != .unknown ? "\(side.rawValue): \($0)" : $0 }
+            message(row).map { text in
+                Told(message: ChatTranscript.Message(speaker: labelled ? side : .unknown, text: text), sent: row.first?.sent)
+            }
         }
     }
 
-    /// The side of a bubble chat a row's texts (not its labels, nor its links': a time in the avatars' column) are on,
-    /// by where they lie across `list`: the other party's within its left part (from its first fifth, short of its last
-    /// sixth), the user's reaching its right edge from past its first fifth; else, and where frames aren't told, unknown
-    /// (a layout of full-width rows, Slack's: its texts all from the left).
+    private static let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    private static func dayLine(_ date: Date, _ calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
+        guard let year = parts.year, let month = parts.month, let day = parts.day, let weekday = parts.weekday else { return "" }
+        return weekdays[weekday - 1] + String(format: " %04d-%02d-%02d", year, month, day)
+    }
+
+    private static let sentTimes: Range<TimeInterval> = 1_000_000_000..<4_102_444_800
+
+    public static func sent(_ id: String?) -> Date? {
+        guard isMessageID(id), let stamp = id?.split(separator: "_").last?.split(separator: ".").first,
+              let seconds = TimeInterval(stamp), sentTimes.contains(seconds) else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+
     static func side(of row: [Piece], in list: CGRect?) -> ChatTranscript.Speaker {
         let frames = row.filter { !$0.label && !$0.link }.compactMap(\.frame)
         guard let list, list.width > 0, let first = frames.first else { return .unknown }
@@ -55,12 +83,26 @@ public enum ConversationRows {
         return minX < 0.2 && maxX < 0.85 ? .them : .unknown
     }
 
-    /// Whether `app` (a bundle id, any case) shows a conversation in a native list as bubbles, the other party's on the
-    /// left and the user's on the right: WeChat, Messages, WhatsApp, Telegram. Only theirs are told apart by side
-    /// (`ConversationWalk.tellsSides`; a per-app rule, rule 1: the owner's decision of 2026-12-15): never Slack's or
-    /// another app's whose texts all start from the left, where a long message and a timestamp in the avatars' column
-    /// look like both sides.
+    static func newestIsMine(_ pieces: [Piece], in list: CGRect?) -> Bool {
+        guard let row = pieces.first(where: { $0.row != nil && !$0.label && !$0.link })?.row else { return false }
+        return side(of: pieces.filter { $0.row == row }, in: list) == .me
+    }
+
+    static func standsInTheMiddle(_ row: ArraySlice<Piece>, of list: CGRect) -> Bool {
+        let frames = row.compactMap(\.frame)
+        guard let first = frames.first else { return false }
+        return abs(frames.dropFirst().reduce(first) { $0.union($1) }.midX - list.midX) <= list.width * 0.02
+    }
+
     public static func isBubbleChat(_ app: String) -> Bool { bubbleChats.contains(app.lowercased()) }
+
+    static func messageRow(in app: String) -> ((String?) -> Bool)? {
+        switch app.lowercased() {
+        case "com.tinyspeck.slackmacgap": isMessageID
+        case "com.hnc.discord", "com.hnc.discordptb", "com.hnc.discordcanary": { $0?.hasPrefix("chat-messages-") == true }
+        default: nil
+        }
+    }
 
     static let bubbleChats: Set<String> = [
         "com.tencent.xinwechat", "com.apple.mobilesms", "net.whatsapp.whatsapp", "ru.keepcoder.telegram",
@@ -80,10 +122,6 @@ public enum ConversationRows {
         return text.isEmpty ? nil : text
     }
 
-    /// Whether a list's item's DOM id is a message's: it ends in its time, seconds since 1970 (ten digits or so, not all
-    /// noughts), a dot and their fraction (Slack's `message-list_1700000000.000100`). Where some items of a list tell
-    /// one, those are its messages, and the others are not: a day's divider and its pinned date, the conversation's
-    /// foreword, a spacer.
     public static func isMessageID(_ id: String?) -> Bool {
         guard let last = id?.split(separator: "_").last else { return false }
         let parts = last.split(separator: ".", omittingEmptySubsequences: false)

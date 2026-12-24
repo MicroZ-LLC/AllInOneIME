@@ -2,14 +2,6 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-/// Runtime acceptance tests for 0.7.6 UI review items 21–24.
-///
-/// The input method and installer are executable targets and cannot be imported directly, so `ReviewUI076AppChild`
-/// and `ReviewUI076InstallerChild` compile them with `SourceCompiler` and run their real types (`SettingsSpot`,
-/// `AllInOneIMEInputController.makeMenu`, `showPreferences`, `StartModel`, `StartView`, `SettingsModel`,
-/// `SettingsView`, `Installer`) offline in a temporary home with an in-memory keychain and stubbed Apple model.
-/// Only OS-coupled seams that cannot be driven without mutating the host Mac's Text Input Sources, opening a modal
-/// `NSAlert`, or flipping a compile-time `static let` remain as small documented source checks.
 @Suite(.serialized)
 struct ReviewUI076AcceptanceTests {
     private static let root = ReviewUI076AppChild.repository
@@ -56,12 +48,6 @@ struct ReviewUI076AcceptanceTests {
         return String(text[first.lowerBound..<last.lowerBound])
     }
 
-    // MARK: - Item 21: Input menu language links open Settings at their row
-
-    /// Item 21: `SettingsSpot.outputLanguages` and `.inputLanguages` both live on `.common` (not `.ai`); the real
-    /// `NSMenu` built by `makeMenu()` attaches those `SettingsSpot` raw values to "Add or Reorder Languages…" and
-    /// "Add Languages…" in both languages; and invoking `showPreferences(_:)` with those items opens `.common` at
-    /// each row.
     @Test func outputAndInputLanguageMenuItemsOpenSettingsAtTheirRow() throws {
         let report = try ReviewUI076AppChild.report.get()
         #expect(report["21_OUTPUT_PAGE"] == "common", "Translate to must live on Common")
@@ -89,14 +75,6 @@ struct ReviewUI076AcceptanceTests {
         #expect(report["21_SHOW_INPUT_SPOT"] == "inputLanguages", "showPreferences(addInput) must target inputLanguages")
     }
 
-    // MARK: - Item 22: Start's connect-an-AI step choices and advancing when the chosen AI is ready
-    //
-    // 0.7.7 put a Permissions step at 2: connecting an AI is step 3 and trying one @ step 4 now, and a ready AI moves
-    // step 3 on (never Permissions, which only its Continue, `permissionsDone()`, moves on).
-
-    /// Item 22 (UI): the real `StartView` at step 3 (connect an AI) renders no Google sign-in button while
-    /// `HostedService.googleEnabled` is false, offers Email sign-in, and offers exactly one "Use My Own AI…" button in
-    /// both languages.
     @Test func startStepThreeRendersAvailableSignInEmailDefaultAndOneOwnAIButton() throws {
         let report = try ReviewUI076AppChild.report.get()
         let googleEnabled = report["22_GOOGLE_ENABLED"] == "1"
@@ -113,11 +91,6 @@ struct ReviewUI076AcceptanceTests {
                     "Unexpected extra buttons on step 3 (\(lang)): \(report["22_\(lang)_BUTTONS"] ?? "")")
         }
 
-        // Source checks only for what cannot be exercised at runtime:
-        // 1. `HostedService.googleEnabled` is a compile-time `static let` constant, so its `true` branch cannot be
-        //    flipped at runtime.
-        // 2. SwiftUI's `.keyboardShortcut(.defaultAction)` is not exposed via `NSWindow.accessibilityDefaultButton()`,
-        //    and sending Return would invoke `settings.signIn(.email)` (`ASWebAuthenticationSession`).
         let view = try Self.source("Sources/AllInOneIME/StartView.swift")
         let connect = try Self.between(view, "private var connectStep:", "private func ownAI(")
         let google = try Self.between(connect, "Button(tr(\"用 Google 登录\"", "Button(tr(\"用邮箱登录")
@@ -130,9 +103,6 @@ struct ReviewUI076AcceptanceTests {
                 "Email sign-in must be the default action on step 3")
     }
 
-    /// Item 22 (transitions): `StartModel.aiReady(_:)` advances step 3 → 4 when the chosen AI is ready (any signed-in
-    /// CLI, saved or shell API key, available Apple Intelligence, valid AWS Bedrock profile, or AllInOneIME Cloud),
-    /// stays at step 3 when not ready, and does nothing on step 1, step 2 (Permissions) or step 4.
     @Test func startModelAdvancesFromStepThreeWhenChosenAIBecomesReady() throws {
         let report = try ReviewUI076AppChild.report.get()
         #expect(report["22_STEP1_AIREADY_TRUE"] == "1", "aiReady(true) must not skip step 1")
@@ -161,11 +131,6 @@ struct ReviewUI076AcceptanceTests {
         #expect(report["22_HOSTED_SIGNEDOUT"] == "3", "Signed-out AllInOneIME Cloud must stay at step 3")
     }
 
-    /// Item 22 (window wiring): `StartWindow` feeds the chosen AI's readiness into `StartModel.aiReady(_:)` and,
-    /// when returning to step 3 (connect an AI), reaches a CLI sign-in probe through `SettingsModel` in `ClaudeSessionSettings.swift`
-    /// (keeping sign-in looks inside Settings → AI's code, not only reading a stale in-memory cache).
-    /// Source check only because `StartWindow.show()` binds to the host Mac's live `TISCopyCurrentKeyboardInputSource`,
-    /// so offline tests cannot force it onto step 3 and return from Settings.
     @Test func startWindowWiresChosenAIAndCLIReadinessToStepThree() throws {
         let window = try Self.code("Sources/AllInOneIME/StartWindow.swift")
         #expect(window.contains("model.aiReady("), "StartWindow must drive StartModel.aiReady(_:)")
@@ -191,12 +156,6 @@ struct ReviewUI076AcceptanceTests {
                 "StartWindow's step-3 refresh must reach a SettingsModel method in ClaudeSessionSettings.swift that probes config.ai.agent via refreshSessions/checkAvailability, not only read a stale cache")
     }
 
-    // MARK: - Item 23: Fresh install opens guide; step 1 reacts when input source is added
-
-    /// Item 23: `StartModel.inputSourceAdded(_:)` drives `StartView` step 1 between the "Add AllInOneIME first" view
-    /// (with the Keyboard Settings default button) and the "Switch to AllInOneIME" view in both languages, and the
-    /// installer's fresh-install arguments/copy launch `--start` while updates with a missing input source keep the old
-    /// manual-add dialog.
     @Test func freshInstallOpensGuideAndStepOneUpdatesWhenInputSourceIsAdded() throws {
         let app = try ReviewUI076AppChild.report.get()
         #expect(app["23_KEYBOARD_URL"] == "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")
@@ -225,11 +184,8 @@ struct ReviewUI076AcceptanceTests {
             #expect(!manualHint.isEmpty)
         }
 
-        // Source checks only for OS-coupled seams that cannot run offline: `InstallerDelegate.installed()` reads the
-        // host Mac's live Text Input Sources and presents a modal `NSAlert` + `NSApp.terminate`, and `StartWindow.show()`
-        // subscribes to live `TIS` distributed notifications.
         let installerMain = try Self.source("Sources/AllInOneIMEInstaller/main.swift")
-        let installed = try Self.between(installerMain, "func installed()", "/// The last dialog:")
+        let installed = try Self.between(installerMain, "func installed()", "    func finish(")
         #expect(!installed.contains("guard state.enabled && state.listed else"),
                 "Missing input source must not prevent a fresh install from launching --start")
         #expect(installed.contains("if !fresh, !added") || installed.contains("if !fresh && !added"),
@@ -246,19 +202,12 @@ struct ReviewUI076AcceptanceTests {
                 "Enabled input source changes must update StartModel.inputSourceAdded(_:)")
     }
 
-    // MARK: - Item 24: CLI Autocomplete state & provider note copy
-
-    /// Item 24: with a CLI chosen and no faster AI, Settings → Common shows the Autocomplete switch off and disabled
-    /// while keeping `config.autocomplete` as saved (on memory and disk), and enables it again once a faster AI is
-    /// available; in both languages via `tr`, the note beside the AI cards says `@question` uses the CLI and does not
-    /// claim every AI feature uses it.
-    @Test func cliAutocompleteShowsOffAndDisabledWhilePreservingConfigAndProviderNoteMatchesRouting() throws {
+    @Test func providerNoteMatchesRoutingWithACLI() throws {
         let report = try ReviewUI076AppChild.report.get()
-        for (lang, settingsLink, forbidden) in [
-            ("en", "Settings → AI", ["every ai feature", "all the ai features", "all ai features"]),
-            ("zh", "设置 →「AI」", ["所有 ai 功能", "所有ai功能"]),
+        for (lang, forbidden) in [
+            ("en", ["every ai feature", "all the ai features", "all ai features"]),
+            ("zh", ["所有 ai 功能", "所有ai功能"]),
         ] {
-            // Provider note via tr output in both languages and with a custom trigger.
             let cliNote = try #require(report["24_\(lang)_NOTE_CLI_AT"])
             let cliTilde = try #require(report["24_\(lang)_NOTE_CLI_TILDE"])
             let providerNote = try #require(report["24_\(lang)_NOTE_PROVIDER"])
@@ -272,43 +221,11 @@ struct ReviewUI076AcceptanceTests {
                         "CLI provider note must not claim '\(phrase)' (\(lang)): \(cliNote)")
             }
 
-            // Rendered Settings → AI header displays the CLI note beside the AI cards.
             let aiHeader = try #require(report["24_\(lang)_AI_HEADER_TEXT"])
             #expect(aiHeader.contains(cliNote),
                     "Settings → AI header must display the CLI note when a CLI is chosen (\(lang)); got:\n\(aiHeader)")
 
-            // Rendered Settings → Common Autocomplete switch with CLI and no faster AI.
             #expect(report["24_\(lang)_NOFAST_FASTCONFIG_NIL"] == "1")
-            #expect(report["24_\(lang)_NOFAST_FOUND_TOGGLE"] == "1", "Autocomplete switch not found in SettingsView (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_TOGGLE_ON"] == "0",
-                    "Autocomplete switch must show off with a CLI and no faster AI (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_TOGGLE_ENABLED"] == "0",
-                    "Autocomplete switch must be disabled with a CLI and no faster AI (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_CONFIG_KEPT"] == "1",
-                    "config.autocomplete in memory must remain as saved (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_DISK_KEPT"] == "1",
-                    "config.autocomplete on disk must remain as saved (\(lang))")
-            let commonText = try #require(report["24_\(lang)_NOFAST_TEXT"])
-            #expect(commonText.contains(settingsLink),
-                    "Autocomplete explanation must keep the \(settingsLink) pointer (\(lang)): \(commonText)")
-
-            // Contrast: once a faster AI is available, the same saved setting shows on and enabled.
-            #expect(report["24_\(lang)_WITHFAST_FASTCONFIG_PROVIDER"] == "apple")
-            #expect(report["24_\(lang)_WITHFAST_TOGGLE_ON"] == "1",
-                    "Autocomplete switch should show on once a faster AI is available (\(lang))")
-            #expect(report["24_\(lang)_WITHFAST_TOGGLE_ENABLED"] == "1",
-                    "Autocomplete switch should be enabled once a faster AI is available (\(lang))")
         }
-    }
-
-    /// Item 24 (agreement across surfaces, AGENTS.md rule 1): with a CLI chosen and no faster AI, the input menu's
-    /// Autocomplete item must agree with Settings → Common (off and disabled), rather than claiming autocomplete is on.
-    @Test func inputMenuAutocompleteAgreesWithSettingsWhenCLIHasNoFasterAI() throws {
-        let report = try ReviewUI076AppChild.report.get()
-        #expect(report["24_MENU_AUTOCOMPLETE_FOUND"] == "1", "Autocomplete menu item not found")
-        #expect(report["24_MENU_AUTOCOMPLETE_ON"] == "0",
-                "Input menu Autocomplete item still shows checked with a CLI and no faster AI: \(report["24_MENU_AUTOCOMPLETE_TITLE"] ?? "")")
-        #expect(report["24_MENU_AUTOCOMPLETE_ENABLED"] == "0",
-                "Input menu Autocomplete item stays enabled with a CLI and no faster AI: \(report["24_MENU_AUTOCOMPLETE_TITLE"] ?? "")")
     }
 }

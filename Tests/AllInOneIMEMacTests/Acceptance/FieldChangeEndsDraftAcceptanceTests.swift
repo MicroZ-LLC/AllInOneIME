@@ -2,38 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// 0.7.6 bug (the on-screen check): a live draft follows the focus into another field. Google Chrome, a page with two
-// text fields A and B: `nihao` typed in A (the panel shows the pinyin), then B focused with no real mouse event (an AX
-// press, `focus()`, a script). Chrome keeps one IMK client for every field of a page, so no `deactivateServer` and no
-// `activateServer` come, and the global mouse monitor sees no click: the panel stays, and Space puts 你好 into B.
-//
-// As the spec has it (0.7.6's CHANGELOG: a draft never shows in or goes into another field): while a draft is live
-// (pinyin composed, or a command's draft with its panel) in an app that tells its fields, the focused element
-// Accessibility tells (`DraftKeeper.readers.identity`, a `FieldIdentity`) becoming a different element than the one the
-// draft was started in ends the draft as a click (`pointerDown`) does: what is composed and not confirmed goes, nothing
-// of it in, the panel hidden; before a key a person types next (here within a second) can act on it in the new
-// field. No element told (nil: WeChat, which tells no field; Accessibility not allowed; a page whose focus is no text
-// element), then or now, changes nothing: WeChat's drafts still survive ⌘Tab and come back in the chat box. A real
-// click still ends the draft as before; the self-test's fields (`clientOverride`) are never asked of Accessibility; a
-// draft kept for a field that lost the focus (`deactivateServer`) is left to its own path; once the draft ends, nothing
-// more is asked of Accessibility for it.
-//
-// The ways run in a child of their own: Sources/AllInOneIME compiled with main.swift's dispatch replaced, as
-// ControllerOffMainTests does it, with that suite's harness and KeptDraftControllerTests' (their fields, their
-// controllers, the Mac's answers replaced: `DraftKeeper.shared.readers`, the element told counted here) and this
-// one's ways. The page is one field object of the child's own (one IMK client for A and B, as Chrome's); which of its
-// fields has the focus is what the child's Accessibility tells ("A", "B", or none). Pinyin is typed with a stand-in for
-// librime (`FieldChangeEngine`: `nihao` → 你好, `wo` → 我); nothing is typed into another app, the panel is drawn
-// invisible, no AI is asked.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct FieldChangeEndsDraftAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try FieldChangeEndsDraftChild.run(way) }
 
-    /// The report's case and the @ list's: in Chrome (and in a native app's window, whose text fields share one
-    /// controller too) the focus moves from A to B with nothing told but Accessibility's focused element. The draft
-    /// ends (not kept for later), the panel goes, nothing of it is in the field; the key that would have put it in
-    /// (Space on the pinyin, → on the @ list's typed text) puts nothing of it into B.
     @Test(arguments: [("pinyin", "com.google.Chrome"), ("command", "com.google.Chrome"),
                       ("pinyin", "com.apple.TextEdit"), ("command", "com.apple.TextEdit")])
     func anotherFieldFocusedWithoutAClickEndsTheDraft(_ kind: String, _ app: String) throws {
@@ -52,8 +24,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
         #expect(report["composingAfterKey"] == "false" && report["panelAfterKey"] == "false", "\(report)")
     }
 
-    /// Must stay: the focus still in A (Accessibility telling the same element, each answer a new but equal value):
-    /// the draft stays live, and the key puts it in as before.
     @Test(arguments: ["pinyin", "command"]) func theSameFieldKeepsTheDraft(_ kind: String) throws {
         let report = try Self.run("same:\(kind):com.google.Chrome")
         #expect(report["composingInA"] == "true" && report["panelInA"] == "true", "premise: \(report)")
@@ -66,9 +36,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
         }
     }
 
-    /// Nil identity changes nothing: WeChat (it tells no field, Accessibility allowed) all along; a field told when the
-    /// draft started and none now (a page whose focus is no text element); none told when it started (Accessibility not
-    /// allowed then) and a field now. The draft stays live, and Space puts 你好 in.
     @Test(arguments: ["wechat", "to-none", "from-none"]) func noElementToldChangesNothing(_ way: String) throws {
         let report = try Self.run("none:\(way)")
         #expect(report["composingInA"] == "true" && report["panelInA"] == "true", "premise: \(report)")
@@ -77,8 +44,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
         #expect(report["typed"] == "你好", "\(report)")
     }
 
-    /// Must stay: a WeChat draft survives ⌘Tab (its field left: kept) and shows again back in the chat box, nothing of
-    /// it typed meanwhile; Space then puts it in.
     @Test func aWeChatDraftStillSurvivesCommandTab() throws {
         let report = try Self.run("wechat-away")
         #expect(report["keptOnLeave"] == "true" && report["keptWhileAway"] == "true", "\(report)")
@@ -86,9 +51,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
         #expect(report["typed"] == "你好", "\(report)")
     }
 
-    /// Must stay: a draft kept for the field that lost the focus (`deactivateServer`) is the kept-draft path's: another
-    /// element told while it is kept (with no other controller activated) doesn't end it, and back in its field (the
-    /// same element, the caret where it was) it shows again.
     @Test func aKeptDraftIsLeftToItsOwnPath() throws {
         let report = try Self.run("kept")
         #expect(report["keptOnLeave"] == "true", "premise: \(report)")
@@ -97,16 +59,12 @@ struct FieldChangeEndsDraftAcceptanceTests {
         #expect(report["typed"] == "你好", "\(report)")
     }
 
-    /// Must stay: a real click (the global mouse monitor's `pointerDown`) ends the draft as in 0.7.5: the pinyin goes,
-    /// nothing of it in, the panel hidden.
     @Test func aClickStillEndsTheDraftAsBefore() throws {
         let report = try Self.run("click")
         #expect(report["composingInA"] == "true", "premise: \(report)")
         #expect(report["composing"] == "false" && report["panel"] == "false" && report["typed"] == "", "\(report)")
     }
 
-    /// The self-test's fields (`clientOverride`) are never asked of Accessibility (it would read the user's own
-    /// frontmost app): another element told there leaves the draft live.
     @Test func theSelfTestsFieldsAreLeftAlone() throws {
         let report = try Self.run("selftest")
         #expect(report["composingInA"] == "true", "premise: \(report)")
@@ -114,8 +72,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
         #expect(report["composing"] == "true" && report["typed"] == "你好", "\(report)")
     }
 
-    /// Once the draft ends (Esc, Space putting it in, or the field change itself), nothing more is asked of
-    /// Accessibility for it (at most an answer already on its way).
     @Test(arguments: ["esc", "space", "change"]) func nothingIsAskedOnceTheDraftEnds(_ how: String) throws {
         let report = try Self.run("stop:\(how)")
         #expect(report["composingInA"] == "true", "premise: \(report)")
@@ -125,9 +81,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
                 "Accessibility still asked after the draft ended: \(atEnd) reads at its end, \(later) a while later: \(report)")
     }
 
-    /// A draft started in B after the one from A ended is B's own: it stays live while B has the focus (A's element is
-    /// no longer the one compared), Space puts 我 into B, and nothing of A's draft is there; a draft started in B ends in
-    /// turn when the focus moves back to A.
     @Test func aDraftStartedInTheNewFieldIsItsOwn() throws {
         let report = try Self.run("new-draft")
         #expect(report["endedInB"] == "true", "the draft from A is still live in B: \(report)")
@@ -137,8 +90,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
                 "B's draft followed the focus back to A: \(report)")
     }
 
-    /// After KeptDraftControllerTests' harness, before ControllerOffMainTests' (whose dispatch, after this one's, is
-    /// never reached): the ways.
     static let harness = #"""
 
     /// A stand-in for librime (the core's tests' FakeEngine, smaller): whole-input candidates from a tiny dictionary;
@@ -452,7 +403,6 @@ struct FieldChangeEndsDraftAcceptanceTests {
     """#
 }
 
-/// The child this suite's ways run in: compiled once, run once for each.
 enum FieldChangeEndsDraftChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
@@ -460,7 +410,6 @@ enum FieldChangeEndsDraftChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: its "REPORT key=value" lines.
     static func run(_ way: String) throws -> [String: String] {
         let result = try launch([way])
         guard result.status == 0 else { throw Failure(description: "the child (\(way)) failed (\(result.status)):\n\(result.output)") }
@@ -505,8 +454,6 @@ enum FieldChangeEndsDraftChild {
         return (process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus, output)
     }
 
-    /// main.swift up to its dispatch, then KeptDraftControllerTests' harness, this suite's (with its dispatch) and
-    /// ControllerOffMainTests' (the fields and the controller's set-up they share).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("fieldchange-child-\(UUID().uuidString)", isDirectory: true)

@@ -2,7 +2,6 @@ import AllInOneIMECore
 import Foundation
 import SwiftUI
 
-/// Privacy → Learned…, the row: what this Mac learned (Settings v2, 3.2), how many things, and the list in a sheet.
 struct LearnedRow: View {
     @ObservedObject var model: SettingsModel
     @State private var shown = false
@@ -25,7 +24,6 @@ struct LearnedRow: View {
         }
     }
 
-    /// "Nothing learned yet", "3 things learned".
     static func count(_ count: Int) -> String {
         switch count {
         case 0: return LearnedSheet.nothing
@@ -35,10 +33,6 @@ struct LearnedRow: View {
     }
 }
 
-/// Privacy → Learned…, the list (`LearnedStore.items`): a row for each thing learned on this Mac (an app's starting
-/// input, where autocomplete stopped, where typos couldn't be fixed, the suggestion rows picked, the models that don't
-/// take a temperature; then the apps whose selection isn't used, `selectionOffApps`), each with Forget, and Forget All.
-/// Nothing of it is in the config file or synced.
 struct LearnedSheet: View {
     @ObservedObject var model: SettingsModel
     let done: () -> Void
@@ -66,7 +60,6 @@ struct LearnedSheet: View {
                             Text(LearnedStore.selectionOffText(app) { AppNames.name(for: $0) ?? $0 }).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    // This week's stats (Settings → This Week): counts and command names, on this Mac.
                     if model.weekStatsKept {
                         LabeledContent {
                             Button(tr("忘掉", "Forget")) { model.forgetWeekStats() }
@@ -77,8 +70,8 @@ struct LearnedSheet: View {
                 } header: {
                     SectionTitle(SettingsSpot.learned.title, icon: SettingsPage.privacy.icon)
                 } footer: {
-                    Text(tr("只存在这台 Mac 上，不同步，也不存你打的字：只有 App、输入、次数、模型和命令名。忘掉的以后还会再学。",
-                            "Kept on this Mac only, never synced, and never what you type: only apps, inputs, counts, models and command names. What you forget can be learned again."))
+                    Text(tr("只存在这台 Mac 上，不同步，也不存你打的字：只有 App、输入、次数、模型、命令名和中英文之间加不加空格。忘掉的以后还会再学。",
+                            "Kept on this Mac only, never synced, and never what you type: only apps, inputs, counts, models, command names and whether you space Chinese and English. What you forget can be learned again."))
                         .font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -98,12 +91,8 @@ struct LearnedSheet: View {
     }
 }
 
-/// What the settings images show learned (`--settings-image`): a sample of each kind, in memory, never the user's (the
-/// images go into docs and release notes). Mail starts in English, autocomplete stopped in Xcode, Terminal has no typos,
-/// 42 suggestion rows picked, and one model of an OpenAI-compatible service that doesn't take a temperature.
 @MainActor
 enum LearnedSamples {
-    /// The samples' store; its temperature models kept in `folder` (removed with it).
     static func store(in folder: URL) -> LearnedStore {
         let models = folder.appendingPathComponent("unsupported-temperature.json")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

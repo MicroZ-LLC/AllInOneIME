@@ -1,14 +1,3 @@
-// What happens to an open "@" list or unfinished pinyin when a real app's text field loses the focus without a click
-// (Core/Tests/AllInOneIMEHostTests/HostKnownIssues.swift `atListLostOnBlur` is the fake hosts' answer; this asks the
-// real apps). For each app × way of losing the focus × state it types through the *installed* AllInOneIME, makes the
-// field lose the focus, gives it back, and records the field's text before, while typing, after the loss and after the
-// focus came back, the input method's windows on screen, and whether what was typed is in its clipboard history;
-// a screenshot at each step. Results: OUT/results.md (a table) and OUT/*.png.
-//
-// Run with Scripts/blur-repro/run.sh (which says what it needs: the screen unlocked, Accessibility and Screen Recording
-// for this app). Keys are posted to the session (CGEvent), each only while the app under test is frontmost.
-// No AI: every app under test gets `noAI` in the test's config and Autocomplete is off; the user's config and input
-// source come back at the end (`--restore OUT` puts them back after a run that was stopped).
 import AppKit
 import ApplicationServices
 import Carbon
@@ -29,8 +18,6 @@ func option(_ name: String) -> String? {
 }
 
 func wait(_ seconds: Double) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
-
-// MARK: - Input source and config (the user's come back at the end)
 
 func currentInputSourceID() -> String? {
     guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
@@ -67,8 +54,6 @@ func restore() {
     }
 }
 
-// MARK: - Keys, windows, screenshots
-
 let keyCodes: [Character: CGKeyCode] = [
     "a": 0x00, "h": 0x04, "q": 0x0C, "w": 0x0D, "2": 0x13, "o": 0x1F, "i": 0x22, "n": 0x2D, "`": 0x32,
 ]
@@ -87,7 +72,6 @@ func post(_ code: CGKeyCode, flags: CGEventFlags = []) {
     wait(0.09)
 }
 
-/// Types into `app` only: false, with nothing more typed, as soon as another app is frontmost.
 func type(_ text: String, into app: String) -> Bool {
     for character in text {
         guard frontmostID() == app else { return false }
@@ -98,7 +82,6 @@ func type(_ text: String, into app: String) -> Bool {
 
 func running(_ id: String) -> NSRunningApplication? { NSRunningApplication.runningApplications(withBundleIdentifier: id).first }
 
-/// The input method's windows on screen (the candidate panel, the "@" list).
 func panels() -> Int {
     let pids = Set(NSRunningApplication.runningApplications(withBundleIdentifier: imeID).map(\.processIdentifier))
     let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
@@ -118,13 +101,11 @@ func attribute(_ element: AXUIElement, _ name: String) -> AnyObject? {
     return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
 }
 
-/// The field with the focus in `app` now (kept, and read again after it lost the focus).
 func focusedElement(of app: NSRunningApplication) -> AXUIElement? {
     // swiftlint:disable:next force_cast
     attribute(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedUIElementAttribute).map { $0 as! AXUIElement }
 }
 
-/// The page's own account (page.html writes it in its title), whichever of the app's windows has it.
 func pageTitle(of app: NSRunningApplication) -> String {
     let windows = attribute(AXUIElementCreateApplication(app.processIdentifier), kAXWindowsAttribute) as? [AXUIElement] ?? []
     let titles = windows.compactMap { attribute($0, kAXTitleAttribute) as? String }
@@ -134,8 +115,6 @@ func pageTitle(of app: NSRunningApplication) -> String {
 func inHistory(_ text: String) -> Bool {
     (try? String(contentsOf: historyURL, encoding: .utf8))?.contains("\"\(text)\"") == true
 }
-
-// MARK: - The cases
 
 struct Target {
     let name: String, id: String, web: Bool
@@ -148,7 +127,6 @@ let targets = [
     Target(name: "safari", id: "com.apple.Safari", web: true),
     Target(name: "chrome", id: "com.google.Chrome", web: true),
 ]
-/// The state typed: its name, the keys, the input language the app's field starts in.
 let states = [(name: "at", keys: "@q", language: "en"), (name: "pinyin", keys: "nihao", language: "zh")]
 let other = "com.apple.calculator"
 
@@ -169,7 +147,6 @@ func waitFront(_ id: String, _ seconds: Double = 8) -> Bool {
 var rows: [String] = []
 var number = 0
 
-/// One case. `field`: "ta"/"ce" for a page's field, "" otherwise.
 func run(_ target: Target, kind: String, field: String, state: (name: String, keys: String, language: String)) {
     number += 1
     let label = String(format: "%02d-%@%@-%@-%@", number, target.name, field.isEmpty ? "" : "-" + field, kind, state.name)
@@ -184,7 +161,6 @@ func run(_ target: Target, kind: String, field: String, state: (name: String, ke
         ($0["inputLanguages"], $0["defaultInput"], $0["typeOut"]) = (["en", "zh"], "en", false)
     }) else { return row(["config not writable"]) }
 
-    // The field, focused by the app itself (a document opened, the page's own focus()): no click.
     if target.web {
         let pageKind = ["jsfocus", "remove"].contains(kind) ? kind : "none"
         open(["-a", target.id == "com.apple.Safari" ? "Safari" : "Google Chrome", page.absoluteString + "?field=\(field)&kind=\(pageKind)&after=4&back=5"])
@@ -198,19 +174,18 @@ func run(_ target: Target, kind: String, field: String, state: (name: String, ke
     guard waitFront(target.id), let app = running(target.id) else { return row(["the app didn't come to the front"]) }
     wait(2.5)
     var windows = 1
-    if kind == "window" {  // a second window of the app, then back to the first: ⌘` is what leaves the field
+    if kind == "window" {
         post(keyCodes["n"] ?? 0, flags: .maskCommand); wait(1.5)
         post(keyCodes["`"] ?? 0, flags: .maskCommand); wait(1)
         windows = 2
     }
-    if target.name == "textedit" { post(downCode, flags: .maskCommand) }  // the caret after 你好
+    if target.name == "textedit" { post(downCode, flags: .maskCommand) }
     selectInputSource(imeID)
     wait(1)
     let element = target.web ? nil : focusedElement(of: app)
     func read() -> String {
         if target.web { return pageTitle(of: app) }
         guard let element, let value = attribute(element, kAXValueAttribute) as? String else { return "(unreadable)" }
-        // A terminal's is the whole screen: its last line.
         return target.name == "terminal" ? (value.split(separator: "\n").last.map(String.init) ?? "") : value
     }
     let before = read()
@@ -223,7 +198,7 @@ func run(_ target: Target, kind: String, field: String, state: (name: String, ke
     case "cmdtab": post(tabCode, flags: .maskCommand)
     case "otherapp": open(["-a", "Calculator"])
     case "window": post(keyCodes["`"] ?? 0, flags: .maskCommand)
-    default: wait(4)  // the page's timer, 4 s after the first key
+    default: wait(4)
     }
     wait(1.5)
     let after = read(), panelsAfter = panels(), front = frontmostID() ?? "?"
@@ -232,19 +207,16 @@ func run(_ target: Target, kind: String, field: String, state: (name: String, ke
     switch kind {
     case "cmdtab", "otherapp": app.activate(); _ = waitFront(target.id)
     case "window": post(keyCodes["`"] ?? 0, flags: .maskCommand)
-    default: wait(5)  // the page focuses the field again, 5 s later
+    default: wait(5)
     }
     wait(1.5)
     let again = read(), panelsAgain = panels()
     screenshot(label + "-3-refocused")
     row([before, typed, "\(panelsTyped)", after, "\(panelsAfter)", front, again, "\(panelsAgain)", inHistory(state.keys) ? "yes" : "no"])
 
-    // The windows the case opened, closed while the app is still frontmost (TextEdit saves its file in OUT by itself).
     for _ in 0..<windows where frontmostID() == target.id { post(keyCodes["w"] ?? 0, flags: .maskCommand); wait(0.8) }
     if kind == "otherapp" || kind == "cmdtab" { running(other)?.terminate() }
 }
-
-// MARK: - Main
 
 if arguments.first == "--restore" { restore(); exit(0) }
 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -268,7 +240,6 @@ try? original.write(to: sourceBackup, atomically: true, encoding: .utf8)
 defer { restore() }
 
 let only = option("--only")?.split(separator: ",").map(String.init)
-// ⌘Tab goes to the app used last: Calculator, brought forward once before the cases.
 open(["-a", "Calculator"]); wait(1.5)
 for target in targets where only?.contains(target.name) ?? true {
     guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: target.id) != nil else { print("\(target.name): not installed, skipped"); continue }

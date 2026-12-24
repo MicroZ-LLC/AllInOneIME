@@ -2,19 +2,6 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-// Acceptance tests for the main-thread watchdog (0.7.8, after the installed input method hung: its main thread waited
-// for good on SwiftUI's lock, which a thread whose Objective-C exception had been swallowed left taken). From the
-// spec: a background timer pings the main queue about every second; when the main thread hasn't answered for more than
-// 2 seconds, it logs one stall event (how long, and the main thread's stack), not one per tick; when the main thread
-// answers again, one recovery event with the stall's whole length. It never kills, blocks or stops anything.
-//
-// The decision is tested on `StallWatch`, given its times by hand. The watchdog itself (`MainThreadWatchdog`) runs on
-// a clock the test moves by hand (its `clock`), its lines collected (its `report`): its timer ticks every few
-// milliseconds of real time, but every second it judges by is the test's, so nothing depends on how busy the machine
-// is. To stall the main thread, the test holds it on a semaphore, always let go (about a second of real time).
-// The lines are told apart by where they come and by the length they carry ("2.5 s"), not by their wording.
-
-/// The decision: when a stall is told, and its end.
 struct StallWatchAcceptanceTests {
     @Test func nothingIsToldUntilTheMainThreadHasNotAnsweredForMoreThanTheLimit() {
         var watch = StallWatch(limit: 2)
@@ -29,7 +16,7 @@ struct StallWatchAcceptanceTests {
         var watch = StallWatch(limit: 2)
         _ = watch.tick(now: 0)
         var told: [StallWatch.Event] = []
-        for second in 1...300 {  // five minutes of ticks, one a second, never answered
+        for second in 1...300 {
             if let event = watch.tick(now: TimeInterval(second)).event { told.append(event) }
         }
         #expect(told == [.stalled(seconds: 3)], "told while stalled: \(told)")
@@ -43,7 +30,7 @@ struct StallWatchAcceptanceTests {
     @Test func aMainThreadThatAnswersWithinTheLimitTellsNothing() {
         var watch = StallWatch(limit: 2)
         var pings = 0
-        for second in 0..<600 {  // ten minutes, each ping answered in 50 ms
+        for second in 0..<600 {
             let now = TimeInterval(second)
             let (send, event) = watch.tick(now: now)
             #expect(event == nil, "told at \(now) s: \(String(describing: event))")
@@ -53,7 +40,6 @@ struct StallWatchAcceptanceTests {
             }
         }
         #expect(pings == 600, "pings sent, one a tick while each was answered: \(pings)")
-        // Slow, but not more than the limit: still nothing.
         _ = watch.tick(now: 1000)
         #expect(watch.tick(now: 1001).event == nil)
         #expect(watch.tick(now: 1002).event == nil)
@@ -73,7 +59,6 @@ struct StallWatchAcceptanceTests {
     }
 }
 
-/// The watchdog itself, on the test's clock, with its default limit.
 @Suite(.serialized)
 struct MainThreadWatchdogAcceptanceTests {
     @Test func aMainThreadThatAnswersLogsNothing() async throws {
@@ -81,7 +66,6 @@ struct MainThreadWatchdogAcceptanceTests {
         let watchdog = await MainActor.run {
             MainThreadWatchdog(every: 0.02, clock: { clock.now() }, report: { lines.add($0) })
         }
-        // Ten seconds of the test's time, half a second a step; at each, the main thread answers what was sent to it.
         for step in 1...20 {
             clock.set(TimeInterval(step) / 2)
             try #require(await clock.ticked(), "the watchdog's timer stopped ticking")
@@ -93,14 +77,14 @@ struct MainThreadWatchdogAcceptanceTests {
 
     @Test func aLongStallIsLoggedOnceWithTheMainThreadsStackAndItsEndOnce() async throws {
         let clock = HandClock(), lines = Lines(), hold = MainHold()
-        defer { hold.letGo() }  // on every path: a test never leaves the main thread held
+        defer { hold.letGo() }
         let watchdog = await MainActor.run {
             MainThreadWatchdog(every: 0.02, clock: { clock.now() }, report: { lines.add($0) })
         }
         try #require(await clock.ticked(), "the watchdog's timer doesn't tick")
         hold.start()
         try #require(await hold.held.wait(timeout: 30), "the main thread never got to the hold")
-        try #require(await clock.ticked())  // a ping now waits for its answer, sent at 0 on the test's clock
+        try #require(await clock.ticked())
 
         for now in [1.0, 1.5, 2.0] {
             clock.set(now)
@@ -131,7 +115,6 @@ struct MainThreadWatchdogAcceptanceTests {
         #expect(length >= 2.5, "the stall's end says \(length) s, less than the stall told (2.5 s)")
         #expect(length >= 29.9, "the stall's end says \(length) s, not its whole length (30 s without an answer)")
 
-        // The watchdog goes on watching; with the main thread answering, nothing more.
         for step in 1...6 {
             clock.set(30 + TimeInterval(step) / 2)
             try #require(await clock.ticked(), "the watchdog stopped ticking after the stall")
@@ -143,7 +126,6 @@ struct MainThreadWatchdogAcceptanceTests {
 }
 
 extension MainThreadWatchdogAcceptanceTests {
-    /// The lengths ("2.5 s", "30s") in `lines`, in order: an event's how long. A stack's frames carry none.
     static func durations(in lines: [String]) -> [Double] {
         guard let pattern = try? NSRegularExpression(pattern: #"(?<![\w.])(\d+(?:\.\d+)?) ?s\b"#) else { return [] }
         return lines.flatMap { line in
@@ -153,8 +135,6 @@ extension MainThreadWatchdogAcceptanceTests {
         }
     }
 
-    /// The test's clock: what the watchdog reads as now, moved by hand. Each read off the main thread is counted: a
-    /// tick of the watchdog's timer, which has to read the time on its own thread to see the main thread not answering.
     final class HandClock: @unchecked Sendable {
         private let lock = NSLock()
         private var time: TimeInterval = 0
@@ -179,8 +159,6 @@ extension MainThreadWatchdogAcceptanceTests {
             return reads
         }
 
-        /// Whether two more ticks came (within `timeout` real seconds): the first of them read the time as set, and
-        /// was done with it before the second began.
         func ticked(timeout: TimeInterval = 30) async -> Bool {
             let start = ticks, deadline = Date().addingTimeInterval(timeout)
             while ticks < start + 2 {
@@ -191,7 +169,6 @@ extension MainThreadWatchdogAcceptanceTests {
         }
     }
 
-    /// What the watchdog reported, in order.
     final class Lines: @unchecked Sendable {
         private let lock = NSLock()
         private var lines: [String] = []
@@ -244,7 +221,6 @@ extension MainThreadWatchdogAcceptanceTests {
         }
     }
 
-    /// The main thread held on a semaphore (a stall), until let go.
     final class MainHold: @unchecked Sendable {
         let held = Flag(), wentOn = Flag()
         private let gate = DispatchSemaphore(value: 0)
@@ -258,7 +234,6 @@ extension MainThreadWatchdogAcceptanceTests {
             }
         }
 
-        /// Once; again does nothing.
         func letGo() {
             guard !released.isRaised else { return }
             released.raise()

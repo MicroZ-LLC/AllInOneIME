@@ -2,16 +2,10 @@ import AllInOneIMECore
 import AppKit
 import SwiftUI
 
-/// The logos of Settings → AI's choices (`AIChoice`), all of one tone: monochrome PDFs in the app's Resources/AILogos
-/// (made from the SVGs beside them in the repository by Scripts/make-ai-logos.swift), drawn as template images, so that
-/// they take the text's color in light and dark mode. AllInOneIME Cloud's is the app's own mark (the menu bar's,
-/// panel-icon.tiff).
-/// Missing (a build run outside the app), a choice shows its initials instead.
 @MainActor
 enum AILogos {
     private static var images: [String: NSImage] = [:]
 
-    /// The logo's file, without its extension.
     static func file(_ choice: AIChoice) -> String {
         switch choice {
         case .cli(.claude): return "claude"
@@ -37,14 +31,12 @@ enum AILogos {
         return image
     }
 
-    /// What stands for a choice without its logo: "A1" for AllInOneIME Cloud, else its name's first letters.
     static func initials(_ choice: AIChoice) -> String {
         if choice == .provider(.hosted) { return "A1" }
         return String(choice.name.split(separator: " ").prefix(2).compactMap(\.first))
     }
 }
 
-/// A choice's logo on its tile: a rounded square a shade off the background, the logo in the text's color.
 struct AILogoTile: View {
     let choice: AIChoice
     var size: CGFloat = 32
@@ -64,9 +56,6 @@ struct AILogoTile: View {
     }
 }
 
-/// Settings → AI, collapsed (0.7.4's design, #174): the AI chosen (its logo, its name, how it is now: orange when it
-/// can't answer) and Change ▾, which opens the choices (`AIChoiceSettings`). Its own settings are the rows under it
-/// (`SettingsView.providerSection`).
 struct AIChosenRow: View {
     let choice: AIChoice
     let status: AIStatus
@@ -92,19 +81,12 @@ struct AIChosenRow: View {
     }
 }
 
-/// Settings → AI's two states (#174): collapsed, as the page shows each time (`AIChosenRow`, the chosen AI's settings
-/// under it), or choosing (Change ▾): every choice offered as a card, by group. A card picked is chosen and the page
-/// collapses; Cancel (Esc) collapses it, nothing chosen. The settings search landing on another AI, or the start or the
-/// Doctor pointing at a card not in use, opens the choices, that card scrolled to. Kept by the window's model
-/// (`SettingsModel.aiCards`), so that the window scrolls to the card it points at.
 struct AIPickerState {
     typealias Groups = [(group: AIChoice.Group, choices: [AIChoice])]
 
     private(set) var chosen: AIChoice
-    /// Every choice offered (`AIChoice.groups`), the one in use among them.
     private(set) var groups: Groups
     private(set) var choosing = false
-    /// The card the search or a pointer asked for (offered, not in use), scrolled to as the choices open.
     private(set) var scrollTarget: AIChoice?
 
     init(chosen: AIChoice, groups: Groups) {
@@ -112,46 +94,33 @@ struct AIPickerState {
         self.groups = groups
     }
 
-    /// The cards shown: none while collapsed.
     var visibleGroups: Groups { choosing ? groups : [] }
 
-    /// What the page offers now (the AI chosen elsewhere, Apple's model found), its state kept.
     mutating func update(chosen: AIChoice, groups: Groups) {
         self.chosen = chosen
         self.groups = groups
     }
 
-    /// Change ▾: the choices open, nothing chosen.
     mutating func change() { choosing = true }
 
-    /// Cancel, or Esc: collapsed, nothing chosen.
     mutating func cancel() {
         choosing = false
         scrollTarget = nil
     }
 
-    /// A click on a card: chosen, the page collapsed.
     mutating func pick(_ choice: AIChoice) {
         chosen = choice
         cancel()
     }
 
-    /// The page left (another page, the window closed) while choosing or pointed at a card: collapsed, so that it
-    /// comes back as it starts, the card pointed at forgotten.
     mutating func pageLeft() { cancel() }
 
-    /// The page shown (`search` and `target` nil: collapsed), or pointed at: by the settings search (`search`: what was
-    /// typed, "Choose the AI", "kiro"), or by the start or the Doctor (`target`, a card). Pointed at, the choices open
-    /// unless the card asked for (the target, else a choice the search names) is the one in use, whose row is at the
-    /// top; that card is scrolled to, if it is offered.
     mutating func show(search: String?, target: AIChoice?) {
         let wanted = target ?? search.flatMap(Self.named)
         choosing = (target != nil || search != nil) && wanted != chosen
         scrollTarget = choosing ? wanted.flatMap { wanted in groups.contains { $0.choices.contains(wanted) } ? wanted : nil } : nil
     }
 
-    /// The first choice (`AIChoice.all`'s order) that every word typed begins a word of, in its name or its config value
-    /// ("kiro", "bedrock", "claude"); nil for none ("Choose the AI", "订阅").
     static func named(_ search: String) -> AIChoice? {
         let typed = search.lowercased().split(whereSeparator: \.isWhitespace)
         guard !typed.isEmpty else { return nil }
@@ -162,7 +131,6 @@ struct AIPickerState {
     }
 }
 
-/// What is above the cards while choosing: what they are for, and Cancel at the right, which Esc presses too.
 struct AIChoicesHeader: View {
     let cancel: () -> Void
 
@@ -170,16 +138,12 @@ struct AIChoicesHeader: View {
         HStack {
             Text(SettingsSpot.provider.title).font(.system(size: 14, weight: .semibold))
             Spacer()
-            // Esc is this button's own key, so that it takes the same path as a click (`AIPickerState.cancel`).
             Button(tr("取消", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
                 .buttonStyle(.plain).foregroundStyle(Color.accentColor)
         }
     }
 }
 
-/// Settings → AI, choosing: Cancel at the top (`AIChoicesHeader`), then every choice as a card, by group
-/// (`AIChoice.groups`): one click chooses one; the chosen one is outlined and says In use (#121's cards, shown by
-/// `AIChoiceSettings`).
 struct AIChoicesGrid: View {
     let chosen: AIChoice
     let groups: [(group: AIChoice.Group, choices: [AIChoice])]
@@ -202,7 +166,7 @@ struct AIChoicesGrid: View {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                         ForEach(entry.choices, id: \.self) { choice in
                             AIChoiceCard(choice: choice, status: status(choice), chosen: choice == chosen) { pick(choice) }
-                                .id(choice)  // scrolled to when pointed at (`AIPickerState.scrollTarget`)
+                                .id(choice)
                         }
                     }
                 }
@@ -211,8 +175,6 @@ struct AIChoicesGrid: View {
     }
 }
 
-/// One choice: its logo, its name and a caption: In use for the chosen one; the others' status in gray, never orange
-/// (on a fresh install most aren't set up, and orange everywhere reads as an error; #121).
 struct AIChoiceCard: View {
     enum Tone: Equatable { case secondary, inUse }
 
@@ -221,15 +183,12 @@ struct AIChoiceCard: View {
     let chosen: Bool
     let pick: () -> Void
 
-    /// What the card says under its name, and in which color.
     static func caption(_ status: AIStatus, chosen: Bool) -> (text: String, tone: Tone) {
         chosen ? (tr("正在使用", "In use"), .inUse) : (status.text, .secondary)
     }
 
     var body: some View {
         Button(action: pick) {
-            // Every card as tall as one with a name on two lines ("AllInOneIME Cloud" in a narrow window), so that a row's
-            // cards line up.
             HStack(spacing: 7) {
                 AILogoTile(choice: choice, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
@@ -261,8 +220,6 @@ struct AIChoiceCard: View {
     }
 }
 
-/// A CLI chosen as the AI: its session (the name it has in the CLI's own list, Start Over), how to go on in Terminal, or
-/// what it lacks (installing it, signing in); then where what has to be fast goes (`AIChoice.fallbackNote`).
 struct AISessionRows: View {
     @ObservedObject var model: SettingsModel
     let agent: SessionAgent
@@ -286,10 +243,10 @@ struct AISessionRows: View {
                 }
             } label: {
                 let name = agent.displayName
-                titled(tr("会话：\(sessionName)", "Session: \(sessionName)"),
-                       startedOver ? tr("✓ 下一个问题开始一个新会话", "✓ The next question starts a new session")
-                           : UIText.triggered(tr("每个 @question 对话在这里都是一个新对话，追问留在里面。「重新开始」现在就换一个新对话（旧的还在 \(name) 的历史里）。",
-                                                 "Each @question conversation is a new one here, its follow-ups in it. Start Over begins a new one now (the old one stays in \(name)'s history).")))
+                titled(tr("对话", "Conversation"),
+                       startedOver ? tr("✓ 下一个问题开一个新对话", "✓ The next question starts a new conversation")
+                           : UIText.triggered(tr("每个 @question 都开一个新对话。「重新开始」现在就换一个；旧的还在 \(name) 的历史里，名字是「\(sessionName)」。",
+                                                 "Each @question starts a new conversation. Start Over begins one now; the old one stays in \(name)'s history, as “\(sessionName)”.")))
             }
             LabeledContent(tr("终端里接着聊", "Continue in Terminal")) {
                 Text("⌘⏎").foregroundStyle(.secondary)
@@ -299,8 +256,6 @@ struct AISessionRows: View {
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
-    /// What the session is called where the user finds it: "AllInOneIME" in Claude Code's and Codex's lists, its folder
-    /// ("kiro-session") for the others.
     private var sessionName: String {
         agent == .claude || agent == .codex ? SessionAgent.sessionName
             : ClaudeSessionMac.manager(agent).store.directory.lastPathComponent

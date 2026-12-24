@@ -4,25 +4,10 @@ import CoreGraphics
 import Foundation
 import Testing
 
-// Follow-up of the front context review, 0.7.8: the review's finding on the sides of a conversation and the owner's
-// decision on it (2026-12-15), written from their text by a separate agent (AGENTS.md rule 11). The Mac's read of a
-// chat's conversation (`ConversationWalk(tree:).source(above:)`) labels its messages "them: …" / "me: …" by where their
-// texts lie across the list; a latest "me: " beside a "them: " makes `FrontContext.latestIsYours` true, and `@reply`
-// writes a follow-up. The finding: in Slack's narrow thread pane a follow-on message's time (a link in the avatars'
-// column) read as the other side's, a long message reaching the right edge as the user's, so another person's long last
-// message was taken for the user's. The decision, read narrowly:
-//  1. Sides are told only for a native message list of a bubble chat app (`ConversationRows.isBubbleChat`: WeChat,
-//     Messages, WhatsApp, Telegram; the reader sets `walk.tellsSides` from it): never in a web page (a web area on the
-//     way up: Slack, an Electron app, a browser tab, even a bubble-looking web chat), never for Slack or another app.
-//  2. A link's pieces are left out of the box a row's side is judged by.
-// Played on fixture trees (`FixtureTree`, the dump's shape).
-
 struct FollowUpFront078SidesReviewTests {
     static let slack = "com.tinyspeck.slackmacgap"
     static let bubbleChats = ["com.tencent.xinWeChat", "com.apple.MobileSMS", "net.whatsapp.WhatsApp", "ru.keepcoder.Telegram"]
 
-    /// What the walk reads above the composer of `dump`, a row a message; `app` (a bundle id): the walk told the sides
-    /// as the window in front's reader tells it (`ConversationRows.isBubbleChat`), else the walk's default.
     func read(_ dump: String, app: String? = nil) throws -> (source: FrontContext.Source, messages: [String]) {
         let tree = FixtureTree(dump)
         var walk = ConversationWalk(tree: tree, characters: ReplyContext.Limits.message, elements: 6000)
@@ -39,16 +24,10 @@ struct FollowUpFront078SidesReviewTests {
         return (source, messages)
     }
 
-    /// The side a message is labelled with: "them", "me", or "none".
     static func side(_ message: String) -> String {
         message.hasPrefix("them: ") ? "them" : message.hasPrefix("me: ") ? "me" : "none"
     }
 
-    // MARK: Slack's narrow thread pane
-
-    /// A thread message's row in Slack's page at `y` (its id its time): with a sender (`sender`: a button's title, then
-    /// the time, a link, beside it) and a long text from x 916 to the list's right edge (1170 of 840…1180); a follow-on
-    /// one's (no sender): its time a link in the avatars' column (x 845…885), its short text x 916…1036.
     static func pageMessage(_ y: Int, id: String, sender: Bool) -> String {
         let row = "          AXGroup id=message-list_\(id) (840,\(y),340,\(sender ? 120 : 40))\n"
             + "            AXGroup/AXDocument dom=c-message_kit__hover (840,\(y),340,\(sender ? 120 : 40))\n"
@@ -69,9 +48,6 @@ struct FollowUpFront078SidesReviewTests {
         """
     }
 
-    /// Slack's window 1180 wide: the channel's pane (a dialog, x 0…840) and beside it the thread's (x 840…1180, its list
-    /// 340 wide), the thread's composer focused. The thread: A's long root, "3 replies" (no message's id), two of A's
-    /// short follow-ons, then B's long reply, the latest.
     static let slackThread = """
     AXWindow/AXStandardWindow (0,0,1180,800) title=T5|nl=0
       AXWebArea (0,0,1180,800) title=T5|nl=0
@@ -95,17 +71,14 @@ struct FollowUpFront078SidesReviewTests {
               AXTextArea (850,710,320,40) val=T1|nl=1 <== FOCUSED
     """
 
-    /// A: Slack's thread in its page, the walk telling sides as it does by default: no message labelled, so B's long last
-    /// message is never the user's.
     @Test func aSlackThreadInAPageIsNeverToldBySides() throws {
-        let (source, messages) = try read(Self.slackThread)
+        let (source, lines) = try read(Self.slackThread)
+        let messages = DayLines.without(lines)
         #expect(messages.count == 4, "the thread's messages: \(messages)")
         #expect(messages.allSatisfy { Self.side($0) == "none" }, "labelled in a page: \(messages)")
         #expect(!FrontContext(app: "Slack", source: source).latestIsYours, "B's last message taken for the user's: \(messages)")
     }
 
-    /// The same narrow layout in a native window 340 wide (the list x 0…340): each row a sender, the time (`linked`: a
-    /// link, else a plain text) and a text; long ones x 76…330, a follow-on's time x 5…45 and its short text x 76…196.
     static func nativeThread(linked: Bool) -> String {
         func time(_ x: Int, _ y: Int) -> String {
             linked ? "AXLink (\(x),\(y),40,16) title=T5|nl=0" : "AXStaticText (\(x),\(y),40,16) val=T5|nl=0"
@@ -125,8 +98,6 @@ struct FollowUpFront078SidesReviewTests {
         return lines.joined(separator: "\n")
     }
 
-    /// B: that layout in a native list of an app that isn't a bubble chat (Slack's, Discord's, Teams'), told as the
-    /// reader tells it: no labels, the last message not the user's, whether the time is a link or not.
     @Test(arguments: [slack, "com.hnc.Discord", "com.microsoft.teams2"], [true, false])
     func aNativeListOfAnotherAppIsNeverToldBySides(app: String, linked: Bool) throws {
         let (source, messages) = try read(Self.nativeThread(linked: linked), app: app)
@@ -135,13 +106,8 @@ struct FollowUpFront078SidesReviewTests {
         #expect(!FrontContext(app: "Chat", source: source).latestIsYours, "\(app): the last taken for the user's: \(messages)")
     }
 
-    // MARK: Bubble chats
-
     static let theirs = (40, 400), mine = (500, 960)
 
-    /// A chat 1000 wide whose messages are rows of a list at (0,0,1000,800), a text in each spanning `spans` (x from,
-    /// x to); a row in `links` (its index) also holds a link (a time) spanning the x range given, before its text. Native
-    /// (a table's rows and cells), or in a page (`page`: a web area on the way up, a list of groups).
     static func bubbles(_ spans: [(Int, Int)], links: [Int: (Int, Int)] = [:], page: Bool = false) -> String {
         let (list, row, cell) = page ? ("AXList", "AXGroup", "AXGroup") : ("AXTable", "AXRow", "AXCell")
         var lines = ["AXWindow (0,0,1000,900) title=T8|nl=0",
@@ -160,8 +126,6 @@ struct FollowUpFront078SidesReviewTests {
         return lines.joined(separator: "\n")
     }
 
-    /// C: a native bubble chat of each bubble chat app, told as the reader tells it: "them" and "me" as before, and the
-    /// latest the user's where it is on the right.
     @Test(arguments: bubbleChats)
     func aBubbleChatAppsNativeListIsToldBySides(app: String) throws {
         let (source, messages) = try read(Self.bubbles([Self.theirs, Self.mine, Self.theirs, Self.mine]), app: app)
@@ -172,7 +136,6 @@ struct FollowUpFront078SidesReviewTests {
         #expect(!FrontContext(app: "Chat", source: other).latestIsYours, "\(app): the other side's last taken: \(others)")
     }
 
-    /// D: the bubble chat apps, by bundle id in any case.
     @Test(arguments: bubbleChats + ["org.telegram.desktop", "COM.TENCENT.XINWECHAT", "com.apple.mobilesms", "Net.WhatsApp.WhatsApp"])
     func theseAppsAreBubbleChats(app: String) {
         #expect(ConversationRows.isBubbleChat(app), "\(app)")
@@ -183,10 +146,6 @@ struct FollowUpFront078SidesReviewTests {
         #expect(!ConversationRows.isBubbleChat(app), "\(app)")
     }
 
-    // MARK: Links left out of a row's side
-
-    /// E: WeChat's native list, the user's last message (x 500…960) with a link (a time) at the far left (x 10…60): still
-    /// the user's, its link not in the box its side is judged by.
     @Test func aLinkAtTheFarLeftOfTheUsersRowLeavesItTheirs() throws {
         let dump = Self.bubbles([Self.theirs, Self.mine, Self.theirs, Self.mine], links: [3: (10, 60)])
         let (source, messages) = try read(dump, app: "com.tencent.xinWeChat")
@@ -194,8 +153,6 @@ struct FollowUpFront078SidesReviewTests {
         #expect(FrontContext(app: "WeChat", source: source).latestIsYours, "the user's last not theirs: \(messages)")
     }
 
-    /// E, the rows' own rule (`ConversationRows.messages`): a link at the far right of the other side's row and one at the
-    /// far left of the user's leave each on its side; the links' texts stay in the messages.
     @Test func linkPiecesAreLeftOutOfARowsSide() {
         typealias Piece = ConversationRows.Piece
         let pieces = [
@@ -208,10 +165,6 @@ struct FollowUpFront078SidesReviewTests {
         #expect(messages == ["them: shall we meet? the menu", "me: 10:32 see you at ten"], "\(messages)")
     }
 
-    // MARK: A bubble-looking chat in a page
-
-    /// F: a web chat laid out as bubbles (theirs on the left, the user's on the right) in a page, the walk telling sides
-    /// as it does by default: no labels.
     @Test func aBubbleLookingChatInAPageIsNeverToldBySides() throws {
         let (source, messages) = try read(Self.bubbles([Self.theirs, Self.mine, Self.theirs, Self.mine], page: true))
         #expect(messages.count == 4, "\(messages)")

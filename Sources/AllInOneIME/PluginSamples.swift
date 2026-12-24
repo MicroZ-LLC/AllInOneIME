@@ -1,15 +1,10 @@
 import AllInOneIMECore
 import Foundation
 
-/// Eight made-up plugins of every kind, two with preferences (an API key, a city): Settings → Commands → Plugins long
-/// enough to collapse (`CollapsedRows`; the README's images, `--settings-image … plugins=many`). In memory only, never the
-/// user's: their folders are nowhere, and the plugins folder is neither read nor written while they are shown.
 enum PluginSamples {
-    /// The plugins Settings lists instead of the plugins folder's while set (`SettingsModel.refreshPlugins`); nil: the
-    /// folder's.
     @MainActor static var shown: [InstalledPlugin]?
+    @MainActor static var skipped: [PluginStore.Skipped] = []
 
-    /// By name, as the plugins folder lists its folders.
     static var plugins: [InstalledPlugin] {
         let apiKey = PluginPreference(name: "apiKey", kind: .password, title: LocalizedText(en: "API key", zh: "API 密钥"))
         let city = PluginPreference(name: "city", kind: .text, title: LocalizedText(en: "City", zh: "城市"), defaultValue: "Berlin")
@@ -43,8 +38,7 @@ enum PluginSamples {
 }
 
 extension PluginStore {
-    /// The plugins in `folder` (`load(from:)`), or `shown` instead without reading it (`PluginSamples.shown`).
-    static func load(from folder: URL, or shown: [InstalledPlugin]?) -> (plugins: [InstalledPlugin], skipped: [Skipped]) {
-        shown.map { (plugins: $0, skipped: []) } ?? load(from: folder)
+    static func load(from folder: URL, or shown: [InstalledPlugin]?, skipped: [Skipped]) -> (plugins: [InstalledPlugin], skipped: [Skipped]) {
+        shown.map { (plugins: $0, skipped: skipped) } ?? load(from: folder)
     }
 }

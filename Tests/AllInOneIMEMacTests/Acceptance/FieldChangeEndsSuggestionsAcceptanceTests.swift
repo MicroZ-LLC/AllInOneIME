@@ -2,33 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// The field-change fix (FieldChangeEndsDraftAcceptanceTests, FieldChangeDropsNotCommitsAcceptanceTests) and Code's rows:
-// another field of the same app taking the focus with no click (Google Chrome: one IMK client for every field of a page)
-// ends a live draft (`AllInOneIMEInputController.fieldChanged`). In Code the word being typed is held in the panel
-// (decision 33) and its rows show with the first chosen; Return and Tab put the chosen row in, ↓ and ↑ move the choice.
-// Dropping the word alone (`SessionEvent.cancel`) leaves those rows and their token behind: Return in field B would then
-// put field A's row (`print()`) into B, and ↓ would show A's rows again there.
-//
-// As the spec has it (0.7.6's CHANGELOG: a draft never shows in or goes into another field): with Code's word held in
-// field A and its rows showing, Accessibility telling field B has the focus (`DraftKeeper.readers.identity`) and nothing
-// else told (no click, no activation, no deactivation): the word goes, nothing of it in (not as typed either: the
-// focus moved by a page's script is no choice of the user's, unlike a click), its rows go and the panel is hidden; then
-// Return, Tab, ↓ and ↑ in B are the app's (not taken by A's rows), put nothing of A's in, and show no panel. Must stay:
-// the focus still in A, Return puts the chosen row in; a real click puts the word in as typed and ends the rows; a word
-// typed in B afterwards has its own rows.
-//
-// The ways run in a child of their own, as FieldChangeDropsNotCommitsAcceptanceTests' do (its harness, with IMK's
-// `client()` the page's field so whatever goes in with no client named lands in it, FieldChangeEndsDraftAcceptanceTests',
-// KeptDraftControllerTests' and ControllerOffMainTests' compiled in with Sources/AllInOneIME). Code is the child's own:
-// a small Python pack of its own (`FieldCode.python`, as the core's test pack), the field told no password field; no
-// pack, cache or setting of the user's is read, nothing is typed into another app, the panel is drawn invisible.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct FieldChangeEndsSuggestionsAcceptanceTests {
     static func run(_ way: String) throws -> [String: String] { try FieldChangeEndsSuggestionsChild.run(way) }
 
-    /// The premise every way shares: Code the input in field A, "pr" held (nothing in the field), "print" its rows' first,
-    /// chosen, the panel showing them, and the page's field IMK's client.
     static func expectWordShowing(_ report: [String: String], word: String = "pr", row: String = "print") {
         #expect(report["inCode"] == "true", "premise (Code is the input): \(report)")
         #expect(report["composingInA"] == "true" && report["wordInA"] == word && report["typedInA"] == "",
@@ -38,9 +15,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         #expect(report["clientIsThePage"] == "true", "the harness: the controller's client is the page's field: \(report)")
     }
 
-    /// The case: Code's word with its rows in A, the focus to B told by nothing but Accessibility. The word goes, nothing of
-    /// it in (the drop, then the click's end of the rows, put nothing into the page); the rows go and the panel is hidden;
-    /// the key then (Return, Tab, ↓ or ↑) is the app's, shows nothing, and a Return after it puts nothing of A's in.
     @Test(arguments: ["return", "tab", "down", "up"])
     func anotherFieldFocusedWithoutAClickEndsCodesRows(_ key: String) throws {
         let report = try Self.run("change:\(key)")
@@ -62,8 +36,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         #expect(report["panelAfterReturn"] == "false" && report["composingAfterKeys"] == "false", "\(report)")
     }
 
-    /// ↓ moved A's choice to its second row ("de": the `def` snippet first, the keyword second) before the focus moved:
-    /// the moved choice goes with the rows, and Return in B puts in neither row.
     @Test func aChoiceMovedInTheOldFieldGoesWithItsRows() throws {
         let report = try Self.run("moved")
         Self.expectWordShowing(report, word: "de", row: "def")
@@ -76,9 +48,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         #expect(report["panelAfterReturn"] == "false", "\(report)")
     }
 
-    /// Must stay: the focus still in A (Accessibility telling the same element, each answer a new but equal value): the
-    /// word and its rows stay, and Return puts the chosen row in, in place of the word. This is also what the case above
-    /// would do in B if A's rows were left.
     @Test func theSameFieldKeepsCodesRows() throws {
         let report = try Self.run("same")
         Self.expectWordShowing(report)
@@ -90,9 +59,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
                 "Return on A's chosen row in A (A holds \"\(report["typed"] ?? "?")\"): \(report)")
     }
 
-    /// Must stay: a real click (the global mouse monitor's `pointerDown`) puts Code's word in as typed and ends its rows;
-    /// Return then is the app's. It also shows that what the controller puts in with no client named reaches the page's
-    /// field here, so the empty field above is not this harness missing a commit.
     @Test func aClickStillPutsTheWordInAsTypedAndEndsTheRows() throws {
         let report = try Self.run("click")
         Self.expectWordShowing(report)
@@ -101,8 +67,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         #expect(report["returnHandled"] == "false" && report["typedAfterReturn"] == "pr", "\(report)")
     }
 
-    /// A word typed in B after A's rows ended is B's own: its rows ("de": `def`), none of A's ("print"), and Return puts
-    /// B's chosen row in, nothing of A's.
     @Test func aWordTypedInTheNewFieldHasItsOwnRows() throws {
         let report = try Self.run("new-word")
         Self.expectWordShowing(report)
@@ -114,9 +78,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         #expect(typed.hasPrefix("def") && !typed.contains("print"), "Return in B (B holds \"\(typed)\"): \(report)")
     }
 
-    /// After KeptDraftControllerTests' harness, before FieldChangeDropsNotCommitsAcceptanceTests',
-    /// FieldChangeEndsDraftAcceptanceTests' and ControllerOffMainTests' (whose dispatches, after this one's, are never
-    /// reached): the ways.
     static let harness = #"""
 
     @MainActor
@@ -129,7 +90,8 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
         static let keys: [String: (String, UInt16)] = ["return": ("\r", 36), "tab": ("\t", 48),
                                                        "down": ("\u{F701}", 125), "up": ("\u{F700}", 126)]
 
-        /// Python, as the core's test pack (Core/Tests/…/Fixtures/Suggestions/packs/python.json), smaller.
+        /// Python, as the core's test pack (Tests/…/Fixtures/Suggestions/packs/python.json in the core's checkout),
+        /// smaller.
         static let python = CodingLanguagePack(
             language: "python", title: "Python", version: "1.0.0", keywords: ["def", "class", "return", "import"],
             snippets: [CodingLanguagePack.Snippet(trigger: "def", body: "def ${1:name}(${2}):\n    $0", title: "function"),
@@ -307,7 +269,6 @@ struct FieldChangeEndsSuggestionsAcceptanceTests {
     """#
 }
 
-/// The child this suite's ways run in: compiled once, run once for each.
 enum FieldChangeEndsSuggestionsChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
@@ -315,7 +276,6 @@ enum FieldChangeEndsSuggestionsChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// The child run in `way`: its "REPORT key=value" lines.
     static func run(_ way: String) throws -> [String: String] {
         let result = try launch([way])
         guard result.status == 0 else { throw Failure(description: "the child (\(way)) failed (\(result.status)):\n\(result.output)") }
@@ -360,10 +320,6 @@ enum FieldChangeEndsSuggestionsChild {
         return (process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus, output)
     }
 
-    /// main.swift up to its dispatch, then KeptDraftControllerTests' harness, this suite's (with its dispatch),
-    /// FieldChangeDropsNotCommitsAcceptanceTests' (IMK's client the page, its controller's set-up),
-    /// FieldChangeEndsDraftAcceptanceTests' (its engine, the person's pause) and ControllerOffMainTests' (the fields and
-    /// the controller's set-up they share).
     static func compile() throws -> URL {
         let fm = FileManager.default
         let scratch = TestScratch.temporary("fieldcode-child-\(UUID().uuidString)", isDirectory: true)

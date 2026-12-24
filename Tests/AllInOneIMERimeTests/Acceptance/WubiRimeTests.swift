@@ -6,25 +6,12 @@ import Testing
 import Darwin
 #endif
 
-// Real librime acceptance for Wubi 86 (issue #187), independent of the implementation.
-// Assumed API: PinyinScheme.wubi (schema "wubi86"); FuzzyPinyin.apply(_:characters:scheme:schema:userDir:) writes its
-// patch, `wubi86.custom.yaml`, from rime-wubi's schema beside rime-ice's, as it writes Zhuyin's; and
-// PinyinScheme.applySchemaList(.wubi, userDir:) lists the schema. `make deps` puts rime-wubi's wubi86.schema.yaml and
-// wubi86.dict.yaml (pinned commit 152a0d3f3efe40cae216d1e3b338242446848d07) beside rime-ice's data in ThirdParty/rime-data,
-// as it does Zhuyin's, or in ThirdParty/rime-wubi. Each scenario has its own process and temporary Rime folders, never
-// the user's Rime data.
-//
-// Every code below was looked up in that commit's wubi86.dict.yaml (by weight) and typed into librime on rime-wubi's
-// schema: g 一, gggg 王 (五一 second), wqvb 你好 (您好 second), trnt 我, lgyi 国 (its one candidate in the common
-// characters), p 这 (Traditional 這, 國 for 国).
-
 private enum WubiRime {
     static let workerKey = "ALLINONEIME_WUBI_ACCEPTANCE_WORKER"
     static let rootKey = "ALLINONEIME_WUBI_ACCEPTANCE_ROOT"
     static var worker: String? { ProcessInfo.processInfo.environment[workerKey] }
     static let wubiFiles = ["wubi86.schema.yaml", "wubi86.dict.yaml"]
 
-    /// Where Wubi's data is: beside rime-ice's, or in a folder of its own.
     static var wubiData: URL? {
         [RimeFixture.sharedData, RimeFixture.thirdParty.appendingPathComponent("rime-wubi")].first { folder in
             wubiFiles.allSatisfy { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
@@ -71,8 +58,6 @@ private enum WubiRime {
         try #require(report.contains("WUBI_WORKER_FINISHED:\(scenario)"), "\(scenario) didn't run:\n\(report)")
     }
 
-    /// The shared folder as the app has it: rime-ice's data and Wubi's, linked, and in `lua/` rime-ice's scripts with the
-    /// app's filter of the candidates removed beside them.
     static func shared(_ root: URL) throws -> URL {
         let fm = FileManager.default
         let shared = root.appendingPathComponent("shared")
@@ -84,7 +69,6 @@ private enum WubiRime {
         }
         let wubi = try #require(wubiData, "Wubi's data (make deps)")
         if wubi.path != RimeFixture.sharedData.path {
-            // Its files (a folder in it holds a repository's licenses), unless rime-ice's data has one of the name.
             for item in try fm.contentsOfDirectory(atPath: wubi.path) where !fm.fileExists(atPath: shared.appendingPathComponent(item).path) {
                 var folder: ObjCBool = false
                 guard fm.fileExists(atPath: wubi.appendingPathComponent(item).path, isDirectory: &folder), !folder.boolValue else { continue }
@@ -100,8 +84,6 @@ private enum WubiRime {
         return shared
     }
 
-    /// librime started as the app starts it with Wubi picked: its patch and the schema list written by the app, a full
-    /// check, no error logged about Wubi's schema.
     static func start(_ root: URL, characters: ChineseCharacters = .simplified) throws {
         let fm = FileManager.default
         let shared = try shared(root)
@@ -139,7 +121,6 @@ private enum WubiRime {
         return session.snapshot()
     }
 
-    /// `keys` typed: composed, nothing put in yet, `word` the first candidate.
     static func expectFirst(_ keys: String, in session: RimeSession, _ word: String) {
         let snapshot = type(keys, in: session)
         #expect(snapshot.isComposing, "\(keys)")
@@ -152,12 +133,10 @@ private enum WubiRime {
         "codes": { root in
             try start(root)
             let session = try session()
-            // The first candidates; lgyi has one candidate at four codes and still waits for a pick.
             for (keys, word) in [("g", "一"), ("gggg", "王"), ("wqvb", "你好"), ("trnt", "我"), ("lgyi", "国"), ("p", "这")] {
                 expectFirst(keys, in: session, word)
             }
             #expect(type("wqvb", in: session).candidates.prefix(2).map(\.text) == ["你好", "您好"])
-            // Space puts the first in; then a new code starts.
             _ = type("gggg", in: session)
             #expect(session.processKey(RimeKey.space, mask: 0))
             #expect(session.takeCommit() == "王")
@@ -165,7 +144,6 @@ private enum WubiRime {
             _ = type("lgyi", in: session)
             #expect(session.processKey(RimeKey.space, mask: 0))
             #expect(session.takeCommit() == "国")
-            // A digit picks its row.
             _ = type("wqvb", in: session)
             #expect(session.processKey(0x32, mask: 0))
             #expect(session.takeCommit() == "您好")
@@ -201,7 +179,6 @@ private enum WubiRime {
         "shift": { root in
             try start(root)
             let session = try session()
-            // A tap of Shift puts in what is composed, converted (as Zhuyin's), not the code typed, and goes to Latin.
             expectFirst("wqvb", in: session, "你好")
             _ = session.processKey(RimeKey.shiftL, mask: 0)
             _ = session.processKey(RimeKey.shiftL, mask: RimeKey.releaseMask)

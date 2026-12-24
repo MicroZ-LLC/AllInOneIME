@@ -2,16 +2,12 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
-    /// Per-app settings (`AppProfile`) through the fake text field pretending to be two apps: a chat app that starts in
-    /// English and has no AI (an AI command is refused with a notice, @js still runs), and a mail app that starts
-    /// in pinyin, types results out and rewrites formally only (live Bedrock); back in the chat app, English again.
-    /// Then the input menu's "This App" item, and Settings' per-app settings rendered in Chinese and English.
     static func testAppProfiles(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("per-app settings (two apps through the fake client)", needs: .composing)
         let (chat, mail) = ("com.example.chat", "com.example.mail")
         let (settingsBefore, converterBefore, recordBefore) = (settings, controller.services.converter, controller.recordApp)
         var recorded: [String] = []
-        controller.recordApp = { recorded.append($0) }  // never the user's list of recent apps
+        controller.recordApp = { recorded.append($0) }
         defer {
             (settings, controller.services.converter, controller.recordApp) = (settingsBefore, converterBefore, recordBefore)
             controller.commitComposition(client)
@@ -19,12 +15,11 @@ extension SelfTest {
             controller.activateServer(client)
             controller.composer.setInputMode(settings.defaultInput)
         }
-        settings.setOrder([Language.chinese, .english])  // pinyin by default
+        settings.setOrder([Language.chinese, .english])
         settings.typeOut = false
         settings.appProfiles = [chat: AppProfile(inputLanguage: .english, noAI: true),
                                 mail: AppProfile(inputLanguage: .chinese, rewriteStyles: ["正式"], typeOut: true)]
         let profiles = settings.appProfiles
-        // The live requests with the same profiles (the self-test's config otherwise, translating into English).
         controller.services.converter = Converter(loadConfig: {
             var config = try Config.load()
             config.setOrder([OutputLanguage.english, .chinese])
@@ -34,7 +29,6 @@ extension SelfTest {
         controller.commitComposition(client)
         client.inserted.removeAll()
 
-        // The chat app: a new field starts in English; an AI command is refused, its draft kept; the others run.
         client.bundleIDOverride = chat
         controller.activateServer(client)
         check(controller.composer.inputLanguage == .english && !controller.composer.typesResults,
@@ -62,7 +56,6 @@ extension SelfTest {
         _ = escape(controller, client)
         controller.commitComposition(client)
 
-        // The mail app: pinyin, typed out, its own rewrite style only (live Bedrock).
         needing([.composing, .bedrock])
         client.bundleIDOverride = mail
         controller.activateServer(client)
@@ -80,13 +73,11 @@ extension SelfTest {
         _ = escape(controller, client)
         controller.commitComposition(client)
 
-        // The chat app again (a Shift there before sticks no more than the default would): English.
         needing(.composing)
         controller.composer.setInputMode(.chinese)
         client.bundleIDOverride = chat
         controller.activateServer(client)
         check(controller.composer.inputLanguage == .english, "back in the chat app: English again")
-        // An app without a profile: the default input.
         client.bundleIDOverride = "com.example.other"
         controller.activateServer(client)
         check(controller.composer.inputLanguage == .chinese && !controller.composer.typesResults && controller.composer.aiRefusal() == nil,
@@ -96,14 +87,7 @@ extension SelfTest {
         testPerAppImages(snapshotDirectory: snapshotDirectory)
     }
 
-    /// The input menu's "This App" for `app` (by its bundle id: the app isn't installed): the app's two settings only (Settings
-    /// v2, 4), No AI and, with a suggestion source, Insert (With title, With title and link, Off; "ID only" kept in a config
-    /// shown checked, not chosen anew); none of what no setting sets any more (typing out, autocomplete, where it starts).
-    /// With a starting input the app learned (Settings v2, 3.1), "Starts in English (learned)" first, and Forget, which
-    /// forgets it. Off there writes what General's "In these apps" does (`AppProfile.insertChoice`).
     static func testThisAppMenu(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, app: String) {
-        // The menu reads the config file (the self-test's own, `useOwnConfig`): the app's profile and a suggestion source
-        // written there, and the file put back after.
         let (fileBefore, bundleBefore) = (try? Data(contentsOf: Config.defaultURL), client.bundleIDOverride)
         defer {
             if let fileBefore { try? fileBefore.write(to: Config.defaultURL) }
@@ -131,7 +115,6 @@ extension SelfTest {
         let starts = tr("用英文开始（学到的）", "Starts in English (learned)")
         check(!titles.contains(starts) && !titles.contains(tr("忘掉", "Forget")), "nothing learned: no learned starting input in This App")
 
-        // The app learns English (two fields of it corrected so, in the self-test's own store), then Forget forgets it.
         let learner = LearnedShared.store
         let learns = learner.learnsStartingInputs
         learner.learnsStartingInputs = true
@@ -148,8 +131,6 @@ extension SelfTest {
         let profileKept = (try? Config.load())?.profile(for: app)?.startingInput
         check(profileKept == .language(.english), "…and the app's own starting input in the config file is as it was")
 
-        // Off: checked once chosen, the app's suggestions off and its insert ("ID only") kept, no longer shown; With title
-        // turns them back on with it; Same as everywhere clears both, No AI kept.
         func choose(_ title: String) {
             guard let item = items().first(where: { $0.title == title }), let action = item.action else { return }
             _ = (item.target as? NSObject)?.perform(action, with: item)
@@ -170,8 +151,6 @@ extension SelfTest {
               "Same as everywhere there clears both, No AI kept (\(profile().map { "\($0)" } ?? "none"))")
     }
 
-    /// Settings' per-app settings in both languages, with sample apps (nothing saved): General's Insert in these apps (its
-    /// More… open by itself: the apps have their own); Privacy's Apps without AI; Advanced's previous per-app settings.
     static func testPerAppImages(snapshotDirectory: URL) {
         let chosen = UIText.choice
         defer { UIText.choice = chosen }

@@ -3,15 +3,8 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// Settings → About's "Report an Issue…" (0.7.8), and the input menu's where no text field is being typed in
-/// (`reportIssue`): `@reportissue`'s flow with nothing written, where no text field has the focus (no panel at a caret):
-/// the same draft (`IssueDraft`: the trace, the input scheme, the app it was started in (Settings': this one; the menu's:
-/// the app in front), the recent problems, the diagnostics; the AI's where AI may run in that app, else the template,
-/// within `IssueDraft.timeout`), shown in a sheet; Open on GitHub puts a picture of this window on the clipboard (our
-/// own: no permission) and opens the new-issue page, where the user submits it. Cancel opens nothing.
 struct ReportIssueButton: View {
     let config: Config
-    /// The one the input menu starts too, where no text field is being typed in (`reportIssue`).
     @ObservedObject private var draft = SettingsReportDraft.shared
 
     var body: some View {
@@ -22,18 +15,14 @@ struct ReportIssueButton: View {
     }
 }
 
-/// The draft being written or shown (`ReportIssueButton`).
 @MainActor
 final class SettingsReportDraft: ObservableObject {
-    static let shared = SettingsReportDraft()
+    static let shared = OffMainPublishLog.watched(SettingsReportDraft())
 
-    /// The issue as it is now: the template, then the AI's draft as it comes; nil: none started.
     @Published private(set) var report: IssueReport?
-    /// The AI's draft so far, while it's written (nil: not writing).
     @Published private(set) var writing: String?
     private var task: Task<Void, Never>?
 
-    /// `app`: the one the report was started in, its No AI the AI's gate (the input menu's: the app in front).
     func start(config: Config, frontApp app: String? = Bundle.main.bundleIdentifier) {
         cancel()
         let now = ProcessInfo.processInfo.systemUptime
@@ -41,13 +30,10 @@ final class SettingsReportDraft: ObservableObject {
                                          problems: RecentProblems.shared.withLock { $0.lines(now: Date()) })
         let template = IssueDraft.template(sentence: "", context: context, diagnostics: IssueReporting.current(config: config))
         report = template
-        // The AI only where it may run in that app (its No AI), through the user's own provider, as any AI command; never
-        // while secure input is on (nothing is sent to a model then: SecureInput), the template then, as in the panel.
         guard !SecureInput.isOn, config.allowsAI(in: app) else { return }
         writing = ""
         let stream = sharedConverter.generate(.reportIssue, input: IssueDraft.prompt(for: template), app: app)
         task = Task { @MainActor [weak self] in
-            // Past its time the template stays (`giveUp`).
             let deadline = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(IssueDraft.timeout))
                 if !Task.isCancelled { self?.giveUp() }
@@ -68,34 +54,27 @@ final class SettingsReportDraft: ObservableObject {
         }
     }
 
-    /// The AI's draft took too long: given up, the template stays.
     private func giveUp() {
         task?.cancel()
         (task, writing) = (nil, nil)
         log.notice("@reportissue (Settings): the AI's draft took too long, the template instead")
     }
 
-    /// The page opened in the browser, a picture of the Settings window on the clipboard first (through
-    /// `ReportPictures`, as every report's picture: what was there into clipboard history first).
     func open() {
         guard let report else { return }
         ReportPictures.copyOwnWindow(SettingsWindow.shared.window?.contentView)
-        NSWorkspace.shared.open(report.url)
+        NSWorkspace.shared.openWithoutWaiting(report.url)
         cancel()
     }
 
-    /// Nothing opened; the draft goes.
     func cancel() {
         task?.cancel()
         (task, writing, report) = (nil, nil, nil)
     }
 
-    /// The AI is writing the draft: it can't be opened yet.
     var isWriting: Bool { writing != nil }
 }
 
-/// The draft to confirm: its title and first lines, what goes with it, that nothing is sent before Submit on GitHub, and
-/// the screenshot.
 struct ReportIssueSheet: View {
     @ObservedObject var draft: SettingsReportDraft
 
@@ -113,7 +92,7 @@ struct ReportIssueSheet: View {
                 Text(report.title.isEmpty ? tr("（标题在 GitHub 上写）", "(write the title on GitHub)") : report.title).font(.headline)
                 lines(report.written.map { IssueDraft.firstLines(of: $0) } ?? [])
                 Text(tr("会一起填进去：", "Also filled in:")).font(.callout)
-                lines(report.filledIn(InterfaceWords(language: UIText.language)))  // as the panel lists it
+                lines(report.filledIn(InterfaceWords(language: UIText.language)))
             }
             Divider()
             Text(tr("在 GitHub 上点「Submit」之前，什么都不会发送", "Nothing is sent until you click Submit on GitHub")).font(.callout)

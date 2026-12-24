@@ -1,17 +1,11 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import SwiftUI
 
-/// Settings → AI's MCP servers (owner, 0.7.5), under a CLI chosen as the AI: the servers in that agent's own config
-/// (`MCPServers.found`), each with a checkbox, none checked at first. A server checked has its tools listed
-/// (`MCPToolList`, as it is checked and each time the page shows) and only its read-only ones saved (`Config.sessionMCP`),
-/// the only ones its session may call; the session starts again with the next question. Their config is only read.
-/// Many collapse to those checked (`CollapsedRows`, owner, 0.7.7).
 struct MCPServersSection: View {
     @ObservedObject var model: SettingsModel
     let agent: SessionAgent
-    @StateObject private var lister = MCPServerLister.preview ?? MCPServerLister()
-    /// The servers unchecked here: still shown collapsed, so that the click can be undone where it was made, until the
-    /// list is toggled or the page shown again.
+    @StateObject private var lister = MCPServerLister.preview ?? OffMainPublishLog.watched(MCPServerLister())
     @State private var keptShown: Set<String> = []
 
     var body: some View {
@@ -41,7 +35,6 @@ struct MCPServersSection: View {
         }
     }
 
-    /// Each server with its checkbox; many, collapsed to those checked (`CollapsedRows`).
     @ViewBuilder private var serverRows: some View {
         let servers = lister.servers
         let rows = model.rows(.servers, total: servers.count, pinned: servers.indices.filter {
@@ -78,14 +71,10 @@ struct MCPServersSection: View {
         })
     }
 
-    /// A server's read-only tools as listed, saved only while it is still checked: unchecked while its tools were being
-    /// listed, it stays unchecked.
     private func saveListed(_ name: String, _ tools: [String]) {
         if checkedTools[name] != nil { save(name, tools) }
     }
 
-    /// `tools` (read-only) saved for `name`, nil: unchecked. The session's process ends: the next question starts it with
-    /// the servers as checked now.
     private func save(_ name: String, _ tools: [String]?) {
         var servers = checkedTools
         guard servers[name] != tools else { return }
@@ -96,7 +85,6 @@ struct MCPServersSection: View {
     }
 }
 
-/// The servers found and what listing their tools said, for `MCPServersSection`; the work off the main thread.
 @MainActor
 final class MCPServerLister: ObservableObject {
     enum Listing: Equatable {
@@ -109,11 +97,8 @@ final class MCPServerLister: ObservableObject {
     @Published private(set) var loaded = false
     @Published private(set) var listings: [String: Listing] = [:]
 
-    /// What the page shows instead of this Mac's servers (the README's images, `SettingsPageImages`); nil: this Mac's.
     static var preview: MCPServerLister?
 
-    /// `render` with the sample servers on the page, as checked in `model`: one checked with its read-only tools, one
-    /// checked with none, one not checked (the README's images).
     static func withSample(_ model: SettingsModel, _ render: () -> Void) {
         let shown = preview
         preview = .sample
@@ -122,8 +107,6 @@ final class MCPServerLister: ObservableObject {
         preview = shown
     }
 
-    /// Three servers as an agent's config might have them: one checked with its tools listed, one checked with none
-    /// read-only, one not checked.
     static var sample: MCPServerLister {
         let lister = MCPServerLister()
         lister.servers = ["github", "linear", "slack"].map { MCPServer(name: $0, transport: .stdio(command: "npx", args: [], env: [:])) }
@@ -132,8 +115,6 @@ final class MCPServerLister: ObservableObject {
         return lister
     }
 
-    /// Twelve servers, as a config with many might have them, the three of `crowdedChecked` checked: a list long enough
-    /// to collapse (`CollapsedRows`; the README's images, `mcp=many`).
     static var crowded: MCPServerLister {
         let lister = sample
         lister.servers = ["filesystem", "github", "memory", "fetch", "linear", "slack", "sentry", "postgres", "puppeteer", "sqlite",
@@ -142,19 +123,15 @@ final class MCPServerLister: ObservableObject {
         return lister
     }
 
-    /// `crowded`'s servers checked, with their read-only tools (`Config.sessionMCP`'s for Claude Code).
     static let crowdedChecked: [String: [String]] = ["github": ["search_code"], "linear": [], "sentry": ["get_issue"]]
 
-    /// The servers in `agent`'s config, then the tools of the ones checked (`refreshing`) listed again.
     func load(_ agent: SessionAgent, refreshing: [String], save: @escaping (String, [String]) -> Void) async {
         guard MCPServers.supports(agent) else { return }
-        // The login shell's environment off the main thread: it may wait for the shell (`ShellEnvironment`).
         servers = await Task.detached { MCPServers.found(agent, environment: ClaudeSessionMac.environment(agent)) }.value
         loaded = true
         for server in servers where refreshing.contains(server.name) { await list(server, save: save) }
     }
 
-    /// Lists `server`'s tools; its read-only ones go to `save`.
     func list(_ server: MCPServer, save: @escaping (String, [String]) -> Void) async {
         listings[server.name] = .listing
         do {
@@ -167,7 +144,6 @@ final class MCPServerLister: ObservableObject {
         }
     }
 
-    /// What its row says under its name.
     func note(_ name: String, checked: Bool) -> String {
         switch listings[name] {
         case nil: return checked ? "…" : tr("勾上后列出它的工具", "Check it to list its tools")

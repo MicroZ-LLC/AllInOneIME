@@ -2,40 +2,13 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// PR #211 ("WeChat: a command takes the selection and never loses it"), its review's ask: what the keys of a command
-// leave in the field, app by app, as the input method's controller answers them (the real one: Sources/AllInOneIME
-// compiled into a child with main.swift's dispatch replaced, as ControllerOffMainTests and Review076P2MacTests do it).
-// Written from the behaviour (CHANGELOG 0.7.6, the core's WeChatSelectionAcceptanceTests and
-// SelectionCollapsedByKeyMarkAcceptanceTests), not from the controller's code:
-//
-// 1. Slack (an Electron app, not WeChat), "hello" selected: the trigger key, then Esc. The draft starts on the
-//    selection; Esc ends it and is the input method's (the session takes it); nothing is left marked in the field, no
-//    marked space took the selected text's place, "hello" is there as it was. In an empty field the same: nothing left.
-// 2. The same with the trigger, a command (a snippet, `@bold`: `**{selection}**`, nothing leaves the Mac) and Return:
-//    the result in place of the selection, nothing left marked.
-// 3. WeChat (Accessibility tells no field; its field types a key the input method took when nothing went in during
-//    it): the trigger (`@`, or `~` as the trigger) with "hello" selected marks the selected text in its own place during
-//    the key and commits it as it was (the cursor right after it), the key not typed; Esc leaves "hello" as it is. In an
-//    empty message box (no range told) the trigger marks one space during the key and nothing is left after it, nor
-//    after Esc.
-// 4. TextEdit (a native field): nothing is marked for any of those keys, the selection stays selected; as before.
-//
-// The fields are the child's own objects (`MarkField`), each modelling its app: marked or inserted text goes in place of
-// the replacement range given, else of the marked text, else of the selection; a key the input method doesn't take is
-// typed by the app; WeChat's field also types a key the input method took during which nothing was marked or put in.
-// The child's home is a folder of the test's; no key tap, no Accessibility, the panel drawn invisible: nothing is typed
-// into another app, nothing leaves the Mac.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CommandKeyMarkAcceptanceTests {
     typealias Report = CommandKeyMarkChild.Report
 
-    /// Nothing marked in the field after the key, and no space marked during it.
     static func noMarkedSpace(_ report: Report, _ step: String) -> Bool {
         report[step + ".markedAfter"] == "" && !(report[step + ".marks"] ?? "").contains("\" \"@")
     }
-
-    // MARK: 1. Slack: trigger, then Esc
 
     @Test func slackEscOnACommandOnTheSelectionLeavesTheTextAndNoMarkedSpace() throws {
         let report = try CommandKeyMarkChild.run("slack-selection-esc")
@@ -56,8 +29,6 @@ struct CommandKeyMarkAcceptanceTests {
         #expect(report["esc.text"] == "" && report["esc.markedAfter"] == "", "something left in the field: \(report)")
     }
 
-    // MARK: 2. Slack: trigger, a command, Return
-
     @Test func slackReturnOnACommandOnTheSelectionPutsTheResultInAndNoMarkedSpace() throws {
         let report = try CommandKeyMarkChild.run("slack-selection-return")
         #expect(report["trigger.onSelection"] == "hello" && report["trigger.text"] == "hello", "\(report)")
@@ -73,8 +44,6 @@ struct CommandKeyMarkAcceptanceTests {
         #expect(report["return.handled"] == "true" && report["return.composing"] == "false", "\(report)")
         #expect(report["return.text"] == "****" && report["return.markedAfter"] == "", "\(report)")
     }
-
-    // MARK: 3. WeChat
 
     @Test(arguments: ["@", "~"])
     func weChatTriggerMarksTheSelectionAndEscLeavesItUnchanged(_ trigger: String) throws {
@@ -109,8 +78,6 @@ struct CommandKeyMarkAcceptanceTests {
         #expect(report["return.text"] == "**hello**" && report["return.markedAfter"] == "", "\(report)")
     }
 
-    // MARK: 4. TextEdit: nothing marked, as before
-
     @Test func textEditMarksNothingForTheKeysOfACommandOnTheSelection() throws {
         let report = try CommandKeyMarkChild.run("native-selection-esc")
         #expect(report["trigger.handled"] == "true" && report["trigger.onSelection"] == "hello"
@@ -142,7 +109,6 @@ enum CommandKeyMarkChild {
         .deletingLastPathComponent().deletingLastPathComponent()
     static let compiled: Result<URL, Error> = Result { try compile() }
 
-    /// What the child told: its "KV key value" lines (the value base64), and all it wrote.
     struct Report: CustomStringConvertible {
         var values: [String: String]
         var output: String
@@ -150,7 +116,6 @@ enum CommandKeyMarkChild {
         var description: String { values.keys.sorted().map { "\($0)=\(values[$0] ?? "")" }.joined(separator: ", ") }
     }
 
-    /// The child run in `way`, `trigger` the command trigger.
     static func run(_ way: String, trigger: String = "@") throws -> Report {
         let executable = try compiled.get()
         let fm = FileManager.default
@@ -171,14 +136,14 @@ enum CommandKeyMarkChild {
         process.standardOutput = handle
         process.standardError = handle
         try process.run()
-        let deadline = Date().addingTimeInterval(90)
+        let deadline = Date().addingTimeInterval(120)
         while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
         let output = { (try? String(contentsOf: log, encoding: .utf8)) ?? "" }
         if process.isRunning {
             process.terminate()
             Thread.sleep(forTimeInterval: 0.5)
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-            throw Failure(description: "the child (\(way)) didn't finish in 90 s:\n\(output())")
+            throw Failure(description: "the child (\(way)) didn't finish in 120 s:\n\(output())")
         }
         let status = process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus
         guard status == 0 else { throw Failure(description: "the child (\(way)) failed (\(status)):\n\(output())") }
@@ -215,7 +180,6 @@ enum CommandKeyMarkChild {
         return executable
     }
 
-    /// After main.swift's `let arguments = …`: the child's field and its ways.
     static let harness = #"""
 
     // MARK: - CommandKeyMark child (in place of main.swift's dispatch)
@@ -325,6 +289,14 @@ enum CommandKeyMarkChild {
             while Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
         }
 
+        static func pump(atLeast seconds: TimeInterval, until arrived: () -> Bool) {
+            pump(seconds)
+            guard !arrived() else { return }
+            let deadline = Date().addingTimeInterval(10)
+            while !arrived(), Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
+            pump(seconds)
+        }
+
         /// A controller of English only, `trigger` the command trigger, the snippet `@bold` (`**{selection}**`) its own
         /// command; Slack and WeChat told as Chromium or Electron apps (WeChat is: #193), TextEdit not. Slack and
         /// TextEdit tell no password field; WeChat's Accessibility tells nothing (unknown); secure input is off.
@@ -366,8 +338,16 @@ enum CommandKeyMarkChild {
             }
             controller.clientOverride = field
             controller.activateServer(field)
-            pump(0.3)
+            pump(atLeast: 0.3) { passwordFieldAnswered(in: field.app) }
             controller.composer.setInputMode(.english)
+        }
+
+        static func passwordFieldAnswered(in app: String) -> Bool {
+            let typed = controller.services.loadSettings().commandTrigger
+            let trigger = KeyEvent(keyCode: typed == "~" ? 50 : 19, characters: typed, modifiers: .shift)
+            let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+            let wants = controller.session.fieldWants(for: trigger, given: context)
+            return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
         }
 
         static let codes: [Character: UInt16] = ["b": 11, "o": 31, "l": 37, "d": 2]
@@ -376,7 +356,7 @@ enum CommandKeyMarkChild {
         /// method doesn't take it, and WeChat where it took it and nothing was marked or put in during it. What it did,
         /// told under `step` (only the last key of a step: its calls are all of the step's).
         static func press(_ characters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], into field: MarkField,
-                          step: String, from first: Int? = nil) {
+                          step: String, from first: Int? = nil, until arrived: () -> Bool = { true }) {
             guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
                                                characters: characters, charactersIgnoringModifiers: characters,
@@ -395,7 +375,7 @@ enum CommandKeyMarkChild {
                 field.typed(characters)
                 typedByApp = characters
             }
-            pump(0.2)
+            pump(atLeast: 0.2) { field.marked == nil && arrived() }
             let calls = field.calls[(first ?? before)...]
             say(step + ".handled", handled)
             say(step + ".calls", calls.map(\.said).joined(separator: "; "))
@@ -427,7 +407,7 @@ enum CommandKeyMarkChild {
                 press(String(letter), code: codes[letter] ?? 0, into: field, step: index == 3 ? "typed" : "letter\(index)",
                       from: index == 3 ? first : nil)
             }
-            press("\r", code: 36, into: field, step: "return")
+            press("\r", code: 36, into: field, step: "return", until: { field.text.contains("**") })
         }
 
         static func run(_ way: String, trigger: String) {

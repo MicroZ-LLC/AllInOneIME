@@ -1,17 +1,7 @@
 import Foundation
 import Testing
 
-/// Acceptance test for F5 of the last UI fixes before 0.7.8 (aio-notes/fixafter078/SPEC.md), written from the spec by a
-/// separate agent (AGENTS.md rules 11, 20). Seen on the owner's iMac: `~question`'s panel was 520 points wide while the
-/// answer was awaited and 618 (light 622) once it was in; `~reply`'s panel's left edge moved from 65 to 35 points between
-/// waiting and its answers. Spec: from waiting to the answer, the panel keeps its width and its left edge (it may grow in
-/// height).
-///
-/// The real panel (Sources/AllInOneIME/CandidatePanel.swift, compiled with the core into a small program, as
-/// CandidatePanelHeightTests does) shows the models the session makes (`Composer`, `PanelPresenter`): an `@question`
-/// asked and an `@reply` asked, while waiting, then with the answer in, at the same caret, on one panel that stays up
-/// (as it does while the answer comes); in English and in Chinese. Offscreen only: nothing is typed into another app.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct FixAfter078PanelSteadyTests {
     @Test func aQuestionsPanelKeepsItsWidthAndLeftEdgeWhenTheAnswerLands() throws {
         try PanelSteadyChild.run("question")
@@ -37,10 +27,9 @@ private enum PanelSteadyChild {
         #expect(result.status == 0 && result.output.contains("STEADY PASS \(scenario)"), "\(result.output)")
     }
 
-    /// The panel's own sources and `program`, against the core as `swift build` built it (.build/debug).
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-steady-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-steady-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try program.write(to: main, atomically: true, encoding: .utf8)
@@ -48,7 +37,7 @@ private enum PanelSteadyChild {
         let modules = fm.fileExists(atPath: products.appendingPathComponent("Modules").path)
             ? products.appendingPathComponent("Modules") : products
         var objects: [String] = []
-        for module in ["AllInOneIMECore", "AllInOneIMEText", "AllInOneIMEScriptEngine", "Crypto"] {
+        for module in ["AllInOneIMEMac", "AllInOneIMECore", "AllInOneIMEText", "AllInOneIMEScriptEngine", "Crypto"] {
             let aggregate = products.appendingPathComponent(module + ".o")
             if fm.fileExists(atPath: aggregate.path) {
                 objects.append(aggregate.path)
@@ -57,22 +46,20 @@ private enum PanelSteadyChild {
                     .filter { $0.pathExtension == "o" }.map(\.path)
             }
         }
-        // The chat's look too: a conversation is drawn as a chat (`CandidateView.chatLook`).
         let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CandidatePanel+Chat.swift", "CandidatePanel+ChatSelection.swift",
                        "CandidatePanel+ChatContinue.swift", "CommandIcons.swift", "LiveSettings.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("steady")
         let arguments = ["swiftc", "-swift-version", "5", "-parse-as-library", "-I", modules.path,
                          "-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels", "-framework", "AppKit"]
-            + sources + [main.path] + objects + ["-o", executable.path]
+            + SourceCompiler.withCompanions(sources) + [main.path] + objects + ["-o", executable.path]
         let result = try command(URL(fileURLWithPath: "/usr/bin/xcrun"), arguments, timeout: 300)
         guard result.status == 0 else { throw Failure(result.output) }
         return executable
     }
 
     static func command(_ executable: URL, _ arguments: [String], timeout: TimeInterval) throws -> (status: Int32, output: String) {
-        // A file, not a pipe: the compiler's diagnostics can fill a pipe's buffer.
-        let log = FileManager.default.temporaryDirectory.appendingPathComponent("panel-steady-\(UUID().uuidString).log")
+        let log = TestScratch.temporary("panel-steady-\(UUID().uuidString).log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
         let handle = try FileHandle(forWritingTo: log)
         defer { try? handle.close(); try? FileManager.default.removeItem(at: log) }

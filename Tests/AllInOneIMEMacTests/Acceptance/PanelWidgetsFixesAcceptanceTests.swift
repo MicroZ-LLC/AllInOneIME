@@ -4,33 +4,9 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-/// Acceptance tests for the fixes to the menu bar panel's widgets (after 0.7.7's), from the spec, not from the code:
-///
-/// 1. The 本周 (this week) card starts on the system's first weekday (`Calendar.current.firstWeekday`): Sunday, Monday
-///    or Saturday as the Mac is set. Only how the week is cut changes: the days already stored are counted in the new
-///    week and none of them is dropped. (The week strip under the clock, which started on the same day, went with the
-///    clock card: the owner, 2026-12-05, PanelNoClockAcceptanceTests.)
-/// 2. (The clock scheduled from the wall clock, read again when the Mac's time is set or the day changes) went with the
-///    clock card (the owner, 2026-12-05: PanelNoClockAcceptanceTests).
-/// 3. and 4. (the battery read off the main thread, every 30 s and on a power source change; a failed read changing
-///    nothing) went with the rings card (the owner, 2026-12-05: PanelNoRingsAcceptanceTests).
-/// 5. The panel is at most 600 pt tall, and never taller than its screen's visible height less a margin (the Dock):
-///    `FloatingPanel.maxPanelHeight(screenVisibleHeight:)`, a pure function.
-/// 6. The header (with the refresh button) stays put; only the cards scroll.
-/// 7. The panel has its height (its fitting size, capped as in 5) before it is first shown: never shown 0 pt tall.
-///
-/// The seams these tests use that the code didn't have yet (the implementer adds exactly these):
-/// - `FloatingPanel.maxPanelHeight(screenVisibleHeight: CGFloat) -> CGFloat` (static).
-/// - `FloatingPanel.visibleFrames: () -> [CGRect]` (default `{ NSScreen.screens.map(\.visibleFrame) }`): the screens'
-///   visible frames the panel is placed in and capped by, as `prepareWindow` a test's hook.
-///
-/// The app's executable can't be imported here. `FixPanelChild` compiles all of Sources/AllInOneIME, main.swift's
-/// dispatch replaced, and drives the real `FloatingPanel` in an invisible window with the self-test's stand-ins. Offline.
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelWidgetsFixesAcceptanceTests {
-    // MARK: - 1. The week starts on the system's first weekday
 
-    /// Every day of a week as today, the week's first day Sunday (1), Monday (2) or Saturday (7).
     @Test(arguments: [1, 2, 7])
     func theWeeksDaysStartOnTheCalendarsFirstWeekday(firstWeekday: Int) throws {
         let calendar = Week.calendar(firstWeekday)
@@ -51,9 +27,6 @@ struct PanelWidgetsFixesAcceptanceTests {
         }
     }
 
-    /// This week counts from its first day through today; last week, and the same days of last week it's compared with,
-    /// are the seven days before. The menu bar card's sparkline has this week's days so far, the first day first; the
-    /// bars' weekday names and "through Friday" name the days they are.
     @Test(arguments: [1, 2, 7])
     func thisWeeksCountRunsFromTheFirstWeekdayThroughToday(firstWeekday: Int) throws {
         let calendar = Week.calendar(firstWeekday)
@@ -65,8 +38,6 @@ struct PanelWidgetsFixesAcceptanceTests {
         }
     }
 
-    /// Days stored while weeks started on Monday (usage.json, as the store wrote it), read with the system's first
-    /// weekday: counted in its weeks; written back, none of them is dropped or changed.
     @Test(arguments: [1, 7, 2])
     func daysStoredWithMondayWeeksCountInTheSystemsWeekAndStay(firstWeekday: Int) async throws {
         let root = TestScratch.temporary("panel-fixes-week-\(UUID().uuidString)", isDirectory: true)
@@ -101,7 +72,6 @@ struct PanelWidgetsFixesAcceptanceTests {
         }
     }
 
-    /// The calendar the app's week stats use by default is the system's: its first weekday (this test process's Mac).
     @Test func theDefaultWeekCalendarHasTheSystemsFirstWeekday() throws {
         let system = Calendar.current.firstWeekday
         #expect(WeekStats.defaultCalendar().firstWeekday == system)
@@ -110,8 +80,6 @@ struct PanelWidgetsFixesAcceptanceTests {
         #expect(Calendar.current.component(.weekday, from: first.date) == system)
     }
 
-    /// The Mac set to start weeks on Sunday, Monday or Saturday (the child's locale, `-AppleLocale en_US@fw=…`): the
-    /// week stats' default calendar and a store made with it start on that day.
     @Test(arguments: zip([1, 2, 7], ["sun", "mon", "sat"]))
     func theSystemsFirstWeekdayRulesTheWeekCard(firstWeekday: Int, name: String) throws {
         let report = try FixPanelChild.run(["calendar", "\(firstWeekday)", "-AppleLocale", "en_US@fw=\(name)"])
@@ -119,8 +87,6 @@ struct PanelWidgetsFixesAcceptanceTests {
             try FixPanelChild.expect(report, key)
         }
     }
-
-    // MARK: - 5. Never taller than the screen leaves
 
     @Test func theMostThePanelIsTallIs600OrTheScreensVisibleHeightLessAMargin() throws {
         try FixPanelChild.expect(try FixPanelChild.report.get(), "height.rule")
@@ -133,15 +99,11 @@ struct PanelWidgetsFixesAcceptanceTests {
         }
     }
 
-    // MARK: - 6. The header stays; the cards scroll
-
     @Test func scrolledToTheEndTheHeaderAndItsRefreshButtonStayPut() throws {
         let report = try FixPanelChild.report.get()
         try FixPanelChild.expect(report, "header.cardsScroll")
         try FixPanelChild.expect(report, "header.fixed")
     }
-
-    // MARK: - 7. Sized before it's shown
 
     @Test func firstShownThePanelAlreadyHasItsFittingHeight() throws {
         let report = try FixPanelChild.report.get()
@@ -150,9 +112,6 @@ struct PanelWidgetsFixesAcceptanceTests {
     }
 }
 
-// MARK: - Weeks by hand
-
-/// A `now` a test moves.
 private final class MovableNow {
     var date: Date
     init(_ date: Date) { self.date = date }
@@ -175,14 +134,12 @@ private enum Week {
         return calendar
     }
 
-    /// "2026-11-29", as the stats' file names a day.
     static func key(_ date: Date, _ calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         func two(_ value: Int?) -> String { value.map { $0 < 10 ? "0\($0)" : "\($0)" } ?? "00" }
         return "\(parts.year ?? 0)-\(two(parts.month))-\(two(parts.day))"
     }
 
-    /// The start of the day `offset` days after `date`'s.
     static func day(_ offset: Int, from date: Date, _ calendar: Calendar) throws -> Date {
         guard let moved = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: date)) else {
             throw Missing(description: "no day \(offset) from \(date)")
@@ -190,7 +147,6 @@ private enum Week {
         return calendar.startOfDay(for: moved)
     }
 
-    /// The latest day on or before `date` that is the calendar's first weekday.
     static func start(of date: Date, _ calendar: Calendar) throws -> Date {
         var day = calendar.startOfDay(for: date)
         for _ in 0..<7 {
@@ -200,7 +156,6 @@ private enum Week {
         throw Missing(description: "no first weekday \(calendar.firstWeekday) in the week before \(date)")
     }
 
-    /// Sunday 29 November to Saturday 5 December 2026, each at 15:00.
     static func todays(_ calendar: Calendar) throws -> [Date] {
         guard let sunday = calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 15)) else {
             throw Missing(description: "no 29 November 2026")
@@ -208,14 +163,11 @@ private enum Week {
         return try (0..<7).map { try day($0, from: sunday, calendar).addingTimeInterval(15 * 3600) }
     }
 
-    /// A Sunday, a Wednesday and a Saturday: each the first or the last day of some first weekday's week.
     static func someTodays(_ calendar: Calendar) throws -> [Date] {
         let all = try todays(calendar)
         return [all[0], all[3], all[6]]
     }
 
-    /// Commands on each of the 21 days up to `today`, a different number each day (1 the oldest … 21 today), at noon;
-    /// `now` back to `today` afterwards. The counts by day.
     static func record(into stats: WeekStats, clock: MovableNow, today: Date, calendar: Calendar) throws -> [String: Int] {
         var recorded: [String: Int] = [:]
         for index in 0..<21 {
@@ -228,7 +180,6 @@ private enum Week {
         return recorded
     }
 
-    /// This week and last as `stats` shows them for `today`, against what was recorded.
     static func expectWeeks(_ stats: WeekStats, recorded: [String: Int], today: Date, calendar: Calendar) throws {
         let named = "first weekday \(calendar.firstWeekday), today \(key(today, calendar))"
         let start = try start(of: today, calendar)
@@ -261,15 +212,12 @@ private enum Week {
         #expect(subtitle.hasSuffix("through " + englishFull[weekdays[index]]), "\(named): \(subtitle)")
     }
 
-    /// usage.json's days, each as its JSON (keys sorted).
     static func storedDays(_ file: URL) throws -> [String: Data] {
         let object = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
         let days = try #require((object as? [String: Any])?["days"] as? [String: Any], "no days in \(file.lastPathComponent)")
         return try days.mapValues { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
     }
 }
-
-// MARK: - The whole panel
 
 private enum FixPanelChild {
     static let repository = URL(fileURLWithPath: #filePath)
@@ -281,7 +229,6 @@ private enum FixPanelChild {
         let description: String
     }
 
-    /// `key` passed in the child's report; what it said when it didn't, and what else failed.
     static func expect(_ report: [String: String], _ key: String) throws {
         let failed = report.filter { $0.value == "fail" }.keys.sorted().joined(separator: ", ")
         let result = try #require(report[key], "no \(key) in the child's report; its output ends:\n\(report["output"]?.suffix(1500) ?? "")")
@@ -577,7 +524,6 @@ exit(0)
         return executable
     }
 
-    /// The child run with `arguments` (the scenario first), in a home of its own: its report.
     static func run(_ arguments: [String]) throws -> [String: String] {
         let fm = FileManager.default
         let executable = try compiled.get()

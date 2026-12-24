@@ -1,9 +1,6 @@
 import Foundation
 import Testing
 
-/// AppKit keeps the main loop running until the quit reply, then calls exit() on that same thread.
-/// Hold librime's deployment join until the main loop answers. An exit handler waiting on main
-/// can't get that answer, even if it dispatched the join itself to a worker.
 struct RimeQuitMainThreadAcceptanceTests {
     @Test func deploymentCanFinishWhileTheMainLoopIsStillRunning() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("rime-quit-\(UUID().uuidString)")
@@ -21,6 +18,8 @@ struct RimeQuitMainThreadAcceptanceTests {
         try #require(run.status == 0, "\(run.output)")
         let events = run.output.split(separator: "\n").filter { $0.hasPrefix("QUIT_") }
         #expect(events == ["QUIT_JOIN", "QUIT_MAIN_RESPONDED", "QUIT_REPLY"], "\(run.output)")
+        let results = run.output.split(separator: "\n").filter { $0.hasPrefix("RESULTS_") || $0 == "QUIT_REPLY" }
+        #expect(results == ["RESULTS_OFF_MAIN", "QUIT_REPLY"], "\(run.output)")
     }
 
     private static let child = #"""
@@ -35,6 +34,15 @@ struct RimeQuitMainThreadAcceptanceTests {
     struct SettingsWindow {
         static let shared = SettingsWindow()
         func saveOnQuit() -> QuitCleanup.Job? { nil }
+    }
+    @MainActor struct ScriptTasks {
+        static let shared = ScriptTasks()
+        func keepResults() -> @Sendable () -> Void {
+            return {
+                print(Thread.isMainThread ? "RESULTS_ON_MAIN" : "RESULTS_OFF_MAIN")
+                fflush(stdout)
+            }
+        }
     }
 
     @main enum Child {

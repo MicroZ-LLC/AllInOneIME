@@ -1,34 +1,7 @@
 import Foundation
 import Testing
 
-// #198: Start guide step 3 (step 4 since 0.7.7's Permissions step) never reaches the @ list. The field was prefilled
-// with "@" (selected), so typing "200*15%" replaced it and the input method never saw a trigger; an example button set
-// the field's text programmatically (no trigger seen either); Return with no panel fired Done's default action (closed
-// the guide, marked it seen).
-//
-// Spec (from the issue):
-//   1. The trigger the user sees in the field must reach the input method as a real typed key, never as a text
-//      replacement a selection-replace would remove: the prefilled state sets no text in the field itself.
-//   2. Clicking an example leaves typing going on in the @ list (same rule): no programmatic text either.
-//   3. Return in the field with no panel open must not close the guide / mark it seen: the try step's Done (step 4
-//      since 0.7.7) is only a click (no default-action key equivalent); steps 1 to 3's buttons keep theirs.
-//
-// The code has no seam for 1/2, so this file pins a CONTRACT the implementer must provide on `StartModel`
-// (Sources/AllInOneIME/StartWindow.swift), replacing `fieldText(trigger:example:)`:
-//
-//     struct TryField { var preset: String; var typed: String }
-//     static func tryField(trigger: String, example: String?) -> TryField
-//         // preset: text put in the field programmatically (must be empty);
-//         // typed: the keys the view feeds the input method as real key events (trigger + example).
-//     static func hasDefaultAction(step: Int) -> Bool
-//         // whether that step's button carries Return as its key equivalent (true for 1 to 3, false for 4: 0.7.7
-//         // put Permissions at 2); StartView must use it, and the try step's Done must not carry
-//         // `.keyboardShortcut(.defaultAction)`.
-//
-// Until the contract exists the child fails to compile (the first failure); the source test of Done's key equivalent
-// fails on its own today, for the issue's reason. Offline, free, deterministic.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue198Tests {
     static let repository = StartWindowChild.repository
 
@@ -57,7 +30,6 @@ struct Issue198Tests {
         #expect(report.values["DA\t4"] == "0", "\(report)")
     }
 
-    /// Observable today: the try step's Done button (step 4) in the view has no Return key equivalent.
     @Test func doneInTryStepHasNoDefaultActionKey() throws {
         let view = try String(contentsOf: Self.repository.appendingPathComponent("Sources/AllInOneIME/StartView.swift"),
                               encoding: .utf8)
@@ -67,8 +39,6 @@ struct Issue198Tests {
         let line = body[done.lowerBound...].prefix { $0 != "\n" }
         #expect(!line.contains("defaultAction"), "step 4's Done still has the default action: \(line)")
     }
-
-    // MARK: - Child
 
     static let compiled: Result<URL, Error> = Result { try compile() }
 
@@ -82,7 +52,7 @@ struct Issue198Tests {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue198-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue198-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

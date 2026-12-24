@@ -3,74 +3,48 @@ import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
-/// A custom @ command being added (`index` nil) or edited in the settings: the place the list showed it at, and the
-/// command as it was then.
 struct CommandEdit: Identifiable {
     let id = UUID()
     var index: Int?
     var command: CustomCommand
 
-    /// The name of the command being edited (nil: one being added). The edit is saved by it, never by `index`: sync
-    /// through iCloud may change the list while the editor is open (`SettingsModel.saveCommand`).
     var original: String? { index == nil ? nil : command.name }
 }
 
-/// The form for one custom @ command: its name, what it does (an instruction for the AI, a program
-/// to run, a program in Terminal, a web page to open, a text to insert, or suggestions from a program as a prefix is
-/// typed) and how, its icon and color in the command list, and a Test run on a sample (`CommandTrial`). Saving hands
-/// the finished definition back.
 struct CommandEditor: View {
     let original: CommandEdit
-    /// The other custom commands, the installed plugins and the custom commands a later version wrote
-    /// (`Config.unreadCustomCommandNames`): their names are taken.
     let others: [CustomCommand]
     let plugins: [String]
     let unread: [String]
-    /// The settings as they are (the magic key, Suggestions' switch): what a suggestion source says of itself.
     let config: Config
-    /// A suggestion source's Refresh Now, by its name.
     let refreshNow: (String) -> Void
-    /// Saves the definition; false when it wasn't (another command has its name by now): the editor stays open.
     let onSave: (CustomCommand) -> Bool
     @Environment(\.dismiss) private var dismiss
-    /// A name the save found taken (a command of that name came in from another Mac while the editor was open).
     @State private var takenOnSave: String?
 
     @State private var name: String
     @State private var type: CustomCommand.CommandType
     @State private var summary: String
     @State private var prompt: String
-    /// `argv` as one line: `python3 -c {input}`.
     @State private var commandLine: String
-    /// `run`: the text goes to standard input instead of `{input}`.
     @State private var useStdin: Bool
     @State private var latin: Bool
     @State private var timeout: Double
-    /// `link`: the web address, with `{input}`.
     @State private var url: String
-    /// `snippet`: the text to insert, with its placeholders.
     @State private var text: String
-    /// The "Insert Placeholder" menu puts its placeholder in at the text's caret.
     @State private var placeholderTarget = PlainTextEditor.Inserter()
-    /// `suggestions`: its keys as the form has them (`SuggestionSourceForm`); `insert` as JSON text (empty: the default).
     @State private var prefix: String
     @State private var query: Bool
     @State private var queryMinChars: Int
     @State private var refresh: String
     @State private var insert: String
-    /// The program of the command line isn't on this Mac (looked up in the background).
     @State private var missingProgram: String?
-    /// Its icon in the command list: an SF Symbol's name or one emoji; nil, Default (its kind's: `IconToken.custom`).
     @State private var icon: String?
-    /// Its icon's color: a named one (`IconToken.Color.names`, or one config.json has otherwise, kept); nil, Default.
     @State private var color: String?
     @State private var pickingIcon = false
-    /// The Test run: its sample (the text after the command, or the selection), and what it gave.
     @State private var trial: CommandEditorTrial
-    /// An AI instruction's Test run, asked before the sample is sent.
     @State private var confirmingAI = false
 
-    /// `sample` and `trial`: a Test run shown as done (the settings' images).
     init(edit: CommandEdit, others: [CustomCommand], plugins: [String] = [], unread: [String] = [], config: Config = .default,
          sample: String = "", trial: CommandEditorTrial.Outcome? = nil,
          refreshNow: @escaping (String) -> Void = { _ in }, onSave: @escaping (CustomCommand) -> Bool) {
@@ -102,14 +76,11 @@ struct CommandEditor: View {
         _trial = State(initialValue: CommandEditorTrial(sample: sample, outcome: trial))
     }
 
-    /// The definition as the form has it now (nil: the command line has an open quote), over what the form doesn't show
-    /// (config.json's own: a stdin of its own, a source's `minChars` and `compare`) as it was.
     private var draft: CustomCommand? {
         var c = original.command.kept(as: type)
         c.name = name.trimmingCharacters(in: .whitespaces).lowercased()
         let description = summary.trimmingCharacters(in: .whitespaces)
         c.summary = description.isEmpty ? nil : description
-        // As config.json spells them; Default leaves the key out.
         c.icon = icon.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
         c.color = color
         switch type {
@@ -119,7 +90,6 @@ struct CommandEditor: View {
             guard let argv = CustomCommand.arguments(fromCommandLine: commandLine) else { return nil }
             c.argv = argv
             if type == .run {
-                // A stdin the switch can't show ("{input}\nquit\n") stays while the switch is on.
                 c.stdin = useStdin ? c.stdin ?? CustomCommand.placeholder + "\n" : nil
                 c.timeoutSeconds = timeout != CustomCommand.defaultTimeout ? timeout : nil
             }
@@ -135,10 +105,8 @@ struct CommandEditor: View {
             (c.query, c.queryMinChars) = query ? (true, queryMinChars) : (nil, nil)
             c.refresh = refresh != "1h" ? refresh : nil
             c.timeoutSeconds = timeout != CustomCommand.defaultTimeout ? timeout : nil
-            // A preset as config.json writes it (the default: none); else the templates as written.
             c.insert = CustomCommand.InsertPreset(parsed).map(\.insert) ?? parsed
         }
-        // Stored only when it differs from the type's default (Latin for programs, as typed for the AI and pages).
         if type != .snippet, type != .suggestions {
             c.ascii = latin != CustomCommand.typesLatinByDefault(type) ? latin : nil
         }
@@ -151,7 +119,7 @@ struct CommandEditor: View {
         }
         guard let draft else { return Self.describe(.unbalancedQuote) }
         if let takenOnSave, draft.name == takenOnSave { return Self.describe(.nameTaken) }
-        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.commandTrigger).map(Self.describe)
+        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.triggerWhileOn, absent: config.absentAddons).map(Self.describe)
     }
 
     var body: some View {
@@ -162,14 +130,11 @@ struct CommandEditor: View {
                         TextField(tr("名字", "Name"), text: $name, prompt: Text(tr("只用英文字母，比如 py", "Letters only, e.g. py")))
                         Menu(tr("从例子开始", "Start from an Example")) {
                             ForEach(Self.examples, id: \.name) { example in
-                                // With the trigger the Settings window set (`UIText.commandTrigger`).
-                                Button(UIText.commandTrigger + example.name + "  " + (example.summary ?? "")) { load(example) }
+                                Button(UIText.commandPrefix + example.name + "  " + (example.summary ?? "")) { load(example) }
                             }
                         }
                         .fixedSize()
                     }
-                    // Segmented where the six fit (Chinese, in the editor's 560 points), else a menu (English and the
-                    // longer languages): never cut off.
                     ViewThatFits(in: .horizontal) {
                         HStack {
                             Text(tr("做什么", "What it does"))
@@ -181,12 +146,10 @@ struct CommandEditor: View {
                     .onChange(of: type) { latin = CustomCommand.typesLatinByDefault(type) }
                     TextField(tr("说明", "Description"), text: $summary,
                               prompt: Text(tr("命令列表里显示，可以不填", "Shown in the command list (optional)")))
-                    // Its icon in the command list, as it will show there.
                     LabeledContent(tr("图标", "Icon")) {
                         Button { pickingIcon = true } label: {
                             HStack(spacing: 6) {
-                                IconTile(icon: CandidateView.Icon(IconToken.custom(appearance)))
-                                // A symbol by its name (an emoji shows as itself).
+                                LightTile(IconToken.custom(appearance), size: 20)
                                 if icon.map(IconToken.isEmoji) != true {
                                     Text(icon ?? tr("默认", "Default")).foregroundStyle(.secondary)
                                 }
@@ -211,7 +174,6 @@ struct CommandEditor: View {
                                 "Tell the AI what to do with the text after the command, e.g. \"Write a short, polite reply to the user's message.\" The answer appears in the candidates; ⏎ inserts it."))
                             .font(.caption).foregroundStyle(.secondary)
                     case .snippet:
-                        // Not a TextEditor: macOS's smart quotes and dashes would turn " into “” and -- into — in it.
                         PlainTextEditor(text: $text, inserter: placeholderTarget, label: tr("插入文字", "Insert text"))
                             .frame(minHeight: 90)
                         HStack(alignment: .firstTextBaseline) {
@@ -267,7 +229,6 @@ struct CommandEditor: View {
                     }
                 }
                 if CommandTrial.offered(type) { testRunSection }
-                // How the source saved is doing (not a new one's, nor one being turned into another type).
                 if original.original != nil, original.command.type == .suggestions, type == .suggestions {
                     Section(tr("状态", "Status")) {
                         CommandSourceStatus(command: original.command, config: config) { refreshNow(original.command.name) }
@@ -278,7 +239,6 @@ struct CommandEditor: View {
                             "Programs run on your Mac: add only commands you wrote and trust. They run only when you press the action key, never in password fields."))
                         .font(.caption).foregroundStyle(.secondary)
                 } else if type == .suggestions {
-                    // When it runs, as the settings document says it (Windows' window too).
                     Text(UIText.suggestionsProgramRuns(on: .mac)).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -300,8 +260,6 @@ struct CommandEditor: View {
         .frame(width: 560, height: 600)
         .task(id: commandLine) { await checkProgram() }
         .task(id: type) { await checkProgram() }
-        // What a Test run showed is the command's as it was, on the sample as it was: stopped and gone once what it
-        // runs changes, as a new sample does (`CommandEditorTrial`).
         .onChange(of: runnable) { trial.stop() }
         .onDisappear { trial.stop() }
         .confirmationDialog(CommandTrial.confirmation(config), isPresented: $confirmingAI, titleVisibility: .visible) {
@@ -310,8 +268,6 @@ struct CommandEditor: View {
         }
     }
 
-    /// What a Test run runs: the command as the form has it, but for what doesn't change a run (its name, description,
-    /// icon and color).
     private var runnable: CustomCommand? {
         draft.map { draft in
             var c = draft
@@ -320,11 +276,8 @@ struct CommandEditor: View {
         }
     }
 
-    /// The icon as the command list will show it: its own, else its kind's.
     private var appearance: CustomCommand { CustomCommand(name: name, type: type, icon: icon, color: color) }
 
-    /// Test run: the sample typed beside it, the command run once on it as the action key would run it, and what it
-    /// gives shown here (`CommandTrial`): nothing is inserted, opened or typed in an app. An AI instruction asks first.
     private var testRunSection: some View {
         Section {
             HStack {
@@ -360,7 +313,6 @@ struct CommandEditor: View {
         }
     }
 
-    /// Runs the command as the form has it on the sample; an AI instruction only once the user agreed to send it.
     private func testRun(confirmed: Bool = false) {
         guard let command = draft else { return }
         if CommandTrial.asks(command.type), !confirmed {
@@ -371,7 +323,6 @@ struct CommandEditor: View {
         trial.start(command) { command, sample in try await CommandTrial.ask(command, sample: sample, config: config) }
     }
 
-    /// "What it does": the six kinds of command (its label for accessibility; the row shows it).
     private var typePicker: some View {
         Picker(tr("做什么", "What it does"), selection: $type) {
             Text(tr("AI 指令", "AI instruction")).tag(CustomCommand.CommandType.prompt)
@@ -386,7 +337,7 @@ struct CommandEditor: View {
 
     private func load(_ example: CustomCommand) {
         var taken = Set(others.map { $0.name.lowercased() })
-        taken.formUnion(Command.builtins.map(\.name))
+        taken.formUnion(Command.builtins.map(\.name).filter(config.isBuiltinName))
         taken.formUnion(plugins)
         taken.formUnion(unread.map { $0.lowercased() })
         name = taken.contains(example.name) ? "" : example.name
@@ -407,11 +358,8 @@ struct CommandEditor: View {
         (icon, color) = (example.icon, example.color)
     }
 
-    /// What the "Insert Placeholder" menu adds (at the text's caret).
     static let placeholders = ["{input}", "{name?}", "{clipboard}", "{selection}", "{date}", "{time}", "{date:EEEE}", "{cursor}"]
 
-    /// The text as it will go in (the core's renderer): the date and time now, the rest as sample values (‹input›,
-    /// ‹name›), the caret where `{cursor}` puts it (▏).
     static func preview(_ text: String, now: Date = Date()) -> String {
         let template = SnippetTemplate.parse(text)
         let values = SnippetValues(input: "‹input›", fields: template.fieldLabels.map { "‹\($0)›" }, clipboard: "‹clipboard›",
@@ -423,7 +371,6 @@ struct CommandEditor: View {
         return String(decoding: units[..<at], as: UTF16.self) + "▏" + String(decoding: units[at...], as: UTF16.self)
     }
 
-    /// Looks the command line's program up in the user's shell PATH (the first time, the shell is asked).
     private func checkProgram() async {
         guard type == .run || type == .terminal || type == .suggestions, let program = CustomCommand.arguments(fromCommandLine: commandLine)?.first, !program.isEmpty else {
             missingProgram = nil
@@ -436,17 +383,11 @@ struct CommandEditor: View {
     static func describe(_ problem: CustomCommand.Problem) -> String { UIText.describe(problem) }
 }
 
-/// A text typed exactly as it is: an NSTextView with smart quotes, smart dashes, text replacement and spelling
-/// correction off (SwiftUI's TextEditor follows the system's "Use smart quotes and dashes"), so a snippet's JSON or code
-/// keeps its `"` and `--`. Plain text, in a monospaced font.
 struct PlainTextEditor: NSViewRepresentable {
     @Binding var text: String
-    /// Puts text in at the caret (`Inserter.insert`).
     var inserter: Inserter?
     var label: String?
 
-    /// Puts text in at the caret of the editor it's given to, as typed there (Undo takes it out); at the end of the text
-    /// while there's no editor on screen.
     @MainActor final class Inserter {
         weak var textView: NSTextView?
 
@@ -483,12 +424,10 @@ struct PlainTextEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         context.coordinator.text = $text
         guard let view = scroll.documentView as? NSTextView else { return }
-        // Text set from outside (an example loaded); never while something is being typed into it (marked text).
         if view.string != text, !view.hasMarkedText() { view.string = text }
         inserter?.textView = view
     }
 
-    /// Typed as it is: nothing replaced while typing.
     static func plain(_ view: NSTextView) {
         view.isRichText = false
         view.importsGraphics = false
@@ -514,21 +453,16 @@ struct PlainTextEditor: NSViewRepresentable {
     }
 }
 
-/// The Icon field's picker: the common SF Symbols (`IconToken.commandSymbols`), searched by name (any other symbol by its
-/// whole name), one emoji typed (Emoji…), or Default, the icon of the command's kind.
 struct CommandIconPicker: View {
     @Binding var icon: String?
     let type: CustomCommand.CommandType
     let color: String?
-    /// Closes the popover.
     var done: () -> Void = {}
     @State private var searchText = ""
     @State private var typingEmoji = false
     @State private var emoji = ""
     @FocusState private var emojiFocused: Bool
 
-    /// The symbols shown for `query`: the offered ones whose name has it, after the one it names whole (any symbol of
-    /// SF Symbols'), those this Mac has.
     static func symbols(matching query: String) -> [String] {
         let query = query.trimmingCharacters(in: .whitespaces).lowercased()
         var shown = IconToken.commandSymbols.filter { query.isEmpty || $0.contains(query) }
@@ -549,7 +483,7 @@ struct CommandIconPicker: View {
                             icon = name
                             done()
                         } label: {
-                            IconTile(icon: tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
+                            LightTile(tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
                                 .frame(width: 30, height: 30)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(icon == name ? Color.accentColor.opacity(0.25) : .clear))
                         }
@@ -572,7 +506,6 @@ struct CommandIconPicker: View {
                 Button(tr("表情符号…", "Emoji…")) {
                     typingEmoji = true
                     emojiFocused = true
-                    // The system's emoji picker types into the field.
                     NSApp.orderFrontCharacterPalette(nil)
                 }
                 if typingEmoji {
@@ -588,12 +521,10 @@ struct CommandIconPicker: View {
         .frame(width: 330)
     }
 
-    /// `glyph` on the command's color, as the list draws it.
-    private func tile(_ glyph: IconToken.Glyph) -> CandidateView.Icon {
-        CandidateView.Icon(IconToken(glyph, color: IconToken.custom(CustomCommand(name: "", type: type, color: color)).color))
+    private func tile(_ glyph: IconToken.Glyph) -> IconToken {
+        IconToken(glyph, color: IconToken.custom(CustomCommand(name: "", type: type, color: color)).color)
     }
 
-    /// The last emoji typed into the field, as the icon (anything else typed is left out).
     private func take(_ typed: String) {
         guard let last = typed.last.map(String.init), IconToken.isEmoji(last) else { return }
         if emoji != last { emoji = last }
@@ -601,8 +532,6 @@ struct CommandIconPicker: View {
     }
 }
 
-/// The Color field: Default (the color of the command's kind), then the named colors as swatches (`IconToken.Color
-/// .names`), and a color config.json names otherwise ("#34C759"), kept while it is the one chosen.
 struct CommandColorPicker: View {
     @Binding var color: String?
     let type: CustomCommand.CommandType
@@ -626,7 +555,6 @@ struct CommandColorPicker: View {
         }
     }
 
-    /// The named colors, and the one chosen if it is another.
     private var names: [String] {
         guard let color, !IconToken.Color.names.contains(color.lowercased()), IconToken.Color.named(color) != nil else {
             return IconToken.Color.names

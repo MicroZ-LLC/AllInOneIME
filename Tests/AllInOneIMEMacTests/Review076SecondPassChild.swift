@@ -1,20 +1,12 @@
 import AllInOneIMETestSupport
 import Foundation
 
-// The child process of Review076SecondPassTests: what the second review of the 0.7.6 review's fixes found in the input
-// method's own code (Sources/AllInOneIME, an executable target that can't be imported). As ControllerOffMainTests and the
-// Review076P2 acceptance suite do it, all of it is compiled once into a child with main.swift's dispatch replaced: here
-// by that suite's harness (its fields, its keychain, its helpers: `Review076P2Harness.swift`, read, not changed) with the
-// ways below in place of its own dispatch. The child's home is a folder of the test's, its keychain in memory; nothing
-// is typed into an app, nothing leaves the Mac.
-
 enum Review076SecondPassChild {
     typealias Failure = Review076P2Child.Failure
 
     static let repository = Review076P2Child.repository
     static let compiled: Result<(executable: URL, hook: URL), Error> = Result { try compile() }
 
-    /// What the child told in `way`: its "KV key value" lines, and each watched file opened ("main" or "other", its path).
     static func run(_ way: String, timeout: TimeInterval = 90) throws -> Review076P2Child.Report {
         let (executable, hook) = try compiled.get()
         let fm = FileManager.default
@@ -42,9 +34,6 @@ enum Review076SecondPassChild {
         return Review076P2Child.Report(values: values, opened: opened, output: run.output)
     }
 
-    /// What the ways reach that the input method keeps private, by file: its declaration, and the same without `private`.
-    /// As the acceptance child has it, its harness calls `TerminalLauncher.runWhenReady`; the report's ways give
-    /// `ReportPictures` a window being taken (ReportDraftReviewChild.swift).
     private static let unprivate: [String: (from: String, to: String)] = [
         "TerminalLauncher.swift": ("private static func runWhenReady(", "static func runWhenReady("),
         "ReportPictures.swift": ("private static var taking:", "static var taking:"),
@@ -58,7 +47,6 @@ enum Review076SecondPassChild {
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
         let dispatch = "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n"
         guard let cut = main.range(of: dispatch) else { throw Failure(description: "main.swift: no `\(dispatch.dropFirst().dropLast())`") }
-        // The acceptance harness with its last line, its own dispatch, replaced by this suite's.
         let theirs = "MainActor.assumeIsolated { P2.run(arguments.first ?? \"\") }"
         guard let last = Review076P2Harness.swift.range(of: theirs, options: .backwards) else {
             throw Failure(description: "the Review076P2 harness has no `\(theirs)`")
@@ -66,7 +54,7 @@ enum Review076SecondPassChild {
         let mainFile = scratch.appendingPathComponent("main.swift")
         try (String(main[..<cut.upperBound]) + String(Review076P2Harness.swift[..<last.lowerBound]) + Review076ThirdPassChild.ways
              + AboutOffMainReviewChild.ways + StartTryFieldReviewChild.ways + KeySyncOffChild.ways
-             + ReportDraftReviewChild.ways + ways)
+             + ReportDraftReviewChild.ways + OnDeviceModelUntouchedChild.ways + ways)
             .write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.sorted { $0.path < $1.path }
@@ -85,7 +73,6 @@ enum Review076SecondPassChild {
             throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n"
                           + (errors.isEmpty ? swift.output : errors.joined(separator: "\n")))
         }
-        // The library that tells which thread opens a watched file (the acceptance harness's).
         let hookSource = scratch.appendingPathComponent("opens.c"), hook = scratch.appendingPathComponent("opens.dylib")
         try Review076P2Harness.opens.write(to: hookSource, atomically: true, encoding: .utf8)
         let clang = try command("/usr/bin/xcrun", ["clang", "-dynamiclib", "-O1", hookSource.path, "-o", hook.path], timeout: 120,
@@ -120,7 +107,6 @@ enum Review076SecondPassChild {
         return (status, output())
     }
 
-    /// After the acceptance harness's `P2`: this suite's ways, and the dispatch.
     static let ways = #"""
 
     /// A keychain in memory whose first two looks at an account in `slow` wait, each for its own `release`, after the
@@ -160,33 +146,28 @@ enum Review076SecondPassChild {
     }
 
     extension P2 {
-        // MARK: Item 2 (the switch's look, come back after the same settings were asked about again)
+        // MARK: Item 2 (the switch's look, come back after the sign-in)
 
-        /// A CLI chosen, OpenAI its fast fallback, no key yet: a look that answers late (none). Another fast fallback
-        /// chosen and looked up; then OpenAI's key saved and OpenAI chosen again: a new look for the same settings as the
-        /// first. The first comes back while that one runs, then that one.
-        static func menuSameSettingsAgain() {
+        static func menuLateLook() {
             let slow = SecondKeys()
-            slow.slow = [Provider.openai.rawValue]
+            slow.slow = [Provider.hosted.rawValue]
             APIKeys.keychain = slow.store
-            Platform.current.onDeviceModel = P2AppleModel()
             _ = NSApplication.shared
             var answers = 0
             AutocompleteSwitch.foundAnother = { answers += 1 }
-            let openai = cli(.openai), other = cli(.anthropic)
-            _ = AutocompleteSwitch.shown(openai)  // look 1: no key, its answer held
+            let config = cli(.openai)
+            write(config, to: home.appendingPathComponent("late-look-config.json"))
+            _ = AutocompleteSwitch.shown(config)
             pump(0.3)
-            _ = AutocompleteSwitch.shown(other)
-            say("otherAnswered", pump(8) { answers >= 1 })
-            _ = slow.items.write(Provider.openai.rawValue, "sk-test-openai-EXAMPLE", "AllInOneIME: OpenAI", "api.openai.com", "MPLE", Date())
-            _ = AutocompleteSwitch.shown(openai)  // look 3: the key is there, its answer held too
+            _ = slow.items.write(Provider.hosted.rawValue, "test-session-not-a-real-one", "AllInOneIME: Cloud", HostedService.host ?? "", "-one", Date())
+            AutocompleteSwitch.cloudAccountChanged()
             pump(0.3)
-            slow.release(0)
-            say("firstAnswered", pump(8) { answers >= 2 })
             slow.release(1)
-            say("lastAnswered", pump(8) { answers >= 3 })
-            say("shownProvider", provider(AutocompleteSwitch.shown(openai)))
-            say("route", sharedConverter.fastConfig(openai)?.provider.rawValue ?? "none")
+            say("newAnswered", pump(8) { answers >= 1 })
+            say("newSignedIn", AutocompleteSwitch.shown(config).reason != .signIn)
+            slow.release(0)
+            say("lateAnswered", pump(8) { answers >= 2 })
+            say("lateSignedIn", AutocompleteSwitch.shown(config).reason != .signIn)
         }
 
         // MARK: Item 3 (a copy-back whose list can't be made the first time)
@@ -329,7 +310,7 @@ enum Review076SecondPassChild {
             (GhostOverlay.invisible, CandidatePanel.invisible) = (true, true)
             KeyGuard.shared.disabled = true  // no key tap, no pointer monitor: the child's keys are its own
             switch way {
-            case "menu-same-again": menuSameSettingsAgain()
+            case "menu-late-look": menuLateLook()
             case "copy-back-listed-later": copyBackListedLater()
             case "settling-left": _ = NSApplication.shared; settlingStop { controller.deactivateServer($0) }
             case "settling-cancelled": _ = NSApplication.shared; settlingStop { _ in controller.cancelComposition() }
@@ -339,7 +320,8 @@ enum Review076SecondPassChild {
                 // The third pass's ways (Review076ThirdPassChild.swift), the About review's (AboutOffMainReviewChild.swift),
                 // the start's try step, 4 (StartTryFieldReviewChild.swift), key sync turned off during a round
                 // (KeySyncOffChild.swift), then `@reportissue`'s second review (ReportDraftReviewChild.swift).
-                guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) || reportDraftReview(way) else {
+                guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) || reportDraftReview(way)
+                        || onDeviceUntouched(way) else {
                     print("FAIL unknown way \(way)")
                     exit(2)
                 }

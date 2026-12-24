@@ -1,34 +1,8 @@
-// Builds the README images from the panels rendered by `AllInOneIME --selftest`:
-//   swift Scripts/make-readme-images.swift /tmp/allinoneime-selftest docs          Chinese interface and captions
-//   swift Scripts/make-readme-images.swift /tmp/allinoneime-selftest docs/en en    English: the `en-*` scenes
-//                 (English typed, translated into Spanish, French and German) and the `-en` renders
-// demo.png      @translate, side by side, each under a text line with the inline (marked) text
-// improve.png   @improve: polished, plus rewrites
-// english.png   (Chinese only) English typed directly → English polish; Chinese as the output language
-// voice.png     dictation (hold right ⌥) after a command
-// commands.png  the command list (typed @) → @question's answer
-// open.png      @open: Spotlight as you type, and a path listing a folder (only macOS's own apps)
-// candidates-horizontal.png   pinyin candidates side by side (the default layout)
-// refine.png    refining the results: an instruction typed under them → the refined results
-// recent-questions.png   @question with nothing after it: the recent questions (made-up ones)
-// selection.png @improve on the selected text, with an email and a phone number hidden from the AI
-// question-chat.png   an @question conversation: two rounds, the next question's line on top (canned answers)
-// question-chat-handoff.png   after the last round: where to go on (the agents installed, Claude, ChatGPT, a copy)
-// panel-dark.png, settings.png, dashboard.png   copies of the renders (settings: General, where it opens; dashboard: the
-//               floating panel, sample data)
-// settings-search.png   Settings' search typed, its "Change: …" preview on General (a canned answer, made-up findings)
-// settings-problem.png   a problem the checks found: the banner on AI, its dot in the sidebar (made-up findings)
-// translate-as-you-type.png   Translate as You Type on: its chip near the caret over a draft, and its notice
-// reply-screenshot.png   @reply with a screenshot pasted (read on this Mac) → three replies (canned)
-// agent-page.png   @agent's notice when it took the Chrome page along
-// snippet-editor.png   the custom command editor's "Insert text": a signature with a blank, the date and the caret's place
-// one-at.png    one @ (the site): a sum, an app, a time and a question after @, each list's likeliest row first
 import AppKit
 
 let args = CommandLine.arguments
 let source = URL(fileURLWithPath: args.count > 1 ? args[1] : "/tmp/allinoneime-selftest")
 let output = URL(fileURLWithPath: args.count > 2 ? args[2] : "docs")
-/// The interface the renders show and the captions' language: zh (the default) or en.
 let language = args.count > 3 ? args[3] : "zh"
 guard ["zh", "en"].contains(language) else {
     FileHandle.standardError.write(Data("unknown language '\(language)': zh or en\n".utf8))
@@ -36,24 +10,18 @@ guard ["zh", "en"].contains(language) else {
 }
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
-/// A caption in the images' language.
 func tr(_ chinese: String, _ english: String) -> String { language == "en" ? english : chinese }
 
-/// A render of the self-test; with the English interface it is `<name>-en.png`.
 func render(_ name: String) -> URL {
     source.appendingPathComponent(name + (language == "en" ? "-en" : "") + ".png")
 }
 
 func load(_ name: String) -> NSBitmapImageRep { load(url: render(name)) }
 
-/// Whether the self-test rendered `name`: dictation's only while voice input is on (`Features.voiceInput`, off for now),
-/// so voice.png is left as it is until then.
 func rendered(_ name: String) -> Bool { FileManager.default.fileExists(atPath: render(name).path) }
 
-/// One of the English README's own scenes (`en-*.png`), as it is.
 func loadScene(_ name: String) -> NSBitmapImageRep { load(url: source.appendingPathComponent(name + ".png")) }
 
-/// The text line above a panel, as the self-test saved it (`<name>.marked.txt`), else `fallback`.
 func marked(_ name: String, _ fallback: String) -> String {
     (try? String(contentsOf: source.appendingPathComponent(name + ".marked.txt"), encoding: .utf8)).flatMap { $0.isEmpty ? nil : $0 } ?? fallback
 }
@@ -82,23 +50,17 @@ struct Step {
     let caption: String
     let marked: String
     let panel: NSBitmapImageRep
-    /// The text line's text is selected in the field (a command on the selection), not the input method's marked text.
     var selected = false
 }
 
-/// A long text line cut to fit above its panel.
 func cut(_ line: String, _ length: Int = 60) -> String { line.count > length ? String(line.prefix(length)) + "…" : line }
 
-/// Steps side by side (`columns` to a row, the others in rows below, a row narrower than the widest centered): caption,
-/// a text line with the input method's inline (underlined) text, and the candidate panel just below the line, as on screen.
 func composite(_ steps: [Step], columns: Int = .max, to name: String) throws {
-    // Renders are 2x bitmaps; lay out in points.
     let scale: CGFloat = 2
     let margin: CGFloat = 28, gap: CGFloat = 36, captionHeight: CGFloat = 30, fieldHeight: CGFloat = 40
     let captionFont = NSFont.systemFont(ofSize: 15, weight: .semibold)
     let fieldFont = NSFont.systemFont(ofSize: 17)
     let panelSizes = steps.map { NSSize(width: CGFloat($0.panel.pixelsWide) / scale, height: CGFloat($0.panel.pixelsHigh) / scale) }
-    // A step is as wide as its panel, or its caption / text line if those are wider.
     let widths = zip(steps, panelSizes).map { step, size in
         max(size.width,
             (step.caption as NSString).size(withAttributes: [.font: captionFont]).width,
@@ -140,7 +102,6 @@ func composite(_ steps: [Step], columns: Int = .max, to name: String) throws {
                     NSColor.controlAccentColor.setFill()
                     NSRect(x: field.minX + 12 + markedWidth + 2, y: field.minY + 9, width: 2, height: 21).fill()
                 }
-                // Source-over: drawn as is (copy), the panel's rounded corners would punch holes in the image.
                 step.panel.draw(in: NSRect(x: x, y: field.minY - 6 - size.height, width: size.width, height: size.height),
                                 from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
                 x += widths[index] + gap
@@ -218,9 +179,8 @@ try composite([
          marked: "open › /System/Applications/", panel: load("12b-open-path")),
 ], to: "open.png")
 
-// 0.6.3's release notes.
 try composite([
-    Step(caption: tr("打拼音：候选词横排，← → 选，↑↓ 翻页", "Type pinyin: candidates side by side, ← → choose, ↑↓ turn the page"),
+    Step(caption: tr("打拼音：候选词横排，← → 选，↓ 展开五行", "Type pinyin: candidates side by side, ← → choose, ↓ opens five rows"),
          marked: marked("1b-pinyin-horizontal", "ni hao"), panel: load("1b-pinyin-horizontal")),
 ], to: "candidates-horizontal.png")
 try composite([
@@ -240,7 +200,6 @@ try composite([
          marked: cut(selectedText, 90), panel: load("redaction"), selected: true),
 ], to: "selection.png")
 
-// 0.6.4's release notes.
 try composite([
     Step(caption: tr("答案下面接着打下一个问题：⏎ 追问，⇧⏎ 上屏选中的答案",
                      "Type the next question under the answer: ⏎ asks it, ⇧⏎ inserts the answer selected"),
@@ -252,8 +211,6 @@ try composite([
          marked: marked("question-chat-handoff", "question › what is rust"), panel: load("question-chat-handoff")),
 ], to: "question-chat-handoff.png")
 
-// 0.6.5's release notes (the self-test's `release-*` renders: canned answers, made-up content).
-/// The text line a `release-*` render was taken under, in the images' language.
 func releaseMarked(_ name: String, _ fallback: String) -> String { marked(name + (language == "en" ? "-en" : ""), fallback) }
 try composite([
     Step(caption: tr("单独按住 Shift 1 秒：边打边译。打的字先成草稿，⏎ 直接上屏译文",
@@ -271,8 +228,6 @@ try composite([
          marked: "", panel: load("release-agent-page")),
 ], to: "agent-page.png")
 
-// One @ (0.7.0), for the site: the magic key and whatever you want, each list's likeliest row first (the self-test's
-// `oneat-*` renders, with the Chinese interface, and `en-oneat-*`, typed in English with the English one).
 let oneAt = language == "en" ? "en-oneat-" : "oneat-"
 try composite([
     Step(caption: tr("@ 加算式：⏎ 填入结果", "@ and a sum: ⏎ puts in its value"),

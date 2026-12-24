@@ -1,41 +1,31 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AllInOneIMERime
 import AppKit
 import InputMethodKit
 
-/// A row of the settings window, by the name its page and the settings search know it by (SettingsSearch.swift has the
-/// rest of it). Declared with the input menu, whose items open Settings at one (`showPreferences`), so that the menu's
-/// code builds on its own.
 enum SettingsSpot: String, CaseIterable {
-    // Input
     case inputLanguages, pinyinScheme, chineseCharacters, fuzzyPinyin, personalDictionaries, removedCandidates, textReplacements
     case englishWords, codingLanguage
     case switchKey, candidateLayout, keyHints
-    // General
     case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory
     case magicKey, actionKey, menuBarIcon, interfaceLanguage, iCloudSync
-    // AI: the AI, then the AI commands' options (@improve's, @translate's, @question's)
     case provider, model, apiKey, awsProfile, baseURL, testConnection
     case aiCommands, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
-    // Privacy
     case hideSensitive, wordsToHide, appsWithoutAI, pageContext, learnEnglishWords, learned, installID
-    // Commands
     case customCommands, agent, notes, plugins, scriptExtensions, extensionSources
-    // Advanced
     case typeOut, useSelection, previousAppSettings, configFile, rimeFolder
-    // About
     case updates, troubleshoot, reportIssue
 }
 
-/// The input menu (the menu bar's input source menu while a field has the focus): the settings, the model, the languages,
-/// @improve's translating, this app's own settings (AppProfiles.swift), the Rime folder, a report, updates. Its actions write
-/// the config file and tell the field's session (`applySettings`).
 extension AllInOneIMEInputController {
+    static let inputsTag = 0x494E_5054
+
     @MainActor
     func makeMenu() -> NSMenu {
         let menu = NSMenu()
         let config = LiveConfig.currentIfValid
-        UIText.choice = services.loadSettings().uiLanguage  // the menu can open before any text field in this process
+        UIText.choice = services.loadSettings().uiLanguage
         let settings = NSMenuItem(title: tr("设置…", "Settings…"), action: #selector(showPreferences(_:)), keyEquivalent: "")
         settings.target = self
         menu.addItem(settings)
@@ -46,10 +36,7 @@ extension AllInOneIMEInputController {
         menu.addItem(info)
 
         menu.addItem(.separator())
-        // Output and input languages in submenus like the styles: each lists only the languages the user
-        // added (a new user has one), with "Add Languages…" opening the settings.
         let current = config ?? .default
-        // @translate writes in every language added, in this order (one picked here moves to the front).
         let named = { (language: OutputLanguage) in UIText.name(language, typing: current.typedChinese) }
         let outputItem = NSMenuItem(title: tr("翻译成：", "Translate to: ") + current.outputLanguages.map(named).joined(separator: tr("、", ", ")),
                                     action: nil, keyEquivalent: "")
@@ -59,29 +46,25 @@ extension AllInOneIMEInputController {
             item.target = self
             item.representedObject = language.code
             item.state = .on
-            item.isEnabled = config != nil  // don't overwrite a config file that failed to parse
+            item.isEnabled = config != nil
             outputs.addItem(item)
         }
         outputs.addItem(.separator())
         let addOutput = NSMenuItem(title: tr("添加 / 排序语言…", "Add or Reorder Languages…"), action: #selector(showPreferences(_:)), keyEquivalent: "")
         addOutput.target = self
-        // The row it opens Settings at (`SettingsSpot`); `showPreferences` finds its page, wherever the row is now.
         addOutput.representedObject = SettingsSpot.outputLanguages.rawValue
         outputs.addItem(addOutput)
         outputItem.submenu = outputs
         menu.addItem(outputItem)
 
-        // The inputs: the languages, then Code ("Code (Python)", its item added by `addingCode`).
-        let coding = current.codingLanguage.map { CodingLanguagePack.title(of: $0) }
+        let coding = current.codingLanguage.map(AppProfileText.codingTitle)
         let inputNames = current.inputs.map {
             SessionText.inputName($0, language: UIText.language, coding: coding, chinese: current.typedChinese)
         }
         let inputItem = NSMenuItem(title: tr("输入：", "Input: ") + inputNames.joined(separator: " + "),
                                    action: nil, keyEquivalent: "")
         let inputs = NSMenu()
-        // The added input languages, the default one checked (a new text field starts in it).
         for language in current.inputLanguages {
-            // One whose pack isn't there yet can't be typed: shown, greyed, with why.
             let usable = LanguagePackManager.shared.isUsable(language)
             let title = SessionText.inputName(language, language: UIText.language, chinese: current.typedChinese)
                 + (usable ? "" : tr("（还没有语言包）", " (no language pack yet)"))
@@ -94,7 +77,6 @@ extension AllInOneIMEInputController {
         }
         inputs.addItem(.separator())
         if current.inputs.count > 1 {
-            // The key that switches them (`Config.switchKey`).
             let switchNote = NSMenuItem(title: current.switchKey == .capsLock
                                             ? tr("✓ 是默认；大写锁定键切换", "✓ is the default; Caps Lock switches")
                                             : tr("✓ 是默认；Shift 切换", "✓ is the default; Shift switches"),
@@ -107,16 +89,8 @@ extension AllInOneIMEInputController {
         addInput.representedObject = SettingsSpot.inputLanguages.rawValue
         inputs.addItem(addInput)
         inputItem.submenu = inputs
+        inputItem.tag = Self.inputsTag
         menu.addItem(inputItem)
-
-        let improveTranslates = NSMenuItem(title: tr("@improve 同时翻译", "@improve Also Translates")
-                                                .replacingOccurrences(of: "@", with: config?.commandTrigger ?? "@"),
-                                           action: #selector(toggleImproveTranslates(_:)), keyEquivalent: "")
-        improveTranslates.target = self
-        improveTranslates.state = current.improveTranslates ? .on : .off
-        improveTranslates.isEnabled = config != nil
-        menu.addItem(improveTranslates)
-        // The app being typed in: the input it learned to start in, No AI, what a suggestion row inserts there.
         if let appItem = appMenuItem(config: config, app: activeApp ?? appID) { menu.addItem(appItem) }
         menu.addItem(.separator())
         let rimeDir = NSMenuItem(title: tr("打开 Rime 用户目录", "Open Rime User Folder"), action: #selector(openRimeDirectory(_:)),
@@ -127,11 +101,9 @@ extension AllInOneIMEInputController {
         deploy.target = self
         menu.addItem(deploy)
         menu.addItem(.separator())
-        // GitHub's page for a new issue, with the versions and settings that help (`IssueReport`).
         let report = NSMenuItem(title: tr("报告问题…", "Report an Issue…"), action: #selector(reportIssue(_:)), keyEquivalent: "")
         report.target = self
         menu.addItem(report)
-        // Settings → About, checking there (or, with a new version known, offering it).
         let newer = UpdateController.shared.available?.version
         let update = NSMenuItem(title: newer.map { tr("更新到 \($0)…", "Update to \($0)…") } ?? tr("检查更新…", "Check for Updates…"),
                                 action: #selector(checkForUpdates(_:)), keyEquivalent: "")
@@ -140,8 +112,6 @@ extension AllInOneIMEInputController {
         return menu
     }
 
-    /// IMK hands menu actions an info dictionary holding the chosen item (a plain NSMenuItem when
-    /// called directly).
     static func menuItem(from sender: Any?) -> NSMenuItem? {
         if let item = sender as? NSMenuItem { return item }
         guard let info = sender as? NSDictionary else { return nil }
@@ -167,58 +137,38 @@ extension AllInOneIMEInputController {
         }
     }
 
-
-    /// The tag of the input menu's line under Autocomplete that says where the text goes (what comes after it goes below).
     static let autocompleteDestinationTag = 0x4143_4C4E
 
-    /// `menu` (`makeMenu`'s) with autocomplete's switch after "@improve Also Translates": one switch for every app (an
-    /// app's own choice is in "This App"), the model it asks in its title (`AutocompleteSwitch.modelName`), what was
-    /// counted of it on the item's tooltip; under it, where the text goes (`AutocompleteSwitch.destination`): what each
-    /// pause sends to the cloud provider picked, or, with AllInOneIME Cloud picked, that it uses Apple Intelligence. With
-    /// a CLI chosen as the AI, its fast fallback's; with none, off, not to be turned on, and why, as Settings → Common and
-    /// the menu bar panel show it (`AutocompleteSwitch.shown`).
     @MainActor
     func addingAutocomplete(to menu: NSMenu) -> NSMenu {
         let config = LiveConfig.currentIfValid
         let shown = AutocompleteSwitch.shown(config ?? .default)
         var items: [NSMenuItem] = []
-        // The model it asks, and where the text goes, whether it's on or not: turning it on is the choice to send it there.
-        let title = shown.model.map { model in tr("续写（Beta） · \(model)", "Autocomplete (Beta) · \(model)") } ?? tr("续写（Beta）", "Autocomplete (Beta)")
-        let autocomplete = NSMenuItem(title: title, action: #selector(toggleAutocomplete(_:)), keyEquivalent: "")
+        let model = Provider.hosted.displayName
+        let autocomplete = NSMenuItem(title: tr("续写（Beta） · \(model)", "Autocomplete (Beta) · \(model)"), action: #selector(toggleAutocomplete(_:)), keyEquivalent: "")
         autocomplete.target = self
         autocomplete.state = shown.on ? .on : .off
-        autocomplete.isEnabled = config != nil && shown.available  // don't overwrite a config file that failed to parse
+        autocomplete.isEnabled = config != nil && shown.available
         autocomplete.toolTip = AutocompleteSwitch.store.metrics.summary(language: UIText.language)
             ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         items.append(autocomplete)
-        if let line = AutocompleteSwitch.lineItem(shown) {
-            line.tag = Self.autocompleteDestinationTag
+        for line in AutocompleteSwitch.lineItems(shown, config ?? .default) {
+            if line.action == nil { line.tag = Self.autocompleteDestinationTag } else { line.target = self }
             items.append(line)
         }
-        let after = menu.items.firstIndex { $0.action == #selector(toggleImproveTranslates(_:)) }.map { $0 + 1 } ?? menu.items.count
+        let after = menu.items.firstIndex { $0.tag == Self.inputsTag }.map { $0 + 1 } ?? menu.items.count
         for (offset, item) in items.enumerated() { menu.insertItem(item, at: after + offset) }
         return menu
     }
 
-    /// Autocomplete on or off for every app (`AutocompleteSwitch`): nothing asks first; the item above says where the text
-    /// goes.
     @objc func toggleAutocomplete(_ sender: Any?) {
-        MainActor.assumeIsolated { _ = AutocompleteSwitch.set(!AutocompleteSwitch.isOn, notify: self) }
+        MainActor.assumeIsolated { _ = AutocompleteSwitch.set(!AutocompleteSwitch.shown(LiveConfig.current).on, notify: self) }
     }
 
-    @objc func toggleImproveTranslates(_ sender: Any?) {
-        MainActor.assumeIsolated {
-            do {
-                let config = try Config.change { $0.improveTranslates.toggle() }
-                NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-                log.notice("@improve also translates: \(config.improveTranslates, privacy: .public)")
-            } catch {
-                log.error("could not update @improve: \(String(describing: error), privacy: .public)")
-            }
-        }
+    @objc func signInForAutocomplete(_ sender: Any?) {
+        MainActor.assumeIsolated { _ = AutocompleteSwitch.set(true, notify: self) }
     }
 
-    /// Makes an added input language the default: a new text field starts in it.
     @objc func setDefaultInput(_ sender: Any?) {
         MainActor.assumeIsolated {
             guard let raw = Self.menuItem(from: sender)?.representedObject as? String, let language = Language(rawValue: raw) else {
@@ -239,9 +189,6 @@ extension AllInOneIMEInputController {
         }
     }
 
-    /// `menu` (`makeMenu`'s) with Code in its inputs' submenu, after the languages and apart from them (decision 22):
-    /// named with its coding language ("Code (Python)"), which its submenu changes (one whose pack isn't installed
-    /// downloads it first, `CodingPackManager.pick`). Nothing without Code.
     @MainActor
     func addingCode(to menu: NSMenu) -> NSMenu {
         let config = LiveConfig.currentIfValid
@@ -253,7 +200,7 @@ extension AllInOneIMEInputController {
         code.image = NSImage(systemSymbolName: "curlybraces", accessibilityDescription: nil)
         let languages = NSMenu()
         let packs = CodingPackManager.shared
-        for offered in CodeInputSettings.languages(current, installed: packs.installed) {
+        for offered in CodingLanguagePack.choices(current, installed: packs.installed) {
             let installed = packs.installed.contains { $0.language == offered.language }
             let item = NSMenuItem(title: offered.title + (installed ? "" : tr("（下载语言包）", " (downloads a language pack)")),
                                   action: #selector(setCodingLanguage(_:)), keyEquivalent: "")
@@ -264,14 +211,11 @@ extension AllInOneIMEInputController {
             languages.addItem(item)
         }
         code.submenu = languages
-        // After the languages' separator, with one of its own.
         inputs.insertItem(code, at: last + 2)
         inputs.insertItem(.separator(), at: last + 3)
         return menu
     }
 
-    /// Code's coding language picked in the input menu: Code's at once where its pack is installed, else once the pack has
-    /// downloaded (`CodingPackManager.pick`); written to the config file, the field takes it at once.
     @objc func setCodingLanguage(_ sender: Any?) {
         MainActor.assumeIsolated {
             guard let language = Self.menuItem(from: sender)?.representedObject as? String else {
@@ -280,8 +224,7 @@ extension AllInOneIMEInputController {
             }
             let packs = CodingPackManager.shared
             if !packs.installed.contains(where: { $0.language == language }) {
-                // Its progress and any failure in Settings → General (Code's chip), as an input language's.
-                let title = CodingLanguagePack.title(of: language)
+                let title = AppProfileText.codingTitle(language)
                 showNotice(tr("正在下载 \(title) 编程语言包，好了就切到代码（\(title)）", "Downloading the \(title) coding pack: Code is in \(title) once it's in"),
                            client: nil)
             }
@@ -298,14 +241,11 @@ extension AllInOneIMEInputController {
         }
     }
 
-    /// `languages` with `language` removed, or added at the end; the last one stays (`SessionText.toggled`).
     static func toggled(_ language: Language, in languages: [Language]) -> [Language] { SessionText.toggled(language, in: languages) }
 
     override func showPreferences(_ sender: Any!) {
         MainActor.assumeIsolated {
-            perform(composer.commitAll(), client: nil)  // the window takes focus from the text field
-            // "Add Languages…" and "Add or Reorder Languages…" carry their row (`SettingsSpot`): Settings opens at it, on the
-            // page it is on (`SettingsSpot.page`), so a row moved to another page keeps its link. Settings… opens on Common.
+            perform(composer.commitAll(), client: nil)
             if let spot = (Self.menuItem(from: sender)?.representedObject as? String).flatMap(SettingsSpot.init(rawValue:)) {
                 SettingsWindow.shared.show(page: spot.page, spot: spot, activating: true)
             } else {
@@ -314,27 +254,18 @@ extension AllInOneIMEInputController {
         }
     }
 
-    /// The input menu's "Check for Updates…": Settings → About, which checks (or shows the update already found).
     @objc func checkForUpdates(_ sender: Any?) {
         MainActor.assumeIsolated {
-            perform(composer.commitAll(), client: nil)  // the window takes focus from the text field
+            perform(composer.commitAll(), client: nil)
             SettingsWindow.shared.show(page: .about, activating: true)
             if UpdateController.shared.available == nil { UpdateController.shared.check(userInitiated: true) }
         }
     }
 
-    /// The input menu's "Report an Issue…": `@reportissue` with nothing after it (0.7.8), in this field: what was typed
-    /// goes in first, then the draft shows in the panel (the AI's, where AI may run here), and ⏎ opens it on GitHub. With
-    /// no text field being typed in here (the desktop, a window without one: no caret for the panel, no keys for it),
-    /// Settings → About's sheet instead, as its button opens it (ReportIssueSheet.swift). A field is typed in here only
-    /// if this is the controller typed in last (one no longer focused may still hold a stale client) and it has a client
-    /// now: `activateServer(nil)`, or the focus gone from a field with no `deactivateServer`, leaves the active one none,
-    /// and a draft started then would be asked for out of sight, its panel never shown.
     @objc func reportIssue(_ sender: Any?) {
         MainActor.assumeIsolated {
             guard Self.activeController === self, let target = clientOverride ?? client() else {
                 log.notice("Report an Issue…: no text field being typed in, Settings' sheet")
-                // The app the report is started in (its No AI too): the one in front, read before Settings comes in front.
                 let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
                 SettingsWindow.shared.show(page: SettingsSpot.reportIssue.page, spot: .reportIssue, activating: true)
                 return SettingsReportDraft.shared.start(config: services.loadSettings(), frontApp: front)
@@ -346,7 +277,7 @@ extension AllInOneIMEInputController {
 
     @objc func openRimeDirectory(_ sender: Any?) {
         MainActor.assumeIsolated {
-            if let dir = RimeService.shared.userDataDir { NSWorkspace.shared.open(dir) }
+            if let dir = RimeService.shared.userDataDir { NSWorkspace.shared.openWithoutWaiting(dir) }
         }
     }
 

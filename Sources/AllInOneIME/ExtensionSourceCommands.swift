@@ -2,22 +2,15 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import Foundation
 
-/// `--add-source`, `--update-sources`, `--list-extensions`: extension sources from a terminal or a script, as Settings
-/// does them. Running `--add-source` is the consent the review's Enable button is in Settings. `--config FILE` and
-/// `--sources-dir DIR` point them at another config file and clones folder (the self-test's), never needed otherwise.
-/// What they change reaches a running input method: it reads the config file again when it changes (`LiveConfig`), its
-/// extensions when a text field becomes active, and Settings is told (`ExtensionSourceController.changedNotification`).
 enum ExtensionSourceCommands {
     struct Options {
         var configURL = Config.defaultURL
         var root = ExtensionSources.directory
         var positional: [String] = []
         var values: [String: String] = [:]
-        /// An option this command doesn't take, or one without its value.
         var problem: String?
     }
 
-    /// Every one of them takes these, with a value.
     static let common: Set<String> = ["--config", "--sources-dir"]
 
     static func options(_ arguments: [String], allowed: Set<String> = common) -> Options {
@@ -48,15 +41,12 @@ enum ExtensionSourceCommands {
         return options
     }
 
-    /// The error, then for a git error or a timeout the generic hint and the source's own `authHint`.
     private static func fail(_ error: Error, source: ExtensionSource? = nil) -> Int32 {
         printError("✗ " + ((error as? LocalizedError)?.errorDescription ?? "\(error)"))
         hints(for: error, source: source).forEach { printError("  " + $0) }
         return 1
     }
 
-    /// Under a git error or a timeout: "This uses your own git and SSH setup; check that git ls-remote <url> works in
-    /// Terminal.", then the source's own hint, if it has one.
     static func hints(for error: Error, source: ExtensionSource?) -> [String] {
         switch error as? ExtensionSourceError {
         case .git?, .timedOut?:
@@ -73,8 +63,6 @@ enum ExtensionSourceCommands {
 
     static let addUsage = "usage: --add-source URL [--path FOLDER] [--branch BRANCH] [--pin TAG-OR-COMMIT]"
 
-    /// `--add-source URL [--path P] [--branch B] [--pin REF]`: cloned into staging, its review printed, then put in place
-    /// and enabled. Also how a source whose history was rewritten (a force push) is reviewed again and re-cloned.
     static func add(_ arguments: [String]) -> Int32 {
         let options = options(arguments, allowed: common.union(["--path", "--branch", "--pin"]))
         if let problem = options.problem {
@@ -89,9 +77,7 @@ enum ExtensionSourceCommands {
         do {
             source.url = try ExtensionSources.validate(url)
             let config = try Config.load(from: options.configURL)
-            // Never into another source's folder (two addresses can share its short hash): one clone would replace the other.
             try ExtensionSources.checkFolder(for: source.url, in: config)
-            // An entry the config has for it already (handed out with its hint, say): its settings unless given here.
             if let had = config.extensionSources.first(where: { $0.url == source.url }) {
                 source.path = source.path ?? had.path
                 source.branch = source.branch ?? had.branch
@@ -101,7 +87,6 @@ enum ExtensionSourceCommands {
                 source.trustUpdates = had.trustUpdates
             }
             let statuses = ExtensionSourceStatus.load(from: options.root.appendingPathComponent(ExtensionSources.statusFileName))
-            // Added and reviewed already: only again after a force push, which needs a new review.
             if config.extensionSources.contains(where: { $0.url == source.url }), ExtensionSources.isTrusted(source, statuses[source.url]),
                statuses[source.url]?.fastForward != false {
                 throw ExtensionSourceError.alreadyAdded
@@ -131,8 +116,6 @@ enum ExtensionSourceCommands {
                 printError("✗ the bundle can't be loaded: not enabled")
                 return 1
             }
-            // The statuses from before this clone is trusted: an unreviewed folder of the sources folder in the load
-            // list goes by them, before the reviewed clone takes its place (`enableInConfigFile`).
             var all = ExtensionSourceStatus.load(from: manager.statusFile)
             let unreviewed = all
             let installed: ExtensionSourceManager.Clone
@@ -142,16 +125,12 @@ enum ExtensionSourceCommands {
                 manager.discard(staged)
                 throw error
             }
-            // Trusted first, then in the load list: the load list never names a folder the statuses don't vouch for.
             var trusted = installed.status
             trusted.trusted = true
             all = ExtensionSourceStatus.load(from: manager.statusFile)
             all[source.url] = trusted
             try manager.save(all)
-            // Read again (the input method or Settings may have written it meanwhile), and only what changed written.
             try ExtensionSources.enableInConfigFile(source, at: options.configURL, quarantining: unreviewed, root: options.root)
-            // Added: the suggestions its extensions declare on, approved as they are now (0.6.7.2), its repository read
-            // once (every command of it shares it); one turned off before stays off.
             let commands = ExtensionSources.extensions(of: source, root: options.root)
             var read: String??
             var approved: [String] = []
@@ -176,7 +155,6 @@ enum ExtensionSourceCommands {
         }
     }
 
-    /// `--update-sources`: each reviewed source that isn't pinned, fetched and fast-forwarded; what changed printed.
     static func update(_ arguments: [String]) -> Int32 {
         let options = options(arguments)
         if let problem = options.problem ?? (options.positional.isEmpty ? nil : "unexpected \(options.positional[0])") {
@@ -233,8 +211,6 @@ enum ExtensionSourceCommands {
         return failed == 0 ? 0 : 1
     }
 
-    /// `--list-extensions`: the commands the extensions give (name, where from, output), then those left out and why; one
-    /// with suggestions taken out of the @ list (Show in the @ list) is listed, marked so.
     static func list(_ arguments: [String]) -> Int32 {
         let options = options(arguments)
         if let problem = options.problem ?? (options.positional.isEmpty ? nil : "unexpected \(options.positional[0])") {
@@ -248,25 +224,23 @@ enum ExtensionSourceCommands {
             return fail(error)
         }
         UIText.choice = "en"
-        UIText.commandTrigger = config.commandTrigger  // the reasons below name commands with it
+        (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         let plugins = PluginStore.load().0
-        // As the input method loads them: an extension source's folder only once it's reviewed, and only as its bundle.
         let statuses = ExtensionSourceStatus.load(from: options.root.appendingPathComponent(ExtensionSources.statusFileName))
         let unreviewed = Set(ExtensionSources.untrustedFolders(in: config, statuses: statuses, root: options.root).map(ExtensionSources.comparable))
         let index = ExtensionStore.load(ExtensionSources.loadFolders(config, found: LiveExtensions.found, statuses: statuses, root: options.root))
         let enabled = index.enabled(config.disabledExtensions)
         let enabledSnippets = index.enabledSnippets(config.disabledExtensions)
-        let catalog = Command.catalog(config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets)
+        let catalog = Command.catalog(config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets, absent: config.absentAddons)
         let names = Dictionary(catalog.compactMap { command in command.script.map { ($0.id, command.name) } },
                                uniquingKeysWith: { first, _ in first })
-        let hidden = Dictionary(Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets)
+        let hidden = Dictionary(Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets, absent: config.absentAddons)
             .map { ($0.script.id, ScriptCommand.Problem.nameTaken($0.script.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
-        // A bundle's snippets: the name each got ("<bundle>/<name>" → it), and the ones left out.
         let snippetNames = Dictionary(catalog.compactMap { command -> (String, String)? in
             guard command.kind == .snippet, let bundle = command.bundle, let custom = command.custom else { return nil }
             return (bundle + "/" + custom.name, command.name)
         }, uniquingKeysWith: { first, _ in first })
-        let hiddenSnippets = Dictionary(Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins)
+        let hiddenSnippets = Dictionary(Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins, absent: config.absentAddons)
             .map { ($0.snippet.id, ScriptCommand.Problem.nameTaken($0.snippet.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
         let sources = config.extensionSources.map { ($0.url, ExtensionSources.comparable(ExtensionSources.bundleFolder(for: $0, root: options.root).path)) }
         func origin(_ directory: URL) -> String {
@@ -274,17 +248,17 @@ enum ExtensionSourceCommands {
             return sources.first { $0.1 == folder }?.0 ?? ExtensionStore.abbreviated(directory.path)
         }
         for command in index.commands {
-            let shown = config.commandTrigger + (names[command.id] ?? command.name)
+            let shown = config.commandPrefix + (names[command.id] ?? command.name)
             var note = ""
             if !enabled.contains(command) { note = "  [off]" } else if let problem = hidden[command.id] {
                 note = "  [left out: " + UIText.describe(problem, file: command.file) + "]"
             } else if command.hidesFromCommandList(config.hiddenFromCommandList) {
-                note = "  [not in the \(config.commandTrigger) list: suggestions only]"
+                note = config.triggered("  [not in the @ list: suggestions only]")
             }
             print("\(shown)\t\(command.output.rawValue)\t\(origin(command.extensionDirectory))\(note)")
         }
         for snippet in index.snippets {
-            let shown = config.commandTrigger + (snippetNames[snippet.id] ?? snippet.name)
+            let shown = config.commandPrefix + (snippetNames[snippet.id] ?? snippet.name)
             let folder = index.bundles.first { $0.name == snippet.bundle }?.folder
             let manifest = (folder ?? URL(fileURLWithPath: "/")).appendingPathComponent(ExtensionBundle.manifestName)
             var note = ""

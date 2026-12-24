@@ -1,9 +1,3 @@
-// The ways of KeySyncOffControllerTests in the child process of Review076SecondPassChild (compiled into it after the
-// About review's, and asked by that suite's dispatch for a way none of the others knows): "API keys and passwords" turned
-// off while a sync round runs (`running`, its work held on the sync queue), by Settings' switch (`syncNow`) or by Remove
-// from iCloud…, and while the move turning it on waits in a keychain read. Every keychain is in memory; nothing touches a
-// real one, the network or iCloud.
-
 enum KeySyncOffChild {
     static let ways = #"""
 

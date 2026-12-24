@@ -2,30 +2,10 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-// PR #214 (WeChat: select the marked text again, then replace it with the result), the paths its own acceptance tests
-// (WeChatSelectionReplaceAcceptanceTests: ⏎ on an AI result) don't take, written from what the PR and the changelog say:
-// in WeChat (`FieldInfo.tellsNoField`), with Accessibility allowed, WeChat is made to select the text again (as ⇧←
-// does, `selectBackwards`) and the result goes in its place; where the keys can't be posted, the result goes in after
-// the selected text, nothing taken out (PR #213's mark during the key); a click on the panel, or a result that comes
-// after the key, answers no key; a result typed out waits for the selection to be taken out first; anywhere else, and
-// with nothing selected, nothing changes.
-//
-// The commands run are snippets (no AI, nothing sent): `~bold` (`**{selection}**`), `~cbquote` (`{clipboard}`, the
-// clipboard read once the key is answered: a result that comes after the key) and `~mysig` (a fixed text). The input
-// method's own controller in a child, as WeChatSelectionReplaceAcceptanceTests runs it: its keys through
-// `handle(_:client:)`, a click through the panel's own handler, into a field of the child's own (WeChat's message box,
-// Slack's or TextEdit's field). No key tap, no key posted, no Accessibility (stubbed off), secure input off.
-//
-// WeChat sends the message on a ⏎ that reaches it; a key the input method takes reaches a Chromium app's page unless
-// something is marked during it (`InputController.apply`, `marksRow`). Without Accessibility there is no key tap, so
-// every ⏎ comes through IMK: each must be taken with something marked during it.
-
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct WeChatReselectPathsAcceptanceTests {
     static let selected = "hello wrold", wrapped = "**hello wrold**", clipboard = "Hello, world."
 
-    /// The trigger key on WeChat's selection as seen on screen: the selected text marked in its own place and committed
-    /// (the caret after it), the draft started on it.
     static func expectTheTriggerSeenOnScreen(_ report: WeChatReselectChild.Report) {
         #expect(report["triggerCalls"]?.contains("mark \(selected)@{0, 11} [selected {0, 11}]") == true
                 && report["afterTrigger"] == "\(selected)|{11, 0}" && report["selectionRead"] == selected,
@@ -36,10 +16,6 @@ struct WeChatReselectPathsAcceptanceTests {
         (report["pickCalls"] ?? "").components(separatedBy: " | ").filter { !$0.isEmpty }
     }
 
-    // MARK: 1. A click on the panel's row
-
-    /// `~bold` on WeChat's selection, then a click on its row (no key answered): the field selects the text again and
-    /// the result goes in its place; nothing else is taken out.
     @Test func inWeChatAClickOnASnippetsRowReplacesTheSelectedText() throws {
         let report = try WeChatReselectChild.run("wechat-click")
         Self.expectTheTriggerSeenOnScreen(report)
@@ -51,8 +27,6 @@ struct WeChatReselectPathsAcceptanceTests {
                 "the result wasn't inserted over the selection made again: \(report)")
     }
 
-    /// `~improve` ⏎ ⏎ on WeChat's selection (the on-device model's stand-in), then a click on the version
-    /// `Hello, world.`: it replaces the selected text, as picking it does (0.7.8: its row in the conversation).
     @Test func inWeChatAClickOnAnAIResultReplacesTheSelectedText() throws {
         let report = try WeChatReselectChild.run("wechat-click-ai")
         Self.expectTheTriggerSeenOnScreen(report)
@@ -64,11 +38,6 @@ struct WeChatReselectPathsAcceptanceTests {
         #expect(report["pickCalls"]?.contains("insert \(Self.clipboard)@{NotFound} [selected {0, 11}]") == true, "\(report)")
     }
 
-    // MARK: 2. Type Out
-
-    /// What a result typed out after the selection was made again got: typing (an insert of part of the result) only
-    /// once the field selected the 11 characters again, never while it selected anything else, and the field then
-    /// holds the result alone.
     static func expectTypedOnlyAfterTheSelectionIsBack(_ report: WeChatReselectChild.Report) {
         #expect(report["selectBackwards"] == "11", "the field wasn't made to select the text again: \(report)")
         let calls = Self.calls(report)
@@ -87,34 +56,24 @@ struct WeChatReselectPathsAcceptanceTests {
                 "not the result alone (left over, doubled or mixed): \"\(report["document"] ?? "?")\": \(report)")
     }
 
-    /// Type Out on, `~bold` on WeChat's selection, a click on its row: typing starts only once the selection is back,
-    /// and the field holds the result alone.
     @Test func inWeChatAResultTypedOutAfterAClickIsTypedOnlyOnceTheSelectionIsBack() throws {
         let report = try WeChatReselectChild.run("wechat-click-typeout")
         Self.expectTheTriggerSeenOnScreen(report)
         Self.expectTypedOnlyAfterTheSelectionIsBack(report)
     }
 
-    /// The same with ⏎ on the row.
     @Test func inWeChatAResultTypedOutAfterReturnIsTypedOnlyOnceTheSelectionIsBack() throws {
         let report = try WeChatReselectChild.run("wechat-return-typeout")
         Self.expectTheTriggerSeenOnScreen(report)
         Self.expectTypedOnlyAfterTheSelectionIsBack(report)
     }
 
-    // MARK: 3. No Accessibility
-
-    /// Every ⏎ pressed taken by the input method with something that keeps it from WeChat's page during it: text marked,
-    /// or text it inserts (the child's `returns`). One that reaches WeChat sends the message.
     static func expectNoReturnReachedWeChat(_ report: WeChatReselectChild.Report) {
         let returns = (report["returns"] ?? "").components(separatedBy: ",")
         #expect(!returns.isEmpty && returns.allSatisfy { $0 == "taken marked" || $0 == "taken inserted" },
                 "a ⏎ reached WeChat (it would send the message): \(returns): \(report)")
     }
 
-    /// No Accessibility (`AXIsProcessTrusted` false: Shift+← can't be posted), `~bold` on WeChat's selection, ⏎: the
-    /// fallback (no Shift+← asked for), the result after the selected text, which stays; nothing else taken out; every
-    /// ⏎ taken with something marked during it (else WeChat would send the message).
     @Test func withoutAccessibilityInWeChatReturnKeepsTheSelectedTextAndNeverReachesWeChat() throws {
         let report = try WeChatReselectChild.run("wechat-noax-return")
         Self.expectTheTriggerSeenOnScreen(report)
@@ -124,7 +83,6 @@ struct WeChatReselectPathsAcceptanceTests {
         Self.expectNoReturnReachedWeChat(report)
     }
 
-    /// No Accessibility, a click on the row: the selected text stays and the result goes in after it.
     @Test func withoutAccessibilityInWeChatAClickKeepsTheSelectedText() throws {
         let report = try WeChatReselectChild.run("wechat-noax-click")
         Self.expectTheTriggerSeenOnScreen(report)
@@ -133,8 +91,6 @@ struct WeChatReselectPathsAcceptanceTests {
                 "the selected text lost, or other text taken out: \"\(report["document"] ?? "?")\": \(report)")
     }
 
-    /// No Accessibility, a result that comes after the key (`~cbquote` ⏎): the selected text stays, the result after it,
-    /// and the ⏎ never reaches WeChat.
     @Test func withoutAccessibilityInWeChatAResultAfterTheKeyKeepsTheSelectedText() throws {
         let report = try WeChatReselectChild.run("wechat-async-noax")
         Self.expectTheTriggerSeenOnScreen(report)
@@ -144,10 +100,6 @@ struct WeChatReselectPathsAcceptanceTests {
         Self.expectNoReturnReachedWeChat(report)
     }
 
-    // MARK: 4. A result that comes after the key
-
-    /// `~cbquote` on WeChat's selection, ⏎: the clipboard is read once the key is answered, and its text, coming after
-    /// the key, still replaces the selected text.
     @Test func inWeChatAResultThatComesAfterTheKeyStillReplacesTheSelectedText() throws {
         let report = try WeChatReselectChild.run("wechat-async")
         Self.expectTheTriggerSeenOnScreen(report)
@@ -159,11 +111,6 @@ struct WeChatReselectPathsAcceptanceTests {
         #expect(report["pickCalls"]?.contains("insert \(Self.clipboard)@{NotFound} [selected {0, 11}]") == true, "\(report)")
     }
 
-    // MARK: 5. Nothing changes elsewhere
-
-    /// Nothing selected in WeChat ("hi⏎there", the caret at the second line's start, where the magic key opens the list:
-    /// owner, 2026-12-03): `~mysig` ⏎ puts the snippet in at the caret, nothing selected backwards, nothing else taken out,
-    /// and the ⏎ doesn't reach WeChat.
     @Test func inWeChatWithNothingSelectedTheResultGoesInAtTheCaret() throws {
         let report = try WeChatReselectChild.run("wechat-caret")
         #expect(report["selectionRead"] == "", "\(report)")
@@ -172,15 +119,12 @@ struct WeChatReselectPathsAcceptanceTests {
         Self.expectNoReturnReachedWeChat(report)
     }
 
-    /// Nothing selected in WeChat: the trigger, then Esc, leaves the field as it was, nothing marked.
     @Test func inWeChatWithNothingSelectedEscLeavesNothing() throws {
         let report = try WeChatReselectChild.run("wechat-caret-esc")
         #expect(report["composing"] == "false" && report["document"] == "hi\nthere" && report["marked"] == "", "\(report)")
         #expect(report["selectBackwards"] == "", "\(report)")
     }
 
-    /// Slack's field (a Chromium app's that tells its field) and TextEdit's: the result inserted over the selection's
-    /// range, as before #214, by ⏎ and by a click; never marked over it, nothing selected backwards.
     @Test(arguments: ["slack-return", "slack-click", "textedit-return", "textedit-click"])
     func elsewhereTheResultIsStillInsertedOverTheRange(_ way: String) throws {
         let report = try WeChatReselectChild.run(way)
@@ -191,14 +135,12 @@ struct WeChatReselectPathsAcceptanceTests {
         #expect(report["document"] == Self.wrapped && report["marked"] == "", "\(report)")
     }
 
-    /// Nothing selected in Slack (the caret at a line's start): the snippet at the caret, as before.
     @Test func inSlackWithNothingSelectedTheResultGoesInAtTheCaret() throws {
         let report = try WeChatReselectChild.run("slack-caret")
         #expect(report["document"] == "hi\nBest wishesthere" && report["marked"] == "", "\(report)")
         #expect(report["selectBackwards"] == "", "\(report)")
     }
 
-    /// TextEdit with Type Out on: the selection taken out and the result typed out in its place, as before.
     @Test func inTextEditAResultTypedOutStillReplacesTheSelection() throws {
         let report = try WeChatReselectChild.run("textedit-typeout")
         #expect(report["pickCalls"]?.contains("insert @{0, 11}") == true, "the selection wasn't taken out over its range: \(report)")
@@ -210,7 +152,6 @@ struct WeChatReselectPathsAcceptanceTests {
 enum WeChatReselectChild {
     struct Failure: Error, CustomStringConvertible { var description: String }
 
-    /// What the child told: its "KV key value" lines.
     struct Report: CustomStringConvertible {
         var values: [String: String]
         subscript(key: String) -> String? { values[key] }

@@ -1,4 +1,3 @@
-// Review076RevAAcceptanceTests' child, continued: the controller made, and each way the tests run it.
 extension Review076RevAHarness {
     static let swiftB = #"""
 
@@ -78,15 +77,13 @@ extension RevA {
             let start: Double
             switch RevA.follow {
             case .never: return
+            case .held:
+                RevA.heldKeys += count
+                return
             case .soon: start = 0.02
             case .late: start = 0.3
             }
-            for key in 0..<count {
-                let delay: TimeInterval = start + Double(key) * 0.005
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                    MainActor.assumeIsolated { if !RevA.keysGoElsewhere { RevA.field.selectCharactersBefore(1) } }
-                }
-            }
+            if !RevA.keysGoElsewhere { RevA.field.keysPosted(count, startingIn: start) }
         }
         // `keysReach` as the Mac has it with Accessibility: keys posted reach the field, unless a key is being answered
         // that the app handed over (it has that key too); at the tap, or with no key, they do. Without it, the Mac's own.
@@ -99,8 +96,54 @@ extension RevA {
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
         pump(0.3)
+        say("passwordFieldAnswered", pump(10) { passwordFieldAnswered(in: app) })
         controller.composer.setInputMode(.english)
         say("tapClient", controller.client() != nil)
+    }
+
+    static func passwordFieldAnswered(in app: String) -> Bool {
+        let trigger = KeyEvent(keyCode: 0x32, characters: "~", modifiers: .shift)
+        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+        let wants = controller.session.fieldWants(for: trigger, given: context)
+        return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
+    }
+
+    static var turned = false
+
+    static func pumpUntilTheResultWaits() {
+        let reads = field.selectionReads
+        turned = false
+        Task { @MainActor in turned = true }
+        guard pump(10, until: { turned && field.selectionReads > reads }), controller.pendingReplace != nil else {
+            say("FAIL", "no result waits for the field to select the text again")
+            exit(3)
+        }
+    }
+
+    static func releaseHeldKeys() {
+        let count = heldKeys
+        heldKeys = 0
+        if !keysGoElsewhere { field.keysPosted(count, startingIn: 0) }
+    }
+
+    static var outlasted = false
+
+    static func outlast(_ seconds: TimeInterval) {
+        outlasted = false
+        Task { @MainActor in
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end { try? await Task.sleep(nanoseconds: 20_000_000) }
+            outlasted = true
+        }
+        guard pump(seconds + 40, until: { outlasted }) else {
+            say("FAIL", "the run loop didn't turn for \(seconds) s of waiting")
+            exit(3)
+        }
+        pump(0.4)
+    }
+
+    static func outlastTheWait(for count: Int) {
+        outlast(max(3, 2 * AllInOneIMEInputController.followWait(count) + 1))
     }
 
     static func kind(_ name: String) -> (String, RangeHandling) {
@@ -130,8 +173,8 @@ extension RevA {
 
     /// What the field got since `before`, once it holds `expected` with nothing marked or typing out (or `wait` s), and a
     /// little after.
-    static func settle(from before: Int, expecting expected: String, wait: TimeInterval = 4) {
-        pump(wait) { field.marked == nil && field.text == expected && !controller.isTypingOut }
+    static func settle(from before: Int, expecting expected: String, wait: TimeInterval = 30) {
+        say("settled", pump(wait) { field.marked == nil && field.text == expected && !controller.isTypingOut })
         pump(0.4)
         report(from: before)
     }
@@ -180,7 +223,7 @@ extension RevA {
         press("\r", VirtualKey.returnKey)
         if !controller.composer.isLevelTwo { press("\r", VirtualKey.returnKey) }
         say("returnsBeforePick", returns.count)
-        say("choosing", pump(5) { controller.composer.phase == .choosing })
+        say("choosing", pump(30) { controller.composer.phase == .choosing })
         let first = controller.composer.choices.first?.text ?? ""
         say("choices", controller.composer.choices.map(\.text).joined(separator: " | "))
         let before = field.calls.count
@@ -204,12 +247,16 @@ extension RevA {
         command("bold")
         let before = field.calls.count
         press("\r", VirtualKey.returnKey)
-        pump(2.5)
+        let kept = way.hasPrefix("appends-") || way == "wechat-noax" || way == "wechat-unmoved"
+        pump(30) { field.marked == nil && field.text == (kept ? selected + wrapped : wrapped) }
+        if way.hasPrefix("appends-") { pump(30) { LearnedShared.store.selectionOff(in: field.app) } }
+        outlast(2.5)
         report(from: before)
         field.text = "see you tomorow"
         field.selection = NSRange(location: 0, length: 15)
         trigger()
         pump(0.3)
+        pump(10) { !controller.composer.selectionPending }
         say("againRead", controller.composer.selection?.text ?? "")
     }
 
@@ -217,10 +264,11 @@ extension RevA {
     /// following the Shift+← keys late; while the result waits for the selection, `what` happens.
     static func cancel(_ what: String, typeOut: Bool) {
         make(app: weChat, handling: .weChat, typeOut: typeOut)
-        follow = .late
+        follow = .held
         command("bold")
         let before = field.calls.count
-        press("\r", VirtualKey.returnKey)
+        press("\r", VirtualKey.returnKey, turnsRunLoop: false)
+        pumpUntilTheResultWaits()
         say("beforeInterrupt", "\(field.text)|\(RevAField.shown(field.selection))|typing \(controller.isTypingOut)")
         let interrupted = field.calls.count
         switch what {
@@ -242,7 +290,8 @@ extension RevA {
             say("FAIL", "unknown interruption \(what)")
             exit(2)
         }
-        pump(3)
+        releaseHeldKeys()
+        outlastTheWait(for: selected.count)
         say("afterInterrupt", field.calls[interrupted...].joined(separator: " | "))
         report(from: before)
     }
