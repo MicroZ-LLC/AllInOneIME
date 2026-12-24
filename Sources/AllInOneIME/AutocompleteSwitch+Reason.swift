@@ -35,6 +35,11 @@ extension AutocompleteSwitch {
         return (edits.filter { $0 != .autocomplete(true) }, true)
     }
 
+    static func turnOnAgain() {
+        guard LiveConfig.current.provider == .hosted else { return }
+        if cloudState().signedOut { openSignIn() } else { write(true, notify: nil) }
+    }
+
     static func showSignIn() {
         guard Bundle.main.bundleIdentifier != nil else { return log.error("no sign-in outside the app") }
         SettingsWindow.shared.show(page: SettingsSpot.autocomplete.page, spot: .autocomplete, activating: true)

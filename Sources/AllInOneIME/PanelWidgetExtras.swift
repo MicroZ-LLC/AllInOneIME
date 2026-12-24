@@ -86,10 +86,6 @@ struct AutocompleteWidget: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .help(panel.autocompleteModel ?? "")
                 }
-                if panel.autocompleteReason == nil {
-                    Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
-                        .font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(4).fixedSize(horizontal: false, vertical: true)
-                }
             }
         }
         .padding(12)

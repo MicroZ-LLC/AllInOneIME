@@ -293,9 +293,7 @@ final class AssistantModel: ObservableObject {
         if !connection { pendingReprobe = false }
         (lastProbe, probedIn, probes) = (Date(), UIText.language, probes + 1)
         if connection {
-            explanation = nil
-            recommended = []
-            questionNote = nil
+            (explanation, recommended, questionNote) = (nil, [], nil)
             let keys = AIConfig.droppingKeys(self.question)
             if keys.dropped {
                 self.question = keys.text.filter(\.isLetter).count < 2 ? "" : keys.text
@@ -343,8 +341,7 @@ final class AssistantModel: ObservableObject {
             }
             let (problems, warnings) = (findings.filter { $0.status == .problem }.count, findings.filter { $0.status == .warning }.count)
             log.notice("assistant: checks done (\(connection ? "with" : "without", privacy: .public) the connection): problems=\(problems) warnings=\(warnings)")
-            self.checking = false
-            self.checkingConnection = false
+            (self.checking, self.checkingConnection) = (false, false)
             if self.pendingReprobe {
                 self.pendingReprobe = false
                 self.run(connection: false)
@@ -392,6 +389,7 @@ final class AssistantModel: ObservableObject {
             return
         case let .openKeyField(provider):
             AIConfigSession.openKeyField(provider)
+        case .turnOnAutocomplete: AutocompleteSwitch.turnOnAgain()
         case .enableInputMethod: DoctorSession.perform(.enableInputMethod)
         case let .openPrivacy(pane): DoctorSession.perform(.openPrivacy(pane))
         case let .downloadPack(language): DoctorSession.perform(.downloadPack(language))
@@ -563,6 +561,7 @@ struct FindingRow: View {
         case .openKeyField(.hosted): return tr("登录…", "Sign In…")
         case .openKeyField(.bedrock): return tr("查看 AWS profile…", "Check AWS Profile…")
         case .openKeyField: return tr("添加密钥…", "Add Key…")
+        case .turnOnAutocomplete: return tr("打开", "Turn On")
         case .copyCommand: return tr("复制命令", "Copy Command")
         case .checkForUpdates: return tr("检查更新", "Check for Updates")
         }

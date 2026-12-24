@@ -179,6 +179,11 @@ enum AutocompleteSwitch {
             if let reason = now.reason ?? (now.available ? .noFasterAI : nil) { field?.showNotice(words.reason(reason), client: nil, long: true) }
             return false
         }
+        return write(on, notify: field)
+    }
+
+    @discardableResult
+    static func write(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
         do {
             let saved = try Config.change { $0.turnAutocomplete(on) }
             store.switched(on: on)
