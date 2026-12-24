@@ -205,7 +205,7 @@ extension CandidateView {
         if case .question? = row.chatLine { quiet = true } else { quiet = row.kind == .original }
         let text = NSMutableAttributedString(string: row.said, attributes: [
             .font: font, .foregroundColor: quiet ? quietInk(selected: selected) : NSColor.labelColor])
-        underline(text, of: row.said, marks: row.marks, selected: selected)
+        colorChanges(text, of: row.said, marks: row.marks, selected: selected)
         if let marked, let range = Self.utf16Range(marked, in: row.said) {
             text.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
         }

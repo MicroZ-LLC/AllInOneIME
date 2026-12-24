@@ -19,8 +19,8 @@ You typed something quickly and want it clearer or more polite, without switchin
 
 Check the marks before you send:
 
-- Underlined: a changed word.
-- Orange: a number, date, time, address or name that is different, missing or new. A short note says what, such as `3pm → 4pm`.
+- Green: a changed word.
+- Orange and underlined: a number, date, time, address or name that is different, missing or new. A short note says what, such as `3pm → 4pm`.
 
 The inserted text has no marks. They are a hint, not a guarantee.
 

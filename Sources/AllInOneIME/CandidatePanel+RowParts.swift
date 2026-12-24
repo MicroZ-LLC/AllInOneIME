@@ -61,7 +61,7 @@ extension CandidateView {
             text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
         } else {
             text.append(NSAttributedString(string: row.text, attributes: [.font: font, .foregroundColor: ink]))
-            underline(text, of: row.text, marks: row.marks, selected: selected)
+            colorChanges(text, of: row.text, marks: row.marks, selected: selected)
         }
         if !row.isComplete {
             text.append(NSAttributedString(string: row.text.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
@@ -243,18 +243,21 @@ extension CandidateView.Metrics {
 }
 
 extension CandidateView {
-    func warningInk(selected: Bool) -> NSColor {
-        let ink = MagicKeyPalette.legible(MagicKeyPalette.warning(dark: isDark), on: rowGrounds(selected: selected),
-                                          minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: isDark)
-        return NSColor(ink)
+    func warningInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.warning(dark: isDark), selected: selected) }
+
+    func changedInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.changed(dark: isDark), selected: selected) }
+
+    private func markInk(_ color: MagicKeyPalette.RGB, selected: Bool) -> NSColor {
+        NSColor(MagicKeyPalette.legible(color, on: rowGrounds(selected: selected),
+                                        minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: isDark))
     }
 
-    func underline(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?, selected: Bool) {
+    func colorChanges(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?, selected: Bool) {
         guard let marks else { return }
-        let line = Self.seesThrough ? quietInk(selected: selected) : NSColor.labelColor.withAlphaComponent(0.45)
+        let new = changedInk(selected: selected)
         for changed in marks.changed {
             guard let range = Self.markRange(changed, in: said) else { continue }
-            text.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: line], range: range)
+            text.addAttribute(.foregroundColor, value: new, range: range)
         }
         guard !marks.warned.isEmpty else { return }
         let warning = warningInk(selected: selected)

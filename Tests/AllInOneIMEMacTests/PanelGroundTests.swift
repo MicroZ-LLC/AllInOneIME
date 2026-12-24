@@ -72,6 +72,8 @@ private enum PanelGroundChild {
                 reads("chosen number", .white, over(palette.selectedKeycapFill, chosen))
                 reads("warning", view.warningInk(selected: false), hovered)
                 reads("chosen warning", view.warningInk(selected: true), chosen)
+                reads("changed word", view.changedInk(selected: false), hovered)
+                reads("chosen changed word", view.changedInk(selected: true), chosen)
                 reads("error", CandidateView.errorInk, ground)
                 for tint in ["", "POLISH", "CONCISE", "FORMAL"] {
                     for selected in [false, true] {
