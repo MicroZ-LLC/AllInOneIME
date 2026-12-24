@@ -60,8 +60,12 @@ struct MagicKeyRoundTenDocsAcceptanceTests {
                    "Change it there", "you change it in that app", "changed in that app", "请在该 App 里改掉", "到那个 App 里改"]
         let fragments = try FileManager.default.contentsOfDirectory(atPath: MagicKeyDocsAcceptanceTests.root.appendingPathComponent("changes").path)
             .filter { $0.hasSuffix(".md") && $0 != "README.md" }.map { "changes/" + $0 }
-        for path in try MagicKeyDocsAcceptanceTests.markdownFiles() + fragments {
-            let text = try Self.squashed(path)
+        var texts = try (MagicKeyDocsAcceptanceTests.markdownFiles() + fragments).map { (path: $0, text: try Self.squashed($0)) }
+        for changelog in ["CHANGELOG.md", "CHANGELOG.zh-CN.md"] {
+            let notes = try MagicKeyRoundEightDocsAcceptanceTests.notes(changelog)
+            texts.append((path: "\(changelog), 0.7.9", text: MagicKeyRoundEightDocsAcceptanceTests.squash(notes)))
+        }
+        for (path, text) in texts {
             for part in old { #expect(!text.contains(part.components(separatedBy: .whitespaces).joined()), "\(path) still says \"\(part)\"") }
         }
     }

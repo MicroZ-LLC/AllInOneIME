@@ -194,7 +194,11 @@ enum L2 {
     // MARK: The app typed in, in the Dock's process (as WebViewApps079SelectionChild does it)
 
     static let dock: NSRunningApplication = {
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+        var running: [NSRunningApplication] = []
+        pump(10) {
+            running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+            return running.count == 1
+        }
         guard running.count == 1, let dock = running.first else { fail("no single process runs the Dock (\(running.count))") }
         return dock
     }()

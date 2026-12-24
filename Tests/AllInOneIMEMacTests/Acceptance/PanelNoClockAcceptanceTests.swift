@@ -45,16 +45,17 @@ struct PanelNoClockAcceptanceTests {
 
     @Test func theDocsNoLongerDescribeAClockInThePanel() throws {
         let root = NoClockSources.repository
-        let words: [(path: String, words: [String])] = [
-            ("README.md", ["clock", "Clock"]),
-            ("README.zh-CN.md", ["时钟"]),
-            ("changes/panel-widgets.md", ["clock", "Clock", "时钟"]),
-            ("changes/panel-widgets-fixes.md", ["clock", "Clock", "时钟"]),
+        func notes(_ fragment: String, _ changelog: String) throws -> String {
+            try ReleaseNotes.text(fragment: fragment, version: "0.7.7", changelog: changelog, root: root)
+        }
+        let texts: [(path: String, text: String, words: [String])] = try [
+            ("README.md", String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8), ["clock", "Clock"]),
+            ("README.zh-CN.md", String(contentsOf: root.appendingPathComponent("README.zh-CN.md"), encoding: .utf8), ["时钟"]),
+            ("the notes of panel-widgets", notes("panel-widgets.md", "CHANGELOG.md"), ["clock", "Clock", "时钟"]),
+            ("the notes of panel-widgets-fixes", notes("panel-widgets-fixes.md", "CHANGELOG.zh-CN.md"), ["clock", "Clock", "时钟"]),
         ]
-        for (path, forbidden) in words {
-            let file = root.appendingPathComponent(path)
-            guard FileManager.default.fileExists(atPath: file.path) else { continue }
-            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        for (path, text, forbidden) in texts {
+            let lines = text.components(separatedBy: "\n")
             for word in forbidden {
                 let found = lines.enumerated().filter { line in
                     line.element.contains(word) && !line.element.trimmingCharacters(in: .whitespaces).hasPrefix("<img")
