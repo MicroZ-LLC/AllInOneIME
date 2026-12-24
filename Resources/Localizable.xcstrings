@@ -1140,6 +1140,53 @@
         }
       }
     },
+    " next Wednesday?" : {
+      "comment" : "一起去吃火锅吧？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " nächsten Mittwoch legen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " próximo miércoles?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " mercredi prochain ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍋を食べに行かない？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 훠궈 먹으러 갈래?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " a próxima quarta?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起去吃火鍋吧？"
+          }
+        }
+      }
+    },
     ", background" : {
       "comment" : "，后台",
       "localizations" : {
@@ -11745,6 +11792,53 @@
         }
       }
     },
+    "Can we push the deadline to" : {
+      "comment" : "这周五晚上我们",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Können wir den Termin auf"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Podemos mover la entrega al"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peut-on repousser la date à"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金曜の夜、みんなで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이번 금요일 저녁에 같이"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podemos adiar o prazo para"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這週五晚上我們"
+          }
+        }
+      }
+    },
     "Can't open AllInOneIME Settings" : {
       "comment" : "打不开 AllInOneIME 设置",
       "localizations" : {
@@ -18926,6 +19020,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一切正常"
+          }
+        }
+      }
+    },
+    "Example" : {
+      "comment" : "示例",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejemplo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemple"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예시"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemplo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範例"
           }
         }
       }
@@ -32378,6 +32519,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停一下，游標後出現灰字，按 Tab 接受。「一律」在這裡不管全域開關，也不會因為沒用上而停下。程式碼編輯器（Xcode、VS Code、Cursor、JetBrains 等）裡預設關閉，設成「一律續寫」才開。"
+          }
+        }
+      }
+    },
+    "Pause, then press Tab to take the gray text" : {
+      "comment" : "停一下，按 Tab 就用上灰字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz innehalten, dann mit Tab den grauen Text übernehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una pausa y pulsa Tab para aceptar el texto gris"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquez une pause, puis Tab pour accepter le texte gris"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し手を止めて Tab を押すと、灰色の文字が入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 멈추고 Tab을 누르면 회색 글자가 입력됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça uma pausa e pressione Tab para aceitar o texto cinza"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停一下，按 Tab 就用上灰字"
           }
         }
       }
