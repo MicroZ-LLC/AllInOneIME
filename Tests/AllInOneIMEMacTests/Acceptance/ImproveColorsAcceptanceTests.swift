@@ -141,7 +141,7 @@ private enum ImproveColorsChild {
         func words() -> [Range<Int>] {
             var found: [Range<Int>] = []
             for x in 0..<width where (0..<height).contains(where: { isInk(at(x, $0)) }) {
-                if let last = found.last, x - last.upperBound < 6 {
+                if let last = found.last, x - last.upperBound < 5 {
                     found[found.count - 1] = last.lowerBound..<x + 1
                 } else {
                     found.append(x..<x + 1)
