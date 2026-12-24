@@ -2,7 +2,7 @@
 
 # Setting up the AI: providers
 
-Translations and rewrites go to the AI provider picked in Settings → AI. A new install starts on AllInOneIME Cloud: sign in, and there are 200 free requests a day. Autocomplete, when you turn it on, uses it too: it needs the same sign-in and has its own daily allowance, so it uses up none of these requests. On a Mac with Apple Intelligence, the AI can run on this Mac instead, with no account (see "Apple Intelligence on this Mac" below). Or use your own provider, the costs on your account: Amazon Bedrock in your AWS account, the Claude API, Gemini or an OpenAI-compatible service (see "Other AI providers" below).
+Translations and rewrites go to the AI provider picked in Settings → AI. A new install starts on AllInOneIME Cloud: sign in, and there are 200 free requests a day. Autocomplete doesn't follow this choice: it always uses AllInOneIME Cloud, whatever you pick here. It is off by default, needs the AllInOneIME sign-in and has its own daily allowance, so it uses up none of these requests. On a Mac with Apple Intelligence, the AI can run on this Mac instead, with no account (see "Apple Intelligence on this Mac" below). Or use your own provider, the costs on your account: Amazon Bedrock in your AWS account, the Claude API, Gemini or an OpenAI-compatible service (see "Other AI providers" below).
 
 ## Amazon Bedrock
 
@@ -59,7 +59,7 @@ in Settings wins over both.
 
 ## Other AI providers: Claude API, Gemini, OpenAI-compatible services
 
-You don't need AWS: click Change ▾ in Settings → AI and pick one of the cards, paste an API key, click "Save", then "Test Connection".
+You don't need AWS: click Change ▾ in Settings → AI and pick one of the cards, paste an API key, click "Save", then "Test Connection". Your own key is for commands: Autocomplete, off by default, never uses it. It always uses AllInOneIME Cloud.
 
 | Provider | Default model | API key |
 |---|---|---|
@@ -77,7 +77,7 @@ You don't need AWS: click Change ▾ in Settings → AI and pick one of the card
 
 ## Apple Intelligence on this Mac (macOS 26)
 
-On a Mac with Apple Intelligence (Apple silicon, macOS 26 or later, turned on in System Settings → Apple Intelligence & Siri), choose "Apple on-device" in Settings → AI: no key, no cost, and nothing you type leaves the Mac. It uses the model built into macOS (the Foundation Models framework), with the same instructions and answer format as the other providers, but only the examples written in the sentence's own language (a small model copies an example's language too readily).
+On a Mac with Apple Intelligence (Apple silicon, macOS 26 or later, turned on in System Settings → Apple Intelligence & Siri), choose "Apple on-device" in Settings → AI: no key, no cost, and what you send it with a command stays on the Mac. Autocomplete is different: it never uses this model. It is off by default; once you turn it on, each pause sends the text near the caret to AllInOneIME Cloud (see [Autocomplete](input.md#autocomplete-beta-new)). It uses the model built into macOS (the Foundation Models framework), with the same instructions and answer format as the other providers, but only the examples written in the sentence's own language (a small model copies an example's language too readily).
 
 - It's a small model: its context is about 4K tokens (8K on macOS 27), so a long paragraph may be too long for it, and it speaks fewer languages (English, Chinese, Japanese, Korean, French, German, Spanish and a few more; not Hindi). Either one says so. Its results are below the cloud models', and its `@question` answers on facts and code are often wrong.
 - Where it can't be used, it's listed greyed out with the reason (not supported on this Mac, turned off, model not ready), and the settings link to System Settings → Apple Intelligence & Siri. Before macOS 26 it isn't listed.

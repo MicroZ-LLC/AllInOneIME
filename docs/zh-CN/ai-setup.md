@@ -2,7 +2,7 @@
 
 # 配置 AI：各种服务
 
-翻译和改写发给你在设置 →「AI」里选的服务。新装默认是 AllInOneIME 云：登录就行，每天 200 次免费。打开续写时也用它：要同样的登录，有自己的每日额度，不占用这些次数。支持 Apple Intelligence 的 Mac 也可以在本机运行 AI，不用账号（见下面的「本机的 Apple Intelligence」）。也可以用你自己的 AI 服务，费用记在你的账号上：AWS 账号里的 Amazon Bedrock、Claude API、Gemini 或兼容 OpenAI 的服务（见下面的「其他 AI 服务」）。
+翻译和改写发给你在设置 →「AI」里选的服务。新装默认是 AllInOneIME 云：登录就行，每天 200 次免费。续写不跟着这个选择走：不管你在这里选什么，它总是用 AllInOneIME 云。它默认关闭，要登录 AllInOneIME，有自己的每日额度，不占用这些次数。支持 Apple Intelligence 的 Mac 也可以在本机运行 AI，不用账号（见下面的「本机的 Apple Intelligence」）。也可以用你自己的 AI 服务，费用记在你的账号上：AWS 账号里的 Amazon Bedrock、Claude API、Gemini 或兼容 OpenAI 的服务（见下面的「其他 AI 服务」）。
 
 ## Amazon Bedrock
 
@@ -51,7 +51,7 @@ profile 的 `region`；设置里填的「区域」又优先于这两者。
 
 ## 其他 AI 服务：Claude API、Gemini、兼容 OpenAI 的服务
 
-不用 AWS 也可以：在设置 →「AI」里点「更换 ▾」，在卡片里选一个，粘贴 API key 点「保存」，再点「测试连接」。
+不用 AWS 也可以：在设置 →「AI」里点「更换 ▾」，在卡片里选一个，粘贴 API key 点「保存」，再点「测试连接」。你自己的 key 是给命令用的：续写（默认关闭）从不用它，总是用 AllInOneIME 云。
 
 | 服务 | 默认模型 | API key |
 |---|---|---|
@@ -69,7 +69,7 @@ profile 的 `region`；设置里填的「区域」又优先于这两者。
 
 ## 本机的 Apple Intelligence（macOS 26）
 
-Mac 支持 Apple Intelligence（Apple 芯片、macOS 26 或更新，并在 系统设置 → Apple 智能与 Siri 里打开了）时，在设置 →「AI」里选「Apple 本机」：不用 key，不花钱，打的字不离开这台 Mac。用的是 macOS 自带的模型（Foundation Models 框架），指令和回答格式和其他服务一样，但只带和这句话同一种语言的示例（小模型容易照着示例的语言回答）。
+Mac 支持 Apple Intelligence（Apple 芯片、macOS 26 或更新，并在 系统设置 → Apple 智能与 Siri 里打开了）时，在设置 →「AI」里选「Apple 本机」：不用 key，不花钱，用命令发给它的字不离开这台 Mac。续写不同：它从不用这个模型。续写默认关闭；打开以后，每次停顿会把光标附近的文字发给 AllInOneIME 云（见[续写](input.md#续写beta新)）。用的是 macOS 自带的模型（Foundation Models 框架），指令和回答格式和其他服务一样，但只带和这句话同一种语言的示例（小模型容易照着示例的语言回答）。
 
 - 模型较小：上下文约 4K tokens（macOS 27 上 8K），太长的段落可能放不下；支持的语言也少一些（英文、中文、日文、韩文、法文、德文、西班牙文等，不支持印地语）。遇到这两种情况会直接说明。效果不如云端模型，`@question` 回答事实和代码问题常常出错。
 - 用不了时，它在列表里是灰的，后面写着原因（这台 Mac 不支持、未打开、模型还没准备好），设置里有按钮打开 系统设置 → Apple 智能与 Siri。macOS 26 以前不显示。

@@ -119,7 +119,9 @@ not used again. Settings → More Settings → Privacy → Learned… lists it; 
 
 In an app where none of the last 30 suggestions was taken, it stops by itself and says so once.
 
-Messages that go along with a request (with a cloud provider):
+Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
+
+Messages that go along with a request to AllInOneIME Cloud:
 
 | App | State | Notes |
 |---|---|---|
