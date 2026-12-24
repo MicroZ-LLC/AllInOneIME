@@ -126,7 +126,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `questionBackend` | 设置 →「AI」里选的 CLI：`claudeSession`（Claude Code）、`codexSession`、`antigravitySession`、`kiroSession`（Codex、Antigravity、Kiro CLI；0.7.4 早先的 `geminiSession` 读作 `antigravitySession`）。`@question` 发给输入法自己的这个 CLI 会话，要快的发给 `provider`（设置好时；见「@question 用输入法自己的会话」）；不写（或 0.7.4 测试版写的 `provider`）：AI 就是 `provider`。只属于这台 Mac，不同步 | 不写 |
 | `appProfiles` | 单个 App 的设置，按 bundle ID，每一项都可以不写：`noAI`、`suggestionsInsert`（同下，或者 `"source"`；同步）和 `suggestions`（`false`：那里不出建议的行，即「在这些 App 里」的「关闭」；只属于这台 Mac，不同步），设置里显示这几项；以前的版本留下、照样生效的：`inputLanguage`（语言代码，代码输入是 `"code"`）、`typeOut`、`translateAlways`、`autocomplete`（只属于这台 Mac，不同步）；`rewriteStyles` 留着但不再使用（见「按 App 设置」） | `{}` |
 | `autocomplete` | 续写：光标后出灰字，按 Tab 上屏；问的是你的 AI 服务（见「续写」）；不同步 | `false` |
-| `cloudAutocompleteMac` | AI 是 AllInOneIME 云时，你打开续写就写下它：这台 Mac 的一个 ID（散列值）。没有它，或写的是另一台 Mac 的，续写就什么都不发给 AllInOneIME 云，直到你重新打开。关掉续写或换成别的服务就去掉。只属于这台 Mac，不同步 | 不写 |
+| `cloudAutocompleteMac` | AI 是 AllInOneIME 云时，你打开续写就写下它：这台 Mac 的一个 ID（散列值）。没有它，或写的是另一台 Mac 的，续写就什么都不发给 AllInOneIME 云，直到你重新打开。在 App 里关掉续写或换成别的服务就去掉；手动改这个文件时，要自己删掉它。只属于这台 Mac，不同步 | 不写 |
 | `suggestions` | 建议（设置 →「更多设置」→「建议」、输入法菜单）：`false` 关掉所有建议的行，插件的、建议命令的和代码输入的；只属于这台 Mac，不同步（见「建议和代码输入」） | 不写（开） |
 | `suggestionsInsert` | 没有单独设置的 App 里，建议的行插入什么（设置 →「更多设置」→「建议」→「更多…」→「插入」）：`"title"`、`"titleAndLink"` 或 `"markdownLink"`；`"id"` 照样有效，但不能再选；不写：按来源定的；随设置同步 | 不写 |
 | `clipboardHistory` | 剪贴板历史（设置 →「常用」）：`false` 关掉它（⌃V 和 0.6.8 以前一样），并删掉已经记下的历史；只属于这台 Mac，不同步（见「剪贴板历史」） | 不写（开） |
