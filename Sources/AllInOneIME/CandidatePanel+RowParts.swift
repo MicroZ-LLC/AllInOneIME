@@ -40,6 +40,7 @@ struct PartsKey: Hashable {
     var limit: CGFloat
     var truncating: Bool
     var note: String
+    var bold: [Range<Int>]
     var clipboard: Bool
 }
 
@@ -132,7 +133,7 @@ extension CandidateView {
         let comment = shownComment(row, header: header)
         let key = PartsKey(text: row.text, comment: comment, second: row.secondLine ?? "", lead: row.lead ?? "", kind: "\(row.kind)",
                            isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating,
-                           note: row.marks?.note ?? "", clipboard: isClipboardList)
+                           note: row.marks?.note ?? "", bold: row.marks.map { $0.changed + $0.warned } ?? [], clipboard: isClipboardList)
         if let known = Self.partsMade[key] { return known.parts }
         if Self.partsMade.count > 400 { Self.partsMade.removeAll(keepingCapacity: true) }
         let made = makeRowParts(row, comment: comment, header: header, limit: limit, truncating: truncating)

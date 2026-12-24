@@ -113,12 +113,14 @@ extension CandidateView {
         var complete: Bool
         var compact: Bool
         var heavy: Bool
+        var bold: [Range<Int>] = []
     }
 
     static var chatMeasured: [ChatMeasure: NSSize] = [:]
 
     func chatSize(_ row: PanelModel.Row, lineHeight: CGFloat) -> NSSize {
-        let key = ChatMeasure(text: row.said, comment: row.comment + (row.marks?.note ?? ""), complete: row.isComplete, compact: row.compact, heavy: row.pickable)
+        let key = ChatMeasure(text: row.said, comment: row.comment + (row.marks?.note ?? ""), complete: row.isComplete, compact: row.compact, heavy: row.pickable,
+                              bold: row.marks.map { $0.changed + $0.warned } ?? [])
         if let size = Self.chatMeasured[key] { return size }
         let text = chatText(row, selected: row.pickable)
         let size = row.compact ? NSSize(width: min(ceil(text.size().width), Metrics.maxTextWidth), height: lineHeight)
