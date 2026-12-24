@@ -43,14 +43,21 @@ English | [中文](CHANGELOG.zh-CN.md)
 - With Autocomplete on, a promise with a time offers a reminder: after `I'll send you the quote tomorrow at 3pm`, press
   `Tab` to add it to Apple Reminders. Your sentence does not change, and nothing is sent to an AI.
 - Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and
-  LINE, not tested yet), with an AI provider of your own (Bedrock, Claude API, Gemini, OpenAI-compatible), each pause
-  also sends it the last messages above the field (up to 600 characters, other people's included), with sensitive
-  information hidden first when that is turned on. With AllInOneIME Cloud or Apple Intelligence, autocomplete stays on
-  this Mac and reads no messages. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the
-  window in front and the Chrome page" turns the messages off.
+  LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's
+  included) to AllInOneIME Cloud or an AI provider of your own (Bedrock, Claude API, Gemini, OpenAI-compatible), with
+  sensitive information hidden first when that is turned on. With Apple Intelligence, autocomplete stays on this Mac and
+  reads no messages. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the window in
+  front and the Chrome page" turns the messages off.
 
 ### Changed
 
+- With AllInOneIME Cloud as your AI, autocomplete now uses it and needs the AllInOneIME sign-in. Before, it used Apple
+  Intelligence, whose Chinese suggestions were often wrong. If you had autocomplete on, it is off until you turn it on
+  again, once on each Mac: from then on, each pause sends the text near the caret to AllInOneIME Cloud. Signed out, or
+  before you turn it on, nothing is sent; sums and dates in gray still show. Suggestions have their own daily allowance
+  and never use up a command's requests. With a CLI (such as Claude Code) in front of AllInOneIME Cloud it is the same:
+  Apple Intelligence no longer stands in for autocomplete. An AI provider of your own needs no AllInOneIME sign-in, and
+  Apple Intelligence, when you pick it, still runs on this Mac.
 - The keys at the bottom of the panels use one word for each action, the bare verb: `insert`, `close`, `↑↓ choose`,
   `pick`, `as typed`, `back to edit`, `previous`, `ask`, `select more`, `type the filter`, `delete` (clipboard history
   said "⏎ inserts · ↑↓ to pick · Esc hides", suggestions the same; "@" alone now says "⏎ / Tab pick · ↑↓ choose").
@@ -71,11 +78,10 @@ English | [中文](CHANGELOG.zh-CN.md)
   bottom show as keys, as in English: the space bar by its name in that language ("Espace", "スペース", "空白鍵"), two keys
   for one action joined by "/" ("→ / Esc fermer", where it said "→ ou Esc"), and `@reportissue`'s "⏎ opens it in the
   browser once written" with ⏎ first.
-- Settings and help texts say only what is true. With AllInOneIME Cloud as a CLI's faster AI, the line under the CLI's
-  card says "What has to be fast (rewriting, translating) uses AllInOneIME Cloud." (autocomplete never uses it). Notion's
-  messages point to Settings → Commands → Notes, not Plugins. Troubleshoot's "Accessibility isn't allowed" names the
-  commands with your Magic key ("~ commands", "~agent and ~reply"). This Week and the installer's last dialog say to type
-  @ at the start of a line. "No extensions yet" quotes the button: "in a folder under “Folders and sources…”".
+- Settings and help texts say only what is true. Notion's messages point to Settings → Commands → Notes, not
+  Plugins. Troubleshoot's "Accessibility isn't allowed" names the commands with your Magic key ("~ commands", "~agent and
+  ~reply"). This Week and the installer's last dialog say to type @ at the start of a line. "No extensions yet" quotes the
+  button: "in a folder under “Folders and sources…”".
 - Settings › AI, a CLI's card: the row is "Conversation" (it said "Session: kiro-session"); its line says "Each @question
   starts a new conversation. Start Over begins one now; the old one stays in Kiro CLI's history, as “kiro-session”."
   The help of "Choose the AI" is "Pick the AI your @ commands use".

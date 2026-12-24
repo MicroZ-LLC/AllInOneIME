@@ -197,7 +197,9 @@ what has to be fast (rewriting, translating, replies, autocomplete) goes to the 
 an AWS profile, AllInOneIME Cloud signed in), else to Apple Intelligence on this Mac where it's available; with
 neither, autocomplete is off (its switch in Settings → Common, the input menu and the menu bar panel shows off and can't
 be turned on, saying why; with a fallback, they name its model), and rewriting and translating go to the session too, more slowly, each request in a conversation of its own with no web
-tools (never an `@question` conversation, however long it waits behind a question being answered). Settings says which
+tools (never an `@question` conversation, however long it waits behind a question being answered). When that provider is
+AllInOneIME Cloud and nobody is signed in, autocomplete is off until you sign in; Apple Intelligence doesn't stand in for
+it. Settings says which
 under the chosen CLI, and the line at the right of the AI title that `@question` uses the CLI. When the session can't answer (not
 installed, signed out, it can't start, it can't be kept to the web, its usage limit, an expired AWS sign-in, nothing
 within 30 seconds, still answering an earlier question after 30 seconds, or the CLI compacting the conversation before

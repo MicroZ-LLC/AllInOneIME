@@ -98,7 +98,7 @@ had (one you changed since is left as it is, and named).
 - **What it can change:** the translation and input languages (and the default one), the candidate
   layout, the magic key ("use ~ as the magic key": one of `~` `!` `@` `#` `$` `%` `^` `&` `*` `+`; it replaces a key combination, which is set in Settings only;
   anything else, `|` too, is refused with the ones that work), typing results out (on/off, speed, speeding up and slowing down, typos), Autocomplete (on/off: "turn on
-  autocomplete"; the row says where its text goes), using the selection, remembering
+  autocomplete"; the row says where its text goes, AllInOneIME Cloud included), using the selection, remembering
   questions, hiding sensitive information (on/off, what is hidden, words to add), checking for updates, syncing through
   iCloud (on/off; what syncs only in Settings), an app's two settings, No AI and Insert (with title, with title and
   link, or as everywhere; an app named as you call it, found among your apps by name or bundle ID), and the AI provider: which one, the Bedrock
@@ -129,7 +129,7 @@ they find wrong also shows at the top of the page it's about, as a banner, with 
 for a problem, orange for a warning. It checks the input method (installed, enabled, in your input sources), the AI
 provider (its key saved or the Bedrock profile's credentials found, never read or shown; Apple Intelligence), the
 permissions (Accessibility, controlling Notes, Reminders, Terminal and Messages, asked of macOS without a prompt; with
-Accessibility not allowed, its row lists what doesn't work without it), secure
+Accessibility not allowed, its row lists what doesn't work without it), why Autocomplete is off with AllInOneIME Cloud (nobody signed in, or not turned on for it on this Mac), secure
 input, the language packs of your input languages, `config.json` (readable, unknown keys, values out of range, a language
 twice, more than 5 translation languages), extensions and plugins that didn't load, updates, sync through iCloud (on or
 off, when it last synced, the last error, iCloud Drive not available, settings from iCloud not used here), and recent
@@ -186,6 +186,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `questionBackend` | The CLI chosen as the AI in Settings → AI: `claudeSession` (Claude Code), `codexSession`, `antigravitySession`, `kiroSession` (Codex, Antigravity, Kiro CLI; 0.7.4's earlier `geminiSession` reads as `antigravitySession`). `@question` goes to the input method's own session on it, what has to be fast to `provider` when that is set up (see @question in a session of its own); not set (or `provider`, as 0.7.4's builds wrote): the AI is `provider`. This Mac's own, never synced | not set |
 | `appProfiles` | Settings of one app, by bundle ID, each optional: `noAI`, `suggestionsInsert` (as below, or `"source"`; synced) and `suggestions` (`false`: no suggestion rows there, Off in "In these apps"; this Mac's own: not synced), which Settings shows; and from earlier versions, still used: `inputLanguage` (a language's code, or `"code"` for Code), `typeOut`, `translateAlways`, `autocomplete` (this Mac's own: not synced); `rewriteStyles` is kept but ignored (see Per-app settings) | `{}` |
 | `autocomplete` | Autocomplete: the rest of the sentence in gray after the caret, Tab puts it in; it asks your AI provider (see Autocomplete); never synced | `false` |
+| `cloudAutocompleteMac` | Written when you turn Autocomplete on while your AI is AllInOneIME Cloud: an ID of this Mac (a hash). Without it, or with another Mac's, nothing is sent to AllInOneIME Cloud for autocomplete until you turn it on again. Turning Autocomplete off or choosing another provider removes it. This Mac's own, never synced | absent |
 | `suggestions` | Suggestions (Settings → More Settings → Suggestions, the input menu): `false` turns off every suggestion row, plugins', Suggestions commands' and Code's; this Mac's own, never synced (see Suggestions and Code) | absent (on) |
 | `suggestionsInsert` | What a suggestion row inserts in every app without a choice of its own (Settings → More Settings → Suggestions → More… → Insert): `"title"`, `"titleAndLink"` or `"markdownLink"`; `"id"` still works but is no longer offered; absent: what its source says; syncs with the settings | absent |
 | `clipboardHistory` | Clipboard history (Settings → Common): `false` turns it off (⌃V as before 0.6.8) and deletes the history; this Mac's own, never synced (see Clipboard history) | absent (on) |
@@ -325,7 +326,7 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   sync them: the row says so.
 - Never synced: the AllInOneIME Cloud sign-in, AWS credentials (in `~/.aws`), extension sources (they run code: each Mac decides),
   extension folders and plugins (paths on each Mac), what the input method learned on this Mac (see Privacy) and the
-  recent apps, window state, Autocomplete (its switch and each app's choice: each Mac's own), Suggestions' switches (More Settings → Suggestions' and each app's), the plugins'
+  recent apps, window state, Autocomplete (its switch, that you turned it on for AllInOneIME Cloud (`cloudAutocompleteMac`) and each app's choice: each Mac's own), Suggestions' switches (More Settings → Suggestions' and each app's), the plugins'
   completions turned on and their preferences (`completionSources`, `pluginPreferences`), the custom commands from
   another Mac still awaiting Allow (`unconfirmedCommands`), clipboard history and its settings (`clipboardHistory`,
   `clipboardHistoryLimit`), your name (`yourName`), and the sync switches themselves (each Mac's own). What a
@@ -383,7 +384,7 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 - Reminders, as a to-do card: the reminders not done yet in the AllInOneIME list of Reminders (`@reminder` adds to that list), the soonest due first, 8 shown, how many at the top; click the circle to tick one off, or the title to open Reminders.
 - Notes, on a sticky note: the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
 - This Week: the commands run this week, big, how that compares with last week ("↑18%") and the days so far as a line; click it for Settings → This Week (see [This week's stats](#this-weeks-stats-new)). Not shown before the first command is counted.
-- Autocomplete: its switch, with the model it asks, where the text goes and how many suggestions were shown and taken (see [Autocomplete](input.md#autocomplete-beta-new)).
+- Autocomplete: its switch, with the model it asks, where the text goes, why it is off with AllInOneIME Cloud (with **Sign In…** when nobody is signed in) and how many suggestions were shown and taken (see [Autocomplete](input.md#autocomplete-beta-new)).
 - Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on.
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
 

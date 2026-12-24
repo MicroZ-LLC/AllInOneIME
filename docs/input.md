@@ -120,20 +120,29 @@ until you turn it off (`autocomplete` in the config).
   sentence already there isn't suggested again.
   In a chat app it can read (Slack, Discord, WhatsApp; by design also Messages, Telegram, Signal and LINE) also the last messages above the field, other people's included, at most 600 characters, the newest last, so that the suggestion fits what you answer. They are read with Accessibility after the pause, for that request only, for at most 0.2 seconds; where that isn't enough, fewer messages go, or none. In Slack and Discord it can tell your messages from the others' only when "Your name" (Settings → More Settings → Privacy) is filled in. Not in Microsoft Teams and Lark, which would have to be woken for it, not in WeChat, which tells no text, and not in mail apps or on web pages. "@ reads the window in front and the Chrome page", on the same page, turns the messages off. See [Privacy](privacy.md).
 - **The model:** the AI provider you picked in Settings → AI, the one commands use, with its model and
-  settings (Bedrock, Claude API, Gemini, OpenAI-compatible). Turning Autocomplete on is the choice to send it your text,
+  settings (AllInOneIME Cloud, Bedrock, Claude API, Gemini, OpenAI-compatible). Turning Autocomplete on is the choice to send it your text,
   so the switch says where it goes, on or off: the input menu's item and the menu bar panel name the provider and its
   model ("Autocomplete (Beta) · Claude API · claude-haiku-5-5") with the lines "Each pause sends the text near the caret to …", "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included" (only while "@ reads the window in front and the Chrome page" is on) and "Hidden words are removed first" (only when hiding sensitive information is on, as for commands); the search's Change: … says the same in its row. Nothing asks first and nothing is
   kept: pick another provider (in Settings, through its search's Change: … or on another Mac with iCloud sync) and the next
-  pause asks that one. Each request is small: a dozen words back (48 tokens), no thinking where the model can be asked
+  pause asks that one (AllInOneIME Cloud only once you turn Autocomplete on for it, see below). Each request is small: a dozen words back (48 tokens), no thinking where the model can be asked
   for none (Claude Haiku 5.5, Sonnet 5 and 5.5, Opus 5), the lowest effort otherwise; a slow model (one that always
   thinks, Claude Opus 5.5 or Fable, or a reasoning model) may answer later than a suggestion is still wanted (3 seconds),
   and then nothing shows: pick a fast one. Where the provider can't answer (no key, the network, a refusal) nothing
-  shows, no other model is asked, and it says so once per text field. With **Apple Intelligence** picked, the model on
+  shows, no other model is asked, and it says so once per text field (nothing is said with AllInOneIME Cloud). With **Apple Intelligence** picked, the model on
   this Mac (macOS 26 and later, loaded ahead when a text field takes the focus); where it isn't available nothing shows
-  and the field isn't read (it says so once). With **AllInOneIME Cloud** picked, the model on this Mac too: its free
-  requests a day are kept for commands, and a few minutes of pauses would use them up; turning Autocomplete on says
-  "Uses Apple Intelligence; set your own AI provider for faster suggestions". Requests are cheap but frequent: a heavy
+  and the field isn't read (it says so once). With a provider of your own, requests are cheap but frequent: a heavy
   day can be 1,000–2,000 of them.
+- **AllInOneIME Cloud** (since 0.7.9; before, autocomplete used Apple Intelligence with it):
+  - It needs the AllInOneIME sign-in. While nobody is signed in, nothing is sent and no suggestion shows; the
+    [answers in gray](#answers-in-gray-new) stay. The switch says "Sign in to AllInOneIME to use it", with a button.
+    Apple Intelligence never stands in for it, also with a CLI (Claude Code, Codex …) chosen as the AI and AllInOneIME
+    Cloud set up behind it.
+  - You turn Autocomplete on for it once on each Mac. If you had it on before 0.7.9, or change from another AI to
+    AllInOneIME Cloud, it is off until you turn it on again ("Autocomplete now uses AllInOneIME Cloud; turn it on
+    again"). The settings search's Change: … counts as turning it on where its row says where the text goes.
+  - Suggestions have their own daily allowance and never use up a command's requests. When it is used up, no more is sent
+    until midnight UTC, and the switch says "Today's suggestions are used up". When the service has trouble, nothing
+    shows, and it waits at least a minute before it asks again.
 - **Each app:** in an app where none of the last 30 suggestions was taken it stops by itself and says so once (kept on
   this Mac, with the rest of what it learns); turning Autocomplete off and on again (here, or through the search's
   Change: …) starts every app over. Code editors (Xcode, VS Code, Cursor, JetBrains…, where Tab indents and takes their
