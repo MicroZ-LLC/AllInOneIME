@@ -32,8 +32,9 @@ extension AllInOneIMEInputController {
         return rects
     }
 
-    static func ghostPlace(_ rects: CaretRects) -> GhostOverlay.Place? {
-        GhostPlacement.line(rects.line, caret: rects.caret, previous: rects.previous).map {
+    static func ghostPlace(_ rects: CaretRects, in app: String?) -> GhostOverlay.Place? {
+        guard !ChatAppReaders.hasButtonsBesideTheText(app) else { return nil }
+        return GhostPlacement.line(rects.line, caret: rects.caret, previous: rects.previous).map {
             GhostOverlay.Place(line: $0.line, x: $0.x, font: rects.font)
         }
     }

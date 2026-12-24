@@ -33,14 +33,13 @@ fake() { printf '#!/bin/sh\n%s\n' "$2" >"$1" && chmod +x "$1"; }
 for script in check-weak-links strip-rpaths check-bundle-licenses; do fake "$app/Scripts/$script.sh" 'exit 0'; done
 fake "$app/Scripts/core-dir.sh" "echo '$work/core'"
 
-# ThirdParty: every file the recipes take from it, and what `deps` looks for, so that nothing is fetched.
+# ThirdParty: every file the recipes take from it, and what a build of the app looks for, so that nothing is fetched. No
+# Chinese pack: the app doesn't need it.
 value() { sed -n "s/^$1 *:= *//p" "$app/Makefile"; }
 third=$app/ThirdParty
 put() { mkdir -p "$(dirname "$third/$1")" && echo "$1" >"$third/$1"; }
 put librime/dist/lib/librime.1.dylib
 for plugin in lua octagram predict; do put "librime/dist/lib/rime-plugins/librime-$plugin.dylib"; done
-sleep 1
-put rime-data/build/rime_ice.table.bin
 for name in $(sed -n '/^OPENCC_FILES/,/^$/p' "$app/Makefile" | grep -Eo '[A-Za-z0-9]+\.(json|ocd2)'); do put "opencc/$name"; done
 put rime-aux-code/LICENSE
 put rime-aux-code/lua/aux_code.lua
@@ -49,12 +48,10 @@ put rime-aux-code/moqima-tables/LICENSE
 put rime-aux-code/rime-wubi/LICENSE
 put rime-aux-code/rime-wubi/AUTHORS
 put rime-zhuyin/rime-bopomofo/LICENSE
+put rime-zhuyin/rime-essay/AUTHORS
 put rime-wubi/LICENSE
-sleep 1
-put rime-data/bopomofo.schema.yaml
-put rime-data/wubi86.dict.yaml
-put "rime-quick/aux_code/$(value AUX_CODE_PACK_TABLE)"
-# The icons are made of older files, and rime-ice's data of an older setting.
+put rime-wubi/AUTHORS
+# The icons are made of older files.
 find "$app/Resources" -type f -exec touch -t 202001010000 {} +
 find "$app/Scripts" -type f -exec touch -t 201901010000 {} +
 touch -t 201901010000 "$app/Resources/AppIcon.png"

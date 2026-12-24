@@ -204,6 +204,7 @@ struct PersonalDictionariesSection: View {
                         "Each change compiles pinyin's dictionary again, pausing Chinese input for a minute or so."))
             }
             .font(.caption).foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave || !model.store.persists)
         .task { if model.store.persists { await dictionaries.refresh() } }

@@ -5,7 +5,7 @@ import AppKit
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue61WakePresenceTests {
     @Test(arguments: ["mac-wake", "screen-wake", "screen-change"])
     func aMissingBoxIsCheckedAgainAfterTheDisplayReturns(_ event: String) throws {

@@ -103,10 +103,9 @@ struct ICloudSyncSection: View {
                 Button(tr("从 iCloud 移除…", "Remove from iCloud…")) { confirmingRemove = true }
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis.circle").accessibilityLabel(tr("更多 iCloud 选项", "More iCloud options"))
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .accessibilityLabel(tr("更多 iCloud 选项", "More iCloud options"))
     }
 
     private func setPrivate(_ on: Bool) {

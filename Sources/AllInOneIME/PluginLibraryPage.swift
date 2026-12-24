@@ -14,12 +14,14 @@ struct PluginLibraryPage<Extensions: View>: View {
     @State private var removingAddon: Addon?
     @State private var columns = 6
     @State private var scrolled = false
+    @State private var picked: CommandShelf.Tab
     @FocusState private var focus: CommandsFocus?
 
     init(model: SettingsModel, actions: CommandActions, banners: AnyView?, @ViewBuilder extensions: @escaping (String) -> Extensions) {
         (self.model, self.actions, self.banners, self.extensions) = (model, actions, banners, extensions)
         let shown = CommandsShown.forImage
         _query = State(initialValue: shown.query)
+        _picked = State(initialValue: model.commandsPlace.tab)
         _stage = StateObject(wrappedValue: PluginStageModel(run: shown.run ?? PluginStageModel.runPlugin))
     }
 
@@ -59,7 +61,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
         } message: {
             if let removing {
-                let (name, folder) = (model.config.commandTrigger + removing.name, ExtensionStore.abbreviated(removing.directory.path))
+                let (name, folder) = (model.config.commandPrefix + removing.name, ExtensionStore.abbreviated(removing.directory.path))
                 Text(tr("\(name)：它的文件夹（\(folder)）会移到废纸篓，还可以从那里放回来。",
                         "\(name): its folder (\(folder)) goes to the Trash, so you can still put it back."))
             }
@@ -75,7 +77,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
         } message: {
             if let addon = removingAddon {
-                let name = model.config.commandTrigger + addon.id
+                let name = model.config.commandPrefix + addon.id
                 Text(tr("\(name) 不再出现在命令列表里；随时可以在这里装回来。", "\(name) leaves the command list; you can install it here again at any time."))
             }
         }
@@ -120,7 +122,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
         case let .refused(index):
             if let refused = contents.refused(index) {
-                ReasonStage(title: refused.name ?? "?", name: model.config.commandTrigger + (refused.name ?? "?"), reason: UIText.describe(refused),
+                ReasonStage(title: refused.name ?? "?", name: model.config.commandPrefix + (refused.name ?? "?"), reason: UIText.describe(refused),
                             compact: compact) { actions.removeRefused(refused) }
             }
         case .add: AddCommandStage(compact: compact, canSave: model.canSave, add: actions.add)
@@ -152,13 +154,16 @@ struct PluginLibraryPage<Extensions: View>: View {
     private var pickerRow: some View {
         HStack(spacing: 10) {
             if !searching {
-                Picker(SettingsPage.commands.title, selection: Binding(get: { tab }, set: { tab in
-                    model.spot = nil
-                    model.commandsPlace.open(tab)
-                })) {
+                Picker(SettingsPage.commands.title, selection: $picked) {
                     ForEach(CommandShelf.Tab.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .onChange(of: picked) {
+                    guard picked != tab else { return }
+                    if model.spot != nil { model.spot = nil }
+                    model.commandsPlace.open(picked)
+                }
+                .onChange(of: tab, initial: true) { picked = tab }
             }
             Spacer(minLength: 0)
             searchField

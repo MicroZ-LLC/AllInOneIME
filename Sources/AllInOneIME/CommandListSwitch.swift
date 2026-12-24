@@ -17,7 +17,7 @@ struct CommandListSwitch: View {
                 Spacer()
                 Toggle("", isOn: Binding(get: { model.config.showsInCommandList(id) }, set: { model.setShownInCommandList(id, $0) }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
-                    .accessibilityLabel(trigger + name + " " + title)
+                    .accessibilityLabel(model.config.commandPrefix + name + " " + title)
             }
             Text(UIText.showInCommandListHelp(trigger: trigger)).foregroundStyle(Color.quietText)
                 .font(.caption).fixedSize(horizontal: false, vertical: true).padding(.leading, inForm ? 0 : 28)

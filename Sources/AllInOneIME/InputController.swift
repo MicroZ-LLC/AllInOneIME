@@ -100,7 +100,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
     private var keepAlive: AllInOneIMEInputController?
     var ghostToken = 0
-    var ghostInPanel = false
+    var ghostInPanel = false, ghostPanelText = ""
     var passwordField: (@MainActor () -> Bool)?
     var chromiumApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isChromium($0) }
     var electronApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isElectron($0) }
@@ -349,7 +349,7 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func handleKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
         if !atTap, TerminalPaste.isOurs(event) { return false }
-        if !atTap, !KeyGuard.shared.isAttached(self) { attachKeyGuard() }
+        if !atTap { handedOver(event) }
         commitRow()
         return answeredOnce(event) { handleNewKeyDown(event, client: client) }
     }
@@ -468,7 +468,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 panelChanged = true
                 showPanel(model, target)
             case let .notice(text):
-                if !showTranslateChip(target), let target {
+                if !showTranslateChip(target), !showGhostAgain(target), let target {
                     let panel = CandidatePanel.shared
                     panel.take(by: self, .session({ [weak self] in self?.received($0) }))
                     show(.notice(text), anchoredIn: target)
@@ -774,7 +774,7 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func showPanel(_ model: PanelModel?, _ client: IMKTextInput?) {
         guard let model, let client, !translateChipListShown else {
-            if !showTranslateChip(client) { hidePanelIfOwned() }
+            if !showTranslateChip(client), !showGhostAgain(client) { hidePanelIfOwned() }
             return
         }
         let panel = CandidatePanel.shared

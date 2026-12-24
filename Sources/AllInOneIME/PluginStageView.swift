@@ -16,7 +16,7 @@ struct PluginStageView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var item: PluginShelf.Item { shown.item }
-    private var trigger: String { model.config.commandTrigger }
+    private var trigger: String { model.config.commandPrefix }
     private var name: String { trigger + item.id }
 
     static var needsNewerApp: String { tr("要更新版的 AllInOneIME", "Needs a newer AllInOneIME") }

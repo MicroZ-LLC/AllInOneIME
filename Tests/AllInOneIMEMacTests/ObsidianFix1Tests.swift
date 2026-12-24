@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct ObsidianFix1Tests {
     static func run(_ way: String) throws -> ObsidianChild.Report { try ObsidianFix1Child.run(way) }
 

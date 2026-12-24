@@ -35,10 +35,11 @@ Antigravity 或 Kiro CLI 上的会话也是。
 
 轮数不设上限，用哪个 AI 都一样。随时按 ⌘⏎ 列出可以接着聊的地方，标着编号，用 ⌥ 加编号选（底部写着「⌥+数字 接着聊」；答案还在出来时按它什么都不做，也不会传给 App）；
 按 ⌫ 再收起来。这时打的字就是到那边的第一句话，只有按 ⌥1、⌥2… 才发出去（⏎ 不再追问，也不打开任何东西）。对选中文字、截图或眼前窗口的提问会把那段文字（截图的照识别出来的原样，窗口的照提问时发出的原样，标题和那时一样，如「Context (Slack: conversation)」）
-作为单独的引用块一起带过去。用鼠标的话，点一下标题行右端的按钮（「↗ 在 Claude Code 中继续」，写着去哪）就直接接着聊，不弹列表：问题是输入法自己的会话回答的，就在终端里接着这个会话（见下）；
-是 AI 服务回答的，就按模型是谁家的，在终端里打开那家的编程 CLI、能接着聊，第一句话就是这段对话：Claude 模型（Claude API、Bedrock 上的 Claude、AllInOneIME Cloud）是 Claude Code，
+作为单独的引用块一起带过去。用鼠标的话，点一下标题行右端的按钮（「↗ 在 Claude Code 中继续」，写着去哪）就直接接着聊，不弹列表：问题是输入法自己的会话回答的，就在终端里接着这个会话（见下；带着窗口问的，到同一家 AI 那里重新开始）；
+是 AI 服务回答的，就按模型是谁家的，在终端里打开那家的编程 CLI、能接着聊，第一句话就是这段对话：Claude 模型（Claude API、Bedrock 上的 Claude）是 Claude Code，
 GPT 模型是 Codex，Gemini 模型是 Gemini CLI，用的是你 CLI 自己的默认模型。没装那个 CLI，就打开那家的桌面 App（按 bundle id 找）：Claude 的 Claude Code 界面，或 Codex App，
-对话已经填在输入框里，你按发送（太长的放在剪贴板里，粘贴进去）；两个都没有，就是那家的网页版，和下面的一样。别的模型回答的，去下面列表的第一个。
+对话已经填在输入框里，你按发送（太长的放在剪贴板里，粘贴进去）；两个都没有，就是那家的网页版，和下面的一样。
+AllInOneIME Cloud、Apple 设备端模型或别的模型回答的，去这台 Mac 上装了的 AI：先是 `@agent` 交给的那个，再是 Claude Code、Codex、Gemini CLI、Kiro CLI，再是 Claude、Codex、ChatGPT 的桌面 App；一个都没装时，按钮是复制对话。设置过 `questionContinueIn` 的，去它的第一个。
 按钮从不抢按键：⏎、⇧⏎、数字和方向键还是原来的作用，鼠标停在上面会提示 ⌘⏎。可以选：
 
 - 这台 Mac 上**装了的编程 agent**，显示各自的名字：`@agent` 交给的那个在最前（⌥1），然后是别的（Claude Code、Gemini CLI、Kiro CLI、设置 →「命令库」→「交给 Agent」里你自己的命令）。每个都在终端里开一个能接着聊的会话，启动方式和 `@agent` 一样（Kiro CLI 在输入法自己的文件夹里打开），开头是这段对话和「Let's continue this discussion」。没装的不显示。

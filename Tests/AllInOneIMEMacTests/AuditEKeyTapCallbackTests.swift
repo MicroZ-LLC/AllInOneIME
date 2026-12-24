@@ -77,9 +77,9 @@ struct AuditEKeyTapCallbackTests {
             .replacingOccurrences(of: "CGEvent.tapEnable(", with: "TestPort.tapEnable(")
             .replacingOccurrences(of: "guard AXIsProcessTrusted() else {", with: "guard tapTrusted() else {")
             .replacingOccurrences(of: "if AXIsProcessTrusted() {", with: "if tapTrusted() {")
-        try (code + "\n" + harness + "\n" + MagicChordTakeoverKeyTapAcceptanceTests.harness
-            + "\n" + MagicChordOutsideFieldAcceptanceTests.harness
-            + "\n" + SharedCombinationHarness.swift).write(to: copy, atomically: true, encoding: .utf8)
+        try [code, harness, MagicChordTakeoverKeyTapAcceptanceTests.harness, MagicChordOutsideFieldAcceptanceTests.harness,
+             SharedCombinationHarness.swift, FastKeysOrderHarness.swift, EmptiedBoxHarness.swift]
+            .joined(separator: "\n").write(to: copy, atomically: true, encoding: .utf8)
         return copy.path
     }
 
@@ -181,7 +181,7 @@ struct AuditEKeyTapCallbackTests {
             case let name where name.hasPrefix("tap-takeover-"): TakeoverTap.run(name)
             case let name where name.hasPrefix("tap-outside-"): OutsideTap.run(name)
             case let name where name.hasPrefix("tap-shared-"): SharedCombination.run(name)
-            default: exit(3)
+            default: KeyOrder.run(way)
             }
         }
 
@@ -392,6 +392,7 @@ struct AuditEKeyTapCallbackTests {
             OffMain.say("panelKey", took(36) && took(36, down: false))
             panel.hide()
             OffMain.say("panelHidden", !took(36))
+            press("\r", code: 36, into: OffMainField())
             ghost.owner = OffMain.controller
             OffMain.say("ghost", ghost.show("suggestion", at: .init(line: line, x: line.minX, font: nil)))
             OffMain.say("ghostKey", took(48) && took(48, down: false))

@@ -6,7 +6,7 @@ import Testing
 
 struct MagicKeyLayoutAcceptanceTests {
     static let constants: [(name: String, value: CGFloat, wanted: CGFloat)] = [
-        ("cardKeyArea", MagicKeyLayout.cardKeyArea, 230),
+        ("cardGap", MagicKeyLayout.cardGap, 16),
         ("cardKeyHeight", MagicKeyLayout.cardKeyHeight, 52),
         ("cardExampleKeyHeight", MagicKeyLayout.cardExampleKeyHeight, 22),
         ("popoverWidth", MagicKeyLayout.popoverWidth, 440),
@@ -25,7 +25,6 @@ struct MagicKeyLayoutAcceptanceTests {
         ("cardLineWidth", MagicKeyLayout.cardLineWidth, 392),
         ("popoverWarningLineWidth", MagicKeyLayout.popoverWarningLineWidth, 392),
         ("slotHeight", MagicKeyLayout.slotHeight, 16),
-        ("cardTextTop", MagicKeyLayout.cardTextTop, 2),
     ]
 
     @Test func everyConstantHasItsValue() {
@@ -46,13 +45,11 @@ struct MagicKeyLayoutAcceptanceTests {
         #expect(MagicKeyLayout.keyWidth(height: MagicKeyLayout.recommendedKeyHeight, isSpace: true) == 60)
     }
 
-    @Test func theCardKeyAreaHoldsTheBigOptionSpaceKeyAndItsKeyboardFrame() {
+    @Test func theBigOptionSpaceKeyAndItsKeyboardFrameAre230PointsWide() {
         let height = MagicKeyLayout.cardKeyHeight
         let gap = max(2, height * 8 / 52)
         let needed = 2 * 7 + height + gap + MagicKeyLayout.keyWidth(height: height, isSpace: true)
         #expect(needed == 230, "\(needed)")
-        #expect(MagicKeyLayout.cardKeyArea == 230)
-        #expect(MagicKeyLayout.cardKeyArea >= needed, "the key area \(MagicKeyLayout.cardKeyArea) is narrower than the keys \(needed)")
     }
 
     @Test func theWarningLineIsTheLineMinusTheTriangleAndItsGap() {

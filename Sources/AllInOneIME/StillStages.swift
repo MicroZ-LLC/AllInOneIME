@@ -9,7 +9,7 @@ struct BuiltinStage: View {
 
     var body: some View {
         let preset = BuiltinText.preset(of: command, in: model)
-        let (title, name) = (BuiltinText.title(of: command), model.config.commandTrigger + BuiltinText.name(of: command, in: model))
+        let (title, name) = (BuiltinText.title(of: command), model.config.commandPrefix + BuiltinText.name(of: command, in: model))
         CommandStageFrame(icon: IconToken.command(command), title: title, name: name, compact: compact) {
             if let preset, preset.deleted {
                 Text(tr("已移除", "Removed")).foregroundStyle(Color.quietText)
@@ -53,7 +53,7 @@ struct AddonStage: View {
 
     var body: some View {
         let command = addon.command
-        let (title, name) = (BuiltinText.title(of: command), model.config.commandTrigger + command.name)
+        let (title, name) = (BuiltinText.title(of: command), model.config.commandPrefix + command.name)
         CommandStageFrame(icon: IconToken.command(command), title: title, name: name, compact: compact) {
             if model.config.hasAddon(addon.id) {
                 InstalledMark().frame(height: 28)

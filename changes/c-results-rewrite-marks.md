@@ -5,8 +5,9 @@ guide: commands/improve
 
 ## en
 
-- `@improve` shows what each version changed: changed words are underlined, and a number, date, time, address or name
-  that is different, missing or new is orange with a short note such as `3pm → 4pm`. The inserted text is unchanged.
+- `@improve` shows what each version changed: changed words are underlined, and a number, date, time, web or email
+  address or name that is different, missing or new is orange with a short note such as `3pm → 4pm`. The inserted text
+  is unchanged.
 
 ## zh-CN
 

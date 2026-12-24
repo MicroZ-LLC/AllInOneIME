@@ -8,11 +8,11 @@ extension AllInOneIMEInputController {
     @MainActor static var anchorReaders = AnchorReaders()
 
     @MainActor @discardableResult
-    func show(_ model: PanelModel, anchoredIn client: IMKTextInput, keepingUnchanged: Bool = false) -> Bool {
+    func show(_ model: PanelModel, anchoredIn client: IMKTextInput, keepingUnchanged: Bool = false, while wanted: () -> Bool = { true }) -> Bool {
         let panel = CandidatePanel.shared
         let (placed, showing, shown, owner) = (placements, panel.isShowing, panel.view.model, panel.owner)
         let rect = anchor(client)
-        guard placements == placed + 1, panel.isShowing == showing, panel.view.model == shown, panel.owner === owner else {
+        guard placements == placed + 1, panel.isShowing == showing, panel.view.model == shown, panel.owner === owner, wanted() else {
             return false
         }
         if !keepingUnchanged || !panel.shows(model, anchor: rect) { panel.show(model, anchor: rect) }

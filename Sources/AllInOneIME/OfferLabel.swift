@@ -3,11 +3,15 @@ import AllInOneIMEMac
 import AppKit
 import InputMethodKit
 
+extension NSColor {
+    static let suggestionGray = NSColor(srgbRed: 142 / 255, green: 142 / 255, blue: 147 / 255, alpha: 1)
+}
+
 struct OfferLabel {
     let text: String
     let lineHeight: CGFloat
 
-    private static let ink = NSColor.labelColor.withAlphaComponent(0.72)
+    private static var ink: NSColor { .labelColor.withAlphaComponent(0.72) }
     private static let gap: CGFloat = 10
     private static let inset: CGFloat = 7
     private static let spacing: CGFloat = 5
@@ -90,14 +94,19 @@ extension AllInOneIMEInputController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
             guard let self, token == self.ghostToken else { return }
             self.placeOffer(offer, in: client)
+            guard token == self.ghostToken else { return }
             PanelAccessibility.announce(offer.text)
         }
     }
 
     @MainActor
     func placeOffer(_ offer: SessionOffer, in client: IMKTextInput) {
-        if let place = Self.ghostPlace(Self.caretRects(client)) {
+        let token = ghostToken
+        let place = Self.ghostPlace(Self.caretRects(client), in: client.bundleIdentifier())
+        guard token == ghostToken else { return }
+        if let place {
             if ghostInPanel { hidePanelLine() }
+            guard token == ghostToken else { return }
             if ghostField == nil { askGhostField(client) }
             GhostOverlay.shared.owner = self
             if GhostOverlay.shared.show(offer, at: place, field: ghostField ?? nil) { return }

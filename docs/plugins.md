@@ -110,8 +110,8 @@ fetch([url, …], {headers}) → [{status, ok, text, json()} | {ok: false, error
 - No file system, processes, environment, timers or clipboard: neither engine has them, as the app makes it.
 - Secure input (password fields) refuses plugins like any command.
 - The text goes to the plugin's hosts as typed: "Hide sensitive information before sending" (Settings →
-  Privacy) covers requests to the AI, so a `prompt` plugin, but not what a script or link plugin sends. Likewise an
-  app in "Apps without AI" (Settings → Privacy) refuses `prompt` plugins and still runs script and link plugins.
+  More Settings → Privacy) covers requests to the AI, so a `prompt` plugin, but not what a script or link plugin sends.
+  Likewise an app in "Apps without AI" (Settings → More Settings → Privacy) refuses `prompt` plugins and still runs script and link plugins.
 
 `run(input, context)` gets the text (trimmed) and a plain object, `context`:
 
@@ -151,7 +151,7 @@ main branch's files; 0.5.0 reads `raw.githubusercontent.com/…/main/` directly)
 
 In the app (`PluginLibrary`, Settings → Commands → Plugins):
 
-- Network only when the user opens Plugins, searches the Commands page, presses Retry or installs: no background polling.
+- Network only when the user clicks Browse Library…, Refresh Library or Retry, or installs or updates a plugin: no background polling.
 - The signature is verified **before** the index is parsed; an unknown `schema` is refused. Offered is, per plugin,
   the newest version whose `api`, `minAppVersion` and `type` this app supports.
 - What the plugin contacts is always shown next to Install ("What you type after @stock goes to
@@ -242,7 +242,7 @@ user turned it on), and only while plugin.json still lists them (the hosts appro
   such a template is skipped for the next in the list, so
   `["[{title}]({url})", "{arg}"]` puts a Markdown link in a document and the number in a terminal. An item none of
   whose templates can go in there has no row.
-- The plugin's `insert` is the default: the user may choose otherwise, everywhere (Settings → General → Suggestions → More… → Insert) or per
+- The plugin's `insert` is the default: the user may choose otherwise, everywhere (Settings → More Settings → Suggestions → More… → Insert) or per
   app ("In these apps" there, and the input menu's This App ▸ Insert), and then every class of app gets the choice: with
   title (`{arg} {title}`, else `{arg}`), with title and link (`{arg} {title} {url}`, else `{arg} {title}`, else
   `{arg}`), or Markdown link (`[{title}]({url})`, else `{arg}`: a replacement, its `{arg}` where it can't be one); ID only

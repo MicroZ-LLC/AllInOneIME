@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelAccessibilityTests {
     @Test func candidateRowsExposeLabelsAndOneSelection() throws {
         try AccessibilityChild.run("rows", program: .structure)

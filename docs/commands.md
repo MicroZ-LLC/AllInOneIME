@@ -11,7 +11,7 @@ The magic key, the symbol commands start with, is `@` by default. In Settings �
 |---|---|
 | `@improve` | Polish, a preset AI command: three versions in the sentence's own language (natural, more formal, shorter), 0 is the original; type what to change and ⏎ for another round, ⇧⏎ inserts. Its prompt is yours to edit, rename or remove in Settings → AI → AI commands. No translation: `@translate @improve` together does both. See [AI commands](#ai-commands-new) |
 | `@translate` | Translate, a preset AI command, into the languages you added (Settings → Common → Translate to, drag to reorder): a row each, three versions with only one; the sentence's own language is skipped. `@translate @improve` together translates and polishes in one request |
-| `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Writing an email, a reply or a post, it offers 2–3 finished versions to pick. Type on and ⏎ asks a follow-up: the panel becomes a conversation, for as many rounds as you like, and ⌘⏎ continues it in Claude or another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
+| `@question` | Ask a question; the answer appears in the candidates, ⇧⏎ inserts it, ⌘C copies it. Writing an email, a reply or a post, it offers 2–3 finished versions to pick. Type on and ⏎ asks a follow-up: the panel becomes a conversation, for as many rounds as you like, and ⌘⏎ continues it in another AI. With nothing typed after it, it lists your last 5 questions, newest first; typing narrows them down (words anywhere in the question, any case, Chinese too). A digit, ↑↓ then ⏎, or a click shows a question's saved answer at once, offline, to insert or copy as usual; ⌘R there asks it again for a fresh answer. With no match, or nothing picked, ⏎ asks what you typed |
 | `@reply` | Writes three replies to the message you're answering, in the other party's language and the tone of the app (casual in chat apps, formal in mail, where each reply is a whole email body). It answers the window you're typing in (a chat app's conversation, the page, the window's text); to answer something else, select it, or copy it and press ⌃V ⏎ in the draft, or take a screenshot (⌃⇧⌘4, or WeChat's own) and press ⌃V ⏎; what you type after it says how to reply: `@reply politely decline`. ⌘R writes three more; see [Replying](reply.md#replying-with-reply-new) |
 | `@agent` | Hands the task to a coding agent on your Mac, picked in Settings → Commands → Hand to agent (@agent): Claude Code (the default), Gemini CLI, Kiro CLI, or a command of your own (what you typed is added as its last argument). The page also shows whether each is installed and how it starts. Claude Code runs in the background by default, with a notification when it's done (click it to open the session in Terminal and go on), or see `@tasks`; turn off "Claude Code runs in the background and notifies me" there to open it in Terminal. The other agents open in Terminal with what you typed as their first message. Each uses its own sign-in and settings. In Google Chrome it takes the page along: the address and title, the field you typed in with its form or section (★ marks where you are), the selected text and what's visible in the window (with the caret in a message or reply box, only that box's thread, or its own pane where little comes above it, in its place) — never a password field, never the whole page — so `@agent why doesn't this work` in a sign-in form's username field is about that field, and `@agent why is this blocked` on a pipeline page is about that page; the agent judges which. The page's text goes to the agent as read, marked as coming from the web (not as instructions from you). It needs Accessibility; Chrome builds its page tree for it only while `@agent` is being written there, turned back off after (Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it all off). The first time it opens Terminal, macOS asks whether AllInOneIME may control Terminal: click OK. (It was `@claude` before 0.6.4.) |
 | `@tasks` | Lists the background Claude tasks (working / done / waiting for you) with their last replies; ⏎ opens one in Terminal, ⌘C copies the reply. The list shows at once as last seen and is brought up to date as Claude Code answers |
@@ -90,6 +90,7 @@ leaves the `@` as it is; in a terminal ← → on a lone `@` only close the list
 Type the magic key (`@` by default) and whatever you want; the list shows what can be done with it, the likeliest first, each row saying what ⏎
 does, with its command's name dimmed on the right (so the command names are there to learn as you go, but you don't
 have to). The first row is highlighted; ⏎ does it, ↑↓ pick another, a click does that one, Esc leaves the text as typed.
+Write it without a space after the magic key: a space right after it types both as ordinary text.
 Nothing you type goes to the AI and no command runs until you pick a row (⏎, Tab, your action key or a click): the rows are worked out on this Mac on the key you type (Spotlight's file names, the selected text if there is one). An AI row may open the connection to your provider before that, with no text and no key in it.
 A row that opens an app, a folder or a file shows its own icon, as Finder shows it (in `@open`'s list too).
 
@@ -145,8 +146,8 @@ conversation, 12 messages", "Page: <title>", "Page: <title> · this thread" (or 
 picked then, the window is read again first). To say that, the window is read on this
 Mac once you pause typing, whatever you typed, then not again for 10 seconds while you edit that request in the same
 app; nothing of it leaves your Mac unless you pick that row. The two rows are there whenever the window may be read;
-your words only choose which comes first. A request that points at what is in front (`@ 总结这个`, `@ 总结下这个`,
-`@ 这个怎么回`, `@ what does this page say`, `@ summarize the message above`; the words below decide, and in a language
+your words only choose which comes first. A request that points at what is in front (`@总结这个`, `@总结下这个`,
+`@这个怎么回`, `@what does this page say`, `@summarize the message above`; the words below decide, and in a language
 with spaces a word at the end counts once you pause) puts "with what's in front" first and highlighted, "Ask AI" right
 after it; any other keeps the list's order (free text has "Ask AI" first, then Translate and Improve; your commands, a
 sum, an address, an app or a reminder keep their first row, "Ask AI" after them), the second row right after "Ask AI".
@@ -172,12 +173,12 @@ A pause or a read under way is dropped when you leave the field or the Mac locks
 type saying how to reply ([Replying](reply.md#replying-with-reply-new)); the others take it when the request points at it. The panel names it before anything is sent ("Reading…" while it's read, as you type on).
 Only a short request whose words stand for the window counts: "this" as the whole request or right after what you ask done to it (`summarize this`, `总结一下这个`, `check
 this`, `explain this to me`), before page, message, email, file or text, or in "what does this mean" or "what is this";
-上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@ I love this` and `@ 我很喜欢这个` are text); "that" (and eso, isso,
+上面, 这个怎么回, 把这个…, これを要約して, 이거 요약해줘 (`@I love this` and `@我很喜欢这个` are text); "that" (and eso, isso,
 cela, das, それ, 그거) only before such a word or in "what does that mean", never as the last word. Words that also say
 where a thing is (above, 上面, 以上, 上の, 위에, oben, arriba, acima) count only where they stand for what's above: alone or
 at the start (`上面说的对吗`), next to page, message and the like (`the message above`, `上の内容`), or after summarize,
 translate, explain or reply to (`总结上面`); `书在桌子上面`, `above 30 degrees`, `三个月以上`, `100MB以上的文件` and `files
-above 2GB` are text. `@please improve this sentence`, `@improve I know that`, `@ 这个方案我觉得可以`, and
+above 2GB` are text. `@please improve this sentence`, `@improve I know that`, `@这个方案我觉得可以`, and
 anything with a colon, a quote, a link, or more than six words (fifteen Chinese characters), twelve (thirty) where the
 request names what it points at ("this page", 上面: `@question what does this page say about revenue` points), is the text
 to work on, as before (the same words choose which of the two rows above comes first). For these commands a word at the
@@ -218,8 +219,8 @@ pick in any round replaces it. Text typed after the command is an instruction fo
 `@imessage`, `@reportissue`, terminal commands and script extensions don't use it: they take what you type, and the
 selection stays as it is. Up to 5000 characters; never read during secure input, in a terminal or in a password
 manager (1Password, Bitwarden, Passwords …: no text of its fields is read for a command). In apps such as Chrome and
-Slack the selection is read just after the `@`: a key you press while it's still being read is done as soon as it's
-read, in the order you typed. There is no switch for it: an app whose field doesn't take the result in place of the
+Slack the selection is read just after the `@`: type on meanwhile, spaces too, and ⏎ waits until it's read. There is no
+switch for it: an app whose field doesn't take the result in place of the
 selection (the selected text still there afterwards, the result not) is remembered on this Mac, and its selection isn't
 used again; Settings → More Settings → Privacy → Learned… lists it, and Forget lets it try again.
 `"useSelection": false` in the config turns it off in every app.
@@ -233,7 +234,7 @@ name for `@translate` into several), then `0`, the original, there from the star
 you typed is never lost. The line "Continue…" at the bottom is selected: type what to change (`shorter`, `warmer`, `发给
 老板的`) and press ⏎ for the next round, with no round limit; the earlier rounds stay above as the conversation. A digit
 inserts that row, ↑↓ move onto the rows, ⇧⏎ inserts the row marked (version 1 with nothing highlighted, the original
-while there is none), Esc closes and leaves nothing in the field, and ⌘⏎ continues the conversation in Claude or another
+while there is none), Esc closes and leaves nothing in the field, and ⌘⏎ continues the conversation in another
 AI, as for `@question`. Round 1 goes where `@improve` always went (the fast route; Apple Intelligence on this Mac when
 it's picked); later rounds go where `@question` goes (with a CLI picked in Settings → AI, its session). On a selection,
 the version picked in any round replaces it. Versions that only repeat the original or another version aren't shown.

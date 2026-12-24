@@ -6,9 +6,13 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public let tree: Tree
     public let characters: Int, elements: Int
     private var pieces: [ConversationRows.Piece] = []
-    private var listFrame: CGRect?
+    private var listFrame: CGRect?, noteList: CGRect?
     public var tellsSides = true
+    public var catalystList: CatalystChatList?
+    private var besideList: Tree.Element?
+    private var ownListMet = false, inOwnList = false
     private var sides: Bool { tellsSides && !inPage }
+    private var findsNotes: Bool { inOwnList && catalystList?.rowsHoldBalloons == false }
     private var count = 0, visited = 0, nameVisited = 0, rowsMet = 0
     private var shape = ConversationShape(role: nil)
     private var fieldsMet = 0, paneEnded = false
@@ -19,7 +23,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     public private(set) var rows: [String]?
     public private(set) var name: String?
     public private(set) var refusal: ConversationShape.Refusal?
-    public private(set) var cutShort = false
+    public private(set) var cutShort = false, newestIsYours = false
     public var inPage: Bool { shape.inPage }
     public var inToolbar: Bool { shape.inToolbar }
     public var noConversation: Bool { shape.fieldRefusal != nil }
@@ -54,14 +58,15 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return nil
         }
         readLevels(of: chain, from: field)
-        if listRead { pieces.removeAll { $0.row == nil } }
+        if listRead || ownListMet || catalystList != nil && (cutShort || timeUp) { pieces.removeAll { $0.row == nil } }
         guard !pieces.isEmpty else { return nil }
         (shape.pieces, shape.fields) = (pieces.map(\.text.count), fieldsMet)
-        if let refused = shape.refusal {
+        if !ownListMet, let refused = shape.refusal {
             refusal = refused
             return nil
         }
         rows = listRead ? ConversationRows.messages(pieces, list: listFrame) : nil
+        newestIsYours = ownListMet && ConversationRows.newestIsMine(pieces, in: listFrame)
         let lines = rows ?? pieces.reversed().map(\.text)
         return String(lines.joined(separator: "\n").suffix(characters))
     }
@@ -77,7 +82,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 continue
             }
             let before = pieces.count
-            fieldsMet = 0
+            (fieldsMet, besideList) = (0, child)
             guard case let .told(siblings) = heed(tree.answer(childrenOf: parent)) else { continue }
             let at = siblings.firstIndex { tree.same($0, child) }
             if inPage, let at, role.map(conversationListRoles.contains) == true {
@@ -146,6 +151,7 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         var row: Int?
         var link = false
         var thread = false
+        var sent: Date?
     }
 
     private mutating func collect(_ element: Tree.Element, depth: Int, inPage: Bool, in place: Place) {
@@ -168,14 +174,19 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         let goesInto = inPage ? collectPage(element, role: role, subrole: subrole, depth: depth, in: place)
             : collectNative(element, role: role, subrole: subrole, depth: depth, in: place)
         guard goesInto else { return }
-        if place.row == nil, conversationListRoles.contains(role) {
-            guard !readBeforeList else {
+        let own = !inPage && place.row == nil && isCatalystList(element, role: role)
+        guard !cutShort, !outOfTime else { return }
+        if place.row == nil, own || conversationListRoles.contains(role) {
+            (ownListMet, inOwnList) = (ownListMet || own, own)
+            guard own || !readBeforeList else {
                 paneEnded = true
                 return
             }
             guard case let .told(items) = heed(tree.answer(childrenOf: element)) else { return }
-            if sides { listFrame = tree.frame(of: element) }
-            return collectRows(items, depth: depth, inPage: inPage)
+            measure(element)
+            collectRows(items, depth: depth, inPage: inPage)
+            paneEnded = paneEnded || own && !listRead
+            return
         }
         guard case let .told(children) = heed(tree.answer(childrenOf: element)) else { return }
         if inPage, place.row != nil, role == kAXButtonRole as String, children.isEmpty,
@@ -207,7 +218,12 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return false
         }
         if conversationTextRoles.contains(role) || role == kAXButtonRole as String && depth > 0, let text = text(of: element) {
-            add(text, place, of: element)
+            let lines = findsNotes && !sides ? CatalystChatList.typedLines(in: text, role: role) : [text]
+            for (line, words) in lines.enumerated().reversed() {
+                var own = place
+                if line > 0 { own.row = place.row.map { -$0 } }
+                add(words, own, of: element)
+            }
             return false
         }
         return true
@@ -217,16 +233,71 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         let known = messageIDs(items, inPage: inPage)
         var read = false
         for index in items.indices.reversed() where !done {
-            var message = true
-            if let known { message = ConversationRows.isMessageID(index >= known.scanned ? known.ids[index] : domID(items[index])) }
+            let id = known.flatMap { index >= $0.scanned ? $0.ids[index] : domID(items[index]) }
+            let message = known == nil || ConversationRows.isMessageID(id)
             guard message || thread, tree.string(items[index], kAXRoleAttribute) != kAXColumnRole as String else { continue }
             rowsMet += 1
             let before = pieces.count
-            collect(items[index], depth: depth + 1, inPage: inPage, in: Place(row: rowsMet, thread: thread))
-            if fieldMet || !message || thread && cutShort { drop(from: before) }
+            let place = Place(row: rowsMet, thread: thread, sent: ConversationRows.sent(id))
+            if inOwnList, catalystList?.rowsHoldBalloons == true {
+                collectBalloons(in: items[index], depth: depth + 1, in: place)
+            } else {
+                collect(items[index], depth: depth + 1, inPage: inPage, in: place)
+                if findsNotes { markNote(from: before) }
+            }
+            if fieldMet || !message || thread && cutShort || standsBelowTheMessages { drop(from: before) }
             read = read || pieces.count > before
         }
         listRead = read
+    }
+
+    private mutating func markNote(from start: Int) {
+        if timeUp, pieces[start...].contains(where: { $0.frame == nil }) { return drop(from: start) }
+        guard let noteList, ConversationRows.standsInTheMiddle(pieces[start...], of: noteList) else { return }
+        guard sides else { return drop(from: start) }
+        for index in start..<pieces.count { pieces[index].label = true }
+    }
+
+    private var standsBelowTheMessages: Bool { inOwnList && pieces.allSatisfy { $0.row == nil || $0.label } }
+
+    private mutating func isCatalystList(_ element: Tree.Element, role: String) -> Bool {
+        guard let catalystList, role == kAXGroupRole as String,
+              case let .told(identifier) = heed(tree.answer(element, kAXIdentifierAttribute)) else { return false }
+        return identifier == catalystList.identifier
+    }
+
+    private mutating func measure(_ list: Tree.Element) {
+        if sides { listFrame = frame(ofList: list) }
+        if findsNotes { noteList = listFrame ?? tree.frame(of: list) }
+    }
+
+    private func frame(ofList list: Tree.Element) -> CGRect? {
+        guard inOwnList, catalystList?.rowsHoldBalloons == true, let besideList else { return tree.frame(of: list) }
+        return tree.frame(of: besideList)
+    }
+
+    private mutating func collectBalloons(in row: Tree.Element, depth: Int, in place: Place) {
+        visited += 1
+        guard case let .told(children) = heed(tree.answer(childrenOf: row)) else { return }
+        for child in children.reversed() where !done {
+            visited += 1
+            guard tellsSides else {
+                if let words = words(inBalloon: child) { add(words, place) }
+                continue
+            }
+            guard case let .told(role) = heed(tree.answer(child, kAXRoleAttribute)),
+                  case let .told(text) = heed(tree.answer(child, kAXDescriptionAttribute)) else { return }
+            if let text {
+                add(text, place, label: CatalystChatList.isNote(role), of: child)
+            } else {
+                collect(child, depth: depth + 1, inPage: false, in: place)
+            }
+        }
+    }
+
+    private func words(inBalloon balloon: Tree.Element) -> String? {
+        tree.children(of: balloon).first { tree.string($0, kAXRoleAttribute) == kAXTextAreaRole as String }
+            .flatMap { tree.string($0, kAXValueAttribute) }
     }
 
     private mutating func messageIDs(_ items: [Tree.Element], inPage: Bool) -> (ids: [Int: String], scanned: Int)? {
@@ -256,8 +327,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     }
 
     private mutating func add(_ text: String, _ place: Place, label: Bool = false, of element: Tree.Element? = nil) {
-        let frame = place.row == nil || label || place.link || !sides ? nil : element.flatMap { tree.frame(of: $0) }
-        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label, frame: frame))
+        let framed = place.row != nil && !label && !place.link && (sides || findsNotes)
+        let frame = framed ? element.flatMap { tree.frame(of: $0) } : nil
+        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label, frame: frame,
+                                             sent: place.sent))
         count += text.count
     }
 

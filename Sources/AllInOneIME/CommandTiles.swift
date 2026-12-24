@@ -12,6 +12,10 @@ struct CommandTileLook {
     var state: String?
     var badge = Badge.none
     var faded = false
+
+    var nameBelow: String { Self.nameBelow(name, title: title) }
+
+    static func nameBelow(_ name: String, title: String) -> String { name.caseInsensitiveCompare(title) == .orderedSame ? "" : name }
 }
 
 struct CommandTiles: View {
@@ -26,11 +30,11 @@ struct CommandTiles: View {
 
     private var tileSize: CGFloat { compact ? 40 : 48 }
 
-    private static let headingHeight: CGFloat = 28
+    private static let headingHeight: CGFloat = 28, spacing: CGFloat = 8
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing, alignment: .top)],
-                  alignment: .leading, spacing: 8, pinnedViews: .sectionHeaders) {
+                  alignment: .leading, spacing: Self.spacing, pinnedViews: .sectionHeaders) {
             ForEach(shelf.sections, id: \.heading) { section in part(section) }
         }
     }
@@ -43,12 +47,12 @@ struct CommandTiles: View {
     private func part(_ section: CommandShelf.Section) -> some View {
         Section {
             ForEach(section.tiles) { tile in
-                view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - 8).id(TileUnderHeading(id: tile.id)) }
+                view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id)) }
             }
         } header: {
             Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
-                .background(Color(nsColor: .textBackgroundColor))
+                .background { Color(nsColor: .textBackgroundColor).padding(.bottom, -Self.spacing) }
         }
     }
 
@@ -59,7 +63,7 @@ struct CommandTiles: View {
                 LightTile(look.icon, size: tileSize).opacity(look.faded ? 0.5 : 1)
                     .overlay(alignment: .topTrailing) { TileBadge(badge: look.badge) }
                 Text(look.title).font(.callout).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if !look.name.isEmpty { Text(look.name).font(.caption).lineLimit(1).foregroundStyle(Color.quietText) }
+                if !look.nameBelow.isEmpty { Text(look.nameBelow).font(.caption).lineLimit(1).foregroundStyle(Color.quietText) }
             }
             .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
@@ -75,7 +79,7 @@ struct CommandTiles: View {
         .focusable(false)
         .help([look.title, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
         .id(tile.id)
-        .accessibilityLabel([look.title, look.name, look.state ?? ""].filter { !$0.isEmpty }
+        .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
             .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }

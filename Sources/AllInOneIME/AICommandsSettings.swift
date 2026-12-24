@@ -18,7 +18,7 @@ struct AICommandsList: View {
     var body: some View {
         ForEach(rows) { row in
             HStack(spacing: 10) {
-                Text(model.config.commandTrigger + row.name).font(.body.weight(.semibold)).frame(minWidth: 92, alignment: .leading)
+                Text(model.config.commandPrefix + row.name).font(.body.weight(.semibold)).frame(minWidth: 92, alignment: .leading)
                 Text(row.summary).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if let preset = row.preset, preset.deleted {
@@ -48,7 +48,7 @@ struct AICommandsList: View {
                     (toDelete, open) = (nil, nil)
                 }
             } message: {
-                if let command = toDelete { Text(command.shownName(trigger: model.config.commandTrigger)) }
+                if let command = toDelete { Text(command.shownName(trigger: model.config.commandPrefix)) }
             }
         if open == "" { editor(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
     }

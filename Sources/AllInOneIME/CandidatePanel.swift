@@ -100,7 +100,7 @@ final class CandidatePanel: NSPanel {
         pendingHide?.cancel()
         pendingHide = nil
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
-        view.minimumWidth = appearing ? 0 : frame.width
+        view.minimumWidth = appearing || model.holdsOnlyChip ? 0 : frame.width
         view.model = model
         view.voiceBarsShown(true)
         let (nextFrame, side) = placement(at: anchor)
@@ -841,7 +841,6 @@ final class CandidateView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let dark = isDark
-        let accent = NSColor.controlAccentColor
         palette = Self.palette(appearance: effectiveAppearance, increaseContrast: Self.increasesContrast)
         let shape = NSBezierPath(
             roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25), xRadius: Metrics.cornerRadius - 0.25, yRadius: Metrics.cornerRadius - 0.25)

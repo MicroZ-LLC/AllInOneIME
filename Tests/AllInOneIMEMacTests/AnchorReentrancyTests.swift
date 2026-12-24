@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct AnchorReentrancyTests {
     @Test(arguments: ["anchor", "reask"])
     func aKeyPlacingThePanelWhileTheFieldIsAskedDoesntCrash(_ way: String) throws {

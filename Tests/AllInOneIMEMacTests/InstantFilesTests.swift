@@ -4,6 +4,7 @@ import Testing
 @testable import AllInOneIMECore
 @testable import AllInOneIMEMac
 
+@Suite(.removesItsScratch)
 struct InstantFilesTests {
     let root: URL
 

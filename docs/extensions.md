@@ -165,8 +165,8 @@ export (in `.zshrc`, say) don't arrive: a bundle's preferences are the way to pa
 - An extension doesn't run inside another command's text (`@question … @flights …` leaves it as text).
 - It gets the text as typed. With text selected in the field, it doesn't use the selection: its arguments are what's
   typed after its name, and the selection stays as it is. "Hide sensitive information before sending" (Settings →
-  Privacy) applies to requests to the AI only, not to what an extension gets. An app in "Apps without AI" (Settings →
-  Privacy) still runs extensions: they aren't the AI.
+  More Settings → Privacy) applies to requests to the AI only, not to what an extension gets. An app in "Apps without
+  AI" (Settings → More Settings → Privacy) still runs extensions: they aren't the AI.
 - Color codes and other terminal escapes are removed from what it prints.
 
 **Exit status.** Non-zero is a failure: the last line of standard error with words in it (else of standard output)
@@ -525,7 +525,7 @@ text is (the token, prefix and all, taken out and the text put in, one change yo
 the next elsewhere (terminals). The token is taken out only where the field still holds it when the row goes in (read
 back first): where it holds other text there by then, what wasn't typed of the next template that starts with the token
 goes in at the caret instead, or nothing; after a click elsewhere in the text, Tab, Return and the arrows are the app's.
-Its `insert` is the default: Settings → General → Suggestions → More… → Insert (With title, With title and
+Its `insert` is the default: Settings → More Settings → Suggestions → More… → Insert (With title, With title and
 link, Markdown link) and each app's own choice apply to it, as to every source.
 
 **Trust.** On by default (0.6.7.2), so you needn't turn each one on: your own extension's (a bundle or a single script)

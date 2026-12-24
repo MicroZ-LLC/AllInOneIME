@@ -8,7 +8,9 @@ struct StartView: View {
     @State private var text = ""
     @FocusState private var fieldFocused: Bool
 
-    private var trigger: String { settings.config.commandTrigger }
+    private var chord: KeyShortcut? { settings.config.magicChord }
+    private var prefix: String { settings.config.commandPrefix }
+    private var magicKey: String { chord.map { MagicChord.name($0, language: UIText.language) } ?? prefix }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -142,7 +144,7 @@ struct StartView: View {
 
     private var tryStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title(tr("\(trigger) 后面，想说什么就打什么", "After \(trigger), type what you want"),
+            title(tr("\(magicKey) 后面，想说什么就打什么", "After \(magicKey), type what you want"),
                   tr("不用记命令。打完它会列出能帮你做的事，↑↓ 选一个，回车执行。在下面试一次。",
                      "No commands to remember. Once you've typed, it lists what it can do; ↑↓ choose one, Return does it. Try it below."))
             TextField("", text: $text)
@@ -151,12 +153,12 @@ struct StartView: View {
                 .accessibilityLabel(tr("试一试", "Try it"))
             HStack(spacing: 8) {
                 ForEach(StartModel.examples, id: \.self) { example in
-                    Button(trigger + example) { type(example) }
+                    Button(prefix + example) { type(example) }
                 }
             }
             if !model.keysAllowed {
-                Text(tr("没有「辅助功能」权限，AllInOneIME 没法替你在这里打字：例子只会填进框里，不会列出能做的事。可以自己打 \(trigger) 和想说的话，或者在 系统设置 → 隐私与安全性 → 辅助功能 里允许 AllInOneIME。",
-                        "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(trigger) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."))
+                Text(tr("没有「辅助功能」权限，AllInOneIME 没法替你在这里打字：例子只会填进框里，不会列出能做的事。可以自己打 \(magicKey) 和想说的话，或者在 系统设置 → 隐私与安全性 → 辅助功能 里允许 AllInOneIME。",
+                        "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(magicKey) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -175,8 +177,8 @@ struct StartView: View {
     private func type(_ example: String?, attempt: Int = 0, asked: Int? = nil) {
         if example == nil, model.triggerTyped { return }
         let asked = asked ?? StartWindow.askKeys()
-        let field = StartModel.tryField(trigger: trigger, example: example)
-        let strokes = StartModel.strokes(for: field.typed, cancelFirst: StartModel.shouldCancelFirst(example: example))
+        let field = StartModel.tryField(trigger: prefix, example: example)
+        let strokes = StartModel.strokes(for: field.typed, cancelFirst: StartModel.shouldCancelFirst(example: example), chord: chord)
         fieldFocused = true
         DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0 : 0.1)) {
             guard asked == StartWindow.keysAsked else { return }
@@ -232,13 +234,17 @@ struct StartView: View {
         Self.post(keys)
     }
 
+    private static let modifierFlags: [(Modifiers, CGEventFlags)] = [
+        (.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand),
+    ]
+
     private static func post(_ strokes: [StartModel.Stroke]) {
         let source = CGEventSource(stateID: .privateState)
         for stroke in strokes {
             let units = Array(stroke.characters.utf16)
             for down in [true, false] {
                 guard let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode, keyDown: down) else { continue }
-                event.flags = stroke.shift ? .maskShift : []
+                event.flags = CGEventFlags(modifierFlags.filter { stroke.held.contains($0.0) || $0.0 == .shift && stroke.shift }.map(\.1))
                 if !units.isEmpty { event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units) }
                 event.post(tap: .cgSessionEventTap)
             }

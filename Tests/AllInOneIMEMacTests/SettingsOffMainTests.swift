@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct SettingsOffMainTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -42,6 +42,14 @@ struct SettingsOffMainTests {
         #expect(lines.contains("ADDONS used first=true again=false"), "\(output)")
         #expect(lines.contains("ADDONS unused first=false again=false"), "\(output)")
         #expect(lines.contains("ADDONS unreadable first=error again=error"), "\(output)")
+    }
+
+    @Test func sumsAreLeftToMacOSInItsOwnTextFieldsOnly() throws {
+        let output = try Self.run("sums")
+        let lines = output.split(separator: "\n").map(String.init)
+        for (app, system) in [("com.apple.TextEdit", true), ("com.google.Chrome", false), ("com.tencent.xinWeChat", false), ("none", false)] {
+            #expect(lines.contains("SUMS \(app) system=\(system)"), "\(app):\n\(output)")
+        }
     }
 
     @Test func eachModelAWindowObservesIsWatchedOffTheMainThread() throws {
@@ -191,6 +199,11 @@ struct SettingsOffMainTests {
                     watched(model)
                 case "addons":
                     usedAddons()
+                case "sums":
+                    for app in ["com.apple.TextEdit", "com.google.Chrome", "com.tencent.xinWeChat"] {
+                        say("SUMS \(app) system=\(SessionServices.mac.systemAnswersSums(app))")
+                    }
+                    say("SUMS none system=\(SessionServices.mac.systemAnswersSums(nil))")
                 default:
                     say("FAIL unknown way \(way)")
                     _exit(2)

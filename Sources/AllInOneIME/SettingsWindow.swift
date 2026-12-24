@@ -18,7 +18,7 @@ final class SettingsModel: ObservableObject {
     var loadError: String? { store.loadError }
     var saveError: String? { store.saveError }
 
-    func triggered(_ text: String) -> String { UIText.triggered(text, trigger: config.commandTrigger) }
+    func triggered(_ text: String) -> String { config.triggered(text) }
     @Published private(set) var profiles: [String] = []
     @Published private(set) var testStatus: TestStatus = .idle
     @Published private(set) var keySources: [Provider: APIKeys.Source] = [:]
@@ -874,7 +874,7 @@ struct SettingsView: View {
                     Spacer()
                 }
                 HStack(spacing: 6) {
-                    LanguageChips(items: model.config.inputLanguages,
+                    SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
                                   firstNote: tr("默认", "default"),
                                   keepsOne: !(model.config.inputLanguages.count == 1 && model.config.inputLanguages.first != .english),
@@ -937,7 +937,7 @@ struct SettingsView: View {
             if !codeAdded {
                 Divider()
                 Section(tr("代码", "Code")) {
-                    ForEach(CodingLanguagePack.offered, id: \.language) { offered in
+                    ForEach(CodingLanguagePack.choices(model.config, installed: codingPacks.installed), id: \.language) { offered in
                         let download = !codingPacks.installed.contains { $0.language == offered.language }
                         Button(offered.title + (download ? tr("（下载语言包）", " (downloads a language pack)") : "")) {
                             CodeInputSettings.pick(offered.language, model: model)
@@ -947,10 +947,9 @@ struct SettingsView: View {
                 }
             }
         }
-        .fixedSize()
-        .disabled(full && codeAdded)
-        .help(full ? tr("最多 \(Config.maxInputLanguages) 种输入语言", "Up to \(Config.maxInputLanguages) input languages")
-                   : tr("添加输入语言", "Add an input language"))
+        .addMenu(tr("添加输入语言", "Add an input language"),
+                 full: full ? tr("最多 \(Config.maxInputLanguages) 种输入语言", "Up to \(Config.maxInputLanguages) input languages") : nil,
+                 disabled: full && codeAdded)
     }
 
     @ViewBuilder var aiCommandsSection: some View {
@@ -998,19 +997,15 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        .fixedSize()
+                        .addMenu(tr("添加接着聊的地方", "Add a place to continue"))
                     }
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LanguageChips(items: model.continueChoices,
-                                  name: {
-                                      SessionText.shortName($0, picked: model.config.agent, custom: model.config.agentCommand,
-                                                            language: UIText.language)
-                                  },
-                                  firstNote: tr("默认", "default"),
-                                  reorder: { model.setContinueIn($0) }, remove: { model.removeContinueIn($0) })
-                        .fixedSize()
-                }
+                SettingsChips(items: model.continueChoices,
+                              name: {
+                                  SessionText.shortName($0, picked: model.config.agent, custom: model.config.agentCommand, language: UIText.language)
+                              },
+                              firstNote: tr("默认", "default"),
+                              reorder: { model.setContinueIn($0) }, remove: { model.removeContinueIn($0) })
             }
             .settingsRow(.questionContinueIn, shown: model.spot)
             Toggle(isOn: Binding(get: { model.config.rememberQuestions }, set: { model.setRememberQuestions($0) })) {
@@ -1030,7 +1025,7 @@ struct SettingsView: View {
         LabeledContent {
             HStack(spacing: 6) {
                 let chinese = model.config.typedChinese
-                LanguageChips(items: model.config.outputLanguages, name: { UIText.name($0, typing: chinese) },
+                SettingsChips(items: model.config.outputLanguages, name: { UIText.name($0, typing: chinese) },
                               firstNote: nil,
                               reorder: { model.config.setOrder($0) }, remove: removeOutputLanguage)
                 Menu(tr("添加…", "Add…")) {
@@ -1038,7 +1033,8 @@ struct SettingsView: View {
                         Button(UIText.name(language, typing: chinese)) { addOutputLanguage(language) }
                     }
                 }
-                .fixedSize()
+                .addMenu(tr("添加翻译语言", "Add a translation language"), full: model.config.outputLanguages.count < AIConfig.maxOutputLanguages
+                    ? nil : tr("最多 \(AIConfig.maxOutputLanguages) 种翻译语言", "Up to \(AIConfig.maxOutputLanguages) translation languages"))
                 .accessibilityIdentifier(Self.addOutputLanguageID)
             }
         } label: {
@@ -1582,9 +1578,9 @@ struct SettingsView: View {
             sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar))
         } detail: {
             if page == .week {
-                WeekStatsPage().id("\(page.rawValue)-\(UIText.language)")
+                WeekStatsPage().id(pageID)
             } else if page == .commands {
-                commandsPage.id("\(page.rawValue)-\(UIText.language)")
+                commandsPage.id(pageID)
             } else {
             ScrollViewReader { proxy in
                 packDialogs(Form {
@@ -1599,7 +1595,7 @@ struct SettingsView: View {
                 .onAppear { scroll(proxy) }
                 .onChange(of: model.spotIDs) { scroll(proxy) }
                 .onChange(of: model.route.aiCommand) { scroll(proxy) }
-                .id("\(page.rawValue)-\(UIText.language)"))
+                .id(pageID))
             }
             }
         }
@@ -1619,7 +1615,7 @@ struct SettingsView: View {
                 commandToDelete = nil
             }
         } message: {
-            if let command = commandToDelete { Text(command.shownName(trigger: model.config.commandTrigger)) }
+            if let command = commandToDelete { Text(command.shownName(trigger: model.config.commandPrefix)) }
         }
         .confirmationDialog(tr("移除这个命令？", "Remove this command?"),
                             isPresented: Binding(get: { refusedToDelete != nil }, set: { if !$0 { refusedToDelete = nil } })) {
@@ -1628,7 +1624,7 @@ struct SettingsView: View {
                 refusedToDelete = nil
             }
         } message: {
-            if let refused = refusedToDelete { Text(model.config.commandTrigger + (refused.name ?? "?")) }
+            if let refused = refusedToDelete { Text(model.config.commandPrefix + (refused.name ?? "?")) }
         }
         .onChange(of: model.config.awsProfile) { model.save() }
         .onChange(of: model.config.provider) {
@@ -1649,10 +1645,7 @@ struct SettingsView: View {
         .onChange(of: model.config.voiceInput) { model.save() }
         .onChange(of: model.config.useSelection) { model.save() }
         .onChange(of: model.config.actionKey) { model.save() }
-        .onChange(of: model.config.commandTrigger) {
-            (UIText.commandTrigger, UIText.magicChord) = (model.config.commandTrigger, model.config.magicChord)
-            model.save()
-        }
+        .onChange(of: model.config.commandTrigger) { model.save() }
         .onChange(of: model.config.claudeInBackground) { model.save() }
         .onChange(of: model.config.agent) { model.save() }
         .onChange(of: model.config.agentCommand) { model.save() }
@@ -1779,7 +1772,7 @@ struct SettingsView: View {
             LabeledContent {
                 Button(tr("重试", "Retry")) { if packs.isInstalled(pack) { packs.download(pack) } else { addInputLanguage(pack.language) } }
             } label: {
-                titled(tr("\(pack.name.text(chinese: true))语言包没有下载成功", "The \(pack.name.en) language pack didn't download"), message)
+                titled(LanguagePackManager.failedTitle(pack, installed: packs.isInstalled(pack)), message)
             }
         case .notInstalled, .installed:
             EmptyView()
@@ -2129,136 +2122,6 @@ final class AuthPresenter: NSObject, ASWebAuthenticationPresentationContextProvi
     }
 }
 
-private struct LanguageChips<Item: Hashable>: View {
-    let items: [Item]
-    let name: (Item) -> String
-    let firstNote: String?
-    var keepsOne = true
-    let reorder: ([Item]) -> Void
-    let remove: (Item) -> Void
-    var move: ((Item, Int) -> Void)? = nil
-    @State private var frames: [Item: CGRect] = [:]
-    @State private var dragging: Item?
-    @State private var offset: CGFloat = 0
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(items, id: \.self) { item in
-                chip(item)
-                    .background(GeometryReader { geometry in
-                        Color.clear.preference(key: ChipFrames.self, value: [AnyHashable(item): geometry.frame(in: .global)])
-                    })
-                    .offset(x: dragging == item ? offset : 0)
-                    .zIndex(dragging == item ? 1 : 0)
-                    .opacity(dragging == item ? 0.8 : 1)
-            }
-        }
-        .padding(1)
-        .onPreferenceChange(ChipFrames.self) { all in
-            frames = Dictionary(uniqueKeysWithValues: all.compactMap { key, frame in (key.base as? Item).map { ($0, frame) } })
-        }
-        .animation(.easeOut(duration: 0.15), value: items)
-    }
-
-    private func chip(_ item: Item) -> some View {
-        let first = item == items.first && firstNote != nil
-        let label = first && items.count > 1 ? name(item) + " · " + (firstNote ?? "") : name(item)
-        return HStack(spacing: 2) {
-            Text(label).foregroundStyle(first ? .primary : .secondary)
-                .overlay {
-                    if items.count > 1 {
-                        DragHandle(onChanged: { dx in
-                            dragging = item
-                            offset = dx
-                        }, onEnded: { x in
-                            let moved = ChipOrder.moved(item, in: items, to: x, midX: { frames[$0]?.midX })
-                            dragging = nil
-                            offset = 0
-                            if moved != items { reorder(moved) }
-                        })
-                    }
-                }
-            if items.count > 1 || !keepsOne {
-                Button { remove(item) } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless)
-                    .help(tr("移除\(name(item))", "Remove \(name(item))"))
-                    .accessibilityLabel(tr("移除\(name(item))", "Remove \(name(item))"))
-            }
-        }
-        .padding(.horizontal, 6).padding(.vertical, 2)
-        .background(Color.secondary.opacity(first ? 0.22 : 0.1), in: Capsule())
-        .help(firstNote.map { tr("拖动排序，第一个是\($0)", "Drag to reorder; the first is \($0)") } ?? tr("拖动排序", "Drag to reorder"))
-        .contextMenu {
-            if let move, items.count > 1 {
-                Button(tr("左移", "Move Left")) { move(item, -1) }.disabled(item == items.first)
-                Button(tr("右移", "Move Right")) { move(item, 1) }.disabled(item == items.last)
-            }
-        }
-        .accessibilityActions {
-            if let move, items.count > 1 {
-                if item != items.first { Button(tr("左移", "Move Left")) { move(item, -1) } }
-                if item != items.last { Button(tr("右移", "Move Right")) { move(item, 1) } }
-            }
-        }
-    }
-}
-
-private struct DragHandle: NSViewRepresentable {
-    var onChanged: (CGFloat) -> Void
-    var onEnded: (CGFloat) -> Void
-
-    func makeNSView(context: Context) -> HandleView { HandleView() }
-
-    func updateNSView(_ view: HandleView, context: Context) {
-        view.onChanged = onChanged
-        view.onEnded = onEnded
-    }
-
-    final class HandleView: NSView {
-        var onChanged: ((CGFloat) -> Void)?
-        var onEnded: ((CGFloat) -> Void)?
-
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-        override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
-
-        override func mouseDown(with event: NSEvent) {
-            let start = event.locationInWindow.x
-            var moved = false
-            while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-                let dx = next.locationInWindow.x - start
-                if next.type == .leftMouseUp {
-                    if moved { onEnded?(next.locationInWindow.x) }
-                    break
-                }
-                if abs(dx) > 3 { moved = true }
-                if moved {
-                    NSCursor.closedHand.set()
-                    onChanged?(dx)
-                }
-            }
-            window?.invalidateCursorRects(for: self)
-        }
-    }
-}
-
-private struct ChipFrames: PreferenceKey {
-    static let defaultValue: [AnyHashable: CGRect] = [:]
-    static func reduce(value: inout [AnyHashable: CGRect], nextValue: () -> [AnyHashable: CGRect]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
-enum ChipOrder {
-    static func moved<Item: Equatable>(_ item: Item, in items: [Item], to x: CGFloat, midX: (Item) -> CGFloat?) -> [Item] {
-        let others = items.filter { $0 != item }
-        let index = others.filter { (midX($0) ?? .infinity) < x }.count
-        var result = others
-        result.insert(item, at: index)
-        return result
-    }
-}
-
 struct IconTile: View {
     let icon: CandidateView.Icon
     var size: CGFloat = 20
@@ -2419,9 +2282,8 @@ extension SettingsView {
                 .font(.caption).foregroundStyle(Color.quietText)
         }
         if let error = model.extensionError { Text(error).foregroundStyle(Color.errorText) }
-        Text(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
-                "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")
-                .replacingOccurrences(of: "@", with: model.config.commandTrigger))
+        Text(model.triggered(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
+                                "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")))
             .font(.caption).foregroundStyle(Color.quietText)
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -2437,7 +2299,6 @@ extension SettingsView {
                       "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want."))
         }
         ExtensionFolderRows(model: model, showsOthers: $showsOtherFolders)
-        Button(tr("添加文件夹…", "Add Folder…")) { model.addExtensionFolder() }
         if !model.extensionIndex.identical.isEmpty {
             let identical = model.extensionIndex.identical
             Label(identical.count == 1 ? tr("跳过了 1 个完全相同的副本", "Skipped 1 identical copy")
@@ -2486,7 +2347,7 @@ extension SettingsView {
         return VStack(alignment: .leading, spacing: 2) {
             HStack {
                 LightTile(IconToken.script(command))
-                Text(model.config.commandTrigger + name).font(.body.monospaced()).foregroundStyle(on ? .primary : Color.quietText)
+                Text(model.config.commandPrefix + name).font(.body.monospaced()).foregroundStyle(on ? .primary : Color.quietText)
                 Text(command.title).lineLimit(1).foregroundStyle(on ? .primary : Color.quietText)
                 if command.source == .raycast { Text("Raycast").font(.caption).foregroundStyle(Color.quietText) }
                 Spacer()

@@ -3,7 +3,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CommonOrderAcceptanceTests {
     @Test func theRequestFieldIsFirstAndTheMagicKeySecond() throws {
         let report = try CommonOrderChild.report.get()
@@ -107,7 +107,7 @@ private enum CommonOrderChild {
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("common-order-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("common-order-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: scratch) }
         let home = scratch.appendingPathComponent("home", isDirectory: true)

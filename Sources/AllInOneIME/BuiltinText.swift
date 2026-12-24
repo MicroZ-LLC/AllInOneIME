@@ -9,7 +9,7 @@ enum BuiltinText {
     @MainActor static func name(of command: Command, in model: SettingsModel) -> String { preset(of: command, in: model)?.name ?? command.name }
 
     @MainActor static func line(on command: Command, _ preset: ResolvedPreset?, in model: SettingsModel) -> String {
-        let summary = PanelPresenter.withTrigger(summary(of: command, preset, in: model), model.config.commandTrigger)
+        let summary = PanelPresenter.withTrigger(summary(of: command, preset, in: model), model.config.commandPrefix)
         let detail = SummaryDetail.of(summary, title: title(of: command))
         return detail.prefix(1).uppercased() + detail.dropFirst()
     }

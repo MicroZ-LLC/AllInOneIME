@@ -41,7 +41,7 @@ struct CommandsContents {
         self.model = model
         everything = Self.plugins(model, query: "", filter: .all)
         plugins = Self.plugins(model, query: query, filter: query.isEmpty ? filter : .all)
-        let trigger = model.config.commandTrigger
+        let trigger = model.config.commandPrefix
         let unloaded = model.skippedPlugins.map { CommandShelf.Named(.unloaded($0.folder), words: [$0.folder]) }
         let addons = Addon.all.map { addon in
             CommandShelf.NamedAddon(name: addon.id, installed: model.config.hasAddon(addon.id), category: addon.category,
@@ -102,7 +102,7 @@ struct CommandsContents {
     }
 
     func look(_ tile: CommandShelf.Tile) -> CommandTileLook {
-        let trigger = model.config.commandTrigger
+        let trigger = model.config.commandPrefix
         switch tile {
         case .plugin: return item(tile).map { look(of: $0, plugin(tile)) } ?? CommandTileLook(icon: ReasonStage<EmptyView>.icon, title: tile.id)
         case let .addon(name):
@@ -133,7 +133,7 @@ struct CommandsContents {
 
     private func look(of item: PluginShelf.Item, _ plugin: InstalledPlugin?) -> CommandTileLook {
         let icon = plugin.map(IconToken.plugin) ?? model.libraryEntries?.first { $0.name == item.id }?.iconToken ?? IconToken(.plugin, color: .pink)
-        let trigger = model.config.commandTrigger
+        let trigger = model.config.commandPrefix
         return CommandTileLook(icon: icon, title: item.title, name: trigger + item.id, summary: PanelPresenter.withTrigger(item.summary, trigger),
                                state: item.stateName, badge: item.hasUpdate ? .update : .none)
     }

@@ -35,6 +35,8 @@ extension CandidateView {
         static let fieldGap: CGFloat = 6
         static let fieldRadius: CGFloat = 9
         static let fadeHeight: CGFloat = 30
+        static let hintTop: CGFloat = 2
+        static let hintHeight: CGFloat = 17
         static let indicatorWidth: CGFloat = 3
         static let indicatorMinHeight: CGFloat = 18
         static let earlierAlpha: CGFloat = 0.62
@@ -343,34 +345,41 @@ extension CandidateView {
     func endChatFade(_ begun: Bool) {
         guard begun, let clip = rowsClip, let context = NSGraphicsContext.current?.cgContext else { return }
         let height = min(ChatMetrics.fadeHeight, clip.height / 2)
+        let hidden = earlierRound == nil ? 0 : min(ChatMetrics.hintTop + ChatMetrics.hintHeight, height)
         context.setBlendMode(.destinationOut)
+        context.setFillColor(.black)
+        context.fill(NSRect(x: clip.minX, y: clip.minY, width: clip.width, height: hidden))
         NSGradient(starting: NSColor.black.withAlphaComponent(0.85), ending: .clear)?
-            .draw(from: NSPoint(x: clip.minX, y: clip.minY), to: NSPoint(x: clip.minX, y: clip.minY + height), options: [])
+            .draw(from: NSPoint(x: clip.minX, y: clip.minY + hidden), to: NSPoint(x: clip.minX, y: clip.minY + height), options: [])
         context.setBlendMode(.normal)
         context.endTransparencyLayer()
     }
 
+    private var earlierRound: String? {
+        guard let chat = model.chat, let clip = rowsClip, overflow > 0, rowsShift > 0.5 else { return nil }
+        let above = model.rows.indices.last { $0 < rowLayouts.count && model.rows[$0].roundName != nil && rowLayouts[$0].frame.minY < clip.minY - 0.5 }
+        return above.flatMap { model.rows[$0].roundName.map { "↑ " + $0 } } ?? chat.earlier
+    }
+
     func drawChatMarks(dark: Bool) {
-        guard let chat = model.chat else { return }
+        guard model.chat != nil else { return }
         drawContinueButton(dark: dark)
         let p = Metrics.padding, lineInset = p + Metrics.rowInsetX
         if let headerFrame, model.handoff == nil {
             Self.hairline(y: headerFrame.maxY + Metrics.rowInsetY - 0.5, from: lineInset, to: bounds.width - lineInset)
         }
         guard let clip = rowsClip, overflow > 0 else { return }
-        if rowsShift > 0.5 {
-            let above = model.rows.indices.last { $0 < rowLayouts.count && model.rows[$0].roundName != nil && rowLayouts[$0].frame.minY < clip.minY - 0.5 }
-            if let hint = above.flatMap({ model.rows[$0].roundName.map { "↑ " + $0 } }) ?? chat.earlier {
-                let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: Self.quietNow])
-                let size = text.size()
-                let pill = NSRect(x: (bounds.width - ceil(size.width) - 18) / 2, y: clip.minY + 2, width: ceil(size.width) + 18, height: 17)
-                let shape = NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2)
-                CandidateView.background.setFill()
-                shape.fill()
-                NSColor.labelColor.withAlphaComponent(dark ? 0.14 : 0.08).setFill()
-                shape.fill()
-                text.draw(at: NSPoint(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2))
-            }
+        if let hint = earlierRound {
+            let text = NSAttributedString(string: hint, attributes: [.font: Fonts.pillLabel, .foregroundColor: Self.quietNow])
+            let size = text.size()
+            let pill = NSRect(x: (bounds.width - ceil(size.width) - 18) / 2, y: clip.minY + ChatMetrics.hintTop,
+                              width: ceil(size.width) + 18, height: ChatMetrics.hintHeight)
+            let shape = NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2)
+            CandidateView.background.setFill()
+            shape.fill()
+            NSColor.labelColor.withAlphaComponent(dark ? 0.14 : 0.08).setFill()
+            shape.fill()
+            text.draw(at: NSPoint(x: pill.midX - size.width / 2, y: pill.midY - size.height / 2))
         }
         let total = clip.height + overflow
         let height = max(clip.height * clip.height / total, ChatMetrics.indicatorMinHeight)

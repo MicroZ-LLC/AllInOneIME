@@ -43,7 +43,7 @@ struct OwnCommandStage: View {
 
     var body: some View {
         let title = PluginTitle.of(name: command.name, summary: command.summary)
-        let name = command.shownName(trigger: model.config.commandTrigger)
+        let name = command.shownName(trigger: model.config.commandPrefix)
         CommandStageFrame(icon: IconToken.custom(command), title: title, name: name, compact: compact) {
             StageMainButton(tr("编辑…", "Edit…"), of: title, action: edit).disabled(!model.canSave)
             Button(tr("移除…", "Remove…"), action: remove).buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
