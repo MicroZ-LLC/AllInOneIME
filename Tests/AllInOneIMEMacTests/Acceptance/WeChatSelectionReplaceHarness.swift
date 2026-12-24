@@ -81,6 +81,7 @@ final class ReplaceField: NSObject, IMKTextInput {
     }
 
     func insertText(_ string: Any!, replacementRange: NSRange) {
+        takeKeysDue()
         let s = Self.plain(string)
         record("insert", s, replacementRange)
         let range = place(for: replacementRange)
@@ -90,6 +91,7 @@ final class ReplaceField: NSObject, IMKTextInput {
     }
 
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
+        takeKeysDue()
         let s = Self.plain(string)
         record("mark", s, replacementRange)
         let range = place(for: replacementRange)
@@ -97,6 +99,21 @@ final class ReplaceField: NSObject, IMKTextInput {
         let length = (s as NSString).length
         marked = length == 0 ? nil : NSRange(location: range.location, length: length)
         selection = NSRange(location: range.location + min(max(selectionRange.location, 0), length), length: 0)
+    }
+
+    private(set) var keysDue: [Date] = []
+
+    func keysPosted(_ count: Int, startingIn start: TimeInterval) {
+        let posted = Date()
+        keysDue += (0..<count).map { posted.addingTimeInterval(start + Double($0) * 0.005) }
+    }
+
+    private func takeKeysDue() {
+        let now = Date()
+        let arrived = keysDue.prefix { $0 <= now }.count
+        guard arrived > 0 else { return }
+        keysDue.removeFirst(arrived)
+        selectCharactersBefore(arrived)
     }
 
     /// Shift+← `count` times: the selection's start back that many characters (grapheme clusters, as the field moves
@@ -109,6 +126,7 @@ final class ReplaceField: NSObject, IMKTextInput {
     }
 
     func selectedRange() -> NSRange {
+        takeKeysDue()
         if !honoursRanges, text.isEmpty { return NSRange(location: NSNotFound, length: NSNotFound) }
         return selection
     }
@@ -159,6 +177,23 @@ enum WeChatReplace {
     static var backwards: [Int] = []
     static var fieldFollowsKeys = true
 
+    static var passwordReads = 0
+    static var outlasted = false
+
+    static func outlast(_ seconds: TimeInterval) {
+        outlasted = false
+        Task { @MainActor in
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end { try? await Task.sleep(nanoseconds: 20_000_000) }
+            outlasted = true
+        }
+        guard pump(seconds + 40, until: { outlasted }) else {
+            say("FAIL", "the run loop didn't turn for \(seconds) s of waiting")
+            exit(3)
+        }
+        pump(0.4)
+    }
+
     static func say(_ key: String, _ value: Any) {
         print("KV\t\(key)\t" + Data("\(value)".utf8).base64EncodedString())
         fflush(stdout)
@@ -199,7 +234,10 @@ enum WeChatReplace {
         CandidatePanel.shared.ignoresMouseEvents = true
         LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
         // WeChat's Accessibility tells no field: whether it is a password field is unknown there; TextEdit's isn't one.
-        AllInOneIMEInputController.focusedFieldReaders.isSecure = { $0 == WeChatReplace.weChat ? nil : false }
+        AllInOneIMEInputController.focusedFieldReaders.isSecure = { app in
+            defer { DispatchQueue.main.async { MainActor.assumeIsolated { WeChatReplace.passwordReads += 1 } } }
+            return app == WeChatReplace.weChat ? nil : false
+        }
         // A kept draft's field, as the Mac tells it: no focused element (WeChat), the input source this one's.
         let keeper = DraftKeeper.shared
         keeper.readers.identity = { nil }
@@ -240,11 +278,7 @@ enum WeChatReplace {
         controller.selectBackwards = { count in
             WeChatReplace.backwards.append(count)
             guard WeChatReplace.fieldFollowsKeys else { return }
-            for key in 0..<count {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.02 + Double(key) * 0.005) {
-                    MainActor.assumeIsolated { WeChatReplace.field.selectCharactersBefore(1) }
-                }
-            }
+            WeChatReplace.field.keysPosted(count, startingIn: 0.02)
         }
         controller.applySettings()
         field = ReplaceField(app: app, honoursRanges: app != weChat)
@@ -253,7 +287,15 @@ enum WeChatReplace {
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
         pump(0.3)
+        say("passwordFieldAnswered", pump(10) { passwordFieldAnswered(in: app) })
         controller.composer.setInputMode(.english)
+    }
+
+    static func passwordFieldAnswered(in app: String) -> Bool {
+        let trigger = KeyEvent(keyCode: 0x32, characters: "~", modifiers: .shift)
+        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+        let wants = controller.session.fieldWants(for: trigger, given: context)
+        return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
     }
 
     /// The trigger on the selection and `improve`, as typed on screen.
@@ -268,17 +310,21 @@ enum WeChatReplace {
 
     /// ⏎ ⏎ (the command, then run on the selection), the stand-in's versions in the conversation (0.7.8), ⇧⏎: version 1,
     /// the one reading `result`, inserted; `before` changes the field first. What the field got for it (until the result
-    /// is in and nothing marked, or 1.5 s: the controller may wait for the field's selection), and what it holds then.
-    static func pick(before change: (() -> Void)? = nil) {
+    /// is in and nothing marked, or 30 s: the controller may wait for the field's selection), and what it holds then.
+    static func pick(putsIn: Bool = true, before change: (() -> Void)? = nil) {
         press("\r", VirtualKey.returnKey)
         if !controller.composer.isLevelTwo { press("\r", VirtualKey.returnKey) }
-        say("choosing", pump(5) { controller.composer.phase == .choosing })
+        say("choosing", pump(30) { controller.composer.phase == .choosing })
         say("rows", controller.composer.choices.map(\.text).joined(separator: " | "))
         say("picked", controller.composer.choices.first { $0.kind == .version }?.text ?? "")
         change?()
         let before = field.calls.count
         press("\r", VirtualKey.returnKey, .shift)
-        pump(1.5) { field.marked == nil && field.calls[before...].contains { $0.hasPrefix("insert \(result)@") } }
+        if putsIn {
+            pump(30) { field.marked == nil && field.calls[before...].contains { $0.hasPrefix("insert \(result)@") } }
+        } else {
+            outlast(1.5)
+        }
         pump(0.1)
         say("pickCalls", field.calls[before...].joined(separator: " | "))
         say("selectBackwards", backwards.map(String.init).joined(separator: ","))
@@ -293,10 +339,13 @@ enum WeChatReplace {
         // What `draftStarted` asks on screen, which the self-test's fields (`clientOverride`) never are.
         DraftKeeper.shared.typedIn(by: controller)
         pump(0.2)
+        pump(10) { DraftKeeper.shared.elementTypedIn(by: controller) != nil }
         let session = controller.fieldSession
         controller.deactivateServer(field)
         say("keptOnLeave", controller.session.keepsDraft)
+        let readsBefore = passwordReads
         controller.activateServer(field)
+        say("answeredOnReturn", pump(10) { !controller.session.keepsDraft && passwordReads > readsBefore })
         pump(0.3)
         say("restored", !controller.session.keepsDraft && controller.composer.isComposing && controller.composer.draftInPanel)
         say("newFieldSession", controller.fieldSession != session)
@@ -311,7 +360,7 @@ enum WeChatReplace {
             command()
             pick()
             // The field read back as a replace not taken is (`replacementChecks`: 0.3 and 1 s).
-            pump(1.6)
+            outlast(1.6)
             say("selectionOff", LearnedShared.store.selectionOff(in: weChat))
             (field.text, field.selection, field.marked) = ("see you tomorow", NSRange(location: 0, length: 15), nil)
             trigger()
@@ -337,7 +386,7 @@ enum WeChatReplace {
             make(app: weChat)
             command()
             // The text still there, the caret no longer right after it.
-            pick { field.selection = NSRange(location: 5, length: 0) }
+            pick(putsIn: false) { field.selection = NSRange(location: 5, length: 0) }
         case "wechat-unmoved":
             make(app: weChat)
             fieldFollowsKeys = false
