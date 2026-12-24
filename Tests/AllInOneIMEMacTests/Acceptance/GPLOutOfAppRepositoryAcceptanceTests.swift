@@ -118,16 +118,6 @@ private struct DryRun {
     }
 }
 
-enum ReleaseNotes {
-    static func text(fragment: String, changelog: String, root: URL) throws -> String {
-        if let text = try? String(contentsOf: root.appendingPathComponent("changes/\(fragment)"), encoding: .utf8) { return text }
-        let log = try String(contentsOf: root.appendingPathComponent(changelog), encoding: .utf8)
-        let sections = log.components(separatedBy: "\n## ").dropFirst()
-        let dated = sections.first { $0.prefix { $0 != "\n" }.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression) != nil }
-        return try #require(dated, "\(changelog) has no dated section")
-    }
-}
-
 @Suite("GPL out of the app bundle: the build and the docs", .serialized)
 struct GPLOutOfAppRepositoryAcceptanceTests {
     static var root: URL { BundleAuditRig.root }

@@ -45,12 +45,21 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
         ("docs/commands.md", ["Use anyway", "text field", "Accessibility"]),
         ("docs/zh-CN/settings.md", ["仍然使用", "文本框", "辅助功能"]),
         ("docs/zh-CN/commands.md", ["仍然使用", "文本框", "辅助功能"]),
-        ("changes/magic-chord.md", ["Use anyway", "text field", "Accessibility"]),
-        ("changes/magic-chord.md", ["仍然使用", "文本框", "辅助功能"]),
+        ("CHANGELOG.md", ["Use anyway", "text field", "Accessibility"]),
+        ("CHANGELOG.zh-CN.md", ["仍然使用", "文本框", "辅助功能"]),
     ]
 
+    static func notes(_ changelog: String) throws -> String {
+        try ReleaseNotes.text(fragment: "magic-chord.md", version: "0.7.9", changelog: changelog, root: MagicKeyDocsAcceptanceTests.root)
+    }
+
+    static func text(_ path: String) throws -> String {
+        try path.hasPrefix("CHANGELOG") ? notes(path) : MagicKeyDocsAcceptanceTests.read(path)
+    }
+
     static func paragraphs(_ path: String) throws -> [String] {
-        try MagicKeyDocsAcceptanceTests.read(path).components(separatedBy: "\n\n").map(squash)
+        let text = try text(path)
+        return (path.hasPrefix("CHANGELOG") ? ReleaseNotes.entries(text) : text.components(separatedBy: "\n\n")).map(squash)
     }
 
     static func squash(_ text: String) -> String { text.components(separatedBy: .whitespacesAndNewlines).joined() }
@@ -67,14 +76,15 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
         let old = ["Change it there", "you change it in that app", "changed in that app", "offered for a macOS shortcut only",
                    "请在该 App", "到那个 App 里改", "仍然使用**」只给", "占用的只给「换一个」"]
         for path in Set(Self.takeoverPages.map(\.path)) {
-            let text = Self.squash(try MagicKeyDocsAcceptanceTests.read(path))
+            let text = Self.squash(try Self.text(path))
             for part in old { #expect(!text.contains(Self.squash(part)), "\(path) still says \(part)") }
         }
     }
 
     @Test func thePagesStillSayAMacOSShortcutIsTurnedOff() throws {
-        for path in ["docs/settings.md", "docs/commands.md", "changes/magic-chord.md"] {
-            let anyway = Self.clauses(try Self.flat(path), containing: "Use anyway", boundaries: Self.englishBoundaries)
+        for path in ["docs/settings.md", "docs/commands.md", "CHANGELOG.md"] {
+            let text = try Self.text(path).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let anyway = Self.clauses(text, containing: "Use anyway", boundaries: Self.englishBoundaries)
             #expect(anyway.contains { $0.contains("macOS") }, "\(path): no sentence ties Use anyway to a macOS shortcut: \(anyway)")
         }
         #expect(try Self.flat("docs/settings.md").contains("Pick another"), "Pick another is not named")

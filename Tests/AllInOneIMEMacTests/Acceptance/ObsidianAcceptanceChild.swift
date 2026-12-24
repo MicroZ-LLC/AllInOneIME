@@ -158,7 +158,11 @@ enum Obs {
 
     /// The process that runs `electron` (the Dock's): the stand-ins' app element is "app:<pid>".
     static var pid: pid_t {
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: electron)
+        var running: [NSRunningApplication] = []
+        pump(arrivalLimit) {
+            running = NSRunningApplication.runningApplications(withBundleIdentifier: electron)
+            return running.count == 1
+        }
         guard running.count == 1, let pid = running.first?.processIdentifier else {
             fail("no single process runs \(electron) (\(running.count)): the app the tests type in needs one")
         }

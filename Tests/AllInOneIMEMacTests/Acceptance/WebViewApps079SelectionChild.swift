@@ -162,7 +162,7 @@ enum WV {
     /// names the stand-ins' application element ("app:<pid>"), and no Accessibility call reaches it.
     static let dock: NSRunningApplication = {
         var running: [NSRunningApplication] = []
-        WVClock.really(5) {
+        pump(10) {
             running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
             return running.count == 1
         }

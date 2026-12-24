@@ -79,10 +79,21 @@ struct AutocompleteChatDocsAcceptanceTests {
         }
     }
 
-    @Test(arguments: [("autocomplete-messages", "section: Added", "guide: features/autocomplete, features/privacy"),
-                      ("autocomplete-click", "section: Changed", "guide: none")])
-    func p29_theChangeNotesSayTheirSectionAndTheirPages(name: String, section: String, guide: String) throws {
-        let note = try String(contentsOf: AuditCSource.root.appendingPathComponent("changes/\(name).md"), encoding: .utf8)
-        #expect(note.hasPrefix("---\n\(section)\n\(guide)\n---\n"), "\(note.prefix(120))")
+    @Test(arguments: AutocompleteChatSpecTexts.changes)
+    func p29_theChangeNoteOrTheReleasedChangelogSaysIt(change: AutocompleteChatSpecTexts.Change) throws {
+        let root = AuditCSource.root
+        if let note = ReleaseNotes.pending(change.note, root: root) {
+            #expect(Self.spaced(note).contains(Self.spaced(change.words)), "\(change) doesn't say: \(change.words)")
+            return
+        }
+        let squash = MagicKeyRoundEightDocsAcceptanceTests.squash
+        let entries = ReleaseNotes.entries(try ReleaseNotes.section("0.7.9", of: change.changelog, root: root))
+        let entry = try #require(entries.first { squash($0).hasPrefix(squash(change.released.start)) },
+                                 "\(change.changelog), 0.7.9: no entry starts with: \(change.released.start)")
+        let sentences = Self.sentences(Self.spaced(entry)).map(squash)
+        for fact in change.released.facts {
+            let said = sentences.contains { sentence in fact.allSatisfy { sentence.contains(squash($0)) } }
+            #expect(said, "\(change.changelog), 0.7.9: no sentence of the entry says all of \(fact): \(entry)")
+        }
     }
 }

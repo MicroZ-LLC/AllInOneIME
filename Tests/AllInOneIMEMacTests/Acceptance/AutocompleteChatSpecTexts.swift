@@ -110,14 +110,6 @@ enum AutocompleteChatSpecTexts {
              #"a few excerpts of this guide, never your settings or keys."#),
         Text("the shipped guide", "Resources/user-guide.md",
              #"这份指南的几段，不含你的设置或密钥。"#),
-        Text("the changelog", "changes/autocomplete-messages.md",
-             #"- Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's included) to your AI provider, with sensitive information hidden first when that is turned on. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns the messages off."#),
-        Text("the changelog", "changes/autocomplete-messages.md",
-             #"- 续写知道你在回复什么：在 Slack、Discord 和 WhatsApp 里（按设计「信息」、Telegram、Signal 和 LINE 里也行，还没有测试），每次停顿还会把输入框上面最近的几条消息（最多 600 字，包括别人发的）发给你选的 AI 服务；打开了「发送前隐藏敏感信息」时，先隐藏敏感信息。续写默认仍然关闭。设置 →「更多设置」→「隐私」→「@ 读眼前的窗口和 Chrome 的网页」可以关掉消息。"#),
-        Text("the changelog", "changes/autocomplete-click.md",
-             #"- Autocomplete shows nothing if you clicked, scrolled or used a shortcut before the answer was in."#),
-        Text("the changelog", "changes/autocomplete-click.md",
-             #"- 回应回来之前你点了、滚动了或按了快捷键，续写就什么都不出。"#),
         Text("a row of the table", "docs/app-support.md",
              #"| App | State | Notes |"#),
         Text("a row of the table", "docs/app-support.md",
@@ -142,5 +134,44 @@ enum AutocompleteChatSpecTexts {
              #"| 微信、Zoom | 不能 | 它们不给「辅助功能」任何文字。 |"#),
         Text("a row of the table", "docs/zh-CN/app-support.md",
              #"| 邮件 App、网页、其他 App | 不能 | 只发光标附近的文字。 |"#),
+    ]
+
+    struct Change: Sendable, CustomStringConvertible {
+        var note: String
+        var changelog: String
+        var words: String
+        var released: Released
+        var description: String { "\(note), \(changelog)" }
+    }
+
+    struct Released: Sendable {
+        var start: String
+        var facts: [[String]] = []
+    }
+
+    static let changes: [Change] = [
+        Change(note: "autocomplete-messages.md", changelog: "CHANGELOG.md",
+               words: #"- Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's included) to your AI provider, with sensitive information hidden first when that is turned on. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns the messages off."#,
+               released: Released(start: "Autocomplete knows what you answer:", facts: [
+                   ["AI provider of your own", "last messages above the field", "600 characters", "other people's included", "sensitive information hidden first"],
+                   ["AllInOneIME Cloud", "Apple Intelligence", "stays on this Mac", "reads no messages"],
+                   ["Autocomplete stays off by default"],
+                   ["@ reads the window in front and the Chrome page", "turns the messages off"],
+               ])),
+        Change(note: "autocomplete-messages.md", changelog: "CHANGELOG.zh-CN.md",
+               words: #"- 续写知道你在回复什么：在 Slack、Discord 和 WhatsApp 里（按设计「信息」、Telegram、Signal 和 LINE 里也行，还没有测试），每次停顿还会把输入框上面最近的几条消息（最多 600 字，包括别人发的）发给你选的 AI 服务；打开了「发送前隐藏敏感信息」时，先隐藏敏感信息。续写默认仍然关闭。设置 →「更多设置」→「隐私」→「@ 读眼前的窗口和 Chrome 的网页」可以关掉消息。"#,
+               released: Released(start: "续写知道你在回复什么：", facts: [
+                   ["你自己的 AI 服务", "输入框上面最近的几条消息", "600 字", "包括别人发的"],
+                   ["发送前隐藏敏感信息", "先隐藏敏感信息"],
+                   ["AllInOneIME 云", "Apple Intelligence", "只在这台 Mac 上", "不读这些消息"],
+                   ["续写默认仍然关闭"],
+                   ["@ 读眼前的窗口和 Chrome 的网页", "关掉消息"],
+               ])),
+        Change(note: "autocomplete-click.md", changelog: "CHANGELOG.md",
+               words: #"- Autocomplete shows nothing if you clicked, scrolled or used a shortcut before the answer was in."#,
+               released: Released(start: #"Autocomplete shows nothing if you clicked, scrolled or used a shortcut before the answer was in."#)),
+        Change(note: "autocomplete-click.md", changelog: "CHANGELOG.zh-CN.md",
+               words: #"- 回应回来之前你点了、滚动了或按了快捷键，续写就什么都不出。"#,
+               released: Released(start: #"回应回来之前你点了、滚动了或按了快捷键，续写就什么都不出。"#)),
     ]
 }
