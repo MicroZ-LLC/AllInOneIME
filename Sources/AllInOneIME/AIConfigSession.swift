@@ -15,7 +15,7 @@ enum AIConfigSession {
     static var now: () -> Date = Date.init
     static var environment: (_ typed: String) async -> AIConfig.Environment = { await liveEnvironment(typed: $0) }
     static var openKeyField: (Provider) -> Void = { provider in
-        if provider == .hosted, LiveConfig.current.ai.agent != nil, LiveConfig.current.autocomplete {
+        if provider == .hosted, LiveConfig.current.ai != .provider(.hosted), LiveConfig.current.autocomplete {
             return SettingsWindow.shared.show(page: SettingsSpot.autocomplete.page, spot: .autocomplete, activating: true)
         }
         SettingsWindow.shared.show(page: .ai, card: .provider(provider), activating: true)

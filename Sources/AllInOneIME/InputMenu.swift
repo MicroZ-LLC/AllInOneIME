@@ -144,15 +144,15 @@ extension AllInOneIMEInputController {
         let config = LiveConfig.currentIfValid
         let shown = AutocompleteSwitch.shown(config ?? .default)
         var items: [NSMenuItem] = []
-        let title = shown.model.map { model in tr("续写（Beta） · \(model)", "Autocomplete (Beta) · \(model)") } ?? tr("续写（Beta）", "Autocomplete (Beta)")
-        let autocomplete = NSMenuItem(title: title, action: #selector(toggleAutocomplete(_:)), keyEquivalent: "")
+        let model = Provider.hosted.displayName
+        let autocomplete = NSMenuItem(title: tr("续写（Beta） · \(model)", "Autocomplete (Beta) · \(model)"), action: #selector(toggleAutocomplete(_:)), keyEquivalent: "")
         autocomplete.target = self
         autocomplete.state = shown.on ? .on : .off
         autocomplete.isEnabled = config != nil && shown.available
         autocomplete.toolTip = AutocompleteSwitch.store.metrics.summary(language: UIText.language)
             ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         items.append(autocomplete)
-        for line in AutocompleteSwitch.lineItems(shown) {
+        for line in AutocompleteSwitch.lineItems(shown, config ?? .default) {
             if line.action == nil { line.tag = Self.autocompleteDestinationTag } else { line.target = self }
             items.append(line)
         }

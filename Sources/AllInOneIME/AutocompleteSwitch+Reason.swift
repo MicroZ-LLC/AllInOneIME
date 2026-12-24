@@ -4,15 +4,9 @@ import AppKit
 extension AutocompleteSwitch {
     static var words: Autocomplete.Words { Autocomplete.Words(language: UIText.language) }
 
-    static func line(_ reason: Autocomplete.Reason?, _ asks: Config?) -> String? {
-        let parts = [reason.map(words.reason), asks.flatMap(destination)].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: tr("。", ". "))
-    }
-
-    static func lineItems(_ shown: Shown) -> [NSMenuItem] {
+    static func lineItems(_ shown: Shown, _ config: Config) -> [NSMenuItem] {
         let reason = shown.reason.map { [words.reason($0)] } ?? []
-        let destination = shown.fast.map(words.destinationLines) ?? []
-        return (reason + destination).map(lineItem) + (shown.reason == .signIn ? [signInItem] : [])
+        return (reason + words.destinationLines(config)).map(lineItem) + (shown.reason == .signIn ? [signInItem] : [])
     }
 
     private static func lineItem(_ text: String) -> NSMenuItem {
@@ -29,14 +23,11 @@ extension AutocompleteSwitch {
     }
 
     static func writable(_ edits: [AIConfig.Edit], _ config: Config, signedIn: Bool) -> (edits: [AIConfig.Edit], signsIn: Bool) {
-        var changed = config
-        AIConfig.apply(edits, to: &changed)
-        guard edits.contains(.autocomplete(true)), changed.provider == .hosted, !signedIn || cloudState().signedOut else { return (edits, false) }
+        guard edits.contains(.autocomplete(true)), !signedIn || cloudState().signedOut else { return (edits, false) }
         return (edits.filter { $0 != .autocomplete(true) }, true)
     }
 
     static func turnOnAgain() {
-        guard LiveConfig.current.provider == .hosted else { return }
         if cloudState().signedOut { openSignIn() } else { write(true, notify: nil) }
     }
 
@@ -50,7 +41,7 @@ extension AutocompleteSwitch {
 extension [Doctor.Finding] {
     func askingOnceToSignIn(_ config: Config?) -> [Doctor.Finding] {
         let asking = indices.filter { self[$0].fix == .openKeyField(.hosted) }
-        let kept = config?.ai.agent == nil ? asking.first : asking.last
+        let kept = config?.ai == .provider(.hosted) ? asking.first : asking.last
         return indices.filter { $0 == kept || !asking.contains($0) }.map { self[$0] }
     }
 }

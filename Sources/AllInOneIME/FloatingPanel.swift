@@ -66,9 +66,9 @@ struct DashboardSources {
         return AutocompleteSwitch.shown(LiveConfig.current).on
     }
     var autocompleteSummary: @MainActor () -> String? = { AutocompleteSwitch.store.metrics.summary(language: UIText.language) }
-    var autocompleteModel: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).model }
+    var autocompleteModel: @MainActor () -> String? = { Provider.hosted.displayName }
     var autocompleteAvailable: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).available }
-    var autocompleteDestination: @MainActor () -> String? = { AutocompleteSwitch.shown(LiveConfig.current).fast.flatMap(AutocompleteSwitch.destination) }
+    var autocompleteDestination: @MainActor () -> String? = { AutocompleteSwitch.words.destination(LiveConfig.current) }
     var autocompleteReason: @MainActor () -> Autocomplete.Reason? = { AutocompleteSwitch.shown(LiveConfig.current).reason }
     var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
     var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {

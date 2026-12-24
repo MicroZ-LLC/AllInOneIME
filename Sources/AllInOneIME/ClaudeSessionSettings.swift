@@ -57,12 +57,8 @@ extension SettingsModel {
 
     var fastConfig: Config? { config.fastConfig(aiFacts) }
 
-    var autocompleteConfig: Config? { config.autocompleteConfig(aiFacts) }
-
     var autocompleteState: Autocomplete.SwitchState {
-        let facts = aiFacts
-        var state = Autocomplete.switchState(config, asks: config.autocompleteConfig(facts), signedIn: facts.hostedSignedIn,
-                                             cloud: AutocompleteSwitch.cloudState())
+        var state = Autocomplete.switchState(config, signedIn: aiFacts.hostedSignedIn, cloud: AutocompleteSwitch.cloudState())
         if state.reason == .signIn, looksForSignIn { (state.available, state.reason) = (false, nil) }
         return state
     }

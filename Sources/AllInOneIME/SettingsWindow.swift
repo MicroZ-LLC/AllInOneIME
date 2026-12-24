@@ -1046,9 +1046,7 @@ struct SettingsView: View {
         config.jargonFile != nil || config.improveAsksForJargon
     }
 
-    var autocompleteSection: some View { autocompleteSection(saysWhy: true) }
-
-    @ViewBuilder func autocompleteSection(saysWhy: Bool) -> some View {
+    @ViewBuilder var autocompleteSection: some View {
         let state = model.autocompleteState
         Section {
             Toggle(isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) })) {
@@ -1056,17 +1054,22 @@ struct SettingsView: View {
                     Text(SettingsSpot.autocomplete.title)
                     Text(SettingsSpot.autocomplete.note ?? "").font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let reason = state.reason, saysWhy || ![.signIn, .turnOnAgain].contains(reason) {
+                    if let reason = state.reason {
                         HStack {
                             Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                             if reason == .signIn { signInButtons(choosing: false).controlSize(.small) }
                         }
                     }
-                    if state.reason == .signIn, saysWhy || model.config.ai.agent != nil, let error = model.accountError {
+                    if state.reason == .signIn, let error = model.accountError {
                         Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                     }
-                    if let fast = model.autocompleteConfig, let destination = AutocompleteSwitch.destination(fast) {
-                        Text(destination).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(AutocompleteSwitch.words.destination(model.config)).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let email = model.account?.email, model.config.ai != .provider(.hosted) {
+                        HStack {
+                            Text(tr("已登录：\(email)", "Signed in as \(email)")).font(.callout).foregroundStyle(.secondary)
+                            Button(tr("退出", "Sign Out")) { model.signOut() }.controlSize(.small)
+                        }
                     }
                 }
             }

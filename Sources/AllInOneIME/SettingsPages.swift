@@ -20,7 +20,7 @@ extension SettingsView {
         case .ai:
             if model.route.cameFrom != nil { CommandsLink(back: backToCommands) }
             providerSection
-            autocompleteSection(saysWhy: false)
+            autocompleteSection
             if let agent = model.config.questionSessionAgent { MCPServersSection(model: model, agent: agent) }
             aiCommandsSection
             requestSection

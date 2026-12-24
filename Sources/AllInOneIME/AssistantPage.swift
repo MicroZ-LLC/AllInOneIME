@@ -189,9 +189,8 @@ final class AssistantModel: ObservableObject {
     static func changed(_ count: Int) -> String { AIConfig.Text(language: UIText.language).applied(count) }
 
     static func autocompleteOn(_ edits: [AIConfig.Edit]) -> String {
-        guard edits.contains(.autocomplete(true)), let config = try? Config.load(from: AIConfigSession.url),
-              let destination = Autocomplete.Words(language: UIText.language).destination(config) else { return "" }
-        return tr("。", ". ") + destination
+        guard edits.contains(.autocomplete(true)), let config = try? Config.load(from: AIConfigSession.url) else { return "" }
+        return tr("。", ". ") + AutocompleteSwitch.words.destination(config)
     }
 
     private func testConnection() {

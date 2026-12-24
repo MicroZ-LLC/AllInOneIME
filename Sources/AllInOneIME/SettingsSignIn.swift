@@ -36,7 +36,6 @@ extension SettingsModel {
     }
 
     func signedIn(atTheSwitch: Bool) {
-        guard config.provider == .hosted else { return }
         if atTheSwitch {
             setAutocomplete(true)
         } else if config.cloudAutocompleteMac != nil {

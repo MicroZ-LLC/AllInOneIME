@@ -175,23 +175,19 @@ enum AutocompleteSwitch {
             openSignIn()
             return false
         }
-        if on, !now.available || lacksModel(LiveConfig.current) {
-            if let reason = now.reason ?? (now.available ? .noFasterAI : nil) { field?.showNotice(words.reason(reason), client: nil, long: true) }
-            return false
-        }
+        if on, !now.available { return false }
         return write(on, notify: field)
     }
 
     @discardableResult
     static func write(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
         do {
-            let saved = try Config.change { $0.turnAutocomplete(on) }
+            try Config.change { $0.turnAutocomplete(on) }
             store.switched(on: on)
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-            let config = route(saved)?.asks ?? saved
-            log.notice("autocomplete \(on ? "on" : "off", privacy: .public) (\(String(describing: Autocomplete.route(config)), privacy: .public))")
+            log.notice("autocomplete \(on ? "on" : "off", privacy: .public)")
             field?.applySettings()
-            field?.showNotice(on ? onNotice(config) : tr("续写 已关闭", "Autocomplete off"), client: nil, long: on && !modelReady(config))
+            field?.showNotice(on ? onNotice : tr("续写 已关闭", "Autocomplete off"), client: nil)
             return true
         } catch {
             log.error("could not turn autocomplete \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
@@ -201,76 +197,42 @@ enum AutocompleteSwitch {
 
     struct Shown: Equatable {
         var on: Bool
-        var model: String?
-        var line: String?
-        var fast: Config?
         var available: Bool
         var reason: Autocomplete.Reason?
     }
 
     static func shown(_ config: Config) -> Shown {
-        let route = route(config), looked = route?.looked ?? (found != nil)
-        let state = Autocomplete.switchState(config, asks: route?.asks, signedIn: route?.signedIn == true, cloud: cloudState())
-        let reason = looked ? state.reason : nil
-        return Shown(on: looked && state.on, model: route.map { modelName($0.asks) }, line: line(reason, route?.asks),
-                     fast: route?.asks, available: looked && state.available, reason: reason)
-    }
-
-    static func lacksModel(_ config: Config, ask: () -> AppleModelAvailability = { AppleModel.system.availability }) -> Bool {
-        guard case .cli = config.ai else { return false }
-        guard let provider = route(config)?.asks.provider else { return found?.look.config == config }
-        return provider == .apple && ask() != .available
-    }
-
-    private static func route(_ config: Config) -> (asks: Config, looked: Bool, signedIn: Bool)? {
-        guard isLookedUp(config) else { return (config, true, false) }
         lookUp(config)
-        if config.provider == .hosted {
-            let known = found?.look.config.provider == .hosted
-            return (config, known, known && found?.signedIn == true)
-        }
-        guard let found else { return nil }
-        let looked = found.look.config.provider == config.provider
-        guard let provider = looked ? found.provider : config.provider else { return nil }
-        var fast = config
-        fast.provider = provider
-        return (fast, looked, false)
-    }
-
-    private static func isLookedUp(_ config: Config) -> Bool { config.ai.agent != nil || config.provider == .hosted }
-
-    private struct Look {
-        var config: Config
-        var asked: Bool
+        guard let found else { return Shown(on: false, available: false) }
+        let state = Autocomplete.switchState(config, signedIn: found.signedIn, cloud: cloudState())
+        return Shown(on: state.on, available: state.available, reason: state.reason)
     }
 
     private struct Found {
-        var look: Look
-        var provider: Provider?
+        var service: ProviderSettings
         var signedIn: Bool
         var at: TimeInterval
     }
 
     private static var found: Found?
-    private static var looking: Look?
+    private static var looking: ProviderSettings?
     private static var looks = 0
     static var foundAnother: @MainActor () -> Void = { FloatingPanel.shared.setAutocomplete(nil) }
 
     static func lookUp(_ config: Config) {
-        let now = ProcessInfo.processInfo.systemUptime
-        let asks = mayAsk(config)
-        guard isLookedUp(config), looking.map({ $0.config != config || (asks && !$0.asked) }) ?? true else { return }
-        if let found, found.look.config == config, found.look.asked || !asks, now - found.at < 5 { return }
+        let service = config.settings(for: .hosted)
+        guard looking != service else { return }
+        if let found, found.service == service, ProcessInfo.processInfo.systemUptime - found.at < 5 { return }
         looks += 1
-        let (look, _) = (looks, looking = Look(config: config, asked: asks))
+        let look = looks
+        looking = service
         Task.detached(priority: .userInitiated) {
-            let provider = sharedConverter.autocompleteConfig(config, readingKeys: config.autocomplete, asksOnDevice: asks)?.provider
-            let signedIn = provider == .hosted && APIKeys.source(.hosted).sent(by: .hosted, in: config) != .none
+            let signedIn = APIKeys.source(.hosted).sent(by: .hosted, in: config) != .none
             await MainActor.run {
                 guard look == looks else { return foundAnother() }
                 looking = nil
-                let another = found.map { ($0.provider, $0.signedIn, $0.look.config.provider) != (provider, signedIn, config.provider) } ?? true
-                found = Found(look: Look(config: config, asked: asks), provider: provider, signedIn: signedIn, at: ProcessInfo.processInfo.systemUptime)
+                let another = found?.signedIn != signedIn
+                found = Found(service: service, signedIn: signedIn, at: ProcessInfo.processInfo.systemUptime)
                 if another { foundAnother() }
             }
         }
@@ -285,44 +247,8 @@ enum AutocompleteSwitch {
         AllInOneIMEInputController.activeController?.received(.configChanged)
     }
 
-    static func mayAsk(_ config: Config) -> Bool {
-        let app = AllInOneIMEInputController.activeController?.activeApp
-        return Autocomplete.isOn(in: app, config: config, stopped: false) && config.allowsAI(in: app)
-    }
-
-    static func availability(_ config: Config) -> AppleModelAvailability {
-        mayAsk(config) ? AppleModel.system.availability : AppleModel.system.presumedAvailability
-    }
-
-    static func modelName(_ config: Config) -> String {
-        words.model(config, onDeviceAvailable: recentlyAvailable(config))
-    }
-
-    private static func recentlyAvailable(_ config: Config) -> Bool {
-        let onDevice = mayAsk(config) ? recentAvailability.availability(
-            now: ProcessInfo.processInfo.systemUptime, ask: { AppleModel.system.availability }) : AppleModel.system.presumedAvailability
-        return onDevice == .available
-    }
-
-    static var recentAvailability = RecentAvailability()
-
-    static func destination(_ config: Config) -> String? {
-        words.destination(config)
-    }
-
-    static func modelReady(_ config: Config) -> Bool {
-        Autocomplete.route(config) != .onDevice || availability(config) == .available
-    }
-
-    static func onNotice(_ config: Config) -> String {
-        if Autocomplete.route(config) == .onDevice {
-            let availability = Self.availability(config)
-            guard availability == .available else {
-                return tr("续写 已开启，但本机的 Apple Intelligence 不可用，不会出灰字：", "Autocomplete on, but Apple Intelligence on this Mac isn't available, so nothing shows: ")
-                    + UIText.describe(AppleModelError.unavailable(availability))
-            }
-        }
-        let model = modelName(config)
+    static var onNotice: String {
+        let model = Provider.hosted.displayName
         return tr("续写 已开启（\(model)）：停一下，灰字出现后按 Tab 接受", "Autocomplete on (\(model)): pause, and Tab takes the gray text")
     }
 }
