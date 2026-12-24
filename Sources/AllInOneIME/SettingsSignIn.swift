@@ -5,6 +5,39 @@ import SwiftUI
 extension SettingsView {
     var showsTheAccount: Bool { page == .ai && model.config.ai == .provider(.hosted) }
 
+    @ViewBuilder var autocompleteSection: some View {
+        let state = model.autocompleteState
+        Section {
+            Toggle(isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    AutocompleteExampleTitle(title: Text(SettingsSpot.autocomplete.title))
+                    Text(SettingsSpot.autocomplete.note ?? "").font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let reason = state.reason {
+                        HStack {
+                            Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                            if reason == .signIn, !showsTheAccount || model.account != nil { signInButtons(choosing: false).controlSize(.small) }
+                        }
+                    }
+                    if state.reason == .signIn, !showsTheAccount, let error = model.accountError {
+                        Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(AutocompleteSwitch.words.destination(model.config)).font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if state.reason != .signIn, let email = model.account?.email, model.config.ai != .provider(.hosted) {
+                        HStack {
+                            Text(tr("已登录：\(email)", "Signed in as \(email)")).font(.callout).foregroundStyle(.secondary)
+                            Button(tr("退出", "Sign Out")) { model.signOut() }.controlSize(.small)
+                        }
+                    }
+                }
+            }
+            .disabled(!model.canSwitchAutocomplete)
+            .settingsRow(.autocomplete, shown: model.spot)
+        }
+        .disabled(!model.canSave)
+    }
+
     @ViewBuilder func signInButtons(choosing: Bool) -> some View {
         if HostedService.googleEnabled {
             Button(tr("用 Google 登录", "Sign in with Google")) { model.signIn(.google, choosing: choosing) }.disabled(model.accountBusy)

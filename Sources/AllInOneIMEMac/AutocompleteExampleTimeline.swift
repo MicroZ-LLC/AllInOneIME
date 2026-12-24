@@ -23,7 +23,7 @@ public struct AutocompleteExampleTimeline: Equatable, Sendable {
     public static let pause: TimeInterval = 0.6
     public static let fadeIn: TimeInterval = 0.2
     public static let reading: TimeInterval = 1.1
-    public static let keyPress: TimeInterval = 0.22
+    public static let keyPress: TimeInterval = 0.35
     public static let rest: TimeInterval = 1.5
     public static let blink: TimeInterval = 0.5
 

@@ -10357,53 +10357,6 @@
         }
       }
     },
-    "Autocomplete on, but Apple Intelligence on this Mac isn't available, so nothing shows: " : {
-      "comment" : "续写 已开启，但本机的 Apple Intelligence 不可用，不会出灰字：",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autovervollständigen an, aber Apple Intelligence ist auf diesem Mac nicht verfügbar, daher erscheint nichts: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar activado, pero Apple Intelligence no está disponible en este Mac, así que no aparecerá nada: "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complétion automatique activée, mais Apple Intelligence n’est pas disponible sur ce Mac : rien ne s’affichera. "
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オートコンプリートはオンですが、このMacのApple Intelligenceが使えないため何も表示されません："
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자동 완성이 켜졌지만 이 Mac의 Apple Intelligence를 쓸 수 없어 아무것도 표시되지 않습니다: "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar ativado, mas o Apple Intelligence não está disponível neste Mac, então nada aparece: "
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "續寫已開啟，但本機的 Apple Intelligence 無法使用，不會出現灰字："
-          }
-        }
-      }
-    },
     "Autocomplete with %@" : {
       "comment" : "续写用 %@",
       "extractionState" : "stale",
@@ -25481,53 +25434,6 @@
         }
       }
     },
-    "Model: %@" : {
-      "comment" : "模型：%@",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modell: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle : %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モデル：%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모델: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelo: %@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模型：%@"
-          }
-        }
-      }
-    },
     "Models that get no temperature: %@ (they refused it)" : {
       "comment" : "不发 temperature 的模型：%@ 个（它们不接受）",
       "extractionState" : "stale",
@@ -32523,49 +32429,49 @@
         }
       }
     },
-    "Pause, then press Tab to take the gray text" : {
-      "comment" : "停一下，按 Tab 就用上灰字",
+    "Pause, then press Tab to take it" : {
+      "comment" : "停一下，按 Tab 接受灰字",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kurz innehalten, dann mit Tab den grauen Text übernehmen"
+            "value" : "Kurz innehalten, dann mit Tab übernehmen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz una pausa y pulsa Tab para aceptar el texto gris"
+            "value" : "Haz una pausa y pulsa Tab para aceptarlo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marquez une pause, puis Tab pour accepter le texte gris"
+            "value" : "Marquez une pause, puis appuyez sur Tab pour l’accepter"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "少し手を止めて Tab を押すと、灰色の文字が入ります"
+            "value" : "少し手を止めて、Tab で採用"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "잠시 멈추고 Tab을 누르면 회색 글자가 입력됩니다"
+            "value" : "잠시 멈춘 다음 Tab을 눌러 수락하세요"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faça uma pausa e pressione Tab para aceitar o texto cinza"
+            "value" : "Faça uma pausa e pressione Tab para aceitar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停一下，按 Tab 就用上灰字"
+            "value" : "停一下，按 Tab 接受灰字"
           }
         }
       }
@@ -41344,6 +41250,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出"
+          }
+        }
+      }
+    },
+    "Signed in as %@" : {
+      "comment" : "已登录：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet als %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada como %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté en tant que %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ でサインイン中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(으)로 로그인됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado como %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登入：%@"
           }
         }
       }

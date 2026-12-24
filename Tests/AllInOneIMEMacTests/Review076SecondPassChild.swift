@@ -54,7 +54,7 @@ enum Review076SecondPassChild {
         let mainFile = scratch.appendingPathComponent("main.swift")
         try (String(main[..<cut.upperBound]) + String(Review076P2Harness.swift[..<last.lowerBound]) + Review076ThirdPassChild.ways
              + AboutOffMainReviewChild.ways + StartTryFieldReviewChild.ways + KeySyncOffChild.ways
-             + ReportDraftReviewChild.ways + OnDeviceModelUntouchedChild.ways + OnDeviceModelAskChild.ways + ways)
+             + ReportDraftReviewChild.ways + OnDeviceModelUntouchedChild.ways + ways)
             .write(to: mainFile, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.sorted { $0.path < $1.path }

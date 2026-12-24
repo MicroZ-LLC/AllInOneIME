@@ -200,48 +200,7 @@ extension SelfTest {
         defer { if let configFile { try? configFile.write(to: Config.defaultURL) } }
         let toggle = #selector(AllInOneIMEInputController.toggleAutocomplete(_:))
         func menuItem(_ action: Selector) -> NSMenuItem? { controller.menu()?.items.first { $0.action == action } }
-        func line() -> NSMenuItem? {
-            let items = controller.menu()?.items ?? []
-            guard let index = items.firstIndex(where: { $0.action == toggle }), items.indices.contains(index + 1) else { return nil }
-            return items[index + 1].tag == AllInOneIMEInputController.autocompleteDestinationTag ? items[index + 1] : nil
-        }
-        let (secrets, openSignIn, foundAnother) = (Platform.current.secrets, AutocompleteSwitch.openSignIn, AutocompleteSwitch.foundAnother)
-        var signIns = 0
-        Platform.current.secrets = .inMemory()
-        AutocompleteSwitch.openSignIn = { signIns += 1 }
-        AutocompleteSwitch.foundAnother = {}
-        func account(_ change: () throws -> Void, signedIn: Bool) -> Bool {
-            try? change()
-            AutocompleteSwitch.cloudAccountChanged()
-            return pump(timeout: 5) {
-                let shown = AutocompleteSwitch.shown(LiveConfig.current)
-                return shown.available && (shown.reason != .signIn) == signedIn
-            }
-        }
-        defer {
-            Platform.current.secrets = secrets
-            (AutocompleteSwitch.openSignIn, AutocompleteSwitch.foundAnother) = (openSignIn, foundAnother)
-            AutocompleteSwitch.cloudAccountChanged()
-        }
-        let (ai, cloud) = ((try? Config.load())?.ai, Provider.hosted.displayName)
-        let title = tr("续写（Beta） · \(cloud)", "Autocomplete (Beta) · \(cloud)")
-        check(account({ try APIKeys.remove(.hosted) }, signedIn: false) && ai != .provider(.hosted) && menuItem(toggle)?.title == title
-              && menuItem(toggle)?.state == .off && line()?.title == AutocompleteSwitch.words.reason(.signIn),
-              "signed out, another AI for the commands: 续写 is off, of AllInOneIME Cloud, and says it needs the sign-in (\(menuItem(toggle)?.title ?? "none"), \(line()?.title ?? "none"))")
-        controller.toggleAutocomplete(nil)
-        check(signIns == 1 && (try? Config.load())?.autocomplete != true, "the switch asks for the sign-in and changes nothing yet (\(signIns))")
-        check(account({ try APIKeys.save("test-session-not-a-real-one", for: .hosted) }, signedIn: true)
-              && line()?.title == AutocompleteSwitch.words.destinationLines(LiveConfig.current).first && line()?.title.contains(cloud) == true
-              && line()?.isEnabled == false, "signed in: under it, what each pause sends there (\(line()?.title ?? "none"))")
-        let visible = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
-        controller.toggleAutocomplete(nil)
-        let asked = NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) && !visible.contains(ObjectIdentifier($0)) }
-        check((try? Config.load())?.cloudAutocompleteAllowed == true && (try? Config.load())?.ai == ai && signIns == 1
-              && NSApp.modalWindow == nil && asked.isEmpty && menuItem(toggle)?.state == .on,
-              "one click: on, no question, the AI for the commands as it was (\(asked.map(\.title)))")
-        controller.toggleAutocomplete(nil)
-        check((try? Config.load())?.autocomplete == false && store.metrics.turnedOn == 1 && store.metrics.turnedOffWithinADay == 1,
-              "off again; counted as turned off within a day (\(store.metrics.turnedOn), \(store.metrics.turnedOffWithinADay))")
+        testAutocompleteSwitch(controller, toggle, menuItem)
         let stand = PanelStandIns()
         let panel = FloatingPanel(sources: stand.sources)
         panel.prepareWindow = { window in
@@ -402,15 +361,13 @@ extension SelfTest {
             settings.setOrder([OutputLanguage.english, .chinese])
             controller.perform(controller.composer.setTranslateMode(TranslateMode.Session(target: .chinese)), client: harness)
         }, restore: { controller.perform(controller.composer.setTranslateMode(nil), client: harness) })
-        settings.autocomplete = false
-        settings.appProfiles = [harness.bundleID: AppProfile(autocomplete: true)]
-        controller.activateServer(harness)
-        routed()
-        harness.text = "Hello wo"
-        harnessType("r", controller, harness)
-        check(ghost("ld, how are you?"), "an app set to always: on there with the switch off")
-        arrow()
-        (settings.autocomplete, settings.appProfiles) = (true, [:])
+        nothing("in an app set to always with the switch off", prepare: {
+            settings.turnAutocomplete(false)
+            settings.appProfiles = [harness.bundleID: AppProfile(autocomplete: true)]
+        }, restore: {
+            settings.turnAutocomplete(true)
+            settings.appProfiles = [:]
+        })
 
         if var file = try? Config.load() {
             file.turnAutocomplete(true)
@@ -502,6 +459,52 @@ extension SelfTest {
         check(metrics.shown >= 8 && metrics.accepted >= 3 && metrics.p90 != nil
               && menuItem(toggle)?.toolTip == metrics.summary(language: UIText.language),
               "counted on this Mac: \(metrics.summary(language: "en") ?? "nothing"); the menu's tooltip says so")
+    }
+
+    static func testAutocompleteSwitch(_ controller: AllInOneIMEInputController, _ toggle: Selector, _ menuItem: (Selector) -> NSMenuItem?) {
+        let store = AutocompleteSwitch.store
+        func line() -> NSMenuItem? {
+            let items = controller.menu()?.items ?? []
+            guard let index = items.firstIndex(where: { $0.action == toggle }), items.indices.contains(index + 1) else { return nil }
+            return items[index + 1].tag == AllInOneIMEInputController.autocompleteDestinationTag ? items[index + 1] : nil
+        }
+        let (secrets, openSignIn, foundAnother) = (Platform.current.secrets, AutocompleteSwitch.openSignIn, AutocompleteSwitch.foundAnother)
+        var signIns = 0
+        Platform.current.secrets = .inMemory()
+        AutocompleteSwitch.openSignIn = { signIns += 1 }
+        AutocompleteSwitch.foundAnother = {}
+        func account(_ change: () throws -> Void, signedIn: Bool) -> Bool {
+            try? change()
+            AutocompleteSwitch.cloudAccountChanged()
+            return pump(timeout: 5) {
+                let shown = AutocompleteSwitch.shown(LiveConfig.current)
+                return shown.available && (shown.reason != .signIn) == signedIn
+            }
+        }
+        defer {
+            Platform.current.secrets = secrets
+            (AutocompleteSwitch.openSignIn, AutocompleteSwitch.foundAnother) = (openSignIn, foundAnother)
+            AutocompleteSwitch.cloudAccountChanged()
+        }
+        let (ai, cloud) = ((try? Config.load())?.ai, Provider.hosted.displayName)
+        let title = tr("续写（Beta） · \(cloud)", "Autocomplete (Beta) · \(cloud)")
+        check(account({ try APIKeys.remove(.hosted) }, signedIn: false) && ai != .provider(.hosted) && menuItem(toggle)?.title == title
+              && menuItem(toggle)?.state == .off && line()?.title == AutocompleteSwitch.words.reason(.signIn),
+              "signed out, another AI for the commands: 续写 is off, of AllInOneIME Cloud, and says it needs the sign-in (\(menuItem(toggle)?.title ?? "none"), \(line()?.title ?? "none"))")
+        controller.toggleAutocomplete(nil)
+        check(signIns == 1 && (try? Config.load())?.autocomplete != true, "the switch asks for the sign-in and changes nothing yet (\(signIns))")
+        check(account({ try APIKeys.save("test-session-not-a-real-one", for: .hosted) }, signedIn: true)
+              && line()?.title == AutocompleteSwitch.words.destinationLines(LiveConfig.current).first && line()?.title.contains(cloud) == true
+              && line()?.isEnabled == false, "signed in: under it, what each pause sends there (\(line()?.title ?? "none"))")
+        let visible = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
+        controller.toggleAutocomplete(nil)
+        let asked = NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) && !visible.contains(ObjectIdentifier($0)) }
+        check((try? Config.load())?.cloudAutocompleteAllowed == true && (try? Config.load())?.ai == ai && signIns == 1
+              && NSApp.modalWindow == nil && asked.isEmpty && menuItem(toggle)?.state == .on,
+              "one click: on, no question, the AI for the commands as it was (\(asked.map(\.title)))")
+        controller.toggleAutocomplete(nil)
+        check((try? Config.load())?.autocomplete == false && store.metrics.turnedOn == 1 && store.metrics.turnedOffWithinADay == 1,
+              "off again; counted as turned off within a day (\(store.metrics.turnedOn), \(store.metrics.turnedOffWithinADay))")
     }
 
     static func snapshotGhost(_ harness: HarnessTextClient, to url: URL) {

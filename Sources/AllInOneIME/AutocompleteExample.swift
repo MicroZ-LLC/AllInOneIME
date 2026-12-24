@@ -10,7 +10,7 @@ struct AutocompleteExampleText: Equatable {
 
     static var current: AutocompleteExampleText {
         AutocompleteExampleText(typed: tr("这周五晚上我们", "Can we push the deadline to"), suggestion: tr("一起去吃火锅吧？", " next Wednesday?"),
-                                line: tr("停一下，按 Tab 就用上灰字", "Pause, then press Tab to take the gray text"))
+                                line: tr("停一下，按 Tab 接受灰字", "Pause, then press Tab to take it"))
     }
 
     var timeline: AutocompleteExampleTimeline { AutocompleteExampleTimeline(letters: typed.count) }

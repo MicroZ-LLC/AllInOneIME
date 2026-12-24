@@ -35,6 +35,7 @@ struct PanelPointerTests {
         let host = FakeHost(services: services)
         host.appTypesKeys = true
         host.focus()
+        #expect(host.settle(timeout: 15) { host.session.autocomplete.fastRoute != nil }, "nothing looked whether someone is signed in")
         return host
     }
 

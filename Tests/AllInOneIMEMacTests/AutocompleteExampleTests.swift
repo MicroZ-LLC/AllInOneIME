@@ -81,6 +81,22 @@ struct HoverOpeningTests {
         await Self.settle()
         #expect(!hover.open)
     }
+
+    @Test func aClickOnTheIconWhileItIsOpenClosesIt() async {
+        var now: TimeInterval = 100
+        let hover = HoverOpening(wait: { _ in }, uptime: { now })
+        hover.pointer(over: .icon, true)
+        await Self.settle()
+        #expect(hover.open)
+        hover.open = false
+        now += 0.1
+        hover.show()
+        await Self.settle()
+        #expect(!hover.open, "the click that closed it opened it again")
+        now += HoverOpening.staysClosed
+        hover.show()
+        #expect(hover.open)
+    }
 }
 
 @Suite(.serialized, .removesItsScratch)
@@ -104,7 +120,7 @@ struct AutocompleteExampleWindowTests {
     }
 
     @Test(arguments: ["on", "off", "offSignedOut"]) func theIconOpensItAndLeavesTheSwitchAlone(_ place: String) throws {
-        #expect(try Self.value("\(place).button") == "Example|Pause, then press Tab to take the gray text")
+        #expect(try Self.value("\(place).button") == "Example|Pause, then press Tab to take it")
         #expect(try Self.value("\(place).opened") == "true")
         #expect(try Self.value("\(place).switchBefore") == (try Self.value("\(place).switchAfter")))
     }

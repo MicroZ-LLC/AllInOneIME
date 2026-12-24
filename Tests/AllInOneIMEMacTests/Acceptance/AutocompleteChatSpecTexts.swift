@@ -12,7 +12,7 @@ enum AutocompleteChatSpecTexts {
 
     static let privacyItem: [Text] = [
         Text("part 1 of the Autocomplete item", "docs/privacy.md",
-             #"Autocomplete (off by default) works after each pause. It reads the text around the caret: up to 1,500 characters before it and 200 after it. Of that it sends the caret's line, up to 200 characters before it in the same language and up to 200 after it to the AI provider you picked in Settings, the one commands use. AllInOneIME Cloud is such a provider too: it needs a sign-in, and Autocomplete has to be turned on for it once on each Mac. With Apple Intelligence picked, the text stays on this Mac, and Autocomplete reads no messages."#),
+             #"Autocomplete (off by default) works after each pause. It reads the text around the caret: up to 1,500 characters before it and 200 after it. Of that it sends the caret's line, up to 200 characters before it in the same language and up to 200 after it, always to AllInOneIME Cloud. This is so whatever AI you picked for commands: Apple Intelligence, your own key, Bedrock or a CLI. It needs the AllInOneIME sign-in. Nothing is sent while nobody is signed in, nor before you turn Autocomplete on on this Mac, also when you had it on before 0.7.9. Changing the AI for commands neither adds nor removes it."#),
         Text("part 2 of the Autocomplete item", "docs/privacy.md",
              #"In a chat app it can read (Slack, Discord, WhatsApp; by design also Messages, Telegram, Signal and LINE) it also sends the last messages above the field, other people's included (0.7.9). You press no key for this. At most 600 characters of messages go with one request, as the app shows them, with names and times. They are the last rows of the list above the field, in the same part of the window."#),
         Text("part 3 of the Autocomplete item", "docs/privacy.md",
@@ -26,9 +26,9 @@ enum AutocompleteChatSpecTexts {
         Text("part 7 of the Autocomplete item", "docs/privacy.md",
              #"Autocomplete never runs during secure input, in a password field it can tell (without Accessibility a few aren't told: Troubleshoot says so) or in the apps it never runs in (terminals, password managers, remote desktops)."#),
         Text("part 8 of the Autocomplete item", "docs/privacy.md",
-             #"To stop the messages only, turn off "@ reads the window in front and the Chrome page" (then @ does not read the window either). To stop it in one app, turn on No AI for that app. To stop all of it, turn off Autocomplete. An app that an earlier version set to always keeps Autocomplete, without messages, until you remove that in Settings → More Settings → Advanced → Previous per-app settings."#),
+             #"To stop the messages only, turn off "@ reads the window in front and the Chrome page" (then @ does not read the window either). To stop it in one app, turn on No AI for that app. To stop all of it, turn off Autocomplete. While Autocomplete is off, nothing is sent in any app, also not in one that an earlier version set to always."#),
         Text("part 1 of the Autocomplete item", "docs/zh-CN/privacy.md",
-             #"续写（默认关）在每次停顿后工作。它读光标前后的文字：前面最多 1,500 字，后面最多 200 字；把其中光标所在行、它前面同一语言的最多 200 字和光标后最多 200 字，发给你在设置里选的 AI 服务（命令用的那个）。AllInOneIME 云也是这样的服务：要先登录，并在每台 Mac 上为它打开一次续写。选的是 Apple Intelligence 时，文字留在这台 Mac 上，续写也不读消息。"#),
+             #"续写（默认关）在每次停顿后工作。它读光标前后的文字：前面最多 1,500 字，后面最多 200 字；把其中光标所在行、它前面同一语言的最多 200 字和光标后最多 200 字，总是发给 AllInOneIME 云。不管你给命令选的是哪个 AI 都一样：Apple Intelligence、你自己的 key、Bedrock 或 CLI。续写要登录 AllInOneIME。没有登录就什么都不发；在这台 Mac 上打开续写之前也什么都不发，0.7.9 以前就开着续写的也一样。给命令换 AI 不会写下它，也不会去掉它。"#),
         Text("part 2 of the Autocomplete item", "docs/zh-CN/privacy.md",
              #"在读得到消息的聊天 App（Slack、Discord、WhatsApp；按设计还有「信息」、Telegram、Signal 和 LINE）里，它还会发送输入框上面最近的几条消息，包括别人发的（0.7.9）。这不需要你按任何键。一次请求最多带 600 字的消息，按 App 显示的样子，带着名字和时间。它们是窗口同一部分里、输入框上面那个列表的最后几行。"#),
         Text("part 3 of the Autocomplete item", "docs/zh-CN/privacy.md",
@@ -42,7 +42,7 @@ enum AutocompleteChatSpecTexts {
         Text("part 7 of the Autocomplete item", "docs/zh-CN/privacy.md",
              #"安全输入时、认得出的密码框里（没有辅助功能时少数密码框认不出，「排查问题」会提示）和它从不运行的 App 里（终端、密码管理器、远程桌面），续写本身也不运行。"#),
         Text("part 8 of the Autocomplete item", "docs/zh-CN/privacy.md",
-             #"只想不带消息：关掉「@ 读眼前的窗口和 Chrome 的网页」（关掉后 @ 也不读窗口）。只想在某个 App 里不用：给它打开「不用 AI」。全部不要：关掉续写。以前的版本设成总是续写的 App，关掉续写后照样续写，但不带消息；要停掉，在 设置 →「更多设置」→「高级」→「以前的按 App 设置」里点「移除」。"#),
+             #"只想不带消息：关掉「@ 读眼前的窗口和 Chrome 的网页」（关掉后 @ 也不读窗口）。只想在某个 App 里不用：给它打开「不用 AI」。全部不要：关掉续写。续写关着时，哪个 App 里都不发，以前的版本设成总是续写的 App 也一样。"#),
     ]
 
     static let others: [Text] = [
@@ -71,9 +71,9 @@ enum AutocompleteChatSpecTexts {
         Text("the model", "docs/zh-CN/input.md",
              #"下面几行「每次停顿会把光标附近的文字发给 …」「在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的」（「@ 读眼前的窗口和 Chrome 的网页」开着时才有）和「隐藏词会先去掉」（开着「隐藏敏感信息」时才有，和命令一样）"#),
         Text("each app", "docs/input.md",
-             #"; with Autocomplete off, an app set to always sends no messages"#),
+             #"; with Autocomplete off, an app set to always sends nothing"#),
         Text("each app", "docs/zh-CN/input.md",
-             #"；续写关着时，设了总是的 App 不带消息"#),
+             #"；续写关着时，设了总是的 App 也什么都不发"#),
         Text("the setting", "docs/settings.md",
              #"; while autocomplete is on, it also lets a chat app's last messages go with each request"#),
         Text("the setting", "docs/zh-CN/settings.md",
@@ -83,9 +83,9 @@ enum AutocompleteChatSpecTexts {
         Text("reading the window", "docs/zh-CN/app-support.md",
              #"续写用自己的、更轻的方式读聊天里最近的消息：见[续写](#续写)。"#),
         Text("the table of messages", "docs/app-support.md",
-             #"Messages that go along with a request (with a cloud provider):"#),
+             #"Messages that go along with a request to AllInOneIME Cloud:"#),
         Text("the table of messages", "docs/zh-CN/app-support.md",
-             #"请求会带上的消息（用云端服务时）："#),
+             #"发给 AllInOneIME 云的请求会带上的消息："#),
         Text("the guide on autocomplete", "docs/guide/features/autocomplete.md",
              #"In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. To stop that, turn off **@ reads the window in front and the Chrome page** in **Settings → More Settings → Privacy**."#),
         Text("the guide on autocomplete", "docs/zh-CN/guide/features/autocomplete.md",
@@ -151,19 +151,17 @@ enum AutocompleteChatSpecTexts {
 
     static let changes: [Change] = [
         Change(note: "autocomplete-messages.md", changelog: "CHANGELOG.md",
-               words: #"- Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's included) to your AI provider, with sensitive information hidden first when that is turned on. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns the messages off."#,
+               words: #"- Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's included) to AllInOneIME Cloud, with sensitive information hidden first when that is turned on. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns the messages off."#,
                released: Released(start: "Autocomplete knows what you answer:", facts: [
-                   ["AI provider of your own", "last messages above the field", "600 characters", "other people's included", "sensitive information hidden first"],
-                   ["Apple Intelligence", "stays on this Mac", "reads no messages"],
+                   ["to AllInOneIME Cloud", "last messages above the field", "600 characters", "other people's included", "sensitive information hidden first"],
                    ["Autocomplete stays off by default"],
                    ["@ reads the window in front and the Chrome page", "turns the messages off"],
                ])),
         Change(note: "autocomplete-messages.md", changelog: "CHANGELOG.zh-CN.md",
-               words: #"- 续写知道你在回复什么：在 Slack、Discord 和 WhatsApp 里（按设计「信息」、Telegram、Signal 和 LINE 里也行，还没有测试），每次停顿还会把输入框上面最近的几条消息（最多 600 字，包括别人发的）发给你选的 AI 服务；打开了「发送前隐藏敏感信息」时，先隐藏敏感信息。续写默认仍然关闭。设置 →「更多设置」→「隐私」→「@ 读眼前的窗口和 Chrome 的网页」可以关掉消息。"#,
+               words: #"- 续写知道你在回复什么：在 Slack、Discord 和 WhatsApp 里（按设计「信息」、Telegram、Signal 和 LINE 里也行，还没有测试），每次停顿还会把输入框上面最近的几条消息（最多 600 字，包括别人发的）发给 AllInOneIME 云；打开了「发送前隐藏敏感信息」时，先隐藏敏感信息。续写默认仍然关闭。设置 →「更多设置」→「隐私」→「@ 读眼前的窗口和 Chrome 的网页」可以关掉消息。"#,
                released: Released(start: "续写知道你在回复什么：", facts: [
-                   ["你自己的 AI 服务", "输入框上面最近的几条消息", "600 字", "包括别人发的"],
+                   ["发给 AllInOneIME 云", "输入框上面最近的几条消息", "600 字", "包括别人发的"],
                    ["发送前隐藏敏感信息", "先隐藏敏感信息"],
-                   ["Apple Intelligence", "只在这台 Mac 上", "不读这些消息"],
                    ["续写默认仍然关闭"],
                    ["@ 读眼前的窗口和 Chrome 的网页", "关掉消息"],
                ])),
