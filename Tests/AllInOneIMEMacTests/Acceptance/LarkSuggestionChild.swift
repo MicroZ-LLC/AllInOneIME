@@ -72,7 +72,7 @@ enum LarkSuggestionChild {
         static var wasAfterTheText = false
         static var lines: [String] = []
         static var left: [AllInOneIMEInputController] = []
-        static var model = AutocompleteStubModel()
+        static let model = AutocompleteStubCloud.self
         static var store = AutocompleteStore()
         static var remindersFound = 0
         static var acting = false
@@ -170,12 +170,14 @@ enum LarkSuggestionChild {
 
         static func controller(in app: String, typed text: String = "", _ second: LarkSuggestion.Second = .french) -> AllInOneIMEInputController {
             guard let made = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { fail("no input controller") }
-            (settings, model, store) = (Config.default, AutocompleteStubModel(), AutocompleteStore())
-            (settings.autocomplete, settings.typeOut, settings.provider, settings.findRaycastScripts) = (true, false, .apple, false)
+            (settings, store) = (Config.default, AutocompleteStore())
+            Platform.current.machineID = "test-mac-one"
+            settings.turnAutocomplete(true)
+            (settings.typeOut, settings.provider, settings.findRaycastScripts) = (false, .apple, false)
             settings.magicChord = KeyShortcut(keyCode: VirtualKey.space, modifiers: .option, name: "⌥Space")
             var services = made.services
             services.loadSettings = { settings }
-            services.converter = Converter(loadConfig: { settings }, appleModel: model)
+            services.converter = AutocompleteStubCloud.converter { settings }
             (services.autocomplete, services.suggestions) = (store, SuggestionsServices())
             let parse = services.parseReminder
             services.parseReminder = { text in

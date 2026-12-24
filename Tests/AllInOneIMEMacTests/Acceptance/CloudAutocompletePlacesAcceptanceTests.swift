@@ -40,15 +40,21 @@ struct CloudAutocompletePlacesAcceptanceTests {
 
     static let signedOut = [State(name: "signedOut", on: false, available: true, reason: signIn),
                             State(name: "offSignedOut", on: false, available: true, reason: signIn),
-                            State(name: "cliSignedOut", on: false, available: true, reason: signIn)]
-    static let withAReason = signedOut + [State(name: "notAgreed", on: false, available: true, reason: again),
-                                          State(name: "usedUp", on: true, available: true, reason: usedUp)]
-    static let fine = [State(name: "on", on: true, available: true), State(name: "cliOn", on: true, available: true),
-                       State(name: "off", on: false, available: true)]
-    static let cloud = withAReason + fine
-    static let others = [State(name: "own", on: true, available: true), State(name: "apple", on: true, available: true)]
+                            State(name: "cliSignedOut", on: false, available: true, reason: signIn),
+                            State(name: "bedrockSignedOut", on: false, available: true, reason: signIn),
+                            State(name: "ownSignedOut", on: false, available: true, reason: signIn),
+                            State(name: "appleSignedOut", on: false, available: true, reason: signIn)]
+    static let notAgreed = ["notAgreed", "cliNotAgreed", "bedrockNotAgreed", "appleNotAgreed"].map {
+        State(name: $0, on: false, available: true, reason: again)
+    }
+    static let withAReason = signedOut + notAgreed + [State(name: "usedUp", on: true, available: true, reason: usedUp)]
+    static let fine = ["on", "cliOn", "bedrockOn", "appleOn"].map { State(name: $0, on: true, available: true) }
+        + [State(name: "off", on: false, available: true)]
+    static let all = withAReason + fine
+    static let cloudIsTheAI = ["signedOut", "offSignedOut", "notAgreed", "usedUp", "on", "off"]
+    static let signOut = ["en": "Sign Out", "zh-Hans": "退出"]
 
-    @Test(arguments: languages, cloud + others)
+    @Test(arguments: languages, all)
     func u1u2_everySwitchShowsWhatIsTrueAndCanBeClicked(_ language: String, _ state: State) throws {
         let key = "\(language).\(state.name)", expected = "\(state.on) \(state.available)"
         #expect(try Self.value(key + ".expected") == expected, "the Core")
@@ -67,52 +73,49 @@ struct CloudAutocompletePlacesAcceptanceTests {
     @Test(arguments: languages, withAReason)
     func r3r4r6_everyPlaceSaysWhyAndThenWhereTheTextGoes(_ language: String, _ state: State) throws {
         let reason = try #require(state.reason?[language]), near = try #require(Self.near[language]), key = "\(language).\(state.name)"
-        for place in ["menuLines", "card", "common"] {
+        for place in ["menuLines", "card", "common", "ai"] {
             let texts = try Self.texts("\(key).\(place)")
             #expect(Self.says(texts, reason, before: near), "\(place): \(texts)")
             #expect(texts.joined(separator: "\n").components(separatedBy: reason).count == 2, "\(place) says it once: \(texts)")
         }
-        let line = try Self.value(key + ".line")
-        #expect(line.hasPrefix(reason) && line.contains(near), "\(line)")
-        if !["signedOut", "offSignedOut"].contains(state.name) {
-            let ai = try Self.texts(key + ".ai")
-            #expect(Self.says(ai, try #require(Self.title[language]), before: near), "Settings, AI: \(ai)")
-            #expect(!ai.joined(separator: "\n").contains(reason), "Settings, AI, says it only in the problem row: \(ai)")
-        }
     }
 
-    @Test(arguments: languages, ["signedOut", "offSignedOut"])
-    func u7_theAIPageAsksForTheSignInOnlyInTheAccountCard(_ language: String, _ state: String) throws {
-        let ai = try Self.texts("\(language).\(state).ai")
-        let (reason, button) = (try #require(Self.signIn[language]), try #require(Self.settingsButton[language]))
-        #expect(!ai.contains { $0.contains(reason) }, "\(ai)")
-        #expect(ai.filter { $0 == button }.count == 1, "\(ai)")
+    @Test(arguments: languages, all)
+    func u7_theAIPageAsksForTheSignInOnce(_ language: String, _ state: State) throws {
+        let ai = try Self.texts("\(language).\(state.name).ai"), button = try #require(Self.settingsButton[language])
+        #expect(ai.filter { $0 == button }.count == (state.reason == Self.signIn ? 1 : 0), "\(ai)")
+    }
+
+    @Test(arguments: languages, all)
+    func l2_theSignOutStandsByTheSwitchOnlyWhereCloudIsNotTheAI(_ language: String, _ state: State) throws {
+        let key = "\(language).\(state.name)", button = try #require(Self.signOut[language]), signedIn = state.reason != Self.signIn
+        let (common, ai) = (try Self.texts(key + ".common"), try Self.texts(key + ".ai"))
+        #expect(common.filter { $0 == button }.count == (signedIn && !Self.cloudIsTheAI.contains(state.name) ? 1 : 0), "Common: \(common)")
+        #expect(ai.filter { $0 == button }.count == (signedIn ? 1 : 0), "AI: \(ai)")
     }
 
     @Test(arguments: languages, fine)
     func r7_whereNothingIsWrongEveryPlaceSaysOnlyWhereTheTextGoes(_ language: String, _ state: State) throws {
         let key = "\(language).\(state.name)", near = try #require(Self.near[language]), messages = try #require(Self.messages[language])
-        for place in ["menuLines", "card", "common"] {
+        for place in ["menuLines", "card", "common", "ai"] {
             let texts = try Self.texts("\(key).\(place)").joined(separator: "\n")
             #expect(texts.contains(near) && texts.contains(messages), "\(place): \(texts)")
             for reason in [Self.signIn, Self.again, Self.usedUp] { #expect(!texts.contains(try #require(reason[language])), "\(place): \(texts)") }
         }
         let card = try Self.texts(key + ".card").joined(separator: "\n")
         for hint in ["Tab takes it", "按 Tab 接受"] { #expect(!card.contains(hint), "\(card)") }
-        let ai = try Self.texts(key + ".ai").joined(separator: "\n")
-        #expect(ai.contains(near) == state.on, "Settings, AI: \(ai)")
     }
 
-    @Test(arguments: languages, cloud)
+    @Test(arguments: languages, all)
     func r7_noPlaceSaysThatAppleOrThisMacWritesIt(_ language: String, _ state: State) throws {
         let key = "\(language).\(state.name)"
-        for place in ["menuLines", "menuTips", "card", "common", "line"] {
+        for place in ["menuLines", "menuTips", "card", "common"] {
             let texts = try Self.value("\(key).\(place)")
             for old in ["Apple Intelligence", "free requests", "免费次数"] { #expect(!texts.contains(old), "\(place): \(texts)") }
         }
     }
 
-    @Test(arguments: languages, cloud + others)
+    @Test(arguments: languages, all)
     func r3_theSignInIsOfferedOnlyWhereItIsNeeded(_ language: String, _ state: State) throws {
         let key = "\(language).\(state.name)", needed = state.reason == Self.signIn
         let (button, inSettings) = (try #require(Self.button[language]), try #require(Self.settingsButton[language]))
@@ -121,7 +124,7 @@ struct CloudAutocompletePlacesAcceptanceTests {
         #expect(try Self.texts(key + ".common").contains(inSettings) == needed, "Settings")
     }
 
-    @Test(arguments: languages, cloud)
+    @Test(arguments: languages, all)
     func r7_theLineInPrivacyStandsOnlyWhileMessagesCanGo(_ language: String, _ state: State) throws {
         guard state.name != "usedUp" else { return }
         let line = try #require(Self.privacyLine[language])
@@ -130,8 +133,10 @@ struct CloudAutocompletePlacesAcceptanceTests {
 
     @Test(arguments: [("menuNotAgreed", "true true"), ("menuOff", "true true"), ("menuOn", "false false"), ("menuSignedOut", "false false"),
                       ("cardNotAgreed", "true true"), ("cardOn", "false false"), ("cardSignedOut", "false false"),
-                      ("settingsNotAgreed", "true true"), ("settingsOff", "true true"), ("settingsProviderChanged", "true false")])
-    func r4_everySwitchGivesTheConsentAndTakesItBack(_ way: String, _ after: String) throws {
+                      ("settingsNotAgreed", "true true"), ("settingsOff", "true true"),
+                      ("aiChangedCloudAgreed", "true true"), ("aiChangedBedrockAgreed", "true true"), ("aiChangedCLIAgreed", "true true"),
+                      ("aiChangedCloudNotAgreed", "true false"), ("aiChangedBedrockNotAgreed", "true false"), ("aiChangedCLINotAgreed", "true false")])
+    func r4l3_everySwitchGivesTheConsentAndTakesItBackAndAnotherAIDoesNeither(_ way: String, _ after: String) throws {
         #expect(try Self.value("consent." + way) == after, "autocomplete, allowed")
     }
 
@@ -152,10 +157,5 @@ struct CloudAutocompletePlacesAcceptanceTests {
         let search = try String(contentsOf: AuditCSource.root.appendingPathComponent("Sources/AllInOneIME/SettingsSearch.swift"), encoding: .utf8)
         let line = try #require(search.components(separatedBy: "\n").first { $0.contains("case .autocomplete: return \"autocomplete ") })
         for word in ["cloud", "sign in", "云", "登录"] { #expect(line.contains(word), "\(word): \(line)") }
-    }
-
-    @Test func r2_theNoteOfTheAIPageKnowsWhyAutocompleteIsOff() throws {
-        let picker = try AuditCSource.code("Sources/AllInOneIME/AIPicker.swift")
-        #expect(picker.range(of: #"fallbackNote\([^\n]*autocomplete:"#, options: .regularExpression) != nil)
     }
 }

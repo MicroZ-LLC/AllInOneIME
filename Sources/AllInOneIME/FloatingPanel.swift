@@ -66,9 +66,8 @@ struct DashboardSources {
         return AutocompleteSwitch.shown(LiveConfig.current).on
     }
     var autocompleteSummary: @MainActor () -> String? = { AutocompleteSwitch.store.metrics.summary(language: UIText.language) }
-    var autocompleteModel: @MainActor () -> String? = { Provider.hosted.displayName }
     var autocompleteAvailable: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).available }
-    var autocompleteDestination: @MainActor () -> String? = { AutocompleteSwitch.words.destination(LiveConfig.current) }
+    var autocompleteDestination: @MainActor () -> String = { AutocompleteSwitch.words.destination(LiveConfig.current) }
     var autocompleteReason: @MainActor () -> Autocomplete.Reason? = { AutocompleteSwitch.shown(LiveConfig.current).reason }
     var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
     var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
@@ -164,9 +163,8 @@ final class FloatingPanel: ObservableObject {
     @Published private(set) var weekStats: WeekStatsMenuBar.Row?
     @Published private(set) var autocomplete = false
     @Published private(set) var autocompleteSummary: String?
-    @Published private(set) var autocompleteModel: String?
     @Published private(set) var autocompleteAvailable = false
-    @Published private(set) var autocompleteDestination: String?
+    @Published private(set) var autocompleteDestination = ""
     @Published private(set) var autocompleteReason: Autocomplete.Reason?
     @Published var listHeight: CGFloat = 0 {
         didSet { if listHeight != oldValue { resize() } }
@@ -425,7 +423,7 @@ final class FloatingPanel: ObservableObject {
     func setAutocomplete(_ on: Bool?) {
         if let on { _ = sources.setAutocomplete(on) }
         (autocomplete, autocompleteAvailable, autocompleteReason) = (sources.autocompleteOn(), sources.autocompleteAvailable(), sources.autocompleteReason())
-        (autocompleteSummary, autocompleteModel, autocompleteDestination) = (sources.autocompleteSummary(), sources.autocompleteModel(), sources.autocompleteDestination())
+        (autocompleteSummary, autocompleteDestination) = (sources.autocompleteSummary(), sources.autocompleteDestination())
     }
 
     func open(_ note: SavedNotes.Note) {

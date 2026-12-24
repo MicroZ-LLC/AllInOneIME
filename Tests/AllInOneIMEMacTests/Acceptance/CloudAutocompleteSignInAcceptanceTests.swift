@@ -6,7 +6,7 @@ struct CloudAutocompleteSignInAcceptanceTests {
     static let told: Result<[String: String], Error> = Result {
         let child = try MagicKeyNamed.compile("AllInOneIME", harness: MagicKeyNamedHarness.shared + CloudAutocompleteSignInHarness.swift,
                                               until: "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n")
-        let result = try ReviewUI076Process.run(child, try MagicKeyNamed.arguments([]), repository: MagicKeyNamed.repository, timeout: 180)
+        let result = try ReviewUI076Process.run(child, try MagicKeyNamed.arguments([]), repository: MagicKeyNamed.repository, timeout: 400)
         guard result.status == 0 else {
             let said = result.output.split(separator: "\n").filter { !$0.hasPrefix("KV\t") }.suffix(20).joined(separator: "\n")
             throw MagicKeyNamed.Failure(description: "the child failed (exit \(result.status)):\n\(said)")
@@ -18,7 +18,8 @@ struct CloudAutocompleteSignInAcceptanceTests {
 
     static let switches = ["menuSwitch", "cardSwitch", "settingsSwitch"]
     static let ways = switches + ["menuLine", "cardButton", "settingsButton", "search"]
-    static let starts = ["off", "cli", "present"]
+    static let ais = ["cli": "bedrock true", "bedrock": "bedrock false", "apple": "apple false"]
+    static let starts = ["off", "cli", "bedrock", "apple", "present"]
 
     static func opens(_ key: String) throws {
         #expect(try value(key + ".clicked") == "true", "\(key): it can't be clicked")
@@ -49,8 +50,8 @@ struct CloudAutocompleteSignInAcceptanceTests {
     }
 
     @Test(arguments: ways)
-    func u2_aCLIThatWasChosenStaysChosen(_ way: String) throws {
-        #expect(try Self.value("\(way).cli.success.after.ai") == "hosted true")
+    func u2l2_theAIForTheCommandsStaysChosen(_ way: String) throws {
+        for (name, ai) in Self.ais { #expect(try Self.value("\(way).\(name).success.after.ai") == ai, "\(name)") }
         #expect(try Self.value("\(way).off.success.after.ai") == "hosted false")
     }
 
@@ -93,17 +94,16 @@ struct CloudAutocompleteSignInAcceptanceTests {
         #expect(try Self.value("settingsSwitch.meanwhile.success.after.saved") == "true true")
     }
 
-    @Test(arguments: ["on", "cli"])
-    func u3_signingOutTurnsEverySwitchOffAndNoOtherAIStepsIn(_ name: String) throws {
+    @Test(arguments: ["on", "cli", "bedrock", "apple"])
+    func u3_signingOutTurnsEverySwitchOff(_ name: String) throws {
         for place in ["menu", "card", "settings"] {
             #expect(try Self.value("signOut.\(name).before.\(place)") == "true true", "the premise: \(place)")
             #expect(try Self.value("signOut.\(name).after.\(place)") == "false true", "\(place)")
         }
         #expect(try Self.value("signOut.\(name).reason") == "true")
-        #expect(try Self.value("signOut.\(name).asks") == "hosted hosted")
     }
 
-    @Test(arguments: ["on", "cli"])
+    @Test(arguments: ["on", "cli", "bedrock", "apple"])
     func u2u3_signingInAgainAtTheAccountDoesNotTurnItOn(_ name: String) throws {
         try Self.opens("signOut.\(name).again")
         try Self.staysOff("signOut.\(name).again.after", control: false)
@@ -114,17 +114,21 @@ struct CloudAutocompleteSignInAcceptanceTests {
         #expect(try Self.value("usedUp.tomorrow") == "true true true")
     }
 
-    @Test(arguments: switches + ["search"])
-    func u5_oneClickTurnsItOnAgainForPresentUsers(_ way: String) throws {
-        #expect(try Self.value("oneClick.\(way).before") == "false true", "the premise")
-        #expect(try Self.value("oneClick.\(way).clicked") == "true")
-        #expect(try Self.value("oneClick.\(way).after.saved") == "true true", "autocomplete, allowed")
-        #expect(try Self.value("oneClick.\(way).after.shown") == "true")
-        if way != "search" { #expect(try Self.value("oneClick.\(way).after.control") == "true true", "the switch itself") }
+    @Test(arguments: switches + ["search"], ["cloud", "cli", "bedrock", "apple"])
+    func u5l2_signedInOneClickTurnsItOnWhateverTheAIForTheCommands(_ way: String, _ ai: String) throws {
+        for (start, before) in [("again", "false true"), ("off", "false false")] {
+            let key = "oneClick.\(way).\(ai).\(start)"
+            #expect(try Self.value(key + ".before") == before, "off, and says to turn it on again only if it was on before")
+            #expect(try Self.value(key + ".clicked") == "true")
+            #expect(try Self.value(key + ".after.saved") == "true true", "autocomplete, allowed")
+            #expect(try Self.value(key + ".after.shown") == "true")
+            #expect(try Self.value(key + ".after.ai") == Self.ais[ai] ?? "hosted false", "the AI for the commands")
+            if way != "search" { #expect(try Self.value(key + ".after.control") == "true true", "the switch itself") }
+        }
         #expect(try Self.value("oneClick.opened") == "0", "a sign-in opened for someone who is signed in")
     }
 
-    @Test(arguments: ["en", "zh-Hans"], [("signedOut", 1), ("offSignedOut", 1), ("cliSignedOut", 1), ("notAgreed", 0), ("on", 0)])
+    @Test(arguments: ["en", "zh-Hans"], [("signedOut", 1), ("offSignedOut", 1), ("cliSignedOut", 1), ("bedrockSignedOut", 1), ("notAgreed", 0), ("on", 0)])
     func u7_oneProblemRowAsksForTheSignIn(_ language: String, _ state: (name: String, rows: Int)) throws {
         let key = "rows.\(language).\(state.name)", words = try Self.value(key + ".words").components(separatedBy: "\u{1E}")
         #expect(try Self.value(key + ".findings") == "true", "the premise")

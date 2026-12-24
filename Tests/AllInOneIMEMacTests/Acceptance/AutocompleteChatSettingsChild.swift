@@ -112,6 +112,10 @@ enum AutocompleteChatSettingsChild {
 
     MainActor.assumeIsolated {
         SettingsModel.looksUpKeys = false
+        Platform.current.machineID = "test-mac-one"
+        AutocompleteSwitch.foundAnother = {}
+        let signedIn = try? JSONDecoder().decode(HostedAccount.self, from: Data(#"{"email":"a@example.org","freeLimit":20,"freeRemaining":3,"credits":0,"plan":"free"}"#.utf8))
+        guard let signedIn, (try? APIKeys.save("test-session-not-a-real-one", for: .hosted)) != nil else { exit(7) }
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? ""
         guard !home.isEmpty, Config.defaultURL.standardizedFileURL.path.hasPrefix(URL(fileURLWithPath: home).standardizedFileURL.path),
               let controller = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else {
@@ -132,7 +136,7 @@ enum AutocompleteChatSettingsChild {
                             config.uiLanguage = language
                             config.provider = provider
                             config.anthropic.model = "claude-haiku-5-5"
-                            config.autocomplete = autocomplete
+                            config.turnAutocomplete(autocomplete)
                             config.agentPageContext = window
                             config.redaction.enabled = hiding
                             config.checkForUpdates = false
@@ -146,6 +150,7 @@ enum AutocompleteChatSettingsChild {
                                 exit(5)
                             }
                             let model = SettingsModel(configURL: Config.defaultURL, persists: false)
+                            model.account = signedIn
                             var one = ChatTold()
                             one.common = texts(in: SettingsView(model: model).autocompleteSection)
                             one.privacy = texts(in: PrivacySection(model: model).body)

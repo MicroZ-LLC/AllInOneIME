@@ -202,11 +202,11 @@ struct ReviewUI076AcceptanceTests {
                 "Enabled input source changes must update StartModel.inputSourceAdded(_:)")
     }
 
-    @Test func cliAutocompleteShowsOffAndDisabledWhilePreservingConfigAndProviderNoteMatchesRouting() throws {
+    @Test func providerNoteMatchesRoutingWithACLI() throws {
         let report = try ReviewUI076AppChild.report.get()
-        for (lang, settingsLink, forbidden) in [
-            ("en", "Settings → AI", ["every ai feature", "all the ai features", "all ai features"]),
-            ("zh", "设置 →「AI」", ["所有 ai 功能", "所有ai功能"]),
+        for (lang, forbidden) in [
+            ("en", ["every ai feature", "all the ai features", "all ai features"]),
+            ("zh", ["所有 ai 功能", "所有ai功能"]),
         ] {
             let cliNote = try #require(report["24_\(lang)_NOTE_CLI_AT"])
             let cliTilde = try #require(report["24_\(lang)_NOTE_CLI_TILDE"])
@@ -226,33 +226,6 @@ struct ReviewUI076AcceptanceTests {
                     "Settings → AI header must display the CLI note when a CLI is chosen (\(lang)); got:\n\(aiHeader)")
 
             #expect(report["24_\(lang)_NOFAST_FASTCONFIG_NIL"] == "1")
-            #expect(report["24_\(lang)_NOFAST_FOUND_TOGGLE"] == "1", "Autocomplete switch not found in SettingsView (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_TOGGLE_ON"] == "0",
-                    "Autocomplete switch must show off with a CLI and no faster AI (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_TOGGLE_ENABLED"] == "0",
-                    "Autocomplete switch must be disabled with a CLI and no faster AI (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_CONFIG_KEPT"] == "1",
-                    "config.autocomplete in memory must remain as saved (\(lang))")
-            #expect(report["24_\(lang)_NOFAST_DISK_KEPT"] == "1",
-                    "config.autocomplete on disk must remain as saved (\(lang))")
-            let commonText = try #require(report["24_\(lang)_NOFAST_TEXT"])
-            #expect(commonText.contains(settingsLink),
-                    "Autocomplete explanation must keep the \(settingsLink) pointer (\(lang)): \(commonText)")
-
-            #expect(report["24_\(lang)_WITHFAST_FASTCONFIG_PROVIDER"] == "apple")
-            #expect(report["24_\(lang)_WITHFAST_TOGGLE_ON"] == "1",
-                    "Autocomplete switch should show on once a faster AI is available (\(lang))")
-            #expect(report["24_\(lang)_WITHFAST_TOGGLE_ENABLED"] == "1",
-                    "Autocomplete switch should be enabled once a faster AI is available (\(lang))")
         }
-    }
-
-    @Test func inputMenuAutocompleteAgreesWithSettingsWhenCLIHasNoFasterAI() throws {
-        let report = try ReviewUI076AppChild.report.get()
-        #expect(report["24_MENU_AUTOCOMPLETE_FOUND"] == "1", "Autocomplete menu item not found")
-        #expect(report["24_MENU_AUTOCOMPLETE_ON"] == "0",
-                "Input menu Autocomplete item still shows checked with a CLI and no faster AI: \(report["24_MENU_AUTOCOMPLETE_TITLE"] ?? "")")
-        #expect(report["24_MENU_AUTOCOMPLETE_ENABLED"] == "0",
-                "Input menu Autocomplete item stays enabled with a CLI and no faster AI: \(report["24_MENU_AUTOCOMPLETE_TITLE"] ?? "")")
     }
 }

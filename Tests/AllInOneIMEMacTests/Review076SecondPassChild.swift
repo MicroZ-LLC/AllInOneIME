@@ -146,33 +146,28 @@ enum Review076SecondPassChild {
     }
 
     extension P2 {
-        // MARK: Item 2 (the switch's look, come back after the same settings were asked about again)
+        // MARK: Item 2 (the switch's look, come back after the sign-in)
 
-        /// A CLI chosen, OpenAI its fast fallback, no key yet: a look that answers late (none). Another fast fallback
-        /// chosen and looked up; then OpenAI's key saved and OpenAI chosen again: a new look for the same settings as the
-        /// first. The first comes back while that one runs, then that one.
-        static func menuSameSettingsAgain() {
+        static func menuLateLook() {
             let slow = SecondKeys()
-            slow.slow = [Provider.openai.rawValue]
+            slow.slow = [Provider.hosted.rawValue]
             APIKeys.keychain = slow.store
-            Platform.current.onDeviceModel = P2AppleModel()
             _ = NSApplication.shared
             var answers = 0
             AutocompleteSwitch.foundAnother = { answers += 1 }
-            let openai = cli(.openai), other = cli(.anthropic)
-            _ = AutocompleteSwitch.shown(openai)  // look 1: no key, its answer held
+            let config = cli(.openai)
+            write(config, to: home.appendingPathComponent("late-look-config.json"))
+            _ = AutocompleteSwitch.shown(config)
             pump(0.3)
-            _ = AutocompleteSwitch.shown(other)
-            say("otherAnswered", pump(8) { answers >= 1 })
-            _ = slow.items.write(Provider.openai.rawValue, "sk-test-openai-EXAMPLE", "AllInOneIME: OpenAI", "api.openai.com", "MPLE", Date())
-            _ = AutocompleteSwitch.shown(openai)  // look 3: the key is there, its answer held too
+            _ = slow.items.write(Provider.hosted.rawValue, "test-session-not-a-real-one", "AllInOneIME: Cloud", HostedService.host ?? "", "-one", Date())
+            AutocompleteSwitch.cloudAccountChanged()
             pump(0.3)
-            slow.release(0)
-            say("firstAnswered", pump(8) { answers >= 2 })
             slow.release(1)
-            say("lastAnswered", pump(8) { answers >= 3 })
-            say("shownProvider", provider(AutocompleteSwitch.shown(openai)))
-            say("route", sharedConverter.fastConfig(openai)?.provider.rawValue ?? "none")
+            say("newAnswered", pump(8) { answers >= 1 })
+            say("newSignedIn", AutocompleteSwitch.shown(config).reason != .signIn)
+            slow.release(0)
+            say("lateAnswered", pump(8) { answers >= 2 })
+            say("lateSignedIn", AutocompleteSwitch.shown(config).reason != .signIn)
         }
 
         // MARK: Item 3 (a copy-back whose list can't be made the first time)
@@ -315,7 +310,7 @@ enum Review076SecondPassChild {
             (GhostOverlay.invisible, CandidatePanel.invisible) = (true, true)
             KeyGuard.shared.disabled = true  // no key tap, no pointer monitor: the child's keys are its own
             switch way {
-            case "menu-same-again": menuSameSettingsAgain()
+            case "menu-late-look": menuLateLook()
             case "copy-back-listed-later": copyBackListedLater()
             case "settling-left": _ = NSApplication.shared; settlingStop { controller.deactivateServer($0) }
             case "settling-cancelled": _ = NSApplication.shared; settlingStop { _ in controller.cancelComposition() }
@@ -326,7 +321,7 @@ enum Review076SecondPassChild {
                 // the start's try step, 4 (StartTryFieldReviewChild.swift), key sync turned off during a round
                 // (KeySyncOffChild.swift), then `@reportissue`'s second review (ReportDraftReviewChild.swift).
                 guard third(way) || aboutReview(way) || startTryField(way) || keySyncOff(way) || reportDraftReview(way)
-                        || onDeviceUntouched(way) || onDeviceAsked(way) else {
+                        || onDeviceUntouched(way) else {
                     print("FAIL unknown way \(way)")
                     exit(2)
                 }

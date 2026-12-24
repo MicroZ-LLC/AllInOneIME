@@ -78,9 +78,8 @@ final class PanelStandIns {
         sources.autocompleteOn = { self.autocomplete }
         sources.setAutocomplete = { self.autocomplete = $0; return $0 }
         sources.autocompleteSummary = { nil }
-        sources.autocompleteModel = { tr("本机 Apple Intelligence", "Apple Intelligence on this Mac") }
         sources.autocompleteAvailable = { true }
-        sources.autocompleteDestination = { nil }
+        sources.autocompleteDestination = { AutocompleteSwitch.words.destination(.default) }
         sources.autocompleteReason = { nil }
         sources.commandTrigger = { self.commandTrigger }
         sources.weekStats = { self.week }

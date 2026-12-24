@@ -1,15 +1,6 @@
 enum FastKeysLeftToTheAppHarness {
     static let swift = #"""
 
-    struct KeyOrderModel: AppleModelBackend {
-        var availability: AppleModelAvailability { .available }
-        var contextSize: Int { 4096 }
-        var supportedLanguages: Set<String> { ["en"] }
-        func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
-            AsyncThrowingStream { $0.finish() }
-        }
-    }
-
     final class KeyOrderEngine: PinyinEngine {
         private var input = "", ascii = false, committed: String?
         func processKey(_ keycode: Int32, mask: Int32) -> Bool {
@@ -54,11 +45,11 @@ enum FastKeysLeftToTheAppHarness {
             controller.passwordField = { false }
             controller.fieldFrame = { nil }
             var config = controller.services.loadSettings()
-            config.autocomplete = true
-            config.provider = .apple
+            Platform.current.machineID = "test-mac-one"
+            config.turnAutocomplete(true)
             let settled = config
             controller.services.loadSettings = { settled }
-            controller.services.converter = Converter(loadConfig: { settled }, appleModel: KeyOrderModel())
+            controller.services.converter = AutocompleteStubCloud.converter { settled }
             controller.services.pointerUsedWithin = { _ in false }
             controller.services.buttonUsedWithin = { _ in false }
             controller.applySettings()
@@ -78,7 +69,7 @@ enum FastKeysLeftToTheAppHarness {
             OffMain.controller.activateServer(page)
             AllInOneIMEInputController.pointerOwner = nil
             defer { OffMain.controller.deactivateServer(page) }
-            OffMain.pump(0.05)
+            OffMain.pump(0.3)
             comeFromTheApp("l", 37)
             guard OffMain.pump(3, until: { GhostOverlay.shared.isVisible }) else { return "no suggestion" }
             OffMain.pump(0.2)

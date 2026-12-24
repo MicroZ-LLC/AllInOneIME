@@ -3,12 +3,11 @@ import Testing
 
 @Suite("0.7.6 review, second pass: autocomplete's switch, keys, a settling stop, Settings opened", .serialized)
 struct Review076SecondPassTests {
-    @Test func aLateLookForTheSameSettingsAskedAgainDoesNotReplaceTheNewOne() throws {
-        let report = try Review076SecondPassChild.run("menu-same-again")
-        #expect(report["otherAnswered"] == "true" && report["firstAnswered"] == "true" && report["lastAnswered"] == "true",
-                "the looks did not all come back: \(report)")
-        #expect(report["route"] == "openai", "the requests don't go to the key just saved: \(report)")
-        #expect(report["shownProvider"] == report["route"], "the first look's late answer replaced the new one: \(report)")
+    @Test func aLookFromBeforeTheSignInThatComesBackLateDoesNotReplaceTheNewOne() throws {
+        let report = try Review076SecondPassChild.run("menu-late-look")
+        #expect(report["newAnswered"] == "true" && report["lateAnswered"] == "true", "the looks did not all come back: \(report)")
+        #expect(report["newSignedIn"] == "true", "the sign-in isn't seen: \(report)")
+        #expect(report["lateSignedIn"] == "true", "the first look's late answer replaced the new one: \(report)")
     }
 
     @Test func aKeyRemovedBeforeACopyBackThatCouldNotListStaysRemoved() throws {

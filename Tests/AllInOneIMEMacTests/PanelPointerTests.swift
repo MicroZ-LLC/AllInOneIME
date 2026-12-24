@@ -17,28 +17,18 @@ struct PanelPointerTests {
         func pointerUsed(within seconds: TimeInterval) -> Bool { lock.withLock { used.contains { time - $0 < seconds } } }
     }
 
-    struct Model: AppleModelBackend {
-        var availability: AppleModelAvailability { .available }
-        var contextSize: Int { 4096 }
-        var supportedLanguages: Set<String> { ["en", "zh"] }
-        func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
-            AsyncThrowingStream { continuation in
-                continuation.yield(AppleModelSnapshot(text: "ld, how are you? Fine."))
-                continuation.finish()
-            }
-        }
-    }
-
     static func field(_ world: World) -> FakeHost {
         var config = Config.default
-        config.provider = .apple
         config.uiLanguage = "en"
         config.setOrder([Language.english])
         config.setOrder([OutputLanguage.english, .chinese])
-        config.autocomplete = true
+        Platform.current.machineID = "test-mac-one"
+        config.turnAutocomplete(true)
         let settings = config
-        var services = SessionServices(converter: Converter(loadConfig: { settings }, appleModel: Model()), loadSettings: { settings })
+        var services = SessionServices(converter: Converter(loadConfig: { settings }, loadKey: { _, _ in "test-session-not-a-real-one" }), loadSettings: { settings })
         let engine = FakeEngine()
+        services.autocomplete = AutocompleteStore()
+        services.autocomplete.keep(.init("ld, how are you?", for: .init(before: "Hello wor"), in: "com.example.editor"))
         services.levelOne = { .engine(engine) }
         services.uptime = { world.now }
         services.pointerUsedWithin = { world.pointerUsed(within: $0) }

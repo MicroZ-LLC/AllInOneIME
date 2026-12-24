@@ -3,6 +3,8 @@ import AppKit
 import SwiftUI
 
 extension SettingsView {
+    var showsTheAccount: Bool { page == .ai && model.config.ai == .provider(.hosted) }
+
     @ViewBuilder func signInButtons(choosing: Bool) -> some View {
         if HostedService.googleEnabled {
             Button(tr("用 Google 登录", "Sign in with Google")) { model.signIn(.google, choosing: choosing) }.disabled(model.accountBusy)

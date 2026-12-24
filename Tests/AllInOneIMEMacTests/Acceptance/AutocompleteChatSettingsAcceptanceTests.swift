@@ -19,8 +19,8 @@ struct AutocompleteChatSettingsAcceptanceTests {
 
         var sentences: [String] {
             let english = language == "en"
-            var all = [english ? "Each pause sends the text near the caret to Claude API · claude-haiku-5-5"
-                               : "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5"]
+            var all = [english ? "Each pause sends the text near the caret to AllInOneIME Cloud"
+                               : "每次停顿会把光标附近的文字发给 AllInOneIME Cloud"]
             if window {
                 all.append(english ? "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included"
                                    : "在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的")
@@ -33,8 +33,6 @@ struct AutocompleteChatSettingsAcceptanceTests {
             guard sentences.count > 1 else { return sentences[0] }
             return language == "en" ? sentences.joined(separator: ". ") + "." : sentences.joined(separator: "。") + "。"
         }
-
-        var cardText: String { switchText.replacingOccurrences(of: " · claude-haiku-5-5", with: "") }
 
         var privacyLine: String {
             language == "en" ? "While autocomplete is on, each pause also sends a chat app's last messages, other people's included. Turn this off to stop that."
@@ -56,17 +54,13 @@ struct AutocompleteChatSettingsAcceptanceTests {
         [(true, true), (true, false), (false, true), (false, false)].map { State(language: language, window: $0.0, hiding: $0.1) }
     }
 
-    static let onThisMac = ["en", "zh"].map { State(language: $0, provider: .apple) }
-
     func told(_ state: State) throws -> Child.Told {
         try #require(try Child.report.get()[state.key], "the child told nothing for \(state.key)")
     }
 
     @Test func p23_theWholeTextIsTheSpecs() {
-        #expect(State(language: "en").switchText == "Each pause sends the text near the caret to Claude API · claude-haiku-5-5. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
-        #expect(State(language: "en").cardText == "Each pause sends the text near the caret to Claude API. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
-        #expect(State(language: "zh").cardText == "每次停顿会把光标附近的文字发给 Claude API。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。")
-        #expect(State(language: "zh").switchText == "每次停顿会把光标附近的文字发给 Claude API · claude-haiku-5-5。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。")
+        #expect(State(language: "en").switchText == "Each pause sends the text near the caret to AllInOneIME Cloud. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. Hidden words are removed first.")
+        #expect(State(language: "zh").switchText == "每次停顿会把光标附近的文字发给 AllInOneIME Cloud。在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的。隐藏词会先去掉。")
     }
 
     @Test(arguments: cloud)
@@ -81,11 +75,10 @@ struct AutocompleteChatSettingsAcceptanceTests {
     }
 
     @Test(arguments: cloud)
-    func p23_theMenuBarCardShowsTheWholeTextUncutWithoutTheModel(state: State) throws {
+    func p23_theMenuBarCardShowsTheWholeTextUncut(state: State) throws {
         let card = try told(state).card
-        let shown = card.filter { $0.text == state.cardText }
+        let shown = card.filter { $0.text == state.switchText }
         #expect(shown.count == 1, "\(card)")
-        #expect(card.map(\.text).filter { $0.contains("claude-haiku-5-5") } == ["Claude API · claude-haiku-5-5"], "only the tooltip names the model: \(card)")
         #expect(shown.allSatisfy { $0.lines == nil }, "cut after \(shown.first?.lines ?? 0) lines")
         #expect(card.contains { $0.lines != nil }, "premise: a limit on the lines of another text of the card isn't seen")
     }
@@ -117,15 +110,6 @@ struct AutocompleteChatSettingsAcceptanceTests {
         #expect(shown.contains("applied") && !shown.contains("lineLimit"), "\(shown)")
     }
 
-    @Test(arguments: onThisMac)
-    func p23_withTheModelOnThisMacNoPlaceSaysThatMessagesGo(state: State) throws {
-        let told = try told(state)
-        let all = (told.common + told.card).map(\.text) + told.menu.map(\.title) + [told.afterChange]
-        let words = state.language == "en" ? ["Each pause sends", "the last messages go too"] : ["每次停顿会把", "最近的几条消息也一起发"]
-        #expect(!all.contains { text in words.contains { text.contains($0) } }, "\(all)")
-        #expect(told.menu.filter(\.destination).isEmpty && told.afterChange.isEmpty, "\(told.menu.map(\.title))")
-    }
-
     @Test(arguments: ["en", "zh"])
     func p24_theLineInPrivacyShowsOnlyWhileMessagesCanGo(language: String) throws {
         for provider in [Provider.anthropic, .apple, .hosted] {
@@ -133,7 +117,7 @@ struct AutocompleteChatSettingsAcceptanceTests {
                 for hiding in [true, false] {
                     let state = State(language: language, window: window, hiding: hiding, autocomplete: autocomplete, provider: provider)
                     let count = try told(state).privacy.filter { $0.text == state.privacyLine }.count
-                    #expect(count == (provider == .anthropic && autocomplete && window ? 1 : 0), "\(state): \(count) times")
+                    #expect(count == (autocomplete && window ? 1 : 0), "\(state): \(count) times")
                 }
             }
         }
@@ -157,18 +141,6 @@ struct AutocompleteChatSettingsAcceptanceTests {
         let shown = try told(state).ai
         let at = try #require(shown.firstIndex { $0.text == state.switchText }, "no such row: \(shown.map(\.text))")
         #expect(shown[at].lines == nil)
-        #expect(at > 1 && shown[at - 1].text == (state.language == "en" ? "Autocomplete (Beta)" : "续写（Beta）"), "\(shown.map(\.text))")
-    }
-
-    @Test(arguments: ["en", "zh"])
-    func v6_settingsAISaysNothingOfItWhenAutocompleteIsOffOrStaysOnThisMac(language: String) throws {
-        let off = [State(language: language, autocomplete: false)]
-            + [true, false].map { State(language: language, autocomplete: $0, provider: .apple) }
-        for state in off {
-            let shown = try told(state).ai.map(\.text)
-            let title = language == "en" ? "Autocomplete (Beta)" : "续写（Beta）"
-            #expect(!shown.isEmpty, "premise: the page's texts are read")
-            #expect(!shown.contains(title) && !shown.contains(state.switchText), "\(state): \(shown)")
-        }
+        #expect(at > 1 && shown[at - 2].text == (state.language == "en" ? "Autocomplete (Beta)" : "续写（Beta）"), "\(shown.map(\.text))")
     }
 }

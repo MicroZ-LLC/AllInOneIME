@@ -5,12 +5,10 @@ import Testing
 struct OnDeviceModelUntouchedControllerTests {
     @Test func theSwitchShownWithAutocompleteOffDoesNotTouchTheModel() throws {
         let report = try Review076SecondPassChild.run("on-device-switch-off")
-        #expect(report["on"] == "false" && report["available"] == "true", "\(report)")
-        #expect(report["model"]?.contains("Apple Intelligence") == true, "\(report)")
         #expect(report["touches"] == "0", "\(report)")
     }
 
-    @Test func aCLIsFasterAILookedUpWithAutocompleteOffDoesNotTouchTheModel() throws {
+    @Test func theSwitchLookedUpWithACLIAndAutocompleteOffDoesNotTouchTheModel() throws {
         let report = try Review076SecondPassChild.run("on-device-look-up-off")
         #expect(report["touches"] == "0", "\(report)")
     }
@@ -21,18 +19,9 @@ struct OnDeviceModelUntouchedControllerTests {
         #expect(report["touches"] == "0", "\(report)")
     }
 
-    @Test func theSwitchShownWithAutocompleteOnAsksTheModel() throws {
-        let available = try Review076SecondPassChild.run("on-device-switch-on")
-        let unavailable = try Review076SecondPassChild.run("on-device-switch-on-unavailable")
-        #expect(available["touches"] != "0" && unavailable["touches"] != "0", "\(available) | \(unavailable)")
-        #expect(available["model"]?.contains("not available") == false, "\(available)")
-        #expect(unavailable["model"]?.contains("not available") == true, "\(unavailable)")
-    }
-
-    @Test func aCloudProvidersSwitchDoesNotTouchTheModel() throws {
-        let report = try Review076SecondPassChild.run("on-device-switch-cloud")
-        #expect(report["on"] == "true", "\(report)")
-        #expect(report["model"]?.contains("Apple Intelligence") == false, "\(report)")
+    @Test(arguments: ["on-device-switch-on", "on-device-switch-on-unavailable"])
+    func theSwitchShownWithAutocompleteOnDoesNotTouchTheModelEither(way: String) throws {
+        let report = try Review076SecondPassChild.run(way)
         #expect(report["touches"] == "0", "\(report)")
     }
 }

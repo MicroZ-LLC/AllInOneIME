@@ -229,8 +229,7 @@ enum SignInChild {
             openedByTheSwitch += 1
             model.signInAtTheSwitch()
         }
-        let expected = Autocomplete.switchState(config, asks: config.autocompleteConfig(AIFacts(hostedSignedIn: place.signedIn)), signedIn: place.signedIn,
-                                                cloud: .init(usedUp: place.usedUp))
+        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: .init(usedUp: place.usedUp))
         PlacesChild.pump(8) { model.autocompleteState.reason == expected.reason && now.available && now.reason == expected.reason && now.on == expected.on }
         return model
     }
@@ -301,7 +300,6 @@ enum SignInChild {
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         for (place, surface) in all { emit("signOut.\(name).after.\(place)", surface.control()) }
         emit("signOut.\(name).reason", "\(now.reason == .signIn)")
-        emit("signOut.\(name).asks", [now.fast?.provider.rawValue, model.autocompleteConfig?.provider.rawValue].map { $0 ?? "-" }.joined(separator: " "))
         signIn("signOut.\(name).again", surface("accountCard", model, signedIn: false), model, .success)
         for (_, surface) in all { surface.close() }
     }
@@ -326,11 +324,14 @@ enum SignInChild {
         DoctorSession.probe = { _ in Doctor.Facts() }
 
         let off = Place(name: "", on: false, agreed: false, signedIn: false), present = Place(name: "", agreed: false, signedIn: false)
-        let ended = Place(name: "", signedIn: false), cli = Place(name: "", on: false, agreed: false, signedIn: false, cli: true)
+        let ended = Place(name: "", signedIn: false)
+        let others = [("cli", Provider.bedrock, true), ("bedrock", .bedrock, false), ("apple", .apple, false)]
         for name in ["menuSwitch", "menuLine", "cardSwitch", "cardButton", "settingsSwitch", "settingsButton", "search"] {
             flow("\(name).off.success", name, off, .success)
             flow("\(name).off.cancelled", name, off, .cancelled)
-            flow("\(name).cli.success", name, cli, .success)
+            for (ai, provider, cli) in others {
+                flow("\(name).\(ai).success", name, Place(name: "", provider: provider, on: false, agreed: false, signedIn: false, cli: cli), .success)
+            }
             flow("\(name).present.success", name, present, .success)
         }
         for end in SignInPage.End.allCases where ![.success, .cancelled].contains(end) {
@@ -353,21 +354,28 @@ enum SignInChild {
 
         let opened = SignInPage.opened
         for name in ["menuSwitch", "cardSwitch", "settingsSwitch", "search"] {
-            let place = Place(name: "", agreed: false), model = begin(place), surface = surface(name, model, signedIn: true)
-            emit("oneClick.\(name).before", "\(now.on) \(now.reason == .turnOnAgain)")
-            emit("oneClick.\(name).clicked", "\(surface.click())")
-            PlacesChild.pump(3) { now.on }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-            tell("oneClick.\(name).after", surface)
-            surface.close()
+            for (ai, provider, cli) in [("cloud", .hosted, false)] + others {
+                for before in [true, false] {
+                    let key = "oneClick.\(name).\(ai).\(before ? "again" : "off")"
+                    let place = Place(name: "", provider: provider, on: before, agreed: false, cli: cli)
+                    let model = begin(place), surface = surface(name, model, signedIn: true)
+                    emit("\(key).before", "\(now.on) \(now.reason == .turnOnAgain)")
+                    emit("\(key).clicked", "\(surface.click())")
+                    PlacesChild.pump(3) { now.on }
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+                    tell("\(key).after", surface)
+                    surface.close()
+                }
+            }
         }
         emit("oneClick.opened", "\(SignInPage.opened - opened)")
 
         signOut("on", Place(name: ""))
-        signOut("cli", Place(name: "", cli: true))
+        for (ai, provider, cli) in others { signOut(ai, Place(name: "", provider: provider, cli: cli)) }
         usedUp()
         for language in ["en", "zh-Hans"] {
-            for (name, place) in [("signedOut", ended), ("offSignedOut", off), ("cliSignedOut", Place(name: "", signedIn: false, cli: true)),
+            for (name, place) in [("signedOut", ended), ("offSignedOut", off), ("cliSignedOut", Place(name: "", provider: .bedrock, signedIn: false, cli: true)),
+                                  ("bedrockSignedOut", Place(name: "", provider: .bedrock, signedIn: false)),
                                   ("notAgreed", Place(name: "", agreed: false)), ("on", Place(name: ""))] { rows(language, name, place) }
         }
         emit("wire", Set(SignInWire.asked).sorted().joined(separator: " "))

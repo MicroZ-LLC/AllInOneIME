@@ -1057,15 +1057,15 @@ struct SettingsView: View {
                     if let reason = state.reason {
                         HStack {
                             Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                            if reason == .signIn { signInButtons(choosing: false).controlSize(.small) }
+                            if reason == .signIn, !showsTheAccount || model.account != nil { signInButtons(choosing: false).controlSize(.small) }
                         }
                     }
-                    if state.reason == .signIn, let error = model.accountError {
+                    if state.reason == .signIn, !showsTheAccount, let error = model.accountError {
                         Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                     }
                     Text(AutocompleteSwitch.words.destination(model.config)).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let email = model.account?.email, model.config.ai != .provider(.hosted) {
+                    if state.reason != .signIn, let email = model.account?.email, model.config.ai != .provider(.hosted) {
                         HStack {
                             Text(tr("已登录：\(email)", "Signed in as \(email)")).font(.callout).foregroundStyle(.secondary)
                             Button(tr("退出", "Sign Out")) { model.signOut() }.controlSize(.small)

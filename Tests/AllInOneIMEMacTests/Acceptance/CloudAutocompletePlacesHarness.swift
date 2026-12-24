@@ -21,10 +21,16 @@ enum PlacesChild {
         Place(name: "on"),
         Place(name: "off", on: false, agreed: false),
         Place(name: "usedUp", usedUp: true),
-        Place(name: "cliSignedOut", signedIn: false, cli: true),
-        Place(name: "cliOn", cli: true),
-        Place(name: "own", provider: .anthropic, signedIn: false),
-        Place(name: "apple", provider: .apple, signedIn: false),
+        Place(name: "cliSignedOut", provider: .bedrock, signedIn: false, cli: true),
+        Place(name: "cliNotAgreed", provider: .bedrock, agreed: false, cli: true),
+        Place(name: "cliOn", provider: .bedrock, cli: true),
+        Place(name: "bedrockSignedOut", provider: .bedrock, on: false, agreed: false, signedIn: false),
+        Place(name: "bedrockNotAgreed", provider: .bedrock, agreed: false),
+        Place(name: "bedrockOn", provider: .bedrock),
+        Place(name: "ownSignedOut", provider: .anthropic, signedIn: false),
+        Place(name: "appleSignedOut", provider: .apple, signedIn: false),
+        Place(name: "appleNotAgreed", provider: .apple, agreed: false),
+        Place(name: "appleOn", provider: .apple),
     ]
 
     static var written = 0
@@ -109,13 +115,11 @@ enum PlacesChild {
         sign(in: place.signedIn)
         AutocompleteSwitch.cloudState = { Autocomplete.CloudState(usedUp: place.usedUp) }
         let config = write(place, language), model = model(place)
-        let expected = Autocomplete.switchState(config, asks: config.autocompleteConfig(model.aiFacts), signedIn: place.signedIn,
-                                                cloud: .init(usedUp: place.usedUp))
+        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: .init(usedUp: place.usedUp))
         func shown() -> AutocompleteSwitch.Shown { AutocompleteSwitch.shown(LiveConfig.current) }
         pump(8) { shown().available && shown().reason == expected.reason && shown().on == expected.on }
         emit("\(key).expected", "\(expected.on) \(expected.available)")
         emit("\(key).shown", "\(shown().on) \(shown().available)")
-        emit("\(key).line", shown().line ?? "")
         let menu = controller.addingAutocomplete(to: NSMenu()).items
         emit("\(key).menuSwitch", "\(menu.first?.state == .on) \(menu.first?.isEnabled == true)")
         emit("\(key).menuLines", menu.dropFirst().map { "\($0.isEnabled) \($0.title)" }.joined(separator: "\u{1E}"))
@@ -134,7 +138,7 @@ enum PlacesChild {
         sign(in: place.signedIn)
         AutocompleteSwitch.cloudState = { Autocomplete.CloudState() }
         let config = write(place, "en")
-        let expected = Autocomplete.switchState(config, asks: config, signedIn: place.signedIn)
+        let expected = Autocomplete.switchState(config, signedIn: place.signedIn)
         pump(8) { AutocompleteSwitch.shown(LiveConfig.current).available && AutocompleteSwitch.shown(LiveConfig.current).reason == expected.reason }
         act()
         guard let after = try? Config.load(from: Config.defaultURL) else { stop("no config after \(name)") }
@@ -170,10 +174,15 @@ enum PlacesChild {
             model.setAutocomplete(true)
             emit("consent.\(name)", "\(model.config.autocomplete) \(model.config.cloudAutocompleteAllowed)")
         }
-        _ = write(Place(name: "", provider: .anthropic), "en")
-        let changed = model(Place(name: "", provider: .anthropic))
-        changed.choose(.provider(.hosted))
-        emit("consent.settingsProviderChanged", "\(changed.config.autocomplete) \(changed.config.cloudAutocompleteAllowed)")
+        for (name, agreed) in [("Agreed", true), ("NotAgreed", false)] {
+            for (choice, ai) in [("Cloud", AIChoice.provider(.hosted)), ("Bedrock", .provider(.bedrock)), ("CLI", .cli(.claude))] {
+                let place = Place(name: "", provider: .anthropic, agreed: agreed)
+                _ = write(place, "en")
+                let changed = model(place)
+                changed.choose(ai)
+                emit("consent.aiChanged\(choice)\(name)", "\(changed.config.autocomplete) \(changed.config.cloudAutocompleteAllowed)")
+            }
+        }
     }
 }
 
