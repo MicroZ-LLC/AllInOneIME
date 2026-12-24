@@ -133,6 +133,11 @@ final class Shown {
     }
 }
 
+struct WatchedSection: View {
+    @ObservedObject var model: SettingsModel
+    var body: some View { Form { SettingsView(model: model, page: .common).autocompleteSection }.formStyle(.grouped) }
+}
+
 @MainActor
 struct Surface {
     var control: () -> String = { "" }
@@ -169,7 +174,7 @@ enum SignInChild {
     }
 
     static func settings(_ model: SettingsModel, _ click: @escaping (Shown) -> Bool) -> Surface {
-        let shown = Shown(Form { SettingsView(model: model, page: .common).autocompleteSection }.formStyle(.grouped), NSSize(width: 600, height: 400))
+        let shown = Shown(WatchedSection(model: model), NSSize(width: 600, height: 400))
         return Surface(control: { shown.state }, click: { click(shown) }, close: { shown.close() })
     }
 
