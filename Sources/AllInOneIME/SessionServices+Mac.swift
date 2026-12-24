@@ -92,6 +92,7 @@ extension SessionServices {
         services.recognizeText = Platform.current.text
         services.frontContextAllowed = { AXIsProcessTrusted() }
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
+        services.recentMessages = { RecentMessagesReader.reader(for: $0) }
         services.wakesTree = { app in
             app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
         }

@@ -106,6 +106,7 @@ until you turn it off (`autocomplete` in the config).
   nothing sent: on the key that gets back to its text, with no pause, where the input method knows the text for sure
   (the field read at the last pause, what was typed since, no click, other key or stop of 3 seconds since), else after
   the pause.
+  In a chat app whose messages go along, no suggestion is kept (another chat can have the same words before the caret), except one you pressed Esc on. If you click, scroll or use a shortcut before the answer is in, nothing shows.
 - **Never:** in password fields (those Accessibility tells too, where secure input isn't on) and while secure input is on,
   in a text that looks like a code or a card number, in terminals, password managers, remote desktops and virtual
   machines, in apps with No AI, and while Translate as You Type is on.
@@ -117,12 +118,11 @@ until you turn it off (`autocomplete` in the config).
   French …) as one. After the caret, its next line with something on it, up to 200 characters, so that the model doesn't
   write it again. What it shows is still checked against all the text before the caret (up to 1,500 characters): a
   sentence already there isn't suggested again.
+  In a chat app it can read (Slack, Discord, WhatsApp; by design also Messages, Telegram, Signal and LINE) also the last messages above the field, other people's included, at most 600 characters, the newest last, so that the suggestion fits what you answer. They are read with Accessibility after the pause, for that request only, for at most 0.2 seconds; where that isn't enough, fewer messages go, or none. In Slack and Discord it can tell your messages from the others' only when "Your name" (Settings → More Settings → Privacy) is filled in. Not in Microsoft Teams and Lark, which would have to be woken for it, not in WeChat, which tells no text, and not in mail apps or on web pages. "@ reads the window in front and the Chrome page", on the same page, turns the messages off. See [Privacy](privacy.md).
 - **The model:** the AI provider you picked in Settings → AI, the one commands use, with its model and
   settings (Bedrock, Claude API, Gemini, OpenAI-compatible). Turning Autocomplete on is the choice to send it your text,
   so the switch says where it goes, on or off: the input menu's item and the menu bar panel name the provider and its
-  model ("Autocomplete (Beta) · Claude API · claude-haiku-5-5") with the line "Each pause sends the caret's line and up
-  to 200 characters before it in the same language (and 200 after) to …, hidden words removed" ("hidden words removed"
-  when hiding sensitive information is on, as for commands); the search's Change: … says the same in its row. Nothing asks first and nothing is
+  model ("Autocomplete (Beta) · Claude API · claude-haiku-5-5") with the lines "Each pause sends the text near the caret to …", "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included" (only while "@ reads the window in front and the Chrome page" is on) and "Hidden words are removed first" (only when hiding sensitive information is on, as for commands); the search's Change: … says the same in its row. Nothing asks first and nothing is
   kept: pick another provider (in Settings, through its search's Change: … or on another Mac with iCloud sync) and the next
   pause asks that one. Each request is small: a dozen words back (48 tokens), no thinking where the model can be asked
   for none (Claude Haiku 5.5, Sonnet 5 and 5.5, Opus 5), the lowest effort otherwise; a slow model (one that always
@@ -138,7 +138,7 @@ until you turn it off (`autocomplete` in the config).
   this Mac, with the rest of what it learns); turning Autocomplete off and on again (here, or through the search's
   Change: …) starts every app over. Code editors (Xcode, VS Code, Cursor, JetBrains…, where Tab indents and takes their
   own completion) are off. An app set to always or never in an earlier version keeps it (see
-  [Per-app settings](settings.md#per-app-settings-new)); that choice is this Mac's own, as the switch is: it doesn't sync.
+  [Per-app settings](settings.md#per-app-settings-new)); that choice is this Mac's own, as the switch is: it doesn't sync; with Autocomplete off, an app set to always sends no messages.
 - **What it counts**, only on this Mac: suggestions shown and taken, how much of what was shown went in, how long they took
   to come up (90% within … ms), Tabs undone right away, apps where it stopped, times it was turned off within a day, the
   tokens a cloud provider read. The input menu's Autocomplete item and the menu bar panel show the first lines.

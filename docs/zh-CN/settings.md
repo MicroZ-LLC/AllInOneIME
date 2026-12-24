@@ -118,7 +118,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `sendsInstallID` | 检查更新时，下载清单的请求带上这台 Mac 的随机安装 ID，用来统计安装数（见「隐私」）；关掉会删掉它。不同步 | `true` |
 | `agent` | `@agent` 交给哪个编程 agent（设置 →「命令库」）：`claude`（Claude Code）、`gemini`（Gemini CLI）、`kiro`（Kiro CLI）或 `custom` | `claude` |
 | `agentCommand` | 自定义 agent 的命令，你打的字加在最后，例如 `["muse", "--"]` | `[]` |
-| `agentPageContext` | 在 Google Chrome 里 `@agent` 带上网页（输入框、它所在的表单或区块、选中的文字、看得到的内容，光标在回复框、消息框里时只带这个框所在的对话或那一栏；不读密码） | `true` |
+| `agentPageContext` | 在 Google Chrome 里 `@agent` 带上网页（输入框、它所在的表单或区块、选中的文字、看得到的内容，光标在回复框、消息框里时只带这个框所在的对话或那一栏；不读密码）；续写打开时，也管每次请求带不带聊天 App 里最近的几条消息 | `true` |
 | `yourName` | 别人看到的你的名字，多个用逗号分开（Slack、微信、邮件里的显示名：`"Alex Chen, alexc"`）：只随带上眼前内容的请求告诉 AI，让它分清那里哪些消息是你发的（见隐私）。不同步 | 不设（什么都不发） |
 | `claudeInBackground` | `@agent` 用 Claude Code 时在后台运行，做完通知你（别的 agent 总在终端打开） | `true` |
 | `rememberQuestions` | 在这台 Mac 上记住最近 5 个 `@question` 问题和答案，列在 `@question` 下面（见「最近的问题」） | `true` |

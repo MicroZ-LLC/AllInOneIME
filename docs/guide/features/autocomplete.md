@@ -31,4 +31,4 @@ Type one of these, then press `Tab` to put the gray answer in:
 ## Tips
 
 - `⌘Z` right after `Tab` takes it back.
-- While it is on, each pause sends the current line and a little text around it to your AI provider. It does not run in terminals, password managers or the password fields it can recognize. Without the Accessibility permission it cannot recognize a few of them, so allow it.
+- While it is on, each pause sends the current line and a little text around it to your AI provider. In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included. To stop that, turn off **@ reads the window in front and the Chrome page** in **Settings → More Settings → Privacy**. It does not run in terminals, password managers or the password fields it can recognize. Without the Accessibility permission it cannot recognize a few of them, so allow it.

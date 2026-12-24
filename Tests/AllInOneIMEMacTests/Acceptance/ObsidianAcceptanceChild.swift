@@ -136,6 +136,24 @@ enum Obs {
         return done()
     }
 
+    static let arrivalLimit: TimeInterval = 10
+
+    static func pump(atLeast seconds: TimeInterval, until arrived: () -> Bool) {
+        pump(seconds)
+        guard !arrived() else { return }
+        pump(arrivalLimit, until: arrived)
+        pump(seconds)
+    }
+
+    static var identityReads = 0
+
+    static func passwordFieldAnswered(in app: String) -> Bool {
+        let trigger = KeyEvent(keyCode: 0x32, characters: controller.services.loadSettings().commandTrigger, modifiers: .shift)
+        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+        let wants = controller.session.fieldWants(for: trigger, given: context)
+        return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
+    }
+
     // MARK: Accessibility, as the stand-ins tell it
 
     /// The process that runs `electron` (the Dock's): the stand-ins' app element is "app:<pid>".
@@ -221,6 +239,11 @@ enum Obs {
         LearnedShared.store = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
         if case let .some(told) = passwordField { AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in told } }
         let keeper = DraftKeeper.shared
+        let readIdentity = keeper.readers.fieldIdentity
+        keeper.readers.fieldIdentity = { app in
+            defer { DispatchQueue.main.async { MainActor.assumeIsolated { Obs.identityReads += 1 } } }
+            return readIdentity(app)
+        }
         keeper.readers.sourceIsOurs = { true }
         keeper.readers.distributed = NotificationCenter()
         keeper.settle = 0.01
@@ -291,13 +314,19 @@ enum Obs {
 
     /// "~q" typed into the field (the command list, "q" typed after the trigger), the field activated first; the reads
     /// its focus and the key start (the password field, the element typed in) settle.
-    static func startDraft() {
+    static func startDraft(inPasswordField: Bool = false) {
         controller.activateServer(field)
         controller.composer.setInputMode(.english)
         pump(0.3)
+        if inPasswordField { say("passwordFieldAnswered", pump(arrivalLimit) { passwordFieldAnswered(in: field.app) }) }
+        let readsBefore = identityReads
         trigger()
         press("q", 12)
-        pump(0.4)
+        if inPasswordField {
+            pump(atLeast: 0.4) { !controller.composer.isComposing || identityReads > readsBefore }
+        } else {
+            pump(atLeast: 0.4) { DraftKeeper.shared.elementTypedIn(by: controller) != nil }
+        }
         say("inputBefore", input)
     }
 
@@ -309,7 +338,7 @@ enum Obs {
         pump(0.2)
         meanwhile()
         controller.activateServer(field)
-        pump(0.6)
+        pump(atLeast: 0.6) { !controller.session.keepsDraft }
         say("restored" + round, restored)
         say("input" + round, input)
         say("composing" + round, controller.composer.isComposing)
@@ -346,7 +375,7 @@ enum Obs {
         // never woken (`electronApp` no: FirstLetterWakeAcceptanceTests).
         if way.hasPrefix("chrome-") { controller.electronApp = { _ in false } }
         field = ObsField(app: way == "native-none" ? native : electron)
-        startDraft()
+        startDraft(inPasswordField: way == "obsidian-password")
         switch way {
         case "obsidian-wakes":
             pump(0.5)  // a live draft's field is watched meanwhile
@@ -356,7 +385,7 @@ enum Obs {
         case "obsidian-focus-moves":
             // No click, no key: the page's script moves the focus to the search field while the draft is live.
             focus("obsidian-search", in: app, role: "AXTextField", pid: pid)
-            pump(0.8)
+            pump(atLeast: 0.8) { !controller.composer.isComposing }
             say("composingAfterMove", controller.composer.isComposing)
             say("keptAfterMove", controller.session.keepsDraft)
             say("typedAfterMove", field.text)
@@ -387,7 +416,7 @@ enum Obs {
         field.selection = NSRange(location: 0, length: 5)
         controller.clientOverride = field
         controller.apply(controller.session.handle(.focus(FieldInfo(app: app))).outputs, client: field)
-        pump(0.6)
+        pump(atLeast: 0.6) { passwordFieldAnswered(in: app) }
         controller.composer.setInputMode(.english)
     }
 
@@ -397,11 +426,11 @@ enum Obs {
         let start = ProcessInfo.processInfo.systemUptime
         trigger()
         say("triggerCalls", field.calls.joined(separator: " | "))
-        pump(3) { !controller.composer.selectionPending }
+        pump(arrivalLimit) { !controller.composer.selectionPending }
         say("settled", String(format: "%.2f", ProcessInfo.processInfo.systemUptime - start))
         let typing = field.calls.count
         type("bold")
-        pump(0.4)
+        pump(atLeast: 0.4) { field.marked == nil }
         say("typingCalls", field.calls[typing...].joined(separator: " | "))
         say("beforeReturn", "\(field.text)|\(ObsField.shown(field.selection))")
         say("selectionRead", controller.composer.selection?.text ?? "")
@@ -409,7 +438,7 @@ enum Obs {
         say("rows", controller.panelModel().rows.map { "\($0.label)|\($0.text)" }.joined(separator: " ¦ "))
         let before = field.calls.count
         press("\r", VirtualKey.returnKey)
-        pump(2) { field.marked == nil && field.text.contains("**") }
+        pump(arrivalLimit) { field.marked == nil && field.text.contains("**") }
         pump(0.5)
         say("pickCalls", field.calls[before...].joined(separator: " | "))
         say("returnReachedPage", keysReachingPage.contains("\r"))
@@ -595,7 +624,7 @@ enum Obs {
         if way == "caret-saved-unknown" { firstField.tells = .readable }
         if way == "caret-now-unknown" { firstField.tells = .noRange }
         first.activateServer(firstField)
-        pump(0.6)
+        pump(atLeast: 0.6) { !first.session.keepsDraft }
         say("restored", restored)
         say("input", input)
         say("composing", first.composer.isComposing)
@@ -628,10 +657,10 @@ enum Obs {
         controller.clientOverride = typedIn
         say("textBefore", typedIn.text)
         controller.activateServer(typedIn)
-        pump(0.6)
+        pump(atLeast: 0.6) { passwordFieldAnswered(in: lark) }
         controller.composer.setInputMode(.english)
         let took = magic == "@" ? keyDown("@", 0x13, .shift, on: controller, in: typedIn) : keyDown("~", 0x32, .shift, on: controller, in: typedIn)
-        pump(0.6)
+        pump(atLeast: 0.6) { typedIn.marked == nil }
         say("took", took)
         say("panel", panel)
         say("draft", controller.composer.draft)

@@ -178,7 +178,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `sendsInstallID` | The update check's request for the manifest carries this Mac's random install ID, so installs can be counted (see Privacy); off deletes it. Never synced | `true` |
 | `agent` | The coding agent `@agent` hands the text to (Settings → Commands → Hand to agent): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
 | `agentCommand` | The custom agent's command, what you typed added as its last argument, e.g. `["muse", "--"]` | `[]` |
-| `agentPageContext` | `@agent` in Google Chrome takes the page along (the field, its form or section, the selection, the visible text, or, with the caret in a message or reply box, only that box's thread or pane; never a password) | `true` |
+| `agentPageContext` | `@agent` in Google Chrome takes the page along (the field, its form or section, the selection, the visible text, or, with the caret in a message or reply box, only that box's thread or pane; never a password); while autocomplete is on, it also lets a chat app's last messages go with each request | `true` |
 | `yourName` | Your names as others see them, separated by commas (display names in Slack, WeChat, mail: `"Alex Chen, alexc"`): told to the AI only with a request that takes the window in front, so it can tell your messages there from the others' (see Privacy). Never synced | not set (nothing sent) |
 | `claudeInBackground` | `@agent` with Claude Code runs in the background and notifies you (other agents always open in Terminal) | `true` |
 | `rememberQuestions` | Keep your last 5 `@question`s and their answers on this Mac, listed under `@question` (see Recent questions) | `true` |

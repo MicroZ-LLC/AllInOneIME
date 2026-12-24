@@ -278,12 +278,16 @@ enum AutocompleteSwitch {
         Autocomplete.Words(language: UIText.language).destination(config)
     }
 
-    static func lineItem(_ shown: Shown) -> NSMenuItem? {
-        guard let text = shown.line else { return nil }
+    static func lineItems(_ shown: Shown) -> [NSMenuItem] {
+        let sentences = shown.fast.map { Autocomplete.Words(language: UIText.language).destinationLines($0) }
+        return (sentences ?? shown.line.map { [$0] } ?? []).map { lineItem($0, provider: shown.fast?.provider) }
+    }
+
+    private static func lineItem(_ text: String, provider: Provider?) -> NSMenuItem {
         let line = NSMenuItem(title: text, action: nil, keyEquivalent: "")
         line.isEnabled = false
         line.indentationLevel = 1
-        if shown.fast?.provider == .hosted {
+        if provider == .hosted {
             line.toolTip = UIText.triggered(tr("AllInOneIME 云每天的免费次数，停顿几分钟就会用完，当天的 @ 命令就用不了了",
                                                "A few minutes of pauses would use up AllInOneIME Cloud's free requests for the day, and your @ commands would fail"))
         }

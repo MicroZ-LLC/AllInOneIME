@@ -49,9 +49,14 @@ struct AutocompleteWidget: View {
     @Environment(\.colorScheme) private var scheme
     private static let icon = CandidateView.Icon(symbol: "text.cursor", color: .systemIndigo)
 
+    static func withoutModel(_ destination: String, _ model: String?) -> String {
+        guard let model, let provider = model.components(separatedBy: " · ").first, provider != model else { return destination }
+        return destination.replacingOccurrences(of: model, with: provider)
+    }
+
     var body: some View {
         let title = tr("续写（Beta）", "Autocomplete (Beta)")
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack {
                 IconView(icon: Self.icon, size: 18)
                 Spacer(minLength: 4)
@@ -64,14 +69,15 @@ struct AutocompleteWidget: View {
             Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 if let model = panel.autocompleteModel, panel.autocompleteDestination?.contains(model) != true {
                     Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2)
                 }
                 if let destination = panel.autocompleteDestination {
-                    Text(destination).font(.system(size: 11))
+                    Text(Self.withoutModel(destination, panel.autocompleteModel)).font(.system(size: 11))
                         .foregroundStyle(panel.autocompleteModel == nil ? Color.panelWarning : Color.panelQuiet)
                         .fixedSize(horizontal: false, vertical: true)
+                        .help(panel.autocompleteModel ?? "")
                 }
                 Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
                     .font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(4).fixedSize(horizontal: false, vertical: true)

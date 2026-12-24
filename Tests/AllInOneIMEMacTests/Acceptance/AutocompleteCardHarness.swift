@@ -3,6 +3,11 @@ enum AutocompleteCardHarness {
 
 @MainActor
 enum CardChild {
+    static let tallest: (inout Config) -> Void = {
+        $0.modelId = "us.anthropic.claude-haiku-5-5"
+        ($0.redaction.enabled, $0.autocomplete, $0.agentPageContext) = (true, true, true)
+    }
+
     static let states: [(name: String, change: (inout Config) -> Void)] = [
         ("on", { _ in }),
         ("again", { _ in }),
@@ -10,6 +15,8 @@ enum CardChild {
         ("hiddenWords", { $0.redaction = RedactionSettings(enabled: true, customWords: ["Project Atlas"]) }),
         ("otherModel", { $0.modelId = "us.anthropic.claude-sonnet-4-5-20250929-v1:0" }),
         ("claude", { $0.provider = .anthropic }),
+        ("noModel", { $0.modelId = "" }),
+        ("tallest", tallest),
         ("apple", { ($0.provider, $0.autocomplete) = (.apple, false) }),
         ("cloud", { ($0.provider, $0.autocomplete) = (.hosted, false) }),
     ]
@@ -46,6 +53,13 @@ enum CardChild {
         return ""
     }
 
+    static func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+
+    static func tips(_ window: NSWindow) -> [String] {
+        let said = nodes(window).compactMap { ax($0, "accessibilityHelp") as? String }
+        return (said + (window.contentView.map(views) ?? []).compactMap(\.toolTip)).filter { !$0.isEmpty }
+    }
+
     static func written(_ value: Any, _ depth: Int = 0) -> [String] {
         func strings(_ value: Any, _ depth: Int) -> [String] {
             if let text = value as? String { return [text] }
@@ -80,6 +94,7 @@ enum CardChild {
         emit("\(place).switch", nodes.filter { $0.1 == .checkBox }.map { "\(ax($0.0, "accessibilityValue") ?? "")" }.joined(separator: "\u{1E}"))
         emit("\(place).written", written(card.body).joined(separator: "\u{1E}"))
         emit("\(place).sentence", panel.autocompleteDestination ?? "")
+        emit("\(place).tips", tips(window).joined(separator: "\u{1E}"))
         emit("\(place).picture", picture(host))
         window.contentView = nil
         window.close()
@@ -96,7 +111,7 @@ enum CardChild {
         let samples = PanelWidgetSamples(stand: stand, chinese: chinese)
         if contents == "least" { samples.empty() }
         ScriptTasks.shared.showSamples(samples.runs(long: false))
-        let whole = panel({ _ in }, in: stand)
+        let whole = panel(states.first { $0.name == contents }?.change ?? { _ in }, in: stand)
         whole.checksOcclusion = false
         whole.prepareWindow = { ($0.alphaValue, $0.ignoresMouseEvents, $0.appearance) = (0, true, NSAppearance(named: .aqua)) }
         whole.visibleFrames = { [CGRect(x: 0, y: 0, width: 1440, height: 800)] }
@@ -111,7 +126,9 @@ enum CardChild {
         }
         emit("\(place).rows", rows.joined(separator: "\u{1E}"))
         emit("\(place).heights", [whole.listHeight, whole.height, whole.heightCap].map { "\($0)" }.joined(separator: "\u{1E}"))
-        emit("\(place).picture", picture(view))
+        emit("\(place).scrolls", views(view).compactMap { $0 as? NSScrollView }
+            .map { "\($0.documentView?.frame.height ?? -1)\u{1F}\($0.contentView.bounds.height)" }.joined(separator: "\u{1E}"))
+        emit("\(place).wholePicture", picture(view))
         whole.closeDropDown()
     }
 }
@@ -124,7 +141,7 @@ MainActor.assumeIsolated {
     for language in ["en", "zh-Hans"] {
         speak(language)
         for state in CardChild.states { CardChild.show("\(language).\(state.name)", CardChild.panel(state.change)) }
-        for contents in ["least", "usual"] { CardChild.showWhole(language, contents) }
+        for contents in ["least", "usual", "tallest", "hiddenWords"] { CardChild.showWhole(language, contents) }
     }
 }
 fflush(stdout)

@@ -67,7 +67,7 @@ struct SettingsImageMemoryTests {
 
     static func end(_ process: Process, samplesBefore: Set<String>) {
         if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-        process.waitUntilExit()
+        for _ in 0..<500 where process.isRunning { usleep(10_000) }
         let made = sampleFolders().subtracting(samplesBefore)
         guard made.count == 1, let name = made.first else { return }
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(name))

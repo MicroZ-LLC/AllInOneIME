@@ -11,8 +11,8 @@ You want to know what an input method with AI does with your text.
 ## What happens
 
 - **Ordinary typing** is not sent while autocomplete and Translate as You Type are off and no plugin or script looks up what you type. Text goes to your AI provider when you run an AI command.
-- **The window in front** goes along only with commands that use it, such as “Ask AI · with what's in front”, `@reply` and `@agent`. The panel names it first.
-- **Autocomplete** is off by default. While it is on, each pause sends a little text around the cursor.
+- **The window in front** goes along only with commands that use it, such as “Ask AI · with what's in front”, `@reply` and `@agent`. The panel names it first. Autocomplete is the exception: while it is on, it sends a chat app's last messages by itself.
+- **Autocomplete** is off by default. While it is on, each pause sends a little text around the cursor. In chat apps it can read, such as Slack and WhatsApp, it also sends the last messages, other people's included.
 - **Translate as You Type** sends what you write to your AI provider to translate it, while you have it on.
 - **Plugins with suggestions** may look up what you type after their prefix, without `@`: `#12` sends `12` to the website the plugin uses. Script extensions and your own Suggestions commands can get it too; they run on your Mac, but a script can send it on. Turn a plugin off in **Settings → Commands → Plugins**, or all suggestions in **Settings → More Settings → Suggestions**. **Apps without AI** does not stop them.
 - **Password fields**: while macOS protects a field with secure input, nothing is sent to the AI. A few apps and web pages do not use it. AllInOneIME recognizes those with the Accessibility permission.

@@ -8,6 +8,8 @@ struct EmptiedBoxReadsAcceptanceTests {
     private static let ways = Result { try ControllerOffMainChild.run("tap-box-ways") }
     private static let boxes = Result { try ControllerOffMainChild.run("tap-box-empty") }
     private static let unread = Result { try ControllerOffMainChild.run("tap-box-unread") }
+    private static let afterReturn = Result { try ControllerOffMainChild.run("tap-box-after-return") }
+    private static let guardedReturn = Result { try ControllerOffMainChild.run("tap-box-guarded-return") }
 
     private func times(_ report: [String: String], sourceLocation: SourceLocation = #_sourceLocation) throws -> [Double] {
         try #require(report["times"], "\(report)", sourceLocation: sourceLocation).split(separator: ",").compactMap { Double($0) }
@@ -44,6 +46,39 @@ struct EmptiedBoxReadsAcceptanceTests {
         #expect(report["notEmptied"] == "character", "\(report)")
     }
 
+    @Test func aClickAloneOpensNothingBeforeAccessibilityAnswered() throws {
+        let report = try Self.ways.get()
+        #expect(report["clickAtOnce"] == "character", "\(report)")
+    }
+
+    @Test(arguments: ["noFocus", "AXSubrole", "AXSelectedTextRange", "AXPosition", "AXSize", "AXNumberOfCharacters", "AXValue",
+                      "AXDOMClassList", "selectedSpace", "codeEditor"])
+    func afterReturnTheListOpensThoughAccessibilityFails(_ part: String) throws {
+        let report = try Self.afterReturn.get()
+        #expect(report["failing.\(part)"] == "list", "\(part) couldn't be read after Return: \(report)")
+    }
+
+    @Test func afterReturnTheListOpensBeforeAccessibilityAnswered() throws {
+        let report = try Self.afterReturn.get()
+        #expect(report["atOnce"] == "list", "\(report)")
+    }
+
+    @Test func afterReturnTextThatALaterReadFindsCounts() throws {
+        let report = try Self.afterReturn.get()
+        #expect(report["filledTheSecondTime"] == "character", "the first read found nothing, the second found text: \(report)")
+        #expect(report["foundTheSecondTime"] == "character", "the first read failed, the second found text: \(report)")
+    }
+
+    @Test(arguments: ["secureInput", "passwordField"])
+    func aReturnInAPasswordFieldOrWithSecureInputOnKeepsNothing(_ guarded: String) throws {
+        let report = try Self.guardedReturn.get()
+        try #require(report["plain.answer"] == "list" && report["plain.fieldAsked"].flatMap { Int($0) } ?? 0 > 0 && report["plain.boxRead"] != "0",
+                     "the premise (without a guard the Return reads the field and the box): \(report)")
+        #expect(report["\(guarded).answer"] == "character", "\(guarded): \(report)")
+        #expect(report["\(guarded).fieldAsked"] == "0", "\(guarded): the Return asked the field: \(report)")
+        #expect(report["\(guarded).boxRead"] == "0", "\(guarded): the box was read: \(report)")
+    }
+
     @Test func theBoxIsReadThreeTimesAfterTheQuestionOffTheMainThread() throws {
         try expectTheThreeReads(try ControllerOffMainChild.run("tap-box-times"), after: "Return")
     }
@@ -57,6 +92,7 @@ struct EmptiedBoxReadsAcceptanceTests {
     @Test func secureInputIsAskedAgainBeforeEachRead() throws {
         let report = try ControllerOffMainChild.run("tap-box-secure")
         #expect(report["readsWhileOn"] == "0", "the box was read with secure input on: \(report)")
+        #expect(report["readsAfterReturn"] == "0", "the box was read after Return with secure input on: \(report)")
         #expect(report["answerWhileOn"] == "character", "an answer with secure input on: \(report)")
         let times = try times(report)
         #expect(times.count == 1 && times.allSatisfy { $0 >= 1 }, "only the third read comes after secure input went off: \(report)")
@@ -67,6 +103,7 @@ struct EmptiedBoxReadsAcceptanceTests {
         let report = try ControllerOffMainChild.run("tap-box-password")
         for name in ["empty", "dots", "space"] {
             #expect(report["\(name).counted"] == "0", "a password field (\(name)) was counted: \(report)")
+            #expect(report["\(name).countedAfterReturn"] == "0", "a password field (\(name)) was counted after Return: \(report)")
             #expect(report["\(name).answer"] == "character", "a password field (\(name)) was told as emptied: \(report)")
         }
     }
@@ -102,6 +139,7 @@ struct EmptiedBoxReadsAcceptanceTests {
     func aBoxThatFailsOneOfTheThreeIsNotEmpty(_ box: String) throws {
         let report = try Self.boxes.get()
         #expect(report["not.\(box)"] == "character", "\(box): \(report)")
+        #expect(report["notAfterReturn.\(box)"] == "character", "\(box), after Return: \(report)")
     }
 
     @Test func upTo64CharactersNobodySeesLeaveABoxEmpty() throws {

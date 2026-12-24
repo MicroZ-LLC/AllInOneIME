@@ -152,7 +152,7 @@ extension AllInOneIMEInputController {
         autocomplete.toolTip = AutocompleteSwitch.store.metrics.summary(language: UIText.language)
             ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         items.append(autocomplete)
-        if let line = AutocompleteSwitch.lineItem(shown) {
+        for line in AutocompleteSwitch.lineItems(shown) {
             line.tag = Self.autocompleteDestinationTag
             items.append(line)
         }

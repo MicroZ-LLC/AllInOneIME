@@ -45,7 +45,8 @@ The general exceptions, the same for every feature:
 ## Reading the conversation or the window
 
 Used by `@reply` and by the row "Ask AI · with what's in front" (for example `@summarise this`). The window is read
-with Accessibility, never the screen. What is read depends on the kind of app:
+with Accessibility, never the screen. What is read depends on the kind of app.
+Autocomplete reads a chat's last messages in its own, lighter way: see [Autocomplete](#autocomplete).
 
 - A chat app gives the messages of the pane you type in. If that pane cannot be read, nothing is read. The rest of the
   window (other chats) is never sent in its place.
@@ -117,6 +118,16 @@ not used again. Settings → More Settings → Privacy → Learned… lists it; 
 | Apps with No AI | No | Never. |
 
 In an app where none of the last 30 suggestions was taken, it stops by itself and says so once.
+
+Messages that go along with a request (with a cloud provider):
+
+| App | State | Notes |
+|---|---|---|
+| Slack, Discord, WhatsApp | By design | The last messages above the field go along, at most 600 characters. |
+| Messages, Telegram, Signal, LINE | By design | As above. Not tested. |
+| Microsoft Teams, Lark / Feishu | No | They show their chat only after a system accessibility switch is on; autocomplete doesn't turn it on at every pause. |
+| WeChat, Zoom | No | They give Accessibility no text. |
+| Mail apps, web pages, all other apps | No | Only the text around the caret goes. |
 
 ## Suggestions and Code
 

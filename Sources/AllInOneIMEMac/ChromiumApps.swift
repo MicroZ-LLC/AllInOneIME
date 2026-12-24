@@ -14,7 +14,7 @@ public enum ChromiumApps {
     public static func isBrowser(_ bundleID: String) -> Bool { ChromiumBrowsers.contains(bundleID) }
 
     static let otherApps: Set<String> = ["com.tencent.xinWeChat"]
-    static let brandedChats: Set<String> = ["com.larksuite.larkapp", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu"]
+    public static let brandedChats: Set<String> = ["com.larksuite.larkapp", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu"]
 
     public static func frameworkNames(in bundle: URL) -> [String]? {
         try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
