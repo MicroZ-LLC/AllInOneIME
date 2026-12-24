@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+
+@Suite(.serialized, .removesItsScratch)
+struct CloudAutocompleteSignInAcceptanceTests {
+    static let told: Result<[String: String], Error> = Result {
+        let child = try MagicKeyNamed.compile("AllInOneIME", harness: MagicKeyNamedHarness.shared + CloudAutocompleteSignInHarness.swift,
+                                              until: "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n")
+        let result = try ReviewUI076Process.run(child, try MagicKeyNamed.arguments([]), repository: MagicKeyNamed.repository, timeout: 180)
+        guard result.status == 0 else {
+            let said = result.output.split(separator: "\n").filter { !$0.hasPrefix("KV\t") }.suffix(20).joined(separator: "\n")
+            throw MagicKeyNamed.Failure(description: "the child failed (exit \(result.status)):\n\(said)")
+        }
+        return ReviewUI076Process.values(result.output)
+    }
+
+    static func value(_ key: String) throws -> String { try #require(try told.get()[key], "the child never told \(key)") }
+
+    static let switches = ["menuSwitch", "cardSwitch", "settingsSwitch"]
+    static let ways = switches + ["menuLine", "cardButton", "settingsButton", "search"]
+    static let starts = ["off", "cli", "present"]
+
+    static func opens(_ key: String) throws {
+        #expect(try value(key + ".clicked") == "true", "\(key): it can't be clicked")
+        #expect(try value(key + ".opened") == "1", "\(key): sign-ins opened")
+    }
+
+    static func staysOff(_ key: String, control: Bool) throws {
+        #expect(try value(key + ".shown") == "false", "\(key)")
+        #expect(try value(key + ".saved").hasSuffix(" false"), "\(key): autocomplete, allowed")
+        if control { #expect(try value(key + ".control").hasPrefix("false "), "\(key): the switch itself") }
+    }
+
+    @Test(arguments: ways, starts)
+    func u2_aClickWhileSignedOutOpensTheSignInAndChangesNothingYet(_ way: String, _ start: String) throws {
+        let key = "\(way).\(start).success"
+        try Self.opens(key)
+        #expect(try Self.value(key + ".during.untouched") == "true", "the settings changed before the sign-in ended")
+        try Self.staysOff(key + ".during", control: Self.switches.contains(way))
+    }
+
+    @Test(arguments: ways, starts)
+    func u2_theSignInItOpenedTurnsAutocompleteOnForThisMac(_ way: String, _ start: String) throws {
+        let key = "\(way).\(start).success"
+        try Self.opens(key)
+        #expect(try Self.value(key + ".after.saved") == "true true", "autocomplete, allowed")
+        #expect(try Self.value(key + ".after.shown") == "true")
+        if Self.switches.contains(way) { #expect(try Self.value(key + ".after.control") == "true true", "the switch itself") }
+    }
+
+    @Test(arguments: ways)
+    func u2_aCLIThatWasChosenStaysChosen(_ way: String) throws {
+        #expect(try Self.value("\(way).cli.success.after.ai") == "hosted true")
+        #expect(try Self.value("\(way).off.success.after.ai") == "hosted false")
+    }
+
+    @Test(arguments: ways)
+    func u2_aCancelledSignInLeavesItOff(_ way: String) throws {
+        let key = "\(way).off.cancelled"
+        try Self.opens(key)
+        #expect(try Self.value(key + ".after.untouched") == "true")
+        #expect(try Self.value(key + ".after.said") == "false", "an error for a sign-in the user cancelled")
+        try Self.staysOff(key + ".after", control: Self.switches.contains(way))
+    }
+
+    @Test(arguments: ["menuSwitch", "settingsSwitch"], ["browserFailed", "anotherState", "tokenRefused", "loginRefused", "notOpened"])
+    func u2_aFailedSignInLeavesItOff(_ way: String, _ end: String) throws {
+        let key = "\(way).off.\(end)"
+        try Self.opens(key)
+        #expect(try Self.value(key + ".after.untouched") == "true")
+        #expect(try Self.value(key + ".after.said") == "true", "nothing says that it failed")
+        try Self.staysOff(key + ".after", control: true)
+    }
+
+    @Test(arguments: ["off", "present", "ended"])
+    func u2_aSignInStartedAtTheAccountNeverTurnsItOn(_ start: String) throws {
+        let key = "accountCard.\(start).success"
+        try Self.opens(key)
+        try Self.staysOff(key + ".after", control: false)
+    }
+
+    @Test(arguments: ["menuSwitch", "settingsSwitch"], ["cancelled", "loginRefused"])
+    func u2_aSignInAtTheAccountAfterOneThatEndedAtTheSwitchDoesNotTurnItOn(_ way: String, _ end: String) throws {
+        let key = "\(way).then.\(end)"
+        try Self.opens(key)
+        try Self.staysOff(key + ".after", control: true)
+        try Self.opens(key + ".elsewhere")
+        try Self.staysOff(key + ".elsewhere.after", control: false)
+    }
+
+    @Test func u2_aSettingChangedWhileTheSignInIsOpenIsKept() throws {
+        #expect(try Self.value("meanwhile.kept") == "true")
+        #expect(try Self.value("settingsSwitch.meanwhile.success.after.saved") == "true true")
+    }
+
+    @Test(arguments: ["on", "cli"])
+    func u3_signingOutTurnsEverySwitchOffAndNoOtherAIStepsIn(_ name: String) throws {
+        for place in ["menu", "card", "settings"] {
+            #expect(try Self.value("signOut.\(name).before.\(place)") == "true true", "the premise: \(place)")
+            #expect(try Self.value("signOut.\(name).after.\(place)") == "false true", "\(place)")
+        }
+        #expect(try Self.value("signOut.\(name).reason") == "true")
+        #expect(try Self.value("signOut.\(name).asks") == "hosted hosted")
+    }
+
+    @Test(arguments: ["on", "cli"])
+    func u2u3_signingInAgainAtTheAccountDoesNotTurnItOn(_ name: String) throws {
+        try Self.opens("signOut.\(name).again")
+        try Self.staysOff("signOut.\(name).again.after", control: false)
+    }
+
+    @Test func u4_usedUpStaysOnAndComesBackByItself() throws {
+        #expect(try Self.value("usedUp.today") == "true true")
+        #expect(try Self.value("usedUp.tomorrow") == "true true true")
+    }
+
+    @Test(arguments: switches + ["search"])
+    func u5_oneClickTurnsItOnAgainForPresentUsers(_ way: String) throws {
+        #expect(try Self.value("oneClick.\(way).before") == "false true", "the premise")
+        #expect(try Self.value("oneClick.\(way).clicked") == "true")
+        #expect(try Self.value("oneClick.\(way).after.saved") == "true true", "autocomplete, allowed")
+        #expect(try Self.value("oneClick.\(way).after.shown") == "true")
+        if way != "search" { #expect(try Self.value("oneClick.\(way).after.control") == "true true", "the switch itself") }
+        #expect(try Self.value("oneClick.opened") == "0", "a sign-in opened for someone who is signed in")
+    }
+
+    @Test(arguments: ["en", "zh-Hans"], [("signedOut", 1), ("offSignedOut", 1), ("cliSignedOut", 1), ("notAgreed", 0), ("on", 0)])
+    func u7_oneProblemRowAsksForTheSignIn(_ language: String, _ state: (name: String, rows: Int)) throws {
+        let key = "rows.\(language).\(state.name)", words = try Self.value(key + ".words").components(separatedBy: "\u{1E}")
+        #expect(try Self.value(key + ".findings") == "true", "the premise")
+        #expect(try Self.value(key) == "\(state.rows)", "\(words)")
+    }
+
+    @Test(arguments: [("en", "Autocomplete now uses AllInOneIME Cloud; turn it on again"), ("zh-Hans", "续写现在用 AllInOneIME Cloud，请重新打开")])
+    func u7_theRowToTurnItOnAgainStays(_ language: String, _ text: String) throws {
+        #expect(try Self.value("rows.\(language).notAgreed.words").contains(text))
+    }
+
+    @Test func theTestsReachNoServerAndNoBrowser() throws {
+        #expect(try Self.value("wire").split(separator: " ").allSatisfy { ["/oauth2/token", "/login", "/me"].contains($0) })
+    }
+
+    @Test func u2_theMenuAndTheCardOpenTheSignInOfTheSettingsWindow() throws {
+        let source = try AuditCSource.code("Sources/AllInOneIME/AutocompleteSwitch+Reason.swift")
+        let show = try AuditCSource.block(source, "static func showSignIn()")
+        #expect(show.contains("spot: .autocomplete") && show.contains("SettingsWindow.shared.settings.signInAtTheSwitch()"), "\(show)")
+        #expect(try AuditCSource.code("Sources/AllInOneIME/AutocompleteOverlay.swift").contains("{ showSignIn() }"))
+    }
+}

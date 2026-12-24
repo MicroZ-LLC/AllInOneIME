@@ -1,5 +1,7 @@
 enum CloudAutocompletePlacesHarness {
-    static let swift = #"""
+    static let swift = places + start
+
+    static let places = #"""
 
 struct Place {
     var name: String
@@ -110,7 +112,7 @@ enum PlacesChild {
         let expected = Autocomplete.switchState(config, asks: config.autocompleteConfig(model.aiFacts), signedIn: place.signedIn,
                                                 cloud: .init(usedUp: place.usedUp))
         func shown() -> AutocompleteSwitch.Shown { AutocompleteSwitch.shown(LiveConfig.current) }
-        pump(8) { shown().reason == expected.reason && shown().available == expected.available && shown().on == expected.on }
+        pump(8) { shown().available && shown().reason == expected.reason && shown().on == expected.on }
         emit("\(key).expected", "\(expected.on) \(expected.available)")
         emit("\(key).shown", "\(shown().on) \(shown().available)")
         emit("\(key).line", shown().line ?? "")
@@ -133,7 +135,7 @@ enum PlacesChild {
         AutocompleteSwitch.cloudState = { Autocomplete.CloudState() }
         let config = write(place, "en")
         let expected = Autocomplete.switchState(config, asks: config, signedIn: place.signedIn)
-        pump(8) { AutocompleteSwitch.shown(LiveConfig.current).reason == expected.reason && AutocompleteSwitch.shown(LiveConfig.current).available == expected.available }
+        pump(8) { AutocompleteSwitch.shown(LiveConfig.current).available && AutocompleteSwitch.shown(LiveConfig.current).reason == expected.reason }
         act()
         guard let after = try? Config.load(from: Config.defaultURL) else { stop("no config after \(name)") }
         emit("consent.\(name)", "\(after.autocomplete) \(after.cloudAutocompleteAllowed)")
@@ -143,6 +145,7 @@ enum PlacesChild {
         guard let controller = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { stop("no input controller") }
         SettingsModel.looksUpKeys = false
         AutocompleteSwitch.foundAnother = {}
+        AutocompleteSwitch.openSignIn = {}
         emit("machine", "\(Platform.current.machineID != nil && Platform.current.machineID == MachineIdentity.syncID())")
         Platform.current.machineID = mac
         Platform.current.secrets = .inMemory()
@@ -173,6 +176,10 @@ enum PlacesChild {
         emit("consent.settingsProviderChanged", "\(changed.config.autocomplete) \(changed.config.cloudAutocompleteAllowed)")
     }
 }
+
+"""#
+
+    static let start = #"""
 
 MainActor.assumeIsolated {
     NSApplication.shared.setActivationPolicy(.accessory)

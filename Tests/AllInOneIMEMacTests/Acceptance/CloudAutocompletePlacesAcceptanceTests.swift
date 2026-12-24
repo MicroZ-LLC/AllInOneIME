@@ -38,9 +38,9 @@ struct CloudAutocompletePlacesAcceptanceTests {
         var testDescription: String { name }
     }
 
-    static let signedOut = [State(name: "signedOut", on: false, available: false, reason: signIn),
-                            State(name: "offSignedOut", on: false, available: false, reason: signIn),
-                            State(name: "cliSignedOut", on: false, available: false, reason: signIn)]
+    static let signedOut = [State(name: "signedOut", on: false, available: true, reason: signIn),
+                            State(name: "offSignedOut", on: false, available: true, reason: signIn),
+                            State(name: "cliSignedOut", on: false, available: true, reason: signIn)]
     static let withAReason = signedOut + [State(name: "notAgreed", on: false, available: true, reason: again),
                                           State(name: "usedUp", on: true, available: true, reason: usedUp)]
     static let fine = [State(name: "on", on: true, available: true), State(name: "cliOn", on: true, available: true),
@@ -49,7 +49,7 @@ struct CloudAutocompletePlacesAcceptanceTests {
     static let others = [State(name: "own", on: true, available: true), State(name: "apple", on: true, available: true)]
 
     @Test(arguments: languages, cloud + others)
-    func r3r4_everySwitchShowsTheSame(_ language: String, _ state: State) throws {
+    func u1u2_everySwitchShowsWhatIsTrueAndCanBeClicked(_ language: String, _ state: State) throws {
         let key = "\(language).\(state.name)", expected = "\(state.on) \(state.available)"
         #expect(try Self.value(key + ".expected") == expected, "the Core")
         #expect(try Self.value(key + ".shown") == expected, "the switch")
@@ -74,10 +74,18 @@ struct CloudAutocompletePlacesAcceptanceTests {
         }
         let line = try Self.value(key + ".line")
         #expect(line.hasPrefix(reason) && line.contains(near), "\(line)")
-        if state.name != "offSignedOut" {
+        if !["signedOut", "offSignedOut"].contains(state.name) {
             let ai = try Self.texts(key + ".ai")
             #expect(Self.says(ai, try #require(Self.title[language]), before: reason) && Self.says(ai, reason, before: near), "Settings, AI: \(ai)")
         }
+    }
+
+    @Test(arguments: languages, ["signedOut", "offSignedOut"])
+    func u7_theAIPageAsksForTheSignInOnlyInTheAccountCard(_ language: String, _ state: String) throws {
+        let ai = try Self.texts("\(language).\(state).ai")
+        let (reason, button) = (try #require(Self.signIn[language]), try #require(Self.settingsButton[language]))
+        #expect(!ai.contains { $0.contains(reason) }, "\(ai)")
+        #expect(ai.filter { $0 == button }.count == 1, "\(ai)")
     }
 
     @Test(arguments: languages, fine)
@@ -135,14 +143,6 @@ struct CloudAutocompletePlacesAcceptanceTests {
             let code = try AuditCSource.code("Sources/AllInOneIME/\(file)")
             #expect(code.range(of: #"(config|\$0|settings)\.autocomplete = "#, options: .regularExpression) == nil, "\(file)")
         }
-    }
-
-    @Test func r3_signingInFromTheSwitchKeepsTheCLIThatWasChosen() throws {
-        let settings = try AuditCSource.code("Sources/AllInOneIME/SettingsWindow.swift")
-        let signIn = try AuditCSource.block(settings, "func signIn(_ method: HostedSignIn.Method")
-        #expect(signIn.range(of: #"if choosing \{ self\.choose\(\.provider\(\.hosted\)\) \}"#, options: .regularExpression) != nil, "\(signIn)")
-        #expect(try AuditCSource.block(settings, "var autocompleteSection: some View").contains("choosing: false"))
-        for function in [signIn, try AuditCSource.block(settings, "func signOut()")] { #expect(function.contains("cloudAccountChanged()"), "\(function)") }
     }
 
     @Test func r7_settingsSearchFindsTheSwitchByTheServiceAndTheSignIn() throws {
