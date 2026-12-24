@@ -15,6 +15,9 @@ enum AIConfigSession {
     static var now: () -> Date = Date.init
     static var environment: (_ typed: String) async -> AIConfig.Environment = { await liveEnvironment(typed: $0) }
     static var openKeyField: (Provider) -> Void = { provider in
+        if provider == .hosted, LiveConfig.current.ai.agent != nil, LiveConfig.current.autocomplete {
+            return SettingsWindow.shared.show(page: SettingsSpot.autocomplete.page, spot: .autocomplete, activating: true)
+        }
         SettingsWindow.shared.show(page: .ai, card: .provider(provider), activating: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             NotificationCenter.default.post(name: .allInOneIMEFocusAPIKey, object: nil, userInfo: ["provider": provider.rawValue])

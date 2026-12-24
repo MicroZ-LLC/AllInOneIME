@@ -153,7 +153,7 @@ extension AllInOneIMEInputController {
             ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         items.append(autocomplete)
         for line in AutocompleteSwitch.lineItems(shown) {
-            line.tag = Self.autocompleteDestinationTag
+            if line.action == nil { line.tag = Self.autocompleteDestinationTag } else { line.target = self }
             items.append(line)
         }
         let after = menu.items.firstIndex { $0.tag == Self.inputsTag }.map { $0 + 1 } ?? menu.items.count
@@ -162,7 +162,11 @@ extension AllInOneIMEInputController {
     }
 
     @objc func toggleAutocomplete(_ sender: Any?) {
-        MainActor.assumeIsolated { _ = AutocompleteSwitch.set(!AutocompleteSwitch.isOn, notify: self) }
+        MainActor.assumeIsolated { _ = AutocompleteSwitch.set(!AutocompleteSwitch.shown(LiveConfig.current).on, notify: self) }
+    }
+
+    @objc func signInForAutocomplete(_ sender: Any?) {
+        MainActor.assumeIsolated { _ = AutocompleteSwitch.set(true, notify: self) }
     }
 
     @objc func setDefaultInput(_ sender: Any?) {

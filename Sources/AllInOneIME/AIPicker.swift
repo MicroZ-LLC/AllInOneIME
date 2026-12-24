@@ -252,7 +252,7 @@ struct AISessionRows: View {
                 Text("⌘⏎").foregroundStyle(.secondary)
             }
         }
-        Text(AIChoice.fallbackNote(model.config.fastProvider(model.aiFacts)))
+        Text(AIChoice.fallbackNote(model.config.fastProvider(model.aiFacts), autocomplete: model.autocompleteState.reason))
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 

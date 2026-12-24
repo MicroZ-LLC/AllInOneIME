@@ -203,12 +203,6 @@ final class SettingsModel: ObservableObject {
         if persists { applyMenuBarIcon(on) }
     }
 
-    func setAutocomplete(_ on: Bool) {
-        config.autocomplete = on
-        save()
-        if persists { AutocompleteSwitch.store.switched(on: on) }
-    }
-
     @Published private(set) var fuzzyBlocked = false
     var applyRimePatch: @MainActor ([String], ChineseCharacters, PinyinScheme, ShapeCode?) -> FuzzyPinyin.Outcome? = { RimeFuzzy.apply($0, characters: $1, scheme: $2, shapeCode: $3) }
     func applyRime() { fuzzyBlocked = applyRimePatch(config.fuzzyPinyin, config.typedChinese, config.typedPinyin, config.typedShapeCode) == .userFile }
@@ -402,7 +396,7 @@ final class SettingsModel: ObservableObject {
         }
     }
 
-    @Published private(set) var account: HostedAccount?
+    @Published var account: HostedAccount?
     @Published private(set) var accountBusy = false
     @Published private(set) var accountError: String?
     private var authSession: ASWebAuthenticationSession?
@@ -413,7 +407,9 @@ final class SettingsModel: ObservableObject {
         Task { [weak self] in
             do {
                 let account = try await HostedAccount.current()
+                let changed = self?.changes(account) == true
                 self?.account = account
+                if changed { self?.cloudAccountChanged() }
                 self?.accountError = nil
             } catch {
                 self?.accountError = UIText.describe(error)
@@ -421,7 +417,7 @@ final class SettingsModel: ObservableObject {
         }
     }
 
-    func signIn(_ method: HostedSignIn.Method) {
+    func signIn(_ method: HostedSignIn.Method, choosing: Bool = true) {
         let signIn = HostedSignIn()
         accountBusy = true
         accountError = nil
@@ -443,7 +439,9 @@ final class SettingsModel: ObservableObject {
                 do {
                     let idToken = try await signIn.idToken(for: code)
                     self.account = try await HostedAccount.signIn(idToken: idToken)
-                    self.choose(.provider(.hosted))
+                    if choosing { self.choose(.provider(.hosted)) }
+                    self.signedIn(atTheSwitch: !choosing)
+                    self.cloudAccountChanged()
                 } catch {
                     self.accountError = UIText.describe(error)
                 }
@@ -461,16 +459,7 @@ final class SettingsModel: ObservableObject {
     func signOut() {
         try? HostedAccount.signOut()
         account = nil
-    }
-
-    func subscribe() {
-        guard let account, let sub = account.sub, let url = HostedService.checkoutURL(sub: sub, email: account.email) else { return }
-        NSWorkspace.shared.openWithoutWaiting(url)
-    }
-
-    func manageSubscription() {
-        guard let url = URL(string: HostedService.portalLink), !HostedService.portalLink.isEmpty else { return }
-        NSWorkspace.shared.openWithoutWaiting(url)
+        cloudAccountChanged()
     }
 
     @Published var plugins: [InstalledPlugin] = []
@@ -1058,23 +1047,29 @@ struct SettingsView: View {
     }
 
     @ViewBuilder var autocompleteSection: some View {
+        let state = model.autocompleteState
         Section {
-            Toggle(isOn: Binding(get: { model.config.autocomplete && model.fastConfig != nil }, set: { model.setAutocomplete($0) })) {
+            Toggle(isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SettingsSpot.autocomplete.title)
                     Text(SettingsSpot.autocomplete.note ?? "").font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let fast = model.fastConfig, let destination = AutocompleteSwitch.destination(fast) {
+                    if let reason = state.reason {
+                        HStack {
+                            Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                            if reason == .signIn { signInButtons(choosing: false).controlSize(.small) }
+                        }
+                        if reason == .signIn, let error = model.accountError {
+                            Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if let fast = model.autocompleteConfig, let destination = AutocompleteSwitch.destination(fast) {
                         Text(destination).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
-            .disabled(model.fastConfig == nil)
+            .disabled(!model.canSwitchAutocomplete)
             .settingsRow(.autocomplete, shown: model.spot)
-            if model.fastConfig == nil {
-                Text(tr("选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）", "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)"))
-                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            }
         }
         .disabled(!model.canSave)
     }
@@ -1871,13 +1866,7 @@ struct SettingsView: View {
                     "The day's free requests are used first, then the subscription's. Payment happens in the browser; click Refresh afterwards."))
                 .font(.caption).foregroundStyle(.secondary)
         } else {
-            HStack {
-                if HostedService.googleEnabled {
-                    Button(tr("用 Google 登录", "Sign in with Google")) { model.signIn(.google) }.disabled(model.accountBusy)
-                }
-                Button(tr("用邮箱登录 / 注册", "Sign in / Sign up with Email")) { model.signIn(.email) }.disabled(model.accountBusy)
-                if model.accountBusy { ProgressView().controlSize(.small) }
-            }
+            HStack { signInButtons(choosing: true) }
             Text(tr("登录后每天免费 200 次，不用自己的 AWS 或 API key。",
                     "Signed in, you get 200 free requests a day, without an AWS account or API key of your own."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -2118,7 +2107,7 @@ final class SettingsWindow {
 
 final class AuthPresenter: NSObject, ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        MainActor.assumeIsolated { NSApp.keyWindow ?? NSApp.windows.first ?? ASPresentationAnchor() }
+        MainActor.assumeIsolated { NSApp.keyWindow ?? SettingsWindow.shared.window ?? NSApp.windows.first ?? ASPresentationAnchor() }
     }
 }
 

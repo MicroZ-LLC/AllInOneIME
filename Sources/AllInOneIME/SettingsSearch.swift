@@ -181,7 +181,7 @@ extension SettingsSpot {
         case .aiCommands: return "AI 命令 ai commands @improve @translate improve translate prompt preset polish rewrite style 润色 翻译 改写 风格 提示词 预设"
         case .improveTranslates: return "improve translate restore default 润色 翻译 恢复默认"
         case .jargonList: return "jargon terms team 黑话 术语 团队"
-        case .autocomplete: return "autocomplete continue ghost gray tab 续写 灰字"
+        case .autocomplete: return "autocomplete continue ghost gray tab cloud sign in 续写 灰字 云 登录"
         case .suggestions: return "suggestions completions plugins # issues github code snippets 建议 补全 插件"
         case .suggestionsInsert: return "insert id title link 插入 标题 链接"
         case .appInserts: return "apps per-app insert off 每个 应用 插入 关闭"

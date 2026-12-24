@@ -81,6 +81,7 @@ final class PanelStandIns {
         sources.autocompleteModel = { tr("本机 Apple Intelligence", "Apple Intelligence on this Mac") }
         sources.autocompleteAvailable = { true }
         sources.autocompleteDestination = { nil }
+        sources.autocompleteReason = { nil }
         sources.commandTrigger = { self.commandTrigger }
         sources.weekStats = { self.week }
         return sources

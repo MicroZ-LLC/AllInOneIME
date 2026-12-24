@@ -40,9 +40,10 @@ extension SettingsView {
     }
 
     @ViewBuilder private var autocompleteDestinationSection: some View {
-        if model.config.autocomplete, let fast = model.fastConfig, case .cloud = Autocomplete.route(fast),
-           let destination = AutocompleteSwitch.destination(fast) {
-            Section { titled(SettingsSpot.autocomplete.title, destination) }
+        let reason = model.autocompleteState.reason
+        if model.config.autocomplete, reason != .signIn, let asks = model.autocompleteConfig, case .cloud = Autocomplete.route(asks),
+           let line = AutocompleteSwitch.line(reason, asks) {
+            Section { titled(SettingsSpot.autocomplete.title, line) }
         }
     }
 

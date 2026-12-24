@@ -4914,53 +4914,6 @@
         }
       }
     },
-    "A few minutes of pauses would use up AllInOneIME Cloud's free requests for the day, and your @ commands would fail" : {
-      "comment" : "AllInOneIME 云每天的免费次数，停顿几分钟就会用完，当天的 @ 命令就用不了了",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein paar Minuten Pausen würden die täglichen Gratis-Anfragen von AllInOneIME Cloud aufbrauchen, und deine @-Befehle würden fehlschlagen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unos minutos de pausas agotarían las solicitudes gratuitas del día de AllInOneIME Cloud, y tus comandos @ fallarían"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quelques minutes de pauses épuiseraient les requêtes gratuites du jour d’AllInOneIME Cloud, et vos commandes @ échoueraient"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数分間の一時停止でAllInOneIME Cloudのその日の無料リクエストを使い切り、@コマンドが使えなくなります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "몇 분만 멈춰도 AllInOneIME Cloud의 하루 무료 요청을 다 써서 @ 명령이 실패하게 됩니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alguns minutos de pausas esgotariam as solicitações gratuitas do dia do AllInOneIME Cloud, e seus comandos @ falhariam"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIME Cloud 每天的免費次數，停頓幾分鐘就會用完，當天的 @ 指令就無法使用了"
-          }
-        }
-      }
-    },
     "A key combination opens the commands anywhere. ⌘Space belongs to Spotlight or Raycast and never reaches an input method." : {
       "comment" : "组合键在哪里都能打开命令。⌘空格归聚焦或 Raycast 所有，到不了输入法。",
       "extractionState" : "stale",
@@ -10400,53 +10353,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "續寫已開啟，但本機的 Apple Intelligence 無法使用，不會出現灰字："
-          }
-        }
-      }
-    },
-    "Autocomplete on: " : {
-      "comment" : "续写 已开启：",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autovervollständigen an: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar activado: "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Complétion automatique activée : "
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "オートコンプリート：オン："
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "자동 완성 켜짐: "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autocompletar ativado: "
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "續寫已開啟："
           }
         }
       }
@@ -50755,53 +50661,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開著編碼模式時，所有裝好的語言包都會用上（輸入框分不出是哪種語言）。"
-          }
-        }
-      }
-    },
-    "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)" : {
-      "comment" : "选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit einer CLI und ohne schnellere KI läuft Autovervollständigen nicht (Einstellungen → KI)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con una CLI elegida y sin una IA más rápida, autocompletar no funciona (Ajustes → IA)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avec une CLI choisie et sans IA plus rapide, la complétion automatique ne fonctionne pas (Réglages → IA)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLIを選んでいて、より速いAIがないときは、オートコンプリートは動きません（設定 → AI）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CLI를 골랐고 더 빠른 AI가 없으면 자동 완성은 작동하지 않습니다(설정 → AI)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Com uma CLI escolhida e sem IA mais rápida, o autocompletar não funciona (Ajustes → IA)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選了 CLI、又沒有更快的 AI 時，續寫不會執行（設定 →「AI」）"
           }
         }
       }

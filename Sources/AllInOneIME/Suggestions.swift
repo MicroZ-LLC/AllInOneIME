@@ -271,7 +271,7 @@ extension AllInOneIMEInputController {
                           "Plugins' completions (#12 → a GitHub issue, say) and Code's keywords and snippets: Tab inserts")
         let after = menu.items.lastIndex {
             $0.action == #selector(toggleAutocomplete(_:)) || $0.tag == Self.autocompleteDestinationTag
-                || $0.tag == Self.inputsTag
+                || $0.tag == Self.inputsTag || $0.action == #selector(signInForAutocomplete(_:))
         }.map { $0 + 1 } ?? menu.items.count
         menu.insertItem(item, at: after)
         return menu
