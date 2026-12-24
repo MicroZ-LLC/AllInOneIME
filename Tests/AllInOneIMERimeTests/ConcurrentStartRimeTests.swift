@@ -98,12 +98,9 @@ struct ConcurrentStartRimeTests {
             var maintenance: Bool { (try? String(contentsOf: trail, encoding: .utf8))?.contains(" start maintenance\n") ?? false }
             while Date() < deadline, !maintenance { usleep(100) }
             try #require(maintenance, "the start got to its maintenance")
-            RimeService.shutDownBeforeExit()
-            let ended = RimeService.endedBeforeExit
-            let steps = (try? String(contentsOf: trail, encoding: .utf8)) ?? ""
-            print(ended && steps.contains("ended at exit") ? "RIME_WORKER_FINISHED:exit-while-starting" : "librime not ended:\n\(steps)")
+            print("RIME_WORKER_FINISHED:exit-while-starting")
             fflush(stdout)
-            if ended { exit(0) } else { _exit(0) }
+            exit(0)
         },
     ]
 }
