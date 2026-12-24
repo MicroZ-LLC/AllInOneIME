@@ -56,9 +56,7 @@ struct AutocompleteChatSettingsAcceptanceTests {
         [(true, true), (true, false), (false, true), (false, false)].map { State(language: language, window: $0.0, hiding: $0.1) }
     }
 
-    static let onThisMac = ["en", "zh"].flatMap { language in
-        [Provider.apple, .hosted].map { State(language: language, provider: $0) }
-    }
+    static let onThisMac = ["en", "zh"].map { State(language: $0, provider: .apple) }
 
     func told(_ state: State) throws -> Child.Told {
         try #require(try Child.report.get()[state.key], "the child told nothing for \(state.key)")
@@ -125,8 +123,7 @@ struct AutocompleteChatSettingsAcceptanceTests {
         let all = (told.common + told.card).map(\.text) + told.menu.map(\.title) + [told.afterChange]
         let words = state.language == "en" ? ["Each pause sends", "the last messages go too"] : ["每次停顿会把", "最近的几条消息也一起发"]
         #expect(!all.contains { text in words.contains { text.contains($0) } }, "\(all)")
-        #expect(told.menu.filter(\.destination).count == (state.provider == .hosted ? 1 : 0), "\(told.menu.map(\.title))")
-        if state.provider == .apple { #expect(told.afterChange == "") }
+        #expect(told.menu.filter(\.destination).isEmpty && told.afterChange.isEmpty, "\(told.menu.map(\.title))")
     }
 
     @Test(arguments: ["en", "zh"])
@@ -166,9 +163,7 @@ struct AutocompleteChatSettingsAcceptanceTests {
     @Test(arguments: ["en", "zh"])
     func v6_settingsAISaysNothingOfItWhenAutocompleteIsOffOrStaysOnThisMac(language: String) throws {
         let off = [State(language: language, autocomplete: false)]
-            + [Provider.apple, .hosted].flatMap { provider in
-                [true, false].map { State(language: language, autocomplete: $0, provider: provider) }
-            }
+            + [true, false].map { State(language: language, autocomplete: $0, provider: .apple) }
         for state in off {
             let shown = try told(state).ai.map(\.text)
             let title = language == "en" ? "Autocomplete (Beta)" : "续写（Beta）"

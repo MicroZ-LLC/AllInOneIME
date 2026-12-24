@@ -12,7 +12,7 @@ enum AutocompleteChatSpecTexts {
 
     static let privacyItem: [Text] = [
         Text("part 1 of the Autocomplete item", "docs/privacy.md",
-             #"Autocomplete (off by default) works after each pause. It reads the text around the caret: up to 1,500 characters before it and 200 after it. Of that it sends the caret's line, up to 200 characters before it in the same language and up to 200 after it to the AI provider you picked in Settings, the one commands use. With Apple Intelligence or AllInOneIME Cloud picked, the text stays on this Mac (Apple Intelligence; never AllInOneIME Cloud), and Autocomplete reads no messages."#),
+             #"Autocomplete (off by default) works after each pause. It reads the text around the caret: up to 1,500 characters before it and 200 after it. Of that it sends the caret's line, up to 200 characters before it in the same language and up to 200 after it to the AI provider you picked in Settings, the one commands use. AllInOneIME Cloud is such a provider too: it needs a sign-in, and Autocomplete has to be turned on for it once on each Mac. With Apple Intelligence picked, the text stays on this Mac, and Autocomplete reads no messages."#),
         Text("part 2 of the Autocomplete item", "docs/privacy.md",
              #"In a chat app it can read (Slack, Discord, WhatsApp; by design also Messages, Telegram, Signal and LINE) it also sends the last messages above the field, other people's included (0.7.9). You press no key for this. At most 600 characters of messages go with one request, as the app shows them, with names and times. They are the last rows of the list above the field, in the same part of the window."#),
         Text("part 3 of the Autocomplete item", "docs/privacy.md",
@@ -28,7 +28,7 @@ enum AutocompleteChatSpecTexts {
         Text("part 8 of the Autocomplete item", "docs/privacy.md",
              #"To stop the messages only, turn off "@ reads the window in front and the Chrome page" (then @ does not read the window either). To stop it in one app, turn on No AI for that app. To stop all of it, turn off Autocomplete. An app that an earlier version set to always keeps Autocomplete, without messages, until you remove that in Settings → More Settings → Advanced → Previous per-app settings."#),
         Text("part 1 of the Autocomplete item", "docs/zh-CN/privacy.md",
-             #"续写（默认关）在每次停顿后工作。它读光标前后的文字：前面最多 1,500 字，后面最多 200 字；把其中光标所在行、它前面同一语言的最多 200 字和光标后最多 200 字，发给你在设置里选的 AI 服务（命令用的那个）。选的是 Apple Intelligence 或 AllInOneIME 云时，文字留在这台 Mac 上（用 Apple Intelligence，从不发给 AllInOneIME 云），续写也不读消息。"#),
+             #"续写（默认关）在每次停顿后工作。它读光标前后的文字：前面最多 1,500 字，后面最多 200 字；把其中光标所在行、它前面同一语言的最多 200 字和光标后最多 200 字，发给你在设置里选的 AI 服务（命令用的那个）。AllInOneIME 云也是这样的服务：要先登录，并在每台 Mac 上为它打开一次续写。选的是 Apple Intelligence 时，文字留在这台 Mac 上，续写也不读消息。"#),
         Text("part 2 of the Autocomplete item", "docs/zh-CN/privacy.md",
              #"在读得到消息的聊天 App（Slack、Discord、WhatsApp；按设计还有「信息」、Telegram、Signal 和 LINE）里，它还会发送输入框上面最近的几条消息，包括别人发的（0.7.9）。这不需要你按任何键。一次请求最多带 600 字的消息，按 App 显示的样子，带着名字和时间。它们是窗口同一部分里、输入框上面那个列表的最后几行。"#),
         Text("part 3 of the Autocomplete item", "docs/zh-CN/privacy.md",
@@ -154,7 +154,7 @@ enum AutocompleteChatSpecTexts {
                words: #"- Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's included) to your AI provider, with sensitive information hidden first when that is turned on. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns the messages off."#,
                released: Released(start: "Autocomplete knows what you answer:", facts: [
                    ["AI provider of your own", "last messages above the field", "600 characters", "other people's included", "sensitive information hidden first"],
-                   ["AllInOneIME Cloud", "Apple Intelligence", "stays on this Mac", "reads no messages"],
+                   ["Apple Intelligence", "stays on this Mac", "reads no messages"],
                    ["Autocomplete stays off by default"],
                    ["@ reads the window in front and the Chrome page", "turns the messages off"],
                ])),
@@ -163,7 +163,7 @@ enum AutocompleteChatSpecTexts {
                released: Released(start: "续写知道你在回复什么：", facts: [
                    ["你自己的 AI 服务", "输入框上面最近的几条消息", "600 字", "包括别人发的"],
                    ["发送前隐藏敏感信息", "先隐藏敏感信息"],
-                   ["AllInOneIME 云", "Apple Intelligence", "只在这台 Mac 上", "不读这些消息"],
+                   ["Apple Intelligence", "只在这台 Mac 上", "不读这些消息"],
                    ["续写默认仍然关闭"],
                    ["@ 读眼前的窗口和 Chrome 的网页", "关掉消息"],
                ])),

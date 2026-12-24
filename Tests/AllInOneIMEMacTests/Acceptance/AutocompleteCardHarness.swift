@@ -18,7 +18,6 @@ enum CardChild {
         ("noModel", { $0.modelId = "" }),
         ("tallest", tallest),
         ("apple", { ($0.provider, $0.autocomplete) = (.apple, false) }),
-        ("cloud", { ($0.provider, $0.autocomplete) = (.hosted, false) }),
     ]
 
     static func panel(_ change: (inout Config) -> Void, in stand: PanelStandIns? = nil) -> FloatingPanel {

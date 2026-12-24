@@ -90,12 +90,11 @@ struct AutocompleteCardAcceptanceTests {
         #expect(!same, "the card looks the same when hidden words are taken out before the text goes")
     }
 
-    @Test(arguments: [("en", "Model: Apple Intelligence on this Mac"), ("zh-Hans", "模型：本机 Apple Intelligence")], ["apple", "cloud"])
-    func whatRunsOnThisMacKeepsItsModelLine(_ words: (language: String, line: String), _ state: String) throws {
-        let heard = try Self.texts(words.language, state, "heard")
-        #expect(heard.filter { $0 == words.line }.count == 1, "\(state): \(heard)")
-        let sentence = try Self.value(words.language, state, "sentence")
-        #expect(sentence.isEmpty == (state == "apple") && (sentence.isEmpty || heard.contains(sentence)), "\(state): \(heard)")
+    @Test(arguments: [("en", "Model: Apple Intelligence on this Mac"), ("zh-Hans", "模型：本机 Apple Intelligence")])
+    func whatRunsOnThisMacKeepsItsModelLine(_ words: (language: String, line: String)) throws {
+        let heard = try Self.texts(words.language, "apple", "heard")
+        #expect(heard.filter { $0 == words.line }.count == 1, "\(heard)")
+        #expect(try Self.value(words.language, "apple", "sentence").isEmpty, "\(heard)")
     }
 
     @Test(arguments: [("en", "Background Commands"), ("zh-Hans", "后台命令")], ["least", "usual", "tallest", "hiddenWords"])
