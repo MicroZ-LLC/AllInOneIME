@@ -104,6 +104,8 @@ enum EmptiedBoxHarness {
             case "tap-box-password": password()
             case "tap-box-password-later": passwordLater()
             case "tap-box-unread": unread()
+            case "tap-box-after-return": afterReturn()
+            case "tap-box-guarded-return": guardedReturn()
             default: exit(3)
             }
         }
@@ -130,7 +132,9 @@ enum EmptiedBoxHarness {
             controller.deactivateServer(field)
             field.insertText("", replacementRange: NSRange(location: 0, length: field.length()))
             FakeBox.show(box(sent, caret: sent.count))
+            controller.services.emptiedUnseen = { _ in false }
             controller.activateServer(field)
+            controller.services.emptiedUnseen = { _ in true }
             AllInOneIMEInputController.pointerOwner = nil
             OffMain.pump(0.05)
             for letter in sent {
@@ -167,6 +171,14 @@ enum EmptiedBoxHarness {
             passedOn()
         }
 
+        static func click(_ shown: FakeBox.Shown = .init()) {
+            typeText()
+            FakeBox.show(shown)
+            FakeBox.clearReads()
+            asked = now
+            controller.pointerDown()
+        }
+
         static func magicKey() -> String {
             let taken = key("@", 19, .shift, plain: "2"), open = controller.composer.isComposing
             controller.deactivateServer(field)
@@ -185,13 +197,12 @@ enum EmptiedBoxHarness {
                 answered()
                 OffMain.say(name, magicKey())
             }
-            typeText()
-            FakeBox.show(.init())
-            FakeBox.clearReads()
-            asked = now
-            controller.pointerDown()
+            click()
             answered()
             OffMain.say("click", magicKey())
+
+            click()
+            OffMain.say("clickAtOnce", magicKey())
 
             typeText()
             controller.deactivateServer(field)
@@ -224,10 +235,15 @@ enum EmptiedBoxHarness {
                 ("narrow", box(width: 39)), ("low", box(height: 11))]
             for (kind, boxes) in [("empty", empty), ("not", not)] {
                 for (name, shown) in boxes {
-                    send(shown)
+                    click(shown)
                     answered()
                     OffMain.say("\(kind).\(name)", magicKey())
                 }
+            }
+            for (name, shown) in not {
+                send(shown)
+                answered()
+                OffMain.say("notAfterReturn.\(name)", magicKey())
             }
         }
 
@@ -235,7 +251,7 @@ enum EmptiedBoxHarness {
             let boxes = [("zeroWidthSpaces", "\u{200B}\u{200B}\u{200B}"), ("lineBreaks", "\n\n\n"), ("mixed", "\u{FEFF}\u{200B}\n"),
                          ("64", String(repeating: "\u{200B}", count: 64)), ("65", String(repeating: "\u{200B}", count: 65))]
             for (name, text) in boxes {
-                send(box(text))
+                click(box(text))
                 answered()
                 OffMain.say(name, magicKey())
             }
@@ -262,18 +278,34 @@ enum EmptiedBoxHarness {
             say(Array(FakeBox.reads().dropFirst(before)), since: clicked)
         }
 
+        static func secureInputOnForTheReads(_ times: Int = .max) {
+            let asks = OSAllocatedUnfairLock(initialState: 0)
+            SecureInput.probe = {
+                guard !Thread.isMainThread else { return nil }
+                let ask = asks.withLock { asks -> Int in
+                    asks += 1
+                    return asks
+                }
+                return ask <= times ? { -1 } : nil
+            }
+        }
+
+        static var allReads: Int { FakeBox.reads(["AXNumberOfCharacters", "AXValue", "AXSelectedTextRange"]).count }
+
         static func secure() {
+            secureInputOnForTheReads()
             send()
-            SecureInput.probe = { { -1 } }
             wait(1.3)
-            OffMain.say("readsWhileOn", FakeBox.reads(["AXNumberOfCharacters", "AXValue", "AXSelectedTextRange"]).count)
-            SecureInput.probe = { nil }
+            OffMain.say("readsAfterReturn", allReads)
+
+            secureInputOnForTheReads()
+            click()
+            wait(1.3)
+            OffMain.say("readsWhileOn", allReads)
             OffMain.say("answerWhileOn", magicKey())
 
-            send()
-            SecureInput.probe = { { -1 } }
-            wait(0.7)
-            SecureInput.probe = { nil }
+            secureInputOnForTheReads(2)
+            click()
             answered()
             wait(1.5)
             say(FakeBox.reads(), since: asked)
@@ -282,10 +314,14 @@ enum EmptiedBoxHarness {
 
         static func password() {
             for (name, text) in [("empty", ""), ("dots", "\u{2022}\u{2022}"), ("space", " ")] {
+                click(.init(text: text, password: true))
+                wait(1.3)
+                OffMain.say("\(name).counted", allReads)
+                OffMain.say("\(name).answer", magicKey())
+
                 send(.init(text: text, password: true))
                 wait(1.3)
-                OffMain.say("\(name).counted", FakeBox.reads(["AXNumberOfCharacters", "AXValue", "AXSelectedTextRange"]).count)
-                OffMain.say("\(name).answer", magicKey())
+                OffMain.say("\(name).countedAfterReturn", allReads)
             }
         }
 
@@ -299,37 +335,82 @@ enum EmptiedBoxHarness {
             OffMain.say("counted", FakeBox.reads(["AXNumberOfCharacters", "AXValue"]).count)
         }
 
+        static var unreadable: [(String, FakeBox.Shown)] {
+            let failing = ["AXSubrole", "AXSelectedTextRange", "AXPosition", "AXSize", "AXNumberOfCharacters", "AXDOMClassList"]
+            return failing.map { ($0, .init(failing: [$0])) } + [
+                ("noFocus", .init(focused: false)), ("AXValue", .init(text: "\n", failing: ["AXValue"])),
+                ("selectedSpace", .init(text: " ", selected: 1)), ("codeEditor", .init(classes: ["native-edit-context", "monaco-editor"])),
+            ]
+        }
+
         static func unread() {
-            var unread: [(String, FakeBox.Shown)] = [("noFocus", .init(focused: false))]
-            for name in ["AXSubrole", "AXSelectedTextRange", "AXPosition", "AXSize", "AXNumberOfCharacters", "AXDOMClassList"] {
-                unread.append((name, .init(failing: [name])))
-            }
-            unread.append(("AXValue", .init(text: "\n", failing: ["AXValue"])))
-            unread.append(("selectedSpace", .init(text: " ", selected: 1)))
-            unread.append(("codeEditor", .init(classes: ["native-edit-context", "monaco-editor"])))
-            for (name, shown) in unread {
-                send(shown)
+            for (name, shown) in unreadable {
+                click(shown)
                 wait(0.6)
                 OffMain.say("never.\(name)", magicKey())
 
-                send(box(shown.text))
+                click(box(shown.text))
                 answered(reads: 1, name == "AXValue" ? "AXValue" : "AXNumberOfCharacters", within: 0.15)
                 FakeBox.show(shown)
                 wait(0.6)
                 OffMain.say("later.\(name)", magicKey())
             }
-            send(.init(failing: ["AXSelectedTextRange"]))
+            click(.init(failing: ["AXSelectedTextRange"]))
             wait(0.25)
             FakeBox.show(.init())
             answered()
             OffMain.say("readTheSecondTime", magicKey())
 
-            send()
+            click()
+            filled("filledTheSecondTime")
+        }
+
+        static func filled(_ name: String) {
             answered(within: 0.15)
             let reads = FakeBox.reads(["AXSelectedTextRange"]).count
             FakeBox.show(box("x", caret: 1))
             answered(reads: reads + 1)
-            OffMain.say("filledTheSecondTime", magicKey())
+            OffMain.say(name, magicKey())
+        }
+
+        static func afterReturn() {
+            for (name, shown) in unreadable {
+                send(shown)
+                wait(0.6)
+                OffMain.say("failing.\(name)", magicKey())
+            }
+            send()
+            OffMain.say("atOnce", magicKey())
+            send()
+            filled("filledTheSecondTime")
+            send(.init(failing: ["AXSelectedTextRange"]))
+            wait(0.25)
+            FakeBox.show(box(sent, caret: sent.count))
+            answered()
+            OffMain.say("foundTheSecondTime", magicKey())
+        }
+
+        static func returned(_ name: String, before prepare: () -> Void = {}, after: () -> Void = {}) {
+            typeText()
+            FakeBox.show(.init())
+            prepare()
+            let before = field.asked
+            passedOn()
+            OffMain.say("\(name).fieldAsked", field.asked - before)
+            after()
+            wait(1.3)
+            OffMain.say("\(name).boxRead", allReads)
+            OffMain.say("\(name).answer", magicKey())
+        }
+
+        static func guardedReturn() {
+            returned("plain")
+            returned("secureInput", before: {
+                SecureInput.probe = { { -1 } }
+                guard !key("x", 7) else { exit(3) }
+            }, after: { SecureInput.probe = { nil } })
+            controller.passwordField = { true }
+            returned("passwordField")
         }
     }
     """#
