@@ -131,9 +131,11 @@ struct CloudAutocompleteSignInAcceptanceTests {
         #expect(try Self.value(key) == "\(state.rows)", "\(words)")
     }
 
-    @Test(arguments: [("en", "Autocomplete now uses AllInOneIME Cloud; turn it on again"), ("zh-Hans", "续写现在用 AllInOneIME Cloud，请重新打开")])
-    func u7_theRowToTurnItOnAgainStays(_ language: String, _ text: String) throws {
-        #expect(try Self.value("rows.\(language).notAgreed.words").contains(text))
+    @Test(arguments: [("en", ["Now uses AllInOneIME Cloud. Each pause sends the text near the caret to AllInOneIME Cloud", "Turn On"]),
+                      ("zh-Hans", ["现在用 AllInOneIME Cloud。每次停顿会把光标附近的文字发给 AllInOneIME Cloud", "打开"])])
+    func u7_theRowToTurnItOnAgainSaysWhereTheTextGoesAndTurnsItOn(_ language: String, _ texts: [String]) throws {
+        let words = try Self.value("rows.\(language).notAgreed.words")
+        for text in texts { #expect(words.contains(text), "\(words)") }
     }
 
     @Test func theTestsReachNoServerAndNoBrowser() throws {

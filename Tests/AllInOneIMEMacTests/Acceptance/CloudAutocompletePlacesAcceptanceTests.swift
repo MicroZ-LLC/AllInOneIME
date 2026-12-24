@@ -76,7 +76,8 @@ struct CloudAutocompletePlacesAcceptanceTests {
         #expect(line.hasPrefix(reason) && line.contains(near), "\(line)")
         if !["signedOut", "offSignedOut"].contains(state.name) {
             let ai = try Self.texts(key + ".ai")
-            #expect(Self.says(ai, try #require(Self.title[language]), before: reason) && Self.says(ai, reason, before: near), "Settings, AI: \(ai)")
+            #expect(Self.says(ai, try #require(Self.title[language]), before: near), "Settings, AI: \(ai)")
+            #expect(!ai.joined(separator: "\n").contains(reason), "Settings, AI, says it only in the problem row: \(ai)")
         }
     }
 
@@ -96,6 +97,8 @@ struct CloudAutocompletePlacesAcceptanceTests {
             #expect(texts.contains(near) && texts.contains(messages), "\(place): \(texts)")
             for reason in [Self.signIn, Self.again, Self.usedUp] { #expect(!texts.contains(try #require(reason[language])), "\(place): \(texts)") }
         }
+        let card = try Self.texts(key + ".card").joined(separator: "\n")
+        for hint in ["Tab takes it", "按 Tab 接受"] { #expect(!card.contains(hint), "\(card)") }
         let ai = try Self.texts(key + ".ai").joined(separator: "\n")
         #expect(ai.contains(near) == state.on, "Settings, AI: \(ai)")
     }
