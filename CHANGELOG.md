@@ -48,6 +48,7 @@ English | [中文](CHANGELOG.zh-CN.md)
   sensitive information hidden first when that is turned on. With Apple Intelligence, autocomplete stays on this Mac and
   reads no messages. Autocomplete stays off by default. Settings → More Settings → Privacy → "@ reads the window in
   front and the Chrome page" turns the messages off.
+- Settings → Common → Autocomplete shows how it works: point at the ⓘ beside its name, or click it, for a small example.
 
 ### Changed
 

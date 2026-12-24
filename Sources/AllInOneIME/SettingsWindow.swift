@@ -1051,7 +1051,7 @@ struct SettingsView: View {
         Section {
             Toggle(isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(SettingsSpot.autocomplete.title)
+                    AutocompleteExampleTitle(title: Text(SettingsSpot.autocomplete.title))
                     Text(SettingsSpot.autocomplete.note ?? "").font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let reason = state.reason {
