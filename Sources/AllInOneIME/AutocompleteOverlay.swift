@@ -208,7 +208,7 @@ enum AutocompleteSwitch {
         let state = Autocomplete.switchState(config, asks: route?.asks, signedIn: route?.signedIn == true, cloud: cloudState())
         let reason = looked ? state.reason : nil
         return Shown(on: looked && state.on, model: route.map { modelName($0.asks) }, line: line(reason, route?.asks),
-                     fast: route?.asks, available: looked && (state.available || reason == .signIn), reason: reason)
+                     fast: route?.asks, available: looked && state.available, reason: reason)
     }
 
     static func lacksModel(_ config: Config, ask: () -> AppleModelAvailability = { AppleModel.system.availability }) -> Bool {

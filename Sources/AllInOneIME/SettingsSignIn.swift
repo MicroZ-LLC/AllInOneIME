@@ -22,10 +22,7 @@ extension SettingsModel {
         if persists { AutocompleteSwitch.store.switched(on: on) }
     }
 
-    var canSwitchAutocomplete: Bool {
-        let state = autocompleteState
-        return !accountBusy && (state.available || state.reason == .signIn)
-    }
+    var canSwitchAutocomplete: Bool { !accountBusy && autocompleteState.available }
 
     func switchAutocomplete(_ on: Bool) {
         if on, autocompleteState.reason == .signIn { signInAtTheSwitch() } else { setAutocomplete(on) }

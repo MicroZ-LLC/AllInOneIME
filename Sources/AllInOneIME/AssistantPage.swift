@@ -38,7 +38,7 @@ final class AssistantModel: ObservableObject {
     private var lastProbe: Date?, probedIn = UIText.language
     private var tested: (config: Config, keySaved: [Provider: Bool], connection: Doctor.Facts.Connection)?
     private var pendingReprobe = false
-    private var previewConfig: Config?
+    private var previewConfig: Config?, previewSignedIn = false
 
     init() {}
 
@@ -111,17 +111,17 @@ final class AssistantModel: ObservableObject {
         switch outcome {
         case let .success(preview):
             log.notice("assistant: \(preview.rows.count) rows, \(preview.edits.count) to apply")
-            show(preview, language: env.language)
+            show(preview, env)
         case let .failure(failure):
             log.notice("assistant: no preview (\(String(describing: failure), privacy: .public))")
             message = AIConfig.failureLine(failure, proposal: proposal, config: config, environment: env)
         }
     }
 
-    private func show(_ preview: AIConfig.Preview, language: String) {
+    private func show(_ preview: AIConfig.Preview, _ env: AIConfig.Environment) {
         self.preview = preview
-        previewConfig = config()
-        lines = preview.rows.map { Self.line($0, language: language) }
+        (previewConfig, previewSignedIn) = (config(), env.hasKey(.hosted))
+        lines = preview.rows.map { Self.line($0, language: env.language) }
     }
 
     static func line(_ row: AIConfig.Row, language: String) -> String {
@@ -159,12 +159,12 @@ final class AssistantModel: ObservableObject {
 
     func apply() {
         guard let preview, preview.canApply else { return }
-        self.preview = nil
-        lines = []
+        (self.preview, lines) = (nil, [])
         clearOutcome()
-        if !preview.edits.isEmpty {
+        let (edits, signsIn) = AutocompleteSwitch.writable(preview.edits, config(), signedIn: previewSignedIn)
+        if !edits.isEmpty {
             do {
-                let applied = try AIConfig.applying(preview.edits, at: AIConfigSession.url, now: AIConfigSession.now())
+                let applied = try AIConfig.applying(edits, at: AIConfigSession.url, now: AIConfigSession.now())
                 AIConfigSession.lastApplied = applied
                 log.notice("assistant: \(applied.count) changes applied")
             } catch {
@@ -176,12 +176,12 @@ final class AssistantModel: ObservableObject {
         }
         for action in preview.actions { DoctorSession.perform(action) }
         if preview.actions.contains(.resaveConfig) { NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil) }
-        appliedWritesSettings = !preview.edits.isEmpty
-        applied = preview.edits.isEmpty
+        appliedWritesSettings = !edits.isEmpty
+        applied = edits.isEmpty
             ? tr("已完成：", "Done: ") + preview.rows.filter { $0.action != nil }.map(\.label).joined(separator: tr("；", "; "))
-            : Self.changed(preview.edits.count) + Self.autocompleteOn(preview.edits)
-        if preview.edits.isEmpty, preview.actions.isEmpty { applied = nil }
-        if let provider = preview.needsKey { AIConfigSession.openKeyField(provider) }
+            : Self.changed(edits.count) + Self.autocompleteOn(edits)
+        if edits.isEmpty, preview.actions.isEmpty { applied = nil }
+        if signsIn { AutocompleteSwitch.openSignIn() } else if let provider = preview.needsKey { AIConfigSession.openKeyField(provider) }
         if preview.changesProvider { testConnection() }
         DoctorSession.whenEnabled { [weak self] in self?.reprobe() }
     }
@@ -309,13 +309,13 @@ final class AssistantModel: ObservableObject {
             let language = UIText.language
             var facts = await DoctorSession.probe { [weak self] partial in
                 guard let self, !Task.isCancelled, self.probes == run else { return }
-                self.findings = Doctor.findings(self.withTested(partial), language: language, keeping: self.findings)
+                self.findings = Doctor.findings(self.withTested(partial), language: language, keeping: self.findings).askingOnceToSignIn(partial.config)
             }
             guard let self, !Task.isCancelled else { return }
             facts = self.withTested(facts)
             if connection, Doctor.canTestConnection(facts) {
                 facts.connection = .running
-                self.findings = Doctor.findings(facts, language: language)
+                self.findings = Doctor.findings(facts, language: language).askingOnceToSignIn(facts.config)
                 self.connectionTests += 1
                 let url = AIConfigSession.url
                 let outcome = try? await AIConfigService.withTimeout(DoctorSession.connectionTimeout) { @MainActor in
@@ -327,7 +327,7 @@ final class AssistantModel: ObservableObject {
                     ?? .failed(tr("\(seconds) 秒内没有回应", "no answer within \(seconds) s"))
                 if let config = facts.config { self.tested = (config, facts.keySaved, facts.connection) }
             }
-            let findings = Doctor.findings(facts, language: language)
+            let findings = Doctor.findings(facts, language: language).askingOnceToSignIn(facts.config)
             self.findings = findings
             if !question.isEmpty {
                 do {
@@ -384,7 +384,7 @@ final class AssistantModel: ObservableObject {
                 guard let self, !Task.isCancelled else { return }
                 self.working = false
                 if let preview = Doctor.fixPreview([fix], config: self.config(), environment: env) {
-                    self.show(preview, language: env.language)
+                    self.show(preview, env)
                 } else {
                     self.message = tr("没有要修的", "Nothing to fix")
                 }

@@ -28,9 +28,24 @@ extension AutocompleteSwitch {
         return item
     }
 
+    static func writable(_ edits: [AIConfig.Edit], _ config: Config, signedIn: Bool) -> (edits: [AIConfig.Edit], signsIn: Bool) {
+        var changed = config
+        AIConfig.apply(edits, to: &changed)
+        guard edits.contains(.autocomplete(true)), changed.provider == .hosted, !signedIn || cloudState().signedOut else { return (edits, false) }
+        return (edits.filter { $0 != .autocomplete(true) }, true)
+    }
+
     static func showSignIn() {
         guard Bundle.main.bundleIdentifier != nil else { return log.error("no sign-in outside the app") }
         SettingsWindow.shared.show(page: SettingsSpot.autocomplete.page, spot: .autocomplete, activating: true)
         SettingsWindow.shared.settings.signInAtTheSwitch()
+    }
+}
+
+extension [Doctor.Finding] {
+    func askingOnceToSignIn(_ config: Config?) -> [Doctor.Finding] {
+        let asking = indices.filter { self[$0].fix == .openKeyField(.hosted) }
+        let kept = config?.ai.agent == nil ? asking.first : asking.last
+        return indices.filter { $0 == kept || !asking.contains($0) }.map { self[$0] }
     }
 }
