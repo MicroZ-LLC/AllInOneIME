@@ -96,6 +96,12 @@ struct AgentReturnKeeperTests {
         #expect(report["written"] == "A:Ask ann@example.com.", "\(report)")
     }
 
+    @Test func aKeyWhoseTextTheBoxDoesNotTellYetKeepsTheBoxForTheUser() throws {
+        let report = try ControllerOffMainChild.run("agent-late-key")
+        #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
+        #expect(report["back"] == "A:It timed out.", "in front, settled and empty, the result comes in: \(report)")
+    }
+
     @Test func aFailedTaskPutsNothing() throws {
         let report = try ControllerOffMainChild.run("agent-failed")
         #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
@@ -240,6 +246,10 @@ enum AgentReturnHarness {
             boxes.focus("A")
             guard let place = AgentPlace(app: slack, place: ann) else { return say("place", "none") }
             let field = FieldIdentity(element: "A" as CFString)
+            if way == "agent-quick" {
+                sinceLastUse = 0.05
+                keeper.typed(36)
+            }
             if way.hasPrefix("agent-quick") { return quick(keeper.keep(place, in: field), way) }
             if way == "agent-thread" || way == "agent-search" { return elsewhereInSlack(place, field, way) }
             keeper.began("task", at: place, in: field)
@@ -257,6 +267,7 @@ enum AgentReturnHarness {
                 end()
                 say("written", boxes.written)
             case "agent-late-note": lateNote()
+            case "agent-late-key": lateKey()
             case "agent-sent-at-once": sentAtOnce()
             case "agent-not-shown": notShown()
             case "agent-busy": busy()
@@ -298,6 +309,20 @@ enum AgentReturnHarness {
             boxes.set("A", ann)
             end()
             say("written", boxes.written)
+        }
+
+        static func lateKey() {
+            sinceLastUse = 0.1
+            keeper.typed(0)
+            wait { await keeper.look() }
+            front = "com.apple.Safari"
+            wait { await keeper.left(slack) }
+            end()
+            say("written", boxes.written)
+            front = slack
+            sinceLastUse = 60
+            wait { await keeper.look() }
+            say("back", boxes.written)
         }
 
         static func sentAtOnce() {

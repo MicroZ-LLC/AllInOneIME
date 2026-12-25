@@ -19,6 +19,7 @@ final class AgentReturnKeeper {
     private var lookingAgain: Task<Void, Never>?
     private var timer: Timer?
     private var keysTyped = 0
+    private var lastReturn = -TimeInterval.infinity
     private var observers: [NSObjectProtocol] = []
 
     var isWatching: Bool { timer != nil }
@@ -73,8 +74,10 @@ final class AgentReturnKeeper {
     private static let looksAtOnce = 3
 
     func typed(_ key: UInt16) {
+        let isReturn = Self.returnKeys.contains(key)
+        lastReturn = isReturn ? ProcessInfo.processInfo.systemUptime : -.infinity
         guard !returns.isEmpty, let app = readers.frontmost() else { return }
-        guard !Self.returnKeys.contains(key) else { return returns.used(app) }
+        guard !isReturn else { return returns.used(app) }
         keysTyped += 1
         returns.typed(in: app)
     }
@@ -85,6 +88,15 @@ final class AgentReturnKeeper {
     }
 
     private static let returnKeys: Set<UInt16> = [36, 76]
+
+    private var justUsed: Bool { readers.sinceLastUse() < Self.quiet }
+
+    private var justTyped: Bool {
+        let sinceReturn = ProcessInfo.processInfo.systemUptime - lastReturn
+        return justUsed && sinceReturn > readers.sinceLastUse() + Self.slowestKey
+    }
+
+    private static let slowestKey: TimeInterval = 0.1
 
     func look() async { await inTurn { await self.lookOnce() } }
 
@@ -116,10 +128,11 @@ final class AgentReturnKeeper {
         justAsked = []
         for app in returns.apps where !readers.secureInput() {
             let inFront = readers.frontmost() == app
-            let (composing, before) = (inFront && readers.composing(), keysTyped)
+            let (composing, afterKey, before) = (inFront && readers.composing(), inFront && justTyped, keysTyped)
             for var seen in await read(Array(fields.values), in: app, inFront: inFront) {
                 for id in asked where fields[id] == seen.field { returns.found(id, in: seen.told.pane) }
                 seen.told.composing = composing || inFront && keysTyped != before
+                seen.told.justTyped = afterKey
                 await settle(seen)
             }
         }
@@ -149,9 +162,10 @@ final class AgentReturnKeeper {
             return
         }
         told.composing = told.composing || inFront && readers.composing()
-        told.justUsed = inFront && readers.sinceLastUse() < Self.quiet
+        told.justUsed = inFront && justUsed
         guard let draft = returns.draft(for: told) else {
-            if told.justUsed, returns.isWaiting(in: told.app), told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
+            let mayChange = told.justTyped || told.justUsed && returns.isWaiting(in: told.app)
+            if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }
         let (access, over) = (readers, told)
