@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+
+@Suite(.serialized)
+struct AgentReturnKeeperTests {
+    @Test func theResultIsPutInItsBoxWhileAnotherAppIsInFront() throws {
+        let report = try ControllerOffMainChild.run("agent-behind")
+        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
+        #expect(report["afterReturn"] == "A:It timed out.", "written again on coming back: \(report)")
+        #expect(report["watching"] == "false", "still watching with nothing left to put: \(report)")
+    }
+
+    @Test func inAnotherChatItWaitsUntilTheUserIsBack() throws {
+        let report = try ControllerOffMainChild.run("agent-other-chat")
+        #expect(report["outcome"] == "waiting" && report["inOtherChat"] == "", "\(report)")
+        #expect(report["back"] == "B:It timed out.", "the chat's new box isn't the element it was asked in: \(report)")
+    }
+
+    @Test func whatTheUserWroteStays() throws {
+        let report = try ControllerOffMainChild.run("agent-own-text")
+        #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
+    }
+
+    @Test func aFailedTaskPutsNothing() throws {
+        let report = try ControllerOffMainChild.run("agent-failed")
+        #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
+    }
+}
+
+enum AgentReturnHarness {
+    static let swift = #"""
+    import AllInOneIMECore
+    import AllInOneIMEMac
+    import AppKit
+    import Foundation
+
+    final class AgentBoxes: @unchecked Sendable {
+        struct Box { var place: FieldPlace, text = "" }
+        private let lock = NSLock()
+        private var boxes: [String: Box] = [:]
+        private var focus: String?
+        private var writes: [String] = []
+        private var mainReads = 0
+
+        func set(_ name: String, _ place: FieldPlace, text: String = "") { lock.withLock { boxes[name] = Box(place: place, text: text) } }
+        func remove(_ name: String) { lock.withLock { boxes[name] = nil } }
+        func focus(_ name: String?) { lock.withLock { focus = name } }
+        var written: String { lock.withLock { writes.joined(separator: ",") } }
+        var onMain: Int { lock.withLock { mainReads } }
+        var focused: FieldIdentity? { lock.withLock { focus.map { FieldIdentity(element: $0 as CFString) } } }
+
+        func read(_ field: FieldIdentity, app: String, inFront: Bool) -> AgentField? {
+            lock.withLock {
+                if Thread.isMainThread { mainReads += 1 }
+                guard let box = boxes[field.element as? String ?? ""] else { return nil }
+                return AgentField(app: app, place: box.place, text: box.text, inFront: inFront)
+            }
+        }
+
+        func write(_ text: String, _ field: FieldIdentity) -> Bool {
+            lock.withLock {
+                if Thread.isMainThread { mainReads += 1 }
+                guard let name = field.element as? String, boxes[name] != nil else { return false }
+                boxes[name]?.text = text
+                writes.append(name + ":" + text)
+                return true
+            }
+        }
+    }
+
+    @MainActor
+    enum AgentReturnRound {
+        static let slack = "com.tinyspeck.slackmacgap"
+        static let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")
+        static let general = FieldPlace(window: "general (Channel) - Team - Slack", label: "Message #general")
+        static let boxes = AgentBoxes()
+        static var front: String? = slack
+        static let keeper = AgentReturnKeeper()
+
+        static func say(_ key: String, _ value: Any) {
+            print("REPORT \(key)=\(value)")
+            fflush(stdout)
+        }
+
+        static func wait(_ work: @escaping @MainActor () async -> Void) {
+            var done = false
+            Task { @MainActor in
+                await work()
+                done = true
+            }
+            let deadline = Date().addingTimeInterval(10)
+            while !done, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
+            if !done { say("timedOut", true) }
+        }
+
+        static func run(_ way: String) {
+            let boxes = boxes
+            keeper.interval = 60
+            keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
+                                               write: { text, field, _ in boxes.write(text, field) }, frontmost: { front },
+                                               composing: { false }, secureInput: { false })
+            boxes.set("A", ann)
+            boxes.focus("A")
+            guard let place = AgentPlace(app: slack, place: ann) else { return say("place", "none") }
+            keeper.began("task", at: place, in: FieldIdentity(element: "A" as CFString))
+            wait { await keeper.look() }
+            switch way {
+            case "agent-behind": behind()
+            case "agent-other-chat": otherChat()
+            case "agent-own-text":
+                boxes.set("A", ann, text: "my own words")
+                end()
+                say("written", boxes.written)
+            default:
+                end(succeeded: false)
+                say("written", boxes.written)
+            }
+            say("onMain", boxes.onMain)
+            say("watching", keeper.isWatching)
+        }
+
+        static func end(succeeded: Bool = true) {
+            wait { say("outcome", await keeper.ended("task", reply: "It timed out.", succeeded: succeeded)) }
+        }
+
+        static func behind() {
+            front = "com.apple.Safari"
+            end()
+            say("written", boxes.written)
+            front = slack
+            wait { await keeper.look() }
+            say("afterReturn", boxes.written)
+        }
+
+        static func otherChat() {
+            boxes.remove("A")
+            boxes.set("G", general)
+            boxes.focus("G")
+            end()
+            say("inOtherChat", boxes.written)
+            boxes.set("B", ann)
+            boxes.focus("B")
+            wait { await keeper.look() }
+            say("back", boxes.written)
+        }
+    }
+    """#
+}

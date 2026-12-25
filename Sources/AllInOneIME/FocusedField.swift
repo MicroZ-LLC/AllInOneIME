@@ -179,7 +179,7 @@ enum FocusedField {
                          told: true, place: place(of: element))
     }
 
-    private static func place(of element: AXUIElement) -> FieldPlace {
+    static func place(of element: AXUIElement) -> FieldPlace {
         func text(_ element: AXUIElement, _ attribute: String) -> String? {
             var value: CFTypeRef?
             guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }

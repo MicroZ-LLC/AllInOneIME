@@ -13,7 +13,8 @@ The job is bigger than a question: change code, look into a page, run something.
 1. Install a coding agent first: Claude Code, Gemini CLI or Kiro CLI. Pick it in **Settings → Commands → Agent**.
 2. Type `@agent` and the task, then press `⏎`.
 3. Claude Code works in the background and notifies you when it is done. The others open in Terminal.
-4. Click the notification to open the session and go on.
+4. Asked in a Slack message box, the result goes back into that box when it is empty, ready for you to send. If you are in another chat, it goes in when you come back.
+5. Click the notification to open the session and go on.
 
 ## Example
 

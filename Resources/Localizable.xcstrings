@@ -4066,6 +4066,53 @@
         }
       }
     },
+    "Go back to the chat you asked in: the result goes into its box by itself" : {
+      "comment" : "回到交代它的那个对话，结果会自己放进输入框",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geh zurück zu dem Chat, in dem du gefragt hast: Das Ergebnis kommt von selbst in das Feld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve al chat donde lo pediste: el resultado entra solo en su cuadro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenez à la discussion où vous l’avez demandé : le résultat se place tout seul dans son champ"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "頼んだチャットに戻ると、結果が入力欄に自動で入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청한 대화로 돌아가면 결과가 입력란에 저절로 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volte à conversa em que você pediu: o resultado entra sozinho na caixa"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到交代它的那個對話，結果會自己放進輸入框"
+          }
+        }
+      }
+    },
     "In text fields it opens AllInOneIME; elsewhere, the other app." : {
       "comment" : "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
       "localizations" : {

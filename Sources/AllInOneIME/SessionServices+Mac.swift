@@ -134,6 +134,9 @@ extension SessionServices {
             return ClaudeSessionMac.isInstalled(program)
         }
         services.startAgent = { try await AgentMonitor.shared.start($0) }
+        services.keepAgentPlace = { place in
+            MainActor.assumeIsolated { AgentReturnKeeper.shared.keep(place, typedBy: AllInOneIMEInputController.activeController) }
+        }
         services.listAgents = { try await AgentMonitor.shared.list() }
         services.lastAgents = { MainActor.assumeIsolated { AgentMonitor.shared.lastListed } }
         services.runProgram = { CommandRunner.run($0, input: $1) }

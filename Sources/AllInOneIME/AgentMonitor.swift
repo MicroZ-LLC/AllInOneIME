@@ -131,8 +131,16 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 switch event {
                 case let .done(task, session):
                     let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
-                    self.notify(id: task.id, title: tr("Claude 完成了：", "Claude is done: ") + (session.name ?? task.prompt),
-                                body: reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it"))
+                    let title = tr("Claude 完成了：", "Claude is done: ") + (session.name ?? task.prompt)
+                    switch await AgentReturnKeeper.shared.ended(task.id, reply: reply, succeeded: session.succeeded) {
+                    case .put: break
+                    case .waiting:
+                        self.notify(id: task.id, title: title, body: tr("回到交代它的那个对话，结果会自己放进输入框",
+                                                                        "Go back to the chat you asked in: the result goes into its box by itself"))
+                    case .notKept:
+                        self.notify(id: task.id, title: title,
+                                    body: reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it"))
+                    }
                 case let .needsYou(task, session):
                     self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
                                 body: tr("点这里在终端里继续", "Click to go on in Terminal"))
