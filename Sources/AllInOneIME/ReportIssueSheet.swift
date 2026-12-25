@@ -21,7 +21,18 @@ final class SettingsReportDraft: ObservableObject {
 
     @Published private(set) var report: IssueReport?
     @Published private(set) var writing: String?
+    @Published private(set) var delivery = Delivery.ready
+    @Published var words = ""
     private var task: Task<Void, Never>?
+    private var sending: Task<Void, Never>?
+    var deliver: ReportDelivery.Send = { try await ReportDelivery.send($0) }
+
+    enum Delivery {
+        case ready
+        case sending
+        case failed
+        case sent
+    }
 
     func start(config: Config, frontApp app: String? = Bundle.main.bundleIdentifier) {
         cancel()
@@ -55,21 +66,56 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     private func giveUp() {
-        task?.cancel()
-        (task, writing) = (nil, nil)
+        stopWriting()
         log.notice("@reportissue (Settings): the AI's draft took too long, the template instead")
     }
 
+    var outgoing: IssueReport? {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let report, !words.isEmpty else { return report }
+        return IssueReport(title: words, sentence: words, diagnostics: report.diagnostics, facts: report.facts, trace: report.trace)
+    }
+
+    var canSend: Bool {
+        guard delivery == .ready || delivery == .failed, let outgoing else { return false }
+        return !isWriting || !outgoing.sentence.isEmpty
+    }
+
+    func send() {
+        guard canSend, let message = outgoing?.message else { return }
+        stopWriting()
+        delivery = .sending
+        sending = Task { @MainActor [weak self, deliver] in
+            var sent = true
+            do { try await deliver(message) } catch { sent = false }
+            guard !Task.isCancelled else { return }
+            log.notice("@reportissue (Settings): \(sent ? "sent" : "not sent", privacy: .public)")
+            self?.delivery = sent ? .sent : .failed
+        }
+    }
+
+    func copy() {
+        guard let report = outgoing else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(report.title + "\n\n" + report.message.body, forType: .string)
+    }
+
     func open() {
-        guard let report else { return }
+        guard let report = outgoing else { return }
         ReportPictures.copyOwnWindow(SettingsWindow.shared.window?.contentView)
         NSWorkspace.shared.openWithoutWaiting(report.url)
         cancel()
     }
 
     func cancel() {
+        stopWriting()
+        sending?.cancel()
+        (sending, report, delivery, words) = (nil, nil, .ready, "")
+    }
+
+    private func stopWriting() {
         task?.cancel()
-        (task, writing, report) = (nil, nil, nil)
+        (task, writing) = (nil, nil)
     }
 
     var isWriting: Bool { writing != nil }
@@ -80,32 +126,68 @@ struct ReportIssueSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let writing = draft.writing {
-                let preview = IssueDraft.preview(writing)
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text(tr("AI 在写问题报告…", "The AI is writing the report…")).foregroundStyle(.secondary)
+            if draft.delivery == .sent {
+                sent
+            } else {
+                TextField(tr("哪里不对？写一两句，什么语言都行（可不填）", "What went wrong? A sentence or two, in any language (optional)"),
+                          text: $draft.words, axis: .vertical)
+                    .lineLimit(2...5)
+                    .disabled(draft.delivery == .sending)
+                content
+                Divider()
+                Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前不会发给我们。",
+                        "Send sends this only to us, not in public, with no screenshot. Nothing is sent to us before that.")).font(.callout)
+                if draft.delivery == .failed {
+                    Text(tr("没有发出去。检查网络后再试，或复制报告用别的方式发给我们。",
+                            "It wasn't sent. Check the network and try again, or copy the report and send it another way."))
+                        .font(.callout).foregroundStyle(.red)
                 }
-                Text(preview.title.isEmpty ? tr("正在写标题…", "Writing the title…") : preview.title).font(.headline)
-                lines(preview.lines)
-            } else if let report = draft.report {
-                Text(report.title.isEmpty ? tr("（标题在 GitHub 上写）", "(write the title on GitHub)") : report.title).font(.headline)
-                lines(report.written.map { IssueDraft.firstLines(of: $0) } ?? [])
-                Text(tr("会一起填进去：", "Also filled in:")).font(.callout)
-                lines(report.filledIn(InterfaceWords(language: UIText.language)))
-            }
-            Divider()
-            Text(tr("在 GitHub 上点「Submit」之前，什么都不会发送", "Nothing is sent until you click Submit on GitHub")).font(.callout)
-            Text(tr("截图已复制：在 GitHub 页面上按 ⌘V（会替换剪贴板）", "Screenshot copied: press ⌘V on the GitHub page (it replaces the clipboard)"))
-                .font(.callout).foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button(tr("取消", "Cancel")) { draft.cancel() }.keyboardShortcut(.cancelAction)
-                Button(tr("在 GitHub 打开", "Open on GitHub")) { draft.open() }.keyboardShortcut(.defaultAction).disabled(draft.isWriting)
+                buttons
             }
         }
         .padding(20)
         .frame(width: 520)
+    }
+
+    @ViewBuilder private var content: some View {
+        if let writing = draft.writing, draft.outgoing?.sentence.isEmpty == true {
+            let preview = IssueDraft.preview(writing)
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(tr("AI 在写问题报告…", "The AI is writing the report…")).foregroundStyle(.secondary)
+            }
+            Text(preview.title.isEmpty ? tr("正在写标题…", "Writing the title…") : preview.title).font(.headline)
+            lines(preview.lines)
+        } else if let report = draft.outgoing {
+            Text(report.title.isEmpty ? tr("（没有写说明）", "(nothing written)") : report.title).font(.headline).lineLimit(3)
+            lines(report.written.map { IssueDraft.firstLines(of: $0) } ?? [])
+            Text(tr("会一起发送：", "Sent along:")).font(.callout)
+            lines(report.filledIn(InterfaceWords(language: UIText.language)))
+        }
+    }
+
+    private var sent: some View {
+        HStack {
+            Label(tr("已发送，谢谢你的反馈", "Sent. Thank you for the report"), systemImage: "checkmark.circle.fill")
+            Spacer()
+            Button(tr("完成", "Done")) { draft.cancel() }.keyboardShortcut(.defaultAction)
+        }
+    }
+
+    private var buttons: some View {
+        HStack {
+            Button(tr("在 GitHub 上公开提交…", "Post It Publicly on GitHub…")) { draft.open() }
+                .disabled(!draft.canSend)
+                .help(tr("要有 GitHub 账号。截图会复制到剪贴板，在 GitHub 页面上按 ⌘V 贴上。",
+                         "Needs a GitHub account. A screenshot goes on the clipboard: press ⌘V on the GitHub page."))
+            if draft.delivery == .failed {
+                Button(tr("复制报告", "Copy the Report")) { draft.copy() }
+            }
+            Spacer()
+            if draft.delivery == .sending { ProgressView().controlSize(.small) }
+            Button(tr("取消", "Cancel")) { draft.cancel() }.keyboardShortcut(.cancelAction)
+            Button(tr("发送", "Send")) { draft.send() }.keyboardShortcut(.defaultAction).disabled(!draft.canSend)
+        }
     }
 
     private func lines(_ lines: [String]) -> some View {

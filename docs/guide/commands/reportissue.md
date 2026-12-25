@@ -12,10 +12,12 @@ Something does not work and you want us to know.
 
 1. Type `@reportissue` and one short sentence, in any language. Press `⏎`.
 2. Your AI writes a draft from your sentence and some facts about the app and your Mac. Read it in the panel.
-3. Press `⏎` again to open GitHub with the draft filled in. The issue is posted only when you click Submit there.
+3. Press `⏎` again to send it to us. You need no account, and it is not public.
 
 ## Tips
 
 - The facts are listed under “Diagnostics” in the panel: the kinds of your last actions, the app you were in, recent hangs and crashes, versions, your Mac's architecture, languages and language packs, some settings (such as the kind of AI and its model), and how many commands, plugins and extensions you have. What you typed before is not among them, nor are names of your commands or your keys.
-- Your sentence and the facts go to the AI you chose. Opening the page gives GitHub the draft and the facts.
-- A picture of the panel or the window in front may be put on your clipboard, if screen recording is allowed. It stays on your Mac unless you paste it on GitHub.
+- Your sentence and the facts go to the AI you chose. Pressing `⏎` on the finished draft sends us the same, with no picture. Our service keeps it for 180 days, and a copy comes to our mailbox. We see no name or address of yours, so add a way to reach you in your sentence if you want an answer.
+- To post it on GitHub instead, press `↓` for “Post it publicly on GitHub”, then `⏎`. The page opens with the draft filled in, and the issue is posted only when you click Submit there.
+- If it could not be sent, the draft stays in the panel: press `⏎` to try again, or pick “Copy the report”.
+- With GitHub, a picture of the panel or the window in front may be put on your clipboard, if screen recording is allowed. It stays on your Mac unless you paste it on GitHub.

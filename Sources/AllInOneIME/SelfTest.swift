@@ -1627,11 +1627,11 @@ enum SelfTest {
         snapshot("report-issue", in: snapshotDirectory)
         _ = escape(controller, client)
         check(controller.preedit == "reportissue › panel stuck" && opened.isEmpty, "Esc goes back to the title (\(controller.preedit))")
-        _ = enter(controller, client)
+        _ = (enter(controller, client), press(controller, client, "", code: VirtualKey.down))
         _ = enter(controller, client)
         let url = opened.first ?? ""
         check(opened.count == 1 && url.hasPrefix(IssueReport.newIssueAddress + "?title=panel%20stuck&body=") && url.count <= IssueReport.maxURLLength,
-              "⏎ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
+              "⏎ ↓ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
         check(client.inserted.count == inserted && controller.preedit.isEmpty, "nothing is typed into the text field")
     }
 
