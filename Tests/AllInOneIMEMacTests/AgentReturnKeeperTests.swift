@@ -8,6 +8,7 @@ struct AgentReturnKeeperTests {
         #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
         #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
         #expect(report["afterReturn"] == "A:It timed out.", "written again on coming back: \(report)")
+        #expect(report["settled"] == "in", "\(report)")
         #expect(report["filled"] == "0", "the input method was told of a box that wasn't in front: \(report)")
         #expect(report["watching"] == "false", "still watching with nothing left to put: \(report)")
         #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
@@ -50,6 +51,51 @@ struct AgentReturnKeeperTests {
         #expect(report["cleared"] == "A:It timed out.", "\(report)")
     }
 
+    @Test func aNoteThatShowsOnlyAfterLeavingStays() throws {
+        let report = try ControllerOffMainChild.run("agent-late-note")
+        #expect(report["outcome"] == "waiting" && report["written"] == "", "the read on leaving is older than the note: \(report)")
+    }
+
+    @Test func aResultSentRightAwayDoesNotComeBack() throws {
+        let report = try ControllerOffMainChild.run("agent-sent-at-once")
+        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out." && report["settled"] == "in", "\(report)")
+    }
+
+    @Test func aBoxThatSaysItTookTheResultButDoesNotShowItIsNotBelieved() throws {
+        let report = try ControllerOffMainChild.run("agent-not-shown")
+        #expect(report["outcome"] == "waiting" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["back"] == "A:It timed out.,A:It timed out.", "tried once more, in front: \(report)")
+        #expect(report["settled"] == "told It timed out.", "never seen in the box: the user is told the result itself: \(report)")
+        #expect(report["watching"] == "false", "\(report)")
+    }
+
+    @Test func aResultAskedInAThreadComesBackToThatThread() throws {
+        let report = try ControllerOffMainChild.run("agent-thread")
+        #expect(report["outcome"] == "waiting" && report["inOtherThread"] == "", "\(report)")
+        #expect(report["back"] == "B:It timed out.", "\(report)")
+    }
+
+    @Test func aBoxThatIsNoChatsBoxGetsNothing() throws {
+        let report = try ControllerOffMainChild.run("agent-search")
+        #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
+    }
+
+    @Test func theResultWaitsForAPauseAtTheKeys() throws {
+        let report = try ControllerOffMainChild.run("agent-busy")
+        #expect(report["outcome"] == "put" && report["whileTyping"] == "" && report["written"] == "A:It timed out.", "\(report)")
+    }
+
+    @Test func theCaretInAnotherBoxStaysThere() throws {
+        let report = try ControllerOffMainChild.run("agent-elsewhere")
+        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["caret"] == "0" && report["filled"] == "0", "\(report)")
+    }
+
+    @Test func whatWasHiddenFromClaudeIsBackInTheResult() throws {
+        let report = try ControllerOffMainChild.run("agent-hidden")
+        #expect(report["written"] == "A:Ask ann@example.com.", "\(report)")
+    }
+
     @Test func aFailedTaskPutsNothing() throws {
         let report = try ControllerOffMainChild.run("agent-failed")
         #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
@@ -74,15 +120,19 @@ enum AgentReturnHarness {
     import Foundation
 
     final class AgentBoxes: @unchecked Sendable {
-        struct Box { var place: FieldPlace, text = "", caret = 0, movesIgnored = 0 }
+        struct Box { var place: FieldPlace, pane = AgentPane.chat, text = "", caret = 0, movesIgnored = 0 }
         private let lock = NSLock()
         private var boxes: [String: Box] = [:]
         private var focus: String?
         private var writes: [String] = []
         private var mainReads = 0
         private var typed = ""
+        private var showsNothing = false
 
-        func set(_ name: String, _ place: FieldPlace, text: String = "") { lock.withLock { boxes[name] = Box(place: place, text: text) } }
+        func set(_ name: String, _ place: FieldPlace, in pane: AgentPane = .chat, text: String = "") {
+            lock.withLock { boxes[name] = Box(place: place, pane: pane, text: text) }
+        }
+        func showNothing() { lock.withLock { showsNothing = true } }
         func remove(_ name: String) { lock.withLock { boxes[name] = nil } }
         func focus(_ name: String?) { lock.withLock { focus = name } }
         func typeOnceFilled(_ text: String) { lock.withLock { typed = text } }
@@ -96,7 +146,7 @@ enum AgentReturnHarness {
             lock.withLock {
                 if Thread.isMainThread { mainReads += 1 }
                 guard let box = boxes[field.element as? String ?? ""] else { return nil }
-                return AgentField(app: app, place: box.place, text: box.text, inFront: inFront, selected: box.caret..<box.caret)
+                return AgentField(app: app, place: box.place, pane: box.pane, text: box.text, inFront: inFront, selected: box.caret..<box.caret)
             }
         }
 
@@ -104,6 +154,10 @@ enum AgentReturnHarness {
             lock.withLock {
                 if Thread.isMainThread { mainReads += 1 }
                 guard let name = field.element as? String, boxes[name] != nil else { return false }
+                guard !showsNothing else {
+                    writes.append(name + ":" + text)
+                    return true
+                }
                 boxes[name]?.text = typed + text
                 boxes[name]?.caret = typed.utf16.count
                 boxes[name]?.movesIgnored = 1
@@ -130,6 +184,8 @@ enum AgentReturnHarness {
         static var front: String? = slack
         static let keeper = AgentReturnKeeper()
         static var filled = 0
+        static var settled = ""
+        static var sinceLastUse: TimeInterval = 60
 
         static func say(_ key: String, _ value: Any) {
             print("REPORT \(key)=\(value)")
@@ -177,12 +233,15 @@ enum AgentReturnHarness {
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                write: { text, field, _ in boxes.write(text, field) },
                                                moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
-                                               composing: { false }, secureInput: { false }, filled: { filled += 1 })
+                                               composing: { false }, secureInput: { false }, sinceLastUse: { sinceLastUse },
+                                               filled: { filled += 1 })
+            keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0 } ?? "in" } }
             boxes.set("A", ann)
             boxes.focus("A")
             guard let place = AgentPlace(app: slack, place: ann) else { return say("place", "none") }
             let field = FieldIdentity(element: "A" as CFString)
             if way.hasPrefix("agent-quick") { return quick(keeper.keep(place, in: field), way) }
+            if way == "agent-thread" || way == "agent-search" { return elsewhereInSlack(place, field, way) }
             keeper.began("task", at: place, in: field)
             wait { await keeper.look() }
             switch way {
@@ -197,17 +256,110 @@ enum AgentReturnHarness {
                 boxes.set("A", ann, text: "my own words")
                 end()
                 say("written", boxes.written)
+            case "agent-late-note": lateNote()
+            case "agent-sent-at-once": sentAtOnce()
+            case "agent-not-shown": notShown()
+            case "agent-busy": busy()
+            case "agent-elsewhere":
+                boxes.set("G", general)
+                boxes.focus("G")
+                end()
+                say("written", boxes.written)
+                say("caret", boxes.caret("A"))
+            case "agent-hidden": hidden()
             default:
                 end(succeeded: false)
                 say("written", boxes.written)
             }
+            sayRest()
+        }
+
+        static func sayRest() {
             say("onMain", boxes.onMain)
             say("filled", filled)
+            say("settled", settled)
             say("watching", keeper.isWatching)
         }
 
-        static func end(succeeded: Bool = true) {
-            wait { say("outcome", await keeper.ended("task", reply: "It timed out.", succeeded: succeeded)) }
+        static func end(_ reply: String = "It timed out.", succeeded: Bool = true) {
+            wait { say("outcome", await keeper.ended("task", reply: reply, succeeded: succeeded)) }
+        }
+
+        static func lateNote() {
+            front = "com.apple.Safari"
+            var left = false
+            Task { @MainActor in
+                await keeper.left(slack)
+                left = true
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            boxes.set("A", ann, text: "my own note")
+            while !left { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+            boxes.set("A", ann)
+            end()
+            say("written", boxes.written)
+        }
+
+        static func sentAtOnce() {
+            end()
+            keeper.typed(36)
+            boxes.set("A", ann)
+            wait { await keeper.look() }
+            wait { await keeper.look() }
+            say("written", boxes.written)
+        }
+
+        static func notShown() {
+            boxes.showNothing()
+            front = "com.apple.Safari"
+            end()
+            say("written", boxes.written)
+            front = slack
+            wait { await keeper.look() }
+            wait { await keeper.look() }
+            say("back", boxes.written)
+        }
+
+        static func busy() {
+            sinceLastUse = 0.1
+            var outcome: AgentReturnKeeper.Outcome?
+            Task { @MainActor in outcome = await keeper.ended("task", reply: "It timed out.", succeeded: true) }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            say("whileTyping", boxes.written)
+            sinceLastUse = 60
+            wait { while outcome == nil { try? await Task.sleep(for: .milliseconds(20)) } }
+            say("outcome", outcome.map { "\($0)" } ?? "none")
+            say("written", boxes.written)
+        }
+
+        static func hidden() {
+            guard case let .hidden(_, _, shown?) = Egress.check(["is ann@example.com right"], to: .handOffThatComesBack,
+                                                                settings: RedactionSettings(enabled: true)) else { return say("hidden", "none") }
+            keeper.show(shown, inReplyOf: "task")
+            end("Ask [EMAIL_1].")
+            say("written", boxes.written)
+        }
+
+        static func elsewhereInSlack(_ place: AgentPlace, _ field: FieldIdentity, _ way: String) {
+            let thread = AgentPane.thread("C024BE91L-1766690000.000100")
+            boxes.set("A", ann, in: way == "agent-thread" ? thread : .unknown)
+            let started = keeper.keep(place, in: field)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            started("task")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            if way == "agent-thread" {
+                boxes.remove("A")
+                boxes.set("M", ann)
+                boxes.set("G", ann, in: .thread("C024BE91L-1766690000.000200"))
+                boxes.focus("G")
+            }
+            end()
+            say(way == "agent-thread" ? "inOtherThread" : "written", boxes.written)
+            boxes.set("B", ann, in: thread)
+            boxes.focus("B")
+            wait { await keeper.look() }
+            say("back", boxes.written)
+            sayRest()
         }
 
         static func quick(_ started: @Sendable (String) -> Void, _ way: String) {

@@ -49,8 +49,8 @@ struct AgentProgramLookupTests {
     }
 
     @Test func aTaskCutShortIsNotToldAsDone() throws {
-        let ended = try part(code("Sources/AllInOneIME/AgentMonitor.swift"), "case let .done(task, session):", 400)
-        #expect(!ended.contains("Claude is done: "), "a task that failed or was stopped is told as done: \(ended)")
+        let monitor = try code("Sources/AllInOneIME/AgentMonitor.swift")
+        #expect(!monitor.contains("\"Claude is done: \""), "a task that failed or was stopped is told as done")
     }
 
     @Test func noOtherLookupIsLeft() throws {

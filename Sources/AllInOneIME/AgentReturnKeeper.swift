@@ -2,62 +2,6 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
 
-struct AgentFieldReaders: Sendable {
-    var focused: @Sendable (_ app: String) -> FieldIdentity? = { app in
-        FocusedField.element(in: app, chromium: true).map { FieldIdentity(element: $0) }
-    }
-    var read: @Sendable (FieldIdentity, _ app: String, _ inFront: Bool) -> AgentField? = { AgentFieldAccess.read($0, app: $1, inFront: $2) }
-    var write: @Sendable (_ text: String, FieldIdentity, _ over: AgentField) -> Bool = { AgentFieldAccess.write($0, in: $1, over: $2) }
-    var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
-    var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
-    var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing == true }
-    var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
-    var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
-}
-
-enum AgentFieldAccess {
-    static func read(_ field: FieldIdentity, app: String, inFront: Bool) -> AgentField? {
-        guard AXIsProcessTrusted(), CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return nil }
-        let element = unsafeDowncast(field.element, to: AXUIElement.self)
-        AXUIElementSetMessagingTimeout(element, 0.5)
-        var role: CFTypeRef?, subrole: CFTypeRef?, value: CFTypeRef?
-        let roleRead = AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
-        let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
-        guard let told = FocusedField.identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole)) else { return nil }
-        guard !told.secure else { return AgentField(app: app, place: nil, text: nil, secure: true, inFront: inFront) }
-        let text = AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success ? value as? String : nil
-        return AgentField(app: app, place: FocusedField.place(of: element), text: text, inFront: inFront, selected: selected(in: element))
-    }
-
-    private static func selected(in element: AXUIElement) -> Range<Int>? {
-        var value: CFTypeRef?, range = CFRange()
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &value) == .success,
-              let value, CFGetTypeID(value) == AXValueGetTypeID(),
-              AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range), range.location >= 0, range.length >= 0
-        else { return nil }
-        return range.location..<range.location + range.length
-    }
-
-    static func write(_ text: String, in field: FieldIdentity, over seen: AgentField) -> Bool {
-        guard let now = read(field, app: seen.app, inFront: seen.inFront), now.place == seen.place, now.secure == false,
-              let there = now.text, AgentField.isEmpty(there), !SecureInput.isOn else { return false }
-        let element = unsafeDowncast(field.element, to: AXUIElement.self)
-        let result = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
-        guard result == .success else {
-            log.notice("a task's result: the box didn't take it (\(result.rawValue, privacy: .public))")
-            return false
-        }
-        return true
-    }
-
-    static func moveCaret(in field: FieldIdentity, to offset: Int) {
-        var place = CFRange(location: offset, length: 0)
-        guard CFGetTypeID(field.element) == AXUIElementGetTypeID(), let caret = AXValueCreate(.cfRange, &place) else { return }
-        let element = unsafeDowncast(field.element, to: AXUIElement.self)
-        AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, caret)
-    }
-}
-
 @MainActor
 final class AgentReturnKeeper {
     static let shared = AgentReturnKeeper()
@@ -66,9 +10,13 @@ final class AgentReturnKeeper {
 
     var readers = AgentFieldReaders()
     var interval: TimeInterval = 2
+    var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
+    private var justAsked: Set<String> = []
+    private var hidden: [String: Redaction] = [:]
     private var looking: Task<Void, Never>?
+    private var lookingAgain: Task<Void, Never>?
     private var timer: Timer?
     private var keysTyped = 0
     private var observers: [NSObjectProtocol] = []
@@ -80,13 +28,16 @@ final class AgentReturnKeeper {
         return keep(place, in: field)
     }
 
-    func keep(_ place: AgentPlace, in field: FieldIdentity) -> @Sendable (String) -> Void {
+    func keep(_ asked: AgentPlace, in field: FieldIdentity) -> @Sendable (String) -> Void {
         let token = UUID().uuidString
+        var place = asked
+        place.pane = .unknown
         returns.asked(token, at: place, now: Date())
         fields[token] = field
+        justAsked.insert(token)
         watch()
         Task { await look() }
-        return { id in
+        return { [place] id in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { self.began(id, asked: token, at: place, in: field) }
             }
@@ -101,21 +52,36 @@ final class AgentReturnKeeper {
         Task { await look() }
     }
 
+    func show(_ hidden: Redaction, inReplyOf id: String) { self.hidden[id] = hidden }
+
     func ended(_ id: String, reply: String?, succeeded: Bool) async -> Outcome {
-        guard returns.ended(id, reply: reply, succeeded: succeeded) else {
+        let hidden = hidden.removeValue(forKey: id)
+        guard returns.ended(id, reply: reply.map { hidden?.restore($0) ?? $0 }, succeeded: succeeded) else {
             forgetOthers()
             return .notKept
         }
         await look()
+        for _ in 0..<Self.looksAtOnce {
+            guard let lookingAgain else { break }
+            await lookingAgain.value
+        }
         guard returns.ids.contains(id), !returns.isPut(id) else { return .put }
         log.notice("task \(id, privacy: .public): its result waits for its box (box empty when left: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
         return .waiting
     }
 
+    private static let looksAtOnce = 3
+
     func typed(_ key: UInt16) {
-        guard !returns.isEmpty, !Self.returnKeys.contains(key), let app = readers.frontmost() else { return }
+        guard !returns.isEmpty, let app = readers.frontmost() else { return }
+        guard !Self.returnKeys.contains(key) else { return returns.used(app) }
         keysTyped += 1
         returns.typed(in: app)
+    }
+
+    func clicked() {
+        guard !returns.isEmpty, let app = readers.frontmost() else { return }
+        returns.used(app)
     }
 
     private static let returnKeys: Set<UInt16> = [36, 76]
@@ -124,9 +90,15 @@ final class AgentReturnKeeper {
 
     func left(_ app: String) async {
         await inTurn {
-            for seen in await self.read(Array(self.fields.values), in: app, inFront: false) { self.returns.left(seen.told) }
+            for (count, pause) in Self.looksOnLeaving.enumerated() {
+                if count > 0 { try? await Task.sleep(for: pause) }
+                guard count == 0 || self.readers.frontmost() != app else { return }
+                for seen in await self.read(Array(self.fields.values), in: app, inFront: false) { self.returns.left(seen.told) }
+            }
         }
     }
+
+    private static let looksOnLeaving: [Duration] = [.zero, .milliseconds(300), .milliseconds(700)]
 
     private func inTurn(_ work: @escaping @MainActor () async -> Void) async {
         while let looking { await looking.value }
@@ -140,10 +112,13 @@ final class AgentReturnKeeper {
 
     private func lookOnce() async {
         returns.expire(now: Date())
+        let asked = justAsked
+        justAsked = []
         for app in returns.apps where !readers.secureInput() {
             let inFront = readers.frontmost() == app
             let (composing, before) = (inFront && readers.composing(), keysTyped)
             for var seen in await read(Array(fields.values), in: app, inFront: inFront) {
+                for id in asked where fields[id] == seen.field { returns.found(id, in: seen.told.pane) }
                 seen.told.composing = composing || inFront && keysTyped != before
                 await settle(seen)
             }
@@ -174,35 +149,52 @@ final class AgentReturnKeeper {
             return
         }
         told.composing = told.composing || inFront && readers.composing()
-        guard let draft = returns.draft(for: told) else { return }
-        let (write, over) = (readers.write, told)
-        let wrote = await Task.detached(priority: .utility) { write(draft.text, seen.field, over) }.value
-        returns.put(draft, wrote: wrote)
-        if wrote {
-            if readers.frontmost() == told.app { readers.filled() }
-            await putCaretBehindResult(in: seen)
+        told.justUsed = inFront && readers.sinceLastUse() < Self.quiet
+        guard let draft = returns.draft(for: told) else {
+            if told.justUsed, returns.isWaiting(in: told.app), told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
+            return
         }
-        log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public))")
+        let (access, over) = (readers, told)
+        let (wrote, caret) = await Task.detached(priority: .utility) {
+            (access.write(draft.text, seen.field, over), access.caret(of: seen.field, in: over.app, inFront: over.inFront))
+        }.value
+        returns.put(draft, wrote: wrote, seen: false)
+        if wrote {
+            if caret == .here, readers.frontmost() == told.app { readers.filled() }
+            await follow(seen, movingCaret: caret == .here || caret == .untold && !told.inFront)
+        }
+        log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))")
     }
 
-    private static let caretLooks: [Duration] = [.milliseconds(50), .milliseconds(100), .milliseconds(200), .milliseconds(400), .milliseconds(400)]
+    static let quiet: TimeInterval = 0.5
 
-    private func putCaretBehindResult(in box: Seen) async {
-        let readers = readers
-        for pause in Self.caretLooks {
-            try? await Task.sleep(for: pause)
-            let isSettled = await Task.detached(priority: .userInitiated) { () -> Bool in
-                switch readers.read(box.field, box.told.app, box.told.inFront)?.caretMove(sincePutIn: box.told) {
-                case .stays: return true
-                case nil, .notYet: return false
-                case let .to(end):
-                    readers.moveCaret(box.field, end)
-                    return false
-                }
-            }.value
-            if isSettled { return }
+    private func lookAgainSoon() {
+        guard lookingAgain == nil else { return }
+        lookingAgain = Task {
+            try? await Task.sleep(for: .seconds(Self.quiet))
+            self.lookingAgain = nil
+            await self.look()
         }
-        log.notice("a task's result: the caret didn't stay behind it")
+    }
+
+    private static let looksAfterwards: [Duration] = [.milliseconds(50), .milliseconds(100), .milliseconds(200), .milliseconds(400), .milliseconds(400)]
+
+    private func follow(_ box: Seen, movingCaret: Bool) async {
+        let readers = readers
+        for pause in Self.looksAfterwards {
+            try? await Task.sleep(for: pause)
+            let told = await Task.detached(priority: .userInitiated) { readers.read(box.field, box.told.app, box.told.inFront) }.value
+            guard let told else { continue }
+            returns.saw(told)
+            switch told.caretMove(sincePutIn: box.told) {
+            case .stays: return
+            case .notYet: continue
+            case let .to(end):
+                guard movingCaret else { return }
+                await Task.detached(priority: .userInitiated) { readers.moveCaret(box.field, end) }.value
+            }
+        }
+        log.notice("a task's result: the caret didn't stay behind it, or the box never showed it")
     }
 
     private nonisolated static func distinct(_ fields: [FieldIdentity]) -> [FieldIdentity] {
@@ -212,8 +204,11 @@ final class AgentReturnKeeper {
     }
 
     private func forgetOthers() {
+        let notPutIn = Dictionary(returns.takeGivenUp().map { ($0.id, $0.text) }) { first, _ in first }
+        for id in fields.keys where !returns.ids.contains(id) || returns.isPut(id) { settled(id, notPutIn[id]) }
         fields = fields.filter { returns.ids.contains($0.key) }
         guard returns.isEmpty else { return }
+        hidden = [:]
         timer?.invalidate()
         timer = nil
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)

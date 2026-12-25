@@ -8,7 +8,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AgentMonitor()
 
     private static let key = "agentWatch"
+    private static let resultsKey = "agentResultsOnTheirWay"
     private var watch: AgentWatch
+    private var onTheirWay = AgentWatch()
+    private var titles: [String: String] = [:]
     private var timer: Timer?
     private var polling = false
     static let interval: TimeInterval = 8
@@ -23,9 +26,14 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) }
 
     private override init() {
-        watch = UserDefaults.standard.data(forKey: Self.key)
-            .flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) } ?? AgentWatch()
+        watch = Self.saved(Self.key)
+        watch.tasks += Self.saved(Self.resultsKey).tasks
         super.init()
+        save()
+    }
+
+    private static func saved(_ key: String) -> AgentWatch {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) } ?? AgentWatch()
     }
 
     static func hasRunningTask(_ watch: AgentWatch, now: Date) -> Bool {
@@ -36,6 +44,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func setUp() {
         UNUserNotificationCenter.current().delegate = self
+        AgentReturnKeeper.shared.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
         if !watch.isEmpty { schedule() }
     }
 
@@ -45,7 +54,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         guard let id = ClaudeAgents.startedID(in: output) else {
             throw AgentError.notStarted(String(output.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)))
         }
-        watch.add(AgentWatch.Task(id: id, prompt: prompt))
+        watch.add(AgentWatch.Task(id: id, prompt: AgentPlace.question(in: prompt)))
         save()
         schedule()
         NotificationCenter.default.post(name: .allInOneIMEAgentStarted, object: self, userInfo: ["id": id])
@@ -129,18 +138,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             for event in self.watch.update(with: sessions) {
                 switch event {
-                case let .done(task, session):
-                    let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
-                    let title = session.endedTitle(asked: task.prompt)
-                    switch await AgentReturnKeeper.shared.ended(task.id, reply: reply, succeeded: session.succeeded) {
-                    case .put: break
-                    case .waiting:
-                        self.notify(id: task.id, title: title, body: tr("回到交代它的那个对话，结果会自己放进输入框",
-                                                                        "Go back to the chat you asked in: the result goes into its box by itself"))
-                    case .notKept:
-                        self.notify(id: task.id, title: title,
-                                    body: reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it"))
-                    }
+                case let .done(task, session): await self.ended(task, session)
                 case let .needsYou(task, session):
                     self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
                                 body: tr("点这里在终端里继续", "Click to go on in Terminal"))
@@ -148,6 +146,35 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             }
             self.save()
         }
+    }
+
+    private func ended(_ task: AgentWatch.Task, _ session: AgentSession) async {
+        let title = session.endedTitle(asked: task.prompt)
+        titles[task.id] = title
+        onTheirWay.add(task)
+        save()
+        let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
+        switch await AgentReturnKeeper.shared.ended(task.id, reply: reply, succeeded: session.succeeded) {
+        case .put: settled(task.id, notPutIn: nil)
+        case .waiting:
+            notify(id: task.id, title: title, body: tr("回到交代它的那个对话，输入框空着，结果就会自己放进去",
+                                                       "It goes into the box of the chat you asked in, once you're there and the box is empty"))
+        case .notKept:
+            settled(task.id, notPutIn: nil)
+            notify(id: task.id, title: title, body: Self.beginning(of: reply))
+        }
+    }
+
+    private func settled(_ id: String, notPutIn reply: String?) {
+        guard onTheirWay.tasks.contains(where: { $0.id == id }) else { return }
+        onTheirWay.tasks.removeAll { $0.id == id }
+        save()
+        let title = titles.removeValue(forKey: id)
+        if let reply, let title { notify(id: id, title: title, body: Self.beginning(of: reply)) }
+    }
+
+    private static func beginning(of reply: String?) -> String {
+        reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it")
     }
 
     private func notify(id: String, title: String, body: String) {
@@ -162,7 +189,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(watch) { UserDefaults.standard.set(data, forKey: Self.key) }
+        for (key, tasks) in [(Self.key, watch), (Self.resultsKey, onTheirWay)] {
+            if let data = try? JSONEncoder().encode(tasks) { UserDefaults.standard.set(data, forKey: key) }
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

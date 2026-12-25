@@ -4113,49 +4113,49 @@
         }
       }
     },
-    "Go back to the chat you asked in: the result goes into its box by itself" : {
-      "comment" : "回到交代它的那个对话，结果会自己放进输入框",
+    "It goes into the box of the chat you asked in, once you're there and the box is empty" : {
+      "comment" : "回到交代它的那个对话，输入框空着，结果就会自己放进去",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Geh zurück zu dem Chat, in dem du gefragt hast: Das Ergebnis kommt von selbst in das Feld"
+            "value" : "Es kommt in das Feld des Chats, in dem du gefragt hast, sobald du dort bist und das Feld leer ist"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve al chat donde lo pediste: el resultado entra solo en su cuadro"
+            "value" : "Entra en el cuadro del chat donde lo pediste en cuanto estés allí y el cuadro esté vacío"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revenez à la discussion où vous l’avez demandé : le résultat se place tout seul dans son champ"
+            "value" : "Il se place dans le champ de la discussion où vous l’avez demandé, dès que vous y êtes et que le champ est vide"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "頼んだチャットに戻ると、結果が入力欄に自動で入ります"
+            "value" : "頼んだチャットを開いていて入力欄が空なら、結果が自動で入ります"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "요청한 대화로 돌아가면 결과가 입력란에 저절로 들어갑니다"
+            "value" : "요청한 대화가 열려 있고 입력란이 비어 있으면 결과가 저절로 들어갑니다"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volte à conversa em que você pediu: o resultado entra sozinho na caixa"
+            "value" : "Ele entra na caixa da conversa em que você pediu, assim que você estiver lá e a caixa estiver vazia"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "回到交代它的那個對話，結果會自己放進輸入框"
+            "value" : "回到交代它的那個對話，輸入框空著，結果就會自己放進去"
           }
         }
       }
