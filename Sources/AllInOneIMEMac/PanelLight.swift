@@ -41,7 +41,7 @@ public enum PanelLight {
         dark ? RGB(hex: strong ? 0xFFFFFF : 0xF1F1F7) : RGB(hex: strong ? 0xA9A9BC : 0xC6C6D4)
     }
     public static let chosenInk = RGB(hex: 0x16171F)
-    public static let chosenKeycap = RGB(hex: 0x2B2C38)
+    public static let chosenKeycap = RGB(hex: 0x35325C)
     public static func chosenQuiet(dark: Bool) -> RGB {
         MagicKeyPalette.legible(RGB(hex: 0x5A5B69), on: [chosenFill(dark: dark)], minimum: PanelGround.chosenContrast, dark: false)
     }
@@ -51,7 +51,7 @@ public enum PanelLight {
     public static let glide = 0.19
     public static let pulse = 0.45
     public static let breath = 2.6
-    public static let rest = 8.0
+    public static let rest = 4.0
 
     public struct Reach: Equatable, Sendable {
         public var strength: Double

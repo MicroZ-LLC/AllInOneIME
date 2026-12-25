@@ -25,7 +25,8 @@ struct PanelLightPictures: @unchecked Sendable {
             let x = Double(column) / pixels - PanelBeam.lead, y = Double(row) / pixels - PanelBeam.height / 2
             let smooth = light.brightness(x: x, y: y)
             let grained = smooth * Double.random(in: 0.83...1.17, using: &random)
-            return (blend(near, far, min(max(x, 0) / 85, 1)), min(grained, 0.96) * ground.share)
+            let start = ground == .page ? min(max((x + 12) / 26, 0), 1) : 1
+            return (blend(near, far, min(max(x, 0) / 85, 1)), min(grained, 0.96) * ground.share * start * start)
         }
     }
 

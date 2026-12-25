@@ -9,7 +9,7 @@ extension CandidateView {
         let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.input, .foregroundColor: NSColor.labelColor])
         let caret = (text as NSString).range(of: PanelModel.caretMark)
         guard caret.location != NSNotFound else { return line }
-        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: 3 - width(PanelModel.caretMark, Fonts.input)], range: caret)
+        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: Metrics.caretRoom - width(PanelModel.caretMark, Fonts.input)], range: caret)
         return line
     }
 
@@ -24,24 +24,20 @@ extension CandidateView {
     var showsLight: Bool { lightView != nil }
 
     func lightShown(_ shown: Bool) {
-        guard shown != showsLight else { return }
-        guard shown, Self.seesThrough else {
+        let lit = shown && Self.seesThrough && caretFrame != nil
+        guard lit != showsLight else { return }
+        if lit {
+            addSubview(PanelLightView(frame: .zero))
+            placeLight()
+        } else {
             lightView?.removeFromSuperview()
-            needsDisplay = true
-            return
         }
-        addSubview(PanelLightView(frame: .zero))
-        placeLight()
         needsDisplay = true
     }
 
     func placeLight() {
         guard let light = lightView else { return }
-        guard let caret = caretFrame, let area = lightArea else {
-            light.isHidden = true
-            return
-        }
-        light.isHidden = false
+        guard let caret = caretFrame, let area = lightArea else { return lightShown(false) }
         let place = PanelLightView.Place(caret: caret.offsetBy(dx: -area.minX, dy: -area.minY), reach: lightReach,
                                          ground: isDark ? .dark : .light, ruled: chatLook == nil)
         light.show(place, in: area, typed: model.inputLine ?? "", moves: !Self.reducesMotion)
@@ -70,7 +66,7 @@ extension CandidateView {
             let glyph = layout.glyphIndexForCharacter(at: mark.location)
             let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil), start = layout.location(forGlyphAt: glyph)
             let middle = fragment.minY + start.y - Fonts.input.capHeight / 2
-            return NSRect(x: inputFrame.minX + fragment.minX + start.x, y: inputFrame.minY + middle - Metrics.caretHeight / 2,
+            return NSRect(x: inputFrame.minX + fragment.minX + start.x + (Metrics.caretRoom - Metrics.caretWidth) / 2, y: inputFrame.minY + middle - Metrics.caretHeight / 2,
                           width: Metrics.caretWidth, height: Metrics.caretHeight)
         }
     }
@@ -100,5 +96,6 @@ extension CandidateView.Metrics {
     static let inputInsetY: CGFloat = 10
     static let chatFieldInsetY: CGFloat = 6
     static let caretWidth: CGFloat = 2
-    static let caretHeight: CGFloat = 25
+    static let caretRoom: CGFloat = 4
+    static let caretHeight: CGFloat = 22
 }

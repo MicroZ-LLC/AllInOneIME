@@ -393,7 +393,7 @@ final class CandidateView: NSView {
         static let labelGap: CGFloat = 10
         static let maxTextWidth: CGFloat = 520
         static let minWidth: CGFloat = 280
-        static let cornerRadius: CGFloat = 20
+        static let cornerRadius: CGFloat = 18
         static let rowRadius: CGFloat = 12
         static let footerGap: CGFloat = 7
         static let screenMargin: CGFloat = 8

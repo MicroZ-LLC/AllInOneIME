@@ -13,9 +13,11 @@ public final class PanelLightView: NSView {
         }
     }
 
-    private let lamp = CALayer(), beam = CALayer(), veil = CALayer(), veilShape = CALayer(), caret = CALayer()
-    private let rule = CAGradientLayer(), motes = CAEmitterLayer()
+    private let glow = NSView(), lampSpot = NSView(), caretSpot = NSView(), ruleSpot = NSView()
+    private let lamp = CALayer(), beam = CALayer(), veil = CALayer(), veilShape = CALayer(), dust = CALayer()
+    private let caret = CALayer(), rule = CAGradientLayer(), edges = CAGradientLayer()
     private let drifts = [CALayer(), CALayer()]
+    private let motes = PanelMote.scattered()
     private var place: Place?
     private var typed: String?
     private var drawnGround: PanelLight.Ground?
@@ -25,22 +27,31 @@ public final class PanelLightView: NSView {
     private static var pictures: [PanelLight.Ground: PanelLightPictures] = [:]
     private static let driftSpeeds = [4.5, 10.5]
     private static let easing = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
+    private static let calm = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
 
     override public init(frame: NSRect) {
         super.init(frame: frame)
-        wantsLayer = true
+        for view in [self, glow, lampSpot, caretSpot, ruleSpot] { view.wantsLayer = true }
+        [glow, ruleSpot, caretSpot].forEach(addSubview)
+        glow.addSubview(lampSpot)
         layer?.masksToBounds = true
-        rule.startPoint = CGPoint(x: 0, y: 0.5)
-        rule.endPoint = CGPoint(x: 1, y: 0.5)
+        (rule.startPoint, rule.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5))
+        edges.colors = [0, 1, 1, 0].map { CGColor(gray: 0, alpha: $0) }
+        edges.locations = [0, 0.3, 0.7, 1]
+        glow.layer?.mask = edges
         veil.mask = veilShape
         drifts.forEach(veil.addSublayer)
-        [beam, veil, motes, caret].forEach(lamp.addSublayer)
-        layer?.addSublayer(rule)
-        layer?.addSublayer(lamp)
+        motes.forEach { dust.addSublayer($0.layer) }
+        [beam, veil, dust].forEach(lamp.addSublayer)
+        lampSpot.layer?.addSublayer(lamp)
+        caretSpot.layer?.addSublayer(caret)
+        ruleSpot.layer?.addSublayer(rule)
     }
 
     @available(*, unavailable)
     public required init?(coder: NSCoder) { nil }
+
+    override public var isFlipped: Bool { true }
 
     override public func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -93,57 +104,41 @@ public final class PanelLightView: NSView {
                 return tile
             }
         }
-        motes.emitterCells = [Self.mote(made.mote)]
-        motes.renderMode = ground == .dark ? .additive : .unordered
+        motes.forEach { $0.layer.contents = made.mote }
         CATransaction.commit()
     }
 
-    private static func mote(_ picture: CGImage) -> CAEmitterCell {
-        let cell = CAEmitterCell()
-        cell.contents = picture
-        cell.contentsScale = PanelLightPictures.pixels
-        cell.birthRate = 13
-        (cell.lifetime, cell.lifetimeRange) = (5.5, 2.5)
-        (cell.velocity, cell.velocityRange) = (7, 5)
-        cell.emissionRange = 0.7
-        (cell.scale, cell.scaleRange) = (0.24, 0.2)
-        cell.color = CGColor(gray: 1, alpha: 0.7)
-        (cell.alphaRange, cell.alphaSpeed) = (0.3, -0.12)
-        return cell
-    }
-
     private func arrange(_ place: Place) {
-        let flipped = layer?.contentsAreFlipped() ?? false
-        let y = flipped ? place.caret.midY : bounds.height - place.caret.midY
-        let scale = place.caret.height / PanelBeam.caretHeight * 1.15, stretch = scale * place.reach.length
-        lamp.position = CGPoint(x: place.caret.midX, y: y)
-        lamp.opacity = 1
+        let scale = place.caret.height / PanelBeam.caretHeight * 1.3, stretch = scale * place.reach.length
+        let reach = (PanelBeam.lead + PanelBeam.length) * scale, spot = CGPoint(x: place.caret.midX, y: place.caret.midY)
+        glow.frame = bounds
+        edges.frame = bounds
+        lampSpot.frame = CGRect(x: spot.x - reach, y: spot.y - bounds.height, width: 2 * reach, height: 2 * bounds.height)
+        lamp.position = CGPoint(x: reach, y: bounds.height)
         let size = CGSize(width: PanelBeam.lead + PanelBeam.length, height: PanelBeam.height)
         for part in [beam, veil] {
             part.bounds = CGRect(origin: .zero, size: size)
             part.anchorPoint = CGPoint(x: PanelBeam.lead / size.width, y: 0.5)
-            part.position = .zero
             part.transform = CATransform3DMakeScale(stretch, scale, 1)
             part.opacity = Float(place.reach.strength) * (part === beam ? 0.86 : 0.72)
         }
         veilShape.frame = veil.bounds
         drifts.forEach { $0.frame = veil.bounds }
-        motes.frame = .zero
-        motes.emitterShape = .rectangle
-        motes.emitterPosition = CGPoint(x: PanelBeam.length * stretch * 0.24, y: 0)
-        motes.emitterSize = CGSize(width: PanelBeam.length * stretch * 0.4, height: bounds.height * 0.72)
-        motes.opacity = Float(place.reach.strength)
-        caret.bounds = CGRect(origin: .zero, size: place.caret.size)
-        caret.position = .zero
+        dust.opacity = Float(place.reach.strength)
+        motes.forEach { $0.settle(in: CGSize(width: PanelBeam.length * stretch, height: bounds.height)) }
+        caretSpot.frame = place.caret
+        caret.frame = CGRect(origin: .zero, size: place.caret.size)
         caret.cornerRadius = place.caret.width / 2
-        (caret.shadowOpacity, caret.shadowRadius, caret.shadowOffset) = (0.9, 5, .zero)
-        rule.isHidden = !place.ruled
-        rule.frame = CGRect(x: place.caret.midX - 90, y: flipped ? bounds.height - 1 : 0, width: 240, height: 1)
+        caret.shadowPath = CGPath(rect: caret.bounds, transform: nil)
+        (caret.shadowOpacity, caret.shadowRadius, caret.shadowOffset) = (0.9, 4, .zero)
+        ruleSpot.isHidden = !place.ruled
+        ruleSpot.frame = CGRect(x: place.caret.midX - 90, y: bounds.height - 1, width: 240, height: 1)
+        rule.frame = ruleSpot.bounds
     }
 
     private func glide(from distance: CGFloat) {
         guard distance != 0 else { return }
-        for part in [lamp, rule] {
+        for part in [lamp, caret, rule] {
             let move = CABasicAnimation(keyPath: "transform.translation.x")
             move.fromValue = distance
             move.toValue = 0
@@ -166,7 +161,7 @@ public final class PanelLightView: NSView {
         settling?.cancel()
         if settling == nil {
             for (drift, speed) in zip(drifts, Self.driftSpeeds) { start(drift, speed: speed) }
-            motes.birthRate = 1
+            motes.forEach { $0.float(at: Self.calm) }
             let breath = CABasicAnimation(keyPath: "opacity")
             breath.fromValue = 1
             breath.toValue = 0.92
@@ -174,6 +169,7 @@ public final class PanelLightView: NSView {
             breath.autoreverses = true
             breath.repeatCount = .infinity
             breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            breath.preferredFrameRateRange = Self.calm
             lamp.add(breath, forKey: "breath")
         }
         let work = DispatchWorkItem { [weak self] in self?.settle() }
@@ -188,6 +184,7 @@ public final class PanelLightView: NSView {
         move.toValue = 0
         move.duration = width / speed
         move.repeatCount = .infinity
+        move.preferredFrameRateRange = Self.calm
         move.timeOffset = Double(stopped + width) / speed
         drift.add(move, forKey: "drift")
     }
@@ -201,7 +198,7 @@ public final class PanelLightView: NSView {
             drift.sublayerTransform = drift.presentation()?.sublayerTransform ?? CATransform3DMakeTranslation(-PanelLightPictures.tile.width, 0, 0)
             drift.removeAnimation(forKey: "drift")
         }
-        motes.birthRate = 0
+        motes.forEach { $0.stop() }
         lamp.removeAnimation(forKey: "breath")
         CATransaction.commit()
     }
