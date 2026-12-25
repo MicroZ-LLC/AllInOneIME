@@ -170,7 +170,7 @@ struct SettingsSidebarSearch: View {
             }
         }
         .modifier(SettingsSearchCapsule())
-        .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidChangeNotification)) { change in
+        .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidChangeNotification).receive(on: RunLoop.main)) { change in
             composing = focused && Self.isComposing(change)
         }
         .onChange(of: focused) {
