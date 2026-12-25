@@ -365,9 +365,14 @@ struct ChatPanelLayoutTests {
             var waiting = chat(rounds: 1), among = chat(rounds: 1, typed: "shorter")
             waiting.status = .loading("…")
             among.input?.caret = 2
-            expect(chat(rounds: 1).afterCaret == .hint && waiting.afterCaret == .hint, "the placeholder follows the caret")
+            expect(chat(rounds: 1).afterCaret == .hint, "the placeholder follows the caret")
+            expect(waiting.hint == nil && waiting.afterCaret == .nothing, "no placeholder while the answer is awaited, so the light is at its longest")
             expect(chat(rounds: 1, typed: "x").afterCaret == .nothing, "nothing follows the typed text")
             expect(among.afterCaret == .text, "the rest of the text follows the caret")
+            let word = Row(label: "1", text: "hello", kind: .candidate)
+            var command = word
+            command.icon = IconToken(.improve, color: .purple)
+            expect(PanelModel(rows: [word]).isPicking && !PanelModel(rows: [command]).isPicking, "words one under the other are picked, commands aren't")
         }
 
         /// Through `NSApp.sendEvent`, as AppKit hands on what the window server sends: a drag over version 1 selects, picks

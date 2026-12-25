@@ -44,7 +44,7 @@ extension CandidateView {
     }
 
     private var lightReach: PanelLight.Reach {
-        PanelLight.reach(waiting: model.isWaiting, picking: model.horizontal || model.candidates != nil, after: model.afterCaret)
+        PanelLight.reach(waiting: model.isWaiting, picking: model.isPicking, after: model.afterCaret)
     }
 
     private var lightArea: NSRect? {
@@ -65,7 +65,7 @@ extension CandidateView {
             let glyph = layout.glyphIndexForCharacter(at: mark.location)
             let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil), start = layout.location(forGlyphAt: glyph)
             let middle = fragment.minY + start.y - Fonts.input.capHeight / 2
-            return NSRect(x: inputFrame.minX + fragment.minX + start.x + (Metrics.caretRoom - Metrics.caretWidth) / 2, y: inputFrame.minY + middle - Metrics.caretHeight / 2,
+            return NSRect(x: inputFrame.minX + fragment.minX + start.x + (Metrics.caretRoom - Metrics.caretWidth) * (model.afterCaret == .nothing ? 1 : 0.5), y: inputFrame.minY + middle - Metrics.caretHeight / 2,
                           width: Metrics.caretWidth, height: Metrics.caretHeight)
         }
     }
@@ -86,8 +86,12 @@ extension CandidateView {
 extension PanelModel {
     static let caretMark = "▏"
 
+    var isPicking: Bool {
+        horizontal || candidates != nil || rows.contains { $0.kind == .candidate && $0.icon == nil }
+    }
+
     var hint: String? {
-        guard input?.text.isEmpty == true, let placeholder = chat?.placeholder, !placeholder.isEmpty else { return nil }
+        guard !isWaiting, input?.text.isEmpty == true, let placeholder = chat?.placeholder, !placeholder.isEmpty else { return nil }
         return placeholder
     }
 

@@ -35,8 +35,8 @@ struct PanelLightTests {
         #expect(PanelLight.reach(waiting: true, picking: true, after: .text).strength < picking.strength)
     }
 
-    @Test(arguments: [true, false], [true, false]) func theHintAfterTheCaretStaysReadableUnderTheLight(dark: Bool, waiting: Bool) throws {
-        let ground: PanelLight.Ground = dark ? .dark : .light, reach = PanelLight.reach(waiting: waiting, picking: false, after: .hint)
+    @Test(arguments: [true, false]) func theHintAfterTheCaretStaysReadableUnderTheLight(dark: Bool) throws {
+        let ground: PanelLight.Ground = dark ? .dark : .light, reach = PanelLight.reach(waiting: false, picking: false, after: .hint)
         let fields = PanelGround.layer(PanelGround.gray(dark ? 1 : 0), dark ? 0.06 : 0.035, over: PanelGround.behindText(dark: dark, seesThrough: true))
         let field = try #require(fields.first)
         let ink = MagicKeyPalette.legible(field, on: fields, minimum: PanelGround.textContrast, dark: dark), beam = PanelBeam()
@@ -75,6 +75,12 @@ struct PanelLightTests {
         #expect(shares.first == 1 && shares == shares.sorted(by: >))
         #expect(abs((shares.last ?? 0) - PanelLight.suggestionEnd) < 1e-9)
         #expect(PanelLight.suggestionShare(1, of: 2) > PanelLight.suggestionEnd)
+    }
+
+    @Test(arguments: [(8.0, 400.0), (200.0, 400.0), (380.0, 400.0), (395.0, 400.0)]) func theLightFadesOutBeforeEitherSideAndIsWholeAtTheCaret(caret: Double, width: Double) {
+        let fade = PanelLightView.sideFade(caret: caret, width: width)
+        #expect(fade.first == 0 && fade.last == 1 && fade == fade.sorted())
+        #expect(fade[1] > 0 && fade[1] * width < caret && fade[2] < 1 && fade[2] * width > caret)
     }
 
     @MainActor @Test(arguments: [24.0, 50, 76]) func theLightComesOutOfTheCaretOnWhicheverLineItIs(middle: Double) {

@@ -13,9 +13,9 @@ public final class PanelLightView: NSView {
         }
     }
 
-    private let glow = TopDownView(), lampSpot = NSView(), caretSpot = NSView(), ruleSpot = NSView()
+    private let sides = TopDownView(), glow = TopDownView(), lampSpot = NSView(), caretSpot = NSView(), ruleSpot = NSView()
     private let lamp = CALayer(), beam = CALayer(), veil = CALayer(), veilShape = CALayer(), dust = CALayer()
-    private let caret = CALayer(), rule = CAGradientLayer(), edges = CAGradientLayer()
+    private let caret = CALayer(), rule = CAGradientLayer(), edges = CAGradientLayer(), ends = CAGradientLayer()
     private let drifts = [CALayer(), CALayer()]
     private let motes = PanelMote.scattered()
     private var place: Place?
@@ -31,14 +31,16 @@ public final class PanelLightView: NSView {
 
     override public init(frame: NSRect) {
         super.init(frame: frame)
-        for view in [self, glow, lampSpot, caretSpot, ruleSpot] { view.wantsLayer = true }
-        [glow, ruleSpot, caretSpot].forEach(addSubview)
+        for view in [self, sides, glow, lampSpot, caretSpot, ruleSpot] { view.wantsLayer = true }
+        [sides, caretSpot].forEach(addSubview)
+        [glow, ruleSpot].forEach(sides.addSubview)
         glow.addSubview(lampSpot)
         layer?.masksToBounds = true
-        (rule.startPoint, rule.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5))
-        edges.colors = [0, 1, 1, 0].map { CGColor(gray: 0, alpha: $0) }
+        for across in [rule, ends] { (across.startPoint, across.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5)) }
+        for fade in [edges, ends] { fade.colors = [0, 1, 1, 0].map { CGColor(gray: 0, alpha: $0) } }
         edges.locations = [0, 0.3, 0.7, 1]
         glow.layer?.mask = edges
+        sides.layer?.mask = ends
         veil.mask = veilShape
         drifts.forEach(veil.addSublayer)
         motes.forEach { dust.addSublayer($0.layer) }
@@ -114,8 +116,9 @@ public final class PanelLightView: NSView {
     private func arrange(_ place: Place) {
         let scale = place.caret.height / PanelBeam.caretHeight * 1.3, stretch = scale * place.reach.length
         let reach = (PanelBeam.lead + PanelBeam.length) * scale, spot = CGPoint(x: place.caret.midX, y: place.caret.midY)
-        glow.frame = bounds
-        edges.frame = bounds
+        for part in [sides, glow] { part.frame = bounds }
+        for fade in [edges, ends] { fade.frame = bounds }
+        ends.locations = Self.sideFade(caret: spot.x, width: bounds.width).map { NSNumber(value: $0) }
         lampSpot.frame = CGRect(x: spot.x - reach, y: spot.y - bounds.height, width: 2 * reach, height: 2 * bounds.height)
         lamp.position = CGPoint(x: reach, y: bounds.height)
         let size = CGSize(width: PanelBeam.lead + PanelBeam.length, height: PanelBeam.height)
@@ -137,6 +140,12 @@ public final class PanelLightView: NSView {
         ruleSpot.isHidden = !place.ruled
         ruleSpot.frame = CGRect(x: place.caret.midX - 90, y: bounds.height - 1, width: 240, height: 1)
         rule.frame = ruleSpot.bounds
+    }
+
+    static func sideFade(caret: Double, width: Double) -> [Double] {
+        guard width > 0 else { return [0, 0, 1, 1] }
+        let left = min(max(caret, 0) / 2, 48), right = min(max(width - caret, 0) / 2, 48)
+        return [0, left / width, 1 - right / width, 1]
     }
 
     private func glide(from distance: CGFloat) {
