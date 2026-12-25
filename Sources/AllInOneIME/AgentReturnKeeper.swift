@@ -94,10 +94,12 @@ final class AgentReturnKeeper {
 
     func look() async {
         while let looking { await looking.value }
-        let task = Task { await self.lookOnce() }
+        let task = Task {
+            await self.lookOnce()
+            self.looking = nil
+        }
         looking = task
         await task.value
-        looking = nil
     }
 
     private func lookOnce() async {
