@@ -131,7 +131,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 switch event {
                 case let .done(task, session):
                     let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
-                    let title = tr("Claude 完成了：", "Claude is done: ") + (session.name ?? task.prompt)
+                    let title = session.endedTitle(asked: task.prompt)
                     switch await AgentReturnKeeper.shared.ended(task.id, reply: reply, succeeded: session.succeeded) {
                     case .put: break
                     case .waiting:
