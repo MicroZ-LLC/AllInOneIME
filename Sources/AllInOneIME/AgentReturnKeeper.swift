@@ -168,14 +168,14 @@ final class AgentReturnKeeper {
             if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }
-        let (access, over) = (readers, told)
+        let (access, over, start) = (readers, told, ProcessInfo.processInfo.systemUptime)
         let (wrote, caret) = await Task.detached(priority: .utility) {
             (access.write(draft.text, seen.field, over), access.caret(of: seen.field, in: over.app, inFront: over.inFront))
         }.value
         returns.put(draft, wrote: wrote, seen: false)
         if wrote {
             if caret == .here, readers.frontmost() == told.app { readers.filled() }
-            await follow(seen, movingCaret: caret == .here || caret == .untold && !told.inFront)
+            await follow(seen, since: start, movingCaret: caret == .here || caret == .untold && !told.inFront)
         }
         log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))")
     }
@@ -193,13 +193,15 @@ final class AgentReturnKeeper {
 
     private static let looksAfterwards: [Duration] = [.milliseconds(50), .milliseconds(100), .milliseconds(200), .milliseconds(400), .milliseconds(400)]
 
-    private func follow(_ box: Seen, movingCaret: Bool) async {
+    private func follow(_ box: Seen, since start: TimeInterval, movingCaret: Bool) async {
         let readers = readers
         for pause in Self.looksAfterwards {
             try? await Task.sleep(for: pause)
             let told = await Task.detached(priority: .userInitiated) { readers.read(box.field, box.told.app, box.told.inFront) }.value
             guard let told else { continue }
-            returns.saw(told)
+            let mayBeTheUsers = box.told.inFront || readers.frontmost() == box.told.app
+            let isUntouched = !mayBeTheUsers || readers.sinceLastUse() > ProcessInfo.processInfo.systemUptime - start
+            returns.saw(told, untouchedSincePut: isUntouched)
             switch told.caretMove(sincePutIn: box.told) {
             case .stays: return
             case .notYet: continue

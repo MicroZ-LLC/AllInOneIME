@@ -53,8 +53,14 @@ enum AgentFieldAccess {
               CFGetTypeID(parent) == AXUIElementGetTypeID() {
             inside = unsafeDowncast(parent, to: AXUIElement.self)
             AXUIElementSetMessagingTimeout(inside, 0.5)
-            holders.append(AgentPane.Holder(id: value(of: inside, "AXDOMIdentifier") as? String ?? "",
-                                            classes: value(of: inside, "AXDOMClassList") as? [String] ?? []))
+            var holder = AgentPane.Holder(id: value(of: inside, "AXDOMIdentifier") as? String ?? "",
+                                          classes: value(of: inside, "AXDOMClassList") as? [String] ?? [])
+            if holder.isWorkspace {
+                holder.label = [kAXTitleAttribute, kAXDescriptionAttribute].lazy.compactMap { value(of: inside, $0) as? String }
+                    .first { !$0.isEmpty }
+            }
+            holders.append(holder)
+            if holder.isWorkspace { break }
         }
         return holders
     }
@@ -68,7 +74,7 @@ enum AgentFieldAccess {
     }
 
     static func write(_ text: String, in field: FieldIdentity, over seen: AgentField) -> Bool {
-        guard let now = read(field, app: seen.app, inFront: seen.inFront), now.place == seen.place, now.pane == seen.pane, now.secure == false,
+        guard let now = read(field, app: seen.app, inFront: seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
               let there = now.text, AgentField.isEmpty(there), !SecureInput.isOn else { return false }
         let element = unsafeDowncast(field.element, to: AXUIElement.self)
         let result = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
