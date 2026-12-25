@@ -8,6 +8,7 @@ struct AgentFieldReaders: Sendable {
     }
     var read: @Sendable (FieldIdentity, _ app: String, _ inFront: Bool) -> AgentField? = { AgentFieldAccess.read($0, app: $1, inFront: $2) }
     var write: @Sendable (_ text: String, FieldIdentity, _ over: AgentField) -> Bool = { AgentFieldAccess.write($0, in: $1, over: $2) }
+    var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing == true }
     var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
@@ -25,7 +26,16 @@ enum AgentFieldAccess {
         guard let told = FocusedField.identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole)) else { return nil }
         guard !told.secure else { return AgentField(app: app, place: nil, text: nil, secure: true, inFront: inFront) }
         let text = AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success ? value as? String : nil
-        return AgentField(app: app, place: FocusedField.place(of: element), text: text, inFront: inFront)
+        return AgentField(app: app, place: FocusedField.place(of: element), text: text, inFront: inFront, selected: selected(in: element))
+    }
+
+    private static func selected(in element: AXUIElement) -> Range<Int>? {
+        var value: CFTypeRef?, range = CFRange()
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID(),
+              AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range), range.location >= 0, range.length >= 0
+        else { return nil }
+        return range.location..<range.location + range.length
     }
 
     static func write(_ text: String, in field: FieldIdentity, over seen: AgentField) -> Bool {
@@ -37,13 +47,14 @@ enum AgentFieldAccess {
             log.notice("a task's result: the box didn't take it (\(result.rawValue, privacy: .public))")
             return false
         }
-        if seen.inFront {
-            var end = CFRange(location: text.utf16.count, length: 0)
-            if let caret = AXValueCreate(.cfRange, &end) {
-                AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, caret)
-            }
-        }
         return true
+    }
+
+    static func moveCaret(in field: FieldIdentity, to offset: Int) {
+        var place = CFRange(location: offset, length: 0)
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID(), let caret = AXValueCreate(.cfRange, &place) else { return }
+        let element = unsafeDowncast(field.element, to: AXUIElement.self)
+        AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, caret)
     }
 }
 
@@ -167,8 +178,31 @@ final class AgentReturnKeeper {
         let (write, over) = (readers.write, told)
         let wrote = await Task.detached(priority: .utility) { write(draft.text, seen.field, over) }.value
         returns.put(draft, wrote: wrote)
-        if wrote, readers.frontmost() == told.app { readers.filled() }
+        if wrote {
+            if readers.frontmost() == told.app { readers.filled() }
+            await putCaretBehindResult(in: seen)
+        }
         log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public))")
+    }
+
+    private static let caretLooks: [Duration] = [.milliseconds(50), .milliseconds(100), .milliseconds(200), .milliseconds(400), .milliseconds(400)]
+
+    private func putCaretBehindResult(in box: Seen) async {
+        let readers = readers
+        for pause in Self.caretLooks {
+            try? await Task.sleep(for: pause)
+            let isSettled = await Task.detached(priority: .userInitiated) { () -> Bool in
+                switch readers.read(box.field, box.told.app, box.told.inFront)?.caretMove(sincePutIn: box.told) {
+                case .stays: return true
+                case nil, .notYet: return false
+                case let .to(end):
+                    readers.moveCaret(box.field, end)
+                    return false
+                }
+            }.value
+            if isSettled { return }
+        }
+        log.notice("a task's result: the caret didn't stay behind it")
     }
 
     private nonisolated static func distinct(_ fields: [FieldIdentity]) -> [FieldIdentity] {

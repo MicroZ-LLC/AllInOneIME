@@ -10,6 +10,7 @@ struct AgentReturnKeeperTests {
         #expect(report["afterReturn"] == "A:It timed out.", "written again on coming back: \(report)")
         #expect(report["filled"] == "0", "the input method was told of a box that wasn't in front: \(report)")
         #expect(report["watching"] == "false", "still watching with nothing left to put: \(report)")
+        #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
     }
 
     @Test func inAnotherChatItWaitsUntilTheUserIsBack() throws {
@@ -17,6 +18,13 @@ struct AgentReturnKeeperTests {
         #expect(report["outcome"] == "waiting" && report["inOtherChat"] == "", "\(report)")
         #expect(report["back"] == "B:It timed out.", "the chat's new box isn't the element it was asked in: \(report)")
         #expect(report["filled"] == "1", "the input method wasn't told that the box in front has text now: \(report)")
+        #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
+    }
+
+    @Test func whatIsTypedWhileTheResultComesInKeepsItsCaret() throws {
+        let report = try ControllerOffMainChild.run("agent-typed-at-once")
+        #expect(report["outcome"] == "put" && report["text"] == "xIt timed out." && report["caret"] == "1", "\(report)")
+        #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
     }
 
     @Test func whatTheUserWroteStays() throws {
@@ -66,16 +74,20 @@ enum AgentReturnHarness {
     import Foundation
 
     final class AgentBoxes: @unchecked Sendable {
-        struct Box { var place: FieldPlace, text = "" }
+        struct Box { var place: FieldPlace, text = "", caret = 0, movesIgnored = 0 }
         private let lock = NSLock()
         private var boxes: [String: Box] = [:]
         private var focus: String?
         private var writes: [String] = []
         private var mainReads = 0
+        private var typed = ""
 
         func set(_ name: String, _ place: FieldPlace, text: String = "") { lock.withLock { boxes[name] = Box(place: place, text: text) } }
         func remove(_ name: String) { lock.withLock { boxes[name] = nil } }
         func focus(_ name: String?) { lock.withLock { focus = name } }
+        func typeOnceFilled(_ text: String) { lock.withLock { typed = text } }
+        func caret(_ name: String) -> Int { lock.withLock { boxes[name]?.caret ?? -1 } }
+        func text(_ name: String) -> String { lock.withLock { boxes[name]?.text ?? "none" } }
         var written: String { lock.withLock { writes.joined(separator: ",") } }
         var onMain: Int { lock.withLock { mainReads } }
         var focused: FieldIdentity? { lock.withLock { focus.map { FieldIdentity(element: $0 as CFString) } } }
@@ -84,7 +96,7 @@ enum AgentReturnHarness {
             lock.withLock {
                 if Thread.isMainThread { mainReads += 1 }
                 guard let box = boxes[field.element as? String ?? ""] else { return nil }
-                return AgentField(app: app, place: box.place, text: box.text, inFront: inFront)
+                return AgentField(app: app, place: box.place, text: box.text, inFront: inFront, selected: box.caret..<box.caret)
             }
         }
 
@@ -92,9 +104,19 @@ enum AgentReturnHarness {
             lock.withLock {
                 if Thread.isMainThread { mainReads += 1 }
                 guard let name = field.element as? String, boxes[name] != nil else { return false }
-                boxes[name]?.text = text
+                boxes[name]?.text = typed + text
+                boxes[name]?.caret = typed.utf16.count
+                boxes[name]?.movesIgnored = 1
                 writes.append(name + ":" + text)
                 return true
+            }
+        }
+
+        func moveCaret(_ field: FieldIdentity, to offset: Int) {
+            lock.withLock {
+                if Thread.isMainThread { mainReads += 1 }
+                guard let name = field.element as? String, let ignored = boxes[name]?.movesIgnored else { return }
+                if ignored > 0 { boxes[name]?.movesIgnored = ignored - 1 } else { boxes[name]?.caret = offset }
             }
         }
     }
@@ -153,7 +175,8 @@ enum AgentReturnHarness {
             let boxes = boxes
             keeper.interval = 60
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
-                                               write: { text, field, _ in boxes.write(text, field) }, frontmost: { front },
+                                               write: { text, field, _ in boxes.write(text, field) },
+                                               moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
                                                composing: { false }, secureInput: { false }, filled: { filled += 1 })
             boxes.set("A", ann)
             boxes.focus("A")
@@ -165,6 +188,11 @@ enum AgentReturnHarness {
             switch way {
             case "agent-behind": behind()
             case "agent-other-chat": otherChat()
+            case "agent-typed-at-once":
+                boxes.typeOnceFilled("x")
+                end()
+                say("text", boxes.text("A"))
+                say("caret", boxes.caret("A"))
             case "agent-own-text":
                 boxes.set("A", ann, text: "my own words")
                 end()
@@ -207,6 +235,7 @@ enum AgentReturnHarness {
             front = slack
             wait { await keeper.look() }
             say("afterReturn", boxes.written)
+            say("caret", boxes.caret("A"))
         }
 
         static func otherChat() {
@@ -219,6 +248,7 @@ enum AgentReturnHarness {
             boxes.focus("B")
             wait { await keeper.look() }
             say("back", boxes.written)
+            say("caret", boxes.caret("B"))
         }
     }
     """#
