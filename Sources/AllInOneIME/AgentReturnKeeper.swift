@@ -59,7 +59,7 @@ final class AgentReturnKeeper {
 
     func ended(_ id: String, reply: String?, succeeded: Bool) async -> Outcome {
         let hidden = hidden.removeValue(forKey: id)
-        repliesAsTold[id] = reply
+        repliesAsTold[id] = repliesAsTold[id] ?? reply
         guard returns.ended(id, reply: reply.map { hidden?.restore($0) ?? $0 }, succeeded: succeeded) else {
             forgetOthers()
             return .notKept

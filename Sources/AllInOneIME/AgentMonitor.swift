@@ -14,7 +14,7 @@ struct AgentMonitorHost {
 
 @MainActor
 final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
-    static let shared = AgentMonitor()
+    static let shared = AgentMonitor(host: AgentMonitorHost(), keeper: .shared)
 
     private static let key = "agentWatch"
     private static let resultsKey = "agentResultsOnTheirWay"
@@ -36,7 +36,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     static let listed = 9
     var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) }
 
-    init(host: AgentMonitorHost = AgentMonitorHost(), keeper: AgentReturnKeeper = .shared) {
+    init(host: AgentMonitorHost, keeper: AgentReturnKeeper) {
         self.host = host
         self.keeper = keeper
         watch = Self.saved(Self.key, in: host)
