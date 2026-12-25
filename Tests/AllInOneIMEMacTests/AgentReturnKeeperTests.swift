@@ -96,6 +96,29 @@ struct AgentReturnKeeperTests {
         #expect(report["written"] == "A:Ask ann@example.com.", "\(report)")
     }
 
+    @Test func whatWasHiddenFromClaudeStaysHiddenInANotification() throws {
+        let report = try ControllerOffMainChild.run("agent-hidden-not-shown")
+        #expect(report["written"] == "A:Ask ann@example.com.,A:Ask ann@example.com.", "\(report)")
+        #expect(report["settled"] == "told Ask [EMAIL_1].", "a notification shows on the lock screen: \(report)")
+    }
+
+    @Test func aResultThatWaitedADayIsToldWhicheverAppIsInFront() throws {
+        let report = try ControllerOffMainChild.run("agent-expired")
+        #expect(report["outcome"] == "waiting" && report["aDayLater"] == "told It timed out.", "\(report)")
+        #expect(report["watching"] == "false" && report["onMain"] == "0", "\(report)")
+    }
+
+    @Test func theCaretStaysWhenTheUserGoesToAnotherBoxWhileTheResultComesIn() throws {
+        let report = try ControllerOffMainChild.run("agent-focus-moves")
+        #expect(report["written"] == "A:It timed out." && report["caret"] == "0", "\(report)")
+    }
+
+    @Test func aBoxWhoseFocusSlackDoesNotTellFromBehindGetsItsCaretOnComingBack() throws {
+        let report = try ControllerOffMainChild.run("agent-focus-untold")
+        #expect(report["outcome"] == "put" && report["behind"] == "0", "\(report)")
+        #expect(report["back"] == "13", "what is typed next goes in front of the result: \(report)")
+    }
+
     @Test func aKeyWhoseTextTheBoxDoesNotTellYetKeepsTheBoxForTheUser() throws {
         let report = try ControllerOffMainChild.run("agent-late-key")
         #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
@@ -124,12 +147,14 @@ enum AgentReturnHarness {
     import AllInOneIMEMac
     import AppKit
     import Foundation
+    import UserNotifications
 
     final class AgentBoxes: @unchecked Sendable {
         struct Box { var place: FieldPlace, pane = AgentPane.chat, text = "", caret = 0, movesIgnored = 0 }
         private let lock = NSLock()
         private var boxes: [String: Box] = [:]
         private var focus: String?
+        private var focusOnceMoved: String?
         private var writes: [String] = []
         private var mainReads = 0
         private var typed = ""
@@ -141,6 +166,7 @@ enum AgentReturnHarness {
         func showNothing() { lock.withLock { showsNothing = true } }
         func remove(_ name: String) { lock.withLock { boxes[name] = nil } }
         func focus(_ name: String?) { lock.withLock { focus = name } }
+        func focusOnceCaretMoves(_ name: String) { lock.withLock { focusOnceMoved = name } }
         func typeOnceFilled(_ text: String) { lock.withLock { typed = text } }
         func caret(_ name: String) -> Int { lock.withLock { boxes[name]?.caret ?? -1 } }
         func text(_ name: String) -> String { lock.withLock { boxes[name]?.text ?? "none" } }
@@ -176,6 +202,7 @@ enum AgentReturnHarness {
             lock.withLock {
                 if Thread.isMainThread { mainReads += 1 }
                 guard let name = field.element as? String, let ignored = boxes[name]?.movesIgnored else { return }
+                focus = focusOnceMoved ?? focus
                 if ignored > 0 { boxes[name]?.movesIgnored = ignored - 1 } else { boxes[name]?.caret = offset }
             }
         }
@@ -192,6 +219,7 @@ enum AgentReturnHarness {
         static var filled = 0
         static var settled = ""
         static var sinceLastUse: TimeInterval = 60
+        static var later: TimeInterval = 0
 
         static func say(_ key: String, _ value: Any) {
             print("REPORT \(key)=\(value)")
@@ -232,15 +260,16 @@ enum AgentReturnHarness {
         }
 
         static func run(_ way: String) {
+            if way.hasPrefix("agent-monitor") { return AgentMonitorRound.run(way) }
             if way == "agent-folder" { return start(refusing: "*/" + FileManager.default.homeDirectoryForCurrentUser.lastPathComponent) }
             if way == "agent-untrusted" { return start(refusing: "*") }
             let boxes = boxes
-            keeper.interval = 60
+            keeper.interval = way == "agent-expired" ? 0.05 : 60
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                write: { text, field, _ in boxes.write(text, field) },
                                                moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
                                                composing: { false }, secureInput: { false }, sinceLastUse: { sinceLastUse },
-                                               filled: { filled += 1 })
+                                               now: { Date().addingTimeInterval(later) }, filled: { filled += 1 })
             keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0 } ?? "in" } }
             boxes.set("A", ann)
             boxes.focus("A")
@@ -277,7 +306,15 @@ enum AgentReturnHarness {
                 end()
                 say("written", boxes.written)
                 say("caret", boxes.caret("A"))
-            case "agent-hidden": hidden()
+            case "agent-hidden", "agent-hidden-not-shown": hidden(shown: way == "agent-hidden")
+            case "agent-expired": expired()
+            case "agent-focus-moves":
+                boxes.set("G", general)
+                boxes.focusOnceCaretMoves("G")
+                end()
+                say("written", boxes.written)
+                say("caret", boxes.caret("A"))
+            case "agent-focus-untold": focusUntold()
             default:
                 end(succeeded: false)
                 say("written", boxes.written)
@@ -357,11 +394,36 @@ enum AgentReturnHarness {
             say("written", boxes.written)
         }
 
-        static func hidden() {
+        static func expired() {
+            boxes.set("A", ann, text: "my own words")
+            end()
+            front = "com.apple.Safari"
+            later = 25 * 3600
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            say("aDayLater", settled)
+        }
+
+        static func focusUntold() {
+            front = "com.apple.Safari"
+            boxes.focus(nil)
+            end()
+            say("behind", boxes.caret("A"))
+            front = slack
+            boxes.focus("A")
+            wait { await keeper.look() }
+            say("back", boxes.caret("A"))
+        }
+
+        static func hidden(shown isShown: Bool) {
             guard case let .hidden(_, _, shown?) = Egress.check(["is ann@example.com right"], to: .handOffThatComesBack,
                                                                 settings: RedactionSettings(enabled: true)) else { return say("hidden", "none") }
             keeper.show(shown, inReplyOf: "task")
+            if !isShown { boxes.showNothing() }
             end("Ask [EMAIL_1].")
+            if !isShown {
+                wait { await keeper.look() }
+                wait { await keeper.look() }
+            }
             say("written", boxes.written)
         }
 

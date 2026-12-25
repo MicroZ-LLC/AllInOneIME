@@ -16,15 +16,10 @@ struct AgentFieldReaders: Sendable {
         min(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown))
     }
+    var now: @MainActor () -> Date = { Date() }
     var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
 
-    enum Caret { case here, inAnotherBox, untold }
-
-    func caret(of field: FieldIdentity, in app: String, inFront: Bool) -> Caret {
-        guard let focused = focused(app) else { return .untold }
-        if focused == field { return .here }
-        return read(focused, app, inFront) == nil ? .untold : .inAnotherBox
-    }
+    func hasFocus(_ field: FieldIdentity, in app: String) -> Bool { focused(app) == field }
 }
 
 enum AgentFieldAccess {

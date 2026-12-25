@@ -181,7 +181,7 @@ enum ControllerOffMainChild {
         let round = scratch.appendingPathComponent("UpdateRound.swift")
         try UpdateRoundHarness.swift.write(to: round, atomically: true, encoding: .utf8)
         let agents = scratch.appendingPathComponent("AgentReturnRound.swift")
-        try AgentReturnHarness.swift.write(to: agents, atomically: true, encoding: .utf8)
+        try (AgentReturnHarness.swift + AgentMonitorHarness.swift).write(to: agents, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in

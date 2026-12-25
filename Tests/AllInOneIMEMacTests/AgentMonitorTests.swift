@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+
+@Suite(.serialized)
+struct AgentMonitorTests {
+    @Test func aTaskIsStartedOutsideTheHomeFolderAndToldAsItEnded() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-told")
+        #expect(report["started"] == "aaaaaaa1,aaaaaaa2,aaaaaaa3", "Claude Code refuses to start a task in the home folder: \(report)")
+        #expect(report["told"] == "done,cut short,cut short", "a task that failed or was stopped is told as done: \(report)")
+        #expect(report["body"] == "It timed out.", "\(report)")
+    }
+
+    @Test func tasksThatEndTogetherAreAllKeptUntilTheirResultsAreIn() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-together")
+        #expect(report["fewestSaved"] == "2", "quitting now loses a result: \(report)")
+        #expect(report["afterRestart"] == "2" && report["toldAfterRestart"] == "done,done", "\(report)")
+    }
+}
+
+enum AgentMonitorHarness {
+    static let swift = #"""
+
+
+    @MainActor
+    enum AgentMonitorRound {
+        static let home = FileManager.default.homeDirectoryForCurrentUser
+        static var saved: [String: Data] = [:]
+        static var countsSaved = false
+        static var fewestSaved = Int.max
+        static var told: [UNNotificationContent] = []
+        static let host = AgentMonitorHost(load: { saved[$0] }, store: { data, key in
+            saved[key] = data
+            if countsSaved { fewestSaved = min(fewestSaved, savedTasks.count) }
+        }, askToNotify: {}, notify: { told.append($0.content) })
+
+        static var savedTasks: Set<String> {
+            Set(saved.values.flatMap { (try? JSONDecoder().decode(AgentWatch.self, from: $0))?.tasks.map(\.id) ?? [] })
+        }
+
+        static var titles: String {
+            told.map { content in
+                if content.title.hasPrefix(tr("Claude 完成了：", "Claude is done: ")) { return "done" }
+                return content.title.hasPrefix(tr("Claude 没做完：", "Claude didn't finish: ")) ? "cut short" : content.title
+            }.joined(separator: ",")
+        }
+
+        static func run(_ way: String) {
+            guard installClaude() else { return AgentReturnRound.say("claude", "none") }
+            if way == "agent-monitor-told" { toldAsEnded() } else { endedTogether() }
+        }
+
+        static func installClaude() -> Bool {
+            let folder = home.appendingPathComponent(".local/bin", isDirectory: true)
+            let script = """
+                #!/bin/sh
+                if [ "$1" = agents ]; then cat "$HOME/sessions.json"; exit 0; fi
+                if [ "$(basename "$(pwd)")" = "$(basename "$HOME")" ]; then
+                    echo "Workspace not trusted. Start this from a project directory." >&2; exit 1
+                fi
+                for last; do :; done
+                echo "backgrounded · $last"
+                """
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return FileManager.default.createFile(atPath: folder.appendingPathComponent("claude").path, contents: Data(script.utf8),
+                                                  attributes: [.posixPermissions: 0o700])
+        }
+
+        static func end(_ states: [(id: String, state: String)]) {
+            let transcripts = ClaudeAgents.projectsRoot.appendingPathComponent("agent", isDirectory: true)
+            try? FileManager.default.createDirectory(at: transcripts, withIntermediateDirectories: true)
+            let reply = #"{"type":"assistant","message":{"content":[{"type":"text","text":"It timed out."}]}}"#
+            for (id, _) in states { try? Data(reply.utf8).write(to: transcripts.appendingPathComponent(id + ".jsonl")) }
+            let sessions = states.map { AgentSession(id: $0.id, sessionId: $0.id, state: $0.state) }
+            try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+        }
+
+        static func start(_ ids: [String], with monitor: AgentMonitor) {
+            AgentReturnRound.wait {
+                var started: [String] = []
+                for id in ids { started.append((try? await monitor.start(id)) ?? "failed") }
+                AgentReturnRound.say("started", started.joined(separator: ","))
+            }
+        }
+
+        static func poll(_ monitor: AgentMonitor, untilTold count: Int) {
+            monitor.poll()
+            AgentReturnRound.wait { while told.count < count { try? await Task.sleep(for: .milliseconds(20)) } }
+        }
+
+        static func toldAsEnded() {
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            start(["aaaaaaa1", "aaaaaaa2", "aaaaaaa3"], with: monitor)
+            end([("aaaaaaa1", "done"), ("aaaaaaa2", "failed"), ("aaaaaaa3", "stopped")])
+            poll(monitor, untilTold: 3)
+            AgentReturnRound.say("told", titles)
+            AgentReturnRound.say("body", told.first?.body ?? "none")
+        }
+
+        static func endedTogether() {
+            let round = AgentReturnRound.self
+            guard let place = AgentPlace(app: round.slack, place: round.ann) else { return round.say("place", "none") }
+            let keeper = AgentReturnKeeper()
+            keeper.readers.frontmost = { "com.apple.Safari" }
+            keeper.readers.read = { _, _, _ in nil }
+            keeper.readers.secureInput = { false }
+            let monitor = AgentMonitor(host: host, keeper: keeper)
+            let ids = ["aaaaaaa1", "aaaaaaa2"]
+            start(ids, with: monitor)
+            for id in ids { keeper.began(id, at: place, in: FieldIdentity(element: id as CFString)) }
+            end(ids.map { ($0, "done") })
+            countsSaved = true
+            poll(monitor, untilTold: 2)
+            countsSaved = false
+            round.say("fewestSaved", fewestSaved)
+            told = []
+            let restarted = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            round.say("afterRestart", ids.filter { restarted.prompt(for: $0) != nil }.count)
+            poll(restarted, untilTold: 2)
+            round.say("toldAfterRestart", titles)
+        }
+    }
+    """#
+}
