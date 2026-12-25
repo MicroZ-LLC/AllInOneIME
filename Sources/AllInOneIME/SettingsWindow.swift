@@ -627,7 +627,7 @@ final class SettingsModel: ObservableObject {
     }
 
     @Published private(set) var jargonCount = 0
-    @Published private(set) var jargonExists = false
+    @Published private(set) var jargonExists = false { didSet { LiveJargon.listExists = jargonExists } }
 
     var jargonPath: String { (config.jargonURL.path as NSString).abbreviatingWithTildeInPath }
 

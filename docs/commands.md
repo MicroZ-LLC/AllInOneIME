@@ -272,8 +272,8 @@ they stay in `config.json`).
 
 ### Jargon list (your own terms)
 
-You can prepare a list of your own terms (for example, the phrases your team uses) for `@improve`. It names a thing the
-text speaks of as your list does. When its prompt asks for jargon (it says "jargon" or 黑话, as the Jargon style of earlier
+You can prepare a list of your own terms (for example, the phrases your team uses) for `@improve`. With its default
+prompt, it names a thing the text speaks of as your list does. When its prompt asks for jargon (it says "jargon" or 黑话, as the Jargon style of earlier
 versions does), it uses your terms wherever they fit.
 
 The list is a text file with one term per line, optionally followed by its meaning, separated by "=", a colon or a
@@ -287,7 +287,7 @@ two-way door = a decision you can undo at any time
 
 Under "Jargon list" in Settings → AI → AI Commands (shown when `@improve`'s prompt asks for jargon, or once the list exists), click "New" to create an empty list at `~/.config/allinoneime/jargon.txt` and open it;
 if you already have a list file, click "Choose File…" to use it where it is (`jargonFile` in the config). Changes apply right away.
-Only the first 150 terms are read. The list goes to the AI with each `@improve` request; an empty or missing list sends nothing.
+Only the first 150 terms are read. The list goes to the AI with each `@improve` request, except when you changed the prompt to one that doesn't ask for jargon; an empty or missing list sends nothing.
 
 <img src="en/panel-dark.png" width="420" alt="The candidate panel in dark mode">
 

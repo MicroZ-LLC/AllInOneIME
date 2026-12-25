@@ -158,13 +158,16 @@ enum LiveJargon {
         FileDate.own(url.path) == nil ? [] : JargonLibrary.load(from: url)
     }
 
-    private static let presence = FileFollower<Bool>(every: 2, date: { FileDate.followingLink($0.path) }) { FileDate.followingLink($0.path) != nil }
+    private static let shownInSettings = Locked(initialState: false)
 
     static func entries(for config: Config) -> [JargonEntry] {
         follower.value(config.jargonURL) ?? []
     }
 
-    static func listExists(for config: Config) -> Bool { presence.value(config.jargonURL) ?? false }
+    static var listExists: Bool {
+        get { shownInSettings.withLock { $0 } }
+        set { shownInSettings.withLock { $0 = newValue } }
+    }
 
     static func take(url: URL, date: Date?, entries: [JargonEntry]) {
         follower.take(url, date: date, value: entries)

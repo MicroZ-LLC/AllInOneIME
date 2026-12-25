@@ -287,7 +287,7 @@ extension SettingsSpot {
         case .awsProfile: return config.ai == .provider(.bedrock)
         case .model: return config.ai.provider.map { $0 != .hosted && $0 != .apple } ?? false
         case .testConnection: return config.ai.provider != nil
-        case .jargonList: return SettingsView.showsJargon(config) || LiveJargon.listExists(for: config)
+        case .jargonList: return SettingsView.showsJargon(config) || LiveJargon.listExists
         case .useSelection: return !config.useSelection
         case .improveTranslates: return config.improveTranslates
         case .previousAppSettings: return config.appProfiles.values.contains { !$0.previousFields.isEmpty }
