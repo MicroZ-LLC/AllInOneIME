@@ -18,13 +18,19 @@ struct SettingsSidebarList: View {
                     Divider().padding(.horizontal, 6).padding(.vertical, 2)
                         .selectionDisabled()
                 }
-                row(item).tag(item)
+                row(item)
+                    .simultaneousGesture(TapGesture().onEnded { backToParent(item) })
+                    .tag(item)
             }
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .onChange(of: page) { hover.leave() }
         .onDisappear { hover.leave() }
+    }
+
+    private func backToParent(_ item: SettingsPage) {
+        if page.parent == item { pick(item) }
     }
 
     @ViewBuilder private func row(_ item: SettingsPage) -> some View {

@@ -30,6 +30,18 @@ struct SettingsMoreGroupsPopoverTests {
         #expect(report["pageChanged.shown"] == "false", "\(report)")
     }
 
+    @Test func aClickOnTheRowOfAnOpenGroupGoesBackToItsPage() throws {
+        let report = try Self.told.get()
+        #expect(report["fromPrivacy.picked"] == "more", "\(report)")
+        #expect(report["fromAgent.picked"] == "commands", "\(report)")
+    }
+
+    @Test func aClickOnAnotherRowOpensItOnce() throws {
+        let report = try Self.told.get()
+        #expect(report["fromCommon.picked"] == "more", "\(report)")
+        #expect(report["fromMore.picked"] == "", "\(report)")
+    }
+
     static let childSource = #"""
 
         Platform.current.secrets = .inMemory()
@@ -75,6 +87,35 @@ struct SettingsMoreGroupsPopoverTests {
 
             static func tell(_ step: String) { emit("\(step).shown", "\(popover != nil)") }
 
+            static func first<V: NSView>(_ type: V.Type, in root: NSView) -> V? {
+                root as? V ?? root.subviews.lazy.compactMap { first(type, in: $0) }.first
+            }
+
+            static func mouse(_ type: NSEvent.EventType, _ window: NSWindow, _ point: NSPoint) -> NSEvent? {
+                NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                                   pressure: type == .leftMouseDown ? 1 : 0)
+            }
+
+            static func click(_ step: String, on row: SettingsPage, from page: SettingsPage, _ state: MoreGroupsPage, _ window: NSWindow) {
+                state.page = page
+                pump(1)
+                state.picked = []
+                guard let table = window.contentView.flatMap({ first(NSTableView.self, in: $0) }),
+                      let place = SettingsPage.sidebar.firstIndex(of: row), let divider = SettingsPage.sidebar.firstIndex(of: .more)
+                else { return emit("\(step).picked", "no row") }
+                let frame = table.convert(table.rect(ofRow: place < divider ? place : place + 1), to: nil)
+                let point = NSPoint(x: frame.midX, y: frame.midY)
+                guard let down = mouse(.leftMouseDown, window, point), let up = mouse(.leftMouseUp, window, point) else { return }
+                NSApp.postEvent(up, atStart: false)
+                window.sendEvent(down)
+                while let next = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.3), inMode: .default, dequeue: true) {
+                    NSApp.sendEvent(next)
+                }
+                pump(0.5)
+                emit("\(step).picked", state.picked.map(\.rawValue).joined(separator: ","))
+            }
+
             static func run() {
                 UIText.choice = "en"
                 let app = NSApplication.shared
@@ -108,6 +149,11 @@ struct SettingsMoreGroupsPopoverTests {
                 state.page = .ai
                 pump(1.5)
                 tell("pageChanged")
+
+                click("fromPrivacy", on: .more, from: .privacy, state, window)
+                click("fromAgent", on: .commands, from: .agent, state, window)
+                click("fromCommon", on: .more, from: .common, state, window)
+                click("fromMore", on: .more, from: .more, state, window)
                 window.close()
             }
         }
