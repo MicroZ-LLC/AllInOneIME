@@ -43,6 +43,16 @@ struct AgentProgramLookupTests {
                 "\(launch)")
     }
 
+    @Test func aBackgroundTaskDoesNotStartInTheHomeFolder() throws {
+        let start = try part(code("Sources/AllInOneIME/AgentMonitor.swift"), "func start(_ prompt: String)", 400)
+        #expect(!start.contains("Self.run(claude"), "Claude Code refuses to start a background task in the home folder: \(start)")
+    }
+
+    @Test func aTaskCutShortIsNotToldAsDone() throws {
+        let ended = try part(code("Sources/AllInOneIME/AgentMonitor.swift"), "case let .done(task, session):", 400)
+        #expect(!ended.contains("Claude is done: "), "a task that failed or was stopped is told as done: \(ended)")
+    }
+
     @Test func noOtherLookupIsLeft() throws {
         let folder = Self.root.appendingPathComponent("Sources/AllInOneIME")
         for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name.hasSuffix(".swift") {
