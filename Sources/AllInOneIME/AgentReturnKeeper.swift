@@ -11,6 +11,7 @@ struct AgentFieldReaders: Sendable {
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing == true }
     var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
+    var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
 }
 
 enum AgentFieldAccess {
@@ -166,6 +167,7 @@ final class AgentReturnKeeper {
         let (write, over) = (readers.write, told)
         let wrote = await Task.detached(priority: .utility) { write(draft.text, seen.field, over) }.value
         returns.put(draft, wrote: wrote)
+        if wrote, readers.frontmost() == told.app { readers.filled() }
         log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public))")
     }
 

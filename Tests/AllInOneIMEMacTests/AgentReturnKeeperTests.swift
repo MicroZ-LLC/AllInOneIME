@@ -8,6 +8,7 @@ struct AgentReturnKeeperTests {
         #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
         #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
         #expect(report["afterReturn"] == "A:It timed out.", "written again on coming back: \(report)")
+        #expect(report["filled"] == "0", "the input method was told of a box that wasn't in front: \(report)")
         #expect(report["watching"] == "false", "still watching with nothing left to put: \(report)")
     }
 
@@ -15,11 +16,12 @@ struct AgentReturnKeeperTests {
         let report = try ControllerOffMainChild.run("agent-other-chat")
         #expect(report["outcome"] == "waiting" && report["inOtherChat"] == "", "\(report)")
         #expect(report["back"] == "B:It timed out.", "the chat's new box isn't the element it was asked in: \(report)")
+        #expect(report["filled"] == "1", "the input method wasn't told that the box in front has text now: \(report)")
     }
 
     @Test func whatTheUserWroteStays() throws {
         let report = try ControllerOffMainChild.run("agent-own-text")
-        #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
+        #expect(report["outcome"] == "waiting" && report["written"] == "" && report["filled"] == "0", "\(report)")
     }
 
     @Test func leavingRightAfterAskingStillGetsTheResultFromBehind() throws {
@@ -105,6 +107,7 @@ enum AgentReturnHarness {
         static let boxes = AgentBoxes()
         static var front: String? = slack
         static let keeper = AgentReturnKeeper()
+        static var filled = 0
 
         static func say(_ key: String, _ value: Any) {
             print("REPORT \(key)=\(value)")
@@ -151,7 +154,7 @@ enum AgentReturnHarness {
             keeper.interval = 60
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                write: { text, field, _ in boxes.write(text, field) }, frontmost: { front },
-                                               composing: { false }, secureInput: { false })
+                                               composing: { false }, secureInput: { false }, filled: { filled += 1 })
             boxes.set("A", ann)
             boxes.focus("A")
             guard let place = AgentPlace(app: slack, place: ann) else { return say("place", "none") }
@@ -171,6 +174,7 @@ enum AgentReturnHarness {
                 say("written", boxes.written)
             }
             say("onMain", boxes.onMain)
+            say("filled", filled)
             say("watching", keeper.isWatching)
         }
 
