@@ -5,11 +5,11 @@ public final class PanelLightView: NSView {
     public struct Place: Equatable {
         public var caret: CGRect
         public var reach: PanelLight.Reach
-        public var dark: Bool
+        public var ground: PanelLight.Ground
         public var ruled: Bool
 
-        public init(caret: CGRect, reach: PanelLight.Reach, dark: Bool, ruled: Bool) {
-            (self.caret, self.reach, self.dark, self.ruled) = (caret, reach, dark, ruled)
+        public init(caret: CGRect, reach: PanelLight.Reach, ground: PanelLight.Ground, ruled: Bool = false) {
+            (self.caret, self.reach, self.ground, self.ruled) = (caret, reach, ground, ruled)
         }
     }
 
@@ -18,11 +18,11 @@ public final class PanelLightView: NSView {
     private let drifts = [CALayer(), CALayer()]
     private var place: Place?
     private var typed: String?
-    private var drawnDark: Bool?
+    private var drawnGround: PanelLight.Ground?
     private var settling: DispatchWorkItem?
     private var moves = true
 
-    private static var pictures: [Bool: PanelLightPictures] = [:]
+    private static var pictures: [PanelLight.Ground: PanelLightPictures] = [:]
     private static let driftSpeeds = [4.5, 10.5]
     private static let easing = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
 
@@ -55,7 +55,7 @@ public final class PanelLightView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frame = area
-        if drawnDark != next.dark { color(dark: next.dark) }
+        if drawnGround != next.ground { color(on: next.ground) }
         arrange(next)
         CATransaction.commit()
         if glides, let previous { glide(from: previous.caret.midX - next.caret.midX) }
@@ -64,22 +64,23 @@ public final class PanelLightView: NSView {
         stir()
     }
 
-    private func color(dark: Bool) {
-        drawnDark = dark
-        caret.backgroundColor = PanelLight.caret(dark: dark).cgColor()
-        caret.shadowColor = PanelLight.near(dark: dark).cgColor()
-        let glow = PanelLight.near(dark: dark)
-        rule.colors = [glow.cgColor(0), glow.cgColor(dark ? 0.8 : 0.6), glow.cgColor(0)]
-        if let made = Self.pictures[dark] { return paint(made, dark: dark) }
+    private func color(on ground: PanelLight.Ground) {
+        drawnGround = ground
+        let glow = ground.near
+        caret.isHidden = ground == .page
+        caret.backgroundColor = PanelLight.caret(dark: ground == .dark).cgColor()
+        caret.shadowColor = glow.cgColor()
+        rule.colors = [glow.cgColor(0), glow.cgColor(ground == .dark ? 0.8 : 0.6), glow.cgColor(0)]
+        if let made = Self.pictures[ground] { return paint(made, on: ground) }
         Task { [weak self] in
-            let made = await Task.detached(priority: .userInitiated) { PanelLightPictures.make(dark: dark) }.value
+            let made = await Task.detached(priority: .userInitiated) { PanelLightPictures.make(on: ground) }.value
             guard let made else { return }
-            Self.pictures[dark] = made
-            if let self, drawnDark == dark { paint(made, dark: dark) }
+            Self.pictures[ground] = made
+            if let self, drawnGround == ground { paint(made, on: ground) }
         }
     }
 
-    private func paint(_ made: PanelLightPictures, dark: Bool) {
+    private func paint(_ made: PanelLightPictures, on ground: PanelLight.Ground) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         beam.contents = made.beam
@@ -93,7 +94,7 @@ public final class PanelLightView: NSView {
             }
         }
         motes.emitterCells = [Self.mote(made.mote)]
-        motes.renderMode = dark ? .additive : .unordered
+        motes.renderMode = ground == .dark ? .additive : .unordered
         CATransaction.commit()
     }
 

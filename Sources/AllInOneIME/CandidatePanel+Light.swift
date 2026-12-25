@@ -42,7 +42,8 @@ extension CandidateView {
             return
         }
         light.isHidden = false
-        let place = PanelLightView.Place(caret: caret.offsetBy(dx: -area.minX, dy: -area.minY), reach: lightReach, dark: isDark, ruled: chatLook == nil)
+        let place = PanelLightView.Place(caret: caret.offsetBy(dx: -area.minX, dy: -area.minY), reach: lightReach,
+                                         ground: isDark ? .dark : .light, ruled: chatLook == nil)
         light.show(place, in: area, typed: model.inputLine ?? "", moves: !Self.reducesMotion)
     }
 

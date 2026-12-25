@@ -34,8 +34,20 @@ struct PanelLightTests {
         #expect(PanelLight.reach(waiting: true, picking: true, textAfterCaret: true).strength < picking.strength)
     }
 
-    @Test(arguments: [true, false]) func thePicturesAreMadeForBothAppearances(dark: Bool) throws {
-        let made = try #require(PanelLightPictures.make(dark: dark))
+    @Test(arguments: [PanelLight.Ground.dark, .light, .page]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {
+        let made = try #require(PanelLightPictures.make(on: ground))
         #expect(made.specks.count == 2 && made.beam.height == Int(PanelBeam.height * PanelLightPictures.pixels))
+    }
+
+    @Test(arguments: [("FFFFFF", 3), ("1E1E1E", 4.5), ("000000", 4.5)]) func aSuggestionReadsOnEveryPage(page: String, least: Double) throws {
+        let ground = MagicKeyPalette.RGB(hex: try #require(Int(page, radix: 16)))
+        #expect(MagicKeyPalette.contrast(PanelLight.suggestion, ground) >= least)
+    }
+
+    @Test func aSuggestionFadesFromItsFirstLetterToItsLast() {
+        let shares = (0..<8).map { PanelLight.suggestionShare($0, of: 8) }
+        #expect(shares.first == 1 && shares == shares.sorted(by: >))
+        #expect(abs((shares.last ?? 0) - PanelLight.suggestionEnd) < 1e-9)
+        #expect(PanelLight.suggestionShare(1, of: 2) > PanelLight.suggestionEnd)
     }
 }

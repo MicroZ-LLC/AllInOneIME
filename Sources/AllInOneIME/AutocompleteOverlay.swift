@@ -9,6 +9,7 @@ final class GhostOverlay: NSPanel {
 
     weak var owner: AnyObject?
     let ghost = GhostView()
+    let light = GhostLight()
     var text: String? { isVisible ? ghost.text : nil }
     static var invisible = false
     static var watchesPointer = true
@@ -49,6 +50,7 @@ final class GhostOverlay: NSPanel {
 
     @discardableResult
     func show(_ text: String, at place: Place, field: NSRect? = nil) -> Bool {
+        let appearing = !isVisible || ghost.text.isEmpty
         (ghost.text, ghost.offer) = (text, nil)
         ghost.font = Self.font(place.font, lineHeight: place.line.height)
         let line = place.line
@@ -64,6 +66,8 @@ final class GhostOverlay: NSPanel {
         frame.size.height = max(line.height, baseline - line.minY + ghost.ascent)
         ghost.baseline = baseline - line.minY
         present(in: frame)
+        light.show(caret: caret, around: frame, field: field, typed: text, below: self)
+        if appearing { ghost.emerge() }
         return true
     }
 
@@ -85,6 +89,7 @@ final class GhostOverlay: NSPanel {
     func hide() {
         guard isVisible || monitor != nil || !ghost.text.isEmpty else { return }
         orderOut(nil)
+        light.hide()
         CandidatePanel.publishKeys?(false)
         (ghost.text, ghost.offer) = ("", nil)
         monitor.map(NSEvent.removeMonitor)
@@ -143,7 +148,7 @@ final class GhostView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         if let offer { return offer.label.draw(in: bounds) }
-        let string = NSAttributedString(string: text, attributes: attributes)
+        let string = Self.fading(text, attributes)
         let size = string.size()
         let key = keySize
         let room = bounds.width - chrome

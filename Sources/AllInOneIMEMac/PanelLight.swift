@@ -3,10 +3,39 @@ import Foundation
 public enum PanelLight {
     public typealias RGB = MagicKeyPalette.RGB
 
+    public enum Ground: Sendable {
+        case dark, light, page
+
+        public var near: RGB {
+            switch self {
+            case .dark: RGB(hex: 0xDED8FF)
+            case .light: RGB(hex: 0x8072EE)
+            case .page: RGB(hex: 0xA79EF6)
+            }
+        }
+
+        public var far: RGB { RGB(hex: self == .dark ? 0x827AE4 : 0x8072EE) }
+
+        public var dust: RGB {
+            switch self {
+            case .dark: RGB(hex: 0xEEEBFF)
+            case .light: RGB(hex: 0x5A4BD0)
+            case .page: RGB(hex: 0x9A8FF2)
+            }
+        }
+
+        var share: Double { self == .dark ? 1 : 0.62 }
+    }
+
     public static func caret(dark: Bool) -> RGB { RGB(hex: dark ? 0xFFFFFF : 0x5548C4) }
-    public static func near(dark: Bool) -> RGB { RGB(hex: dark ? 0xDED8FF : 0x8072EE) }
-    public static func far(dark: Bool) -> RGB { RGB(hex: dark ? 0x827AE4 : 0x8072EE) }
-    public static func dust(dark: Bool) -> RGB { RGB(hex: dark ? 0xEEEBFF : 0x5A4BD0) }
+
+    public static let suggestion = RGB(hex: 0x8B84D6)
+    public static let suggestionEnd = 0.7
+    public static let emerging = 0.35
+
+    public static func suggestionShare(_ index: Int, of count: Int) -> Double {
+        1 - (1 - suggestionEnd) * Double(index) / Double(max(count - 1, 3))
+    }
 
     public static func chosenFill(dark: Bool, strong: Bool = false) -> RGB {
         dark ? RGB(hex: strong ? 0xFFFFFF : 0xF1F1F7) : RGB(hex: strong ? 0xA9A9BC : 0xC6C6D4)
@@ -31,6 +60,7 @@ public enum PanelLight {
         public static let typing = Reach(strength: 0.85, length: 0.7)
         public static let picking = Reach(strength: 0.7, length: 0.38)
         public static let waiting = Reach(strength: 1, length: 1)
+        public static let suggesting = Reach(strength: 0.8, length: 0.6)
         public static let amongText = Reach(strength: 0.35, length: 0.38)
     }
 

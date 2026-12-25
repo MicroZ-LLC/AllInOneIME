@@ -321,7 +321,7 @@ extension CandidateView {
         let shape = NSBezierPath(roundedRect: field, xRadius: ChatMetrics.fieldRadius, yRadius: ChatMetrics.fieldRadius)
         NSColor.labelColor.withAlphaComponent(dark ? 0.06 : 0.035).setFill()
         shape.fill()
-        let glow = NSColor(PanelLight.near(dark: dark))
+        let glow = NSColor((dark ? PanelLight.Ground.dark : .light).near)
         if model.highlighted == nil {
             let ring = NSBezierPath(roundedRect: field.insetBy(dx: -1.5, dy: -1.5), xRadius: ChatMetrics.fieldRadius + 1.5,
                                     yRadius: ChatMetrics.fieldRadius + 1.5)

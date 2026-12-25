@@ -9,39 +9,39 @@ struct PanelLightPictures: @unchecked Sendable {
     static let pixels = 2.0
     static let tile = CGSize(width: 340, height: PanelBeam.height)
 
-    static func make(dark: Bool) -> PanelLightPictures? {
+    static func make(on ground: PanelLight.Ground) -> PanelLightPictures? {
         var random = LightRandom(seed: 80)
-        guard let beam = beam(dark: dark, random: &random),
-              let fine = specks(7600, falloff: 3.2, dark: dark, random: &random),
-              let coarse = specks(2600, falloff: 2.4, dark: dark, random: &random),
-              let mote = mote(dark: dark) else { return nil }
+        guard let beam = beam(on: ground, random: &random),
+              let fine = specks(7600, falloff: 3.2, on: ground, random: &random),
+              let coarse = specks(2600, falloff: 2.4, on: ground, random: &random),
+              let mote = mote(on: ground) else { return nil }
         return PanelLightPictures(beam: beam, specks: [fine, coarse], mote: mote)
     }
 
-    private static func beam(dark: Bool, random: inout LightRandom) -> CGImage? {
-        let light = PanelBeam(), near = PanelLight.near(dark: dark), far = PanelLight.far(dark: dark)
+    private static func beam(on ground: PanelLight.Ground, random: inout LightRandom) -> CGImage? {
+        let light = PanelBeam(), near = ground.near, far = ground.far
         let columns = Int((PanelBeam.lead + PanelBeam.length) * pixels), rows = Int(PanelBeam.height * pixels)
         return picture(columns, rows) { column, row in
             let x = Double(column) / pixels - PanelBeam.lead, y = Double(row) / pixels - PanelBeam.height / 2
             let smooth = light.brightness(x: x, y: y)
             let grained = smooth * Double.random(in: 0.83...1.17, using: &random)
-            return (blend(near, far, min(max(x, 0) / 85, 1)), min(grained, 0.96) * (dark ? 1 : 0.62))
+            return (blend(near, far, min(max(x, 0) / 85, 1)), min(grained, 0.96) * ground.share)
         }
     }
 
-    private static func specks(_ count: Int, falloff: Double, dark: Bool, random: inout LightRandom) -> CGImage? {
+    private static func specks(_ count: Int, falloff: Double, on ground: PanelLight.Ground, random: inout LightRandom) -> CGImage? {
         let columns = Int(tile.width * pixels), rows = Int(tile.height * pixels)
         var bright = [Double](repeating: 0, count: columns * rows)
         for _ in 0..<count {
             let at = Int.random(in: 0..<bright.count, using: &random)
             bright[at] = 0.08 + 0.85 * pow(Double.random(in: 0..<1, using: &random), falloff)
         }
-        let color = PanelLight.dust(dark: dark)
+        let color = ground.dust
         return picture(columns, rows) { (color, bright[$1 * columns + $0]) }
     }
 
-    private static func mote(dark: Bool) -> CGImage? {
-        let side = 24, middle = Double(side) / 2, color = PanelLight.dust(dark: dark)
+    private static func mote(on ground: PanelLight.Ground) -> CGImage? {
+        let side = 24, middle = Double(side) / 2, color = ground.dust
         return picture(side, side) { column, row in
             let away = hypot(Double(column) + 0.5 - middle, Double(row) + 0.5 - middle) / middle
             return (color, min(exp(-pow(away / 0.16, 2)) + 0.22 * exp(-pow(away / 0.4, 2)), 1) * (away < 1 ? 1 : 0))
