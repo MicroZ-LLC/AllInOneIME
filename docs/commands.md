@@ -285,7 +285,7 @@ COE = an incident review
 two-way door = a decision you can undo at any time
 ```
 
-Under "Jargon list" in Settings → AI → AI Commands (shown when `@improve`'s prompt asks for jargon, or once the list exists: with the default prompt, make the file yourself first), click "New" to create an empty list at `~/.config/allinoneime/jargon.txt` and open it;
+Under "Jargon list" in Settings → AI → AI Commands (shown when `@improve`'s prompt asks for jargon, or once the list exists), click "New" to create an empty list at `~/.config/allinoneime/jargon.txt` and open it. With the default prompt, make that file yourself; the row then shows, with "Open";
 if you already have a list file, click "Choose File…" to use it where it is (`jargonFile` in the config). Changes apply right away.
 Only the first 150 terms are read. The list goes to the AI with each `@improve` request whose prompt is the default one or asks for jargon; an empty or missing list sends nothing.
 

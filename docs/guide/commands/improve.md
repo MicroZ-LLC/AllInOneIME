@@ -52,5 +52,5 @@ Nothing you typed or inserted is replaced by itself.
 
 - Not right yet? Type what to change, such as “shorter”, and press `⏎`. There is no round limit.
 - Select text first, then use `@improve`: the version you pick replaces the selection. If the panel says it can't read the selected text, allow AllInOneIME in System Settings → Privacy & Security → Accessibility.
-- Your team has its own words? Write them in `~/.config/allinoneime/jargon.txt`, one per line, and `@improve` names things as the list does. The list goes to the AI with the request.
+- Your team has its own words? Write them in `~/.config/allinoneime/jargon.txt`, one per line, and `@improve` names things as the list does (with its default prompt, or one that asks for jargon). The list goes to the AI with the request.
 - `Esc` closes the panel and leaves nothing in the field.
