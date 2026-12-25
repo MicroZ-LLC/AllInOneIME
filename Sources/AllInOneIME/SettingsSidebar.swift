@@ -144,9 +144,15 @@ struct SettingsSidebarSearch: View {
     private var field: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(tr("搜索设置…", "Search settings…"), text: $sidebar.query,
-                      prompt: Text(tr("搜索设置…", "Search settings…")).foregroundStyle(Color.primary.opacity(0.75)))
+            TextField("", text: $sidebar.query)
                 .textFieldStyle(.plain)
+                .accessibilityLabel(tr("搜索设置…", "Search settings…"))
+                .overlay(alignment: .leading) {
+                    if sidebar.query.isEmpty {
+                        Text(tr("搜索设置…", "Search settings…")).foregroundStyle(Color.primary.opacity(0.85)).lineLimit(1)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
                 .focused($focused)
                 .onSubmit(submit)
                 .onKeyPress(.upArrow) { move(-1) }
