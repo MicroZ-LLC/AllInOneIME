@@ -8,7 +8,7 @@ let thirdParty = Context.environment["ALLINONEIME_THIRDPARTY"].flatMap { $0.isEm
     ?? Context.packageDirectory + "/ThirdParty"
 let rimeLib = thirdParty + "/librime/dist/lib"
 
-let coreRevision = "208e77490ec0fb2ec7b348345ba74418a329aed6"
+let coreRevision = "e4eee8428bc9b0f668f263f06f7c952c7ac32456"
 
 let weakFoundationModels = LinkerSetting.unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"],
                                                      .when(platforms: [.macOS]))
