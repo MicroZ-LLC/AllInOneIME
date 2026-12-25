@@ -1266,17 +1266,17 @@ struct SettingsView: View {
                             switch result {
                             case let .spot(spot):
                                 Text(spot.title).lineLimit(1)
-                                Text(spot.page.place).font(.caption).foregroundStyle(.secondary)
+                                Text(spot.page.place).font(.caption).foregroundStyle(Color.quietOnSidebarGlass)
                             case let .builtin(command):
                                 Text(BuiltinText.title(of: command)).lineLimit(1)
                                 Text(SettingsSearchResult.place(of: command, model.config, plugins: model.plugins.map(\.name)))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Color.quietOnSidebarGlass)
                             }
                         }
                     }
                 }
                 if results.isEmpty {
-                    Text(tr("没有匹配的设置", "No matching settings")).font(.callout).foregroundStyle(.secondary)
+                    Text(tr("没有匹配的设置", "No matching settings")).font(.callout).foregroundStyle(Color.quietOnSidebarGlass)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                 }
                 resultRow(results.count) {

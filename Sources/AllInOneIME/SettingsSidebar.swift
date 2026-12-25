@@ -150,7 +150,7 @@ struct SettingsSidebarSearch: View {
                 .accessibilityLabel(tr("搜索设置…", "Search settings…"))
                 .overlay(alignment: .leading) {
                     if sidebar.query.isEmpty, !composing {
-                        Text(tr("搜索设置…", "Search settings…")).foregroundStyle(Color.primary.opacity(0.85)).lineLimit(1)
+                        Text(tr("搜索设置…", "Search settings…")).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }

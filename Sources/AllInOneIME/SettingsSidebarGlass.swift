@@ -160,3 +160,7 @@ final class SettingsSidebarPillAnchor: NSView {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
+
+extension Color {
+    static let quietOnSidebarGlass = Color.primary.opacity(0.85)
+}
