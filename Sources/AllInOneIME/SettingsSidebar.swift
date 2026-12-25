@@ -235,10 +235,9 @@ struct SettingsSidebarRow: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private var ink: Color {
-        guard selected else { return .primary }
-        return Color(nsColor: SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency).chosenInk)
-    }
+    private var look: SettingsSidebarLook { SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) }
+
+    private var ink: Color { selected ? Color(nsColor: look.chosenInk) : .primary }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -286,14 +285,17 @@ struct SettingsSidebarRow: View {
     }
 
     private func dot(_ status: Doctor.Status) -> some View {
-        Circle().fill(TroubleshootSheet.color(status)).frame(width: 8, height: 8).accessibilityHidden(true)
+        Circle().fill(TroubleshootSheet.color(status)).frame(width: 8, height: 8)
+            .background { if selected, look == .solid { Circle().fill(.white).padding(-2) } }
+            .accessibilityHidden(true)
     }
 
     private var count: some View {
         Text("\(updates)").font(.system(size: 9, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
             .padding(.horizontal, 3.5).frame(minWidth: 13, minHeight: 13)
-            .background(Capsule().fill(Color(nsColor: .systemGray)))
+            .background(Capsule().fill(Color(white: 0.38)))
             .fixedSize()
+            .accessibilityHidden(true)
     }
 
     private var spokenLabel: String {

@@ -20,6 +20,7 @@ struct SettingsSidebarList: View {
                 }
                 row(item)
                     .simultaneousGesture(TapGesture().onEnded { pick(item) }, including: page.parent == item ? .all : .subviews)
+                    .accessibilityAction { pick(item) }
                     .tag(item)
             }
         }
