@@ -373,6 +373,20 @@ struct ChatPanelLayoutTests {
             var command = word
             command.icon = IconToken(.improve, color: .purple)
             expect(PanelModel(rows: [word]).isPicking && !PanelModel(rows: [command]).isPicking, "words one under the other are picked, commands aren't")
+            var calculated = PanelModel(rows: [word])
+            calculated.showsSettings = true
+            expect(!calculated.isPicking, "a result in the @ list isn't a word to pick")
+            let bare = CandidateView.inputLine("ab").size().width, end = CandidateView.inputLine("ab▏").size().width, inside = CandidateView.inputLine("a▏b").size().width
+            expect(abs(end - bare - CandidateView.Metrics.caretRoom) < 0.5 && abs(inside - bare - CandidateView.Metrics.caretRoom) < 0.5, "the caret takes its room and no more: \(bare) \(end) \(inside)")
+            let gap = CandidateView.inputLine("ab▏").attribute(.kern, at: 1, effectiveRange: nil) as? CGFloat
+            expect((gap ?? 0) > 1, "room between the last letter and the caret, with the light or without it: \(String(describing: gap))")
+            let panel = CandidatePanel()
+            panel.show(chat(rounds: 1, typed: "x"), anchor: anchor)
+            expect(panel.view.showsLight == CandidateView.seesThrough, "the light only on glass: \(panel.view.showsLight)")
+            let drawn = panel.view.inputString().flatMap { $0.attribute(.foregroundColor, at: $0.length - 1, effectiveRange: nil) as? NSColor }
+            expect((drawn == .clear) == panel.view.showsLight, "one caret: the light's, or the one drawn")
+            panel.hide()
+            expect(!panel.view.showsLight, "no light once the panel is hidden")
         }
 
         /// Through `NSApp.sendEvent`, as AppKit hands on what the window server sends: a drag over version 1 selects, picks

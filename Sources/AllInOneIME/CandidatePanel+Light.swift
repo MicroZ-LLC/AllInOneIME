@@ -9,8 +9,18 @@ extension CandidateView {
         let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.input, .foregroundColor: NSColor.labelColor])
         let caret = (text as NSString).range(of: PanelModel.caretMark)
         guard caret.location != NSNotFound else { return line }
-        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: Metrics.caretRoom - width(PanelModel.caretMark, Fonts.input)], range: caret)
+        var room = Metrics.caretRoom
+        if caret.location > 0 {
+            let lead = caretLead(in: text), letter = (text as NSString).rangeOfComposedCharacterSequence(at: caret.location - 1)
+            line.addAttribute(.kern, value: lead, range: letter)
+            room -= lead
+        }
+        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: room - width(PanelModel.caretMark, Fonts.input)], range: caret)
         return line
+    }
+
+    private static func caretLead(in line: String) -> CGFloat {
+        (Metrics.caretRoom - Metrics.caretWidth) * (line.hasSuffix(PanelModel.caretMark) ? 1 : 0.5)
     }
 
     static let caretInk = NSColor(name: "AllInOneIMEPanelCaret") { appearance in
@@ -65,7 +75,8 @@ extension CandidateView {
             let glyph = layout.glyphIndexForCharacter(at: mark.location)
             let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil), start = layout.location(forGlyphAt: glyph)
             let middle = fragment.minY + start.y - Fonts.input.capHeight / 2
-            return NSRect(x: inputFrame.minX + fragment.minX + start.x + (Metrics.caretRoom - Metrics.caretWidth) * (model.afterCaret == .nothing ? 1 : 0.5), y: inputFrame.minY + middle - Metrics.caretHeight / 2,
+            let lead = mark.location > 0 ? 0 : (Metrics.caretRoom - Metrics.caretWidth) / 2
+            return NSRect(x: inputFrame.minX + fragment.minX + start.x + lead, y: inputFrame.minY + middle - Metrics.caretHeight / 2,
                           width: Metrics.caretWidth, height: Metrics.caretHeight)
         }
     }
@@ -87,7 +98,11 @@ extension PanelModel {
     static let caretMark = "▏"
 
     var isPicking: Bool {
-        horizontal || candidates != nil || rows.contains { $0.kind == .candidate && $0.icon == nil }
+        horizontal || candidates != nil || showsWords
+    }
+
+    private var showsWords: Bool {
+        !showsSettings && rows.contains { $0.kind == .candidate && $0.icon == nil && $0.comment.isEmpty }
     }
 
     var hint: String? {
