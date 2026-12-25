@@ -68,7 +68,9 @@ extension CandidateView {
             }
             let text = Self.pillText(label: pill.label, text: pill.text, labelColor: highlighted ? ink : palette.pillNumber)
             let content = Self.centred(pillContentSize(pill), in: pill.frame)
-            Self.scaling(scale, about: NSPoint(x: pill.frame.midX, y: pill.frame.midY)) { text.draw(at: content.origin) }
+            Self.scaling(scale, about: NSPoint(x: pill.frame.midX, y: pill.frame.midY)) {
+                Self.onChosenBlock(highlighted) { text.draw(at: content.origin) }
+            }
         }
         if let hint = model.candidatesHint, let first = pills.first {
             let width = Self.hintWidth(hint)

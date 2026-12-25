@@ -1,0 +1,103 @@
+import AllInOneIMECore
+import AllInOneIMEMac
+import AppKit
+
+extension CandidateView {
+    static func inputLine(_ text: String) -> NSAttributedString { inputLine(text, drawsCaret: true) }
+
+    static func inputLine(_ text: String, drawsCaret: Bool) -> NSAttributedString {
+        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.input, .foregroundColor: NSColor.labelColor])
+        let caret = (text as NSString).range(of: PanelModel.caretMark)
+        guard caret.location != NSNotFound else { return line }
+        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: 3 - width(PanelModel.caretMark, Fonts.input)], range: caret)
+        return line
+    }
+
+    static let caretInk = NSColor(name: "AllInOneIMEPanelCaret") { appearance in
+        NSColor(PanelLight.caret(dark: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua))
+    }
+
+    func inputString() -> NSAttributedString? { model.inputLine.map { Self.inputLine($0, drawsCaret: !showsLight) } }
+
+    var lightView: PanelLightView? { subviews.lazy.compactMap { $0 as? PanelLightView }.first }
+
+    var showsLight: Bool { lightView != nil }
+
+    func lightShown(_ shown: Bool) {
+        guard shown != showsLight else { return }
+        guard shown, Self.seesThrough else {
+            lightView?.removeFromSuperview()
+            needsDisplay = true
+            return
+        }
+        addSubview(PanelLightView(frame: .zero))
+        placeLight()
+        needsDisplay = true
+    }
+
+    func placeLight() {
+        guard let light = lightView else { return }
+        guard let caret = caretFrame, let area = lightArea else {
+            light.isHidden = true
+            return
+        }
+        light.isHidden = false
+        let place = PanelLightView.Place(caret: caret.offsetBy(dx: -area.minX, dy: -area.minY), reach: lightReach, dark: isDark, ruled: chatLook == nil)
+        light.show(place, in: area, typed: model.inputLine ?? "", moves: !Self.reducesMotion)
+    }
+
+    private var lightReach: PanelLight.Reach {
+        let after = model.input.flatMap { input in input.caret.map { $0 < input.text.count } } ?? false
+        return PanelLight.reach(waiting: model.isWaiting, picking: model.horizontal || model.candidates != nil, textAfterCaret: after)
+    }
+
+    private var lightArea: NSRect? {
+        guard let inputFrame else { return nil }
+        guard chatLook == nil else {
+            return NSRect(x: Metrics.padding, y: inputFrame.minY - Metrics.chatFieldInsetY, width: contentSize.width - 2 * Metrics.padding,
+                          height: inputFrame.height + 2 * Metrics.chatFieldInsetY)
+        }
+        let top = inputFrame.minY - Metrics.inputInsetY
+        return NSRect(x: 0, y: top, width: contentSize.width, height: (topRuleY ?? inputFrame.maxY + Metrics.inputInsetY) - top)
+    }
+
+    var caretFrame: NSRect? {
+        guard let inputFrame, let line = model.inputLine else { return nil }
+        let mark = (line as NSString).range(of: PanelModel.caretMark)
+        guard mark.location != NSNotFound else { return nil }
+        return Self.laidOut(Self.inputLine(line)) { layout, _ in
+            let glyph = layout.glyphIndexForCharacter(at: mark.location)
+            let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil), start = layout.location(forGlyphAt: glyph)
+            let middle = fragment.minY + start.y - Fonts.input.capHeight / 2
+            return NSRect(x: inputFrame.minX + fragment.minX + start.x, y: inputFrame.minY + middle - Metrics.caretHeight / 2,
+                          width: Metrics.caretWidth, height: Metrics.caretHeight)
+        }
+    }
+
+    static func drawEdge(in bounds: NSRect, dark: Bool) {
+        let width: CGFloat = 0.75, radius = Metrics.cornerRadius
+        let ring = NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
+        ring.append(NSBezierPath(roundedRect: bounds.insetBy(dx: width, dy: width), xRadius: radius - width, yRadius: radius - width))
+        ring.windingRule = .evenOdd
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        ring.addClip()
+        let shares: [CGFloat] = dark ? [0.34, 0.09, 0.05, 0.15] : [0.06, 0.1, 0.12, 0.16]
+        NSGradient(colors: shares.map { NSColor(white: dark ? 1 : 0, alpha: $0) })?.draw(in: bounds, angle: 70)
+    }
+}
+
+extension PanelModel {
+    static let caretMark = "▏"
+}
+
+extension CandidateView.Fonts {
+    static let input = NSFont.systemFont(ofSize: 19)
+}
+
+extension CandidateView.Metrics {
+    static let inputInsetY: CGFloat = 10
+    static let chatFieldInsetY: CGFloat = 6
+    static let caretWidth: CGFloat = 2
+    static let caretHeight: CGFloat = 25
+}
