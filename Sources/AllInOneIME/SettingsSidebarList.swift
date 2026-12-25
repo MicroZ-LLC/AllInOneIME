@@ -41,7 +41,7 @@ struct SettingsSidebarList: View {
                     .onHover { hover.pointer(over: .popover, $0) }
                 }
         } else if item == SettingsPage.sidebar.first {
-            row.background(SettingsSidebarPill())
+            row.background(SettingsSidebarPill(page: page))
         } else {
             row
         }

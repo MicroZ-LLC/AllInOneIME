@@ -28,20 +28,25 @@ private struct DesktopBlur: NSViewRepresentable {
 }
 
 struct SettingsSidebarPill: NSViewRepresentable {
+    let page: SettingsPage
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeNSView(context: Context) -> SettingsSidebarPillAnchor { SettingsSidebarPillAnchor() }
 
-    func updateNSView(_ view: SettingsSidebarPillAnchor, context: Context) { view.slides = !reduceMotion }
+    func updateNSView(_ view: SettingsSidebarPillAnchor, context: Context) {
+        view.slides = !reduceMotion
+        DispatchQueue.main.async { [weak view] in view?.selectionChanged() }
+    }
 
     static func dismantleNSView(_ view: SettingsSidebarPillAnchor, coordinator: ()) { view.detach() }
 }
 
 final class SettingsSidebarPillAnchor: NSView {
     static let slide: TimeInterval = 0.25
+    private static let slideKey = "slide"
 
     var slides = true
-    private(set) var pill = PillView()
+    private let pill = PillView()
     private weak var table: NSTableView?
     private var highlight: NSKeyValueObservation?
 
@@ -85,7 +90,7 @@ final class SettingsSidebarPillAnchor: NSView {
         }
     }
 
-    @objc private func selectionChanged() { place(sliding: slides) }
+    @objc func selectionChanged() { place(sliding: slides) }
 
     @objc private func tableResized() { place(sliding: false) }
 
@@ -96,12 +101,19 @@ final class SettingsSidebarPillAnchor: NSView {
         pill.isHidden = row < 0
         guard row >= 0 else { return }
         let frame = table.rect(ofRow: row).insetBy(dx: 10, dy: 1)
-        guard sliding, !wasHidden else { return pill.frame = frame }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.slide
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            pill.animator().frame = frame
-        }
+        guard frame != pill.frame else { return }
+        let shownAt = pill.layer?.presentation()?.position ?? pill.layer?.position
+        pill.frame = frame
+        pill.layer?.removeAnimation(forKey: Self.slideKey)
+        if sliding, !wasHidden, let shownAt { slide(from: shownAt) }
+    }
+
+    private func slide(from start: CGPoint) {
+        let animation = CABasicAnimation(keyPath: "position")
+        animation.fromValue = start
+        animation.duration = Self.slide
+        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        pill.layer?.add(animation, forKey: Self.slideKey)
     }
 
     final class PillView: NSView {

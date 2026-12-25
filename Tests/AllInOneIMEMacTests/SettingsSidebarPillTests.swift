@@ -1,0 +1,81 @@
+import Foundation
+import Testing
+
+struct SettingsSidebarPillTests {
+    private static let told: Result<[String: String], Error> = Result {
+        let executable = try MagicKeyOnlyOneChild.compile(childSource, name: "settings-sidebar-pill")
+        let result = try ReviewUI076Process.run(executable, [], repository: MagicKeyOnlyOneChild.repository, timeout: 120)
+        guard result.status == 0 else {
+            throw MagicKeyOnlyOneChild.Failure(description: "the child failed (\(result.status)):\n\(result.output.suffix(4000))")
+        }
+        return ReviewUI076Process.values(result.output)
+    }
+
+    @Test(arguments: [("opened", "0"), ("picked", "2"), ("compact", "2"), ("pickedCompact", "1")])
+    func thePillIsUnderTheChosenPageAndTheSystemHighlightIsOff(_ step: String, _ row: String) throws {
+        let report = try Self.told.get()
+        #expect(report["\(step).row"] == row, "\(report)")
+        #expect(report["\(step).pill"] == report["\(step).rowRect"], "\(report)")
+        #expect(report["\(step).highlight"] == "none", "\(report)")
+    }
+
+    static let childSource = #"""
+
+        Platform.current.secrets = .inMemory()
+        MainActor.assumeIsolated { SettingsModel.looksUpKeys = false }
+
+        @MainActor
+        enum PillChild {
+            static func emit(_ key: String, _ value: String) {
+                print("KV\t\(key)\t" + Data(value.utf8).base64EncodedString())
+                fflush(stdout)
+            }
+
+            static func pump(_ seconds: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+
+            static func first<V: NSView>(_ type: V.Type, in view: NSView) -> V? {
+                (view as? V) ?? view.subviews.lazy.compactMap { first(type, in: $0) }.first
+            }
+
+            static func tell(_ step: String, _ table: NSTableView) {
+                let pill = table.subviews.lazy.compactMap { $0 as? SettingsSidebarPillAnchor.PillView }.first
+                emit("\(step).row", "\(table.selectedRow)")
+                emit("\(step).pill", pill.map { "\($0.frame)" } ?? "no pill")
+                emit("\(step).rowRect", "\(table.rect(ofRow: table.selectedRow).insetBy(dx: 10, dy: 1))")
+                emit("\(step).highlight", table.selectionHighlightStyle == .none ? "none" : "system")
+            }
+
+            static func run() {
+                let app = NSApplication.shared
+                app.setActivationPolicy(.accessory)
+                app.finishLaunching()
+                let config = FileManager.default.temporaryDirectory.appendingPathComponent("pill-\(UUID().uuidString).json")
+                let model = SettingsModel(configURL: config, persists: false)
+                let sidebar = SettingsSidebarModel(defaults: nil)
+                let window = SettingsWindow.makeWindow(model, page: .common, sidebar: sidebar)
+                window.alphaValue = 0
+                window.setContentSize(NSSize(width: 880, height: 700))
+                window.orderFrontRegardless()
+                pump(1)
+                guard let table = window.contentView.flatMap({ first(NSTableView.self, in: $0) }) else { return emit("missing", "no list") }
+                tell("opened", table)
+                table.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
+                pump(0.7)
+                tell("picked", table)
+                sidebar.toggle()
+                pump(0.7)
+                tell("compact", table)
+                table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+                pump(0.7)
+                tell("pickedCompact", table)
+                window.close()
+            }
+        }
+
+        MainActor.assumeIsolated {
+            PillChild.run()
+            fflush(stdout)
+            _exit(0)
+        }
+        """#
+}
