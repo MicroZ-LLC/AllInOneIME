@@ -58,7 +58,7 @@ final class AgentReturnKeeper {
     private var fields: [String: FieldIdentity] = [:]
     private var looking: Task<Void, Never>?
     private var timer: Timer?
-    private var observer: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
 
     var isWatching: Bool { timer != nil }
 
@@ -68,17 +68,22 @@ final class AgentReturnKeeper {
     }
 
     func keep(_ place: AgentPlace, in field: FieldIdentity) -> @Sendable (String) -> Void {
-        { id in
+        let token = UUID().uuidString
+        returns.asked(token, at: place, now: Date())
+        fields[token] = field
+        watch()
+        Task { await look() }
+        return { id in
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.began(id, at: place, in: field) }
+                MainActor.assumeIsolated { self.began(id, asked: token, at: place, in: field) }
             }
         }
     }
 
-    func began(_ id: String, at place: AgentPlace, in field: FieldIdentity) {
-        returns.began(id, at: place, now: Date())
+    func began(_ id: String, asked token: String? = nil, at place: AgentPlace, in field: FieldIdentity) {
+        returns.began(id, asked: token, at: place, now: Date())
         fields[id] = field
-        log.notice("task \(id, privacy: .public): its result goes back to the box it was asked in")
+        log.notice("task \(id, privacy: .public): its result goes back to the box it was asked in (box seen empty: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
         watch()
         Task { await look() }
     }
@@ -89,13 +94,23 @@ final class AgentReturnKeeper {
             return .notKept
         }
         await look()
-        return returns.isPut(id) || !returns.ids.contains(id) ? .put : .waiting
+        guard returns.ids.contains(id), !returns.isPut(id) else { return .put }
+        log.notice("task \(id, privacy: .public): its result waits for its box (box empty when left: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
+        return .waiting
     }
 
-    func look() async {
+    func look() async { await inTurn { await self.lookOnce() } }
+
+    func left(_ app: String) async {
+        await inTurn {
+            for seen in await self.read(Array(self.fields.values), in: app, inFront: false) { self.returns.left(seen.told) }
+        }
+    }
+
+    private func inTurn(_ work: @escaping @MainActor () async -> Void) async {
         while let looking { await looking.value }
         let task = Task {
-            await self.lookOnce()
+            await work()
             self.looking = nil
         }
         looking = task
@@ -105,16 +120,24 @@ final class AgentReturnKeeper {
     private func lookOnce() async {
         returns.expire(now: Date())
         for app in returns.apps where !readers.secureInput() {
-            let (inFront, readers, held) = (self.readers.frontmost() == app, self.readers, Array(fields.values))
-            let seen = await Task.detached(priority: .utility) { () -> [Seen] in
-                let focused = inFront ? readers.focused(app) : nil
-                return Self.distinct([focused].compactMap { $0 } + held).compactMap { field in
-                    readers.read(field, app, inFront).map { Seen(field: field, told: $0) }
-                }
-            }.value
-            for one in seen { await settle(one) }
+            let inFront = readers.frontmost() == app
+            let composing = inFront && readers.composing()
+            for var seen in await read(Array(fields.values), in: app, inFront: inFront) {
+                seen.told.composing = composing
+                await settle(seen)
+            }
         }
         forgetOthers()
+    }
+
+    private func read(_ held: [FieldIdentity], in app: String, inFront: Bool) async -> [Seen] {
+        let readers = readers
+        return await Task.detached(priority: .userInitiated) { () -> [Seen] in
+            let focused = inFront ? readers.focused(app) : nil
+            return Self.distinct([focused].compactMap { $0 } + held).compactMap { field in
+                readers.read(field, app, inFront).map { Seen(field: field, told: $0) }
+            }
+        }.value
     }
 
     private struct Seen: Sendable {
@@ -124,8 +147,12 @@ final class AgentReturnKeeper {
 
     private func settle(_ seen: Seen) async {
         var told = seen.told
-        guard (readers.frontmost() == told.app) == told.inFront else { return }
-        told.composing = told.inFront && readers.composing()
+        let inFront = readers.frontmost() == told.app
+        guard inFront == told.inFront else {
+            if told.inFront { returns.sawInFront(told) }
+            return
+        }
+        told.composing = told.composing || inFront && readers.composing()
         guard let draft = returns.draft(for: told) else { return }
         let (write, over) = (readers.write, told)
         let wrote = await Task.detached(priority: .utility) { write(draft.text, seen.field, over) }.value
@@ -144,8 +171,8 @@ final class AgentReturnKeeper {
         guard returns.isEmpty else { return }
         timer?.invalidate()
         timer = nil
-        if let observer { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
-        observer = nil
+        observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        observers = []
     }
 
     private func watch() {
@@ -153,10 +180,18 @@ final class AgentReturnKeeper {
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.lookIfInFront() }
         }
-        observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
-                                                                    object: nil, queue: .main) { [weak self] _ in
+        let center = NSWorkspace.shared.notificationCenter
+        observers = [center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lookIfInFront() }
-        }
+        }, center.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+            MainActor.assumeIsolated { self?.lookAtWhatWasLeft(in: app) }
+        }]
+    }
+
+    private func lookAtWhatWasLeft(in app: String?) {
+        guard let app = app?.lowercased(), let kept = returns.apps.first(where: { $0.lowercased() == app }) else { return }
+        Task { await left(kept) }
     }
 
     private func lookIfInFront() {
