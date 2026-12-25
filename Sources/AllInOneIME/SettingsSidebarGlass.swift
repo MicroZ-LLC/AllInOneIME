@@ -1,13 +1,29 @@
 import AppKit
 import SwiftUI
 
+enum SettingsSidebarLook {
+    case glass, solid
+
+    init(_ values: EnvironmentValues) {
+        self.init(contrast: values.colorSchemeContrast, reduceTransparency: values.accessibilityReduceTransparency)
+    }
+
+    init(contrast: ColorSchemeContrast, reduceTransparency: Bool) {
+        self = contrast == .increased || reduceTransparency ? .solid : .glass
+    }
+
+    var pillFill: NSColor { self == .solid ? .selectedContentBackgroundColor : NSColor(white: 1, alpha: 0.95) }
+
+    var chosenInk: NSColor { self == .solid ? .alternateSelectedControlTextColor : NSColor(white: 0.1, alpha: 1) }
+}
+
 struct SettingsSidebarGlass: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        if contrast == .increased || reduceTransparency {
+        if SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) == .solid {
             Color(nsColor: .windowBackgroundColor)
         } else {
             DesktopBlur().overlay(scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.3))
@@ -35,6 +51,7 @@ struct SettingsSidebarPill: NSViewRepresentable {
 
     func updateNSView(_ view: SettingsSidebarPillAnchor, context: Context) {
         view.slides = !reduceMotion
+        view.look = SettingsSidebarLook(context.environment)
         DispatchQueue.main.async { [weak view] in view?.selectionChanged() }
     }
 
@@ -46,6 +63,10 @@ final class SettingsSidebarPillAnchor: NSView {
     private static let slideKey = "slide"
 
     var slides = true
+    var look: SettingsSidebarLook {
+        get { pill.look }
+        set { pill.look = newValue }
+    }
     private let pill = PillView()
     private weak var table: NSTableView?
     private var highlight: NSKeyValueObservation?
@@ -117,10 +138,13 @@ final class SettingsSidebarPillAnchor: NSView {
     }
 
     final class PillView: NSView {
+        var look = SettingsSidebarLook.glass {
+            didSet { if look != oldValue { needsDisplay = true } }
+        }
+
         init() {
             super.init(frame: .zero)
             wantsLayer = true
-            layer?.backgroundColor = NSColor(white: 1, alpha: 0.95).cgColor
             layer?.cornerRadius = 9
             layer?.cornerCurve = .continuous
             layer?.shadowOpacity = 0.14
@@ -130,6 +154,10 @@ final class SettingsSidebarPillAnchor: NSView {
 
         @available(*, unavailable)
         required init?(coder: NSCoder) { nil }
+
+        override var wantsUpdateLayer: Bool { true }
+
+        override func updateLayer() { layer?.backgroundColor = look.pillFill.cgColor }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }

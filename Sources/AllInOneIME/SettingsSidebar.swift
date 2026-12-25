@@ -203,7 +203,13 @@ struct SettingsSidebarRow: View {
     var selected = false
     var language = UIText.language
 
-    private var ink: Color { selected ? Color(white: 0.1) : .primary }
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var ink: Color {
+        guard selected else { return .primary }
+        return Color(nsColor: SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency).chosenInk)
+    }
 
     var body: some View {
         HStack(spacing: 0) {

@@ -19,6 +19,13 @@ struct SettingsSidebarPillTests {
         #expect(report["\(step).highlight"] == "none", "\(report)")
     }
 
+    @Test(arguments: [("plain", "glass"), ("moreContrast", "solid"), ("lessTransparency", "solid")])
+    func theGlassAndTheWhitePillGiveWayToSolidColorsWhenTheSystemAsks(_ setting: String, _ look: String) throws {
+        let report = try Self.told.get()
+        #expect(report["look.\(setting)"] == look, "\(report)")
+        #expect(report["look.\(setting).fill"] == (look == "solid" ? "system" : "white"), "\(report)")
+    }
+
     static let childSource = #"""
 
         Platform.current.secrets = .inMemory()
@@ -45,7 +52,18 @@ struct SettingsSidebarPillTests {
                 emit("\(step).highlight", table.selectionHighlightStyle == .none ? "none" : "system")
             }
 
+            static func looks() {
+                let settings: [(String, ColorSchemeContrast, Bool)] = [("plain", .standard, false), ("moreContrast", .increased, false),
+                                                                       ("lessTransparency", .standard, true)]
+                for (name, contrast, reduce) in settings {
+                    let look = SettingsSidebarLook(contrast: contrast, reduceTransparency: reduce)
+                    emit("look.\(name)", look == .solid ? "solid" : "glass")
+                    emit("look.\(name).fill", look.pillFill == .selectedContentBackgroundColor ? "system" : "white")
+                }
+            }
+
             static func run() {
+                looks()
                 let app = NSApplication.shared
                 app.setActivationPolicy(.accessory)
                 app.finishLaunching()
