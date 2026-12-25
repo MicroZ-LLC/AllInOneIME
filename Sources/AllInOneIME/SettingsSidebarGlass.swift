@@ -26,7 +26,7 @@ struct SettingsSidebarGlass: View {
         if SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) == .solid {
             Color(nsColor: .windowBackgroundColor)
         } else {
-            DesktopBlur().overlay(scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.3))
+            DesktopBlur().overlay(scheme == .dark ? Color.black.opacity(0.4) : Color.white.opacity(0.3))
         }
     }
 }
