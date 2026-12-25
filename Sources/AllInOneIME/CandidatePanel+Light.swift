@@ -44,8 +44,7 @@ extension CandidateView {
     }
 
     private var lightReach: PanelLight.Reach {
-        let after = model.input.flatMap { input in input.caret.map { $0 < input.text.count } } ?? false
-        return PanelLight.reach(waiting: model.isWaiting, picking: model.horizontal || model.candidates != nil, textAfterCaret: after)
+        PanelLight.reach(waiting: model.isWaiting, picking: model.horizontal || model.candidates != nil, after: model.afterCaret)
     }
 
     private var lightArea: NSRect? {
@@ -86,6 +85,17 @@ extension CandidateView {
 
 extension PanelModel {
     static let caretMark = "▏"
+
+    var hint: String? {
+        guard input?.text.isEmpty == true, let placeholder = chat?.placeholder, !placeholder.isEmpty else { return nil }
+        return placeholder
+    }
+
+    var afterCaret: PanelLight.AfterCaret {
+        guard hint == nil else { return .hint }
+        guard let input, let caret = input.caret, caret < input.text.count else { return .nothing }
+        return .text
+    }
 }
 
 extension CandidateView.Fonts {

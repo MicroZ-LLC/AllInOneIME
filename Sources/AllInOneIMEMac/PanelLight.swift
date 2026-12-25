@@ -62,10 +62,19 @@ public enum PanelLight {
         public static let waiting = Reach(strength: 1, length: 1)
         public static let suggesting = Reach(strength: 0.8, length: 0.6)
         public static let amongText = Reach(strength: 0.35, length: 0.38)
+        public static let beforeHint = Reach(strength: 0.12, length: 0.38)
     }
 
-    public static func reach(waiting: Bool, picking: Bool, textAfterCaret: Bool) -> Reach {
-        textAfterCaret ? .amongText : waiting ? .waiting : picking ? .picking : .typing
+    public enum AfterCaret: Sendable {
+        case nothing, text, hint
+    }
+
+    public static func reach(waiting: Bool, picking: Bool, after: AfterCaret) -> Reach {
+        switch after {
+        case .hint: .beforeHint
+        case .text: .amongText
+        case .nothing: waiting ? .waiting : picking ? .picking : .typing
+        }
     }
 }
 

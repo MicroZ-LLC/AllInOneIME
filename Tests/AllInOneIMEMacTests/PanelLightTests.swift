@@ -28,11 +28,23 @@ struct PanelLightTests {
     }
 
     @Test func theLightIsShortWhilePickingWordsAndFaintOverText() {
-        let picking = PanelLight.reach(waiting: false, picking: true, textAfterCaret: false)
-        let typing = PanelLight.reach(waiting: false, picking: false, textAfterCaret: false)
-        let waiting = PanelLight.reach(waiting: true, picking: false, textAfterCaret: false)
+        let picking = PanelLight.reach(waiting: false, picking: true, after: .nothing)
+        let typing = PanelLight.reach(waiting: false, picking: false, after: .nothing)
+        let waiting = PanelLight.reach(waiting: true, picking: false, after: .nothing)
         #expect(picking.length < typing.length && typing.length < waiting.length)
-        #expect(PanelLight.reach(waiting: true, picking: true, textAfterCaret: true).strength < picking.strength)
+        #expect(PanelLight.reach(waiting: true, picking: true, after: .text).strength < picking.strength)
+    }
+
+    @Test(arguments: [true, false], [true, false]) func theHintAfterTheCaretStaysReadableUnderTheLight(dark: Bool, waiting: Bool) throws {
+        let ground: PanelLight.Ground = dark ? .dark : .light, reach = PanelLight.reach(waiting: waiting, picking: false, after: .hint)
+        let fields = PanelGround.layer(PanelGround.gray(dark ? 1 : 0), dark ? 0.06 : 0.035, over: PanelGround.behindText(dark: dark, seesThrough: true))
+        let field = try #require(fields.first)
+        let ink = MagicKeyPalette.legible(field, on: fields, minimum: PanelGround.textContrast, dark: dark), beam = PanelBeam()
+        for x in stride(from: 4.0, through: 120, by: 4) {
+            let along = x / (22 / PanelBeam.caretHeight * 1.3 * reach.length)
+            let lit = PanelGround.layer(ground.near, beam.brightness(x: along, y: 0) * ground.share * reach.strength, over: [ink, field])
+            #expect(MagicKeyPalette.contrast(lit[0], lit[1]) >= 4.5, "\(x) pt after the caret")
+        }
     }
 
     @Test(arguments: [PanelLight.Ground.dark, .light, .page]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {

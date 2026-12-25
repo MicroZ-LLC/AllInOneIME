@@ -143,7 +143,7 @@ final class GhostView: NSView {
     var minimumTextWidth: CGFloat { ceil((String(text.prefix(4)) as NSString).size(withAttributes: attributes).width) }
 
     override var fittingSize: NSSize {
-        let size = (text as NSString).size(withAttributes: attributes)
+        let size = Self.fading(text, attributes).size()
         return NSSize(width: ceil(size.width) + chrome, height: ceil(max(size.height, keySize.height)))
     }
 

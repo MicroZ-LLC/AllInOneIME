@@ -246,8 +246,8 @@ extension CandidateView {
                 out.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
             }
         }
-        if input.text.isEmpty, let placeholder = model.chat?.placeholder, !placeholder.isEmpty {
-            out.append(NSAttributedString(string: placeholder, attributes: [.font: Fonts.input, .foregroundColor: Self.placeholderInk]))
+        if let hint = model.hint {
+            out.append(NSAttributedString(string: hint, attributes: [.font: Fonts.input, .foregroundColor: Self.placeholderInk]))
         }
         return out
     }

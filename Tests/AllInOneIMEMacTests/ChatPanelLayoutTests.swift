@@ -36,6 +36,10 @@ struct ChatPanelLayoutTests {
         try Self.run("continue")
     }
 
+    @Test func theLightKnowsWhatFollowsTheCaret() throws {
+        try Self.run("caret")
+    }
+
     static let compiled: Result<URL, Error> = Result { try compile() }
 
     static func run(_ scenario: String, _ look: String = "light") throws {
@@ -189,6 +193,7 @@ struct ChatPanelLayoutTests {
             case "drag": drag()
             case "gone": gone()
             case "keep": keep()
+            case "caret": afterTheCaret()
             case "routed": routed()
             case "continue": continueButton(output)
             case "behind", "fade", "one", "top": earlierRound(scenario, arguments.last ?? "light")
@@ -354,6 +359,15 @@ struct ChatPanelLayoutTests {
             panel.show(model, anchor: anchor)
             expect(scrolled < resting && view.rowsShift == scrolled, "scrolled up \(resting) → \(scrolled), stays after the drag: \(view.rowsShift)")
             panel.hide()
+        }
+
+        @MainActor static func afterTheCaret() {
+            var waiting = chat(rounds: 1), among = chat(rounds: 1, typed: "shorter")
+            waiting.status = .loading("…")
+            among.input?.caret = 2
+            expect(chat(rounds: 1).afterCaret == .hint && waiting.afterCaret == .hint, "the placeholder follows the caret")
+            expect(chat(rounds: 1, typed: "x").afterCaret == .nothing, "nothing follows the typed text")
+            expect(among.afterCaret == .text, "the rest of the text follows the caret")
         }
 
         /// Through `NSApp.sendEvent`, as AppKit hands on what the window server sends: a drag over version 1 selects, picks

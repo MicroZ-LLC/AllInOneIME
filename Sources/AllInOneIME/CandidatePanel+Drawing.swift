@@ -39,6 +39,12 @@ extension CandidateView {
         guard !layout.frame.isEmpty else { return }
         let chosen = index == model.highlighted
         Self.onChosenBlock(chosen) { drawRowContent(row, index: index, layout: layout, dark: dark && !chosen) }
+        if layout.header { growth(index).drawLeading { drawHeaderRule(layout) } }
+    }
+
+    private func drawHeaderRule(_ layout: RowLayout) {
+        let lineY = layout.frame.maxY + Metrics.headerRowGap / 2
+        Self.hairline(y: lineY - 0.25, from: layout.frame.minX + Metrics.rowInsetX, to: layout.frame.maxX - Metrics.rowInsetX)
     }
 
     private func drawRowContent(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
@@ -65,8 +71,6 @@ extension CandidateView {
     private func drawLabel(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, dark: Bool) {
         if layout.header {
             if layout.labelFrame.width > 0 { Self.drawSymbol("arrow.turn.down.left", in: layout.labelFrame, pointSize: 11, color: quietInk(selected: highlighted), dark: dark) }
-            let lineY = layout.frame.maxY + Metrics.headerRowGap / 2
-            Self.hairline(y: lineY - 0.25, from: layout.frame.minX + Metrics.rowInsetX, to: layout.frame.maxX - Metrics.rowInsetX)
             return
         }
         guard !row.label.isEmpty else { return }
