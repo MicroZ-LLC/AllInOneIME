@@ -51989,6 +51989,100 @@
           }
         }
       }
+    },
+    "The %@ language pack is off for now" : {
+      "comment" : "%@语言包已暂时停用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachpaket für %@ ist vorerst ausgeschaltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete de idioma %@ está desactivado por ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pack de langue %@ est désactivé pour le moment"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の言語パックは一時的にオフになっています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 언어 팩이 잠시 꺼져 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote de idioma %@ está desativado por enquanto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@語言套件已暫時停用"
+          }
+        }
+      }
+    },
+    "AllInOneIME crashed at start several times in a row, so Chinese input is off for now; other languages still work. Update AllInOneIME, or click Retry in Settings → Common." : {
+      "comment" : "AllInOneIME 连续几次一启动就崩溃，中文输入已暂时停用，其他语言照常输入。更新 AllInOneIME，或在 设置 → 常用 里点「重试」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME ist mehrmals hintereinander beim Start abgestürzt, daher ist die chinesische Eingabe vorerst ausgeschaltet; andere Sprachen funktionieren weiter. Aktualisiere AllInOneIME oder klicke unter Einstellungen → Häufig auf „Erneut versuchen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME se cerró por un error varias veces seguidas al iniciarse, así que la entrada en chino está desactivada por ahora; los demás idiomas siguen funcionando. Actualiza AllInOneIME o haz clic en Reintentar en Ajustes → Frecuentes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME a planté plusieurs fois de suite au démarrage : la saisie du chinois est désactivée pour le moment, les autres langues fonctionnent toujours. Mettez à jour AllInOneIME ou cliquez sur Réessayer dans Réglages → Courants."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIMEが起動時に続けてクラッシュしたため、中国語入力を一時的にオフにしました。ほかの言語はそのまま入力できます。AllInOneIMEをアップデートするか、設定 → よく使う項目で「再試行」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME이 시작할 때 여러 번 연속으로 충돌하여 중국어 입력을 잠시 껐습니다. 다른 언어는 그대로 입력할 수 있습니다. AllInOneIME을 업데이트하거나 설정 → 자주 쓰는 항목에서 재시도를 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AllInOneIME falhou várias vezes seguidas ao iniciar, então a entrada em chinês está desativada por enquanto; os outros idiomas continuam funcionando. Atualize o AllInOneIME ou clique em Tentar Novamente em Ajustes → Frequentes."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 連續幾次一啟動就當機，中文輸入已暫時停用，其他語言照常輸入。更新 AllInOneIME，或在 設定 → 常用 裡按「重試」。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

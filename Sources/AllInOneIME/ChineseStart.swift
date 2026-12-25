@@ -12,6 +12,7 @@ final class ChineseStart: ObservableObject {
 
     func beginAndLaunchPacks(started: Bool) {
         begin(started: started)
+        ChineseCrashGuard.watchStarts()
         LanguagePackManager.shared.launch()
     }
 
