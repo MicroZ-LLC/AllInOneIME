@@ -4,10 +4,6 @@ import SwiftUI
 enum SettingsSidebarLook {
     case glass, solid
 
-    init(_ values: EnvironmentValues) {
-        self.init(contrast: values.colorSchemeContrast, reduceTransparency: values.accessibilityReduceTransparency)
-    }
-
     init(contrast: ColorSchemeContrast, reduceTransparency: Bool) {
         self = contrast == .increased || reduceTransparency ? .solid : .glass
     }
@@ -45,13 +41,15 @@ private struct DesktopBlur: NSViewRepresentable {
 
 struct SettingsSidebarPill: NSViewRepresentable {
     let page: SettingsPage
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeNSView(context: Context) -> SettingsSidebarPillAnchor { SettingsSidebarPillAnchor() }
 
     func updateNSView(_ view: SettingsSidebarPillAnchor, context: Context) {
         view.slides = !reduceMotion
-        view.look = SettingsSidebarLook(context.environment)
+        view.look = SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency)
         DispatchQueue.main.async { [weak view] in view?.selectionChanged() }
     }
 
