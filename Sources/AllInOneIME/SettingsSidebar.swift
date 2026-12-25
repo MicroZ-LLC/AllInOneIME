@@ -182,11 +182,13 @@ struct SettingsSidebarSearch: View {
 }
 
 struct SettingsSearchCapsule: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
     func body(content: Content) -> some View {
         content
             .frame(minHeight: 16)
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Capsule().fill(Color(nsColor: .controlBackgroundColor).opacity(0.75)))
+            .background(Capsule().fill(Color.white.opacity(scheme == .dark ? 0.14 : 0.5)))
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
             .padding(.horizontal, 12)
@@ -198,7 +200,10 @@ struct SettingsSidebarRow: View {
     let worst: Doctor.Status?
     let updates: Int
     let full: Bool
+    var selected = false
     var language = UIText.language
+
+    private var ink: Color { selected ? Color(white: 0.1) : .primary }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -206,21 +211,21 @@ struct SettingsSidebarRow: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .badge(full ? updates : 0)
         .help(full ? "" : page.title)
     }
 
     private var named: some View {
         Label {
             HStack {
-                Text(page.title).font(.system(size: 13.5)).lineLimit(1).padding(.leading, 4)
+                Text(page.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(ink).lineLimit(1).padding(.leading, 4)
                 Spacer(minLength: 4)
                 if let worst { dot(worst).padding(.trailing, 5) }
+                if updates > 0 { count.padding(.trailing, 5) }
             }
         } icon: {
             icon
         }
-        .accessibilityLabel(problemLabel)
+        .accessibilityLabel(spokenLabel)
     }
 
     private var iconOnly: some View {
@@ -233,14 +238,15 @@ struct SettingsSidebarRow: View {
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(updates > 0 ? problemLabel + tr("：", ": ") + ExtensionSourceText.updates(updates) : problemLabel)
+            .accessibilityLabel(spokenLabel)
     }
 
     @ViewBuilder private var icon: some View {
         if page == .about {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26).accessibilityHidden(true)
         } else {
-            IconTile(icon: page.icon, size: 24)
+            Image(systemName: page.outlineSymbol).font(.system(size: 15, weight: .medium)).foregroundStyle(ink)
+                .frame(width: 26, height: 24).accessibilityHidden(true)
         }
     }
 
@@ -253,6 +259,10 @@ struct SettingsSidebarRow: View {
             .padding(.horizontal, 3.5).frame(minWidth: 13, minHeight: 13)
             .background(Capsule().fill(Color(nsColor: .systemGray)))
             .fixedSize()
+    }
+
+    private var spokenLabel: String {
+        updates > 0 ? problemLabel + tr("：", ": ") + ExtensionSourceText.updates(updates) : problemLabel
     }
 
     private var problemLabel: String {

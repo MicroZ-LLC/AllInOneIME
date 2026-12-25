@@ -1247,20 +1247,8 @@ struct SettingsView: View {
     }
 
     private var pageList: some View {
-        List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { pickPage(new) } })) {
-            ForEach(SettingsPage.sidebar) { item in
-                if item == .more {
-                    Divider().padding(.horizontal, 6).padding(.vertical, 2)
-                        .selectionDisabled()
-                }
-                let worst = assistant.issues.map(\.element).filter { SettingsPage.of($0.area).sidebarPage == item }.map(\.status).min()
-                SettingsSidebarRow(page: item, worst: worst,
-                                   updates: item == .commands ? extensionSources.updateCount(for: model.config.extensionSources) : 0,
-                                   full: sidebar.isFull)
-                .tag(item)
-            }
-        }
-        .listStyle(.sidebar)
+        SettingsSidebarList(page: page, config: model.config, issues: assistant.issues.map(\.element),
+                            updates: extensionSources.updateCount(for: model.config.extensionSources), full: sidebar.isFull, pick: pickPage)
     }
 
     private func pickPage(_ new: SettingsPage) {
@@ -1542,7 +1530,7 @@ struct SettingsView: View {
 
     private var settings: some View {
         NavigationSplitView {
-            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar))
+            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsSidebarGlass().ignoresSafeArea())
         } detail: {
             if page == .week {
                 WeekStatsPage().id(pageID)
