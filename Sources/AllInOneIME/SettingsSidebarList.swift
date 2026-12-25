@@ -9,7 +9,7 @@ struct SettingsSidebarList: View {
     let updates: Int
     let full: Bool
     let pick: (SettingsPage) -> Void
-    @StateObject private var hover = HoverOpening()
+    @StateObject var hover = HoverOpening()
 
     var body: some View {
         List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { pick(new) } })) {
