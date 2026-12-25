@@ -297,10 +297,11 @@ struct SettingsSidebarRow: View {
     }
 
     private var spokenLabel: String {
-        updates > 0 ? problemLabel + tr("：", ": ") + ExtensionSourceText.updates(updates) : problemLabel
+        let label = Self.spoken(page, worst)
+        return updates > 0 ? label + tr("：", ": ") + ExtensionSourceText.updates(updates) : label
     }
 
-    private var problemLabel: String {
+    static func spoken(_ page: SettingsPage, _ worst: Doctor.Status?) -> String {
         guard let worst else { return page.title }
         return page.title + tr("：", ": ") + (worst == .problem ? tr("有问题", "Has a problem") : tr("有提醒", "Has a warning"))
     }

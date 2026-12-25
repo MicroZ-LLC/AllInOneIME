@@ -64,16 +64,17 @@ struct MoreGroupsPopover: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(SettingsPage.more.title).font(.headline).padding(.horizontal, 8).padding(.bottom, 4)
             ForEach(SettingsPage.groups) { group in
-                Button { open(group) } label: { label(group) }
+                let worst = SettingsSidebarList.worst(issues) { $0 == group }
+                Button { open(group) } label: { label(group, worst) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(group.title)
+                    .accessibilityLabel(SettingsSidebarRow.spoken(group, worst))
             }
         }
         .padding(10)
         .frame(width: 270)
     }
 
-    private func label(_ group: SettingsPage) -> some View {
+    private func label(_ group: SettingsPage, _ worst: Doctor.Status?) -> some View {
         HStack(spacing: 10) {
             Image(systemName: group.outlineSymbol).font(.system(size: 14)).frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
@@ -82,7 +83,7 @@ struct MoreGroupsPopover: View {
                     .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
             }
             Spacer(minLength: 0)
-            if let worst = SettingsSidebarList.worst(issues, on: { $0 == group }) {
+            if let worst {
                 Circle().fill(TroubleshootSheet.color(worst)).frame(width: 8, height: 8).accessibilityHidden(true)
             }
         }
