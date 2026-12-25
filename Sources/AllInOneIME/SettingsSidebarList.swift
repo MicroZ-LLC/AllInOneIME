@@ -19,7 +19,7 @@ struct SettingsSidebarList: View {
                         .selectionDisabled()
                 }
                 row(item)
-                    .simultaneousGesture(TapGesture().onEnded { backToParent(item) })
+                    .simultaneousGesture(TapGesture().onEnded { pick(item) }, including: page.parent == item ? .all : .subviews)
                     .tag(item)
             }
         }
@@ -27,10 +27,6 @@ struct SettingsSidebarList: View {
         .scrollContentBackground(.hidden)
         .onChange(of: page) { hover.leave() }
         .onDisappear { hover.leave() }
-    }
-
-    private func backToParent(_ item: SettingsPage) {
-        if page.parent == item { pick(item) }
     }
 
     @ViewBuilder private func row(_ item: SettingsPage) -> some View {
@@ -45,6 +41,7 @@ struct SettingsSidebarList: View {
                         pick(group)
                     }
                     .onHover { hover.pointer(over: .popover, $0) }
+                    .interactiveDismissDisabled()
                 }
         } else if item == SettingsPage.sidebar.first {
             row.background(SettingsSidebarPill(page: page))

@@ -136,6 +136,7 @@ struct SettingsSidebarSearch: View {
     let submit: () -> Void
     let move: (Int) -> KeyPress.Result
     @FocusState private var focused: Bool
+    @State private var composing = false
 
     var body: some View {
         if sidebar.isFull { field } else { button }
@@ -148,7 +149,7 @@ struct SettingsSidebarSearch: View {
                 .textFieldStyle(.plain)
                 .accessibilityLabel(tr("搜索设置…", "Search settings…"))
                 .overlay(alignment: .leading) {
-                    if sidebar.query.isEmpty {
+                    if sidebar.query.isEmpty, !composing {
                         Text(tr("搜索设置…", "Search settings…")).foregroundStyle(Color.primary.opacity(0.85)).lineLimit(1)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
@@ -169,7 +170,19 @@ struct SettingsSidebarSearch: View {
             }
         }
         .modifier(SettingsSearchCapsule())
-        .onChange(of: focused) { if !focused { sidebar.searchLeft() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidChangeNotification)) { change in
+            composing = focused && Self.isComposing(change)
+        }
+        .onChange(of: focused) {
+            guard !focused else { return }
+            composing = false
+            sidebar.searchLeft()
+        }
+    }
+
+    private static func isComposing(_ change: Notification) -> Bool {
+        guard let editor = change.userInfo?["NSFieldEditor"] as? NSTextView else { return false }
+        return editor.hasMarkedText() && !editor.string.isEmpty
     }
 
     private var button: some View {
