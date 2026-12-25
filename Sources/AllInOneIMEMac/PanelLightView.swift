@@ -120,7 +120,7 @@ public final class PanelLightView: NSView {
             part.bounds = CGRect(origin: .zero, size: size)
             part.anchorPoint = CGPoint(x: PanelBeam.lead / size.width, y: 0.5)
             part.transform = CATransform3DMakeScale(stretch, scale, 1)
-            part.opacity = Float(place.reach.strength) * (part === beam ? 0.86 : 0.72)
+            part.opacity = Float(place.reach.strength) * (part === beam ? 0.86 : 0.95)
         }
         veilShape.frame = veil.bounds
         drifts.forEach { $0.frame = veil.bounds }

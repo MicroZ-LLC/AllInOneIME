@@ -12,8 +12,8 @@ struct PanelMote {
 
     private static let floating = "float"
 
-    static func scattered(_ count: Int = 26) -> [PanelMote] {
-        var random = LightRandom(seed: 26)
+    static func scattered(_ count: Int = 32) -> [PanelMote] {
+        var random = LightRandom(seed: .random(in: .min ... .max))
         return (0..<count).map { _ in PanelMote(random: &random) }
     }
 
@@ -25,8 +25,8 @@ struct PanelMote {
         sway = (share() - 0.5) * 7
         life = 3.5 + 5 * share()
         phase = share()
-        brightness = min(0.3 + 0.9 * pow(share(), 1.8), 1) * pow(1 - along, 0.55)
-        let side = 3.5 + 7 * pow(share(), 3)
+        brightness = min(0.45 + 0.9 * pow(share(), 1.4), 1) * pow(1 - along, 0.4)
+        let side = 4 + 8 * pow(share(), 3)
         layer.bounds = CGRect(x: 0, y: 0, width: side, height: side)
     }
 

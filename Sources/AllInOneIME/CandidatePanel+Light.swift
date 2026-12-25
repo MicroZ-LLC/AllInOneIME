@@ -96,6 +96,6 @@ extension CandidateView.Metrics {
     static let inputInsetY: CGFloat = 10
     static let chatFieldInsetY: CGFloat = 6
     static let caretWidth: CGFloat = 2
-    static let caretRoom: CGFloat = 4
+    static let caretRoom: CGFloat = 3.5
     static let caretHeight: CGFloat = 22
 }
