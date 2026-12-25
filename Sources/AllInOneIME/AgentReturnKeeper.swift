@@ -58,6 +58,7 @@ final class AgentReturnKeeper {
     private var fields: [String: FieldIdentity] = [:]
     private var looking: Task<Void, Never>?
     private var timer: Timer?
+    private var keysTyped = 0
     private var observers: [NSObjectProtocol] = []
 
     var isWatching: Bool { timer != nil }
@@ -99,6 +100,14 @@ final class AgentReturnKeeper {
         return .waiting
     }
 
+    func typed(_ key: UInt16) {
+        guard !returns.isEmpty, !Self.returnKeys.contains(key), let app = readers.frontmost() else { return }
+        keysTyped += 1
+        returns.typed(in: app)
+    }
+
+    private static let returnKeys: Set<UInt16> = [36, 76]
+
     func look() async { await inTurn { await self.lookOnce() } }
 
     func left(_ app: String) async {
@@ -121,9 +130,9 @@ final class AgentReturnKeeper {
         returns.expire(now: Date())
         for app in returns.apps where !readers.secureInput() {
             let inFront = readers.frontmost() == app
-            let composing = inFront && readers.composing()
+            let (composing, before) = (inFront && readers.composing(), keysTyped)
             for var seen in await read(Array(fields.values), in: app, inFront: inFront) {
-                seen.told.composing = composing
+                seen.told.composing = composing || inFront && keysTyped != before
                 await settle(seen)
             }
         }

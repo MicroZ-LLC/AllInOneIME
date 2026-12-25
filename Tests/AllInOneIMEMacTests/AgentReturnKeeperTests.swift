@@ -34,6 +34,12 @@ struct AgentReturnKeeperTests {
         #expect(report["cleared"] == "A:It timed out.", "in front again and emptied, the result comes in: \(report)")
     }
 
+    @Test func aKeyTypedJustBeforeLeavingCountsEvenWhenTheBoxStillReadsEmpty() throws {
+        let report = try ControllerOffMainChild.run("agent-quick-key")
+        #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
+        #expect(report["cleared"] == "A:It timed out.", "\(report)")
+    }
+
     @Test func aFailedTaskPutsNothing() throws {
         let report = try ControllerOffMainChild.run("agent-failed")
         #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
@@ -150,7 +156,7 @@ enum AgentReturnHarness {
             boxes.focus("A")
             guard let place = AgentPlace(app: slack, place: ann) else { return say("place", "none") }
             let field = FieldIdentity(element: "A" as CFString)
-            if way.hasPrefix("agent-quick") { return quick(keeper.keep(place, in: field), note: way == "agent-quick-note") }
+            if way.hasPrefix("agent-quick") { return quick(keeper.keep(place, in: field), way) }
             keeper.began("task", at: place, in: field)
             wait { await keeper.look() }
             switch way {
@@ -172,9 +178,11 @@ enum AgentReturnHarness {
             wait { say("outcome", await keeper.ended("task", reply: "It timed out.", succeeded: succeeded)) }
         }
 
-        static func quick(_ started: @Sendable (String) -> Void, note: Bool) {
+        static func quick(_ started: @Sendable (String) -> Void, _ way: String) {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            if note { boxes.set("A", ann, text: "my own note") }
+            keeper.typed(36)
+            if way == "agent-quick-key" { keeper.typed(0) }
+            if way == "agent-quick-note" { boxes.set("A", ann, text: "my own note") }
             front = "com.apple.Safari"
             wait { await keeper.left(slack) }
             boxes.set("A", ann)
