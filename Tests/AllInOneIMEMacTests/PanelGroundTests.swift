@@ -12,6 +12,8 @@ struct PanelGroundTests {
 
     @Test func theSmallTextOfThePanelReadsOverEveryWindow() throws { try PanelGroundChild.child.run("inks") }
 
+    @Test func aChangedWordIsGreenWithNoLineAndTheRestIsNot() throws { try PanelGroundChild.child.run("changed") }
+
     @Test func fiveCandidatesWithTheirPinyinTakeOneLineAPageInTheSameColumns() throws { try PanelGroundChild.child.run("rows") }
 
     @Test func movingThroughTheOpenRowsMovesNoCell() throws { try PanelGroundChild.child.run("still") }
@@ -19,7 +21,7 @@ struct PanelGroundTests {
 
 private enum PanelGroundChild {
     static let child = DockMagnifyChild(name: "ground", scenarios: [
-        ("inks", "Ground.inks()"), ("rows", "Ground.rows()"), ("still", "Ground.still()")], body: body)
+        ("inks", "Ground.inks()"), ("changed", "Ground.changed()"), ("rows", "Ground.rows()"), ("still", "Ground.still()")], body: body)
 
     static let body = #"""
         @MainActor enum Ground {
@@ -72,6 +74,8 @@ private enum PanelGroundChild {
                 reads("chosen number", .white, over(palette.selectedKeycapFill, chosen))
                 reads("warning", view.warningInk(selected: false), hovered)
                 reads("chosen warning", view.warningInk(selected: true), chosen)
+                reads("changed word", view.changedInk(selected: false), hovered)
+                reads("chosen changed word", view.changedInk(selected: true), chosen)
                 reads("error", CandidateView.errorInk, ground)
                 for tint in ["", "POLISH", "CONCISE", "FORMAL"] {
                     for selected in [false, true] {
@@ -79,6 +83,42 @@ private enum PanelGroundChild {
                         reads("tag \(tint) \(selected)", tag.ink, over(tag.fill, selected ? chosen : ground))
                     }
                 }
+            }
+
+            static func greens(_ marks: PanelModel.RowMarks?, dark: Bool, chosen: Bool) -> Int {
+                var row = PanelModel.Row(label: "1", text: "see you on Wednesday then", kind: .translation)
+                row.marks = marks
+                let other = PanelModel.Row(label: "2", text: "other", kind: .translation), view = CandidateView()
+                view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                view.model = PanelModel(rows: [row, other], highlighted: chosen ? 0 : 1)
+                view.frame = NSRect(origin: .zero, size: view.contentSize)
+                guard let text = view.rowLayouts.first?.textFrame, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return -1 }
+                view.cacheDisplay(in: view.bounds, to: picture)
+                let scale = CGFloat(picture.pixelsWide) / view.bounds.width
+                var found = 0
+                for x in Int(text.minX * scale)..<Int(text.maxX * scale) {
+                    for y in Int(text.minY * scale)..<Int(text.maxY * scale) {
+                        guard let color = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.5 else { continue }
+                        if color.greenComponent > color.redComponent + 0.2, color.greenComponent > color.blueComponent + 0.15 { found += 1 }
+                    }
+                }
+                return found
+            }
+
+            static func changed() {
+                for dark in [false, true] {
+                    for chosen in [false, true] {
+                        let name = "\(dark ? "dark" : "light"), \(chosen ? "chosen" : "not chosen")"
+                        let marked = greens(PanelModel.RowMarks(changed: [11..<20]), dark: dark, chosen: chosen)
+                        let plain = greens(nil, dark: dark, chosen: chosen)
+                        Check.expect(marked > 20 && plain == 0, "\(name): \(marked) green pixels with a changed word, \(plain) without")
+                    }
+                }
+                let view = CandidateView(), text = NSMutableAttributedString(string: "see you then")
+                view.colorChanges(text, of: "see you then", marks: PanelModel.RowMarks(changed: [0..<3]), selected: false)
+                let line = text.attribute(.underlineStyle, at: 0, effectiveRange: nil)
+                let after = text.attribute(.foregroundColor, at: 4, effectiveRange: nil)
+                Check.expect(line == nil && after == nil, "only the changed word has a color, and no line")
             }
 
             static func open(_ current: Int, pages: ClosedRange<Int> = 0...4, comment: String = "［yi］") -> PanelModel {

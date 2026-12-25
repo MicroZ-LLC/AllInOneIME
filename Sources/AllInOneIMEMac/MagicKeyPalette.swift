@@ -32,6 +32,8 @@ public enum MagicKeyPalette {
 
     public static func warning(dark: Bool) -> RGB { RGB(hex: dark ? 0xFF9F0A : 0xC25E00) }
 
+    public static func changed(dark: Bool) -> RGB { RGB(hex: dark ? 0x5CD67A : 0x00852B) }
+
     public static func quietBackdrops(dark: Bool) -> [RGB] {
         (dark ? [0.16, 0.3] : [0.995, 0.8]).map { RGB(red: $0, green: $0, blue: $0) }
     }

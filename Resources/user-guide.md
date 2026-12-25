@@ -89,10 +89,10 @@ At the start of a line type the magic key, a command and its text, then ⏎: @im
 
 ## The last AI result and rewrite marks / 刚才的结果和改写标记
 Left the field? Within 10 minutes, type the magic key in the same field, nothing after it: the second row, such as Last @improve · 3 versions, opens the results again without asking the AI. Kept in memory only; a password field, lock, sleep or Forget All clears it.
-On @improve's versions and a rewrite as typed, changed words are underlined (not for case, apostrophes or spaces alone); a changed, missing or new number, date, address or name is orange. When more than half changed, only the orange. A hint: read before you send.
+On @improve's versions and a rewrite as typed, changed words are green (not for case, apostrophes or spaces alone); a changed, missing or new number, date, address or name is orange. When more than half changed, only the orange. A hint: read before you send.
 
 离开了输入框？10 分钟内在同一个输入框里只打魔法键：第二行（如「刚才的 @improve · 3 个版本」）重新打开结果，不再问 AI。只留在内存里；密码框、锁屏、睡眠或「全部忘掉」会清掉。
-@improve 的版本和打字改写的结果里，改过的词画线（只差大小写、撇号或空格的不画）；变了、少了或多出来的数字、日期、地址、名字标橙色。改动过半时只标橙色。仅供提醒，发送前请看一遍。
+@improve 的版本和打字改写的结果里，改过的词显示为绿色（只差大小写、撇号或空格的不变色）；变了、少了或多出来的数字、日期、地址、名字标橙色。改动过半时只标橙色。仅供提醒，发送前请看一遍。
 
 ## Spaces between Chinese and English / 中英文之间的空格
 Learned from you: type a space between Chinese and English by hand three times in a row, and AllInOneIME says so once, then adds it as you pick words in Chinese pinyin. Press ⌫ back over an added space and type the rest again, twice in a row, and it stops; forgetting it in Learned… does too. Not at a line's start, beside punctuation, in terminals, code or password fields.

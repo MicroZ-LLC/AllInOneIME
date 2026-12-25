@@ -79,18 +79,21 @@ extension CandidateView {
         }
         if row.kind == .original { add("original", parts.primary) }
         for marked in row.marks?.warned ?? [] { add("warning", contrastFrame(of: marked, in: row, parts)) }
-        for marked in row.marks?.changed ?? [] {
-            let word = contrastFrame(of: marked, in: row, parts)
-            add("change mark", NSRect(x: word.minX - 2, y: parts.baseline + 0.5, width: word.width + 4, height: word.maxY - parts.baseline))
-        }
+        for marked in row.marks?.changed ?? [] { add("changed word", contrastFrame(of: marked, in: row, parts)) }
         return areas
     }
 
     private func contrastFrame(of marked: Range<Int>, in row: PanelModel.Row, _ parts: MagnifiedParts) -> NSRect {
-        let font = Fonts.text(for: row.kind, selected: parts.scale > 1.1)
-        let before = Self.width(String(row.text.prefix(marked.lowerBound)), font)
-        let width = Self.width(String(row.text.dropFirst(marked.lowerBound).prefix(marked.count)), font)
-        return NSRect(x: parts.primary.minX + parts.scale * before, y: parts.primary.minY, width: parts.scale * width, height: parts.primary.height)
+        let selected = parts.scale > 1.1
+        let drawn = NSMutableAttributedString(string: row.text, attributes: [.font: Fonts.text(for: row.kind, selected: selected)])
+        colorChanges(drawn, of: row.text, marks: row.marks, selected: selected)
+        func width(_ characters: Int) -> CGFloat {
+            let units = String(row.text.prefix(characters)).utf16.count
+            return drawn.attributedSubstring(from: NSRange(location: 0, length: units)).size().width
+        }
+        let before = width(marked.lowerBound)
+        return NSRect(x: parts.primary.minX + parts.scale * before, y: parts.primary.minY,
+                      width: parts.scale * (width(marked.upperBound) - before), height: parts.primary.height)
     }
 
     private var headerContrastAreas: [PanelContrastArea] {

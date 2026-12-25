@@ -40,6 +40,7 @@ struct PartsKey: Hashable {
     var limit: CGFloat
     var truncating: Bool
     var note: String
+    var bold: [Range<Int>]
     var clipboard: Bool
 }
 
@@ -61,7 +62,7 @@ extension CandidateView {
             text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
         } else {
             text.append(NSAttributedString(string: row.text, attributes: [.font: font, .foregroundColor: ink]))
-            underline(text, of: row.text, marks: row.marks, selected: selected)
+            colorChanges(text, of: row.text, marks: row.marks, selected: selected)
         }
         if !row.isComplete {
             text.append(NSAttributedString(string: row.text.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
@@ -132,7 +133,7 @@ extension CandidateView {
         let comment = shownComment(row, header: header)
         let key = PartsKey(text: row.text, comment: comment, second: row.secondLine ?? "", lead: row.lead ?? "", kind: "\(row.kind)",
                            isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating,
-                           note: row.marks?.note ?? "", clipboard: isClipboardList)
+                           note: row.marks?.note ?? "", bold: row.marks.map { $0.changed + $0.warned } ?? [], clipboard: isClipboardList)
         if let known = Self.partsMade[key] { return known.parts }
         if Self.partsMade.count > 400 { Self.partsMade.removeAll(keepingCapacity: true) }
         let made = makeRowParts(row, comment: comment, header: header, limit: limit, truncating: truncating)
@@ -243,18 +244,22 @@ extension CandidateView.Metrics {
 }
 
 extension CandidateView {
-    func warningInk(selected: Bool) -> NSColor {
-        let ink = MagicKeyPalette.legible(MagicKeyPalette.warning(dark: isDark), on: rowGrounds(selected: selected),
-                                          minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: isDark)
-        return NSColor(ink)
+    func warningInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.warning(dark: isDark), selected: selected) }
+
+    func changedInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.changed(dark: isDark), selected: selected) }
+
+    private func markInk(_ color: MagicKeyPalette.RGB, selected: Bool) -> NSColor {
+        NSColor(MagicKeyPalette.legible(color, on: rowGrounds(selected: selected),
+                                        minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: isDark))
     }
 
-    func underline(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?, selected: Bool) {
+    func colorChanges(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?, selected: Bool) {
         guard let marks else { return }
-        let line = Self.seesThrough ? quietInk(selected: selected) : NSColor.labelColor.withAlphaComponent(0.45)
+        let new = changedInk(selected: selected)
         for changed in marks.changed {
             guard let range = Self.markRange(changed, in: said) else { continue }
-            text.addAttributes([.underlineStyle: NSUnderlineStyle.single.rawValue, .underlineColor: line], range: range)
+            text.addAttribute(.foregroundColor, value: new, range: range)
+            embolden(text, range, selected ? .bold : .semibold)
         }
         guard !marks.warned.isEmpty else { return }
         let warning = warningInk(selected: selected)
@@ -262,6 +267,14 @@ extension CandidateView {
             guard let range = Self.markRange(warned, in: said) else { continue }
             text.addAttributes([.foregroundColor: warning, .underlineStyle: NSUnderlineStyle.single.rawValue,
                                 .underlineColor: warning], range: range)
+            embolden(text, range, .bold)
+        }
+    }
+
+    private func embolden(_ text: NSMutableAttributedString, _ range: NSRange, _ weight: NSFont.Weight) {
+        text.enumerateAttribute(.font, in: range) { value, part, _ in
+            guard let font = value as? NSFont else { return }
+            text.addAttribute(.font, value: NSFont.systemFont(ofSize: font.pointSize, weight: weight), range: part)
         }
     }
 
