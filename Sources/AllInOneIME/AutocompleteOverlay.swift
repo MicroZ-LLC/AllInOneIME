@@ -37,6 +37,7 @@ final class GhostOverlay: NSPanel {
     private func resurface() {
         guard !ghost.text.isEmpty else { return }
         showWindow()
+        light.resurface(below: self)
     }
 
     override var canBecomeKey: Bool { false }

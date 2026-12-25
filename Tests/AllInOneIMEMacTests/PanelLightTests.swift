@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 @testable import AllInOneIMEMac
 
@@ -49,5 +50,13 @@ struct PanelLightTests {
         #expect(shares.first == 1 && shares == shares.sorted(by: >))
         #expect(abs((shares.last ?? 0) - PanelLight.suggestionEnd) < 1e-9)
         #expect(PanelLight.suggestionShare(1, of: 2) > PanelLight.suggestionEnd)
+    }
+
+    @MainActor @Test(arguments: [24.0, 50, 76]) func theLightComesOutOfTheCaretOnWhicheverLineItIs(middle: Double) {
+        let view = PanelLightView(frame: .zero), caret = CGRect(x: 120, y: middle - 11, width: 2, height: 22)
+        view.show(PanelLightView.Place(caret: caret, reach: .typing, ground: .dark), in: NSRect(x: 0, y: 0, width: 400, height: 100), typed: "a", moves: false)
+        for centre in [view.lampCentre, view.caretCentre] {
+            #expect(abs(centre.x - caret.midX) < 0.01 && abs(centre.y - middle) < 0.01, "\(centre)")
+        }
     }
 }

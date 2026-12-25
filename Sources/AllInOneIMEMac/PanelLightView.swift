@@ -13,7 +13,7 @@ public final class PanelLightView: NSView {
         }
     }
 
-    private let glow = NSView(), lampSpot = NSView(), caretSpot = NSView(), ruleSpot = NSView()
+    private let glow = TopDownView(), lampSpot = NSView(), caretSpot = NSView(), ruleSpot = NSView()
     private let lamp = CALayer(), beam = CALayer(), veil = CALayer(), veilShape = CALayer(), dust = CALayer()
     private let caret = CALayer(), rule = CAGradientLayer(), edges = CAGradientLayer()
     private let drifts = [CALayer(), CALayer()]
@@ -56,6 +56,9 @@ public final class PanelLightView: NSView {
     override public func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     public var isMoving: Bool { settling != nil }
+
+    var lampCentre: CGPoint { convert(CGPoint(x: lampSpot.bounds.midX, y: lampSpot.bounds.midY), from: lampSpot) }
+    var caretCentre: CGPoint { convert(CGPoint(x: caretSpot.bounds.midX, y: caretSpot.bounds.midY), from: caretSpot) }
 
     public func show(_ next: Place, in area: NSRect, typed text: String, moves: Bool) {
         let previous = place, sameArea = frame == area
@@ -207,6 +210,10 @@ public final class PanelLightView: NSView {
         super.viewDidMoveToWindow()
         if window == nil { settle() }
     }
+}
+
+private final class TopDownView: NSView {
+    override var isFlipped: Bool { true }
 }
 
 extension MagicKeyPalette.RGB {

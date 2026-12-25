@@ -5,6 +5,7 @@ import QuartzCore
 @MainActor
 final class GhostLight {
     private var panel: NSPanel?
+    private var shows = false
     private let view = PanelLightView(frame: .zero)
 
     func show(caret: NSRect, around text: NSRect, field: NSRect?, typed: String, below overlay: NSWindow) {
@@ -19,10 +20,18 @@ final class GhostLight {
         let place = PanelLightView.Place(caret: CGRect(x: caret.minX - area.minX, y: area.maxY - caret.maxY, width: 2, height: caret.height),
                                          reach: .suggesting, ground: .page)
         view.show(place, in: NSRect(origin: .zero, size: area.size), typed: typed, moves: !CandidateView.reducesMotion)
-        window.order(.below, relativeTo: overlay.windowNumber)
+        shows = true
+        resurface(below: overlay)
     }
 
-    func hide() { panel?.orderOut(nil) }
+    func resurface(below overlay: NSWindow) {
+        if shows { panel?.order(.below, relativeTo: overlay.windowNumber) }
+    }
+
+    func hide() {
+        shows = false
+        panel?.orderOut(nil)
+    }
 
     private static func makePanel(_ view: NSView) -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
