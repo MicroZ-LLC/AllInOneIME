@@ -26,6 +26,16 @@ struct AgentReturnKeeperTests {
         let report = try ControllerOffMainChild.run("agent-failed")
         #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
     }
+
+    @Test func aBackgroundTaskStartsOutsideTheHomeFolder() throws {
+        let report = try ControllerOffMainChild.run("agent-folder")
+        #expect(report["started"] == "9b90f24f" && report["askedForTrust"] == "", "\(report)")
+    }
+
+    @Test func aFolderNotTrustedYetIsAskedAboutInTerminal() throws {
+        let report = try ControllerOffMainChild.run("agent-untrusted")
+        #expect(report["started"] == "failed" && report["askedForTrust"] == "Agent", "\(report)")
+    }
 }
 
 enum AgentReturnHarness {
@@ -94,7 +104,31 @@ enum AgentReturnHarness {
             if !done { say("timedOut", true) }
         }
 
+        static func start(refusing refused: String) {
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            let claude = home.appendingPathComponent("fake-claude")
+            let script = """
+                #!/bin/sh
+                case "$(pwd)" in
+                \(refused)) echo "Workspace not trusted. Start this from a project directory." >&2; exit 1 ;;
+                esac
+                echo "backgrounded · 9b90f24f"
+                """
+            guard FileManager.default.createFile(atPath: claude.path, contents: Data(script.utf8), attributes: [.posixPermissions: 0o700])
+            else { return say("script", "none") }
+            let asked = Locked(initialState: "")
+            var folder = AgentFolder(url: AgentFolder.own.url)
+            folder.askForTrust = { _, directory in asked.withLock { $0 = URL(fileURLWithPath: directory).lastPathComponent } }
+            wait { [folder] in
+                let output = try? await folder.start(claude.path, "say ok")
+                say("started", output.flatMap(ClaudeAgents.startedID) ?? "failed")
+            }
+            say("askedForTrust", asked.withLock { $0 })
+        }
+
         static func run(_ way: String) {
+            if way == "agent-folder" { return start(refusing: "*/" + FileManager.default.homeDirectoryForCurrentUser.lastPathComponent) }
+            if way == "agent-untrusted" { return start(refusing: "*") }
             let boxes = boxes
             keeper.interval = 60
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },

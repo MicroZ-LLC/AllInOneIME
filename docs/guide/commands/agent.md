@@ -24,5 +24,6 @@ The job is bigger than a question: change code, look into a page, run something.
 
 ## Tips
 
+- The first time, Claude Code may ask in Terminal whether you trust its folder. Agree, then type the task again.
 - In Google Chrome it takes the visible part of the page along, so “why is this blocked” is about the page in front of you. This needs Accessibility.
 - See running and finished tasks with `@tasks`.

@@ -4066,6 +4066,53 @@
         }
       }
     },
+    "Claude Code asks you to trust its folder first: agree in the Terminal window, then ask again" : {
+      "comment" : "Claude Code 要你先信任它的工作文件夹：在打开的终端里同意，再交代一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code möchte, dass du seinem Ordner zuerst vertraust: Stimme im Terminal-Fenster zu und frag dann noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code pide que primero confíes en su carpeta: acepta en la ventana de Terminal y vuelve a pedirlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code vous demande d’abord de faire confiance à son dossier : acceptez dans la fenêtre du Terminal, puis redemandez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まず Claude Code の作業フォルダを信頼してください。開いたターミナルで同意してから、もう一度頼んでください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 Claude Code의 작업 폴더를 신뢰해야 합니다. 열린 터미널에서 동의한 뒤 다시 요청하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Claude Code pede que você confie na pasta dele primeiro: aceite na janela do Terminal e peça de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 要你先信任它的工作資料夾：在打開的終端機裡同意，再交代一次"
+          }
+        }
+      }
+    },
     "Go back to the chat you asked in: the result goes into its box by itself" : {
       "comment" : "回到交代它的那个对话，结果会自己放进输入框",
       "localizations" : {

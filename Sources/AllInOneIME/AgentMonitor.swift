@@ -41,7 +41,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func start(_ prompt: String) async throws -> String {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-        let output = try await Self.run(claude, ClaudeAgents.startArguments(prompt))
+        let output = try await AgentFolder.own.start(claude, prompt)
         guard let id = ClaudeAgents.startedID(in: output) else {
             throw AgentError.notStarted(String(output.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)))
         }
@@ -196,7 +196,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    nonisolated static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 30) async throws -> String {
+    nonisolated static func run(_ executable: String, _ arguments: [String],
+                                in directory: URL = FileManager.default.homeDirectoryForCurrentUser,
+                                timeout: TimeInterval = 30) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global().async {
                 guard let url = CommandRunner.resolve(executable, path: ShellEnvironment.current["PATH"]) else {
@@ -206,7 +208,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 let result: ProcessOutput.Result
                 do {
                     result = try ProcessOutput.run(url, arguments, environment: ShellEnvironment.current,
-                                                   directory: FileManager.default.homeDirectoryForCurrentUser, timeout: timeout)
+                                                   directory: directory, timeout: timeout)
                 } catch {
                     continuation.resume(throwing: error)
                     return
