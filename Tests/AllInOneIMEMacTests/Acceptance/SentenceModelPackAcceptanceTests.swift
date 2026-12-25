@@ -29,6 +29,28 @@ struct SentenceModelPackAcceptanceTests {
         #expect(report["others"] == "ko-hangul", "\(report)")
     }
 
+    @Test(arguments: [(scene: "chinese-goes-while-the-model-downloads", wentIn: "false"),
+                      (scene: "chinese-goes-while-the-model-goes-in", wentIn: "true")])
+    func removingTheChinesePackEndsTheDownloadOfTheModel(scene: String, wentIn: String) throws {
+        let report = try PackSwitchChild.run(scene)
+        #expect(report["modelBefore"] == "downloading", "the test did not set up its download: \(report)")
+        #expect(report["modelFolderBefore"] == "false", "the model was already in before the removal: \(report)")
+        #expect(report["modelWentInAfterTheRemoval"] == wentIn, "the cancel did not come when the test means it to: \(report)")
+        #expect(report["chinese"] == "not installed", "\(report)")
+        #expect(report["chineseOnDisk"] == "none", "\(report)")
+        #expect(report["model"] == "not installed", "the model came in after the Chinese pack went: \(report)")
+        #expect(report["modelFolder"] == "false", "the model's folder is there without the Chinese pack: \(report)")
+        #expect(report["transfers"] == "false", "\(report)")
+        #expect(report["korean"] == "installed 1.0.0", "another pack went too: \(report)")
+        #expect(report["others"] == "ko-hangul", "something is left of the model, or another pack went too: \(report)")
+        #expect(report["doneAgain"] == "1", "the new download of the Chinese pack was not answered once: \(report)")
+        #expect(report["chineseAgain"] == "installed 1.1.0", "\(report)")
+        #expect(report["chineseOnDiskAgain"] == "1.1.0", "\(report)")
+        #expect(report["rimeAgain"] == "1.1.0", "Rime does not run the new Chinese pack: \(report)")
+        #expect(report["transfersAgain"] == "false", "\(report)")
+        #expect(report["othersAgain"] == "ko-hangul", "the model came back, or another pack went: \(report)")
+    }
+
     @Test(arguments: [(scene: "start-with-a-model", link: "the model"), (scene: "start-with-a-damaged-model", link: "none"),
                       (scene: "start-without-a-model", link: "none")])
     func theChinesePackLinksOnlyToAnIntactModelWhenRimeStarts(scene: String, link: String) throws {
@@ -70,6 +92,42 @@ struct SentenceModelPackAcceptanceTests {
     import AllInOneIMECore
     import Foundation
 
+    final class HeldSwap: FileOps, @unchecked Sendable {
+        private let system = Platform.current.files
+        private let folder: String
+        private let gate = NSCondition()
+        private var (isOpen, isReached, isDone) = (false, false, false)
+
+        init(into folder: URL) { self.folder = folder.lastPathComponent }
+
+        var holds: Bool { gate.withLock { isReached && !isOpen } }
+        var wentIn: Bool { gate.withLock { isDone } }
+
+        func open() {
+            gate.withLock {
+                isOpen = true
+                gate.broadcast()
+            }
+        }
+
+        func swap(_ source: URL, into destination: URL, exists: Bool) throws {
+            guard destination.lastPathComponent == folder else { return try system.swap(source, into: destination, exists: exists) }
+            gate.withLock {
+                isReached = true
+                while !isOpen { gate.wait() }
+            }
+            try system.swap(source, into: destination, exists: exists)
+            gate.withLock { isDone = true }
+            Trace.add("the model is in its folder")
+        }
+
+        func recoverInterruptedSwaps(in folder: URL) { system.recoverInterruptedSwaps(in: folder) }
+        func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws { try system.writePrivate(data, to: url, stagingIn: staging) }
+        func modificationDate(atPath path: String) -> Date? { system.modificationDate(atPath: path) }
+        func trash(_ url: URL) throws { try system.trash(url) }
+        func isQuarantined(_ url: URL) -> Bool { system.isQuarantined(url) }
+    }
+
     @MainActor
     enum ModelAddOn {
         enum Model { case intact, damaged, missing }
@@ -79,6 +137,8 @@ struct SentenceModelPackAcceptanceTests {
             "damaged-model-goes-with-chinese": { try await removes(.chinesePinyin, with: .damaged) },
             "model-goes-alone": { try await removes(.chineseSentences, with: .intact) },
             "damaged-model-goes-alone": { try await removes(.chineseSentences, with: .damaged) },
+            "chinese-goes-while-the-model-downloads": removesChineseWhileTheModelDownloads,
+            "chinese-goes-while-the-model-goes-in": removesChineseWhileTheModelGoesIn,
             "start-with-a-model": { try await starts(with: .intact) },
             "start-with-a-damaged-model": { try await starts(with: .damaged) },
             "start-without-a-model": { try await starts(with: .missing) },
@@ -115,6 +175,64 @@ struct SentenceModelPackAcceptanceTests {
             try await Stage.calm()
             try await Stage.rest()
             tell()
+        }
+
+        private static func removesChineseWhileTheModelDownloads() async throws {
+            let archive = PackShelf.archive("1.0.0", of: pack)
+            let swap = try startsTheModel()
+            ShelfProtocol.hold(archive)
+            Stage.packs.download(pack)
+            try await Stage.until("the model downloads") { ShelfProtocol.waits(for: archive) }
+            removesChinese()
+            ShelfProtocol.release(archive)
+            swap.open()
+            try await tellTheEndAndDownloadChineseAgain(swap)
+        }
+
+        private static func removesChineseWhileTheModelGoesIn() async throws {
+            let swap = try startsTheModel()
+            Stage.packs.download(pack)
+            try await Stage.until("the model is about to go in") { swap.holds }
+            removesChinese()
+            swap.open()
+            try await tellTheEndAndDownloadChineseAgain(swap)
+        }
+
+        private static func startsTheModel() throws -> HeldSwap {
+            try PackShelf.install("1.0.0")
+            try PackShelf.install("1.0.0", of: .koreanHangul)
+            try PackShelf.offer("1.0.0", of: pack)
+            try PackShelf.offer(Stage.new)
+            Stage.packs.launch()
+            let swap = HeldSwap(into: folder)
+            Platform.current.files = swap
+            return swap
+        }
+
+        private static func removesChinese() {
+            report("modelBefore", Stage.state(of: pack))
+            report("modelFolderBefore", hasFolder)
+            Stage.packs.remove(.chinesePinyin)
+        }
+
+        private static func tellTheEndAndDownloadChineseAgain(_ swap: HeldSwap) async throws {
+            try await Stage.until("nothing is transferring any more") { !Stage.packs.isTransferring }
+            try await Stage.calm()
+            try await Stage.rest()
+            report("modelWentInAfterTheRemoval", swap.wentIn)
+            report("transfers", Stage.packs.isTransferring)
+            tell()
+            var done = 0
+            Stage.packs.download(.chinesePinyin) { done += 1 }
+            try await Stage.until("the new download of the Chinese pack is over") { !Stage.packs.isTransferring }
+            try await Stage.calm()
+            try await Stage.rest()
+            report("doneAgain", done)
+            report("chineseAgain", Stage.state)
+            report("chineseOnDiskAgain", Stage.version)
+            report("rimeAgain", Stage.rime.loaded)
+            report("transfersAgain", Stage.packs.isTransferring)
+            report("othersAgain", Stage.others)
         }
 
         private static func starts(with model: Model) async throws {
