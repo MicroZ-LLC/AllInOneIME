@@ -1,6 +1,15 @@
 import AllInOneIMECore
 import SwiftUI
 
+extension LanguagePackManager {
+    func addOnsRemoved(with pack: LanguagePack) -> String {
+        pack.addOns.filter(isInstalled).map { addOn in
+            tr("「\(addOn.name.text(chinese: true))」（\(sizeText(addOn))）也会一起删除。",
+               " \(addOn.name.en) (\(sizeText(addOn))) is deleted with it.")
+        }.joined()
+    }
+}
+
 struct LanguagePackInfoRows: View {
     let pack: LanguagePack
     let model: SettingsModel
