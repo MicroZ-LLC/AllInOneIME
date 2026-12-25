@@ -184,12 +184,21 @@ struct SettingsSidebarSearch: View {
 
 struct SettingsSearchCapsule: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var fill: Color {
+        guard SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) == .glass else {
+            return Color(nsColor: .controlBackgroundColor)
+        }
+        return Color.white.opacity(scheme == .dark ? 0.14 : 0.5)
+    }
 
     func body(content: Content) -> some View {
         content
             .frame(minHeight: 16)
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Capsule().fill(Color.white.opacity(scheme == .dark ? 0.14 : 0.5)))
+            .background(Capsule().fill(fill))
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
             .padding(.horizontal, 12)
