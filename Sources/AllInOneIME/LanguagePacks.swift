@@ -285,7 +285,6 @@ final class LanguagePackManager: ObservableObject {
     }
 
     private func removeNow(_ pack: LanguagePack) {
-        for addOn in pack.addOns { removeAddOn(addOn) }
         if pack == .chinesePinyin || pack == .chineseSentences { SentenceModel.followForReadAhead(sharedData: nil) }
         do {
             try store.remove(pack)
@@ -294,18 +293,15 @@ final class LanguagePackManager: ObservableObject {
         } catch {
             states[pack.id] = .failed(error.localizedDescription)
         }
+        removeAddOns(of: pack)
         if pack == .chineseSentences { startRimeIfInstalled() }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
 
-    private func removeAddOn(_ addOn: LanguagePack) {
-        cancel(addOn)
-        guard FileManager.default.fileExists(atPath: store.folder(addOn).path) else { return }
-        do {
-            try store.remove(addOn)
-            (states[addOn.id], sizes[addOn.id], measuring[addOn.id]) = (.notInstalled, nil, nil)
-        } catch {
-            states[addOn.id] = .failed(error.localizedDescription)
+    private func removeAddOns(of pack: LanguagePack) {
+        for addOn in pack.addOns {
+            let isOnDisk = FileManager.default.fileExists(atPath: store.folder(addOn).path)
+            if isOnDisk || downloads[addOn.id] != nil { remove(addOn) }
         }
     }
 
