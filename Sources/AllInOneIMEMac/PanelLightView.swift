@@ -151,13 +151,19 @@ public final class PanelLightView: NSView {
         }
     }
 
-    private func pulse() {
+    private func pulse() { flare(beam, from: min(beam.opacity * 1.22, 1), for: PanelLight.pulse) }
+
+    public func arrive() {
+        for part in [beam, veil, dust] { flare(part, from: Float(PanelLight.arrival.strength), for: PanelLight.arrival.duration) }
+    }
+
+    private func flare(_ part: CALayer, from brightness: Float, for duration: Double) {
         let flare = CABasicAnimation(keyPath: "opacity")
-        flare.fromValue = min(beam.opacity * 1.22, 1)
-        flare.toValue = beam.opacity
-        flare.duration = PanelLight.pulse
+        flare.fromValue = brightness
+        flare.toValue = part.opacity
+        flare.duration = duration
         flare.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        beam.add(flare, forKey: "pulse")
+        part.add(flare, forKey: "pulse")
     }
 
     private func stir() {

@@ -20,6 +20,7 @@ final class GhostLight {
         let place = PanelLightView.Place(caret: CGRect(x: caret.minX - area.minX, y: area.maxY - caret.maxY, width: 2, height: caret.height),
                                          reach: .suggesting, ground: .page)
         view.show(place, in: NSRect(origin: .zero, size: area.size), typed: typed, moves: !CandidateView.reducesMotion)
+        if !shows, !CandidateView.reducesMotion { view.arrive() }
         shows = true
         resurface(below: overlay)
     }

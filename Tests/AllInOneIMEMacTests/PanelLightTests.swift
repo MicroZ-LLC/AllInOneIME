@@ -59,6 +59,17 @@ struct PanelLightTests {
         #expect(MagicKeyPalette.contrast(end, ground) >= min(least, 4))
     }
 
+    @Test(arguments: [("FFFFFF", 3.0), ("1E1E1E", 4), ("000000", 4)], [4, 12, 40]) func aSuggestionReadsOverItsOwnLight(on page: (hex: String, least: Double), letters: Int) throws {
+        let ground = MagicKeyPalette.RGB(hex: try #require(Int(page.hex, radix: 16))), beam = PanelBeam(), reach = PanelLight.Reach.suggesting
+        let height = 17.0, letterWidth = height * 0.45, scale = height / PanelBeam.caretHeight * 1.3 * reach.length
+        for index in 0..<letters {
+            let light = beam.brightness(x: (Double(index) + 0.5) * letterWidth / scale, y: 0) * PanelLight.Ground.page.share * reach.strength
+            let lit = try #require(PanelGround.layer(PanelLight.Ground.page.near, light, over: [ground]).first)
+            let ink = try #require(PanelGround.layer(PanelLight.suggestion, PanelLight.suggestionShare(index, of: letters), over: [lit]).first)
+            #expect(MagicKeyPalette.contrast(ink, lit) >= page.least, "letter \(index) of \(letters)")
+        }
+    }
+
     @Test func aSuggestionFadesFromItsFirstLetterToItsLast() {
         let shares = (0..<8).map { PanelLight.suggestionShare($0, of: 8) }
         #expect(shares.first == 1 && shares == shares.sorted(by: >))

@@ -30,7 +30,7 @@ public enum PanelLight {
     public static func caret(dark: Bool) -> RGB { RGB(hex: dark ? 0xFFFFFF : 0x5548C4) }
 
     public static let suggestion = RGB(hex: 0x867FD4)
-    public static let suggestionEnd = 0.92
+    public static let suggestionEnd = 0.95
     public static let emerging = 0.35
 
     public static func suggestionShare(_ index: Int, of count: Int) -> Double {
@@ -50,6 +50,7 @@ public enum PanelLight {
 
     public static let glide = 0.19
     public static let pulse = 0.45
+    public static let arrival = (strength: 0.8, duration: 0.7)
     public static let breath = 2.6
     public static let rest = 4.0
 
@@ -60,7 +61,7 @@ public enum PanelLight {
         public static let typing = Reach(strength: 0.85, length: 0.7)
         public static let picking = Reach(strength: 0.7, length: 0.38)
         public static let waiting = Reach(strength: 1, length: 1)
-        public static let suggesting = Reach(strength: 0.8, length: 0.6)
+        public static let suggesting = Reach(strength: 0.15, length: 0.6)
         public static let amongText = Reach(strength: 0.35, length: 0.38)
         public static let beforeHint = Reach(strength: 0.12, length: 0.38)
     }
