@@ -55,6 +55,8 @@ struct PanelLightTests {
     @Test(arguments: [("FFFFFF", 3), ("1E1E1E", 4.5), ("000000", 4.5)]) func aSuggestionReadsOnEveryPage(page: String, least: Double) throws {
         let ground = MagicKeyPalette.RGB(hex: try #require(Int(page, radix: 16)))
         #expect(MagicKeyPalette.contrast(PanelLight.suggestion, ground) >= least)
+        let end = try #require(PanelGround.layer(PanelLight.suggestion, PanelLight.suggestionEnd, over: [ground]).first)
+        #expect(MagicKeyPalette.contrast(end, ground) >= min(least, 4))
     }
 
     @Test func aSuggestionFadesFromItsFirstLetterToItsLast() {

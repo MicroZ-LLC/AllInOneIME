@@ -29,8 +29,8 @@ public enum PanelLight {
 
     public static func caret(dark: Bool) -> RGB { RGB(hex: dark ? 0xFFFFFF : 0x5548C4) }
 
-    public static let suggestion = RGB(hex: 0x8B84D6)
-    public static let suggestionEnd = 0.7
+    public static let suggestion = RGB(hex: 0x867FD4)
+    public static let suggestionEnd = 0.92
     public static let emerging = 0.35
 
     public static func suggestionShare(_ index: Int, of count: Int) -> Double {
