@@ -36,6 +36,16 @@ This is for candidates shown in a row.
 
 To turn a page without opening the rows, press `-` or `=`. With long candidates, fewer pages show at once, at least two, with a line between them.
 
+## Forgot to switch to Chinese?
+
+You typed `womingtiandao` while the input was English.
+
+1. Select the letters.
+2. Press the magic key (`@`, unless you changed it). The first row says **Turn into Chinese: 我明天到**.
+3. Press `⏎`. The Chinese replaces the letters. Press `Esc` to leave them as they are.
+
+This works with full pinyin, on your Mac, without AI. English words such as “banana” get no such row.
+
 ## Spaces between Chinese and English
 
 1. Type the space yourself three times in a row, as in 我们用 Bedrock.
