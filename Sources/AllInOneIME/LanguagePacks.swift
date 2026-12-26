@@ -342,20 +342,7 @@ enum RimeStartup {
     @MainActor static var crashGuard: CrashGuard?
     @MainActor private(set) static var isOff = false
 
-    @MainActor
-    static func start(askedByUser: Bool = true) {
-        guard let shared = RimeDirectories.shared else {
-            log.fault("Chinese pack missing; pinyin input disabled")
-            return
-        }
-        let store = LanguagePackStore()
-        let record = store.installed(.chinesePinyin)
-        let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
-        let start = RimeService.shared.isStarted ? .normal : crashGuard?.begin(deployed, askedByUser) ?? .normal
-        let wasOff = isOff
-        isOff = start == .skipped
-        guard !isOff else { return }
-        if wasOff { LanguagePackManager.shared.turnedOnAgain(.chinesePinyin) }
+    private static func linkWhatThePackLacks(_ store: LanguagePackStore) {
         do {
             try store.linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)
         } catch {
@@ -387,6 +374,23 @@ enum RimeStartup {
         } catch {
             log.error("could not link the sentence model: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    @MainActor
+    static func start(askedByUser: Bool = true) {
+        guard let shared = RimeDirectories.shared else {
+            log.fault("Chinese pack missing; pinyin input disabled")
+            return
+        }
+        let store = LanguagePackStore()
+        let record = store.installed(.chinesePinyin)
+        let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
+        let start = RimeService.shared.isStarted ? .normal : crashGuard?.begin(deployed, askedByUser) ?? .normal
+        let wasOff = isOff
+        isOff = start == .skipped
+        guard !isOff else { return }
+        if wasOff { LanguagePackManager.shared.turnedOnAgain(.chinesePinyin) }
+        linkWhatThePackLacks(store)
         SentenceModel.followForReadAhead(sharedData: shared)
         let fuzzy = LiveConfig.currentIfValid.flatMap {
             RimeFuzzy.write($0.fuzzyPinyin, characters: $0.typedChinese, scheme: $0.typedPinyin, shapeCode: $0.typedShapeCode)
