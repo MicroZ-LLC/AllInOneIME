@@ -157,7 +157,7 @@ extension AllInOneIMEInputController {
                 return putInAfterKey(text, range: range, in: target)
             }
             let replaced = marked == nil ? Self.replacedSelection(text, range: range, in: target) : nil
-            target.insertText(text, replacementRange: range)
+            target.insertText(text, replacementRange: insertRange(for: text, inPlaceOf: range, in: target))
             if marking {
                 let what = "a key that puts a result in place of the selection, or after it, at the caret"
                 markRow(" ", replacing: nil, in: target, for: what, takenOut: true)
@@ -191,6 +191,13 @@ extension AllInOneIMEInputController {
             self.endReplace(inserted: inserted)
         }
         return true
+    }
+
+    @MainActor
+    private func insertRange(for text: String, inPlaceOf range: NSRange, in target: IMKTextInput) -> NSRange {
+        let appSelectsItsOldRangeAgain = chromiumApp(target.bundleIdentifier())
+        let alreadySelected = range.length > 0 && target.selectedRange() == range
+        return appSelectsItsOldRangeAgain && alreadySelected && !text.isEmpty ? Self.notFound : range
     }
 
     @MainActor
