@@ -19,6 +19,18 @@ struct SettingsSidebarPillTests {
         #expect(report["\(step).highlight"] == "none", "\(report)")
     }
 
+    @Test(arguments: [("key.before", "false"), ("key.first", "true"), ("key.resigned", "false"), ("key.again", "true")])
+    func thePillStaysOnTheChosenRowWhenTheWindowBecomesKey(_ step: String, _ isKey: String) throws {
+        let report = try Self.told.get()
+        let places = ["key.before", "key.first", "key.resigned", "key.again"]
+            .map { "\($0): row \(report["\($0).rowRect"] ?? "none"), pill \(report["\($0).pill"] ?? "none")" }.joined(separator: "\n")
+        #expect(report["\(step).isKey"] == isKey, "\(places)")
+        #expect(report["\(step).row"] == "1", "\(places)")
+        #expect(report["\(step).rowRect"] != nil, "\(places)")
+        #expect(report["\(step).pill"] == report["\(step).rowRect"], "\(places)")
+        #expect(report["\(step).size"] == report["key.before.size"], "\(places)")
+    }
+
     @Test(arguments: [("plain", "glass"), ("moreContrast", "solid"), ("lessTransparency", "solid")])
     func theGlassAndTheWhitePillGiveWayToSolidColorsWhenTheSystemAsks(_ setting: String, _ look: String) throws {
         let report = try Self.told.get()
@@ -62,6 +74,39 @@ struct SettingsSidebarPillTests {
                 }
             }
 
+            static func actAsTheActiveApp() {
+                guard let method = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isActive)) else { return }
+                let active: @convention(block) (AnyObject) -> Bool = { _ in true }
+                method_setImplementation(method, imp_implementationWithBlock(active))
+            }
+
+            static func tellKey(_ step: String, _ window: NSWindow, _ table: NSTableView) {
+                pump(1)
+                tell("key.\(step)", table)
+                emit("key.\(step).isKey", "\(window.isKeyWindow)")
+                emit("key.\(step).size", "\(window.frame.size)")
+            }
+
+            static func becomeKey() {
+                actAsTheActiveApp()
+                let config = FileManager.default.temporaryDirectory.appendingPathComponent("pill-key-\(UUID().uuidString).json")
+                let window = SettingsWindow.makeWindow(SettingsModel(configURL: config, persists: false), page: .ai,
+                                                       sidebar: SettingsSidebarModel(defaults: nil))
+                window.alphaValue = 0
+                window.setContentSize(NSSize(width: 880, height: 700))
+                window.orderFrontRegardless()
+                pump(1)
+                guard let table = window.contentView.flatMap({ first(NSTableView.self, in: $0) }) else { return emit("key.missing", "no list") }
+                tellKey("before", window, table)
+                window.makeKey()
+                tellKey("first", window, table)
+                window.resignKey()
+                tellKey("resigned", window, table)
+                window.makeKey()
+                tellKey("again", window, table)
+                window.close()
+            }
+
             static func run() {
                 looks()
                 let app = NSApplication.shared
@@ -87,6 +132,7 @@ struct SettingsSidebarPillTests {
                 pump(0.7)
                 tell("pickedCompact", table)
                 window.close()
+                becomeKey()
             }
         }
 

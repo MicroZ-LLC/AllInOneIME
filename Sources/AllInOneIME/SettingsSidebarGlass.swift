@@ -67,6 +67,7 @@ final class SettingsSidebarPillAnchor: NSView {
     }
     private let pill = PillView()
     private weak var table: NSTableView?
+    private weak var chosenRow: NSView?
     private var highlight: NSKeyValueObservation?
 
     override func viewDidMoveToWindow() {
@@ -89,7 +90,7 @@ final class SettingsSidebarPillAnchor: NSView {
         table.postsFrameChangedNotifications = true
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(selectionChanged), name: NSTableView.selectionDidChangeNotification, object: table)
-        center.addObserver(self, selector: #selector(tableResized), name: NSView.frameDidChangeNotification, object: table)
+        center.addObserver(self, selector: #selector(rowsMoved), name: NSView.frameDidChangeNotification, object: table)
         place(sliding: false)
     }
 
@@ -97,6 +98,7 @@ final class SettingsSidebarPillAnchor: NSView {
         NotificationCenter.default.removeObserver(self)
         highlight = nil
         table = nil
+        chosenRow = nil
         pill.removeFromSuperview()
     }
 
@@ -111,7 +113,7 @@ final class SettingsSidebarPillAnchor: NSView {
 
     @objc func selectionChanged() { place(sliding: slides) }
 
-    @objc private func tableResized() { place(sliding: false) }
+    @objc private func rowsMoved() { place(sliding: false) }
 
     private func place(sliding: Bool) {
         guard let table else { return }
@@ -119,12 +121,23 @@ final class SettingsSidebarPillAnchor: NSView {
         let wasHidden = pill.isHidden
         pill.isHidden = row < 0
         guard row >= 0 else { return }
+        follow(table.rowView(atRow: row, makeIfNecessary: false))
         let frame = table.rect(ofRow: row).insetBy(dx: 10, dy: 1)
         guard frame != pill.frame else { return }
         let shownAt = pill.layer?.presentation()?.position ?? pill.layer?.position
         pill.frame = frame
         pill.layer?.removeAnimation(forKey: Self.slideKey)
         if sliding, !wasHidden, let shownAt { slide(from: shownAt) }
+    }
+
+    private func follow(_ row: NSView?) {
+        guard row !== chosenRow else { return }
+        let center = NotificationCenter.default
+        if let chosenRow { center.removeObserver(self, name: NSView.frameDidChangeNotification, object: chosenRow) }
+        chosenRow = row
+        guard let row else { return }
+        row.postsFrameChangedNotifications = true
+        center.addObserver(self, selector: #selector(rowsMoved), name: NSView.frameDidChangeNotification, object: row)
     }
 
     private func slide(from start: CGPoint) {

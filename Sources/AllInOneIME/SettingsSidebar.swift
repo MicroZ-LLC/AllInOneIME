@@ -235,9 +235,10 @@ struct SettingsSidebarRow: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private var look: SettingsSidebarLook { SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) }
-
-    private var ink: Color { selected ? Color(nsColor: look.chosenInk) : .primary }
+    private var ink: Color {
+        guard selected else { return .primary }
+        return Color(nsColor: SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency).chosenInk)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -286,7 +287,7 @@ struct SettingsSidebarRow: View {
 
     private func dot(_ status: Doctor.Status) -> some View {
         Circle().fill(TroubleshootSheet.color(status)).frame(width: 8, height: 8)
-            .background { if selected, look == .solid { Circle().fill(.white).padding(-2) } }
+            .background(Circle().fill(.white).padding(-1.5))
             .accessibilityHidden(true)
     }
 
