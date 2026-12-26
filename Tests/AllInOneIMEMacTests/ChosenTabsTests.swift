@@ -1,0 +1,84 @@
+import AllInOneIMEMac
+import ApplicationServices
+import Testing
+
+struct ChosenTabsTests {
+    private static var browser: FixtureTree { FixtureTree("""
+    AXWindow
+      AXGroup
+        AXWebArea
+          AXGroup
+            AXTabGroup
+              AXRadioButton/AXTabButton id=elsewhereInPage
+          AXGroup
+            AXTabGroup
+              AXRadioButton/AXTabButton id=draft
+              AXRadioButton/AXTabButton id=preview
+            AXTextArea <== FOCUSED
+      AXGroup
+        AXTabGroup
+          AXRadioButton/AXTabButton id=mail
+          AXRadioButton/AXTabButton id=notes
+      AXWebArea
+        AXTabGroup
+          AXRadioButton/AXTabButton id=anotherPage
+    """) }
+
+    private static var editor: FixtureTree { FixtureTree("""
+    AXWindow
+      AXWebArea
+        AXGroup
+          AXTextArea <== FOCUSED
+        AXGroup
+          AXTabGroup
+            AXRadioButton/AXTabButton id=left
+          AXTabGroup
+            AXRadioButton/AXTabButton id=right
+    """) }
+
+    private static func ids(_ tabs: [Int], in tree: FixtureTree) -> [String] { tabs.compactMap { tree.string($0, "AXDOMIdentifier") } }
+
+    private static func finder(in tree: FixtureTree, _ chosen: Set<String>, elements: Int = 1000) -> ChosenTabs<FixtureTree> {
+        ChosenTabs(in: tree, elements: elements) { tree.string($0, "AXDOMIdentifier").map(chosen.contains) == true }
+    }
+
+    private static func inPages(of tree: FixtureTree, _ chosen: Set<String>, elements: Int = 1000) throws -> [String] {
+        var tabs = finder(in: tree, chosen, elements: elements)
+        return ids(tabs.inPagesOutermostFirst(around: try #require(tree.focused)), in: tree)
+    }
+
+    private static func inWindow(_ tree: FixtureTree, _ chosen: Set<String>) -> [String] {
+        var tabs = finder(in: tree, chosen)
+        return ids(tabs.inWindow(0), in: tree)
+    }
+
+    private static let chosen: Set<String> = ["notes", "elsewhereInPage", "draft", "anotherPage"]
+
+    @Test func theBrowsersTabIsFoundFromTheWindowWithoutLookingIntoPages() {
+        #expect(Self.inWindow(Self.browser, Self.chosen) == ["notes"])
+    }
+
+    @Test func inThePageItIsTheTabNearestToTheField() throws {
+        #expect(try Self.inPages(of: Self.browser, Self.chosen) == ["draft"])
+        #expect(try Self.inPages(of: Self.browser, ["elsewhereInPage"]) == ["elsewhereInPage"])
+    }
+
+    @Test func whereSeveralAreChosenNobodyKnowsWhichHoldsTheField() throws {
+        #expect(try Self.inPages(of: Self.editor, ["left", "right"]).isEmpty)
+        #expect(Self.inWindow(Self.browser, ["mail", "notes"]).isEmpty)
+    }
+
+    @Test func aWindowWithoutTabsHasNone() throws {
+        let tree = FixtureTree("""
+        AXWindow
+          AXScrollArea
+            AXTextArea <== FOCUSED
+          AXButton
+        """)
+        #expect(try Self.inPages(of: tree, ["any"]).isEmpty && Self.inWindow(tree, ["any"]).isEmpty)
+    }
+
+    @Test func aLongPageIsNotReadToItsEnd() throws {
+        #expect(try Self.inPages(of: Self.browser, Self.chosen, elements: 1).isEmpty)
+    }
+}

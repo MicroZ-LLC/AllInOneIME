@@ -15,20 +15,27 @@ struct AgentMonitorHost {
             DispatchQueue.main.async { MainActor.assumeIsolated { accepted() } }
         }
     }
+    var openTerminal: @MainActor (_ command: [String], _ directory: String?) throws -> Void = {
+        try TerminalLauncher.launch($0, name: "claude-open", directory: $1)
+    }
     var now: @MainActor () -> Date = { Date() }
     var forgetsOldEvery: TimeInterval = 3600
 }
 
 @MainActor
 final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
-    static let shared = AgentMonitor(host: AgentMonitorHost(), keeper: .shared)
+    static let shared = AgentMonitor(host: AgentMonitorHost(), keeper: .shared, spots: .shared)
 
     private static let key = "agentWatch"
     private static let resultsKey = "agentResultsOnTheirWay"
+    private static let putInKey = "agentResultsPutIn"
+    private nonisolated static let goesBackKey = "agentGoesBack"
     private let host: AgentMonitorHost
     private let keeper: AgentReturnKeeper
+    private let spots: AgentSpots?
     private var watch: AgentWatch
     private var onTheirWay = AgentWatch()
+    private var putIn: [String]
     private var titles: [String: String] = [:]
     private var timer: Timer?
     private var forgetting: Timer?
@@ -45,13 +52,14 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     static let listed = 9
     var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) || onTheirWay.tasks.contains { keeper.holds($0.id) } }
 
-    init(host: AgentMonitorHost, keeper: AgentReturnKeeper) {
-        self.host = host
-        self.keeper = keeper
+    init(host: AgentMonitorHost, keeper: AgentReturnKeeper, spots: AgentSpots? = nil) {
+        (self.host, self.keeper, self.spots) = (host, keeper, spots)
+        putIn = host.load(Self.putInKey).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
         watch = Self.saved(Self.key, in: host)
         let watched = Set(watch.tasks.map(\.id))
         watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) }
         super.init()
+        keeper.recall(putIn: putIn)
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
         store(watch, Self.key)
         store(onTheirWay, Self.resultsKey)
@@ -92,7 +100,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func list() async throws -> [(session: AgentSession, reply: String?)] {
         lookOftenAgain()
         let output = try await Self.run(claude, ClaudeAgents.listArguments)
-        let sessions = newest(ClaudeAgents.sessions(from: Data(output.utf8)))
+        let sessions = newest(await ClaudeAgents.currentSessions(from: output))
         let known = replies.known
         let read = await Task.detached(priority: .userInitiated) { AgentReplyCache.readChanged(sessions, known: known) }.value
         replies.store(read)
@@ -117,6 +125,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func prompt(for id: String) -> String? { watch.tasks.first { $0.id == id }?.prompt }
 
     func open(_ id: String) {
+        let progress = seen?.first { $0.shortID == id }?.progress
+        guard let spots, progress?.isAnsweredInTerminal != true else { return openInTerminal(id) }
+        spots.goBack(to: id) { self.openInTerminal(id) }
+    }
+
+    func openInTerminal(_ id: String) {
         Task {
             let sessions = (try? await Self.run(claude, ClaudeAgents.listArguments))
                 .map { ClaudeAgents.sessions(from: Data($0.utf8)) } ?? []
@@ -124,7 +138,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             let running = session?.pid.map { kill(pid_t($0), 0) == 0 } ?? true
             let (arguments, directory) = session.map { ClaudeAgents.openArguments($0, isRunning: running) } ?? (["attach", id], nil)
             do {
-                try TerminalLauncher.launch([claude] + arguments, name: "claude-open", directory: directory)
+                try host.openTerminal([claude] + arguments, directory)
                 log.notice("background task \(id, privacy: .public) opened (\(running ? "attach" : "resume", privacy: .public))")
             } catch {
                 log.error("could not open background task \(id, privacy: .public): \(String(describing: error), privacy: .public)")
@@ -162,7 +176,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             let output = try? await Self.run(claude, ClaudeAgents.listArguments)
             self.isUnanswered = output == nil
             guard let output else { return }
-            let sessions = ClaudeAgents.sessions(from: Data(output.utf8))
+            let sessions = await ClaudeAgents.currentSessions(from: output)
             self.seen = self.newest(sessions)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             let events = self.watch.update(with: sessions)
@@ -190,8 +204,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
         case .settled: break
         case .waiting:
-            notify(id: task.id, title: title, body: tr("回到交代它的那个对话，输入框空着，结果就会自己放进去",
-                                                       "It goes into the box of the chat you asked in, once you're there and the box is empty"))
+            notify(id: task.id, title: title, goesBack: true,
+                   body: tr("点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
+                            "Click to go to the chat you asked in; the result goes into its box once that is empty"))
         case .notKept:
             notify(id: task.id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(task.id) }
             if !Self.isOfToday(task, now: host.now()) { forget(task.id) }
@@ -199,8 +214,14 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func settled(_ id: String, notPutIn reply: String?) {
+        if reply == nil { remember(putIn: id) }
         guard let reply, let title = titles[id] else { return forget(id) }
         notify(id: id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(id) }
+    }
+
+    private func remember(putIn id: String) {
+        putIn = (putIn.filter { $0 != id } + [id]).suffix(AgentTaskList.limit)
+        if let data = try? JSONEncoder().encode(putIn) { host.store(data, Self.putInKey) }
     }
 
     private func forget(_ id: String) {
@@ -234,12 +255,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it")
     }
 
-    private func notify(id: String, title: String, body: String, accepted: @escaping @MainActor () -> Void = {}) {
+    private func notify(id: String, title: String, goesBack: Bool = false, body: String, accepted: @escaping @MainActor () -> Void = {}) {
         let content = UNMutableNotificationContent()
         content.title = String(title.prefix(120))
         content.body = body
         content.sound = .default
-        content.userInfo = ["agent": id]
+        content.userInfo = ["agent": id, Self.goesBackKey: goesBack]
         host.notify(UNNotificationRequest(identifier: "agent-\(id)-\(Date().timeIntervalSince1970)", content: content, trigger: nil), accepted)
         log.notice("background task \(id, privacy: .public) reported")
     }
@@ -258,9 +279,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
         let (id, result) = (info["agent"] as? String, info[ScriptTasks.resultKey] as? String)
+        let goesBack = info[Self.goesBackKey] as? Bool == true
         let update = info[SystemUpdateNotices.userInfoKey] is String ? SystemUpdateNotices.action(response.actionIdentifier) : nil
         DispatchQueue.main.async {
-            if let id { MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
+            if let id { MainActor.assumeIsolated { goesBack ? AgentMonitor.shared.open(id) : AgentMonitor.shared.openInTerminal(id) } }
             if let result { MainActor.assumeIsolated { ScriptTasks.shared.openResult(file: result) } }
             if let update { MainActor.assumeIsolated { UpdateController.shared.respond(update) } }
             completionHandler()
@@ -321,4 +343,5 @@ extension Notification.Name {
     static let allInOneIMEAgentsPolled = Notification.Name("AllInOneIMEAgentsPolled")
     static let allInOneIMEAgentStarted = Notification.Name("AllInOneIMEAgentStarted")
     static let allInOneIMEAgentReturnsChanged = Notification.Name("AllInOneIMEAgentReturnsChanged")
+    static let allInOneIMEAgentSpotsChanged = Notification.Name("AllInOneIMEAgentSpotsChanged")
 }

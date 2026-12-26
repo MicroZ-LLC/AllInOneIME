@@ -32,6 +32,8 @@ enum CommandIcons {
     static var agent: CandidateView.Icon { icon(for: .agent) }
     static let advanced = CandidateView.Icon(symbol: "gearshape.2.fill", color: .systemGray)
 
+    static let cutShort = CandidateView.Icon(IconToken.cutShort)
+
     static func icon(for progress: AgentSession.Progress) -> CandidateView.Icon { CandidateView.Icon(IconToken.progress(progress)) }
 
     static func color(_ name: String?) -> NSColor? { IconToken.Color.named(name).map(NSColor.icon) }

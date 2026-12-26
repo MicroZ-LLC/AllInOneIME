@@ -170,32 +170,40 @@ struct TasksWidget: View {
         case let .list(rows) where rows.isEmpty:
             WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
         case let .list(rows):
-            let shown = AgentTaskList.matching(rows, panel.taskQuery)
-            if rows.count > AgentTaskList.shown { search }
-            if shown.isEmpty {
-                WidgetLine(text: tr("没有匹配的任务", "No matching tasks"))
-            } else if shown.count > AgentTaskList.shown {
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 7) { groups(shown) }
-                }
-                .frame(height: CGFloat(AgentTaskList.shown) * 40 + headingsHeight(shown))
-            } else {
-                groups(shown)
-            }
+            let groups = AgentTaskList.groups(rows, matching: panel.taskQuery)
+            if rows.count > AgentTaskList.shown || !panel.taskQuery.isEmpty { search }
+            if groups.isEmpty { WidgetLine(text: tr("没有匹配的任务", "No matching tasks")) }
+            ForEach(groups) { group in section(group) }
         }
     }
 
-    private func headingsHeight(_ rows: [AgentTaskRow]) -> CGFloat {
-        CGFloat(AgentTaskList.groups(rows).count { $0.title != nil }) * 21
+    @ViewBuilder
+    private func section(_ group: AgentTaskList.Group) -> some View {
+        Text(verbatim: group.heading).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
+        if group.rows.isEmpty {
+            let line = group.emptyLine(agentRunsInBackground: LiveConfig.current.agentRunsInBackground)
+            WidgetLine(text: UIText.triggered(line, trigger: panel.commandTrigger))
+        } else if group.rows.count > group.shown {
+            list(group.rows.prefix(group.shown))
+                .padding(.bottom, Self.rowSpacing + Self.nextRowsEdge)
+                .hidden()
+                .overlay { ScrollView(.vertical) { list(group.rows) } }
+        } else {
+            list(group.rows)
+        }
     }
 
-    private func groups(_ rows: [AgentTaskRow]) -> some View {
-        ForEach(AgentTaskList.groups(rows)) { group in
-            if let title = group.title {
-                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
-            }
-            ForEach(group.rows) { row in task(row) }
+    private static let rowSpacing: CGFloat = 7
+    private static let nextRowsEdge: CGFloat = 10
+
+    private func list(_ rows: some RandomAccessCollection<AgentTaskRow>) -> some View {
+        VStack(alignment: .leading, spacing: Self.rowSpacing) {
+            ForEach(rows) { row in task(row) }
         }
+    }
+
+    private func inTerminal(_ row: AgentTaskRow) -> PanelRowAction {
+        PanelRowAction(label: tr("在终端里打开", "Open in Terminal")) { panel.openInTerminal(row) }
     }
 
     private var search: some View {
@@ -216,17 +224,16 @@ struct TasksWidget: View {
 
     private func task(_ row: AgentTaskRow) -> some View {
         let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
-        let line = row.returns?.line ?? row.reply
         return Button { panel.click { panel.open(row) } } label: {
-            StatusRow(title: row.title, progress: row.progress, ago: ago, line: line)
+            StatusRow(title: row.title, progress: row.progress, isCutShort: row.isCutShort, ago: ago, line: row.line)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, line].compactMap { $0 }
+        .accessibilityLabel([row.title, row.isCutShort ? nil : FloatingPanel.progressName(row.progress), ago, row.line].compactMap { $0 }
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
-        .swipeable(.task(row.id), in: panel, scheme: scheme)
+        .accessibilityHint(row.goesBack ? tr("回到交代它的地方", "Goes back to where you asked") : tr("在终端里打开", "Opens it in Terminal"))
+        .swipeable(.task(row.id), in: panel, scheme: scheme, also: row.goesBack ? inTerminal(row) : nil)
     }
 }
 
@@ -265,12 +272,13 @@ struct ScriptRunsWidget: View {
 struct StatusRow: View {
     let title: String
     let progress: AgentSession.Progress
+    var isCutShort = false
     let ago: String?
     let line: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 9) {
-            StatusRing(progress: progress).padding(.top, 1)
+            StatusRing(progress: progress, isCutShort: isCutShort).padding(.top, 1)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
@@ -286,9 +294,10 @@ struct StatusRow: View {
 
 struct StatusRing: View {
     let progress: AgentSession.Progress
+    var isCutShort = false
 
     var body: some View {
-        let color = Color(nsColor: CommandIcons.icon(for: progress).color)
+        let color = Color(nsColor: (isCutShort ? CommandIcons.cutShort : CommandIcons.icon(for: progress)).color)
         ZStack {
             switch progress {
             case .working:
@@ -297,7 +306,7 @@ struct StatusRing: View {
                     .rotationEffect(.degrees(-90))
             case .done:
                 Circle().fill(color)
-                Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
+                Image(systemName: isCutShort ? "xmark" : "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
             case .needsYou:
                 Circle().fill(color)
                 Image(systemName: "exclamationmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black.opacity(0.75))

@@ -11,10 +11,12 @@ You handed something to Claude Code with `@agent` and want to know how it is goi
 ## How to use it
 
 1. Type `@tasks` and press `⏎`.
-2. Each row is a task: working, done or waiting for you, with its last reply.
+2. Each row is a task: working, done, not finished (it failed or was stopped) or waiting for you, with its last reply.
    Tasks whose result goes back into a Slack message box come first. They say which chat the result goes to, or that it is already there.
-3. Press `⏎` to open one in Terminal, or `⌘C` to copy its reply.
+3. Press `⏎` to go back to where you asked it, or `⌘C` to copy its reply.
+   Slack opens the chat; other apps come to the front with their window, tab and text field where they can.
+   A task that waits for your answer opens in Terminal, and so does one the input method doesn't know the place of, such as an old one.
 
 ## Tips
 
-- The menu bar panel shows the same tasks, in two groups: “Back to the message box” and “Other background tasks”.
+- The menu bar panel shows the same tasks, in two groups that are always apart: “Back to the message box” (their result goes back into a Slack message box) and “Other background tasks”. Click one to go back to where you asked it; right-click it to open it in Terminal.

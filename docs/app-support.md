@@ -183,6 +183,11 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   Accessibility which chat a box belongs to. It is put there only while the box is empty, and never sent. A task asked in a
   thread comes back to that thread. Elsewhere (Slack's search and a message being edited too), and without Accessibility, a
   notification says the task is done (by code; writing to Slack's box from behind was tried in Slack 4.53).
+- **Going back to where a background `@agent` task was asked** (a click on it in the menu bar panel, or `⏎` in `@tasks`) works
+  from every app, as far as the app lets the input method see. The app comes to the front, then through Accessibility the same
+  window, its tab and the text field, when they are still there. In Slack the conversation opens. In browsers and the other chat
+  apps it stops at the window and its tab: they don't tell whose chat a box belongs to. After a restart of the input method the
+  app is left, and in Slack the conversation. Without Accessibility only the app comes to the front, in Slack too (by code).
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open

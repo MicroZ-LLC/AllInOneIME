@@ -4207,53 +4207,6 @@
         }
       }
     },
-    "It goes into the box of the chat you asked in, once you're there and the box is empty" : {
-      "comment" : "回到交代它的那个对话，输入框空着，结果就会自己放进去",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es kommt in das Feld des Chats, in dem du gefragt hast, sobald du dort bist und das Feld leer ist"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entra en el cuadro del chat donde lo pediste en cuanto estés allí y el cuadro esté vacío"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il se place dans le champ de la discussion où vous l’avez demandé, dès que vous y êtes et que le champ est vide"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "頼んだチャットを開いていて入力欄が空なら、結果が自動で入ります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "요청한 대화가 열려 있고 입력란이 비어 있으면 결과가 저절로 들어갑니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ele entra na caixa da conversa em que você pediu, assim que você estiver lá e a caixa estiver vazia"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到交代它的那個對話，輸入框空著，結果就會自己放進去"
-          }
-        }
-      }
-    },
     "In text fields it opens AllInOneIME; elsewhere, the other app." : {
       "comment" : "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
       "localizations" : {
@@ -13766,6 +13719,53 @@
         }
       }
     },
+    "Click to go to the chat you asked in; the result goes into its box once that is empty" : {
+      "comment" : "点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke, um zu dem Chat zu gehen, in dem du gefragt hast; das Ergebnis kommt in sein Feld, sobald es leer ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para ir al chat donde lo pediste; el resultado entra en su cuadro en cuanto esté vacío"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez pour aller à la discussion où vous l’avez demandé ; le résultat se place dans son champ dès qu’il est vide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックすると頼んだチャットに戻ります。入力欄が空なら、結果が自動で入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클릭하면 요청한 대화로 이동합니다. 입력란이 비어 있으면 결과가 저절로 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique para ir para a conversa em que você pediu; o resultado entra na caixa assim que ela estiver vazia"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下回到交代它的那個對話，輸入框空著，結果就會自己放進去"
+          }
+        }
+      }
+    },
     "Click to record another key" : {
       "comment" : "点一下录制新的键",
       "localizations" : {
@@ -20673,6 +20673,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "git 需要「指令列工具」：請在「終端機」中執行 xcode-select --install。"
+          }
+        }
+      }
+    },
+    "Goes back to where you asked" : {
+      "comment" : "回到交代它的地方",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geht zurück zur Stelle, an der du gefragt hast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a donde lo pediste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revient là où vous l’avez demandé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "頼んだ場所に戻ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청한 곳으로 돌아갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volta aonde você pediu"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到交代它的地方"
           }
         }
       }
@@ -40151,49 +40198,49 @@
         }
       }
     },
-    "Send sends this only to us, not in public, with no screenshot. The report isn't sent to us before that; if the AI you chose drafts it, it gets these facts first." : {
-      "comment" : "按「发送」只发给我们，不公开，不带截图。在那之前报告不会发给我们；如果由你选的 AI 写草稿，它会先拿到这些信息。",
+    "Send sends this only to us, not in public, with no screenshot. Nothing is sent before that." : {
+      "comment" : "按「发送」只发给我们，不公开，不带截图。在那之前什么都不会发出去。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Senden“ sendet dies nur an uns, nicht öffentlich und ohne Bildschirmfoto. Vorher wird der Bericht nicht an uns gesendet; wenn die von dir gewählte KI ihn entwirft, erhält sie diese Angaben zuerst."
+            "value" : "„Senden“ sendet dies nur an uns, nicht öffentlich und ohne Bildschirmfoto. Vorher wird nichts gesendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviar lo manda solo a nosotros, no en público y sin captura de pantalla. El informe no se nos envía antes; si lo redacta la IA que elegiste, ella recibe antes estos datos."
+            "value" : "Enviar lo manda solo a nosotros, no en público y sin captura de pantalla. Antes de eso no se envía nada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Le rapport ne nous est pas envoyé avant ; si l’IA que vous avez choisie le rédige, elle reçoit d’abord ces informations."
+            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Rien n’est envoyé avant."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「送信」を押すと、公開せず、スクリーンショットなしで私たちだけに送信します。それまでレポートは私たちに送信されません。選択したAIが下書きを作る場合は、先にこれらの情報がAIに渡されます。"
+            "value" : "「送信」を押すと、公開せず、スクリーンショットなしで私たちだけに送信します。それまでは何も送信されません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘보내기’를 누르면 공개되지 않고 스크린샷 없이 저희에게만 전송됩니다. 그 전에는 보고서가 저희에게 전송되지 않습니다. 선택한 AI가 초안을 작성하는 경우 AI가 이 정보를 먼저 받습니다."
+            "value" : "‘보내기’를 누르면 공개되지 않고 스크린샷 없이 저희에게만 전송됩니다. 그 전에는 아무것도 전송되지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Enviar” manda isto só para nós, não em público e sem captura de tela. O relatório não é enviado para nós antes disso; se a IA que você escolheu o redigir, ela recebe estas informações primeiro."
+            "value" : "“Enviar” manda isto só para nós, não em público e sem captura de tela. Nada é enviado antes disso."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按「傳送」只傳送給我們，不公開，不附截圖。在那之前報告不會傳送給我們；如果由你選的 AI 寫草稿，它會先拿到這些資訊。"
+            "value" : "按「傳送」只傳送給我們，不公開，不附截圖。在那之前什麼都不會傳送出去。"
           }
         }
       }
@@ -44043,53 +44090,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 依版本號和按鍵、事件、設定的種類寫一份草稿，不含你打的字。你看過以後，在 GitHub 上提交。"
-          }
-        }
-      }
-    },
-    "The AI is writing the report…" : {
-      "comment" : "AI 在写问题报告…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die KI schreibt den Bericht …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La IA está escribiendo el informe…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’IA rédige le rapport…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AIがレポートを作成中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI가 보고서를 작성 중…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A IA está escrevendo o relatório…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AI 正在撰寫問題回報⋯"
           }
         }
       }

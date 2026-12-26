@@ -49,7 +49,7 @@ extension View {
             .padding(.horizontal, -5).padding(.vertical, -2)
     }
 
-    func swipeable(_ row: PanelRow, in panel: FloatingPanel, scheme: ColorScheme) -> some View {
+    func swipeable(_ row: PanelRow, in panel: FloatingPanel, scheme: ColorScheme, also other: PanelRowAction? = nil) -> some View {
         let open = panel.swipedRow == row ? max(0, -panel.swipeOffset) : 0
         let label = tr("移除", "Remove")
         let gap = max(0, open - 6)
@@ -74,9 +74,20 @@ extension View {
                 }
             }
             .onHover { panel.hover(row, $0) }
-            .contextMenu { Button(label) { panel.dismiss(row) } }
+            .contextMenu {
+                if let other { Button(other.label, action: other.act) }
+                Button(label) { panel.dismiss(row) }
+            }
             .accessibilityAction(named: label) { panel.dismiss(row) }
+            .accessibilityActions {
+                if let other { Button(other.label, action: other.act) }
+            }
     }
+}
+
+struct PanelRowAction {
+    let label: String
+    let act: () -> Void
 }
 
 private struct Narrowed: Layout {
