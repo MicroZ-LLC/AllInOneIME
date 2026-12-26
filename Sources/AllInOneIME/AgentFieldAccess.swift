@@ -28,7 +28,7 @@ struct AgentFieldReaders: Sendable {
 
     func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) -> Writing {
         guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              text(field).map(AgentField.isEmpty) == true, !wasUsed(since: start) else { return .notNow }
+              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }), !wasUsed(since: start) else { return .notNow }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 
@@ -78,9 +78,14 @@ enum AgentFieldAccess {
     private static func selected(in element: AXUIElement) -> Range<Int>? {
         var range = CFRange()
         guard let value = value(of: element, kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID(),
-              AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range), range.location >= 0, range.length >= 0
-        else { return nil }
-        return range.location..<range.location + range.length
+              AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range) else { return nil }
+        return selected(from: range)
+    }
+
+    static func selected(from range: CFRange) -> Range<Int>? {
+        let end = range.location.addingReportingOverflow(range.length)
+        guard range.location >= 0, range.length >= 0, !end.overflow else { return nil }
+        return range.location..<end.partialValue
     }
 
     static func text(in field: FieldIdentity) -> String? {

@@ -181,6 +181,18 @@ struct AgentReturnKeeperTests {
         #expect(report["written"] == "A:It timed out." && report["settled"] == "told It timed out.", "\(report)")
     }
 
+    @Test func theLastLooksMustBothFindTheBoxEmpty() throws {
+        let report = try ControllerOffMainChild.run("agent-late-write")
+        #expect(report["bothEmpty"] == "taken", "\(report)")
+        #expect(report["firstUnreadable"] == "notNow" && report["firstWithWords"] == "notNow", "the user's words are written over: \(report)")
+        #expect(report["lastUnreadable"] == "notNow" && report["lastWithWords"] == "notNow", "\(report)")
+    }
+
+    @Test func aSelectionNoTextCanHaveIsNotRead() throws {
+        let report = try ControllerOffMainChild.run("agent-late-write")
+        #expect(report["selections"] == "3..<5,none,none,none", "\(report)")
+    }
+
     @Test func aFailedTaskPutsNothing() throws {
         let report = try ControllerOffMainChild.run("agent-failed")
         #expect(report["listed"] == "none", "\(report)")
@@ -471,9 +483,24 @@ enum AgentReturnHarness {
             say("written", boxes.written)
         }
 
+        static func lastLooks() {
+            for (name, first, last) in [("bothEmpty", "", ""), ("firstUnreadable", nil, ""), ("firstWithWords", "my own words", ""),
+                                        ("lastUnreadable", "", nil), ("lastWithWords", "", "my own words")] as [(String, String?, String?)] {
+                let seen = AgentField(app: slack, place: ann, text: "", inFront: true)
+                let now = AgentField(app: slack, place: ann, text: first, inFront: true)
+                let access = AgentFieldReaders(read: { _, _, _ in now },
+                                               text: { _ in last }, write: { _, _ in true }, usedWithin: { _ in false })
+                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0))
+            }
+            let ranges = [CFRange(location: 3, length: 2), CFRange(location: -1, length: 2), CFRange(location: 3, length: -1),
+                          CFRange(location: .max, length: 1)]
+            say("selections", ranges.map { range in AgentFieldAccess.selected(from: range).map { "\($0)" } ?? "none" }.joined(separator: ","))
+        }
+
         static func lateWrite() {
             let answers: [AXError] = [.success, .cannotComplete, .failure]
             say("mayHaveTaken", answers.map { "\(AgentFieldAccess.mayHaveTaken($0))" }.joined(separator: ","))
+            lastLooks()
             boxes.showNothing()
             end()
             keeper.typed(36)
