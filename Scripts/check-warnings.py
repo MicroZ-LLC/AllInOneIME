@@ -18,8 +18,8 @@ compiled nothing told none (2026-12-21), so a second run would have let a new wa
 Sources/ are therefore touched first: they compile again, the packages' code doesn't.
 
 A warning is its file and text, without its line. Another compiler tells other warnings, so the list names the one that
-made it (`swift --version`): elsewhere one that is gone fails only with that compiler, in CI always. The list grows with no compiler: the
-warnings a new Xcode adds are fixed in the change that moves to it."""
+made it (`swift --version`): elsewhere one that is gone fails only with that compiler, in CI
+always. The list grows with no compiler: the warnings a new Xcode adds are fixed in the change that moves to it."""
 import collections
 import os
 import re
@@ -93,7 +93,14 @@ def raised(now, before):
     return debt_list.more(by_text(now), by_text(before))
 
 
+def missing():
+    say("no %s here: it stays, empty when there are no warnings (make warnings-baseline)" % LIST)
+    return CHANGED
+
+
 def against_base(base):
+    if not os.path.exists(LIST):
+        return missing()
     was = debt_list.at_commit(base, LIST, KEY)
     now = debt_list.read(LIST, KEY)
     renamed = debt_list.renamed_since(base)
@@ -152,6 +159,8 @@ def main(argv):
     if rest[:1] != ["--"] or len(rest) < 2:
         print(__doc__, file=sys.stderr)
         return 2
+    if not updating and not os.path.exists(LIST):
+        return missing()
     sources = os.path.join(os.getcwd(), "Sources")
     touch_sources(sources)
     status, warnings = build(rest[1:], sources)

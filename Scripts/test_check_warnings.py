@@ -171,6 +171,15 @@ class WithABuild(unittest.TestCase):
         self.assertRun(0)
         self.assertRun(3, says="listed 2 times, told 1", actions="true")
 
+    def test_the_list_stays_when_it_is_empty(self):
+        self.warns()
+        self.assertRun(0, "--update", says="updated: 0")
+        self.assertRun(0)
+        self.commit()
+        os.remove(os.path.join(self.root, tool.LIST))
+        self.assertRun(3, says="no Scripts/compiler-warnings.txt")
+        self.assertRun(3, "--base", "HEAD", build=False, says="no Scripts/compiler-warnings.txt")
+
     def test_a_base_without_a_list(self):
         os.rename(os.path.join(self.root, tool.LIST), os.path.join(self.root, "kept"))
         self.commit()
