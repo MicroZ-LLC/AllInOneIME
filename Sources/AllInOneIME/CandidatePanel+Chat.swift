@@ -239,7 +239,7 @@ extension CandidateView {
 
     private func chatInputString() -> NSAttributedString? {
         guard let input = model.input, let line = model.inputLine else { return nil }
-        let out = NSMutableAttributedString(attributedString: Self.inputLine(line, drawsCaret: !showsLight))
+        let out = NSMutableAttributedString(attributedString: Self.inputLine(input, drawsCaret: !showsLight))
         if let selection = input.selection, let caret = input.caret {
             let start = input.prompt.count + selection.lowerBound, length = selection.count + (selection.lowerBound == caret ? 1 : 0)
             if let range = Self.utf16Range(start..<start + length, in: line) {

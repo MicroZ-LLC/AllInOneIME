@@ -120,6 +120,13 @@ struct ChatPanelLayoutTests {
         func mouse(_ view: CandidateView, _ event: NSEvent?) -> Bool { base.mouse(view, event) }
     }
 
+    extension CandidateView {
+        static func inputLine(_ drawn: String) -> NSAttributedString {
+            let parts = drawn.split(separator: "▏", maxSplits: 1, omittingEmptySubsequences: false)
+            return inputLine(PanelModel.Input(text: parts.joined(), caret: parts.count > 1 ? parts[0].count : nil))
+        }
+    }
+
     @main struct ChatMain {
         typealias Row = PanelModel.Row
         @MainActor static var failures = 0
@@ -399,7 +406,14 @@ struct ChatPanelLayoutTests {
             expect(abs(end - bare - CandidateView.Metrics.caretRoom) < 0.5 && abs(inside - bare - CandidateView.Metrics.caretRoom) < 0.5, "the caret takes its room and no more: \(bare) \(end) \(inside)")
             let gap = CandidateView.inputLine("ab▏").attribute(.kern, at: 1, effectiveRange: nil) as? CGFloat
             expect((gap ?? 0) > 1, "room between the last letter and the caret, with the light or without it: \(String(describing: gap))")
+            let typedMark = CandidateView.inputLine(PanelModel.Input(prompt: "é › ", text: "a▏b", caret: 3), drawsCaret: false)
+            let clear = (0..<typedMark.length).filter { typedMark.attribute(.foregroundColor, at: $0, effectiveRange: nil) as? NSColor == .clear }
+            expect(clear == [typedMark.length - 1], "the caret is where the typing goes on, not at a ▏ in the text: \(clear) in \(typedMark.string)")
             let panel = CandidatePanel()
+            panel.show(chat(rounds: 1, typed: "a▏b"), anchor: anchor)
+            let afterMark = panel.view.caretFrame?.minX ?? 0
+            panel.show(chat(rounds: 1, typed: "a"), anchor: anchor)
+            expect(afterMark > (panel.view.caretFrame?.minX ?? 0) + 5, "the light is after the b")
             panel.show(chat(rounds: 1, typed: "x"), anchor: anchor)
             expect(panel.view.showsLight == CandidateView.seesThrough, "the light only on glass: \(panel.view.showsLight)")
             let drawn = panel.view.inputString().flatMap { $0.attribute(.foregroundColor, at: $0.length - 1, effectiveRange: nil) as? NSColor }

@@ -77,7 +77,7 @@ struct PanelLightTests {
         #expect(PanelLight.suggestionShare(1, of: 2) > PanelLight.suggestionEnd)
     }
 
-    @Test(arguments: [(8.0, 400.0), (200.0, 400.0), (380.0, 400.0), (395.0, 400.0)]) func theLightFadesOutBeforeEitherSideAndIsWholeAtTheCaret(caret: Double, width: Double) {
+    @MainActor @Test(arguments: [(8.0, 400.0), (200.0, 400.0), (380.0, 400.0), (395.0, 400.0)]) func theLightFadesOutBeforeEitherSideAndIsWholeAtTheCaret(caret: Double, width: Double) {
         let fade = PanelLightView.sideFade(caret: caret, width: width)
         #expect(fade == fade.sorted() && fade[0] * width >= 1 && (1 - fade[3]) * width >= 1, "dark in the last point: \(fade)")
         #expect(fade[1] > 0 && fade[1] * width < caret && fade[2] < 1 && fade[2] * width > caret)

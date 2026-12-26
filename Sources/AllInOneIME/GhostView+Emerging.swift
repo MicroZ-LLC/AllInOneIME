@@ -6,8 +6,9 @@ extension GhostView {
     static func fading(_ text: String, _ attributes: [NSAttributedString.Key: Any]) -> NSAttributedString {
         let string = NSMutableAttributedString(string: text, attributes: attributes)
         guard let ink = attributes[.foregroundColor] as? NSColor, CandidateView.seesThrough else { return string }
+        let count = text.count
         for (index, at) in text.indices.enumerated() {
-            let share = PanelLight.suggestionShare(index, of: text.count)
+            let share = PanelLight.suggestionShare(index, of: count)
             string.addAttribute(.foregroundColor, value: ink.withAlphaComponent(share), range: NSRange(at...at, in: text))
         }
         return string

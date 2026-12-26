@@ -175,7 +175,7 @@ extension CandidateView {
     }
 
     static func boundary(in input: PanelModel.Input, at point: NSPoint) -> Int {
-        laidOut(inputLine(input.line)) { layout, container in
+        laidOut(inputLine(input)) { layout, container in
             guard layout.numberOfGlyphs > 0 else { return 0 }
             var fraction: CGFloat = 0
             let glyph = layout.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: &fraction)

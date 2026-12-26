@@ -956,6 +956,13 @@ private enum LayoutChild {
         }
     }
 
+    extension CandidateView {
+        static func inputLine(_ drawn: String) -> NSAttributedString {
+            let parts = drawn.split(separator: "▏", maxSplits: 1, omittingEmptySubsequences: false)
+            return inputLine(PanelModel.Input(text: parts.joined(), caret: parts.count > 1 ? parts[0].count : nil))
+        }
+    }
+
     @main struct LayoutMain {
         @MainActor static func main() {
             let scenario = CommandLine.arguments.dropFirst().first ?? ""

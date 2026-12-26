@@ -3,31 +3,24 @@ import AllInOneIMEMac
 import AppKit
 
 extension CandidateView {
-    static func inputLine(_ text: String) -> NSAttributedString { inputLine(text, drawsCaret: true) }
-
-    static func inputLine(_ text: String, drawsCaret: Bool) -> NSAttributedString {
-        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.input, .foregroundColor: NSColor.labelColor])
-        let caret = (text as NSString).range(of: PanelModel.caretMark)
-        guard caret.location != NSNotFound else { return line }
+    static func inputLine(_ input: PanelModel.Input, drawsCaret: Bool = true) -> NSAttributedString {
+        let text = input.line, line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.input, .foregroundColor: NSColor.labelColor])
+        guard let caret = input.caretRange else { return line }
         var room = Metrics.caretRoom
         if caret.location > 0 {
-            let lead = caretLead(in: text), letter = (text as NSString).rangeOfComposedCharacterSequence(at: caret.location - 1)
-            line.addAttribute(.kern, value: lead, range: letter)
+            let lead = (Metrics.caretRoom - Metrics.caretWidth) * (caret.upperBound == line.length ? 1 : 0.5)
+            line.addAttribute(.kern, value: lead, range: (text as NSString).rangeOfComposedCharacterSequence(at: caret.location - 1))
             room -= lead
         }
-        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: room - width(PanelModel.caretMark, Fonts.input)], range: caret)
+        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: room - width(PanelModel.Input.caretMark, Fonts.input)], range: caret)
         return line
-    }
-
-    private static func caretLead(in line: String) -> CGFloat {
-        (Metrics.caretRoom - Metrics.caretWidth) * (line.hasSuffix(PanelModel.caretMark) ? 1 : 0.5)
     }
 
     static let caretInk = NSColor(name: "AllInOneIMEPanelCaret") { appearance in
         NSColor(PanelLight.caret(dark: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua))
     }
 
-    func inputString() -> NSAttributedString? { model.inputLine.map { Self.inputLine($0, drawsCaret: !showsLight) } }
+    func inputString() -> NSAttributedString? { model.input.map { Self.inputLine($0, drawsCaret: !showsLight) } }
 
     var lightView: PanelLightView? { subviews.lazy.compactMap { $0 as? PanelLightView }.first }
 
@@ -80,10 +73,8 @@ extension CandidateView {
     }
 
     var caretFrame: NSRect? {
-        guard let inputFrame, let line = model.inputLine else { return nil }
-        let mark = (line as NSString).range(of: PanelModel.caretMark)
-        guard mark.location != NSNotFound else { return nil }
-        return Self.laidOut(Self.inputLine(line)) { layout, _ in
+        guard let inputFrame, let input = model.input, let mark = input.caretRange else { return nil }
+        return Self.laidOut(Self.inputLine(input)) { layout, _ in
             let glyph = layout.glyphIndexForCharacter(at: mark.location)
             let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil), start = layout.location(forGlyphAt: glyph)
             let middle = fragment.minY + start.y - Fonts.input.capHeight / 2
@@ -106,9 +97,15 @@ extension CandidateView {
     }
 }
 
-extension PanelModel {
+extension PanelModel.Input {
     static let caretMark = "▏"
 
+    var caretRange: NSRange? {
+        caret.map { NSRange(location: (prompt + text.prefix($0)).utf16.count, length: Self.caretMark.utf16.count) }
+    }
+}
+
+extension PanelModel {
     var isPicking: Bool {
         horizontal || candidates != nil || showsWords
     }
