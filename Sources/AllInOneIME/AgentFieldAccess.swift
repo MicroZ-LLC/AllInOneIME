@@ -88,26 +88,30 @@ enum AgentFieldAccess {
 
     private static func text(of element: AXUIElement) -> String? {
         guard let text = value(of: element, kAXValueAttribute) as? String else { return nil }
-        return AgentBoxContent.isLeftOut(of: text) ? content(of: element).told(text) : text
+        return AgentBoxContent.isLeftOut(of: text) ? content(of: element)?.told(text) : text
     }
 
-    private static func content(of element: AXUIElement) -> AgentBoxContent {
-        var left = AgentBoxContent.mostParts
-        return AgentBoxContent(parts: parts(in: element, left: &left))
+    private static func content(of element: AXUIElement) -> AgentBoxContent? {
+        AgentBoxContent(of: element, kind: { kind(of: $0) }, inside: { children(of: $0) })
     }
 
-    private static func parts(in element: AXUIElement, left: inout Int) -> [AgentBoxContent.Part] {
-        var parts: [AgentBoxContent.Part] = []
-        for child in value(of: element, kAXChildrenAttribute) as? [AXUIElement] ?? [] where left > 0 {
-            left -= 1
-            AXUIElementSetMessagingTimeout(child, 0.5)
-            switch value(of: child, kAXRoleAttribute) as? String {
-            case kAXStaticTextRole: parts.append(.text(value(of: child, kAXValueAttribute) as? String ?? ""))
-            case kAXImageRole: parts.append(.image)
-            default: parts.append(.holder(self.parts(in: child, left: &left)))
-            }
+    private static func children(of element: AXUIElement) -> [AXUIElement]? {
+        var children: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &children) {
+        case .success: return children as? [AXUIElement]
+        case .noValue, .attributeUnsupported: return []
+        default: return nil
         }
-        return parts
+    }
+
+    private static func kind(of element: AXUIElement) -> AgentBoxContent.Kind? {
+        AXUIElementSetMessagingTimeout(element, 0.5)
+        guard let role = value(of: element, kAXRoleAttribute) as? String else { return nil }
+        switch role {
+        case kAXStaticTextRole: return (value(of: element, kAXValueAttribute) as? String).map { .text($0) }
+        case kAXImageRole: return .image
+        default: return .holder
+        }
     }
 
     static func write(_ text: String, in field: FieldIdentity) -> Bool {
@@ -123,7 +127,7 @@ enum AgentFieldAccess {
     static func moveCaretToEnd(of field: FieldIdentity, told end: Int) {
         guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return }
         let element = unsafeDowncast(field.element, to: AXUIElement.self)
-        var place = CFRange(location: content(of: element).end ?? end, length: 0)
+        var place = CFRange(location: content(of: element)?.end ?? end, length: 0)
         guard let caret = AXValueCreate(.cfRange, &place) else { return }
         AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, caret)
     }
