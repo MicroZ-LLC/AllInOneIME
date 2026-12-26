@@ -11,7 +11,9 @@ struct AgentFieldReaders: Sendable {
     var write: @Sendable (_ text: String, FieldIdentity) -> Bool = { AgentFieldAccess.write($0, in: $1) }
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaretToEnd(of: $0, told: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
-    var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing == true }
+    var composing: @MainActor () -> Bool = {
+        AllInOneIMEInputController.activeController?.composer.isComposing == true || DraftKeeper.shared.keepsDraftOfAppInFront
+    }
     var insertsOnReturn: @MainActor () -> Bool = {
         AllInOneIMEInputController.activeController?.composer.isComposing == true || CandidatePanel.shared.isShowing
     }

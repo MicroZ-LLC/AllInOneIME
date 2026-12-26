@@ -14,6 +14,7 @@ struct AgentMonitorTests {
     @Test func tasksThatEndTogetherAreAllKeptUntilTheirResultsAreIn() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-together")
         #expect(report["fewestSaved"] == "2", "quitting now loses a result: \(report)")
+        #expect(report["holdsUpdatesOff"] == "true", "an update's restart takes the results from their boxes: \(report)")
         #expect(report["afterRestart"] == "2" && report["toldAfterRestart"] == "done,done", "\(report)")
         #expect(report["afterQuittingAnywhere"] == "2", "each of them once, wherever the saving was cut off: \(report)")
     }
@@ -36,6 +37,7 @@ struct AgentMonitorTests {
         let report = try ControllerOffMainChild.run("agent-monitor-put")
         #expect(report["wrote"] == "It timed out." && report["told"] == "", "\(report)")
         #expect(report["saved"] == "0" && report["timedOut"] == nil, "what was asked is kept with its result in its box: \(report)")
+        #expect(report["holdsUpdatesOff"] == "false", "\(report)")
     }
 
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
@@ -220,6 +222,7 @@ enum AgentMonitorHarness {
             monitor.poll()
             AgentReturnRound.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
             AgentReturnRound.say("wrote", box.text("A"))
+            AgentReturnRound.say("holdsUpdatesOff", monitor.hasRunningTask)
             AgentReturnRound.say("told", titles)
             AgentReturnRound.say("saved", savedTasks.count)
         }
@@ -246,6 +249,7 @@ enum AgentMonitorHarness {
             end(ids.map { ($0, "done") })
             countsSaved = true
             poll(monitor, untilTold: 2)
+            round.say("holdsUpdatesOff", monitor.hasRunningTask)
             told = []
             let restarted = AgentMonitor(host: host, keeper: AgentReturnKeeper())
             countsSaved = false

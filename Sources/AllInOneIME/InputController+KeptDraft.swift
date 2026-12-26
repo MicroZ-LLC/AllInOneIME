@@ -279,6 +279,11 @@ final class DraftKeeper {
         return NSEqualRanges(left, now)
     }
 
+    var keepsDraftOfAppInFront: Bool {
+        guard owner != nil else { return false }
+        return element?.process == nil || element?.process == readers.frontmostProcess()
+    }
+
     func forget() {
         (owner, element, noElement, caret) = (nil, nil, false, nil)
         keeping += 1

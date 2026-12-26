@@ -42,7 +42,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var seen: [AgentSession]?
     private var replies = AgentReplyCache()
     static let listed = 9
-    var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) }
+    var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) || onTheirWay.tasks.contains { keeper.holds($0.id) } }
 
     init(host: AgentMonitorHost, keeper: AgentReturnKeeper) {
         self.host = host

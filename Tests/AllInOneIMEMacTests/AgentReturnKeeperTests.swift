@@ -54,6 +54,12 @@ struct AgentReturnKeeperTests {
         #expect(report["outcome"] == "waiting" && report["written"] == "" && report["filled"] == "0", "\(report)")
     }
 
+    @Test func aDraftKeptWhileALauncherIsOpenKeepsTheBoxForTheUser() throws {
+        let report = try ControllerOffMainChild.run("agent-kept-draft")
+        #expect(report["outcome"] == "waiting" && report["whileKept"] == "", "the words still in the panel would be dropped: \(report)")
+        #expect(report["keptInAnotherApp"] == "A:It timed out.", "a draft kept in another app holds nothing up here: \(report)")
+    }
+
     @Test func leavingRightAfterAskingStillGetsTheResultFromBehind() throws {
         let report = try ControllerOffMainChild.run("agent-quick")
         #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
@@ -403,6 +409,7 @@ enum AgentReturnHarness {
             case "agent-sent-at-once": sentAtOnce()
             case "agent-not-shown": notShown()
             case "agent-busy": busy()
+            case "agent-kept-draft": keptDraft()
             case "agent-elsewhere":
                 boxes.set("G", general)
                 boxes.focus("G")
@@ -663,6 +670,26 @@ enum AgentReturnHarness {
                 }
             }
             say("back", boxes.written)
+        }
+
+        static func keptDraft() {
+            guard let controller = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) else { return say("controller", "none") }
+            let (slackProcess, drafts) = (pid_t(501), DraftKeeper.shared)
+            drafts.readers.frontmostProcess = { slackProcess }
+            keeper.readers.composing = AgentFieldReaders().composing
+            func keep(in process: pid_t) {
+                let field = FieldIdentity(element: "A" as CFString, process: process)
+                drafts.keep(for: controller, element: TypedIn(identity: field), caret: nil)
+            }
+            keep(in: slackProcess)
+            end()
+            wait { await keeper.look() }
+            say("whileKept", boxes.written)
+            keep(in: slackProcess + 1)
+            wait { await keeper.look() }
+            wait { await keeper.look() }
+            say("keptInAnotherApp", boxes.written)
+            drafts.forget()
         }
 
         static func otherChat() {
