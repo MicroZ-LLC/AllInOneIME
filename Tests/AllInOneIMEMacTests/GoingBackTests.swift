@@ -8,6 +8,7 @@ struct GoingBackTests {
         var looks = 0
         var comesToFrontAtLook: Int? = 1
         var usedAfter: Int?
+        var usedAt: TimeInterval?
         var raises = true
         var chosen: [String: Bool] = ["mail": false, "notes": false]
         var stillThere = true
@@ -17,13 +18,23 @@ struct GoingBackTests {
         var timeToAsk: TimeInterval = 0
         var searches = 0
         var pauses: [TimeInterval] = []
+        var losesFocusAt: [TimeInterval] = []
+        var leavesFrontAt: TimeInterval?
 
-        private var isUsed: Bool { usedAfter.map { steps.count >= $0 } ?? false }
+        private func loseFocus() {
+            guard let next = losesFocusAt.first, time >= next else { return }
+            losesFocusAt.removeFirst()
+            takesFocusAtAsk = asks + 1
+        }
 
-        func goBack(to window: String? = "window", tabs: [String] = ["mail"], timeForField: TimeInterval = 0.5) async -> GoingBack<String>.Reached {
+        private var isUsed: Bool { usedAfter.map { steps.count >= $0 } ?? usedAt.map { time >= $0 } ?? false }
+
+        func goBack(to window: String? = "window", tabs: [String] = ["mail"], timeForField: TimeInterval = 0.5,
+                    timeToKeep: TimeInterval = 0) async -> GoingBack<String>.Reached {
             await GoingBack<String>(
                 isInFront: {
                     self.looks += 1
+                    if let left = self.leavesFrontAt, self.time >= left { return false }
                     return self.comesToFrontAtLook.map { self.looks >= $0 } ?? false
                 },
                 isUsedMeanwhile: { self.isUsed },
@@ -36,7 +47,10 @@ struct GoingBackTests {
                     self.steps.append("press \($0)")
                     self.chosen[$0] = true
                 },
-                hasFocus: { self.takesFocusAtAsk.map { self.asks >= $0 } ?? false },
+                hasFocus: {
+                    self.loseFocus()
+                    return self.takesFocusAtAsk.map { self.asks >= $0 } ?? false
+                },
                 askForFocus: {
                     self.searches += 1
                     self.time += self.timeToAsk
@@ -50,7 +64,7 @@ struct GoingBackTests {
                     self.pauses.append($0)
                     self.time += $0
                 }
-            ).go(to: window, tabs: tabs, timeForField: timeForField)
+            ).go(to: window, tabs: tabs, timeForField: timeForField, timeToKeep: timeToKeep)
         }
     }
 
@@ -119,5 +133,34 @@ struct GoingBackTests {
         app.usedAfter = steps
         #expect(await app.goBack(tabs: ["mail", "notes"]) == (steps == 0 ? .app : .window))
         #expect(app.steps == done)
+    }
+
+    @Test func aFieldThatLosesTheFocusAgainIsGivenItBack() async {
+        let app = App()
+        app.losesFocusAt = [1]
+        #expect(await app.goBack(timeToKeep: 3) == .field)
+        #expect(app.asks == 2 && app.time >= 3 && app.time < 3.5)
+        let unwatched = App()
+        unwatched.losesFocusAt = [1]
+        #expect(await unwatched.goBack() == .field)
+        #expect(unwatched.asks == 1 && unwatched.time < 1)
+    }
+
+    @Test func anAppThatKeepsTakingTheFocusAwayIsLeftAloneInTheEnd() async {
+        let app = App()
+        app.losesFocusAt = [0.5, 1, 1.5, 2, 2.5]
+        #expect(await app.goBack(timeToKeep: 4) == .window)
+        #expect(app.asks == 4)
+    }
+
+    @Test func theFocusIsNotGivenBackOnceTheUserGoesOnElsewhere() async {
+        let used = App()
+        (used.losesFocusAt, used.usedAt) = ([1], 0.5)
+        #expect(await used.goBack(timeToKeep: 3) == .field)
+        #expect(used.asks == 1 && used.time < 1)
+        let left = App()
+        (left.losesFocusAt, left.leavesFrontAt) = ([1], 0.5)
+        #expect(await left.goBack(timeToKeep: 3) == .field)
+        #expect(left.asks == 1 && left.time < 1)
     }
 }

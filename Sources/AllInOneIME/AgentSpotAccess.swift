@@ -12,7 +12,9 @@ enum AgentSpotAccess {
 
     private static let timeToRead: TimeInterval = 0.7
     private static let timeToFindBox: TimeInterval = 0.4
+    private static let timeBeforeSearch: TimeInterval = 0.4
     private static let timeForChat: TimeInterval = 6
+    private static let timeToKeepInChat: TimeInterval = 3
     private static let timeForField: TimeInterval = 1
     private static let doubleClick: TimeInterval = 0.5
 
@@ -33,12 +35,15 @@ enum AgentSpotAccess {
     }
 
     static func goBack(to spot: AgentSpot, clicked: TimeInterval) async -> Reached {
-        let readable = isReadable(spot.app)
+        let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
+        let surroundings = readable ? spot.surroundings : nil
         return await GoingBack<AXUIElement>(
             isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { isUsed(since: clicked + doubleClick) }, raise: raise, isChosen: isChosen,
-            press: { AXUIElementPerformAction($0, kAXPressAction as CFString) }, hasFocus: { hasFocus(spot) }, askForFocus: { askForFocus(spot) },
+            press: { AXUIElementPerformAction($0, kAXPressAction as CFString) }, hasFocus: { hasFocus(spot) },
+            askForFocus: { askForFocus(spot, searches: ProcessInfo.processInfo.systemUptime - start > timeBeforeSearch) },
             now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
-        ).go(to: readable ? spot.surroundings?.window : nil, tabs: readable ? spot.surroundings?.tabs ?? [] : [], timeForField: readable ? timeToLook(for: spot) : 0)
+        ).go(to: surroundings?.window, tabs: surroundings?.tabs ?? [], timeForField: readable ? timeToLook(for: spot) : 0,
+             timeToKeep: spot.pane == .unknown ? 0 : timeToKeepInChat)
     }
 
     private static func isReadable(_ app: String) -> Bool { AXIsProcessTrusted() && !FocusedField.isOwn(app: app) }
@@ -54,9 +59,9 @@ enum AgentSpotAccess {
         return spot.pane == .unknown ? focused == spot.field : pane(of: focused, in: spot.app) == spot.pane
     }
 
-    private static func askForFocus(_ spot: AgentSpot) -> Bool {
+    private static func askForFocus(_ spot: AgentSpot, searches: Bool) -> Bool {
         let known = spot.pane == .unknown || isOnScreen(spot) ? spot.field.flatMap(element) : nil
-        guard let field = known ?? box(of: spot) else { return false }
+        guard let field = known ?? (searches ? box(of: spot) : nil) else { return false }
         AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         return true
     }
