@@ -4,14 +4,28 @@ import Testing
 
 @Suite(.serialized)
 struct SelectionReplacedInAPageTests {
-    static let ways = ["com.google.Chrome", "com.apple.TextEdit"]
+    static let apps = ["com.google.Chrome", "com.tinyspeck.slackmacgap", "com.apple.TextEdit"]
 
-    @Test(arguments: ways)
+    @Test(arguments: apps)
     func theCaretComesAfterTheResultAndTypingGoesOnThere(_ app: String) throws {
         let report = try ControllerOffMainChild.run("replace-\(app)")
         #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
         #expect(report["selected"] == "", "the result is still selected: \(report)")
         #expect(report["typedOn"] == "ok 我想吃饭x then", "the next letter went in place of the result: \(report)")
+    }
+
+    @Test(arguments: apps)
+    func theCaretComesAfterAResultLongerThanTheSelection(_ app: String) throws {
+        let report = try ControllerOffMainChild.run("replace-longer-\(app)")
+        #expect(report["replaced"] == "ok a much longer answer than that then", "\(report)")
+        #expect(report["typedOn"] == "ok a much longer answer than thatx then", "the next letter went into the result: \(report)")
+    }
+
+    @Test(arguments: ["com.microsoft.VSCode", "com.google.Chrome"])
+    func theMagicKeyKeepsASelectionTheFieldDoesNotTell(_ app: String) throws {
+        let report = try ControllerOffMainChild.run("replace-untold-\(app)")
+        #expect(report["composing"] == "true", "the magic key opened no commands: \(report)")
+        #expect(report["text"] == "ok woxiangchifan then", "the selected text is gone: \(report)")
     }
 
     @Test func aSelectionThatMovedMeanwhileIsStillReplacedWhereItWas() throws {
@@ -30,7 +44,10 @@ enum SelectionReplacedHarness {
         let app: String
         var text: String
         var selection: NSRange
-        var selectsItsOldRangeAgain: Bool { app == "com.google.Chrome" }
+        var selectsItsOldRangeAgain: Bool { app == "com.google.Chrome" || app == "com.tinyspeck.slackmacgap" }
+        var marksOverItsSelection: Bool { app == "com.microsoft.VSCode" }
+        var tellsItsText = true
+        var marked: NSRange?
 
         init(app: String, text: String, selection: NSRange) {
             (self.app, self.text, self.selection) = (app, text, selection)
@@ -43,16 +60,25 @@ enum SelectionReplacedHarness {
             let inserted = (string as? NSAttributedString)?.string ?? string as? String ?? ""
             let old = selection
             let asked = replacementRange.location != NSNotFound
-            let range = asked ? replacementRange : selection
+            let range = asked ? replacementRange : marked ?? selection
+            marked = nil
             text = (text as NSString).replacingCharacters(in: range, with: inserted)
             selection = NSRange(location: range.location + (inserted as NSString).length, length: 0)
             if asked, selectsItsOldRangeAgain { selection = NSIntersectionRange(old, NSRange(location: 0, length: length16)) }
         }
-        func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {}
+        func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
+            let marking = (string as? NSAttributedString)?.string ?? string as? String ?? ""
+            let asked = replacementRange.location != NSNotFound && !marksOverItsSelection
+            let range = asked ? replacementRange : marked ?? selection
+            let length = (marking as NSString).length
+            text = (text as NSString).replacingCharacters(in: range, with: marking)
+            marked = length == 0 ? nil : NSRange(location: range.location, length: length)
+            selection = NSRange(location: range.location + length, length: 0)
+        }
         func selectedRange() -> NSRange { selection }
-        func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+        func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
-            guard range.location != NSNotFound, NSMaxRange(range) <= length16 else { return nil }
+            guard tellsItsText, range.location != NSNotFound, NSMaxRange(range) <= length16 else { return nil }
             return NSAttributedString(string: (text as NSString).substring(with: range))
         }
         func length() -> Int { length16 }
@@ -80,18 +106,40 @@ enum SelectionReplacedHarness {
     enum ReplaceRound {
         static func run(_ way: String) {
             let name = String(way.dropFirst("replace-".count))
-            let moved = name == "moved"
             OffMain.make()
-            let letters = NSRange(location: 3, length: 13)
-            let field = SelectingField(app: moved ? "com.google.Chrome" : name, text: "ok woxiangchifan then", selection: letters)
+            if let app = after("untold-", name) { return untold(app) }
+            let longer = after("longer-", name)
+            let moved = name == "moved"
+            let field = field(moved ? "com.google.Chrome" : longer ?? name)
             if moved { field.selection = NSRange(location: 0, length: 0) }
             let selected = Composer.Selection(text: "woxiangchifan", range: 3..<16)
-            OffMain.controller.perform([.replaceSelection("我想吃饭", selected)], client: field)
+            let result = longer == nil ? "我想吃饭" : "a much longer answer than that"
+            OffMain.controller.perform([.replaceSelection(result, selected)], client: field)
             OffMain.pump(0.3)
             OffMain.say("replaced", field.text)
             OffMain.say("selected", (field.text as NSString).substring(with: field.selection))
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text)
+        }
+
+        static func after(_ prefix: String, _ name: String) -> String? {
+            name.hasPrefix(prefix) ? String(name.dropFirst(prefix.count)) : nil
+        }
+
+        static func field(_ app: String) -> SelectingField {
+            SelectingField(app: app, text: "ok woxiangchifan then", selection: NSRange(location: 3, length: 13))
+        }
+
+        static func untold(_ app: String) {
+            OffMain.controller.chromiumApp = { _ in true }
+            let field = field(app)
+            field.tellsItsText = false
+            let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: 0, context: nil, characters: "~", charactersIgnoringModifiers: "~", isARepeat: false, keyCode: 50)!
+            _ = OffMain.controller.handle(key, client: field)
+            OffMain.pump(0.5)
+            OffMain.say("composing", OffMain.controller.composer.isComposing)
+            OffMain.say("text", field.text)
         }
     }
     """#

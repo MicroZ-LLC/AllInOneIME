@@ -54,6 +54,10 @@ extension AllInOneIMEInputController {
             }
         } else if composes {
             let end = untoldSelectionEnd(in: target, key: true)
+            if end != nil, CodeEditors.contains(target.bundleIdentifier()) {
+                log.notice("a key that composes beside a selection a code editor doesn't tell: nothing marked, the selection kept")
+                return
+            }
             if end != nil { untoldSelection.markedAfter = true }
             markRow(" ", replacing: end, in: target, for: "a key that composes", takenOut: true)
         } else {
@@ -157,7 +161,7 @@ extension AllInOneIMEInputController {
                 return putInAfterKey(text, range: range, in: target)
             }
             let replaced = marked == nil ? Self.replacedSelection(text, range: range, in: target) : nil
-            target.insertText(text, replacementRange: insertRange(for: text, inPlaceOf: range, in: target))
+            insertInPlace(text, of: range, in: target)
             if marking {
                 let what = "a key that puts a result in place of the selection, or after it, at the caret"
                 markRow(" ", replacing: nil, in: target, for: what, takenOut: true)
@@ -194,10 +198,16 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    private func insertRange(for text: String, inPlaceOf range: NSRange, in target: IMKTextInput) -> NSRange {
-        let appSelectsItsOldRangeAgain = chromiumApp(target.bundleIdentifier())
-        let alreadySelected = range.length > 0 && target.selectedRange() == range
-        return appSelectsItsOldRangeAgain && alreadySelected && !text.isEmpty ? Self.notFound : range
+    private func insertInPlace(_ text: String, of range: NSRange, in target: IMKTextInput) {
+        target.insertText(text, replacementRange: range)
+        let app = target.bundleIdentifier()
+        let restoresItsOldSelection = chromiumApp(app) && !FieldInfo(app: app).tellsNoField
+        guard restoresItsOldSelection, range.location != NSNotFound, !text.isEmpty else { return }
+        let end = NSRange(location: range.location + text.utf16.count, length: 0), session = fieldSession
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.fieldSession == session, self.markedRow == nil else { return }
+            target.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: end)
+        }
     }
 
     @MainActor
@@ -226,7 +236,7 @@ extension AllInOneIMEInputController {
         if let result {
             let at = keeps || range.length == 0 ? range : Self.notFound
             afterReplace?.append { controller in
-                target.insertText(result, replacementRange: at)
+                controller.insertInPlace(result, of: at, in: target)
                 if let replaced { controller.learnIfNotReplaced(result, replaced, in: target) }
             }
         }
