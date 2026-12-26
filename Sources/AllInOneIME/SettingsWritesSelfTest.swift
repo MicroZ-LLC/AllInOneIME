@@ -25,7 +25,7 @@ extension SelfTest {
                 ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(textFields)
             }
             let fields = window.contentView.map(textFields)?.filter {
-                $0.isEditable && !($0 is NSSecureTextField) && $0.placeholderString != tr("搜索设置…", "Search settings…")
+                $0.isEditable && !($0 is NSSecureTextField) && $0 !== SettingsSidebarSearch.field(in: window)
             } ?? []
             return (window, fields)
         }
@@ -267,5 +267,16 @@ extension SelfTest {
             check(FileManager.default.fileExists(atPath: image.path) && AppInsertChoice.off.label == tr("关闭", "Off"),
                   "Suggestions drawn with Terminal at Off in these apps (\(language))")
         }
+    }
+}
+
+extension SettingsSidebarSearch {
+    static func field(in window: NSWindow) -> NSTextField? {
+        func first<V: NSView>(_ view: NSView, where matches: @escaping (V) -> Bool) -> V? {
+            if let found = view as? V, matches(found) { return found }
+            return view.subviews.lazy.compactMap { first($0, where: matches) }.first
+        }
+        let split: NSSplitView? = window.contentView.flatMap { first($0) { _ in true } }
+        return split?.arrangedSubviews.first.flatMap { first($0, where: \.isEditable) }
     }
 }

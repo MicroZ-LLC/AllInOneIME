@@ -74,6 +74,12 @@ Insert's "ID only" (Suggestions), how many texts the clipboard history keeps (Co
 (`useSelection`, Advanced), and a new version's notification turned off (About).
 Then their row shows, with Restore Default. Shown or not, they work as before.
 
+**The sidebar.** It is frosted glass: the colors of the desktop, or of the window behind, show through it, in light and in
+dark. With Reduce transparency or Increase contrast on (System Settings → Accessibility → Display) it is a solid color.
+Rest the pointer on More Settings and its five groups show beside it; a click on one opens that group, and a click on More
+Settings itself opens the page that lists them, also from inside a group. In the same way, a click on Commands goes back to
+it from Agent or Notes.
+
 **Icons only.** The sidebar button in the title bar, right of the close, minimize and zoom buttons (or `⌃⌘S`), shrinks
 the sidebar to the pages' icons and gives the page the room; the same button or keys show the names again. The window
 keeps its size. Point at an icon for its page's name. A page's dot and the number of updates at Commands stay, on the

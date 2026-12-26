@@ -136,6 +136,7 @@ struct SettingsSidebarSearch: View {
     let submit: () -> Void
     let move: (Int) -> KeyPress.Result
     @FocusState private var focused: Bool
+    @State private var composing = false
 
     var body: some View {
         if sidebar.isFull { field } else { button }
@@ -144,8 +145,15 @@ struct SettingsSidebarSearch: View {
     private var field: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField(tr("搜索设置…", "Search settings…"), text: $sidebar.query)
+            TextField("", text: $sidebar.query)
                 .textFieldStyle(.plain)
+                .accessibilityLabel(tr("搜索设置…", "Search settings…"))
+                .overlay(alignment: .leading) {
+                    if sidebar.query.isEmpty, !composing {
+                        Text(tr("搜索设置…", "Search settings…")).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1)
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
                 .focused($focused)
                 .onSubmit(submit)
                 .onKeyPress(.upArrow) { move(-1) }
@@ -162,7 +170,19 @@ struct SettingsSidebarSearch: View {
             }
         }
         .modifier(SettingsSearchCapsule())
-        .onChange(of: focused) { if !focused { sidebar.searchLeft() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSControl.textDidChangeNotification).receive(on: RunLoop.main)) { change in
+            composing = focused && Self.isComposing(change)
+        }
+        .onChange(of: focused) {
+            guard !focused else { return }
+            composing = false
+            sidebar.searchLeft()
+        }
+    }
+
+    private static func isComposing(_ change: Notification) -> Bool {
+        guard let editor = change.userInfo?["NSFieldEditor"] as? NSTextView else { return false }
+        return editor.hasMarkedText() && !editor.string.isEmpty
     }
 
     private var button: some View {
@@ -182,11 +202,22 @@ struct SettingsSidebarSearch: View {
 }
 
 struct SettingsSearchCapsule: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var fill: Color {
+        guard SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) == .glass else {
+            return Color(nsColor: .controlBackgroundColor)
+        }
+        return Color.white.opacity(scheme == .dark ? 0.14 : 0.5)
+    }
+
     func body(content: Content) -> some View {
         content
             .frame(minHeight: 16)
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Capsule().fill(Color(nsColor: .controlBackgroundColor).opacity(0.75)))
+            .background(Capsule().fill(fill))
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
             .padding(.horizontal, 12)
@@ -198,7 +229,16 @@ struct SettingsSidebarRow: View {
     let worst: Doctor.Status?
     let updates: Int
     let full: Bool
+    var selected = false
     var language = UIText.language
+
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var ink: Color {
+        guard selected else { return .primary }
+        return Color(nsColor: SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency).chosenInk)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -206,21 +246,21 @@ struct SettingsSidebarRow: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .badge(full ? updates : 0)
         .help(full ? "" : page.title)
     }
 
     private var named: some View {
         Label {
             HStack {
-                Text(page.title).font(.system(size: 13.5)).lineLimit(1).padding(.leading, 4)
+                Text(page.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(ink).lineLimit(1).padding(.leading, 4)
                 Spacer(minLength: 4)
                 if let worst { dot(worst).padding(.trailing, 5) }
+                if updates > 0 { count.padding(.trailing, 5) }
             }
         } icon: {
             icon
         }
-        .accessibilityLabel(problemLabel)
+        .accessibilityLabel(spokenLabel)
     }
 
     private var iconOnly: some View {
@@ -233,29 +273,38 @@ struct SettingsSidebarRow: View {
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(updates > 0 ? problemLabel + tr("：", ": ") + ExtensionSourceText.updates(updates) : problemLabel)
+            .accessibilityLabel(spokenLabel)
     }
 
     @ViewBuilder private var icon: some View {
         if page == .about {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26).accessibilityHidden(true)
         } else {
-            IconTile(icon: page.icon, size: 24)
+            Image(systemName: page.outlineSymbol).font(.system(size: 15, weight: .medium)).foregroundStyle(ink)
+                .frame(width: 26, height: 24).accessibilityHidden(true)
         }
     }
 
     private func dot(_ status: Doctor.Status) -> some View {
-        Circle().fill(TroubleshootSheet.color(status)).frame(width: 8, height: 8).accessibilityHidden(true)
+        Circle().fill(TroubleshootSheet.color(status)).frame(width: 8, height: 8)
+            .background(Circle().fill(.white).padding(-1.5))
+            .accessibilityHidden(true)
     }
 
     private var count: some View {
         Text("\(updates)").font(.system(size: 9, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
             .padding(.horizontal, 3.5).frame(minWidth: 13, minHeight: 13)
-            .background(Capsule().fill(Color(nsColor: .systemGray)))
+            .background(Capsule().fill(Color(white: 0.38)))
             .fixedSize()
+            .accessibilityHidden(true)
     }
 
-    private var problemLabel: String {
+    private var spokenLabel: String {
+        let label = Self.spoken(page, worst)
+        return updates > 0 ? label + tr("：", ": ") + ExtensionSourceText.updates(updates) : label
+    }
+
+    static func spoken(_ page: SettingsPage, _ worst: Doctor.Status?) -> String {
         guard let worst else { return page.title }
         return page.title + tr("：", ": ") + (worst == .problem ? tr("有问题", "Has a problem") : tr("有提醒", "Has a warning"))
     }
