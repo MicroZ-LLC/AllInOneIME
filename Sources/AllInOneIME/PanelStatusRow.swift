@@ -4,12 +4,13 @@ import AppKit
 import SwiftUI
 
 struct StatusRow: View {
-    enum Mark { case coming, arrived, working, done, needsYou }
+    enum Mark { case coming, arrived, working, done, cutShort, needsYou }
 
     let title: String
     let mark: Mark
     let ago: String?
     let line: String?
+    var goesBack = false
 
     var body: some View {
         HStack(spacing: 9) {
@@ -20,6 +21,7 @@ struct StatusRow: View {
             }
             Spacer(minLength: 4)
             if let ago { Text(ago).font(.system(size: 11)).panelInk(.quiet).lineLimit(1).layoutPriority(1) }
+            if goesBack { Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .semibold)).panelInk(.quiet) }
         }
         .panelRow()
     }
@@ -28,6 +30,8 @@ struct StatusRow: View {
 }
 
 extension StatusRow.Mark {
+    init(_ task: AgentTaskRow) { self = task.isCutShort ? .cutShort : Self(task.progress, returns: task.returns) }
+
     init(_ progress: AgentSession.Progress, returns: AgentTaskReturn? = nil) {
         switch (progress, returns?.stage) {
         case (.needsYou, _): self = .needsYou
@@ -56,6 +60,7 @@ struct StatusMark: View {
         case .arrived: caret
         case .working: WorkingRing()
         case .done: Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).panelInk(.done)
+        case .cutShort: Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).panelInk(.failed)
         case .needsYou: Image(systemName: "circle.fill").font(.system(size: 8)).panelInk(.waiting)
         }
     }

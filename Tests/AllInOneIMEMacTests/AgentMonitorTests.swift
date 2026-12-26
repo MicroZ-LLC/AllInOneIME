@@ -11,6 +11,12 @@ struct AgentMonitorTests {
         #expect(report["body"] == "It timed out.", "\(report)")
     }
 
+    @Test func aTaskThatAnsweredWithAnEmojiAloneIsToldAsDone() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-emoji")
+        #expect(report["listed"] == "done,working,working,working,done,working", "Claude Code calls it working for good: \(report)")
+        #expect(report["told"] == "done,done" && report["bodies"] == "1\u{FE0F}\u{20E3},\u{1F44D}", "\(report)")
+    }
+
     @Test func tasksThatEndTogetherAreAllKeptUntilTheirResultsAreIn() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-together")
         #expect(report["fewestSaved"] == "2", "quitting now loses a result: \(report)")
@@ -56,6 +62,16 @@ struct AgentMonitorTests {
         #expect(report["saved"] == "0" && report["timedOut"] == nil, "what was asked is kept with its result in its box: \(report)")
         #expect(report["holdsUpdatesOff"] == "false", "\(report)")
         #expect(report["listedAfterRestart"] == "putIn", "after an update it is listed with the tasks that never come back: \(report)")
+    }
+
+    @Test func aTaskGoesBackToWhereItWasAskedAlsoAfterARestart() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-goes-back")
+        let slack = "slack://channel?team=T024BE7LD&id=D024BE91L"
+        #expect(report["opened"] == "\(slack) field. com.apple.Notes field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap field. terminal.",
+                "Terminal is for a question of Claude's, an app that is gone and a place nobody knows; a chat still shown isn't opened anew: \(report)")
+        #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
+        #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
+        #expect(report["listed"] == "30 none", "\(report)")
     }
 
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
@@ -106,9 +122,11 @@ enum AgentMonitorHarness {
             switch way {
             case "agent-monitor-told": toldAsEnded()
             case "agent-monitor-untold": untold()
+            case "agent-monitor-emoji": answeredWithAnEmoji()
             case "agent-monitor-forgets": forgetsOld()
             case "agent-monitor-late": tooLateForItsBox()
             case "agent-monitor-put": putInAtOnce()
+            case "agent-monitor-goes-back": goesBack()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
             case "agent-monitor-off-for-a-day": offForADay()
@@ -164,6 +182,31 @@ enum AgentMonitorHarness {
             poll(monitor, untilTold: 4)
             AgentReturnRound.say("told", titles)
             AgentReturnRound.say("body", told.dropFirst().first?.body ?? "none")
+        }
+
+        static func answeredWithAnEmoji() {
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            let tasks = [("aaaaaaa1", "\u{1F44D}", "end_turn", "idle"), ("aaaaaaa2", "Done.", "end_turn", "idle"),
+                         ("aaaaaaa3", "\u{1F44D}", "end_turn", "busy"), ("aaaaaaa4", "\u{1F44D}", "tool_use", "idle"),
+                         ("aaaaaaa5", "1\u{FE0F}\u{20E3}", "end_turn", "idle"), ("aaaaaaa6", "\u{1F44D}", "end_turn", "idle")]
+            start(tasks.map { $0.0 }, with: monitor)
+            end(tasks.map { ($0.0, "working") })
+            let transcripts = ClaudeAgents.projectsRoot.appendingPathComponent("agent", isDirectory: true)
+            for (id, reply, stop, _) in tasks {
+                let answer = #"{"type":"assistant","message":{"stop_reason":""# + stop + #"","content":[{"type":"text","text":""# + reply + #""}]}}"#
+                let last = id == "aaaaaaa6" ? #"{"type":"user","mess"# : #"{"type":"system","subtype":"turn_duration"}"#
+                let lines = [#"{"type":"user","message":{"content":"Say yes"}}"#, answer, last]
+                try? Data(lines.joined(separator: "\n").utf8).write(to: transcripts.appendingPathComponent(id + ".jsonl"))
+            }
+            let sessions = tasks.map { AgentSession(id: $0.0, sessionId: $0.0, status: $0.3, state: "working") }
+            try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+            AgentReturnRound.wait {
+                let listed = ((try? await monitor.list()) ?? []).sorted { $0.session.shortID < $1.session.shortID }
+                AgentReturnRound.say("listed", listed.map { $0.session.progress == .done ? "done" : "working" }.joined(separator: ","))
+            }
+            poll(monitor, untilTold: 2)
+            AgentReturnRound.say("told", titles)
+            AgentReturnRound.say("bodies", told.map(\.body).sorted().joined(separator: ","))
         }
 
         static func untold() {
@@ -262,6 +305,68 @@ enum AgentMonitorHarness {
             let restarted = AgentReturnKeeper()
             _ = AgentMonitor(host: host, keeper: restarted)
             AgentReturnRound.say("listedAfterRestart", restarted.shown["aaaaaaa1"].map { "\($0.stage)" } ?? "none")
+        }
+
+        static let steps = Locked(initialState: [String]())
+        static func step(_ step: String) { steps.withLock { $0.append(step) } }
+
+        static let stillShown = AgentPane.thread("C024BE91L-1766700000.000100", in: "T024BE7LD")
+
+        static func spots() -> AgentSpots {
+            let (steps, stillShown) = (steps, stillShown)
+            return AgentSpots(AgentSpotReaders(frontmost: { nil }, surroundings: { _ in nil }, isOnScreen: { $0.pane == stillShown }, openLink: { link, done in
+                step(link.absoluteString)
+                done(true)
+            }, openApp: { app, done in
+                step(app)
+                done(app != "com.example.gone")
+            }, goBack: { spot in
+                steps.withLock { $0.append(spot.field == nil ? "app." : "field.") }
+                return .app
+            }, load: { saved["agentSpots"] }, store: { saved["agentSpots"] = $0 }))
+        }
+
+        static func open(_ ids: [String], with spots: AgentSpots) -> String {
+            var terminal = host
+            terminal.openTerminal = { _, _ in step("terminal.") }
+            let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
+            steps.withLock { $0 = [] }
+            AgentReturnRound.wait {
+                _ = try? await monitor.list()
+                for (count, id) in ids.enumerated() {
+                    monitor.open(id)
+                    while steps.withLock({ $0.filter { $0.hasSuffix(".") }.count }) == count { try? await Task.sleep(for: .milliseconds(5)) }
+                }
+            }
+            return steps.withLock { $0.joined(separator: " ") }
+        }
+
+        static func mark(_ asked: [(id: String, spot: AgentSpot)], in spots: AgentSpots) {
+            let changes = Locked(initialState: 0)
+            let observer = NotificationCenter.default.addObserver(forName: .allInOneIMEAgentSpotsChanged, object: spots, queue: .main) { _ in
+                changes.withLock { $0 += 1 }
+            }
+            for (id, spot) in asked { spots.mark(spot)(id) }
+            AgentReturnRound.wait { while changes.withLock({ $0 }) < asked.count { try? await Task.sleep(for: .milliseconds(5)) } }
+            NotificationCenter.default.removeObserver(observer)
+        }
+
+        static func goesBack() {
+            let (round, box) = (AgentReturnRound.self, FieldIdentity(element: "A" as CFString))
+            let asked = [("aaaaaaa1", AgentSpot(app: round.slack, pane: .chat("D024BE91L", in: "T024BE7LD"), field: box)),
+                         ("aaaaaaa2", AgentSpot(app: "com.apple.Notes", field: box)), ("aaaaaaa3", AgentSpot(app: "com.apple.Notes", field: box)),
+                         ("aaaaaaa4", AgentSpot(app: "com.example.gone", field: box)),
+                         ("aaaaaaa5", AgentSpot(app: round.slack, pane: stillShown, field: box))]
+            let ids = asked.map(\.0) + ["aaaaaaa6"]
+            end(ids.map { ($0, $0 == "aaaaaaa3" ? "blocked" : "done") })
+            let spots = spots()
+            mark(asked, in: spots)
+            round.say("opened", open(ids, with: spots))
+            round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
+            let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
+            round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
+            mark((1...30).map { ("newer\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
+            round.say("listed", "\(spots.ids.count) \(spots.app(of: "aaaaaaa1") ?? "none")")
         }
 
         static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {

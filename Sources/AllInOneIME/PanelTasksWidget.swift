@@ -42,12 +42,21 @@ struct TasksWidget: View {
         let comesBack = group.kind == .returning
         return PanelBlock(title: group.heading, symbol: comesBack ? "character.cursor.ibeam" : "terminal", ground: comesBack ? .comesBack : .plain) {
             VStack(alignment: .leading, spacing: 0) {
-                if group.rows.isEmpty { WidgetLine(text: UIText.triggered(group.emptyLine, trigger: panel.commandTrigger)) }
+                if group.rows.isEmpty { empty(group) }
                 let folded = opened.contains(group.kind) ? 0 : group.rows.count - group.shown
                 ForEach(group.rows.dropLast(folded)) { row in task(row) }
                 if folded > 0 { more(folded, of: group.kind) }
             }
         }
+    }
+
+    private func empty(_ group: AgentTaskList.Group) -> some View {
+        let line = group.emptyLine(agentRunsInBackground: LiveConfig.current.agentRunsInBackground)
+        return WidgetLine(text: UIText.triggered(line, trigger: panel.commandTrigger))
+    }
+
+    private func inTerminal(_ row: AgentTaskRow) -> PanelRowAction {
+        PanelRowAction(label: tr("在终端里打开", "Open in Terminal")) { panel.click { panel.openInTerminal(row) } }
     }
 
     private func more(_ count: Int, of kind: AgentTaskList.Group.Kind) -> some View {
@@ -81,16 +90,17 @@ struct TasksWidget: View {
 
     private func task(_ row: AgentTaskRow) -> some View {
         let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
-        let line = row.returns?.line ?? row.reply
+        let hint = row.goesBack ? tr("回到交代它的地方", "Goes back to where you asked") : tr("在终端里打开", "Opens it in Terminal")
         return Button { panel.click { panel.open(row) } } label: {
-            StatusRow(title: row.title, mark: StatusRow.Mark(row.progress, returns: row.returns), ago: ago, line: line)
+            StatusRow(title: row.title, mark: StatusRow.Mark(row), ago: ago, line: row.line, goesBack: row.goesBack)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, line].compactMap { $0 }
+        .accessibilityLabel([row.title, row.isCutShort ? nil : FloatingPanel.progressName(row.progress), ago, row.line].compactMap { $0 }
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
-        .swipeable(.task(row.id), in: panel, scheme: scheme)
+        .accessibilityHint(hint)
+        .help(hint)
+        .swipeable(.task(row.id), in: panel, scheme: scheme, also: row.goesBack ? inTerminal(row) : nil)
     }
 }

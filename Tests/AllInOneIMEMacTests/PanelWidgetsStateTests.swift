@@ -32,6 +32,19 @@ struct PanelWidgetsStateTests {
         #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
     }
 
+    @Test func aTaskGoesBackToWhereItWasAskedOrToTerminalOnRequest() throws {
+        let report = try report()
+        #expect(report["spots.listed"] == "true", "the open panel doesn't learn where a task was asked: \(report["output"] ?? "")")
+        #expect(report["spots.opened"] == "true", "a click and Open in Terminal do the same: \(report["output"] ?? "")")
+        #expect(report["spots.answered"] == "true", "a question of Claude's isn't shown where it is answered: \(report["output"] ?? "")")
+    }
+
+    @Test func aFailedTaskDoesNotLookDone() throws {
+        let report = try report()
+        #expect(report["cutShort.steady"] == "true", "the same list is drawn differently each time: \(report["output"] ?? "")")
+        #expect(report["cutShort.differs"] == "true", "a failed task is drawn as a finished one: \(report["output"] ?? "")")
+    }
+
     @Test func theWeekCardReadsThroughDashboardSources() throws {
         let report = try report()
         #expect(report["week.first"] == "true", "the card's numbers aren't the sources' value: \(report["output"] ?? "")")
@@ -148,6 +161,20 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     }
     _ = pump(0.3) { false }
     return panel.listHeight
+}
+
+@MainActor func picture(taskState state: String) -> Data? {
+    let stand = standIns()
+    stand.sessions = [AgentSession(id: "e5f6a7b8", sessionId: "e5f6a7b8", name: "Clean the logs", state: state,
+                                   startedAt: stand.now.timeIntervalSince1970 * 1000 - 3_600_000)]
+    let panel = shown(stand.sources)
+    defer { panel.closeDropDown() }
+    guard pump(3, until: { if case let .list(rows) = panel.tasks { rows.count == 1 } else { false } }),
+          pump(1, until: { panel.listHeight > 0 && panel.window?.frame.height == panel.height }),
+          !pump(0.3, until: { false }), let view = panel.window?.contentView,
+          let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+    view.cacheDisplay(in: view.bounds, to: rep)
+    return rep.tiffRepresentation
 }
 
 /// `measured(height:)` on a panel dropped down and laid out.
@@ -290,6 +317,10 @@ MainActor.assumeIsolated {
     }
     many.closeDropDown()
 
+    let (doneOnce, doneAgain, failedOnce) = (picture(taskState: "done"), picture(taskState: "done"), picture(taskState: "failed"))
+    say("cutShort.steady", doneOnce != nil && doneOnce == doneAgain)
+    say("cutShort.differs", failedOnce != nil && failedOnce != doneOnce)
+
     let returning = standIns()
     returning.returns = ["e5f6a7b8": .putIn]
     let grouped = shown(returning.sources)
@@ -315,6 +346,25 @@ MainActor.assumeIsolated {
         guard case let .list(rows) = grouped.tasks else { return false }
         return AgentTaskList.groups(rows).map(\.rows.count) == [2, 0]
     } && returning.agentLooks == looksBefore)
+    returning.askedIn = ["a1b2c3d4": "com.apple.Notes"]
+    NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: nil)
+    say("spots.listed", pump(1) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return rows.filter(\.goesBack).map(\.id) == ["a1b2c3d4"]
+    })
+    if case let .list(rows) = grouped.tasks, let row = rows.first(where: \.goesBack) {
+        grouped.open(row)
+        grouped.openInTerminal(row)
+    }
+    say("spots.opened", returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal == ["a1b2c3d4"])
+    returning.sessions = [AgentSession(id: "asks", sessionId: "asks", state: "blocked", startedAt: returning.now.timeIntervalSince1970 * 1000)]
+    returning.askedIn = ["asks": "com.apple.Notes"]
+    grouped.refresh()
+    say("spots.answered", pump(3) {
+        guard case let .list(rows) = grouped.tasks, let row = rows.first, row.id == "asks" else { return false }
+        grouped.open(row)
+        return true
+    } && returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal == ["a1b2c3d4", "asks"])
     grouped.closeDropDown()
 
     let busy = standIns()
