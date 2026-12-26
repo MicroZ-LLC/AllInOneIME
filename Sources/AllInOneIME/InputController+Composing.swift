@@ -91,6 +91,8 @@ extension AllInOneIMEInputController {
             }
         } else if let target, let end = untoldSelectionEnd(in: target, key: false) {
             return putInAfter(text, end: end, marking: marking, in: target)
+        } else if let target, pastesHistoryRow(text, marking: marking, in: target) {
+            return false
         } else if marking, let target, text.utf16.count < 2 {
             markRow(text, replacing: nil, in: target, for: "a row put in by a key")
         } else {
@@ -199,9 +201,19 @@ extension AllInOneIMEInputController {
 
     @MainActor
     private func insertInPlace(_ text: String, of range: NSRange, in target: IMKTextInput) {
+        if undoesTypedTextByWord(target), !text.isEmpty, range.length > 0, target.selectedRange() == range {
+            markRow(" ", replacing: range, in: target, for: "a result in place of a code editor's selection", thenPutting: text)
+            return commitRow()
+        }
         target.insertText(text, replacementRange: range)
         guard range.location != NSNotFound, let app = target.bundleIdentifier(), chromiumApp(app), !FieldInfo(app: app).tellsNoField else { return }
         ResultCaret.placeAfter(text, in: app, wakesTree: wakesTree(app))
+    }
+
+    @MainActor
+    private func undoesTypedTextByWord(_ target: IMKTextInput) -> Bool {
+        let app = target.bundleIdentifier()
+        return CodeEditors.contains(app) && chromiumApp(app)
     }
 
     @MainActor
@@ -223,6 +235,11 @@ extension AllInOneIMEInputController {
         let read = there.flatMap { $0.isEmpty ? nil : $0 }
         let keeps = result != nil && read.map { ($0 as NSString).length == range.length } == true
         let replaced = keeps ? result.flatMap { Self.replacedSelection($0, range: range, in: target) } : nil
+        if keeps, let result, undoesTypedTextByWord(target), target.selectedRange() == range {
+            markRow(" ", replacing: range, in: target, for: "a key that puts a result in place of a code editor's selection", thenPutting: result)
+            if let replaced { learnIfNotReplaced(result, replaced, in: target) }
+            return false
+        }
         let what = result != nil ? "a key that puts a result in place of the selection, or after it"
             : atCaret ? "a key that types a result out after the selection" : "a key that types a result out in place of the selection"
         markRow(read ?? " ", replacing: inPlace ? range : nil, in: target, for: what, takenOut: !keeps)

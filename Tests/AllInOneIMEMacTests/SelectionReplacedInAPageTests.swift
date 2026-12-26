@@ -44,6 +44,32 @@ struct SelectionReplacedInAPageTests {
         #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
     }
 
+    @Test(arguments: ["replace-longer-com.microsoft.VSCode", "replace-bykey-com.microsoft.VSCode"])
+    func aCodeEditorTakesTheWholeResultBackInOneUndo(_ way: String) throws {
+        let report = try ControllerOffMainChild.run(way)
+        #expect(report["replaced"] == "ok a much longer answer than that then", "\(report)")
+        #expect(report["undoSteps"] == "1", "undone word by word: \(report)")
+    }
+
+    @Test func aCodeEditorThatWasStartingTellsItsSelectionLater() throws {
+        let report = try ControllerOffMainChild.run("replace-starting")
+        #expect(report["early"] == "none", "the app told its field too early for this test: \(report)")
+        #expect(report["later"] == "woxiangchifan", "the selection is still not known: \(report)")
+        #expect(report["asked"] == "3", "asked again after an answer, or not at all: \(report)")
+    }
+
+    @Test(arguments: ["", "ok "])
+    func theCaretComesAfterARowOfHistoryWithLineBreaks(_ before: String) throws {
+        let report = try ControllerOffMainChild.run("replace-history-\(before)")
+        #expect(report["shown"] == "true", "clipboard history didn't open: \(report)")
+        #expect(report["typedOn"] == before + "alpha one|beta two|gamma threex", "\(report)")
+    }
+
+    @Test func aRowOfHistoryIsInsertedWhereTheClipboardCannotBeKept() throws {
+        let report = try ControllerOffMainChild.run("replace-history-unkept")
+        #expect(report["text"] == "alpha one|beta two|gamma three", "\(report)")
+    }
+
     @Test func aSelectionThatMovedMeanwhileIsStillReplacedWhereItWas() throws {
         let report = try ControllerOffMainChild.run("replace-moved")
         #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
@@ -83,6 +109,7 @@ enum SelectionReplacedHarness {
         var marksOverItsSelection: Bool { app == "com.microsoft.VSCode" }
         var tellsItsText = true
         var marked: NSRange?
+        var undoSteps = 0
 
         init(app: String, text: String, selection: NSRange) {
             (self.app, self.text, self.selection) = (app, text, selection)
@@ -95,10 +122,16 @@ enum SelectionReplacedHarness {
             let inserted = (string as? NSAttributedString)?.string ?? string as? String ?? ""
             let asked = replacementRange.location != NSNotFound
             let range = asked ? replacementRange : marked ?? selection
+            undoSteps = marked == nil ? inserted.split(separator: " ").count : 1
             marked = nil
             text = (text as NSString).replacingCharacters(in: range, with: inserted)
             selection = NSRange(location: range.location + (inserted as NSString).length, length: 0)
+            if app == "com.tinyspeck.slackmacgap" { selection.location -= inserted.filter(\.isNewline).count }
             if asked, selectsWhatItsRangeTook { selection = NSRange(location: range.location, length: (inserted as NSString).length) }
+        }
+        func paste(_ pasted: String) {
+            text = (text as NSString).replacingCharacters(in: selection, with: pasted)
+            selection = NSRange(location: selection.location + (pasted as NSString).length, length: 0)
         }
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
             let marking = (string as? NSAttributedString)?.string ?? string as? String ?? ""
@@ -144,7 +177,10 @@ enum SelectionReplacedHarness {
             OffMain.make()
             OffMain.controller.chromiumApp = { $0 != "com.apple.TextEdit" }
             if let app = after("untold-", name) { return untold(app) }
-            let longer = after("longer-", name)
+            if name == "starting" { return starting() }
+            if let before = after("history-", name) { return history(before) }
+            let byKey = after("bykey-", name)
+            let longer = after("longer-", name) ?? byKey
             let moved = name == "moved"
             let field = field(moved || ["elsewhere", "left"].contains(name) ? "com.google.Chrome" : longer ?? name)
             tellSelection(of: field)
@@ -152,13 +188,77 @@ enum SelectionReplacedHarness {
             if moved { field.selection = NSRange(location: 0, length: 0) }
             let selected = Composer.Selection(text: "woxiangchifan", range: 3..<16)
             let result = longer == nil ? "我想吃饭" : "a much longer answer than that"
-            OffMain.controller.perform([.replaceSelection(result, selected)], client: field)
+            if byKey == nil {
+                OffMain.controller.perform([.replaceSelection(result, selected)], client: field)
+            } else {
+                OffMain.controller.replaceRange(result, range: 3..<16, in: field, duringKey: true, marking: true)
+            }
             if name == "elsewhere" { field.selection = NSRange(location: 3, length: 2) }
             OffMain.pump(0.8)
             OffMain.say("replaced", field.text)
+            OffMain.say("undoSteps", field.undoSteps)
             OffMain.say("selected", (field.text as NSString).substring(with: field.selection))
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text)
+        }
+
+        static func press(_ characters: String, _ plain: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags, _ field: SelectingField) {
+            let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: plain,
+                                       isARepeat: false, keyCode: code)!
+            _ = OffMain.controller.handle(key, client: field)
+        }
+
+        static func starting() {
+            let count = OffMainCount()
+            AllInOneIMEInputController.focusedFieldReaders.isSecure = { _ in
+                count.add("asked")
+                return count.get("asked") < 3 ? nil : false
+            }
+            OffMain.controller.electronApp = { _ in true }
+            let field = field("com.microsoft.VSCode")
+            OffMain.controller.clientOverride = field
+            OffMain.controller.activateServer(field)
+            OffMain.pump(0.3)
+            func selectionTold() -> String {
+                press("@", "@", 19, .shift, field)
+                let told = OffMain.controller.composer.selection?.text ?? "none"
+                press("\u{1B}", "\u{1B}", 53, [], field)
+                OffMain.pump(0.1)
+                (field.text, field.selection) = ("ok woxiangchifan then", NSRange(location: 3, length: 13))
+                return told
+            }
+            OffMain.say("early", selectionTold())
+            OffMain.pump(4)
+            OffMain.say("later", selectionTold())
+            OffMain.say("asked", count.get("asked"))
+        }
+
+        static func history(_ name: String) {
+            let lines = "alpha one\nbeta two\ngamma three", kept = name != "unkept"
+            let field = SelectingField(app: "com.tinyspeck.slackmacgap", text: kept ? name : "", selection: NSRange(location: 0, length: 0))
+            field.selection.location = field.length16
+            let controller = OffMain.controller!
+            controller.passwordField = { false }
+            controller.services.clipboardHistory = ClipboardHistoryServices(
+                state: { .recording }, items: { [ClipboardHistoryItem(text: lines, copiedAt: Date())] }, canPassPasteKey: { true })
+            controller.peekClipboard = { .text(lines) }
+            controller.canPasteInTerminal = { true }
+            controller.pasteInTerminal = { text in
+                if kept { field.paste(text) }
+                return kept
+            }
+            controller.clientOverride = field
+            controller.activateServer(field)
+            OffMain.pump(0.3)
+            press("\u{16}", "v", 9, .control, field)
+            OffMain.say("shown", OffMain.pump(3) { controller.session.clipboardShown })
+            OffMain.pump(0.2)
+            press("\r", "\r", 36, [], field)
+            OffMain.pump(0.5)
+            OffMain.say("text", field.text.replacingOccurrences(of: "\n", with: "|"))
+            field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+            OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
         }
 
         static func tellSelection(of field: SelectingField) {

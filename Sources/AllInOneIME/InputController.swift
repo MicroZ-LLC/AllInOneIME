@@ -94,7 +94,8 @@ final class AllInOneIMEInputController: IMKInputController {
         var takenOut = false
         var caret: (back: Int, after: String?)?
     }
-    private var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
+    var clipboardWasShown = false
+    var pastedOver: (range: NSRange, text: String, fieldSession: Int)?
     var selectionMarked: (range: NSRange, text: String)?
     var pendingReplace: Task<Void, Never>?
     var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
@@ -538,6 +539,7 @@ final class AllInOneIMEInputController: IMKInputController {
         if tookKey, let target { keepFromTerminal(target) }
         keepAlive = session.waitsForPage ? self : nil
         noteUntoldSelection()
+        clipboardWasShown = session.clipboardShown
         if composer.translateMode != nil { scheduleChipRefresh() }
     }
 
@@ -560,10 +562,11 @@ final class AllInOneIMEInputController: IMKInputController {
     }
 
     @MainActor
-    func markRow(_ text: String, replacing range: NSRange?, in client: IMKTextInput, for what: String, takenOut: Bool = false) {
+    func markRow(_ text: String, replacing range: NSRange?, in client: IMKTextInput, for what: String, takenOut: Bool = false,
+                 thenPutting result: String? = nil) {
         let length = (text as NSString).length
         client.setMarkedText(text, selectionRange: NSRange(location: length, length: 0), replacementRange: range ?? Self.notFound)
-        markedRow = MarkedRow(text: text, client: client, fieldSession: fieldSession, takenOut: takenOut)
+        markedRow = MarkedRow(text: result ?? text, client: client, fieldSession: fieldSession, takenOut: takenOut)
         DispatchQueue.main.async { [weak self] in self?.commitRow() }
         let place = range.map { " in place of \($0.length)" } ?? " at the caret"
         log.notice("\(what, privacy: .public): marked until the key is done (\(length, privacy: .public) UTF-16 units\(place, privacy: .public))")
@@ -591,29 +594,6 @@ final class AllInOneIMEInputController: IMKInputController {
             row.client.insertText(row.text, replacementRange: Self.notFound)
         }
         if let caret = row.caret { moveCaret(back: caret.back, after: caret.after, in: row.client) }
-    }
-
-    @MainActor
-    private func clipboardPanelFits(in client: IMKTextInput?) -> Bool {
-        guard let client, marksRow(in: client) else { return true }
-        guard Self.keyMark(in: client) != nil else {
-            log.notice("⌃V in a Chromium or Electron app: no clipboard history here (the field tells no caret, or doesn't read back what is there)")
-            return false
-        }
-        return true
-    }
-
-    @MainActor
-    func takePastedOver(in client: IMKTextInput) -> NSRange? {
-        guard let over = pastedOver else { return nil }
-        pastedOver = nil
-        let caret = client.selectedRange()
-        guard over.fieldSession == fieldSession, caret.location == NSMaxRange(over.range), caret.length == 0,
-              client.attributedSubstring(from: over.range)?.string == over.text else {
-            log.notice("a row of clipboard history: the selection its panel opened over changed since; at the caret instead")
-            return nil
-        }
-        return over.range
     }
 
     @MainActor
