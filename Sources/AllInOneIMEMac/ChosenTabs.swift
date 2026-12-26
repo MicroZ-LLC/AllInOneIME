@@ -3,35 +3,38 @@ import Foundation
 
 public struct ChosenTabs<Tree: AccessibilityTree> {
     private static var levels: Int { 60 }
-    private static var depth: Int { 7 }
+    private static var depth: Int { 10 }
     private static var tab: String { "AXTabButton" }
 
     private let tree: Tree
     private let isChosen: (Tree.Element) -> Bool
     private var elementsLeft: Int
 
-    public init(in tree: Tree, elements: Int = 1200, isChosen: @escaping (Tree.Element) -> Bool) {
+    public init(in tree: Tree, elements: Int = 1000, isChosen: @escaping (Tree.Element) -> Bool) {
         self.tree = tree
         self.isChosen = isChosen
         elementsLeft = elements
     }
 
-    public mutating func outermostFirst(around field: Tree.Element) -> [Tree.Element] {
-        var found: [Tree.Element] = [], inside = field, foundInPage = false
+    public mutating func inWindow(_ window: Tree.Element) -> [Tree.Element] { onlyOne(of: chosen(under: window, depth: 0)) }
+
+    public mutating func inPagesOutermostFirst(around field: Tree.Element) -> [Tree.Element] {
+        var found: [Tree.Element] = [], nearest: [Tree.Element] = [], inside = field
         for _ in 0..<Self.levels {
             guard !tree.timeUp, elementsLeft > 0, let parent = tree.parent(of: inside) else { break }
+            if nearest.isEmpty { nearest = chosen(beside: inside, in: parent) }
             let role = tree.string(parent, kAXRoleAttribute)
-            if !foundInPage {
-                let tabs = chosen(beside: inside, in: parent)
-                found = tabs + found
-                foundInPage = !tabs.isEmpty
+            if role == webAreaRole {
+                found = onlyOne(of: nearest) + found
+                nearest = []
             }
-            if role == webAreaRole { foundInPage = false }
             if role == kAXWindowRole { break }
             inside = parent
         }
         return found
     }
+
+    private func onlyOne(of tabs: [Tree.Element]) -> [Tree.Element] { tabs.count == 1 ? tabs : [] }
 
     private mutating func chosen(beside element: Tree.Element, in parent: Tree.Element) -> [Tree.Element] {
         var tabs: [Tree.Element] = []
