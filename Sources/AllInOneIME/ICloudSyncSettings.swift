@@ -209,6 +209,6 @@ struct ICloudSyncSection: View {
 
     private static func openFirst(of panes: [URL]) {
         guard let pane = panes.first else { return }
-        NSWorkspace.shared.openWithoutWaiting(pane) { openFirst(of: Array(panes.dropFirst())) }
+        NSWorkspace.shared.openWithoutWaiting(pane, failed: { openFirst(of: Array(panes.dropFirst())) })
     }
 }
