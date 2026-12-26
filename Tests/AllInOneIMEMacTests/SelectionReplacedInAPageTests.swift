@@ -51,6 +51,24 @@ struct SelectionReplacedInAPageTests {
 }
 
 enum SelectionReplacedHarness {
+    static let withoutResultCaret = #"""
+
+    struct ResultCaretAccess {
+        struct Selected {
+            let text: String
+            let end: Int
+        }
+        var focused: @Sendable (String, Bool) -> FieldIdentity? = { _, _ in nil }
+        var selected: @Sendable (FieldIdentity) -> Selected? = { _ in nil }
+        var moveCaret: @Sendable (FieldIdentity, Int) -> Void = { _, _ in }
+        var wasPressed: @Sendable (TimeInterval) -> Bool = { _ in false }
+    }
+
+    enum ResultCaret {
+        @MainActor static var access = ResultCaretAccess()
+    }
+    """#
+
     static let swift = #"""
     import AllInOneIMECore
     import AppKit
