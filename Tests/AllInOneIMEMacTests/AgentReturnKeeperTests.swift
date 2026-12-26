@@ -85,6 +85,13 @@ struct AgentReturnKeeperTests {
         #expect(report["outcome"] == "put" && report["whileTyping"] == "" && report["written"] == "A:It timed out.", "\(report)")
     }
 
+    @Test func whatIsTypedDuringTheLastLookBeforeTheWriteStays() throws {
+        let report = try ControllerOffMainChild.run("agent-types-at-last")
+        #expect(report["outcome"] == "waiting" && report["written"] == "" && report["text"] == "my own words", "\(report)")
+        #expect(report["back"] == "A:It timed out.", "in front again and emptied, the result comes in: \(report)")
+        #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
+    }
+
     @Test func theCaretInAnotherBoxStaysThere() throws {
         let report = try ControllerOffMainChild.run("agent-elsewhere")
         #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
@@ -150,7 +157,7 @@ enum AgentReturnHarness {
     import UserNotifications
 
     final class AgentBoxes: @unchecked Sendable {
-        struct Box { var place: FieldPlace, pane = AgentPane.chat, text = "", caret = 0, movesIgnored = 0 }
+        struct Box { var place: FieldPlace, pane: AgentPane, text = "", caret = 0, movesIgnored = 0 }
         private let lock = NSLock()
         private var boxes: [String: Box] = [:]
         private var focus: String?
@@ -158,9 +165,10 @@ enum AgentReturnHarness {
         private var writes: [String] = []
         private var mainReads = 0
         private var typed = ""
+        private var typedAtLast: (text: String, then: @Sendable () -> Void)?
         private var showsNothing = false
 
-        func set(_ name: String, _ place: FieldPlace, in pane: AgentPane = .chat, text: String = "") {
+        func set(_ name: String, _ place: FieldPlace, in pane: AgentPane = .chat(in: "Team"), text: String = "") {
             lock.withLock { boxes[name] = Box(place: place, pane: pane, text: text) }
         }
         func showNothing() { lock.withLock { showsNothing = true } }
@@ -168,6 +176,7 @@ enum AgentReturnHarness {
         func focus(_ name: String?) { lock.withLock { focus = name } }
         func focusOnceCaretMoves(_ name: String) { lock.withLock { focusOnceMoved = name } }
         func typeOnceFilled(_ text: String) { lock.withLock { typed = text } }
+        func typeAfterNextText(_ text: String, then: @escaping @Sendable () -> Void) { lock.withLock { typedAtLast = (text, then) } }
         func caret(_ name: String) -> Int { lock.withLock { boxes[name]?.caret ?? -1 } }
         func text(_ name: String) -> String { lock.withLock { boxes[name]?.text ?? "none" } }
         var written: String { lock.withLock { writes.joined(separator: ",") } }
@@ -179,6 +188,19 @@ enum AgentReturnHarness {
                 if Thread.isMainThread { mainReads += 1 }
                 guard let box = boxes[field.element as? String ?? ""] else { return nil }
                 return AgentField(app: app, place: box.place, pane: box.pane, text: box.text, inFront: inFront, selected: box.caret..<box.caret)
+            }
+        }
+
+        func lastText(_ field: FieldIdentity) -> String? {
+            lock.withLock {
+                if Thread.isMainThread { mainReads += 1 }
+                guard let name = field.element as? String, let box = boxes[name] else { return nil }
+                if let next = typedAtLast {
+                    boxes[name]?.text = next.text
+                    typedAtLast = nil
+                    next.then()
+                }
+                return box.text
             }
         }
 
@@ -220,6 +242,7 @@ enum AgentReturnHarness {
         static var settled = ""
         static var sinceLastUse: TimeInterval = 60
         static var later: TimeInterval = 0
+        static let pressed = Locked(initialState: false)
 
         static func say(_ key: String, _ value: Any) {
             print("REPORT \(key)=\(value)")
@@ -266,14 +289,14 @@ enum AgentReturnHarness {
             let boxes = boxes
             keeper.interval = way == "agent-expired" ? 0.05 : 60
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
-                                               write: { text, field, _ in boxes.write(text, field) },
+                                               text: { boxes.lastText($0) }, write: { boxes.write($0, $1) },
                                                moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
-                                               composing: { false }, secureInput: { false }, sinceLastUse: { sinceLastUse },
+                                               composing: { false }, secureInput: { false }, sinceLastUse: { pressed.withLock { $0 } ? 0 : sinceLastUse },
                                                now: { Date().addingTimeInterval(later) }, filled: { filled += 1 })
             keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0 } ?? "in" } }
             boxes.set("A", ann)
             boxes.focus("A")
-            guard let place = AgentPlace(app: slack, place: ann) else { return say("place", "none") }
+            guard let place = AgentPlace(app: slack, place: ann, pane: .chat(in: "Team")) else { return say("place", "none") }
             let field = FieldIdentity(element: "A" as CFString)
             if way == "agent-quick" {
                 sinceLastUse = 0.05
@@ -315,6 +338,7 @@ enum AgentReturnHarness {
                 say("written", boxes.written)
                 say("caret", boxes.caret("A"))
             case "agent-focus-untold": focusUntold()
+            case "agent-types-at-last": typesAtLast()
             default:
                 end(succeeded: false)
                 say("written", boxes.written)
@@ -403,6 +427,18 @@ enum AgentReturnHarness {
             say("aDayLater", settled)
         }
 
+        static func typesAtLast() {
+            let pressed = pressed
+            boxes.typeAfterNextText("my own words") { pressed.withLock { $0 = true } }
+            end()
+            say("written", boxes.written)
+            say("text", boxes.text("A"))
+            pressed.withLock { $0 = false }
+            boxes.set("A", ann)
+            wait { await keeper.look() }
+            say("back", boxes.written)
+        }
+
         static func focusUntold() {
             front = "com.apple.Safari"
             boxes.focus(nil)
@@ -428,7 +464,7 @@ enum AgentReturnHarness {
         }
 
         static func elsewhereInSlack(_ place: AgentPlace, _ field: FieldIdentity, _ way: String) {
-            let thread = AgentPane.thread("C024BE91L-1766690000.000100")
+            let thread = AgentPane.thread("C024BE91L-1766690000.000100", in: "Team")
             boxes.set("A", ann, in: way == "agent-thread" ? thread : .unknown)
             let started = keeper.keep(place, in: field)
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
@@ -437,7 +473,7 @@ enum AgentReturnHarness {
             if way == "agent-thread" {
                 boxes.remove("A")
                 boxes.set("M", ann)
-                boxes.set("G", ann, in: .thread("C024BE91L-1766690000.000200"))
+                boxes.set("G", ann, in: .thread("C024BE91L-1766690000.000200", in: "Team"))
                 boxes.focus("G")
             }
             end()

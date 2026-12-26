@@ -7,7 +7,8 @@ struct AgentFieldReaders: Sendable {
         FocusedField.element(in: app, chromium: true).map { FieldIdentity(element: $0) }
     }
     var read: @Sendable (FieldIdentity, _ app: String, _ inFront: Bool) -> AgentField? = { AgentFieldAccess.read($0, app: $1, inFront: $2) }
-    var write: @Sendable (_ text: String, FieldIdentity, _ over: AgentField) -> Bool = { AgentFieldAccess.write($0, in: $1, over: $2) }
+    var text: @Sendable (FieldIdentity) -> String? = { AgentFieldAccess.text(in: $0) }
+    var write: @Sendable (_ text: String, FieldIdentity) -> Bool = { AgentFieldAccess.write($0, in: $1) }
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing == true }
@@ -20,6 +21,11 @@ struct AgentFieldReaders: Sendable {
     var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
 
     func hasFocus(_ field: FieldIdentity, in app: String) -> Bool { focused(app) == field }
+
+    func isStillEmpty(_ field: FieldIdentity, asSeen seen: AgentField) -> Bool {
+        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure else { return false }
+        return text(field).map(AgentField.isEmpty) == true
+    }
 }
 
 enum AgentFieldAccess {
@@ -68,9 +74,13 @@ enum AgentFieldAccess {
         return range.location..<range.location + range.length
     }
 
-    static func write(_ text: String, in field: FieldIdentity, over seen: AgentField) -> Bool {
-        guard let now = read(field, app: seen.app, inFront: seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              let there = now.text, AgentField.isEmpty(there), !SecureInput.isOn else { return false }
+    static func text(in field: FieldIdentity) -> String? {
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return nil }
+        return value(of: unsafeDowncast(field.element, to: AXUIElement.self), kAXValueAttribute) as? String
+    }
+
+    static func write(_ text: String, in field: FieldIdentity) -> Bool {
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return false }
         let element = unsafeDowncast(field.element, to: AXUIElement.self)
         let result = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
         guard result == .success else {

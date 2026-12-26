@@ -14,6 +14,7 @@ struct AgentMonitorTests {
         let report = try ControllerOffMainChild.run("agent-monitor-together")
         #expect(report["fewestSaved"] == "2", "quitting now loses a result: \(report)")
         #expect(report["afterRestart"] == "2" && report["toldAfterRestart"] == "done,done", "\(report)")
+        #expect(report["afterQuittingAnywhere"] == "2", "each of them once, wherever the saving was cut off: \(report)")
     }
 }
 
@@ -27,10 +28,13 @@ enum AgentMonitorHarness {
         static var saved: [String: Data] = [:]
         static var countsSaved = false
         static var fewestSaved = Int.max
+        static var moments: [[String: Data]] = []
         static var told: [UNNotificationContent] = []
         static let host = AgentMonitorHost(load: { saved[$0] }, store: { data, key in
             saved[key] = data
-            if countsSaved { fewestSaved = min(fewestSaved, savedTasks.count) }
+            guard countsSaved else { return }
+            fewestSaved = min(fewestSaved, savedTasks.count)
+            moments.append(saved)
         }, askToNotify: {}, notify: { told.append($0.content) })
 
         static var savedTasks: Set<String> {
@@ -98,7 +102,7 @@ enum AgentMonitorHarness {
 
         static func endedTogether() {
             let round = AgentReturnRound.self
-            guard let place = AgentPlace(app: round.slack, place: round.ann) else { return round.say("place", "none") }
+            guard let place = AgentPlace(app: round.slack, place: round.ann, pane: .chat(in: "Team")) else { return round.say("place", "none") }
             let keeper = AgentReturnKeeper()
             keeper.readers.frontmost = { "com.apple.Safari" }
             keeper.readers.read = { _, _, _ in nil }
@@ -110,13 +114,20 @@ enum AgentMonitorHarness {
             end(ids.map { ($0, "done") })
             countsSaved = true
             poll(monitor, untilTold: 2)
-            countsSaved = false
-            round.say("fewestSaved", fewestSaved)
             told = []
             let restarted = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            countsSaved = false
+            round.say("fewestSaved", fewestSaved)
             round.say("afterRestart", ids.filter { restarted.prompt(for: $0) != nil }.count)
             poll(restarted, untilTold: 2)
             round.say("toldAfterRestart", titles)
+            round.say("afterQuittingAnywhere", Set(moments.map(watchedAfterQuitting)).map(String.init).joined(separator: ","))
+        }
+
+        static func watchedAfterQuitting(_ moment: [String: Data]) -> Int {
+            saved = moment
+            _ = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            return saved["agentWatch"].flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) }?.tasks.count ?? 0
         }
     }
     """#

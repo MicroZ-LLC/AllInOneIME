@@ -40,10 +40,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         self.host = host
         self.keeper = keeper
         watch = Self.saved(Self.key, in: host)
-        watch.tasks += Self.saved(Self.resultsKey, in: host).tasks
+        let watched = Set(watch.tasks.map(\.id))
+        watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) }
         super.init()
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
-        save()
+        store(watch, Self.key)
+        store(onTheirWay, Self.resultsKey)
     }
 
     private static func saved(_ key: String, in host: AgentMonitorHost) -> AgentWatch {
@@ -208,9 +210,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func save() {
-        for (key, tasks) in [(Self.resultsKey, onTheirWay), (Self.key, watch)] {
-            if let data = try? JSONEncoder().encode(tasks) { host.store(data, key) }
-        }
+        store(onTheirWay, Self.resultsKey)
+        store(watch, Self.key)
+    }
+
+    private func store(_ tasks: AgentWatch, _ key: String) {
+        if let data = try? JSONEncoder().encode(tasks) { host.store(data, key) }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

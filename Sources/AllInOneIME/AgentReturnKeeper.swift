@@ -191,9 +191,11 @@ final class AgentReturnKeeper {
             if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }
-        let (access, over, start) = (readers, told, ProcessInfo.processInfo.systemUptime)
-        let (wrote, hasFocus) = await Task.detached(priority: .utility) {
-            (access.write(draft.text, seen.field, over), access.hasFocus(seen.field, in: over.app))
+        let start = ProcessInfo.processInfo.systemUptime
+        guard await isStillFree(seen, since: start) else { return lookAgainSoon() }
+        let access = readers
+        let (wrote, hasFocus) = await Task.detached(priority: .userInitiated) {
+            (access.write(draft.text, seen.field), access.hasFocus(seen.field, in: told.app))
         }.value
         returns.put(draft, wrote: wrote, seen: false)
         if wrote {
@@ -201,6 +203,17 @@ final class AgentReturnKeeper {
             await follow(draft.text, in: seen, since: start)
         }
         log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))")
+    }
+
+    private func isStillFree(_ box: Seen, since start: TimeInterval) async -> Bool {
+        let readers = readers
+        guard await Task.detached(priority: .userInitiated, operation: { readers.isStillEmpty(box.field, asSeen: box.told) }).value
+        else { return false }
+        return !readers.secureInput() && !wasUsed(box.told, since: start)
+    }
+
+    private func wasUsed(_ box: AgentField, since start: TimeInterval) -> Bool {
+        (box.inFront || readers.frontmost() == box.app) && readers.sinceLastUse() <= ProcessInfo.processInfo.systemUptime - start
     }
 
     static let quiet: TimeInterval = 0.5
@@ -222,9 +235,7 @@ final class AgentReturnKeeper {
             try? await Task.sleep(for: pause)
             let told = await Task.detached(priority: .userInitiated) { readers.read(box.field, box.told.app, box.told.inFront) }.value
             guard let told else { continue }
-            let mayBeTheUsers = box.told.inFront || readers.frontmost() == box.told.app
-            let isUntouched = !mayBeTheUsers || readers.sinceLastUse() > ProcessInfo.processInfo.systemUptime - start
-            returns.saw(told, untouchedSincePut: isUntouched)
+            returns.saw(told, untouchedSincePut: !wasUsed(box.told, since: start))
             switch told.caretMove(sincePutIn: box.told) {
             case .stays: return
             case .notYet: continue
