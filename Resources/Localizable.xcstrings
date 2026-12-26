@@ -1800,6 +1800,53 @@
         }
       }
     },
+    "(write the title on GitHub)" : {
+      "comment" : "（标题在 GitHub 上写）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(Titel auf GitHub eingeben)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(escribe el título en GitHub)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(écrivez le titre sur GitHub)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（タイトルはGitHubで入力）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(제목은 GitHub에서 작성)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(escreva o título no GitHub)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（在 GitHub 上填寫標題）"
+          }
+        }
+      }
+    },
     ")" : {
       "comment" : "）",
       "extractionState" : "stale",
@@ -4109,6 +4156,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已下載 %@%%"
+          }
+        }
+      }
+    },
+    "Claude Code asks you to trust its folder first: agree in the Terminal window, then ask again" : {
+      "comment" : "Claude Code 要你先信任它的工作文件夹：在打开的终端里同意，再交代一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code möchte, dass du seinem Ordner zuerst vertraust: Stimme im Terminal-Fenster zu und frag dann noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code pide que primero confíes en su carpeta: acepta en la ventana de Terminal y vuelve a pedirlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code vous demande d’abord de faire confiance à son dossier : acceptez dans la fenêtre du Terminal, puis redemandez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まず Claude Code の作業フォルダを信頼してください。開いたターミナルで同意してから、もう一度頼んでください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 Claude Code의 작업 폴더를 신뢰해야 합니다. 열린 터미널에서 동의한 뒤 다시 요청하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Claude Code pede que você confie na pasta dele primeiro: aceite na janela do Terminal e peça de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 要你先信任它的工作資料夾：在打開的終端機裡同意，再交代一次"
+          }
+        }
+      }
+    },
+    "It goes into the box of the chat you asked in, once you're there and the box is empty" : {
+      "comment" : "回到交代它的那个对话，输入框空着，结果就会自己放进去",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es kommt in das Feld des Chats, in dem du gefragt hast, sobald du dort bist und das Feld leer ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entra en el cuadro del chat donde lo pediste en cuanto estés allí y el cuadro esté vacío"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il se place dans le champ de la discussion où vous l’avez demandé, dès que vous y êtes et que le champ est vide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "頼んだチャットを開いていて入力欄が空なら、結果が自動で入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청한 대화가 열려 있고 입력란이 비어 있으면 결과가 저절로 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele entra na caixa da conversa em que você pediu, assim que você estiver lá e a caixa estiver vazia"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到交代它的那個對話，輸入框空著，結果就會自己放進去"
           }
         }
       }
@@ -13195,53 +13336,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安裝 Claude Code（找不到 claude 指令）"
-          }
-        }
-      }
-    },
-    "Claude is done: " : {
-      "comment" : "Claude 完成了：",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude ist fertig: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude ha terminado: "
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude a terminé : "
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claudeが完了しました："
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 완료: "
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Claude terminou: "
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude 完成了："
           }
         }
       }
@@ -29293,6 +29387,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找不到「%@」"
+          }
+        }
+      }
+    },
+    "Nothing is sent until you click Submit on GitHub" : {
+      "comment" : "在 GitHub 上点「Submit」之前，什么都不会发送",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wird gesendet, bevor du auf GitHub auf „Submit“ klickst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envía nada hasta que hagas clic en Submit en GitHub"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est envoyé tant que vous ne cliquez pas sur Submit sur GitHub"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubで「Submit」を押すまで何も送信されません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub에서 Submit을 누르기 전에는 아무것도 전송되지 않습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é enviado até você clicar em Submit no GitHub"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 GitHub 上按「Submit」之前，什麼都不會傳送"
           }
         }
       }

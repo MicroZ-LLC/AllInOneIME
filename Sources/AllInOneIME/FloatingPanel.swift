@@ -58,6 +58,7 @@ struct DashboardSources {
     var monitorWatching: @MainActor () -> Bool
     var prompt: @MainActor (_ id: String) -> String?
     var openAgent: @MainActor (_ id: String) -> Void
+    var returns: @MainActor (_ id: String) -> AgentTaskReturn? = { AgentReturnKeeper.shared.shown[$0] }
     var defaults: any KeyValueStore
     var now: @MainActor () -> Date
     var autocompleteOn: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).on }
@@ -70,9 +71,7 @@ struct DashboardSources {
     var autocompleteDestination: @MainActor () -> String = { AutocompleteSwitch.words.destination(LiveConfig.current) }
     var autocompleteReason: @MainActor () -> Autocomplete.Reason? = { AutocompleteSwitch.shown(LiveConfig.current).reason }
     var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
-    var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
-        WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
-    }
+    var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = { WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language) }
     var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week, activating: true) }
 
     @MainActor static var live: DashboardSources {
@@ -308,6 +307,7 @@ final class FloatingPanel: ObservableObject {
             if let sessions = note.userInfo?["sessions"] as? [AgentSession] { panel.show(sessions) }
         }
         on(.allInOneIMEAgentStarted) { panel, _ in panel.lookAtTasks(force: true) }
+        on(.allInOneIMEAgentReturnsChanged) { panel, _ in panel.listTasksAgain() }
         on(.allInOneIMEScriptRunsChanged) { panel, _ in panel.scriptRuns = ScriptTasks.shared.background }
         on(NSApplication.didChangeScreenParametersNotification) { panel, _ in panel.closeDropDown() }
         on(.allInOneIMEInterfaceLanguageChanged) { panel, _ in panel.language = UIText.language }
@@ -350,7 +350,7 @@ final class FloatingPanel: ObservableObject {
     }
 
     private var tasksUnfinished: Bool {
-        sessions.map { AgentTaskList.newest($0).contains { $0.progress != .done } } ?? false
+        sessions.map { newest($0).contains { $0.progress != .done } } ?? false
     }
 
     func refresh() {
@@ -547,7 +547,7 @@ final class FloatingPanel: ObservableObject {
 
     private func lookAtTasks(force: Bool) {
         if !force, sources.monitorWatching(), let sessions {
-            readReplies(of: AgentTaskList.newest(sessions))
+            readReplies(of: newest(sessions))
             return
         }
         guard !askingAgents else { return }
@@ -574,7 +574,7 @@ final class FloatingPanel: ObservableObject {
 
     private func show(_ sessions: [AgentSession]) {
         self.sessions = sessions
-        let newest = AgentTaskList.newest(sessions)
+        let newest = newest(sessions)
         replies.keep(only: newest)
         tasks = .list(taskRows(newest))
         readReplies(of: newest)
@@ -594,12 +594,9 @@ final class FloatingPanel: ObservableObject {
             guard generation == self.generation else { return }
             self.readingReplies = false
             self.replies.store(read)
-            if let sessions = self.sessions {
-                let newest = AgentTaskList.newest(sessions)
+            if let newest = self.sessions.map({ self.newest($0) }) {
                 self.replies.keep(only: newest)
-                if !read.isEmpty {
-                    self.tasks = .list(self.taskRows(newest))
-                }
+                if !read.isEmpty { self.listTasksAgain() }
                 if self.readRepliesAgain {
                     self.readRepliesAgain = false
                     self.readReplies(of: newest)
@@ -608,9 +605,13 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
+    private func newest(_ sessions: [AgentSession]) -> [AgentSession] { AgentTaskList.newest(sessions, returns: sources.returns) }
+
+    private func listTasksAgain() { if let sessions { tasks = .list(taskRows(newest(sessions))) } }
+
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)
-        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt).filter { !dismissed.contains($0.id) }
+        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns).filter { !dismissed.contains($0.id) }
     }
 
     static let dismissedRemindersKey = "dismissedReminders"
