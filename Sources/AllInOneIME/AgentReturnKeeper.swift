@@ -38,6 +38,7 @@ final class AgentReturnKeeper {
         place.pane = box.pane
         returns.asked(token, at: place, now: readers.now())
         fields[token] = field
+        boxes.wasTypedIn(field, at: place)
         lastReturn = ProcessInfo.processInfo.systemUptime
         watch()
         Task { await look() }
@@ -194,7 +195,7 @@ final class AgentReturnKeeper {
         told.composing = told.composing || inFront && readers.composing()
         told.justUsed = inFront && justUsed
         guard let draft = returns.draft(for: told) else {
-            let mayChange = told.justTyped || (told.justUsed || told.justOpened) && returns.isWaiting(in: told.app)
+            let mayChange = told.justTyped || told.justOpened || told.justUsed && returns.isWaiting(in: told.app)
             if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }

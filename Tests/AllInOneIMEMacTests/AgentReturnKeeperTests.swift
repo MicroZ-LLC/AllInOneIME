@@ -36,6 +36,12 @@ struct AgentReturnKeeperTests {
         #expect(report["onceOpen"] == "A:It timed out.", "\(report)")
     }
 
+    @Test func aBoxLeftWhileItWasStillOpeningGetsNothingFromBehind() throws {
+        let report = try ControllerOffMainChild.run("agent-left-opening")
+        #expect(report["outcome"] == "waiting" && report["behind"] == "", "a draft kept there may not have been shown yet: \(report)")
+        #expect(report["back"] == "A:It timed out.", "\(report)")
+    }
+
     @Test func whatIsTypedWhileTheResultComesInKeepsItsCaret() throws {
         let report = try ControllerOffMainChild.run("agent-typed-at-once")
         #expect(report["outcome"] == "put" && report["text"] == "xIt timed out." && report["caret"] == "1", "\(report)")
@@ -339,7 +345,8 @@ enum AgentReturnHarness {
             if way == "agent-untrusted" { return start(refusing: "*") }
             let (boxes, pressed, lastUse) = (boxes, pressed, lastUse)
             keeper.interval = way == "agent-expired" ? 0.05 : 60
-            keeper.boxes = AgentBoxesSeen(settling: way == "agent-address-ahead" ? 0.4 : 0)
+            let boxesSettle = ["agent-address-ahead", "agent-left-opening", "agent-quick"].contains { way.hasPrefix($0) }
+            keeper.boxes = AgentBoxesSeen(settling: boxesSettle ? 0.4 : 0)
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                text: { boxes.lastText($0) }, write: { boxes.write($0, $1) },
                                                moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
@@ -368,6 +375,7 @@ enum AgentReturnHarness {
             case "agent-lines": lines()
             case "agent-other-chat": otherChat()
             case "agent-address-ahead": addressAhead()
+            case "agent-left-opening": leftWhileOpening()
             case "agent-typed-at-once":
                 boxes.typeOnceFilled("x")
                 end()
@@ -634,6 +642,21 @@ enum AgentReturnHarness {
             say("atOnce", boxes.written)
             wait { while boxes.written.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
             say("onceOpen", boxes.written)
+        }
+
+        static func leftWhileOpening() {
+            front = "com.apple.Safari"
+            wait { await keeper.left(slack) }
+            end()
+            say("behind", boxes.written)
+            front = slack
+            wait {
+                while boxes.written.isEmpty {
+                    await keeper.look()
+                    try? await Task.sleep(for: .milliseconds(20))
+                }
+            }
+            say("back", boxes.written)
         }
 
         static func otherChat() {
