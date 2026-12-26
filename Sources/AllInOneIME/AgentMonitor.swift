@@ -45,8 +45,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         self.host = host
         self.keeper = keeper
         watch = Self.saved(Self.key, in: host)
-        let watched = Set(watch.tasks.map(\.id))
-        watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) }
+        let (watched, now) = (Set(watch.tasks.map(\.id)), Date())
+        watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) && Self.isOfToday($0, now: now) }
         super.init()
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
         store(watch, Self.key)
@@ -58,8 +58,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     static func hasRunningTask(_ watch: AgentWatch, now: Date) -> Bool {
-        watch.tasks.contains { !$0.toldWaiting && now.timeIntervalSince($0.started) < 24 * 3600 }
+        watch.tasks.contains { !$0.toldWaiting && isOfToday($0, now: now) }
     }
+
+    private static func isOfToday(_ task: AgentWatch.Task, now: Date) -> Bool { now.timeIntervalSince(task.started) < 24 * 3600 }
 
     var claude: String { ClaudeSessionMac.claudeURL?.path ?? "claude" }
 

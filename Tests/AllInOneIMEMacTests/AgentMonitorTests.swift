@@ -22,6 +22,7 @@ struct AgentMonitorTests {
         let report = try ControllerOffMainChild.run("agent-monitor-untold")
         #expect(report["saved"] == "2" && report["told"] == "done,done", "forgotten before the notification was accepted: \(report)")
         #expect(report["toldAfterRestart"] == "done,done" && report["savedAfterRestart"] == "0", "\(report)")
+        #expect(report["keptForADay"] == "true,false", "with notifications off, old results would pile up: \(report)")
     }
 }
 
@@ -130,6 +131,14 @@ enum AgentMonitorHarness {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             AgentReturnRound.say("toldAfterRestart", titles)
             AgentReturnRound.say("savedAfterRestart", savedTasks.count)
+            AgentReturnRound.say("keptForADay", [23, 25].map { "\(isStillTold(startedHoursAgo: $0))" }.joined(separator: ","))
+        }
+
+        static func isStillTold(startedHoursAgo hours: Double) -> Bool {
+            var untold = AgentWatch()
+            untold.add(AgentWatch.Task(id: "aaaaaaa3", prompt: "ask", started: Date().addingTimeInterval(-hours * 3600)))
+            saved["agentResultsOnTheirWay"] = try? JSONEncoder().encode(untold)
+            return AgentMonitor(host: host, keeper: AgentReturnKeeper()).prompt(for: "aaaaaaa3") != nil
         }
 
         static func endedTogether() {
