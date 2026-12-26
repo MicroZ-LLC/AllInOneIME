@@ -22,6 +22,7 @@ final class LanguagePackManager: ObservableObject {
     private var silentTurn: (pack: LanguagePack, task: Task<Void, Never>)?
     private var startedSilently = false
     private var waitsForQuiet = false
+    private var whyOff = ""
     private nonisolated static let silentPacks = [LanguagePack.chinesePinyin, .koreanHangul, .hindiPhonetic]
     private nonisolated static let quietCheck: Duration = .seconds(60)
 
@@ -104,7 +105,12 @@ final class LanguagePackManager: ObservableObject {
 
     static func isOff(_ pack: LanguagePack) -> Bool { pack == .chinesePinyin && RimeStartup.isOff }
 
-    func turnedOff(_ pack: LanguagePack, why: String) { states[pack.id] = .failed(why) }
+    func turnedOff(_ pack: LanguagePack, why: String) {
+        whyOff = why
+        states[pack.id] = .failed(why)
+    }
+
+    fileprivate func staysOff(_ pack: LanguagePack) { states[pack.id] = .failed(whyOff) }
 
     fileprivate func turnedOnAgain(_ pack: LanguagePack) {
         if case .failed = states[pack.id] { states[pack.id] = nil }
@@ -236,7 +242,7 @@ final class LanguagePackManager: ObservableObject {
 
     private func updatedSilently(_ pack: LanguagePack, _ outcome: LanguagePackAutoUpdate.Outcome) {
         (silentTurn, waitsForQuiet) = (nil, false)
-        guard case let .installed(record) = outcome, states[pack.id] != .notInstalled else { return }
+        guard case let .installed(record) = outcome, states[pack.id] != .notInstalled, !Self.isOff(pack) else { return }
         states[pack.id] = .installed(record)
     }
 
@@ -387,10 +393,10 @@ enum RimeStartup {
         let record = store.installed(.chinesePinyin)
         let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
         let start = RimeService.shared.isStarted ? .normal : crashGuard?.begin(deployed, askedByUser) ?? .normal
-        let wasOff = isOff
-        isOff = start == .skipped
-        guard !isOff else { return }
-        if wasOff { LanguagePackManager.shared.turnedOnAgain(.chinesePinyin) }
+        guard start != .skipped else {
+            isOff = true
+            return
+        }
         linkWhatThePackLacks(store)
         SentenceModel.followForReadAhead(sharedData: shared)
         let fuzzy = LiveConfig.currentIfValid.flatMap {
@@ -409,8 +415,13 @@ enum RimeStartup {
             } catch {
                 log.fault("could not start Rime: \(String(describing: error), privacy: .public)")
                 crashGuard?.failed()
+                if isOff { LanguagePackManager.shared.staysOff(.chinesePinyin) }
                 return
             }
+        }
+        if isOff {
+            isOff = false
+            LanguagePackManager.shared.turnedOnAgain(.chinesePinyin)
         }
         UserDefaults.standard.set(deployed, forKey: deployedKey)
     }

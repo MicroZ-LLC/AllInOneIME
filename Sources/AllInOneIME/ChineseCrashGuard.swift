@@ -20,7 +20,7 @@ enum ChineseCrashGuard {
     }
 
     static func workedSoon() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + workedAfter) { starts.worked() }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + workedAfter) { starts.worked() }
     }
 
     @MainActor
@@ -60,8 +60,15 @@ enum ChineseCrashGuard {
     private static func removeBuiltDictionaries() {
         let built = RimeDirectories.user.appendingPathComponent("build", isDirectory: true)
         guard FileManager.default.fileExists(atPath: built.path) else { return }
-        do { try FileManager.default.removeItem(at: built) } catch {
-            log.error("the built dictionaries not removed: \(String(describing: error), privacy: .public)")
+        let setAside = FileManager.default.temporaryDirectory.appendingPathComponent("rime-build-\(UUID().uuidString)", isDirectory: true)
+        do { try FileManager.default.moveItem(at: built, to: setAside) } catch {
+            log.error("the built dictionaries not set aside: \(String(describing: error), privacy: .public)")
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            do { try FileManager.default.removeItem(at: setAside) } catch {
+                log.error("the built dictionaries not removed: \(String(describing: error), privacy: .public)")
+            }
         }
     }
 }

@@ -18,7 +18,7 @@ struct ChineseCrashGuardWiringTests {
     @Test func aStartIsCountedBeforeLibrimeStartsAndNoneIsMadeWhenSkipped() throws {
         let start = try Self.body("start", in: "LanguagePacks.swift")
         let counted = try #require(start.range(of: "crashGuard?.begin(deployed, askedByUser)"))
-        let skipped = try #require(start.range(of: "guard !isOff else { return }"))
+        let skipped = try #require(start.range(of: "guard start != .skipped else {"))
         let librime = try #require(start.range(of: "try RimeService.shared.start("))
         #expect(counted.upperBound < skipped.lowerBound && skipped.upperBound < librime.lowerBound)
         #expect(start.contains("|| start == .rebuilding"), "a rebuild has librime check every dictionary")
