@@ -213,8 +213,9 @@ An app has two settings of its own; everything else is the same in every app:
 
 "Add App…" lists the apps you typed in lately, or picks one in /Applications; Remove takes an app off that list (its
 other setting stays). Off in "In these apps" keeps what the app's rows inserted, for when you pick one again. The input
-menu's "This App: <name>" has the same two for the app you're typing in: No AI and, with a suggestion source, what a row
-inserts there, or Off. In the config they're under `appProfiles`, by bundle ID:
+menu's "This App: <name>" has the same two for the app you're typing in: No AI, always, and what a row inserts there, or
+Off. The second shows only once you have a plugin, a script extension or a command of your own that suggests rows: with
+Code as the only source it isn't there, since what Code's rows insert never changes. In the config they're under `appProfiles`, by bundle ID:
 `"appProfiles": {"com.tinyspeck.slackmacgap": {"suggestionsInsert": "titleAndLink"}, "com.apple.Terminal": {"noAI": true}}`.
 Bundle IDs match ignoring case (`com.apple.Mail` is Mail's `com.apple.mail`). `@reportissue` counts the apps that set
 something, never naming them.
