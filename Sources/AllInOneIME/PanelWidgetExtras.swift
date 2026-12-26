@@ -9,18 +9,19 @@ struct WeekWidget: View {
 
     var body: some View {
         Button { panel.click { panel.sources.openWeekStats() } } label: {
-            WidgetCard(title: WeekStatsText.sidebarTitle(language: UIText.language), icon: CommandIcons.icon(for: .stats)) {
+            PanelBlock(title: WeekStatsText.sidebarTitle(language: UIText.language), symbol: "chart.bar") {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.panelQuiet)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(verbatim: row.count).font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                        Text(verbatim: row.count).font(.system(size: 24, weight: .semibold).monospacedDigit())
                             .lineLimit(1).minimumScaleFactor(0.6)
                         Text(verbatim: row.unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet).lineLimit(1)
                     }
                     if let percent = row.percent { trend(percent) }
-                    Sparkline(values: row.days.map(Double.init), color: .accentColor).frame(height: 30).padding(.top, 8)
+                    Sparkline(values: row.days.map(Double.init), color: Color(nsColor: NSColor(PanelLight.suggestion))).frame(height: 24).padding(.top, 4)
                 }
+                .blockText()
             }
             .contentShape(Rectangle())
         }
@@ -46,24 +47,17 @@ struct WeekWidget: View {
 
 struct AutocompleteWidget: View {
     @ObservedObject var panel: FloatingPanel
-    @Environment(\.colorScheme) private var scheme
-    private static let icon = CandidateView.Icon(symbol: "text.cursor", color: .systemIndigo)
 
     var body: some View {
         let title = tr("续写（Beta）", "Autocomplete (Beta)")
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                IconView(icon: Self.icon, size: 18)
-                Spacer(minLength: 4)
-                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
-                    .accessibilityHidden(true)
+        PanelBlock(title: title, symbol: "text.cursor") {
+            HStack(spacing: 7) {
                 Toggle(title, isOn: Binding(get: { panel.autocomplete }, set: { on in panel.click { panel.setAutocomplete(on) } }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                    .labelsHidden().toggleStyle(.switch).controlSize(.mini).tint(Color(nsColor: NSColor(PanelLight.suggestion)))
                     .disabled(!panel.autocompleteAvailable)
+                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 13, weight: .medium)).accessibilityHidden(true)
             }
-            Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
+            .blockText()
             VStack(alignment: .leading, spacing: 2) {
                 if let reason = panel.autocompleteReason {
                     Text(AutocompleteSwitch.words.reason(reason)).font(.system(size: 11)).foregroundStyle(Color.panelWarning)
@@ -78,10 +72,8 @@ struct AutocompleteWidget: View {
                     Text(summary).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .blockText()
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetCard(scheme)
     }
 }
 

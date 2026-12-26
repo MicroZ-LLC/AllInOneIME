@@ -384,20 +384,20 @@ input or in a field AllInOneIME knows is a password field. See [Privacy](privacy
 
 ## Menu bar panel
 
-<img src="en/panel-swipe.png" width="520" alt="The menu bar panel: widgets on frosted glass, reminders as a to-do card, notes on a sticky note, this week's commands, Claude tasks, background commands and autocomplete; a task swiped left shows its Remove button">
+<img src="en/panel-swipe.png" width="520" alt="The menu bar panel: blocks on frosted glass for Claude tasks, background commands, reminders, notes, autocomplete and this week's commands; a task swiped left shows its Remove button">
 
-Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box; the boxed one is the input source) and the panel drops down under it, its widgets side by side on one pane of glass; a click elsewhere closes it:
+Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box; the boxed one is the input source) and the panel drops down under it, in blocks on one pane of glass, big ones for the tasks and small ones for the rest; a click elsewhere closes it. The row you point at becomes a white rounded block, like the chosen candidate:
 
-- Reminders, as a to-do card: the reminders not done yet in the AllInOneIME list of Reminders (`@reminder` adds to that list), the soonest due first, 8 shown, how many at the top; click the circle to tick one off, or the title to open Reminders.
-- Notes, on a sticky note: the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
+- Reminders: the reminders not done yet in the AllInOneIME list of Reminders (`@reminder` adds to that list), the soonest due first, 8 shown; click the circle to tick one off, or the title to open Reminders.
+- Notes, while there are any (without them Reminders takes the whole row): the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
 - This Week: the commands run this week, big, how that compares with last week ("↑18%") and the days so far as a line; click it for Settings → This Week (see [This week's stats](#this-weeks-stats-new)). Not shown before the first command is counted.
 - Autocomplete: its switch, that the text goes to AllInOneIME Cloud, why it is off (with **Sign In…** when nobody is signed in) and how many suggestions were shown and taken (see [Autocomplete](input.md#autocomplete-beta-new)).
-- Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll a group for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on. While there is any task, the card has two groups. "Back to the message box", on top, holds the tasks whose result goes back into the Slack message box they were asked in, with the chat's name instead of the reply; until there is one, it says how to ask for one. The rest are under "Other background tasks". When both groups are long, each scrolls on its own, so neither pushes the other out of sight.
+- Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at first: click "N more…" to unfold a group in place, or search their titles and replies in the search box; one that runs has a turning ring, one that is done a check mark, one that waits for you an orange dot, with the first line of the last reply; click one to open it in Terminal and go on. While there is any task, there are two blocks. "Back to the message box", on top in light purple, holds the tasks whose result goes back into the Slack message box they were asked in, a glowing caret before one that runs, with the chat's name instead of the reply; until there is one, it says how to ask for one. The rest are in "Other background tasks". When both are long, each shows its first few, so neither pushes the other out of sight.
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.
 
-The header has the counts (like "2 reminders · 1 task running"; tasks waiting for you are counted apart, like "1 waiting for you") and a refresh button.
+The header says how many tasks wait for you and how many run, and has a refresh button.
 The panel is at most 600 points tall, and never taller than your screen leaves room for under the menu bar and above the Dock; with more than fits, the cards scroll and the header stays where it is.
 It never takes the focus from the app you're typing in: ticking off a reminder or refreshing leaves that app in front; only the Claude tasks' search box, once clicked, takes the keyboard.
 The icon is shown by default; turn it off with "Show in Menu Bar" in Settings → More Settings → Interface and sync.
