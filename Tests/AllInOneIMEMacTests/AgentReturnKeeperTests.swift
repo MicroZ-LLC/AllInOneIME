@@ -592,7 +592,7 @@ enum AgentReturnHarness {
             boxes.set("A", ann)
             wait { await keeper.look() }
             say("atOnce", boxes.written)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            wait { while boxes.written.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
             say("settled", boxes.written)
         }
 
