@@ -328,12 +328,15 @@ class Scope(unittest.TestCase):
         for flag in ("--sandbox", "-s", "--add-dir", "--dangerously-bypass-approvals-and-sandbox"):
             self.assertNotIn(flag, cmd)
 
-    def test_codex_in_the_home_folders_bin_does_not_open_the_home_folder(self):
-        for home in (self.release, self.release / "user"):
-            with mock.patch.object(Path, "home", lambda: home):
-                scope = " ".join(self.call("codex")["cmd"])
-            self.assertIn(f'"{self.release}/bin"="read"', scope)
-            self.assertNotIn(f'"{self.release}"=', scope)
+    def test_codex_elsewhere_opens_only_the_folder_it_is_in(self):
+        home = self.release.parents[1]
+        for name in ("bin", ".local/bin", ".codex/bin"):
+            (home / name).mkdir(parents=True)
+            self.link = home / name / "codex"
+            self.link.touch()
+            scope = " ".join(self.call("codex")["cmd"])
+            self.assertIn(f'"{home / name}"="read"', scope)
+            self.assertNotIn(f'"{(home / name).parent}"=', scope)
 
     def test_codex_gets_a_git_that_works_without_the_home_folder(self):
         env = self.call("codex")["env"]

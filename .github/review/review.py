@@ -115,9 +115,9 @@ def codex_scope(program: Path) -> list[str]:
     """What Codex's commands may read: the system's own files, Codex's (it starts itself again inside the sandbox) and
     the checkout. No writes, no network. In place of `--sandbox read-only`, which reads the whole disk and would win over
     this. `:minimal` has the temporary folders in it."""
-    installed = program.parents[1]
-    if Path.home().is_relative_to(installed):  # ~/bin/codex: not the home folder with it
-        installed = program.parent
+    folder, installed = program.parent, program.parent.parent
+    if installed.parent.name != "releases":  # its installer's releases/VERSION/bin; not all of ~/.local for ~/.local/bin
+        installed = folder
     files = {":workspace_roots": '{"."="read"}', ":minimal": '"read"', str(installed): '"read"',
              "/tmp": '"deny"', "/private/tmp": '"deny"'}
     settings = {"default_permissions": '"review"',
