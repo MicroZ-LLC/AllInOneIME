@@ -19,6 +19,7 @@ struct AgentFieldReaders: Sendable {
     }
     var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
     var usedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.used([.button, .key], within: $0) }
+    var pressedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.used([.press, .key], within: $0) }
     var now: @MainActor () -> Date = { Date() }
     var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
 
@@ -33,6 +34,8 @@ struct AgentFieldReaders: Sendable {
     }
 
     func wasUsed(since start: TimeInterval) -> Bool { usedWithin(ProcessInfo.processInfo.systemUptime - start) }
+
+    func wasPressed(since start: TimeInterval) -> Bool { pressedWithin(ProcessInfo.processInfo.systemUptime - start) }
 }
 
 enum AgentFieldAccess {

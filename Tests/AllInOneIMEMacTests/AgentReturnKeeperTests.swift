@@ -157,6 +157,20 @@ struct AgentReturnKeeperTests {
         #expect(report["back"] == "13", "what is typed next goes in front of the result: \(report)")
     }
 
+    @Test(arguments: ["agent-caret-moved", "agent-caret-moved-on-coming-back"])
+    func aCaretTheUserMovesWhileItIsStillBeingPlacedStaysThere(way: String) throws {
+        let report = try ControllerOffMainChild.run(way)
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out." && report["settled"] == "in", "\(report)")
+        #expect(report["caret"] == "0" && report["later"] == "0", "the user's Home is undone: \(report)")
+    }
+
+    @Test func aTaskSentAfterItsBoxWentToAnotherChatGoesToNeither() throws {
+        let report = try ControllerOffMainChild.run("agent-switched-chat")
+        #expect(report["outcome"] == "notKept" && report["written"] == "", "\(report)")
+        #expect(report["listed"] == "none", "the task list promises to bring it back: \(report)")
+        #expect(report["back"] == "" && report["watching"] == "false", "it goes into the chat the typing began in: \(report)")
+    }
+
     @Test func aKeyWhoseTextTheBoxDoesNotTellYetKeepsTheBoxForTheUser() throws {
         let report = try ControllerOffMainChild.run("agent-late-key")
         #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
@@ -224,6 +238,7 @@ enum AgentReturnHarness {
         private var boxes: [String: Box] = [:]
         private var focus: String?
         private var focusOnceMoved: String?
+        private var onceMoved: (@Sendable () -> Void)?
         private var writes: [String] = []
         private var mainReads = 0
         private var typed = ""
@@ -241,6 +256,7 @@ enum AgentReturnHarness {
         func remove(_ name: String) { lock.withLock { boxes[name] = nil } }
         func focus(_ name: String?) { lock.withLock { focus = name } }
         func focusOnceCaretMoves(_ name: String) { lock.withLock { focusOnceMoved = name } }
+        func onceCaretMoves(_ then: @escaping @Sendable () -> Void) { lock.withLock { onceMoved = then } }
         func typeOnceFilled(_ text: String) { lock.withLock { typed = text } }
         func typeAfterNextText(_ text: String, then: @escaping @Sendable () -> Void) { lock.withLock { typedAtLast = (text, then) } }
         func pasteBeforeNextText(_ text: String) { lock.withLock { pastedBeforeLast = text } }
@@ -296,6 +312,8 @@ enum AgentReturnHarness {
                 if Thread.isMainThread { mainReads += 1 }
                 guard let name = field.element as? String, let ignored = boxes[name]?.movesIgnored else { return }
                 focus = focusOnceMoved ?? focus
+                onceMoved?()
+                onceMoved = nil
                 if ignored > 0 { boxes[name]?.movesIgnored = ignored - 1 } else { boxes[name]?.caret = offset }
             }
         }
@@ -319,6 +337,7 @@ enum AgentReturnHarness {
         }
         static var later: TimeInterval = 0
         static let pressed = Locked(initialState: false)
+        nonisolated static let lastPress = Locked<TimeInterval>(initialState: -.infinity)
         static var inserting = false
 
         static func say(_ key: String, _ value: Any) {
@@ -363,7 +382,7 @@ enum AgentReturnHarness {
             if way.hasPrefix("agent-monitor") { return AgentMonitorRound.run(way) }
             if way == "agent-folder" { return start(refusing: "*/" + FileManager.default.homeDirectoryForCurrentUser.lastPathComponent) }
             if way == "agent-untrusted" { return start(refusing: "*") }
-            let (boxes, pressed, lastUse) = (boxes, pressed, lastUse)
+            let (boxes, pressed, lastUse, lastPress) = (boxes, pressed, lastUse, lastPress)
             keeper.interval = way == "agent-expired" ? 0.05 : 60
             let boxesSettle = ["agent-address-ahead", "agent-left-opening", "agent-quick"].contains { way.hasPrefix($0) }
             keeper.boxes = AgentBoxesSeen(settling: boxesSettle ? 0.4 : 0)
@@ -372,6 +391,9 @@ enum AgentReturnHarness {
                                                moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
                                                composing: { false }, insertsOnReturn: { inserting }, secureInput: { false },
                                                usedWithin: { seconds in pressed.withLock { $0 } || lastUse.withLock { $0 < seconds } },
+                                               pressedWithin: { seconds in
+                                                   lastPress.withLock { ProcessInfo.processInfo.systemUptime - $0 < seconds }
+                                               },
                                                now: { Date().addingTimeInterval(later) }, filled: { filled += 1 })
             keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0 } ?? "in" } }
             _ = NotificationCenter.default.addObserver(forName: .allInOneIMEAgentReturnsChanged, object: keeper, queue: .main) { _ in
@@ -390,6 +412,7 @@ enum AgentReturnHarness {
             if way == "agent-started-first" { return startedFirst(place, typedIn) }
             if way == "agent-thread" { return elsewhereInSlack(place, field) }
             if way == "agent-search" { return search(place, field) }
+            if way == "agent-switched-chat" { return switchedChat(place, typedIn) }
             keeper.began("task", at: place, in: field)
             say("listedAtFirst", listed)
             wait { await keeper.look() }
@@ -437,6 +460,7 @@ enum AgentReturnHarness {
                 say("written", boxes.written)
                 say("caret", boxes.caret("A"))
             case "agent-focus-untold": focusUntold()
+            case "agent-caret-moved", "agent-caret-moved-on-coming-back": caretMoved(onComingBack: way != "agent-caret-moved")
             case "agent-types-at-last", "agent-types-at-last-unseen": typesAtLast(seen: way == "agent-types-at-last")
             default:
                 end(succeeded: false)
@@ -584,10 +608,44 @@ enum AgentReturnHarness {
             boxes.focus(nil)
             end()
             say("behind", boxes.caret("A"))
+            pressNow()
             front = slack
             boxes.focus("A")
             wait { await keeper.look() }
             say("back", boxes.caret("A"))
+        }
+
+        nonisolated static func pressNow() { lastPress.withLock { $0 = ProcessInfo.processInfo.systemUptime } }
+
+        static func caretMoved(onComingBack: Bool) {
+            if onComingBack {
+                front = "com.apple.Safari"
+                boxes.focus(nil)
+            }
+            boxes.onceCaretMoves { pressNow() }
+            end()
+            if onComingBack {
+                front = slack
+                boxes.focus("A")
+                wait { await keeper.look() }
+            }
+            say("written", boxes.written)
+            say("caret", boxes.caret("A"))
+            wait { await keeper.look() }
+            say("later", boxes.caret("A"))
+        }
+
+        static func switchedChat(_ place: AgentPlace, _ typedIn: TypedIn) {
+            boxes.set("A", general)
+            keeper.keep(place, typedIn: typedIn)?("task")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            say("listed", listed)
+            end()
+            say("written", boxes.written)
+            boxes.set("A", ann)
+            wait { await keeper.look() }
+            say("back", boxes.written)
+            say("watching", keeper.isWatching)
         }
 
         static func hidden(shown isShown: Bool) {

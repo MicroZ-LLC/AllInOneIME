@@ -268,7 +268,7 @@ enum AgentMonitorHarness {
             keeper.readers = AgentFieldReaders(focused: { _ in box.focused }, read: { box.read($0, app: $1, inFront: $2) },
                                                text: { box.lastText($0) }, write: { box.write($0, $1) },
                                                moveCaret: { box.moveCaret($0, to: $1) }, frontmost: { slack }, composing: { false },
-                                               usedWithin: { _ in false }, filled: {})
+                                               usedWithin: { _ in false }, pressedWithin: { _ in false }, filled: {})
             return (keeper, box)
         }
 
