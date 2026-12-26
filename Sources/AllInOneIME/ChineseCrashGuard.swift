@@ -1,5 +1,5 @@
 import AllInOneIMECore
-import AllInOneIMERime
+import AllInOneIMEMac
 import Foundation
 
 enum ChineseCrashGuard {
@@ -16,15 +16,20 @@ enum ChineseCrashGuard {
     @MainActor
     static func watchStarts() {
         RimeStartup.crashGuard = RimeStartup.CrashGuard(begin: begin, failed: { starts.endedOnPurpose() })
+        QuitCleanup.waitFor { starts.endedOnPurpose() }
     }
 
     static func workedSoon() {
         DispatchQueue.main.asyncAfter(deadline: .now() + workedAfter) { starts.worked() }
     }
 
-    static func endBeforeExit() {
-        starts.endedOnPurpose()
-        RimeService.shutDownBeforeExit()
+    @MainActor
+    static func startUnlessGivenUp() {
+        guard !starts.hasGivenUp else {
+            log.notice("Chinese input crashed at start again and again: its dictionaries are left to the input method")
+            return
+        }
+        RimeStartup.start()
     }
 
     @MainActor
@@ -38,12 +43,12 @@ enum ChineseCrashGuard {
             removeBuiltDictionaries()
         case .skipped:
             log.fault("Chinese input crashed at start again and again: off for now")
+            UIText.choice = LiveConfig.current.uiLanguage
             LanguagePackManager.shared.turnedOff(.chinesePinyin, why: offText)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 AllInOneIMEInputController.showLooseNotice(offText, long: true)
             }
         }
-        DispatchQueue.main.async { UpdateController.shared.checkAfterCrashes() }
         return start
     }
 
@@ -58,12 +63,5 @@ enum ChineseCrashGuard {
         do { try FileManager.default.removeItem(at: built) } catch {
             log.error("the built dictionaries not removed: \(String(describing: error), privacy: .public)")
         }
-    }
-}
-
-extension UpdateController {
-    func checkAfterCrashes() {
-        guard checksInBackground, LiveConfig.current.checkForUpdates else { return }
-        check(userInitiated: false)
     }
 }

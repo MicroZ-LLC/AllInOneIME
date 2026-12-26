@@ -96,17 +96,19 @@ final class LanguagePackManager: ObservableObject {
     }
 
     func usable(_ languages: [Language]) -> [Language] {
-        let usable = languages.filter { isUsable($0) && !(LanguagePack.for($0).map(Self.isOff) ?? false) }
+        let usable = languages.filter { isUsable($0) && !Self.isOff($0) }
         return usable.isEmpty ? [.english] : usable
     }
+
+    static func isOff(_ language: Language) -> Bool { LanguagePack.for(language).map(isOff) ?? false }
 
     static func isOff(_ pack: LanguagePack) -> Bool { pack == .chinesePinyin && RimeStartup.isOff }
 
     func turnedOff(_ pack: LanguagePack, why: String) { states[pack.id] = .failed(why) }
 
-    private func turnOnAgain(_ pack: LanguagePack) {
-        states[pack.id] = nil
-        reload(pack)
+    fileprivate func turnedOnAgain(_ pack: LanguagePack) {
+        if case .failed = states[pack.id] { states[pack.id] = nil }
+        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
 
     func launch() {
@@ -148,7 +150,7 @@ final class LanguagePackManager: ObservableObject {
 
     func download(_ pack: LanguagePack, done: (@MainActor () -> Void)? = nil) {
         if Self.isOff(pack), isInstalled(pack) {
-            turnOnAgain(pack)
+            RimeStartup.start()
             done?()
             return
         }
@@ -335,8 +337,10 @@ enum RimeStartup {
         let record = store.installed(.chinesePinyin)
         let deployed = "\(record?.version ?? "?")|\(record?.sha256 ?? record?.source.rawValue ?? "")|\(shared.path)"
         let start = RimeService.shared.isStarted ? .normal : crashGuard?.begin(deployed, askedByUser) ?? .normal
+        let wasOff = isOff
         isOff = start == .skipped
         guard !isOff else { return }
+        if wasOff { LanguagePackManager.shared.turnedOnAgain(.chinesePinyin) }
         do {
             try store.linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)
         } catch {

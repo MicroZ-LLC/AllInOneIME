@@ -28,6 +28,7 @@ final class RimeReadinessLogger: NSObject {
             MainActor.assumeIsolated { LaunchWarmUp.run() }
         } else if elapsed > 300 {
             timer.invalidate()
+            ChineseCrashGuard.workedSoon()
             log.error("Rime still deploying after 300s")
         }
     }

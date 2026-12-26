@@ -29,20 +29,19 @@ struct ChineseCrashGuardWiringTests {
         #expect(ready.components(separatedBy: "} else").first?.contains("ChineseCrashGuard.workedSoon()") == true)
         let failed = try #require(Self.body("start", in: "LanguagePacks.swift").components(separatedBy: "could not start Rime").last)
         #expect(failed.contains("crashGuard?.failed()"))
-        let quit = try Self.body("finishQuit", in: "main.swift")
-        #expect(quit.contains("ChineseCrashGuard.endBeforeExit()") && !quit.contains("RimeService.shutDownBeforeExit()"))
+        #expect(try Self.body("watchStarts", in: "ChineseCrashGuard.swift").contains("QuitCleanup.waitFor { starts.endedOnPurpose() }"))
     }
 
     @Test func retryTurnsChineseOnAgainWithoutADownload() throws {
         let download = try Self.body("download", in: "LanguagePacks.swift")
-        let again = try #require(download.range(of: "turnOnAgain(pack)"))
+        let again = try #require(download.range(of: "RimeStartup.start()"))
         let install = try #require(download.range(of: "downloads[pack.id] = (turn, Task"))
         #expect(again.upperBound < install.lowerBound)
         #expect(try Self.body("types", in: "PackTrial.swift").contains("guard !RimeStartup.isOff else { return false }"))
     }
 
-    @Test func anUpdateIsLookedForAtOnceOnlyWhenChecksAreOn() throws {
-        #expect(try Self.body("checkAfterCrashes", in: "ChineseCrashGuard.swift")
-            .contains("guard checksInBackground, LiveConfig.current.checkForUpdates else { return }"))
+    @Test func anUpdateInstallsEvenWhenChineseCrashedAgainAndAgain() throws {
+        #expect(try Self.body("prepareDictionaries", in: "main.swift").contains("ChineseCrashGuard.startUnlessGivenUp()"))
+        #expect(try Self.body("startUnlessGivenUp", in: "ChineseCrashGuard.swift").contains("guard !starts.hasGivenUp else {"))
     }
 }
