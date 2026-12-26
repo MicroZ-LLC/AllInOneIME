@@ -184,7 +184,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         let title = session.endedTitle(asked: task.prompt)
         let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
-        case .put: forget(task.id)
+        case .settled: break
         case .waiting:
             notify(id: task.id, title: title, body: tr("回到交代它的那个对话，输入框空着，结果就会自己放进去",
                                                        "It goes into the box of the chat you asked in, once you're there and the box is empty"))

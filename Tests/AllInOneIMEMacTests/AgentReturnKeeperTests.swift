@@ -5,7 +5,7 @@ import Testing
 struct AgentReturnKeeperTests {
     @Test func theResultIsPutInItsBoxWhileAnotherAppIsInFront() throws {
         let report = try ControllerOffMainChild.run("agent-behind")
-        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
         #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
         #expect(report["afterReturn"] == "A:It timed out.", "written again on coming back: \(report)")
         #expect(report["settled"] == "in", "\(report)")
@@ -17,7 +17,7 @@ struct AgentReturnKeeperTests {
 
     @Test func aResultOfSeveralLinesShowsNoEmptyLinesOfItsOwn() throws {
         let report = try ControllerOffMainChild.run("agent-lines")
-        #expect(report["outcome"] == "put" && report["settled"] == "in", "\(report)")
+        #expect(report["outcome"] == "settled" && report["settled"] == "in", "\(report)")
         #expect(report["written"] == "A:one<2028>two<2028><2028>three", "Slack makes an empty line of each \\n: \(report)")
     }
 
@@ -44,7 +44,7 @@ struct AgentReturnKeeperTests {
 
     @Test func whatIsTypedWhileTheResultComesInKeepsItsCaret() throws {
         let report = try ControllerOffMainChild.run("agent-typed-at-once")
-        #expect(report["outcome"] == "put" && report["text"] == "xIt timed out." && report["caret"] == "1", "\(report)")
+        #expect(report["outcome"] == "settled" && report["text"] == "xIt timed out." && report["caret"] == "1", "\(report)")
         #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
     }
 
@@ -55,7 +55,7 @@ struct AgentReturnKeeperTests {
 
     @Test func leavingRightAfterAskingStillGetsTheResultFromBehind() throws {
         let report = try ControllerOffMainChild.run("agent-quick")
-        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
         #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
     }
 
@@ -78,7 +78,7 @@ struct AgentReturnKeeperTests {
 
     @Test func aResultSentRightAwayDoesNotComeBack() throws {
         let report = try ControllerOffMainChild.run("agent-sent-at-once")
-        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out." && report["settled"] == "in", "\(report)")
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out." && report["settled"] == "in", "\(report)")
     }
 
     @Test func aBoxThatSaysItTookTheResultButDoesNotShowItIsNotBelieved() throws {
@@ -104,7 +104,7 @@ struct AgentReturnKeeperTests {
 
     @Test func theResultWaitsForAPauseAtTheKeys() throws {
         let report = try ControllerOffMainChild.run("agent-busy")
-        #expect(report["outcome"] == "put" && report["whileTyping"] == "" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["outcome"] == "settled" && report["whileTyping"] == "" && report["written"] == "A:It timed out.", "\(report)")
     }
 
     @Test(arguments: ["agent-types-at-last", "agent-types-at-last-unseen"])
@@ -117,7 +117,7 @@ struct AgentReturnKeeperTests {
 
     @Test func theCaretInAnotherBoxStaysThere() throws {
         let report = try ControllerOffMainChild.run("agent-elsewhere")
-        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
         #expect(report["caret"] == "0" && report["filled"] == "0", "\(report)")
     }
 
@@ -146,7 +146,7 @@ struct AgentReturnKeeperTests {
 
     @Test func aBoxWhoseFocusSlackDoesNotTellFromBehindGetsItsCaretOnComingBack() throws {
         let report = try ControllerOffMainChild.run("agent-focus-untold")
-        #expect(report["outcome"] == "put" && report["behind"] == "0", "\(report)")
+        #expect(report["outcome"] == "settled" && report["behind"] == "0", "\(report)")
         #expect(report["back"] == "13", "what is typed next goes in front of the result: \(report)")
     }
 
@@ -165,7 +165,7 @@ struct AgentReturnKeeperTests {
 
     @Test func aTaskStartedBeforeItsBoxWasLookedAtStillComesBack() throws {
         let report = try ControllerOffMainChild.run("agent-started-first")
-        #expect(report["outcome"] == "put" && report["written"] == "A:It timed out.", "\(report)")
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
     }
 
     @Test func aWriteThatTimesOutMayHaveGoneInAndIsNotDoneAgainOnceTheUserPressedReturn() throws {

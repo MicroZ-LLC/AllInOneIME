@@ -6,7 +6,7 @@ import AppKit
 final class AgentReturnKeeper {
     static let shared = AgentReturnKeeper()
 
-    enum Outcome { case put, waiting, notKept }
+    enum Outcome { case settled, waiting, notKept }
 
     var readers = AgentFieldReaders()
     var interval: TimeInterval = 2
@@ -74,7 +74,7 @@ final class AgentReturnKeeper {
             guard let lookingAgain else { break }
             await lookingAgain.value
         }
-        guard returns.ids.contains(id), !returns.isPut(id) else { return .put }
+        guard returns.ids.contains(id), !returns.isPut(id) else { return .settled }
         shown[id] = shown[id]?.waiting
         log.notice("task \(id, privacy: .public): its result waits for its box (box empty when left: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
         return .waiting

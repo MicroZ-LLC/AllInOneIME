@@ -25,6 +25,19 @@ struct AgentMonitorTests {
         #expect(report["keptForADay"] == "true,false", "with notifications off, old results would pile up: \(report)")
     }
 
+    @Test func aResultTooLateForItsBoxWhoseNotificationIsNotAcceptedIsToldAfterARestart() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-late")
+        #expect(report["heldBefore"] == "true" && report["heldAfter"] == "false", "premise, given up as it came in: \(report)")
+        #expect(report["told"] == "done" && report["saved"] == "1", "forgotten before the notification was accepted: \(report)")
+        #expect(report["toldAfterRestart"] == "done" && report["savedAfterRestart"] == "0", "\(report)")
+    }
+
+    @Test func aResultPutInAsItComesInIsForgottenAtOnce() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-put")
+        #expect(report["wrote"] == "It timed out." && report["told"] == "", "\(report)")
+        #expect(report["saved"] == "0" && report["timedOut"] == nil, "what was asked is kept with its result in its box: \(report)")
+    }
+
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-forgets")
         #expect(report["saved"] == "2" && report["savedSameDay"] == "2", "forgotten too early: \(report)")
@@ -74,6 +87,8 @@ enum AgentMonitorHarness {
             case "agent-monitor-told": toldAsEnded()
             case "agent-monitor-untold": untold()
             case "agent-monitor-forgets": forgetsOld()
+            case "agent-monitor-late": tooLateForItsBox()
+            case "agent-monitor-put": putInAtOnce()
             default: endedTogether()
             }
         }
@@ -157,6 +172,56 @@ enum AgentMonitorHarness {
             AgentReturnRound.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
             AgentReturnRound.say("savedNextDay", savedTasks.count)
             withExtendedLifetime(monitor) {}
+        }
+
+        static func asked(_ id: String, with keeper: AgentReturnKeeper) -> AgentMonitor? {
+            let round = AgentReturnRound.self
+            guard let place = AgentPlace(app: round.slack, place: round.ann, pane: .chat("D024BE91L", in: "T024BE7LD")) else { return nil }
+            keeper.interval = 60
+            keeper.readers.secureInput = { false }
+            let monitor = AgentMonitor(host: host, keeper: keeper)
+            start([id], with: monitor)
+            keeper.began(id, at: place, in: FieldIdentity(element: "A" as CFString))
+            round.wait { await keeper.look() }
+            end([(id, "done")])
+            return monitor
+        }
+
+        static func tooLateForItsBox() {
+            let (id, keeper) = ("aaaaaaa1", AgentReturnKeeper())
+            keeper.readers.frontmost = { "com.apple.Safari" }
+            keeper.readers.read = { _, _, _ in nil }
+            guard let monitor = asked(id, with: keeper) else { return AgentReturnRound.say("place", "none") }
+            AgentReturnRound.say("heldBefore", keeper.holds(id))
+            keeper.readers.now = { Date().addingTimeInterval(25 * 3600) }
+            accepts = false
+            poll(monitor, untilTold: 1)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            AgentReturnRound.say("heldAfter", keeper.holds(id))
+            AgentReturnRound.say("told", titles)
+            AgentReturnRound.say("saved", savedTasks.count)
+            (told, accepts) = ([], true)
+            poll(AgentMonitor(host: host, keeper: AgentReturnKeeper()), untilTold: 1)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            AgentReturnRound.say("toldAfterRestart", titles)
+            AgentReturnRound.say("savedAfterRestart", savedTasks.count)
+        }
+
+        static func putInAtOnce() {
+            let (keeper, box, slack) = (AgentReturnKeeper(), AgentBoxes(), AgentReturnRound.slack)
+            box.set("A", AgentReturnRound.ann)
+            box.focus("A")
+            keeper.boxes = AgentBoxesSeen(settling: 0)
+            keeper.readers = AgentFieldReaders(focused: { _ in box.focused }, read: { box.read($0, app: $1, inFront: $2) },
+                                               text: { box.lastText($0) }, write: { box.write($0, $1) },
+                                               moveCaret: { box.moveCaret($0, to: $1) }, frontmost: { slack }, composing: { false },
+                                               usedWithin: { _ in false }, filled: {})
+            guard let monitor = asked("aaaaaaa1", with: keeper) else { return AgentReturnRound.say("place", "none") }
+            monitor.poll()
+            AgentReturnRound.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
+            AgentReturnRound.say("wrote", box.text("A"))
+            AgentReturnRound.say("told", titles)
+            AgentReturnRound.say("saved", savedTasks.count)
         }
 
         static func isStillTold(startedHoursAgo hours: Double) -> Bool {
