@@ -324,7 +324,8 @@ enum AgentReturnHarness {
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                text: { boxes.lastText($0) }, write: { boxes.write($0, $1) },
                                                moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
-                                               composing: { false }, insertsOnReturn: { inserting }, secureInput: { false }, sinceLastUse: { pressed.withLock { $0 } ? 0 : lastUse.withLock { $0 } },
+                                               composing: { false }, insertsOnReturn: { inserting }, secureInput: { false },
+                                               usedWithin: { seconds in pressed.withLock { $0 } || lastUse.withLock { $0 < seconds } },
                                                now: { Date().addingTimeInterval(later) }, filled: { filled += 1 })
             keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0 } ?? "in" } }
             boxes.set("A", ann)

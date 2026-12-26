@@ -93,11 +93,11 @@ final class AgentReturnKeeper {
 
     private static let returnKeys: Set<UInt16> = [36, 76]
 
-    private var justUsed: Bool { readers.sinceLastUse() < Self.quiet }
+    private var justUsed: Bool { readers.usedWithin(Self.quiet) }
 
     private var justTyped: Bool {
         let sinceReturn = ProcessInfo.processInfo.systemUptime - lastReturn
-        return justUsed && sinceReturn > readers.sinceLastUse() + Self.slowestKey
+        return readers.usedWithin(min(Self.quiet, sinceReturn - Self.slowestKey))
     }
 
     private static let slowestKey: TimeInterval = 0.1

@@ -16,10 +16,7 @@ struct AgentFieldReaders: Sendable {
         AllInOneIMEInputController.activeController?.composer.isComposing == true || CandidatePanel.shared.isShowing
     }
     var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
-    var sinceLastUse: @Sendable () -> TimeInterval = {
-        min(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
-            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown))
-    }
+    var usedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.used([.button, .key], within: $0) }
     var now: @MainActor () -> Date = { Date() }
     var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
 
@@ -33,7 +30,7 @@ struct AgentFieldReaders: Sendable {
         return write(draft, field) ? .taken : .refused
     }
 
-    func wasUsed(since start: TimeInterval) -> Bool { sinceLastUse() <= ProcessInfo.processInfo.systemUptime - start }
+    func wasUsed(since start: TimeInterval) -> Bool { usedWithin(ProcessInfo.processInfo.systemUptime - start) }
 }
 
 enum AgentFieldAccess {
