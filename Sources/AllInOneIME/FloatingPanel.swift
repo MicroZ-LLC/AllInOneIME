@@ -96,7 +96,7 @@ struct DashboardSources {
                 try await Task.detached(priority: .utility) { () -> [AgentSession]? in
                     guard let claude = ClaudeSessionMac.claudeURL else { return nil }
                     let output = try await AgentMonitor.run(claude.path, ClaudeAgents.listArguments)
-                    return ClaudeAgents.sessions(from: Data(output.utf8))
+                    return await ClaudeAgents.currentSessions(from: output)
                 }.value
             },
             lastReplies: { sessions, known in
