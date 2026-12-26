@@ -22,6 +22,12 @@ struct AgentReturnKeeperTests {
         #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
     }
 
+    @Test func aBoxWhoseAddressHasOnlyJustChangedGetsNothingYet() throws {
+        let report = try ControllerOffMainChild.run("agent-address-ahead")
+        #expect(report["outcome"] == "waiting" && report["atOnce"] == "", "the box may still be the other Ann's: \(report)")
+        #expect(report["settled"] == "A:It timed out.", "\(report)")
+    }
+
     @Test func whatIsTypedWhileTheResultComesInKeepsItsCaret() throws {
         let report = try ControllerOffMainChild.run("agent-typed-at-once")
         #expect(report["outcome"] == "put" && report["text"] == "xIt timed out." && report["caret"] == "1", "\(report)")
@@ -321,6 +327,7 @@ enum AgentReturnHarness {
             if way == "agent-untrusted" { return start(refusing: "*") }
             let (boxes, pressed, lastUse) = (boxes, pressed, lastUse)
             keeper.interval = way == "agent-expired" ? 0.05 : 60
+            keeper.boxes = AgentBoxesSeen(settling: way == "agent-address-ahead" ? 0.4 : 0)
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                text: { boxes.lastText($0) }, write: { boxes.write($0, $1) },
                                                moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
@@ -344,6 +351,7 @@ enum AgentReturnHarness {
             switch way {
             case "agent-behind": behind()
             case "agent-other-chat": otherChat()
+            case "agent-address-ahead": addressAhead()
             case "agent-typed-at-once":
                 boxes.typeOnceFilled("x")
                 end()
@@ -576,6 +584,16 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             say("afterReturn", boxes.written)
             say("caret", boxes.caret("A"))
+        }
+
+        static func addressAhead() {
+            boxes.set("A", ann, in: .chat("D024BE91M", in: "T024BE7LD"))
+            end()
+            boxes.set("A", ann)
+            wait { await keeper.look() }
+            say("atOnce", boxes.written)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+            say("settled", boxes.written)
         }
 
         static func otherChat() {

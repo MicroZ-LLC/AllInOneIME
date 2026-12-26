@@ -10,6 +10,7 @@ final class AgentReturnKeeper {
 
     var readers = AgentFieldReaders()
     var interval: TimeInterval = 2
+    var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
@@ -81,14 +82,19 @@ final class AgentReturnKeeper {
         let isReturn = key.map(Self.returnKeys.contains) == true && !readers.insertsOnReturn()
         lastReturn = isReturn ? ProcessInfo.processInfo.systemUptime : -.infinity
         guard !returns.isEmpty, let app = readers.frontmost() else { return }
-        guard !isReturn else { return returns.used(app) }
+        guard !isReturn else { return used(app) }
         keysTyped += 1
         returns.typed(in: app)
     }
 
     func clicked() {
         guard !returns.isEmpty, let app = readers.frontmost() else { return }
+        used(app)
+    }
+
+    private func used(_ app: String) {
         returns.used(app)
+        if returns.isWaiting(in: app) { lookAgainSoon() }
     }
 
     private static let returnKeys: Set<UInt16> = [36, 76]
@@ -130,6 +136,7 @@ final class AgentReturnKeeper {
         returns.expire(now: readers.now())
         let asked = justAsked
         justAsked = [:]
+        boxes.startLook()
         for app in returns.apps where !readers.secureInput() {
             let inFront = readers.frontmost() == app
             let (composing, afterKey, before) = (inFront && readers.composing(), inFront && justTyped, keysTyped)
@@ -137,6 +144,7 @@ final class AgentReturnKeeper {
                 for (token, field) in asked where field == seen.field { returns.found(token, in: seen.told.pane) }
                 seen.told.composing = composing || inFront && keysTyped != before
                 seen.told.justTyped = afterKey
+                seen.told.justOpened = boxes.hasJustOpened(seen.field, as: seen.told, at: ProcessInfo.processInfo.systemUptime)
                 await placeCaretLeftBehind(in: seen)
                 await settle(seen)
             }
@@ -188,7 +196,7 @@ final class AgentReturnKeeper {
         told.composing = told.composing || inFront && readers.composing()
         told.justUsed = inFront && justUsed
         guard let draft = returns.draft(for: told) else {
-            let mayChange = told.justTyped || told.justUsed && returns.isWaiting(in: told.app)
+            let mayChange = told.justTyped || (told.justUsed || told.justOpened) && returns.isWaiting(in: told.app)
             if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }
