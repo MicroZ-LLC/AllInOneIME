@@ -11,7 +11,7 @@ $issue
    before changing anything.
 2. Implement it, with unit tests for its logic.
 3. Write the changelog entry, in English and Chinese, as the fragment `changes/issue-$number.md` (not in the
-   changelogs themselves), and update the feature's page under `docs/` and `docs/zh-CN/`, `docs/app-support.md` and
+   changelogs themselves), with its `guide:` line (the user guide's pages you updated, or `none`), and update the feature's page under `docs/` and `docs/zh-CN/`, `docs/app-support.md` and
    the READMEs where they describe it.
 4. Run `swift build`, the static checks (`make lint`) and `make test` until they pass.
 

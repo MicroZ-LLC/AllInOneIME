@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 
 struct RowLine: Equatable {
@@ -17,10 +18,12 @@ struct RowParts {
     var secondWidth: CGFloat
     var secondHeight: CGFloat
     var secondOffset: CGFloat
-    var centred: Bool
+    var gap = CandidateView.Metrics.descriptionGap
+    var followsText = false
+    var cut: CGFloat?
 
     var textWidth: CGFloat {
-        max(reserved + (description == nil ? 0 : CandidateView.Metrics.descriptionGap + ceil(descriptionWidth)), secondWidth)
+        max(reserved + (description == nil ? 0 : gap + ceil(descriptionWidth)), secondWidth)
     }
     var textHeight: CGFloat { ceil(secondOffset + secondHeight) }
 }
@@ -36,7 +39,9 @@ struct PartsKey: Hashable {
     var header: Bool
     var limit: CGFloat
     var truncating: Bool
-    var centred: Bool
+    var note: String
+    var bold: [Range<Int>]
+    var clipboard: Bool
 }
 
 struct MadeParts {
@@ -48,15 +53,16 @@ extension CandidateView {
     static var partsMade: [PartsKey: MadeParts] = [:]
 
     func primaryText(_ row: PanelModel.Row, header: Bool, selected: Bool) -> NSAttributedString {
-        let ink: NSColor = header || row.kind == .original ? .secondaryLabelColor : .labelColor
+        let ink: NSColor = header || row.kind == .original ? quietInk(selected: selected) : .labelColor
         let font = Fonts.text(for: row.kind, selected: selected)
         let text = NSMutableAttributedString()
         if let lead = row.lead {
-            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: NSColor.secondaryLabelColor]))
+            text.append(NSAttributedString(string: lead + " =  ", attributes: [.font: Fonts.lead, .foregroundColor: quietInk(selected: selected)]))
             let value = row.text.hasPrefix("= ") ? String(row.text.dropFirst(2)) : row.text
             text.append(NSAttributedString(string: value, attributes: [.font: Fonts.value, .foregroundColor: NSColor.labelColor]))
         } else {
             text.append(NSAttributedString(string: row.text, attributes: [.font: font, .foregroundColor: ink]))
+            colorChanges(text, of: row.text, marks: row.marks, selected: selected)
         }
         if !row.isComplete {
             text.append(NSAttributedString(string: row.text.isEmpty ? "▍" : " ▍", attributes: [.font: font, .foregroundColor: NSColor.tertiaryLabelColor]))
@@ -82,6 +88,7 @@ extension CandidateView {
             let glued = "\u{00A0}\u{00A0}" + comment.map(String.init).joined(separator: "\u{2060}")
             text.append(NSAttributedString(string: glued, attributes: [.font: Fonts.comment, .foregroundColor: commentInk(selected: selected)]))
         }
+        if let note = rewriteNote(row, selected: selected) { text.append(note) }
         if let second = secondText(row, header: header, selected: selected) {
             text.append(NSAttributedString(string: "\n"))
             text.append(second)
@@ -122,41 +129,53 @@ extension CandidateView {
         return RowLine(baseline: layout.location(forGlyphAt: 0).y, height: layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).height)
     }
 
-    func rowParts(_ row: PanelModel.Row, header: Bool, limit: CGFloat, truncating: Bool, centred: Bool = false) -> RowParts? {
+    func rowParts(_ row: PanelModel.Row, header: Bool, limit: CGFloat, truncating: Bool) -> RowParts? {
         let comment = shownComment(row, header: header)
         let key = PartsKey(text: row.text, comment: comment, second: row.secondLine ?? "", lead: row.lead ?? "", kind: "\(row.kind)",
                            isComplete: row.isComplete, plain: row.chatLine == nil, header: header, limit: limit, truncating: truncating,
-                           centred: centred)
+                           note: row.marks?.note ?? "", bold: row.marks.map { $0.changed + $0.warned } ?? [], clipboard: isClipboardList)
         if let known = Self.partsMade[key] { return known.parts }
         if Self.partsMade.count > 400 { Self.partsMade.removeAll(keepingCapacity: true) }
-        let made = makeRowParts(row, comment: comment, header: header, limit: limit, truncating: truncating, centred: centred)
+        let made = makeRowParts(row, comment: comment, header: header, limit: limit, truncating: truncating)
         Self.partsMade[key] = MadeParts(parts: made)
         return made
     }
 
-    private func makeRowParts(_ row: PanelModel.Row, comment: String, header: Bool, limit: CGFloat, truncating: Bool,
-                              centred: Bool) -> RowParts? {
-        guard row.chatLine == nil, !row.text.contains(where: \.isNewline), !comment.contains(where: \.isNewline) else { return nil }
-        let selected = primaryText(row, header: header, selected: true)
+    private func makeRowParts(_ row: PanelModel.Row, comment: String, header: Bool, limit: CGFloat, truncating: Bool) -> RowParts? {
+        guard row.chatLine == nil, (row.marks?.note ?? "").isEmpty, !row.text.contains(where: \.isNewline), !comment.contains(where: \.isNewline) else { return nil }
+        let room = limit / Self.peakScale
+        let clipboard = isClipboardList && !comment.isEmpty
+        let cut = clipboard ? clipboardCut(row, comment: comment, room: room) : nil
+        let fit = { (text: NSAttributedString) in cut.map { Self.fitted(text, width: $0) } ?? text }
+        let selected = fit(primaryText(row, header: header, selected: true))
         let selectedWidth = selected.size().width
-        let reserved = ceil(selectedWidth * CGFloat(RowMagnification.peak))
-        guard reserved <= limit else { return nil }
+        let reserved = ceil(selectedWidth)
+        guard reserved <= room else { return nil }
         let font = row.lead != nil ? Fonts.value : Fonts.text(for: row.kind, selected: true)
         let second = secondText(row, header: header)
+        if let second, second.string.contains(where: \.isNewline) || ceil(second.size().width) > room { return nil }
         let secondSize = second.map { Self.measure($0, minHeight: 0) } ?? .zero
         let line = Self.line(of: selected, font: font)
-        let lift = second == nil ? 0 : ceil(CGFloat(RowMagnification.peak - 1) * (line.height - line.baseline)) + Metrics.secondLineGap
         var parts = RowParts(
-            regularWidth: primaryText(row, header: header, selected: false).size().width, selectedWidth: selectedWidth,
+            regularWidth: fit(primaryText(row, header: header, selected: false)).size().width, selectedWidth: selectedWidth,
             line: line, reserved: reserved,
             description: nil, descriptionWidth: 0, descriptionLine: RowLine(baseline: 0, height: 0),
-            secondWidth: secondSize.width, secondHeight: secondSize.height, secondOffset: line.height + lift, centred: centred)
-        guard !comment.isEmpty, let description = shownDescription(comment, room: limit - parts.reserved - Metrics.descriptionGap,
+            secondWidth: secondSize.width, secondHeight: secondSize.height,
+            secondOffset: line.height + (second == nil ? 0 : Metrics.secondLineGap), followsText: clipboard, cut: cut)
+        if clipboard { parts.gap = Metrics.clipboardGap }
+        guard !comment.isEmpty, let description = shownDescription(comment, room: room - reserved - parts.gap,
                                                                    truncating: truncating) else { return parts }
         parts.description = description.string
         parts.descriptionWidth = description.size().width
         parts.descriptionLine = Self.line(of: description, font: Fonts.comment)
         return parts
+    }
+
+    private var isClipboardList: Bool { model.rows.contains { $0.fullText != nil } }
+
+    private func clipboardCut(_ row: PanelModel.Row, comment: String, room: CGFloat) -> CGFloat? {
+        let left = floor(room - Metrics.clipboardGap - ceil(commentText(comment).size().width))
+        return left > 0 && ceil(primaryText(row, header: false, selected: true).size().width) > left ? left : nil
     }
 
     private func shownDescription(_ comment: String, room: CGFloat, truncating: Bool) -> NSAttributedString? {
@@ -194,7 +213,8 @@ extension CandidateView {
             ?? Self.measure(rowText(row, header: header, selected: true), minHeight: minHeight)
         let indent = row.lead != nil && row.icon == nil ? 0 : iconColumn
         let beside = max(iconColumn > 0 ? Metrics.iconSize : 0, labelColumn > 0 ? Metrics.keycapSize : 0)
-        let textY = y + Metrics.rowInsetY + (beside > lineHeight && size.height <= beside ? (beside - lineHeight) / 2 : 0)
+        let insetY = Metrics.rowInsetY + (!header && (parts?.secondHeight ?? 0) > 0 ? Metrics.twoLineExtraInset : 0)
+        let textY = y + insetY + (beside > lineHeight && size.height <= beside ? (beside - lineHeight) / 2 : 0)
         let textFrame = NSRect(x: inset + indent, y: textY, width: size.width + 1, height: size.height)
         let midY = textY + lineHeight / 2
         let labelFrame = row.label.isEmpty ? NSRect.zero
@@ -202,13 +222,73 @@ extension CandidateView {
         let iconFrame = row.icon.map { _ in
             NSRect(x: inset, y: (midY - Metrics.iconSize / 2).rounded(), width: Metrics.iconSize, height: Metrics.iconSize)
         }
-        let layout = RowLayout(frame: NSRect(x: p, y: y, width: 0, height: size.height + 2 * Metrics.rowInsetY),
+        var layout = RowLayout(frame: NSRect(x: p, y: y, width: 0, height: size.height + 2 * insetY),
                                textFrame: textFrame, labelFrame: labelFrame, iconFrame: iconFrame, lineMidY: midY, header: header,
                                parts: parts)
-        return (layout, size.width + indent + (trailing > 0 ? Metrics.trailingGap + trailing : 0))
+        layout.cut = parts?.cut
+        let natural = size.width + indent + (trailing > 0 ? Metrics.trailingGap + trailing : 0)
+        guard parts != nil, !header else { return (layout, natural) }
+        return (layout, Self.magnifiedWidth(natural, labelColumn: labelColumn))
+    }
+
+    private static func magnifiedWidth(_ natural: CGFloat, labelColumn: CGFloat) -> CGFloat {
+        let around = 2 * Metrics.rowInsetX + labelColumn
+        return max(natural, ceil(peakScale * (natural + around) - 2 * Metrics.magnifyOutset) - around)
     }
 }
 
 extension CandidateView.Metrics {
     static let secondLineGap: CGFloat = 2
+    static let twoLineExtraInset: CGFloat = 1
+    static let clipboardGap: CGFloat = 8
+}
+
+extension CandidateView {
+    func warningInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.warning(dark: groundIsDark(selected: selected)), selected: selected) }
+
+    func changedInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.changed(dark: groundIsDark(selected: selected)), selected: selected) }
+
+    private func markInk(_ color: MagicKeyPalette.RGB, selected: Bool) -> NSColor {
+        NSColor(MagicKeyPalette.legible(color, on: rowGrounds(selected: selected),
+                                        minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: groundIsDark(selected: selected)))
+    }
+
+    func colorChanges(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?, selected: Bool) {
+        guard let marks else { return }
+        let new = changedInk(selected: selected)
+        for changed in marks.changed {
+            guard let range = Self.markRange(changed, in: said) else { continue }
+            text.addAttribute(.foregroundColor, value: new, range: range)
+            embolden(text, range, selected ? .bold : .semibold)
+        }
+        guard !marks.warned.isEmpty else { return }
+        let warning = warningInk(selected: selected)
+        for warned in marks.warned {
+            guard let range = Self.markRange(warned, in: said) else { continue }
+            text.addAttributes([.foregroundColor: warning, .underlineStyle: NSUnderlineStyle.single.rawValue,
+                                .underlineColor: warning], range: range)
+            embolden(text, range, .bold)
+        }
+    }
+
+    private func embolden(_ text: NSMutableAttributedString, _ range: NSRange, _ weight: NSFont.Weight) {
+        text.enumerateAttribute(.font, in: range) { value, part, _ in
+            guard let font = value as? NSFont else { return }
+            text.addAttribute(.font, value: NSFont.systemFont(ofSize: font.pointSize, weight: weight), range: part)
+        }
+    }
+
+    func rewriteNote(_ row: PanelModel.Row, selected: Bool) -> NSAttributedString? {
+        guard let note = row.marks?.note, !note.isEmpty else { return nil }
+        let attributes: [NSAttributedString.Key: Any] = [.font: Fonts.comment, .foregroundColor: warningInk(selected: selected)]
+        let shown = Self.fitted(NSAttributedString(string: note, attributes: attributes), width: Metrics.maxTextWidth - 1)
+        let whole = shown.string.map { $0 == " " ? "\u{00A0}" : String($0) }.joined(separator: "\u{2060}")
+        return NSAttributedString(string: "  " + whole, attributes: attributes)
+    }
+
+    private static func markRange(_ range: Range<Int>, in text: String) -> NSRange? {
+        guard range.lowerBound >= 0, range.upperBound <= text.count else { return nil }
+        let start = text.index(text.startIndex, offsetBy: range.lowerBound), end = text.index(start, offsetBy: range.count)
+        return NSRange(start..<end, in: text)
+    }
 }

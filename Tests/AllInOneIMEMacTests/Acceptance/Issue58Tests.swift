@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue58Tests {
     @Test(arguments: Issue58Child.Case.all)
     func aTabOrControlCharacterIsNeverTypedIntoATerminal(_ item: Issue58Child.Case) throws {
@@ -105,7 +105,7 @@ enum Issue58Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue58-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue58-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

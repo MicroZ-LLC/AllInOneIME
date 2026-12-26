@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelPresenceTests {
     @Test func aHiddenAppIsShownAgainAsTheBoxComesUpNeverActivated() throws {
         try PresenceChild.run("hidden")

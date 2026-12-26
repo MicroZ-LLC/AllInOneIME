@@ -24,47 +24,70 @@ struct MagicKeyRoundEightDocsAcceptanceTests {
 
     @Test func theEnglishSettingsPageNamesTheNewTexts() throws {
         let text = try Self.flat("docs/settings.md")
-        for part in ["Press up to two keys…", "Press Esc to cancel.", "At line start, ~ still works.", "so the magic key doesn't work"] {
+        for part in ["Press a symbol or a key combination…", "so the magic key doesn't work"] {
             #expect(text.contains(part), "docs/settings.md does not say \"\(part)\"")
         }
-        #expect(text.contains("Raycast uses ⌥␣"), "the taken example is gone")
+        #expect(text.contains("Raycast may use ⌥␣"), "the taken example is gone")
         #expect(text.contains("⌃A edits text and controls terminals."), "the ⌃ letter reason is missing")
         #expect(!text.contains("used in text fields and terminals"))
     }
 
     @Test func theChineseSettingsPageNamesTheNewTexts() throws {
         let text = try Self.flat("docs/zh-CN/settings.md")
-        for part in ["按下组合键（最多两个键）…", "按 Esc 取消。", "仍可在行首输入 ~。", "魔法键现在不能用", "⌃A 是文本编辑和终端的快捷键。"] {
+        for part in ["按一个符号或组合键…", "魔法键现在不能用", "⌃A 是文本编辑和终端的快捷键。"] {
             #expect(text.contains(part), "docs/zh-CN/settings.md does not say \"\(part)\"")
         }
         #expect(!text.contains("在文本框和终端里有用"))
     }
 
-    @Test func noPageOffersUseAnywayForAnAppsCombination() throws {
-        let english = ["docs/settings.md", "docs/commands.md", "changes/magic-chord.md"]
-        for path in english {
-            let text = try Self.flat(path)
-            for sentence in Self.clauses(text, containing: "Use anyway", boundaries: Self.englishBoundaries) {
-                #expect(!sentence.contains("Raycast") && !sentence.contains("Alfred"), "\(path): \(sentence)")
-            }
-        }
-        for path in ["docs/zh-CN/settings.md", "docs/zh-CN/commands.md"] {
-            let text = try Self.flat(path)
-            for sentence in Self.clauses(text, containing: "仍然使用", boundaries: Self.chineseBoundaries) {
-                #expect(!sentence.contains("Raycast") && !sentence.contains("Alfred"), "\(path): \(sentence)")
-            }
+    static let takeoverPages: [(path: String, words: [String])] = [
+        ("docs/settings.md", ["Use anyway", "text field", "Accessibility"]),
+        ("docs/commands.md", ["Use anyway", "text field", "Accessibility"]),
+        ("docs/zh-CN/settings.md", ["仍然使用", "文本框", "辅助功能"]),
+        ("docs/zh-CN/commands.md", ["仍然使用", "文本框", "辅助功能"]),
+        ("CHANGELOG.md", ["Use anyway", "text field", "Accessibility"]),
+        ("CHANGELOG.zh-CN.md", ["仍然使用", "文本框", "辅助功能"]),
+    ]
+
+    static func notes(_ changelog: String) throws -> String {
+        try ReleaseNotes.text(fragment: "magic-chord.md", version: "0.7.9", changelog: changelog, root: MagicKeyDocsAcceptanceTests.root)
+    }
+
+    static func text(_ path: String) throws -> String {
+        try path.hasPrefix("CHANGELOG") ? notes(path) : MagicKeyDocsAcceptanceTests.read(path)
+    }
+
+    static func paragraphs(_ path: String) throws -> [String] {
+        let text = try text(path)
+        return (path.hasPrefix("CHANGELOG") ? ReleaseNotes.entries(text) : text.components(separatedBy: "\n\n")).map(squash)
+    }
+
+    static func squash(_ text: String) -> String { text.components(separatedBy: .whitespacesAndNewlines).joined() }
+
+    @Test func thePagesOfferUseAnywayForAnAppsCombinationInTextFieldsWithAccessibility() throws {
+        for page in Self.takeoverPages {
+            let words = page.words.map(Self.squash)
+            let found = try Self.paragraphs(page.path).contains { paragraph in words.allSatisfy { paragraph.contains($0) } }
+            #expect(found, "\(page.path): no paragraph says all of \(page.words)")
         }
     }
 
-    @Test func thePagesSayUseAnywayIsForAMacOSShortcutAndAnAppsIsChangedInThatApp() throws {
-        let settings = try Self.flat("docs/settings.md")
-        let anyway = Self.clauses(settings, containing: "Use anyway", boundaries: Self.englishBoundaries)
-        #expect(anyway.contains { $0.contains("macOS") }, "no sentence ties Use anyway to a macOS shortcut: \(anyway)")
-        #expect(settings.contains("Pick another"), "Pick another is not named")
-        let commands = try Self.flat("docs/commands.md")
-        #expect(Self.clauses(commands, containing: "Use anyway", boundaries: Self.englishBoundaries).contains { $0.contains("macOS") })
-        let changes = try Self.flat("changes/magic-chord.md")
-        #expect(Self.clauses(changes, containing: "Use anyway", boundaries: Self.englishBoundaries).contains { $0.contains("macOS") })
+    @Test func noPageSaysAnAppsCombinationIsOnlyChangedInThatApp() throws {
+        let old = ["Change it there", "you change it in that app", "changed in that app", "offered for a macOS shortcut only",
+                   "请在该 App", "到那个 App 里改", "仍然使用**」只给", "占用的只给「换一个」"]
+        for path in Set(Self.takeoverPages.map(\.path)) {
+            let text = Self.squash(try Self.text(path))
+            for part in old { #expect(!text.contains(Self.squash(part)), "\(path) still says \(part)") }
+        }
+    }
+
+    @Test func thePagesStillSayAMacOSShortcutIsTurnedOff() throws {
+        for path in ["docs/settings.md", "docs/commands.md", "CHANGELOG.md"] {
+            let text = try Self.text(path).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let anyway = Self.clauses(text, containing: "Use anyway", boundaries: Self.englishBoundaries)
+            #expect(anyway.contains { $0.contains("macOS") }, "\(path): no sentence ties Use anyway to a macOS shortcut: \(anyway)")
+        }
+        #expect(try Self.flat("docs/settings.md").contains("Pick another"), "Pick another is not named")
     }
 
     @Test func theRecommendedChipIsNoLongerDescribedAsHiddenOnTheSavedCombinationAlone() throws {

@@ -14,16 +14,6 @@ struct MagicKeyDialogWiringAcceptanceTests {
         return found
     }
 
-    @Test func theDialogCanTurnTheCharacterBackOn() throws {
-        let dialog = try Self.dialog()
-        let body = try #require(MagicChordWiringAcceptanceTests.braced(after: "func chooseCharacter()", in: dialog))
-        #expect(body.contains("settings.config.magicChord != nil"), "chooseCharacter() works with no chord")
-        #expect(body.contains("settings.config.commandTriggerOn"))
-        #expect(body.contains("commandTriggerOn = true"))
-        #expect(body.contains("settings.save()"))
-        #expect(body.contains("finished = true"))
-    }
-
     @Test func theDialogHoldsTheTakersOfOptionSpaceAndLooksThemUpOffTheMainThread() throws {
         let dialog = try Self.dialog()
         #expect(dialog.contains("@Published var recommendedTakers: [MagicChordTaker]?"))
@@ -106,22 +96,23 @@ struct MagicKeyDialogWiringAcceptanceTests {
                 "the suggestion is not nil for a verdict with no chord: \(suggestion)")
     }
 
-    @Test func aFailedTurnOffIsASavedVerdictWithTheKeyboardShortcutsButtonAndTheRemoveButton() throws {
+    @Test func aFailedTurnOffIsASavedVerdictWithTheKeyboardShortcutsButton() throws {
         let dialog = try Self.dialog()
         #expect(dialog.range(of: #"var saved(: Bool)? = false"#, options: .regularExpression) != nil, "MagicKeyVerdict.saved is missing")
         let turned = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func turnedOff(", in: dialog)))
         #expect(turned.contains("saved: true") && turned.contains("warning: true"), "the turn-off-failed verdict is not a saved warning: \(turned)")
         #expect(turned.contains("opens: .keyboardShortcuts") && turned.contains("buttons: []"), "\(turned)")
-        let allows = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var allowsRemove", in: dialog)))
-        #expect(allows.contains("saved") && allows.contains(".verdict"), "allowsRemove does not read the verdict's saved: \(allows)")
         #expect(dialog.components(separatedBy: "saved: true").count - 1 == 1, "more than one verdict is saved")
     }
 
-    @Test func onlyOpenKeyboardShortcutsIsLeftOfTheOpenings() throws {
+    @Test func theOpeningsAreKeyboardShortcutsAndAccessibility() throws {
         let dialog = try Self.dialog()
         let opening = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "enum MagicKeyOpening", in: dialog)))
-        let cases = MagicKeyRoundEightWiringAcceptanceTests.occurrences(of: #"(?m)^\s+case [a-z]\w*\s*$"#, in: opening)
-        #expect(cases.count == 1 && cases[0].contains("keyboardShortcuts"), "\(cases)")
+        let lines = MagicKeyRoundEightWiringAcceptanceTests.occurrences(of: #"(?m)^\s+case [a-z]\w*(\s*,\s*[a-z]\w*)*\s*$"#, in: opening)
+        let cases = lines.flatMap { line in
+            line.replacingOccurrences(of: "case ", with: "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+        #expect(cases.sorted() == ["accessibility", "keyboardShortcuts"], "\(cases)")
         for gone in ["raycast", "alfred", "func open(", "MagicKeyPopoverText.open("] {
             #expect(!opening.contains(gone), "MagicKeyOpening still has \(gone)")
         }
@@ -146,7 +137,7 @@ struct MagicKeyDialogWiringAcceptanceTests {
 
     @Test func aRefusedCharacterNamesTheTypedCharacter() throws {
         let dialog = try Self.dialog()
-        let body = try #require(MagicChordWiringAcceptanceTests.braced(after: "func heardCharacter(", in: dialog))
+        let body = try #require(MagicChordWiringAcceptanceTests.braced(after: "func heard(", in: dialog))
         #expect(body.contains("message(typed:"))
         #expect(!body.contains("problem.message(language: language)"))
         #expect(body.contains("case let .refused("))
@@ -154,11 +145,14 @@ struct MagicKeyDialogWiringAcceptanceTests {
 
     @Test func theVerdictOfSeveralTakersComesFromTheCoreAndIsNotJoinedByTheDialog() throws {
         let dialog = try Self.dialog()
-        let checked = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func checked(", in: dialog)))
+        var checked = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func checked(", in: dialog)))
+        if checked.contains(".taken(") {
+            checked += String(try #require(MagicChordWiringAcceptanceTests.braced(after: "static func taken(", in: dialog)))
+        }
         #expect(checked.contains("MagicKeyText.takenReason("), "checked does not use MagicKeyText.takenReason: \(checked)")
         #expect(!checked.contains("takers.map"), "checked still builds a reason per taker")
         #expect(!checked.contains("modifier"), "checked still passes a modifier")
-        #expect(!checked.contains("MagicKeyText.sentences("), "checked still joins reasons itself")
+        #expect(!checked.contains(".reason("), "checked still asks each taker for its reason")
         #expect(!checked.contains("reasons"))
         #expect(checked.contains("MagicKeyFlow.buttons(for:"), "the buttons are no longer the flow's")
     }
@@ -171,13 +165,13 @@ struct MagicKeyDialogWiringAcceptanceTests {
 
 struct MagicKeyImagesWiringAcceptanceTests {
     static let states = [
-        "card-character", "card-chord", "card-chord-none", "card-chord-taken", "card-none-taken",
-        "popover-character", "popover-chord", "popover-chord-other", "popover-none", "popover-recording-character",
-        "popover-recording-chord", "popover-character-refused", "popover-taken", "popover-taken-app",
+        "card-character", "card-chord", "card-chord-taken",
+        "popover-character", "popover-chord", "popover-chord-other", "popover-recording",
+        "popover-recording-chord", "popover-refused", "popover-taken", "popover-taken-app",
         "popover-command-letter", "popover-option-letter", "popover-control-letter", "popover-refused-no-hint",
         "popover-chord-other-taken", "popover-nothing-arrived", "popover-turn-off-failed", "card-chord-other",
-        "popover-taken-long-name", "card-chord-taken-long-name", "card-none-taken-long-name",
-        "popover-recording-chord-empty", "popover-taken-longer-name", "card-chord-taken-longer-name", "card-none-taken-longer-name",
+        "popover-taken-long-name", "card-chord-taken-long-name",
+        "popover-taken-longer-name", "card-chord-taken-longer-name",
         "card-chord-taken-input-source",
     ]
 

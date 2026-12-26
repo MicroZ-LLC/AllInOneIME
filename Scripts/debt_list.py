@@ -1,4 +1,4 @@
-"""A list of today's debt that only gets shorter, shared by check-style.py and check-warnings.py: how many times each
+"""A list of today's debt that only gets shorter (check-warnings.py): how many times each
 problem is in each file, one "COUNT<tab>PATH<tab>PROBLEM" a line, under comment lines (`#`) and one `# KEY: VALUE` line of
 what it was made with. Line numbers aren't in it: code above a problem may move it."""
 import collections
@@ -44,11 +44,3 @@ def at_commit(commit, path, key):
 def more(new, old):
     """What `new` has more of than `old`, per file: {(path, problem): (new count, old count)}."""
     return {k: (n, old[k]) for k, n in sorted(new.items()) if n > old[k]}
-
-
-def totals(counts):
-    """Per problem, whatever the file: code moved to another file takes its debt with it."""
-    total = collections.Counter()
-    for (_, problem), n in counts.items():
-        total[problem] += n
-    return total

@@ -24,9 +24,9 @@ an answer is still coming in no digit picks: one typed starts the next question.
 latest answer) first, ↑ past it the earlier rounds', ↓ past the last back to the line; ⇧⏎ then inserts the row
 highlighted, and Esc, ⌫ or typing goes back to the line. ⌘C
 copies the row highlighted (else what ⇧⏎ would insert). ⇧⏎ inserts even with a question half typed (it's dropped). An
-action key other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round (with
-a row highlighted, the first Esc goes back to the line), leaving nothing in the field, even with a question half typed;
-the conversation stays in your recent questions, to go on with later.
+action key other than ⏎ (a tap of ⌥, ⌥Space, a shortcut) does what ⏎ does here. Esc closes the panel at any round,
+leaving nothing in the field; with a row highlighted, the first Esc goes back to the line, and with a question half typed
+the first Esc clears it. The conversation stays in your recent questions, to go on with later.
 
 The next question's line edits like a text field, in `@question` and every AI command, in every app: ← → move the caret
 a character (with pinyin being typed they still move along its candidates), ⌥← ⌥→ a word, ⌘← ⌘→ (Home, End) to its
@@ -57,17 +57,21 @@ nothing more, and opens nothing). A question about selected text, a screenshot o
 (a screenshot's as it was read, the window's as the question sent it, named as there: "Context (Slack: conversation)"),
 quoted as a block of its own. With the mouse, one click on the button at the right end of the title line
 ("↗ Continue in Claude Code", naming the place) goes straight on, without the list: in the input method's own session,
-resumed in Terminal, when the questions went to it (see below); after an AI provider's answer, in the coding CLI of the
+resumed in Terminal, when the questions went to it (see below; a question asked with the window starts afresh there, with
+that AI's maker); after an AI provider's answer, in the coding CLI of the
 model's maker, in Terminal, interactive, the conversation its first message: Claude Code for a Claude model (the Claude
-API, Bedrock's Claude, AllInOneIME Cloud), Codex for a GPT model, Gemini CLI for a Gemini model, with your CLI's own
+API, Bedrock's Claude), Codex for a GPT model, Gemini CLI for a Gemini model, with your CLI's own
 model. Without that CLI, the maker's desktop app (found by its bundle id): Claude's Claude Code view, or the Codex app,
 the conversation in its message box to send (a long one on the clipboard: paste it); without either, the maker's web
-chat, as below. Any other model's answer goes to the first of the list below. The button never takes the keys: ⏎, ⇧⏎,
+chat, as below. After an answer of AllInOneIME Cloud, of Apple's on-device model or of any other model it names an AI that is on
+this Mac: the agent `@agent` hands to, else Claude Code, Codex, Gemini CLI or Kiro CLI, else the Claude, Codex or ChatGPT
+app; with none of them it copies the conversation. An order set in `questionContinueIn` counts there: its first entry. The button never takes the keys: ⏎, ⇧⏎,
 the digits and the arrows do what they did, and its tooltip names ⌘⏎. The choices:
 
 - **The coding agents installed** on this Mac, each by its name: the one `@agent` hands to first (⌥1), then the others
-  (Claude Code, Gemini CLI, Kiro CLI, your own command from Settings → Commands → Agent). Each opens an interactive session in
-  Terminal, started as `@agent` starts it, beginning with the conversation and "Let's continue this discussion". One
+  (Claude Code, Gemini CLI, Kiro CLI, your own command from Settings → Commands → Hand to agent). Each opens an interactive session in
+  Terminal, started as `@agent` starts it (Kiro CLI in the input method's own folder), beginning with the
+  conversation and "Let's continue this discussion". One
   that isn't installed isn't shown.
 - **Claude** or **ChatGPT** on the web, the conversation filled in (a long one goes on the clipboard: paste it).
 - **Gemini** on the web, the conversation on the clipboard to paste.
@@ -75,7 +79,7 @@ the digits and the arrows do what they did, and its tooltip names ⌘⏎. The ch
 
 Which ones, and in which order (the first is the default): Settings → AI → AI Commands → "Continue a conversation in"
 (`questionContinueIn` in the config); with more than 5, ⌥6 … ⌥9 pick the rest. "@agent's agent" there is whichever
-agent Settings → Commands → Agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
+agent Settings → Commands → Hand to agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
 edit it. A conversation too long for the model's context still gets its answer: the first round and the latest rounds that
 fit are sent, those between left out, and the panel says "earlier rounds shortened". Apple Intelligence on this Mac has a
 small context (its oldest answers are shortened first); a Claude model is taken to hold 200,000 tokens, Gemini

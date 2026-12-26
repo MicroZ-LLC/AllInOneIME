@@ -17,8 +17,8 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
     }
 
     @Test func r5_8_noExtensionsYetQuotesTheButtonsName() throws {
-        let english = "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources…”."
-        let chinese = "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源…」里的文件夹就行。"
+        let english = "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources”."
+        let chinese = "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源」里的文件夹就行。"
         let source = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
         T.expectHas(source, english, "SettingsWindow.swift")
         T.expectHas(source, chinese, "SettingsWindow.swift")
@@ -177,11 +177,15 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         #expect(T.count(lists, "\"移除\", \"Remove\")") == 0, "SettingsLongLists.swift: a Remove without …")
         #expect(T.count(lists, "\"移除…\", \"Remove…\")") >= 2, "SettingsLongLists.swift: \(T.count(lists, "\"移除…\", \"Remove…\")")) Remove…")
         let window = try T.source("Sources/AllInOneIME/SettingsWindow.swift")
-        for action in ["refusedToDelete", "pluginToRemove"] {
-            let labels = T.buttonLabels(window, settingFirst: action)
-            #expect(!labels.isEmpty, "SettingsWindow.swift: no button that sets \(action)")
-            for label in labels { #expect(label == "tr(\"移除…\", \"Remove…\")", "the button that sets \(action): \(label)") }
-        }
+        let labels = T.buttonLabels(window, settingFirst: "refusedToDelete")
+        #expect(!labels.isEmpty, "SettingsWindow.swift: no button that sets refusedToDelete")
+        for label in labels { #expect(label == "tr(\"移除…\", \"Remove…\")", "the button that sets refusedToDelete: \(label)") }
+        let stage = try T.source("Sources/AllInOneIME/PluginStageView.swift")
+        #expect(T.count(stage, "Button(tr(\"移除…\", \"Remove…\")) { remove(plugin) }") == 1, "PluginStageView.swift: a plugin's Remove…")
+        #expect(T.count(stage, "\"移除\", \"Remove\")") == 0, "PluginStageView.swift: a Remove without …")
+        let page = try T.source("Sources/AllInOneIME/PluginLibraryPage.swift")
+        #expect(T.count(page, "remove: { removing = $0 }") == 1 && T.count(page, "removing != nil") == 1,
+                "PluginLibraryPage.swift: removing a plugin asks first")
         try T.expectCatalog("Remove…", chinese: "移除…")
     }
 
@@ -206,10 +210,12 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
          "平时就是普通输入法：%@。别的事，在行首打 @，再打你想做的事。",
          115, ["Type @ first for commands"]),
         ("Sources/AllInOneIME/SettingsWindow.swift",
-         "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it.",
-         "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
+         "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us.",
+         "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
          116, ["The AI drafts an issue from what you just did", "The AI drafts an issue from the kinds of keys and events, never your text",
-               "AI 按按键和事件的种类写一份草稿"]),
+               "AI 按按键和事件的种类写一份草稿",
+               "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text", "You submit it.",
+               "你看过以后，在 GitHub 上提交"]),
         ("Sources/AllInOneIME/PrivacySettings.swift",
          "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing.",
          nil, 121, ["Used to tell which messages in the window in front are yours"]),

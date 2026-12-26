@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelWidgetsAcceptanceTests {
 
     @Test func everyStateDraws() throws {
@@ -71,12 +71,12 @@ struct PanelWidgetsAcceptanceTests {
         func read(_ path: String) throws -> String {
             try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
         }
-        let english = try [read("README.md"), ReleaseNotes.text(fragment: "panel-widgets.md", changelog: "CHANGELOG.md", root: root)].joined(separator: "\n")
+        let english = try [read("README.md"), ReleaseNotes.text(fragment: "panel-widgets.md", version: "0.7.7", changelog: "CHANGELOG.md", root: root)].joined(separator: "\n")
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         for phrase in ["over the last minute as lines", "the last minute is kept in memory", "last minute's numbers"] {
             #expect(!english.contains(phrase), "README.md or the panel-widgets notes still says \"\(phrase)\"")
         }
-        let chinese = try [read("README.zh-CN.md"), ReleaseNotes.text(fragment: "panel-widgets.md", changelog: "CHANGELOG.zh-CN.md", root: root)].joined()
+        let chinese = try [read("README.zh-CN.md"), ReleaseNotes.text(fragment: "panel-widgets.md", version: "0.7.7", changelog: "CHANGELOG.zh-CN.md", root: root)].joined()
             .filter { !$0.isWhitespace }
         for phrase in ["最近一分钟的曲线", "最近一分钟的数字"] {
             #expect(!chinese.contains(phrase), "README.zh-CN.md or the panel-widgets notes still says 「\(phrase)」")

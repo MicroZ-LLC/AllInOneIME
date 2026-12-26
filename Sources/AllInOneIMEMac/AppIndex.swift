@@ -41,10 +41,16 @@ public final class AppIndex: @unchecked Sendable {
     private let recheckInterval: TimeInterval
     private let lock = NSLock()
     private var built: (apps: [App], folders: [String: Date?], checked: Date)?
+    private var builtExternal = false
+    private let disks: ExternalDisks
+    private let mounts: @Sendable () -> Mounts
 
     public init(folders: [String] = standardFolders, apps: [String] = standardApps, home: String? = NSHomeDirectory(),
                 finderNames: @escaping @Sendable (_ language: String) -> [String: String] = AppIndex.systemFinderNames,
-                recheckInterval: TimeInterval = 30) {
+                recheckInterval: TimeInterval = 30, disks: ExternalDisks = .shared,
+                mounts: @escaping @Sendable () -> Mounts = { Mounts() }) {
+        self.disks = disks
+        self.mounts = mounts
         self.folders = folders.map { ($0 as NSString).expandingTildeInPath }
         self.extraApps = apps
         self.home = home
@@ -54,31 +60,34 @@ public final class AppIndex: @unchecked Sendable {
 
     public func apps(now: Date = Date()) -> [App] {
         lock.withLock {
-            if let built {
+            let external = disks.areSearched
+            if let built, builtExternal == external {
                 if now.timeIntervalSince(built.checked) < recheckInterval { return built.apps }
                 if built.folders.allSatisfy({ Self.modificationDate($0.key) == $0.value }) {
                     self.built?.checked = now
                     return built.apps
                 }
             }
-            let scan = Self.scan(folders)
+            let mounts = external ? nil : self.mounts()
+            let scan = Self.scan(folders) { mounts?.isOnInternalDisk($0) ?? true }
             let scanned = Set(scan.apps.map(\.path))
             let extra = extraApps.filter { !scanned.contains($0) && Self.isDirectory($0) }.map(Self.app(at:))
             let all = scan.apps + extra + (home.map { Self.places(home: $0, finderNames: finderNames) } ?? [])
             built = (all, scan.folders, now)
+            builtExternal = external
             return all
         }
     }
 
-    static func scan(_ roots: [String]) -> (apps: [App], folders: [String: Date?]) {
+    static func scan(_ roots: [String], reads: (String) -> Bool = { _ in true }) -> (apps: [App], folders: [String: Date?]) {
         var apps: [App] = [], seen = Set<String>(), looked: [String: Date?] = [:], inside: [String] = []
         func look(in folder: String, isRoot: Bool) {
-            guard looked[folder] == nil else { return }
+            guard looked[folder] == nil, reads(folder) else { return }
             looked[folder] = .some(modificationDate(folder))
             let entries = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
             for entry in entries.sorted() where !entry.hasPrefix(".") {
                 let path = (folder as NSString).appendingPathComponent(entry)
-                guard isDirectory(path) else { continue }
+                guard reads(path), isDirectory(path) else { continue }
                 if (entry as NSString).pathExtension.lowercased() == "app" {
                     if seen.insert(path).inserted { apps.append(app(at: path)) }
                 } else if isRoot {

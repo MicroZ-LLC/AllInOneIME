@@ -26,6 +26,8 @@ final class HostReplayer {
     private var reasksAnchor = false
 
     var clipboard = ClipboardContent.none
+    var selectionMayComeLate = false
+    var selectionAfterKey: Composer.Selection?
     private var active = true
     private var capsLockOn = false
 
@@ -33,6 +35,7 @@ final class HostReplayer {
     private(set) var anchor: FieldAnchor.Placed?
     private(set) var failures: [String] = []
     private(set) var trace: [String] = []
+    private(set) var settingsOpened: [SettingsPlace?] = []
     private var language: Language
     private var switches = 0
     private var keyCalls: [[String: Int]] = []
@@ -70,7 +73,8 @@ final class HostReplayer {
 
     var reading: FieldReading {
         FieldReading(isTerminal: { _ in false }, secureInputActive: { false }, blocksComposing: { _ in false },
-                     passwordField: { false }, selectionMayBeUntold: nil, chromiumApp: { [profile] _ in profile.isChromium })
+                     passwordField: { false }, selectionMayBeUntold: selectionMayComeLate ? { _, _ in true } : nil,
+                     chromiumApp: { [profile] _ in profile.isChromium })
     }
 
     func run() {
@@ -80,6 +84,13 @@ final class HostReplayer {
         for step in scenario.steps where step.applies(to: profile) {
             perform(step)
         }
+    }
+
+    func clickTheGear() {
+        advance(by: 0.05)
+        note("a click on the gear")
+        received(.openSettings)
+        settle()
     }
 
     private func perform(_ step: HostCase.Step) {
@@ -460,7 +471,10 @@ extension HostReplayer {
             case let .readPasswordField(focus):
                 nextTurn.append { [weak self] in self?.received(.passwordField(false, focus: focus)) }
             case let .readSelection(id):
-                nextTurn.append { [weak self] in self?.received(.selection(nil, id: id)) }
+                nextTurn.append { [weak self] in
+                    guard let self else { return }
+                    self.received(.selection(self.selectionAfterKey, id: id))
+                }
             case let .readClipboard(id):
                 nextTurn.append { [weak self] in
                     guard let self else { return }
@@ -468,6 +482,8 @@ extension HostReplayer {
                 }
             case let .platform(.setCapsLock(on)):
                 capsLockOn = on
+            case let .openSettings(place):
+                settingsOpened.append(place)
             default:
                 note("not done here: \(output)")
             }

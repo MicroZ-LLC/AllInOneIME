@@ -10,13 +10,13 @@ struct WeekWidget: View {
     var body: some View {
         Button { panel.click { panel.sources.openWeekStats() } } label: {
             WidgetCard(title: WeekStatsText.sidebarTitle(language: UIText.language), icon: CommandIcons.icon(for: .stats)) {
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.panelQuiet)
             } content: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(verbatim: row.count).font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Text(verbatim: row.unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: row.unit).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet).lineLimit(1)
                     }
                     if let percent = row.percent { trend(percent) }
                     Sparkline(values: row.days.map(Double.init), color: .accentColor).frame(height: 30).padding(.top, 8)
@@ -38,7 +38,7 @@ struct WeekWidget: View {
             }
             Text(percent).font(.system(size: 11, weight: .semibold).monospacedDigit())
         }
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(Color.panelAccent)
         .padding(.horizontal, 6).padding(.vertical, 2)
         .background(Capsule().fill(Color.accentColor.opacity(0.14)))
     }
@@ -51,10 +51,12 @@ struct AutocompleteWidget: View {
 
     var body: some View {
         let title = tr("续写（Beta）", "Autocomplete (Beta)")
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack {
                 IconView(icon: Self.icon, size: 18)
                 Spacer(minLength: 4)
+                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
+                    .accessibilityHidden(true)
                 Toggle(title, isOn: Binding(get: { panel.autocomplete }, set: { on in panel.click { panel.setAutocomplete(on) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.mini)
                     .disabled(!panel.autocompleteAvailable)
@@ -62,17 +64,19 @@ struct AutocompleteWidget: View {
             Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 3) {
-                if let model = panel.autocompleteModel {
-                    Text(tr("模型：\(model)", "Model: \(model)")).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+            VStack(alignment: .leading, spacing: 2) {
+                if let reason = panel.autocompleteReason {
+                    Text(AutocompleteSwitch.words.reason(reason)).font(.system(size: 11)).foregroundStyle(Color.panelWarning)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                if let destination = panel.autocompleteDestination {
-                    Text(destination).font(.system(size: 11))
-                        .foregroundStyle(panel.autocompleteModel == nil ? Color.orange : Color.secondary)
-                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                if panel.autocompleteReason == .signIn {
+                    Button(tr("登录…", "Sign In…")) { panel.click { panel.setAutocomplete(true) } }.controlSize(.small)
                 }
-                Text(panel.autocompleteSummary ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"))
-                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                Text(panel.autocompleteDestination).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
+                    .fixedSize(horizontal: false, vertical: true)
+                if panel.autocompleteReason == nil, let summary = panel.autocompleteSummary {
+                    Text(summary).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(12)

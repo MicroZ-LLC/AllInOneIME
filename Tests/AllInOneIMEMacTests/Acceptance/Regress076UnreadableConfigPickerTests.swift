@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Regress076UnreadableConfigPickerTests {
     private func report() throws -> [String: String] { try Regress076Child.report.get() }
 
@@ -63,7 +63,7 @@ exit(0)
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("regress076-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("regress076-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let home = fm.temporaryDirectory.appendingPathComponent("regress076-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)

@@ -14,6 +14,7 @@ final class PanelStandIns {
     var reminders: [RemindersBridge.Reminder] = []
     var sessions: [AgentSession]? = []
     var replies: [String: String] = [:]
+    var returns: [String: AgentTaskReturn] = [:]
     var monitorWatching = false
     var autocomplete = false
     var commandTrigger = "@"
@@ -75,12 +76,13 @@ final class PanelStandIns {
             openAgent: { self.openedAgents.append($0) },
             defaults: defaults,
             now: { self.now })
+        sources.returns = { self.returns[$0] }
         sources.autocompleteOn = { self.autocomplete }
         sources.setAutocomplete = { self.autocomplete = $0; return $0 }
         sources.autocompleteSummary = { nil }
-        sources.autocompleteModel = { tr("本机 Apple Intelligence", "Apple Intelligence on this Mac") }
         sources.autocompleteAvailable = { true }
-        sources.autocompleteDestination = { nil }
+        sources.autocompleteDestination = { AutocompleteSwitch.words.destination(.default) }
+        sources.autocompleteReason = { nil }
         sources.commandTrigger = { self.commandTrigger }
         sources.weekStats = { self.week }
         return sources

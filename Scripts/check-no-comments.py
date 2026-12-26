@@ -98,7 +98,7 @@ def lex(src):
     kind is 'line' or 'block'. Raises LexError when the file does not end in plain code."""
     n = len(src)
     comments = []
-    in_string = bytearray(n)  # 1 where the character is part of a string or regex literal, 2 at an interpolation's ( and )
+    in_string = bytearray(n)  # 1 where the character is part of a string or regex literal
     # stack of frames: ('code', paren_depth) or ('string', hashes, multiline)
     stack = [["code", 0]]
     i = 0
@@ -182,7 +182,7 @@ def lex(src):
                 if len(stack) > 1 and frame[1] == 0:
                     # end of an interpolation
                     stack.pop()
-                    in_string[i] = 2
+                    in_string[i] = 1
                     i += 1
                     continue
                 frame[1] -= 1
@@ -199,7 +199,6 @@ def lex(src):
             for k in range(i, min(j + 1, n)):
                 in_string[k] = 1
             if j < n and src[j] == "(":
-                in_string[j] = 2
                 stack.append(["code", 0])
                 i = j + 1
                 continue

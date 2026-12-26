@@ -48,6 +48,7 @@ extension SessionServices {
         services.reportTrace = .shared
         services.recentProblems = { RecentProblems.shared.withLock { $0.lines(now: Date()) } }
         services.reportScreenshot = { typed in MainActor.assumeIsolated { ReportPictures.availability(typed: typed) } }
+        services.sendReport = { try await ReportDelivery.send($0) }
         services.needsTheUser = { error in
             switch error {
             case NotesBridge.NotesError.notPermitted, RemindersBridge.RemindersError.notPermitted,
@@ -83,24 +84,26 @@ extension SessionServices {
         services.loadRecentHandles = { RecentRecipients.handles }
         services.saveRecentHandles = { RecentRecipients.handles = $0 }
         services.secureInputActive = { SecureInput.isOn }
-        let buttons: [CGEventType] = [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp,
-                                      .rightMouseDragged, .otherMouseDown, .otherMouseUp, .otherMouseDragged]
-        let used = { (kinds: [CGEventType], seconds: TimeInterval) in
-            kinds.contains { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < seconds }
-        }
-        services.pointerUsedWithin = { used(buttons + [.scrollWheel], $0) }
-        services.buttonUsedWithin = { used(buttons, $0) }
-        services.keyPressedWithin = { used([.keyDown], $0) }
-        services.pointerMovedWithin = { used([.mouseMoved], $0) }
+        services.pointerUsedWithin = { RecentInput.shared.used([.button, .wheel], within: $0) }
+        services.buttonUsedWithin = { RecentInput.shared.used([.button], within: $0) }
+        services.keyPressedWithin = { RecentInput.shared.used([.key], within: $0) }
+        services.pointerMovedWithin = { RecentInput.shared.used([.move], within: $0) }
         services.isVoiceKeyHeld = macVoiceKeyHeld
         services.fnKeyAction = { VoiceInput.fnKeyAction }
         services.recognizeText = Platform.current.text
         services.frontContextAllowed = { AXIsProcessTrusted() }
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
+        services.recentMessages = { RecentMessagesReader.reader(for: $0) }
         services.wakesTree = { app in
-            app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false
+            app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
+        }
+        services.systemAnswersSums = { app in
+            guard #available(macOS 15, *), let app else { return false }
+            let apps = AllInOneIMEInputController.chromiumApps
+            return !apps.isChromium(app) && !apps.isWebViewHost(app)
         }
         services.staleAfterBackspace = { app in app.map { AllInOneIMEInputController.chromiumApps.isWebViewHost($0) } ?? false }
+        services.emptiedUnseen = { app in app.map { AllInOneIMEInputController.chromiumApps.isChromium($0) } ?? false }
         @Sendable func paths(_ rows: [SearchResult]) -> [String] { rows.filter { $0.webURL == nil }.map(\.path) }
         services.searchFiles = { query, history in
             let found = FileSearchProgress.found.map { told in
@@ -121,7 +124,7 @@ extension SessionServices {
             return rows
         }
         services.runInTerminal = { try TerminalLauncher.agent($0, prompt: $1) }
-        services.continueInAgent = { try TerminalLauncher.agent($0, prompt: $1) }
+        services.continueInAgent = { try TerminalLauncher.agent($0, prompt: $1, directory: ClaudeSessionMac.continueFolder($0)) }
         services.continueClaudeSession = { try await ClaudeSessionMac.handOff(followUp: $0) }
         services.agentInstalled = { kind, custom in MainActor.assumeIsolated { AgentAvailability.installed(kind, custom: custom) } }
         services.appInstalled = { id in MainActor.assumeIsolated { AgentAvailability.installed(app: id) } }
@@ -132,8 +135,15 @@ extension SessionServices {
             return ClaudeSessionMac.isInstalled(program)
         }
         services.startAgent = { try await AgentMonitor.shared.start($0) }
+        services.keepAgentPlace = { place in
+            MainActor.assumeIsolated { AgentReturnKeeper.shared.keep(place, typedBy: AllInOneIMEInputController.activeController) }
+        }
+        services.showInAgentReply = { id, hidden in
+            DispatchQueue.main.async { MainActor.assumeIsolated { AgentReturnKeeper.shared.show(hidden, inReplyOf: id) } }
+        }
         services.listAgents = { try await AgentMonitor.shared.list() }
         services.lastAgents = { MainActor.assumeIsolated { AgentMonitor.shared.lastListed } }
+        services.agentReturns = { MainActor.assumeIsolated { AgentReturnKeeper.shared.shown } }
         services.runProgram = { CommandRunner.run($0, input: $1) }
         services.runPlugin = { plugin, input, language in
             PluginRunner.run(plugin, input: input, language: language, preferences: { SuggestionsShared.pluginPreferences(plugin) })
@@ -158,7 +168,9 @@ extension SessionServices {
         services.startScriptInBackground = { script, arguments, prepare, say in
             MainActor.assumeIsolated { ScriptTasks.shared.startInBackground(script, arguments: arguments, prepare: prepare, say: say) }
         }
-        services.takeRenameNotice = { BuiltinRenames.takeNotice($0) }
+        services.takeRenameNotice = {
+            BuiltinRenames.takeNotice($0) ?? MainActor.assumeIsolated { UpdateController.shared.automaticNotice() }
+        }
         services.noteDestination = { settings in MainActor.assumeIsolated { NoteSaving.destination(settings) } }
         services.parseReminder = { ReminderParser().parse($0, now: Date()) }
         services.addReminder = { _ = try await RemindersBridge.add($0) }

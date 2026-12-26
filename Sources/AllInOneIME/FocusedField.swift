@@ -112,8 +112,9 @@ enum FocusedField {
         return AXUIElementGetPid(element, &told) == .success && told == pid ? element : nil
     }
 
-    static func accessibilityCaretOffset(in app: String?) -> Int? {
-        guard let element = element(in: app) else { return nil }
+    static func accessibilityCaretOffset(in app: String?) -> Int? { element(in: app).flatMap(caretOffset) }
+
+    private static func caretOffset(of element: AXUIElement) -> Int? {
         var subrole: CFTypeRef?
         switch AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) {
         case .success where subrole as? String != kAXSecureTextFieldSubrole as String: break
@@ -125,8 +126,33 @@ enum FocusedField {
               let selected, CFGetTypeID(selected) == AXValueGetTypeID() else { return nil }
         var range = CFRange()
         guard AXValueGetValue(unsafeDowncast(selected, to: AXValue.self), .cfRange, &range),
-              range.location >= 0 else { return nil }
+              range.location >= 0, range.length == 0 else { return nil }
         return range.location
+    }
+
+    private static let smallestBox = CGSize(width: 40, height: 12)
+    private static let mostUnseen = 64
+
+    private static func hidesItsText(_ element: AXUIElement) -> Bool? {
+        var classes: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, "AXDOMClassList" as CFString, &classes) {
+        case .success: return (classes as? [String])?.contains("native-edit-context") == true
+        case .noValue, .attributeUnsupported: return false
+        default: return nil
+        }
+    }
+
+    static func tellsEmpty(in app: String?) -> Bool? {
+        guard let element = element(in: app), let caret = caretOffset(of: element) else { return nil }
+        guard caret == 0 else { return false }
+        var characters: CFTypeRef?, value: CFTypeRef?
+        guard hidesItsText(element) == false, let box = frame(of: element, top: 0)?.size,
+              AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &characters) == .success,
+              let count = characters as? Int else { return nil }
+        guard count <= mostUnseen, box.width >= smallestBox.width, box.height >= smallestBox.height else { return false }
+        guard count > 0 else { return true }
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success, let text = value as? String else { return nil }
+        return text.unicodeScalars.allSatisfy { $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint }
     }
 
     static func isSecure(in app: String?) -> Bool? {
@@ -150,7 +176,21 @@ enum FocusedField {
         var pid: pid_t = 0
         let process = AXUIElementGetPid(element, &pid) == .success ? pid : nil
         return FieldRead(field: identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole), process: process),
-                         told: true)
+                         told: true, place: place(of: element))
+    }
+
+    static func place(of element: AXUIElement) -> FieldPlace {
+        func text(_ element: AXUIElement, _ attribute: String) -> String? {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+            return value as? String
+        }
+        var window: CFTypeRef?
+        let read = AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &window)
+        let title = read == .success && window.map(CFGetTypeID) == AXUIElementGetTypeID()
+            ? window.flatMap { text(unsafeDowncast($0, to: AXUIElement.self), kAXTitleAttribute) } : nil
+        let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].compactMap { text(element, $0) }
+        return FieldPlace(window: title, label: labels.filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
     static func identity(of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?),

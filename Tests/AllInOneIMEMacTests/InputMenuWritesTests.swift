@@ -17,7 +17,7 @@ struct InputMenuWritesTests {
     static let writers = [
         ("InputMenu.swift", "setOutputLanguage"),
         ("InputMenu.swift", "setDefaultInput"), ("InputMenu.swift", "setCodingLanguage"),
-        ("AppProfiles.swift", "changeAppProfile"), ("AutocompleteOverlay.swift", "set"), ("Suggestions.swift", "toggleSuggestions"),
+        ("AppProfiles.swift", "changeAppProfile"), ("AutocompleteOverlay.swift", "write"), ("Suggestions.swift", "toggleSuggestions"),
         ("Suggestions.swift", "markLapsed"), ("Suggestions.swift", "markFollowed"),
     ]
 

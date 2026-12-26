@@ -8,6 +8,7 @@ enum PanelShowcase {
     static let backdrop = CGRect(x: 120, y: 160, width: 760, height: 450)
 
     static func run(output: URL, dark: Bool, chinese: Bool, options: [String]) -> Never {
+        if options.contains("contrast") { PanelContrastShowcase.run(output: output) }
         if options.contains("screen") { runOnScreen(output: output, dark: dark, chinese: chinese) }
         PanelWidgetsShowcase.run(output: output, dark: dark, chinese: chinese, options: options)
     }
@@ -74,7 +75,7 @@ enum PanelShowcase {
         SettingsModel.looksUpKeys = false
         let menus: [(page: SettingsPage, item: String, file: String, setUp: (SettingsModel) -> Void)] = [
             (.interface, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
-            (.commands, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
+            (.notes, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
              { $0.config.notes = NoteSettings(destination: .folder, folder: "~/Vault/Inbox") }),
         ]
         func capture(_ index: Int) {
@@ -166,11 +167,18 @@ enum SettingsPageImages {
     static func run(output: URL, options: [String]) -> Never {
         func value(_ name: String) -> String? { options.first { $0.hasPrefix(name + "=") }.map { String($0.dropFirst(name.count + 1)) } }
         let (chinese, dark) = (options.contains("zh"), options.contains("dark"))
+        if options.contains("plugin-library") { PluginLibraryImages.run(output: output, options: options) }
         if options.contains("magickey-images") { MagicKeyImages.run(output: output, chinese: chinese, dark: dark, language: value("lang")) }
+        if options.contains("sidebar-images") { SettingsSidebarImages.run(output: output, chinese: chinese, dark: dark) }
         if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
         run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
             agent: value("agent"), doctor: value("doctor"), lists: options,
             width: value("width").flatMap(Double.init).map { CGFloat($0) } ?? 880)
+    }
+
+    private static func useLearnedSamples(in folder: URL) {
+        LearnedShared.store = LearnedSamples.store(in: folder)
+        WeekStatsShared.use(WeekStatsSamples.store(in: folder.appendingPathComponent("week-stats")), icons: WeekStatsSamples.icon)
     }
 
     static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
@@ -187,9 +195,8 @@ enum SettingsPageImages {
         if model.config.codingLanguage == nil { model.config.codingLanguage = "python" }
         model.config.appProfiles = AppProfileSamples.profiles
         model.config.redaction = RedactionSettings(enabled: true, customWords: ["Project Atlas", "Phoenix"])
-        let learnedSamples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-learned-\(UUID().uuidString)")
-        LearnedShared.store = LearnedSamples.store(in: learnedSamples)
-        WeekStatsShared.use(WeekStatsSamples.store(in: learnedSamples.appendingPathComponent("week-stats")), icons: WeekStatsSamples.icon)
+        let learnedSamples = output.appendingPathComponent(".samples-learned-\(UUID().uuidString)")
+        useLearnedSamples(in: learnedSamples)
         model.config.extensionSources = ExtensionSourceSamples.sources
         for source in model.config.extensionSources { ExtensionSources.enable(source, in: &model.config) }
         ExtensionSourceController.shared.show(ExtensionSourceSamples.statuses())
@@ -224,7 +231,7 @@ enum SettingsPageImages {
             default: updates.state = .upToDate
             }
         }
-        let samples = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-assistant-\(UUID().uuidString)")
+        let samples = output.appendingPathComponent(".samples-assistant-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: samples, withIntermediateDirectories: true)
         let rig = SelfTest.AssistantRig(samples, name: "config.json", config: SelfTest.assistantSampleConfig)
         let shownChecks = doctor?.split(separator: ",") ?? []
@@ -238,6 +245,7 @@ enum SettingsPageImages {
                                  appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         useLongLists(lists, in: model)
+        SettingsList.writeOrExit(to: output.appendingPathComponent("settings.json"))
         for page in SettingsPage.allCases { render(page, page.rawValue) }
         let saved = model.config
         model.config.maxTokens = 3000

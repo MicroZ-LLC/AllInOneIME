@@ -5,6 +5,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case common, ai
     case week
     case commands, more, about
+    case agent, notes
     case inputAndKeys, suggestions, privacy, interface, advanced
 
     var id: String { rawValue }
@@ -15,7 +16,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     static let commonSections: [CommonSection] = [.request, .magicKey, .input, .commands, .clipboard, .autocomplete]
 
-    var parent: SettingsPage? { Self.groups.contains(self) ? .more : nil }
+    var parent: SettingsPage? {
+        switch self {
+        case .agent, .notes: return .commands
+        default: return Self.groups.contains(self) ? .more : nil
+        }
+    }
 
     var sidebarPage: SettingsPage { parent ?? self }
 
@@ -25,6 +31,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: return tr("AI", "AI")
         case .week: return WeekStatsText.sidebarTitle(language: UIText.language)
         case .commands: return tr("命令库", "Commands")
+        case .agent: return "Agent"
+        case .notes: return tr("笔记", "Notes", key: "settingsPage.notes")
         case .more: return tr("更多设置", "More Settings")
         case .about: return tr("关于", "About")
         case .inputAndKeys: return tr("输入与按键", "Input and keys")
@@ -43,6 +51,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: return CommandIcons.provider
         case .week: return CommandIcons.icon(for: .stats)
         case .commands: return CommandIcons.commands
+        case .agent: return CommandIcons.agent
+        case .notes: return CommandIcons.icon(for: .note)
         case .more: return CandidateView.Icon(symbol: "ellipsis", color: .systemGray)
         case .about: return CandidateView.Icon(symbol: "info", color: .systemBlue)
         case .inputAndKeys: return CandidateView.Icon(symbol: "keyboard.fill", color: .systemBlue)

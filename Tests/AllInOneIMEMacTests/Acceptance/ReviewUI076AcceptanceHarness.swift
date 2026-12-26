@@ -19,7 +19,7 @@ enum ReviewUI076AppChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("review076-app-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("review076-app-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -62,7 +62,7 @@ enum ReviewUI076InstallerChild {
 
     private static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("review076-installer-\(UUID().uuidString)", isDirectory: true)
+        let scratch = TestScratch.temporary("review076-installer-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIMEInstaller")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -137,8 +137,8 @@ enum ReviewUI076Process {
         process.standardOutput = handle
         process.standardError = handle
         try process.run()
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+        var patience = ChildPatience(quiet: timeout, atMost: 5 * timeout)
+        while process.isRunning, !patience.isOver(progress: Int((try? handle.offset()) ?? 0)) { Thread.sleep(forTimeInterval: 0.02) }
         if process.isRunning {
             process.terminate()
             Thread.sleep(forTimeInterval: 0.5)
@@ -482,7 +482,7 @@ enum ReviewUI076Child {
         }
     }
 
-    // MARK: Item 24 — CLI Autocomplete state & provider note in both languages
+    // MARK: Item 24 — provider note in both languages
 
     static func checkItem24(home: URL) {
         let url = home.appendingPathComponent("item24-config.json")
@@ -498,59 +498,19 @@ enum ReviewUI076Child {
         }
         UIText.commandTrigger = "@"
 
-        // 2. Settings → Common Autocomplete switch with CLI chosen & no faster AI, and with faster AI.
+        // 2. Settings → AI with a CLI chosen & no faster AI.
         for lang in ["en", "zh"] {
             Platform.current.onDeviceModel = StubAppleModel(availability: .appleIntelligenceNotEnabled)
             var config = Config.default
             config.uiLanguage = lang
             config.provider = .openai
             config.ai = .cli(.claude)
-            config.autocomplete = true
             writeConfig(config, to: url)
             UIText.choice = lang
 
             let model = SettingsModel(configURL: url, persists: true)
             model.refreshKeys()
             emit("24_\(lang)_NOFAST_FASTCONFIG_NIL", model.fastConfig == nil ? "1" : "0")
-
-            let (window, view) = host(
-                Form { SettingsView(model: model, page: .common).autocompleteSection }.formStyle(.grouped),
-                size: NSSize(width: 600, height: 260)
-            )
-            let toggle = switches(in: view).first
-            let isOn: Bool = {
-                if let sw = toggle as? NSSwitch { return sw.state == .on }
-                if let btn = toggle as? NSButton { return btn.state == .on }
-                return true
-            }()
-            let isEnabled = toggle?.isEnabled ?? true
-            emit("24_\(lang)_NOFAST_FOUND_TOGGLE", toggle != nil ? "1" : "0")
-            emit("24_\(lang)_NOFAST_TOGGLE_ON", isOn ? "1" : "0")
-            emit("24_\(lang)_NOFAST_TOGGLE_ENABLED", isEnabled ? "1" : "0")
-            emit("24_\(lang)_NOFAST_CONFIG_KEPT", model.config.autocomplete ? "1" : "0")
-            let disk = (try? Config.load(from: url))?.autocomplete ?? false
-            emit("24_\(lang)_NOFAST_DISK_KEPT", disk ? "1" : "0")
-            let allTexts = texts(in: window).joined(separator: "\n")
-            emit("24_\(lang)_NOFAST_TEXT", allTexts)
-            window.close()
-
-            // With a faster AI available (Apple Intelligence available), the same saved autocomplete setting shows on & enabled.
-            Platform.current.onDeviceModel = StubAppleModel(availability: .available)
-            let modelFast = SettingsModel(configURL: url, persists: false)
-            emit("24_\(lang)_WITHFAST_FASTCONFIG_PROVIDER", modelFast.fastConfig?.provider.rawValue ?? "")
-            let (fastWindow, fastView) = host(
-                Form { SettingsView(model: modelFast, page: .common).autocompleteSection }.formStyle(.grouped),
-                size: NSSize(width: 600, height: 260)
-            )
-            let fastToggle = switches(in: fastView).first
-            let fastOn: Bool = {
-                if let sw = fastToggle as? NSSwitch { return sw.state == .on }
-                if let btn = fastToggle as? NSButton { return btn.state == .on }
-                return false
-            }()
-            emit("24_\(lang)_WITHFAST_TOGGLE_ON", fastOn ? "1" : "0")
-            emit("24_\(lang)_WITHFAST_TOGGLE_ENABLED", (fastToggle?.isEnabled ?? false) ? "1" : "0")
-            fastWindow.close()
 
             // Rendered Settings → AI providerSection displays the CLI note beside the AI cards.
             Platform.current.onDeviceModel = StubAppleModel(availability: .appleIntelligenceNotEnabled)
@@ -560,26 +520,6 @@ enum ReviewUI076Child {
             )
             emit("24_\(lang)_AI_HEADER_TEXT", texts(in: aiWindow).joined(separator: "\n"))
             aiWindow.close()
-        }
-
-        // 3. Input menu autocomplete agreement with Settings → Common when a CLI is chosen and there is no faster AI.
-        Platform.current.onDeviceModel = StubAppleModel(availability: .appleIntelligenceNotEnabled)
-        AutocompleteSwitch.recentAvailability = RecentAvailability()
-        var cliConfig = Config.default
-        cliConfig.uiLanguage = "en"
-        cliConfig.provider = .openai
-        cliConfig.ai = .cli(.claude)
-        cliConfig.autocomplete = true
-        writeConfig(cliConfig, to: url)
-        UIText.choice = "en"
-        let controller = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) ?? AllInOneIMEInputController()
-        controller.clientOverride = FakeTextClient()
-        let fullMenu = controller.addingAutocomplete(to: controller.makeMenu())
-        if let item = allMenuItems(fullMenu).first(where: { $0.action == #selector(AllInOneIMEInputController.toggleAutocomplete(_:)) }) {
-            emit("24_MENU_AUTOCOMPLETE_FOUND", "1")
-            emit("24_MENU_AUTOCOMPLETE_ON", item.state == .on ? "1" : "0")
-            emit("24_MENU_AUTOCOMPLETE_ENABLED", item.isEnabled ? "1" : "0")
-            emit("24_MENU_AUTOCOMPLETE_TITLE", item.title)
         }
     }
 }

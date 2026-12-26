@@ -57,6 +57,14 @@ extension SettingsModel {
 
     var fastConfig: Config? { config.fastConfig(aiFacts) }
 
+    var autocompleteState: Autocomplete.SwitchState {
+        var state = Autocomplete.switchState(config, signedIn: aiFacts.hostedSignedIn, cloud: AutocompleteSwitch.cloudState())
+        if state.reason == .signIn, looksForSignIn { (state.available, state.reason) = (false, nil) }
+        return state
+    }
+
+    private var looksForSignIn: Bool { persists && Self.looksUpKeys && keySources[.hosted] == nil }
+
     func choose(_ choice: AIChoice) {
         if let provider = choice.provider { config.provider = provider }
         cli.wrappedValue = choice.agent.map(QuestionBackend.init)
@@ -93,6 +101,7 @@ extension SettingsModel {
     }
 
     func storeChanged() {
+        (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         objectWillChange.send()
         if !canSave, aiPicker.choosing { aiPicker.cancel() }
     }

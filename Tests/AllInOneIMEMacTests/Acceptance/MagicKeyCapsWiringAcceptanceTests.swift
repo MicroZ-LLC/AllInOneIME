@@ -30,7 +30,7 @@ struct MagicKeyCapsWiringAcceptanceTests {
     }
 
     @Test func theRecorderFieldDrawsItsKeysFromTheChord() throws {
-        let field = try Self.source("MagicChordRecorderField.swift")
+        let field = try Self.source("MagicKeyRecorderField.swift")
         #expect(field.contains("MagicKeyCaps(chord: chord, height: MagicKeyLayout.recorderKeyHeight)")
                 || field.contains("MagicKeyCaps(chord: chord, height: 26)"))
     }
@@ -65,7 +65,7 @@ struct MagicKeyCapsWiringAcceptanceTests {
     }
 
     @Test func everyAccessibilityTextThatNamesTheChordUsesTheSpokenName() throws {
-        for name in ["MagicKeyCard.swift", "MagicKeyPopover.swift", "MagicChordRecorderField.swift"] {
+        for name in ["MagicKeyCard.swift", "MagicKeyPopover.swift", "MagicKeyRecorderField.swift"] {
             let text = try Self.source(name)
             for line in text.components(separatedBy: "\n") where line.contains("accessibility") && line.contains("MagicChord.name(") {
                 Issue.record("\(name) names the chord to VoiceOver with name(): \(line.trimmingCharacters(in: .whitespaces))")
@@ -73,7 +73,7 @@ struct MagicKeyCapsWiringAcceptanceTests {
         }
         let card = try Self.source("MagicKeyCard.swift")
         #expect(card.contains("MagicChord.spokenName("))
-        let field = try Self.source("MagicChordRecorderField.swift")
+        let field = try Self.source("MagicKeyRecorderField.swift")
         #expect(field.contains("MagicChord.spokenName("))
         let popover = try Self.source("MagicKeyPopover.swift")
         #expect(popover.contains("MagicChord.spokenName("))

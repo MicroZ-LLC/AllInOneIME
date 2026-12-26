@@ -56,7 +56,7 @@ extension SelfTest {
             guard let config = saved() else { return false }
             let index = LiveExtensions.load(config)
             return Command.catalog(config.customCommands, plugins: plugins, scripts: index.enabled(config.disabledExtensions),
-                                   hidden: config.hiddenFromCommandList).contains { $0.name == name }
+                                   hidden: config.hiddenFromCommandList, absent: config.absentAddons).contains { $0.name == name }
         }
 
         let own = dir.appendingPathComponent("extensions", isDirectory: true)
@@ -198,7 +198,7 @@ extension SelfTest {
         var platform = Platform.current
         platform.files = FolderTrashFileOps(trash: dir.appendingPathComponent("Trash", isDirectory: true))
         Platform.$override.withValue(platform) { model.uninstall(plugin) }
-        check(model.pluginError == nil && !fm.fileExists(atPath: pluginFolder.path) && saved()?.pluginsSeen.isEmpty == true
+        check(pump(timeout: 5) { !model.plugins.contains { $0.name == plugin.name } } && model.pluginError == nil && !fm.fileExists(atPath: pluginFolder.path) && saved()?.pluginsSeen.isEmpty == true
               && saved()?.completionSourcesOff.contains(pagesKey) == true,
               "…removed in Settings: forgotten that it was found, not that it was turned off (\(saved()?.completionSourcesOff ?? []))")
         writePlugin()

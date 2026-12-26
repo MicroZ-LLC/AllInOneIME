@@ -52,9 +52,10 @@ struct MagicChordRecheckAcceptanceTests {
     }
 
     @Test func theSameChordKeepsTheRecordAndIsChecked() throws {
-        let taken = try Self.rig(takers: [Self.raycast])
+        let spotlight = MagicChordTaker(kind: .systemHotkey(ids: [64]), name: "Spotlight")
+        let taken = try Self.rig(takers: [spotlight])
         let (writes, activations) = (taken.writer.writes.count, taken.writer.activations)
-        #expect(taken.recheck.run(Self.config(Self.commandSpace)) == .taken([Self.raycast]))
+        #expect(taken.recheck.run(Self.config(Self.commandSpace)) == .taken([spotlight]))
         #expect(taken.writer.writes.count == writes && taken.writer.activations == activations && taken.store.records.count == 1)
 
         let free = try Self.rig()

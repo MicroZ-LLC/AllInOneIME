@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelNoRingsAcceptanceTests {
 
     @Test func noPanelSourceSamplesTheCPUOrTheMemory() throws {
@@ -39,16 +39,17 @@ struct PanelNoRingsAcceptanceTests {
 
     @Test func theDocsNoLongerDescribeTheRings() throws {
         let root = NoRingsSources.repository
-        let words: [(path: String, words: [String])] = [
-            ("README.md", ["CPU", "battery", "Battery"]),
-            ("README.zh-CN.md", ["处理器", "电池"]),
-            ("changes/panel-widgets.md", ["CPU", "battery", "Battery", "处理器", "电池"]),
-            ("changes/panel-widgets-fixes.md", ["CPU", "battery", "Battery", "处理器", "电池"]),
+        func notes(_ fragment: String, _ changelog: String) throws -> String {
+            try ReleaseNotes.text(fragment: fragment, version: "0.7.7", changelog: changelog, root: root)
+        }
+        let texts: [(path: String, text: String, words: [String])] = try [
+            ("README.md", String(contentsOf: root.appendingPathComponent("README.md"), encoding: .utf8), ["CPU", "battery", "Battery"]),
+            ("README.zh-CN.md", String(contentsOf: root.appendingPathComponent("README.zh-CN.md"), encoding: .utf8), ["处理器", "电池"]),
+            ("the notes of panel-widgets", notes("panel-widgets.md", "CHANGELOG.md"), ["CPU", "battery", "Battery", "处理器", "电池"]),
+            ("the notes of panel-widgets-fixes", notes("panel-widgets-fixes.md", "CHANGELOG.zh-CN.md"), ["CPU", "battery", "Battery", "处理器", "电池"]),
         ]
-        for (path, forbidden) in words {
-            let file = root.appendingPathComponent(path)
-            guard FileManager.default.fileExists(atPath: file.path) else { continue }
-            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        for (path, text, forbidden) in texts {
+            let lines = text.components(separatedBy: "\n")
             for word in forbidden {
                 let found = lines.enumerated().filter { line in
                     line.element.contains(word) && !line.element.trimmingCharacters(in: .whitespaces).hasPrefix("<img")

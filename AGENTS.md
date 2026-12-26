@@ -44,11 +44,9 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
 8. **Small units.** New functions at most 60 lines of code, complexity 15, types 400 lines, files 400 lines of code
    (not counting comments and blank lines); a file over 400 today may not grow, so a change there moves code out first
    **(checked: SwiftLint, `make ratchet`: the core's Scripts/check-ratchet.sh)**. *Why: what one reviewer can hold in their head.*
-9. **Match the code around it**: naming, idiom, Swift 6 strict concurrency; no unrelated refactors, version bumps or
-   reformatting in a change. New code does without three habits: a line over 140 characters, a `? :` in a branch of
-   another (use `switch`, `if` or a function), and four or more variables set in one line (`(a, b, c, d) = (…)`)
-   **(checked in this repository: `make style`, Scripts/check-style.py)**. No style rules beyond that.
-   *Why: reviewable diffs, and code that reads easily.*
+9. **Match the code around it**: naming, idiom, Swift 6 strict concurrency. No style rules beyond that; no unrelated
+   refactors, version bumps or reformatting in a change.
+   *Why: reviewable diffs.*
 10. **No secrets or private content**: no keys, tokens, certificates, personal data, internal hostnames, or anything
     specific to a company or a person's machine, in code, tests, docs or commits. Fake keys in tests are obviously fake
     (AWS's documented `…EXAMPLE` keys). *Why: the repository is public and its history is forever.*
@@ -75,12 +73,17 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     (`changes/README.md` shows one), written like the entries in `CHANGELOG.md`: what the user sees and does, keys,
     commands and config names in backticks. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` aren't edited by hand: the release
     writes the fragments into them (`Scripts/changelog.py release`) **(checked: `make lint`)**.
+    The fragment's `guide:` line says what the change does to the user guide on the website, which is built from
+    `docs/guide/` and `docs/zh-CN/guide/` at each release: the pages it updates, in both languages, or `none` when no
+    step, key or name a user reads there changes. A new feature or command gets a page of its own **(checked: `make
+    lint` for the line, the pages it names and both languages, UserGuidePagesTests for a command without a page)**.
     The page that describes it changes too: the README stays short and links to one page per feature under `docs/`
     (Chinese: `docs/zh-CN/`), and `docs/app-support.md` says in which apps each feature works (what was tested, or
     what the code does, marked as such). README.md and README.zh-CN.md change where they themselves describe it;
     English docs are English only. Leave `docs/readme/` (other languages) and the wiki: they're updated at release
     time. *Why: the changelog is the release notes, and one
-    file per change keeps parallel PRs from colliding in it.*
+    file per change keeps parallel PRs from colliding in it. The owner, 2026-12-22: releases come often, and a guide
+    nobody has to remember is the only one that stays right.*
 
 ## Process
 
@@ -97,10 +100,7 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
     merged (with a merge commit, once that mac-test passed), so they merge in that order; then the PR here pins the
     merge commit. *Why: quality by machines, not memory.*
 17. **Baselines only go down.** Each repository's `.swiftlint.baseline.json` and `Scripts/oversized-files.txt` hold
-    its debt today; after fixing some, `make lint-baseline` lowers them. This repository has two more:
-    `Scripts/style-debt.txt` (rule 9's habits), lowered the same way, and `Scripts/compiler-warnings.txt` (the
-    compiler's warnings in `Sources/`: a new one fails `make test-mac`), lowered by `make warnings-baseline` with the
-    Mac mini's Xcode. A PR that raises any of them fails CI **(checked)**.
+    its debt today; after fixing some, `make lint-baseline` lowers them. A PR that raises them fails CI **(checked)**.
     *Why: a ratchet.*
 18. **Commit messages** read like the repository's: `Area: what changed, as the user sees it`, plain English, no
     `feat:` prefix. Code and commits are in English.

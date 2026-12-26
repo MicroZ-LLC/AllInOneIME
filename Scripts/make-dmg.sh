@@ -8,9 +8,6 @@ set -eu
 
 installer=$1 dmg=$2 volume=$3 identity=${4:-} profile=${5:-}
 repo=$(cd "$(dirname "$0")/.." && pwd)
-# Where `make deps` put the licenses of Zhuyin's and Wubi's data: $ALLINONEIME_THIRDPARTY if it is set, else the
-# repository's ThirdParty (Makefile).
-thirdparty=${ALLINONEIME_THIRDPARTY:-$repo/ThirdParty}
 work=$(mktemp -d "${TMPDIR:-/tmp}/allinoneime-dmg.XXXXXX")
 # The physical path (/private/var/…), as mount(8) prints it.
 work=$(cd "$work" && pwd -P)
@@ -30,19 +27,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# What the volume shows.
+# What the volume shows: the installer, and the files beside it.
 stage="$work/stage"
 mkdir -p "$stage"
 ditto "$installer" "$stage/$(basename "$installer")"
-cp "$repo/Resources/DMG-ReadMe.txt" "$stage/Read Me 安装说明.txt"
-cp "$repo/LICENSE" "$stage/LICENSE.txt"
-# The GPL-3.0's text, which the LGPL-3.0 of Zhuyin's and Wubi's data asks to go with it (the app has the same copy:
-# Contents/Resources/licenses). Nothing GPL is on the image: rime-ice's files are the Chinese language pack's.
-cp "$repo/Resources/licenses/GPL-3.0.txt" "$stage/LICENSE-GPL-3.0.txt"
-cp "$thirdparty/rime-zhuyin/rime-bopomofo/LICENSE" "$stage/LICENSE-Zhuyin-data-LGPL-3.0.txt"
-cp "$thirdparty/rime-wubi/LICENSE" "$stage/LICENSE-Wubi-data-LGPL-3.0.txt"
-cp "$repo/THIRD_PARTY_NOTICES.md" "$stage/THIRD_PARTY_NOTICES.md"
-cp "$repo/Resources/AppIcon.icns" "$stage/.VolumeIcon.icns"
+"$repo/Scripts/stage-dmg-files.sh" "$stage"
 
 # A writable image first: the volume icon needs the custom-icon flag on the mounted volume itself.
 hdiutil create -quiet -volname "$volume" -srcfolder "$stage" -fs HFS+ -format UDRW "$work/rw.dmg"

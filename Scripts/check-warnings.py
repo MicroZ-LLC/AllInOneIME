@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Builds the input method and holds its compiler warnings (those in Sources/) to today's: one that isn't in
+"""Builds everything that ships and holds its compiler warnings (those in Sources/) to today's: one that isn't in
 Scripts/compiler-warnings.txt fails, so new code compiles clean and old warnings go as the code is touched.
 
-  Scripts/check-warnings.py -- COMMAND…            run COMMAND (`swift build --product AllInOneIME`: part of
-                                                   `make test-mac`), then the check. Exits with COMMAND's status when it
+  Scripts/check-warnings.py -- COMMAND…            run COMMAND (`swift build`, every target but the tests: part of
+                                                  `make test-mac`), then the check. Exits with COMMAND's status when it
                                                    fails, with 3 on a new warning, or when some are gone:
                                                    the list is lowered in the same change
   Scripts/check-warnings.py --update -- COMMAND…   lower the list to today's (`make warnings-baseline`). It takes moved
-                                                   code too, and refuses when there are more in all, unless another
-                                                   compiler made the list
+                                                   code too, and refuses when there are more in all
   Scripts/check-warnings.py --base COMMIT          no build: the list isn't longer than COMMIT's (CI: the PR's base;
-                                                   part of `make lint`), unless another compiler made it
+                                                   part of `make lint`)
 
 An incremental build tells a file's warnings only when it compiles it: CI keeps .build between runs, and a run that
 compiled nothing told none (2026-12-21), so a second run would have let a new warning through. The Swift files in
 Sources/ are therefore touched first: they compile again, the packages' code doesn't.
 
 A warning is its file and text, without its line. Another compiler tells other warnings, so the list names the one that
-made it (`swift --version`): after an Xcode update on the Mac mini, `make warnings-baseline` there makes it anew."""
+made it (`swift --version`), and one that is gone fails only with that compiler. The list grows with no compiler: the
+warnings a new Xcode adds are fixed in the change that moves to it."""
 import collections
 import os
 import re
@@ -78,9 +78,9 @@ def say(text):
 
 
 def raised(now, before):
-    """The total of `now` and of `before` when it went up and the same compiler made both, else None."""
+    """The total of `now` and of `before` when it went up, else None."""
     n, was = sum(now.counts.values()), sum(before.counts.values())
-    return (n, was) if n > was and now.made_with == before.made_with else None
+    return (n, was) if n > was else None
 
 
 def against_base(base):
@@ -97,7 +97,7 @@ def against_base(base):
 
 
 def update(now, listed):
-    up = raised(now, listed)
+    up = os.path.exists(LIST) and raised(now, listed)
     if up:
         say("%d warnings, %d listed. Fix the new ones first: --update only lowers." % up)
         return 1
@@ -117,8 +117,8 @@ def check(warnings, now, listed):
         if os.environ.get("GITHUB_ACTIONS") == "true":
             print("::error file=%s,line=%d,col=%d::New compiler warning: %s" % (path, line, column, text))
     if new:
-        say("fix the new warnings (where a file has the same one more than once, each is named). Only moved the code, or "
-            "another Xcode? make warnings-baseline")
+        say("fix the new warnings (where a file has the same one more than once, each is named). Only moved the code? "
+            "make warnings-baseline")
         return CHANGED
     gone = debt_list.more(listed.counts, now.counts)
     if gone and now.made_with == listed.made_with:

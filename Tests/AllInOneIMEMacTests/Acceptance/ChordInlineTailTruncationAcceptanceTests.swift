@@ -91,7 +91,7 @@ struct ChordInlineTailTruncationAcceptanceTests {
     }
 
     @Test func aSentenceThatFitsIsReturnedUnchanged() {
-        let sentence = "Raycast uses ⌥␣. Change it there, or pick another."
+        let sentence = "Raycast uses ⌥␣. At line start, ~ still works."
         #expect(ChordInlineText.tailTruncated(sentence, width: 412, fontSize: 12) == sentence)
         #expect(ChordInlineText.tailTruncated(sentence, width: Self.width(sentence), fontSize: 12) == sentence)
     }

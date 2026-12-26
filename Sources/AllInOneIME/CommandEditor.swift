@@ -119,7 +119,7 @@ struct CommandEditor: View {
         }
         guard let draft else { return Self.describe(.unbalancedQuote) }
         if let takenOnSave, draft.name == takenOnSave { return Self.describe(.nameTaken) }
-        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.commandTrigger).map(Self.describe)
+        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.triggerWhileOn, absent: config.absentAddons).map(Self.describe)
     }
 
     var body: some View {
@@ -130,7 +130,7 @@ struct CommandEditor: View {
                         TextField(tr("名字", "Name"), text: $name, prompt: Text(tr("只用英文字母，比如 py", "Letters only, e.g. py")))
                         Menu(tr("从例子开始", "Start from an Example")) {
                             ForEach(Self.examples, id: \.name) { example in
-                                Button(UIText.commandTrigger + example.name + "  " + (example.summary ?? "")) { load(example) }
+                                Button(UIText.commandPrefix + example.name + "  " + (example.summary ?? "")) { load(example) }
                             }
                         }
                         .fixedSize()
@@ -149,7 +149,7 @@ struct CommandEditor: View {
                     LabeledContent(tr("图标", "Icon")) {
                         Button { pickingIcon = true } label: {
                             HStack(spacing: 6) {
-                                IconTile(icon: CandidateView.Icon(IconToken.custom(appearance)))
+                                LightTile(IconToken.custom(appearance), size: 20)
                                 if icon.map(IconToken.isEmoji) != true {
                                     Text(icon ?? tr("默认", "Default")).foregroundStyle(.secondary)
                                 }
@@ -337,7 +337,7 @@ struct CommandEditor: View {
 
     private func load(_ example: CustomCommand) {
         var taken = Set(others.map { $0.name.lowercased() })
-        taken.formUnion(Command.builtins.map(\.name))
+        taken.formUnion(Command.builtins.map(\.name).filter(config.isBuiltinName))
         taken.formUnion(plugins)
         taken.formUnion(unread.map { $0.lowercased() })
         name = taken.contains(example.name) ? "" : example.name
@@ -483,7 +483,7 @@ struct CommandIconPicker: View {
                             icon = name
                             done()
                         } label: {
-                            IconTile(icon: tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
+                            LightTile(tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
                                 .frame(width: 30, height: 30)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(icon == name ? Color.accentColor.opacity(0.25) : .clear))
                         }
@@ -521,8 +521,8 @@ struct CommandIconPicker: View {
         .frame(width: 330)
     }
 
-    private func tile(_ glyph: IconToken.Glyph) -> CandidateView.Icon {
-        CandidateView.Icon(IconToken(glyph, color: IconToken.custom(CustomCommand(name: "", type: type, color: color)).color))
+    private func tile(_ glyph: IconToken.Glyph) -> IconToken {
+        IconToken(glyph, color: IconToken.custom(CustomCommand(name: "", type: type, color: color)).color)
     }
 
     private func take(_ typed: String) {

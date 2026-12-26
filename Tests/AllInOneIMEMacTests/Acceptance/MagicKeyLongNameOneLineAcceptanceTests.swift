@@ -13,7 +13,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
 
     static let name = "Microsoft Outlook (Work Profile)"
     static let strippedName = "Microsoft Outlook"
-    static let longerName = "Contoso Remote Desktop Connection Manager Enterprise"
+    static let longerName = "Contoso Remote Desktop Connection Manager Enterprise Edition for Managed Work Devices"
     static let callout = NSFont.preferredFont(forTextStyle: .callout).pointSize
 
     static func taker(_ name: String) -> MagicChordTaker { MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: name) }
@@ -34,11 +34,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
             Case(label: "turn-off-failed line", limit: warning, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.turnOffFailed(chord: Lines.commandSpace, names: $0, language: language)
             },
-            Case(label: "card taken text, character on", limit: card, fontSize: callout) {
-                let taken = MagicKeyText.cardTaken(chord: Lines.optionSpace, takers: [taker($0)], language: language)
-                return MagicKeyText.sentences([taken, MagicKeyText.cardTakenNext(trigger: "~", language: language)], language: language)
-            },
-            Case(label: "card taken text, character off", limit: card, fontSize: callout) {
+            Case(label: "card taken text", limit: card, fontSize: callout) {
                 MagicKeyText.cardTakenOff(chord: Lines.optionSpace, takers: [taker($0)], language: language)
             },
         ]
@@ -67,21 +63,17 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
     @Test func inEnglishThePopoverLineDropsTheParentheticalAndNothingElse() {
         MagicKeyCoreCatalogSupport.withCatalog {
             let entry = Self.cases(language: "en")[0]
-            #expect(ChordInlineText.width(entry.sentence(Self.name), fontSize: entry.fontSize) > entry.limit, "the whole line would fit: the test shortens nothing")
-            let line = ChordInlineText.fitting(Self.name, width: entry.limit, fontSize: entry.fontSize, sentence: entry.sentence)
-            #expect(line == "Microsoft Outlook uses ⌥␣. Change it there, or pick another.", "\(line)")
+            let limit = ChordInlineText.width(entry.sentence(Self.strippedName), fontSize: entry.fontSize)
+            #expect(ChordInlineText.width(entry.sentence(Self.name), fontSize: entry.fontSize) > limit, "the whole line would fit: the test shortens nothing")
+            let line = ChordInlineText.fitting(Self.name, width: limit, fontSize: entry.fontSize, sentence: entry.sentence)
+            #expect(line == "Microsoft Outlook may use ⌥␣.", "\(line)")
             #expect(!line.contains("…"))
         }
     }
 
-    @Test func inEnglishTheCardTextsKeepTheNameAndTheOffTextShortensTheRestOfTheSentence() {
+    @Test func inEnglishTheCardTextKeepsTheNameAndShortensTheRestOfTheSentence() {
         MagicKeyCoreCatalogSupport.withCatalog {
-            let cases = Self.cases(language: "en")
-            let on = cases[2]
-            let onLine = ChordInlineText.fitting(Self.name, width: on.limit, fontSize: on.fontSize, sentence: on.sentence)
-            #expect(onLine.hasPrefix("Microsoft Outlook") && onLine.hasSuffix("At line start, ~ still works."), "\(onLine)")
-            #expect(Lines.width(onLine, fontSize: on.fontSize) <= on.limit, "\(onLine)")
-            let off = cases[3]
+            let off = Self.cases(language: "en")[2]
             let offLine = ChordInlineText.fitting(Self.name, width: off.limit, fontSize: off.fontSize, sentence: off.sentence)
             #expect(offLine == "Microsoft Outlook uses ⌥␣, so the magic key doesn't work…", "\(offLine)")
             #expect(Lines.width(offLine, fontSize: off.fontSize) <= off.limit, "\(offLine)")
@@ -113,7 +105,7 @@ struct MagicKeyLongNameOneLineAcceptanceTests {
             let line = ChordInlineText.fitting("Raycast", width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
                 MagicKeyText.takenReason(chord: Lines.optionSpace, takers: [Self.taker($0)], language: "en")
             }
-            #expect(line == "Raycast uses ⌥␣. Change it there, or pick another.", "\(line)")
+            #expect(line == "Raycast may use ⌥␣.", "\(line)")
         }
     }
 

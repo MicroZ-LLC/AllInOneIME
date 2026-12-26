@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue73Tests {
     @Test func aLayoutPickedForFrenchIsUsedFromTheNextField() throws {
         let report = try Issue73Child.run(.pick)
@@ -93,7 +93,7 @@ enum Issue73Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue73-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue73-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)

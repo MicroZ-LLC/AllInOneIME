@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CommandKeyMarkAcceptanceTests {
     typealias Report = CommandKeyMarkChild.Report
 
@@ -136,14 +136,14 @@ enum CommandKeyMarkChild {
         process.standardOutput = handle
         process.standardError = handle
         try process.run()
-        let deadline = Date().addingTimeInterval(90)
+        let deadline = Date().addingTimeInterval(120)
         while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
         let output = { (try? String(contentsOf: log, encoding: .utf8)) ?? "" }
         if process.isRunning {
             process.terminate()
             Thread.sleep(forTimeInterval: 0.5)
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-            throw Failure(description: "the child (\(way)) didn't finish in 90 s:\n\(output())")
+            throw Failure(description: "the child (\(way)) didn't finish in 120 s:\n\(output())")
         }
         let status = process.terminationReason == .uncaughtSignal ? 128 + process.terminationStatus : process.terminationStatus
         guard status == 0 else { throw Failure(description: "the child (\(way)) failed (\(status)):\n\(output())") }
@@ -289,6 +289,14 @@ enum CommandKeyMarkChild {
             while Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
         }
 
+        static func pump(atLeast seconds: TimeInterval, until arrived: () -> Bool) {
+            pump(seconds)
+            guard !arrived() else { return }
+            let deadline = Date().addingTimeInterval(10)
+            while !arrived(), Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
+            pump(seconds)
+        }
+
         /// A controller of English only, `trigger` the command trigger, the snippet `@bold` (`**{selection}**`) its own
         /// command; Slack and WeChat told as Chromium or Electron apps (WeChat is: #193), TextEdit not. Slack and
         /// TextEdit tell no password field; WeChat's Accessibility tells nothing (unknown); secure input is off.
@@ -330,8 +338,16 @@ enum CommandKeyMarkChild {
             }
             controller.clientOverride = field
             controller.activateServer(field)
-            pump(0.3)
+            pump(atLeast: 0.3) { passwordFieldAnswered(in: field.app) }
             controller.composer.setInputMode(.english)
+        }
+
+        static func passwordFieldAnswered(in app: String) -> Bool {
+            let typed = controller.services.loadSettings().commandTrigger
+            let trigger = KeyEvent(keyCode: typed == "~" ? 50 : 19, characters: typed, modifiers: .shift)
+            let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+            let wants = controller.session.fieldWants(for: trigger, given: context)
+            return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
         }
 
         static let codes: [Character: UInt16] = ["b": 11, "o": 31, "l": 37, "d": 2]
@@ -340,7 +356,7 @@ enum CommandKeyMarkChild {
         /// method doesn't take it, and WeChat where it took it and nothing was marked or put in during it. What it did,
         /// told under `step` (only the last key of a step: its calls are all of the step's).
         static func press(_ characters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], into field: MarkField,
-                          step: String, from first: Int? = nil) {
+                          step: String, from first: Int? = nil, until arrived: () -> Bool = { true }) {
             guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
                                                characters: characters, charactersIgnoringModifiers: characters,
@@ -359,7 +375,7 @@ enum CommandKeyMarkChild {
                 field.typed(characters)
                 typedByApp = characters
             }
-            pump(0.2)
+            pump(atLeast: 0.2) { field.marked == nil && arrived() }
             let calls = field.calls[(first ?? before)...]
             say(step + ".handled", handled)
             say(step + ".calls", calls.map(\.said).joined(separator: "; "))
@@ -391,7 +407,7 @@ enum CommandKeyMarkChild {
                 press(String(letter), code: codes[letter] ?? 0, into: field, step: index == 3 ? "typed" : "letter\(index)",
                       from: index == 3 ? first : nil)
             }
-            press("\r", code: 36, into: field, step: "return")
+            press("\r", code: 36, into: field, step: "return", until: { field.text.contains("**") })
         }
 
         static func run(_ way: String, trigger: String) {

@@ -164,18 +164,35 @@ enum ControllerOffMainChild {
             MainActor.assumeIsolated { TapCheck.run(way) }
             exit(0)
         }
+        if let way = arguments.first, way.hasPrefix("round-") {
+            MainActor.assumeIsolated { UpdateRound.run(way) }
+            exit(0)
+        }
+        if let way = arguments.first, way.hasPrefix("agent-") {
+            MainActor.assumeIsolated { AgentReturnRound.run(way) }
+            exit(0)
+        }
 
         """
         try (String(main[..<cut.upperBound]) + tap + KeptDraftControllerTests.harness + harness)
             .write(to: mainFile, atomically: true, encoding: .utf8)
+        let fake = scratch.appendingPathComponent("FakeAccessibility.swift")
+        try MagicChordOutsideFieldAcceptanceTests.fakeAccessibility.write(to: fake, atomically: true, encoding: .utf8)
+        let round = scratch.appendingPathComponent("UpdateRound.swift")
+        try UpdateRoundHarness.swift.write(to: round, atomically: true, encoding: .utf8)
+        let agents = scratch.appendingPathComponent("AgentReturnRound.swift")
+        try (AgentReturnHarness.swift + AgentMonitorHarness.swift).write(to: agents, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in
-                file.lastPathComponent == "KeyGuard.swift"
-                    ? try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch) : file.path
+                switch file.lastPathComponent {
+                case "KeyGuard.swift": try AuditEKeyTapCallbackTests.copyGuard(file, to: scratch)
+                case "MagicChordSharing.swift": try SharedCombinationHarness.copySharing(file, to: scratch)
+                default: file.path
+                }
             }.sorted()
         let executable = scratch.appendingPathComponent("offmain")
-        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path] + others,
+        let swift = try SourceCompiler.compile(repository: repository, sources: [mainFile.path, fake.path, round.path, agents.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else { throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(swift.output)") }
         return executable
@@ -195,6 +212,7 @@ enum ControllerOffMainChild {
         var rect = NSRect(x: 420, y: 560, width: 1, height: 18)
         var app = "com.example.offmain"
         var asked = 0
+        var caret: NSRange?
 
         func insertText(_ string: Any!, replacementRange: NSRange) {
             let text = (string as? NSAttributedString)?.string ?? string as? String ?? ""
@@ -210,7 +228,7 @@ enum ControllerOffMainChild {
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {}
         func selectedRange() -> NSRange {
             asked += 1
-            return NSRange(location: (told as NSString).length, length: 0)
+            return caret ?? NSRange(location: (told as NSString).length, length: 0)
         }
         func markedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
@@ -549,7 +567,8 @@ enum ControllerOffMainChild {
         case "untrusted": OffMain.untrusted()
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")
         default:
-            guard KeptDrafts.run(arguments.first ?? "") else {
+            guard KeptDrafts.run(arguments.first ?? "") || Stable079KeptDrafts.run(arguments.first ?? "")
+                || DraftClickAway.run(arguments.first ?? "") else {
                 print("FAIL way \(arguments.first ?? "")")
                 exit(3)
             }

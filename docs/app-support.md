@@ -44,26 +44,28 @@ The general exceptions, the same for every feature:
 
 ## Reading the conversation or the window
 
-Used by `@reply` and by the row "Ask AI · with what's in front" (for example `@ summarise this`). The window is read
-with Accessibility, never the screen. What is read depends on the kind of app:
+Used by `@reply` and by the row "Ask AI · with what's in front" (for example `@summarise this`). The window is read
+with Accessibility, never the screen. What is read depends on the kind of app.
+Autocomplete reads a chat's last messages in its own, lighter way: see [Autocomplete](#autocomplete).
 
 - A chat app gives the messages of the pane you type in. If that pane cannot be read, nothing is read. The rest of the
   window (other chats) is never sent in its place.
 - A browser gives the page. An Electron app gives its page. Finder gives the selected files. Any other app gives the
   window's title and visible text.
 - Electron apps (Slack, Discord) build their Accessibility tree only when asked. The input method asks for it.
-  Chromium browsers, and apps built on Microsoft's Chromium web view (Teams), are woken for the read and let go after
-  it.
+  Chromium browsers, apps built on Microsoft's Chromium web view (Teams), and chat apps built like Chrome under a name of
+  their own (Lark), are woken for the read and let go after it.
 
 | App | State | Notes |
 |---|---|---|
 | Slack 4.53 (Electron) | Tested | Conversation read. Also checked on screen with the real feature in 0.7.8. |
 | Discord 0.0.428 (Electron) | Tested | Conversation read. The first read after Discord starts can take 4 to 6 s and can miss; try again. |
 | WhatsApp 26.49 | Tested | Conversation read. Your messages and theirs are told apart by side. |
+| Messages (macOS 27.2) | By design | Conversation read, from 0.7.9; earlier versions read only the labels between the messages. Measured in the real app on 2026-12-23 by counts alone (16 rows, both sides told apart); `@reply` itself not run there. |
 | Notes | Tested | Window text read. |
 | Gmail in Chrome | Tested | Page read; with the caret in a reply box, that box's thread. Run on screen with the real feature in 0.7.7 and 0.7.8; not run again on 2026-12-17. |
 | Microsoft Teams 26304 | Tested | Conversation read, from 0.7.9. Teams shows its content only after a system accessibility switch is on; the input method turns it on for the read, if it was off, and back off after. In earlier versions nothing was read. |
-| Lark 8.11 | No | Tested 2026-12-19. Its chat shows to Accessibility only once the system accessibility switch that Teams needs is on; the input method does not turn it on for Lark, so only its sidebar is there. |
+| Lark 8.11 | Tested | Conversation read, from 0.7.9. Run on screen with the real feature on 2026-12-22, in a chat with one short message; not in a long chat. Lark shows its chat only once the system accessibility switch that Teams needs is on; the input method turns it on for the read, if it was off, and back off after, so a read takes 3 to 4 s. In earlier versions nothing was read. |
 | Zoom 7.2.5 | No | Its chat view gives Accessibility no text (buttons only). Cannot be fixed on our side. |
 | WeChat 4.2 | No | It gives Accessibility no text. Cannot be fixed on our side. Use a screenshot (⌃⇧⌘4 or WeChat's own) or copied text, then ⌃V in `@reply`. |
 | Other Chromium browsers (Edge, Brave, Arc, Vivaldi, Opera, Chromium, Yandex, Whale) | By design | Read as Chrome is. |
@@ -73,7 +75,7 @@ with Accessibility, never the screen. What is read depends on the kind of app:
 | Finder | By design | The selected files' names and paths, and a plain-text file's start (not on a network volume). |
 
 Seen only at the sign-in window, so not tested for chat content: WeCom 5.0, DingTalk 9.0. Not tested at
-all: QQ, Telegram, Messages, Signal, LINE.
+all: QQ, Telegram, Signal, LINE.
 
 The chat apps the code knows (for the tone and for reading only the pane you type in): WeChat, Slack, Messages,
 Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark / Feishu. In Messages, WhatsApp and Telegram, `@reply`
@@ -101,6 +103,9 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 | WeChat | By design | WeChat tells no field to Accessibility; the selection is read through the field itself. |
 | Terminals, password managers | No | Never read there (by code). |
 
+"Turn into Chinese", the first row for selected pinyin letters, works wherever the selection is read (by design; it uses
+the same replacement).
+
 An app whose field does not put the result in place of the selection is remembered on this Mac, and its selection is
 not used again. Settings → More Settings → Privacy → Learned… lists it; Forget lets it try again.
 
@@ -116,6 +121,18 @@ not used again. Settings → More Settings → Privacy → Learned… lists it; 
 | Apps with No AI | No | Never. |
 
 In an app where none of the last 30 suggestions was taken, it stops by itself and says so once.
+
+Autocomplete always uses AllInOneIME Cloud, whatever AI you picked for commands. It is off by default.
+
+Messages that go along with a request to AllInOneIME Cloud:
+
+| App | State | Notes |
+|---|---|---|
+| Slack, Discord, WhatsApp | By design | The last messages above the field go along, at most 600 characters. |
+| Messages, Telegram, Signal, LINE | By design | As above. Not tested. |
+| Microsoft Teams, Lark / Feishu | No | They show their chat only after a system accessibility switch is on; autocomplete doesn't turn it on at every pause. |
+| WeChat, Zoom | No | They give Accessibility no text. |
+| Mail apps, web pages, all other apps | No | Only the text around the caret goes. |
 
 ## Suggestions and Code
 
@@ -152,11 +169,20 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 
-- **A draft kept for its field.** When a field loses the focus without a click, what you were typing is kept and comes
-  back in that field only. The input method tells the field through Accessibility: where it cannot (Accessibility not
-  allowed, or a page that does not tell its fields apart), the draft is dropped. WeChat is the exception: its draft comes
-  back to its chat box. So does an app built on Chromium that tells Accessibility no field at all, as Lark (not
-  the browsers the input method knows, not Teams), with the caret where it was (by code).
+- **A draft kept for its field.** When a field loses the focus to another app (⌘Tab, or a click there) or without a
+  click, what you were typing is kept and comes back in that field only. A click in the same app drops it, and so does
+  one in a menu, or where the input method cannot tell the app clicked, such as an open or save panel (by code). The input method
+  tells the field through Accessibility: where it cannot (Accessibility not allowed, or a page that does not tell its
+  fields apart), the draft is dropped. WeChat is the exception: its draft comes back to its chat box. So does an app
+  built on Chromium that tells Accessibility no field at all, as Lark (not the browsers the input method knows, not
+  Teams), with the caret where it was (by code).
+- **The last AI result** shows in the magic key's list only in the field it was asked in, told through Accessibility.
+  Where the input method can't tell one chat from another, no row shows: WeChat and the other chat apps, and web browsers.
+  In Slack it shows only in the chat it was asked in. Without Accessibility, none shows (by code).
+- **The result of a background `@agent` task** goes back into the message box it was asked in, in Slack only: Slack tells
+  Accessibility which chat a box belongs to. It is put there only while the box is empty, and never sent. A task asked in a
+  thread comes back to that thread. Elsewhere (Slack's search and a message being edited too), and without Accessibility, a
+  notification says the task is done (by code; writing to Slack's box from behind was tried in Slack 4.53).
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open
@@ -170,15 +196,15 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   the paste guard, and clipboard history with Tab worked. The magic key in an empty box and the kept draft did not;
   both are changed by code after that test and not yet tested on screen again. ⏎ on a row was not tested: with
   Accessibility allowed it never reaches any app, and without it Lark is now kept from it as Slack is.
-- **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app. The character opens the commands at the start of a line in every app and input; with None chosen only the key combination does (from the code, not tested on screen).
+- **The magic key as a key combination.** A key combination works wherever the input method gets keys; in password fields it goes to the app. It replaces the character, which opens the commands at the start of a line in every app and input while no key combination is set (from the code, not tested on screen). When another app uses the same combination and you chose **Use anyway**, that app keeps it outside text fields, except in browsers, Electron apps, Lark, Teams and terminals: the input method can't tell reliably there whether a text field has the focus, so it takes the key.
 
 ## How to tell for an app that is not listed
 
 The window features work only where the app shows its text to Accessibility. Accessibility Inspector (in Xcode's
 developer tools) shows what an app gives: point it at the messages. Electron apps and Chromium browsers show their text
-only once their tree is woken; the input method wakes those two kinds and Teams, not other web views (Lark). Where the
+only once their tree is woken; the input method wakes those two kinds, Teams, and chat apps built like Chrome under a name of their own (Lark), not other web views. Where the
 app gives only buttons or nothing, as WeChat and Zoom do, use a screenshot or copied text with ⌃V. Everything in
 "Features that work in every app" works there either way.
 
 To report an app that does not work, type `@reportissue` and one short sentence, or use Settings → About → Report an
-Issue…. Both open GitHub's new-issue page, prefilled; nothing is posted until you post it.
+Issue…. Both draft a report and show it; it is sent to us only when you confirm.

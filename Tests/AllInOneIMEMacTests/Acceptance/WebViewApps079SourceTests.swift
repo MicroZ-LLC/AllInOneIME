@@ -7,7 +7,7 @@ struct WebViewApps079SourceTests {
     static let rule = "wakesWithEnhancedUserInterface"
     static let readers = ["FrontContextReader.swift", "PageContextReader.swift"].map { "\(Source.executable)/\($0)" }
     static let selectionRead = "\(Source.executable)/SelectedText.swift"
-    static let wakingReads = ["FrontContextReader.swift", "SelectedText.swift"].map { "\(Source.executable)/\($0)" }
+    static let wakingReads = ["FrontContextReader.swift", "LarkLikeReader.swift", "SelectedText.swift"].map { "\(Source.executable)/\($0)" }
 
     static func asksRule(_ code: some StringProtocol) -> Bool {
         let calls = String(code).replacingOccurrences(of: #"\bfunc\s+\#(rule)\b"#, with: "", options: .regularExpression)
@@ -91,7 +91,7 @@ struct WebViewApps079SourceTests {
     }
 
     @Test func r4_thePageTreeIsWokenWhereItIsTodayOnly() throws {
-        let today = ["FrontContextReader.swift", "InputController.swift", "SelectedText.swift", "main.swift"]
+        let today = ["FrontContextReader.swift", "InputController.swift", "LarkLikeReader.swift", "SelectedText.swift", "main.swift"]
             .map { "\(Source.executable)/\($0)" }
         let wakers = try Self.swiftFiles(under: Source.executable)
             .filter { try AuditCSource.code($0).contains("PageContextReader.wake(") }

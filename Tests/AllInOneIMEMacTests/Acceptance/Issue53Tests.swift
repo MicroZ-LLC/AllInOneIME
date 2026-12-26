@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct Issue53Tests {
     @Test(arguments: Issue53Child.Case.allCases)
     func editingOnlyTheDescriptionKeepsWhatTheFormDoesNotShow(_ edited: Issue53Child.Case) throws {
@@ -99,7 +99,7 @@ enum Issue53Child {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("issue53-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("issue53-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let sources = repository.appendingPathComponent("Sources/AllInOneIME")
         let main = try String(contentsOf: sources.appendingPathComponent("main.swift"), encoding: .utf8)
@@ -195,7 +195,7 @@ enum Issue53Child {
             return
         }
         SettingsWindow.shared.show(page: .commands)
-        waitFor("the command's Edit button", until: Date().addingTimeInterval(20), { () -> Bool? in press("Edit", in: visibleWindows()) }) { _ in
+        waitFor("the command's Edit button", until: Date().addingTimeInterval(20), { openOwnCommands(); return press("Edit…", in: visibleWindows()) }) { _ in
             waitFor("the editor's Description field showing \"\(before)\"", until: Date().addingTimeInterval(20), { descriptionField() }) { field, window in
                 type(into: field, in: window)
             }
@@ -253,6 +253,16 @@ enum Issue53Child {
     }
 
     /// Clicks the button titled `title` in `windows`, as AppKit's control or as SwiftUI shows it to accessibility.
+    static func openOwnCommands() {
+        for window in visibleWindows() {
+            for tabs in views(NSSegmentedControl.self, in: window.contentView) {
+                guard let own = (0..<tabs.segmentCount).first(where: { tabs.label(forSegment: $0) == "My Commands" }), tabs.selectedSegment != own else { continue }
+                tabs.selectedSegment = own
+                tabs.sendAction(tabs.action, to: tabs.target)
+            }
+        }
+    }
+
     static func press(_ title: String, in windows: [NSWindow]) -> Bool? {
         for window in windows {
             if let button = views(NSButton.self, in: window.contentView).first(where: { $0.title == title && $0.isEnabled }) {
@@ -262,7 +272,7 @@ enum Issue53Child {
             }
         }
         for window in windows {
-            if let button = accessibilityButtons(in: window).first(where: { label($0) == title }),
+            if let button = accessibilityButtons(in: window).first(where: { label($0) == title || label($0)?.hasPrefix(title + " ") == true }),
                button.responds(to: NSSelectorFromString("accessibilityPerformPress")) {
                 _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
                 say("PRESSED \(title)")

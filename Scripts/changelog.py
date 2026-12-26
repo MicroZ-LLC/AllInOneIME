@@ -16,19 +16,28 @@
 #
 #   - 同一条，用中文。
 #
-# section is Added, Changed or Fixed; both languages have the same entries, each a `- ` list item (a long one may go on
+# section is Added, Changed or Fixed. guide: (docs/guide/README.md) names the user guide's pages this change updates, as
+# commands/reply, features/voice-input, or says none; a fragment new since REF needs it, and each page named has to have
+# changed too, in English (docs/guide/) and Chinese (docs/zh-CN/guide/). Both languages have the same entries, each a `- ` list item (a long one may go on
 # in lines indented by two spaces). A release writes the fragments into both changelogs, after the entries their
 # unreleased section already has (from before fragments), oldest commit first, and removes them. changes/README.md is
 # the guide, not a fragment. Python 3.9 (macOS's), nothing to install.
 #
 #   Scripts/changelog.py check [--base REF]        the fragments are well formed; with REF (make lint's LINT_BASE, CI's:
 #                                                  the PR's base), also that neither changelog's unreleased section
-#                                                  changed since this branch left REF (their merge base)
+#                                                  changed since this branch left REF (their merge base), and that the
+#                                                  new fragments say which pages of the user guide they changed
 #   Scripts/changelog.py preview                   what `release` would print: the next release's notes, unreleased
 #                                                  entries and fragments together; it changes nothing
-#   Scripts/changelog.py release X.Y.Z YYYY-MM-DD  dates the unreleased section X.Y.Z in both changelogs (adding one
+#   Scripts/changelog.py release X.Y.Z YYYY-MM-DD --summary-en TEXT --summary-zh TEXT
+#                                                  dates the unreleased section X.Y.Z in both changelogs (adding one
 #                                                  if there is none) with the fragments in it, git rm's the fragments,
 #                                                  and prints the GitHub release's notes (Markdown, on stdout)
+#
+# The summary, a sentence or two in each language (preview shows it when given), is the section's first line, **New:** …
+# and **新功能：** …: the release pipeline (MicroZ-LLC/AllInOneIME-release) puts it in the update manifest, so it is what
+# the update window says. It is plain text there, and refused here as the pipeline would refuse it (its pins.json's
+# `summary` and scripts/relcore/changelog.py's summary_problems; keep them alike).
 
 from __future__ import annotations
 
@@ -38,12 +47,15 @@ import math
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 FRAGMENTS = "changes"
 GUIDE = "README.md"
+PAGES = ("docs/guide", "docs/zh-CN/guide")  # the user guide on the website, in each language
+PAGE = re.compile(r"[a-z0-9-]+(?:/[a-z0-9-]+)*")
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.md")
 SECTIONS = ("Added", "Changed", "Fixed")
 # Where a new subsection goes among a version's: in this order, and before any other (Development, Upgrading).
@@ -56,14 +68,19 @@ class Language(NamedTuple):
     unreleased: re.Pattern
     released: str
     names: dict
+    summary: str  # what its summary line starts with
 
 
 LANGUAGES = (
     Language("en", "CHANGELOG.md", re.compile(r"## (\d+(?:\.\d+)+) \(unreleased\)"), "## {} ({})",
-             {"Added": "Added", "Changed": "Changed", "Removed": "Removed", "Fixed": "Fixed"}),
+             {"Added": "Added", "Changed": "Changed", "Removed": "Removed", "Fixed": "Fixed"}, "**New:** "),
     Language("zh-CN", "CHANGELOG.zh-CN.md", re.compile(r"## (\d+(?:\.\d+)+)（未发布）"), "## {}（{}）",
-             {"Added": "新增", "Changed": "变更", "Removed": "移除", "Fixed": "修复"}),
+             {"Added": "新增", "Changed": "变更", "Removed": "移除", "Fixed": "修复"}, "**新功能：** "),
 )
+
+SUMMARY_LENGTH = (10, 300)  # characters
+SUMMARY_MARKUP = "`*_[]<>|\\"
+DOMAIN = re.compile(r"(?i)\b[a-z0-9-]+\.(com|net|org|io|cn|app|dev|ai)\b")
 
 
 class Problem(Exception):
@@ -74,6 +91,7 @@ class Fragment(NamedTuple):
     name: str  # changes/<slug>.md
     section: str
     entries: dict  # a language's key → its entries, each a "- " item, its indented lines after "\n"
+    guide: list | None = None  # the user guide's pages it changed, [] for none, None where it doesn't say
 
 
 class Version(NamedTuple):
@@ -100,12 +118,18 @@ def parse(name: str, text: str) -> Fragment:
     fields = {}
     for line in filter(str.strip, lines[1:end]):
         key, colon, value = line.partition(":")
-        if not colon or key.strip() != "section":
-            raise Problem(f"{name}: the front matter has section: and nothing else, not {line.strip()!r}")
+        if not colon or key.strip() not in ("section", "guide"):
+            raise Problem(f"{name}: the front matter has section: and guide:, not {line.strip()!r}")
         fields[key.strip()] = value.strip()
     section = fields.get("section")
     if section not in SECTIONS:
         raise Problem(f"{name}: section is Added, Changed or Fixed, not {section!r}")
+    guide = None
+    if "guide" in fields:
+        guide = [] if fields["guide"] == "none" else [page.strip() for page in fields["guide"].split(",")]
+        if not all(PAGE.fullmatch(page) and page != "none" for page in guide):
+            raise Problem(f"{name}: guide is none, or the pages changed (commands/reply, features/voice-input), not "
+                          f"{fields['guide']!r}")
 
     keys = [language.key for language in LANGUAGES]
     entries: dict = {}
@@ -138,7 +162,7 @@ def parse(name: str, text: str) -> Fragment:
     if len(entries["en"]) != len(entries["zh-CN"]):
         raise Problem(f"{name}: ## en has {len(entries['en'])} entries and ## zh-CN {len(entries['zh-CN'])}: "
                       f"each entry is in both languages")
-    return Fragment(name, section, entries)
+    return Fragment(name, section, entries, guide)
 
 
 def committed(root: Path) -> dict:
@@ -256,10 +280,89 @@ def assembled(root: Path, found: list) -> list:
 
 
 def notes(versions: list) -> str:
-    """The GitHub release's notes, as earlier releases have them: English, ---, Chinese, a version's subsections as ##
-    headings. The summary atop each language and the disk image's line at the end are written at release time."""
+    """The GitHub release's notes, as earlier releases have them: English, ---, Chinese, a version's summary and its
+    subsections as ## headings. The disk image's line at the end is written at release time."""
     parts = ["\n".join(rendered(entries, "", "##")).strip() for entries in versions]
     return "\n\n---\n\n".join(parts) + "\n"
+
+
+# MARK: the summary
+
+def summary_problems(text: str) -> list:
+    """Why the release pipeline would refuse this summary, as its summary_problems says it."""
+    problems = []
+    least, most = SUMMARY_LENGTH
+    if not least <= len(text) <= most:
+        problems.append(f"is {len(text)} characters long, not {least} to {most}")
+    if unicodedata.normalize("NFC", text) != text:
+        problems.append("isn't in Unicode's composed form (NFC)")
+    if text != text.strip(" "):
+        problems.append("starts or ends with a space")
+    for character in text:
+        category = unicodedata.category(character)
+        if category[0] == "C" or category in ("Zl", "Zp") or (category == "Zs" and character != " "):
+            problems.append(f"has a line break, or a control, invisible or special space character "
+                            f"(U+{ord(character):04X})")
+            break
+    if markup := sorted(set(text) & set(SUMMARY_MARKUP)):
+        problems.append(f"has {' '.join(markup)}: it is plain text, without Markdown")
+    if "://" in text or "www." in text.lower() or DOMAIN.search(text):
+        problems.append("has a web address or a domain name")
+    return problems
+
+
+def with_summaries(versions: list, summaries: dict) -> list:
+    """The versions' entries (in LANGUAGES' order), each with its language's summary, if any, as its first line."""
+    problems, result = [], []
+    for language, entries in zip(LANGUAGES, versions):
+        text = summaries.get(language.key)
+        if text is not None:
+            problems += [f"the summary ({language.key}) {problem}" for problem in summary_problems(text)]
+            entries = entries._replace(preamble=[language.summary + text] + ([""] + entries.preamble
+                                                                             if entries.preamble else []))
+        result.append(entries)
+    if problems:
+        raise Problem("\n".join(problems))
+    return result
+
+
+# MARK: the user guide
+
+def page_problems(root: Path, fork: str) -> list:
+    """A page in one language only; and a command's page added or removed without the core's pin, which is what adds or
+    removes a command (then UserGuidePagesTests compares the pages with the commands)."""
+    english, chinese = ({path.relative_to(root / folder).as_posix() for path in (root / folder).rglob("*.md")}
+                        - {GUIDE} for folder in PAGES)
+    problems = [f"{folder}/{page}: the other language has this page, this one doesn't"
+                for folder, gone in zip(PAGES, (chinese - english, english - chinese)) for page in sorted(gone)]
+    was = {line[len(PAGES[0]) + 1:] for line in git(root, "ls-tree", "-r", "--name-only", fork, "--", PAGES[0]).split("\n")
+           if line.startswith(f"{PAGES[0]}/commands/")}
+    differs = was ^ {page for page in english if page.startswith("commands/")}
+    if was and differs and not git(root, "diff", "--name-only", fork, "--", "Package.swift").strip():
+        problems.append(f"{PAGES[0]}: {', '.join(sorted(differs))}: a command's page comes and goes with the command, in "
+                        f"the pull request that pins the core with it (Package.swift)")
+    return problems
+
+
+def guide_problems(root: Path, fork: str, found: list) -> list:
+    """What the fragments new since `fork` leave unsaid or undone about the user guide."""
+    before = set(git(root, "ls-tree", "-r", "--name-only", fork, "--", FRAGMENTS).split("\n"))
+    changed = set(git(root, "diff", "--name-only", "--no-renames", fork, "--", *PAGES).split("\n"))
+    changed |= set(git(root, "ls-files", "--others", "--exclude-standard", "--", *PAGES).split("\n"))
+    problems = page_problems(root, fork)
+    for fragment in found:
+        if fragment.name in before:
+            continue
+        if fragment.guide is None:
+            problems.append(f"{fragment.name}: say in its front matter what this change does to the user guide: guide: "
+                            f"commands/reply (the pages you updated, in {PAGES[0]}/ and {PAGES[1]}/), or guide: none "
+                            f"when no step, key or name in it changes")
+            continue
+        missing = [f"{folder}/{page}.md" for page in fragment.guide for folder in PAGES
+                   if f"{folder}/{page}.md" not in changed or not (root / folder / f"{page}.md").is_file()]
+        if missing:
+            problems.append(f"{fragment.name}: its guide: names pages this change doesn't touch: {', '.join(missing)}")
+    return problems
 
 
 # MARK: commands
@@ -282,23 +385,25 @@ def check(root: Path, base: str | None) -> str:
                 problems.append(f"{language.path}: its unreleased section ({now[0]}) was edited since {base}: write "
                                 f"the entry in a fragment instead, {FRAGMENTS}/<slug>.md ({FRAGMENTS}/{GUIDE} says "
                                 f"how), and leave the changelogs to the release")
+        problems += guide_problems(root, fork, found)
         said += f", and neither changelog's unreleased section edited since {base}"
     if problems:
         raise Problem("\n".join(problems))
     return said
 
 
-def preview(root: Path) -> str:
+def preview(root: Path, summaries: dict) -> str:
     found, problems = fragments(root)
     if problems:
         raise Problem("\n".join(problems))
     versions = [entries for _, _, entries in assembled(root, found)]
+    summarized = with_summaries(versions, summaries)
     if not any(entries.subsections for entries in versions):
         return ""
-    return notes(versions)
+    return notes(summarized)
 
 
-def release(root: Path, number: str, date: str) -> tuple:
+def release(root: Path, number: str, date: str, summaries: dict) -> tuple:
     """The release notes, and how many fragments went into them."""
     if not re.fullmatch(r"\d+(?:\.\d+)+", number):
         raise Problem(f"the version is X.Y.Z, not {number!r}")
@@ -323,12 +428,13 @@ def release(root: Path, number: str, date: str) -> tuple:
             raise Problem(f"{language.path}: {number} was released already")
         if not entries.subsections:
             raise Problem(f"{language.path}: nothing to release: no unreleased entries and no fragments")
-    for language, (before, _, after), entries in every:
+    versions = with_summaries([entries for _, _, entries in every], summaries)
+    for (language, (before, _, after), _), entries in zip(every, versions):
         lines = before + rendered(entries, language.released.format(number, date), "###") + after
         (root / language.path).write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
     if found:
         git(root, "rm", "-q", "--", *[fragment.name for fragment in found])
-    return notes([entries for _, _, entries in every]), len(found)
+    return notes(versions), len(found)
 
 
 def main(argv: list | None = None, root: Path = ROOT) -> int:
@@ -336,21 +442,28 @@ def main(argv: list | None = None, root: Path = ROOT) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     checking = commands.add_parser("check", help="the fragments are well formed, and the changelogs not edited")
     checking.add_argument("--base", help="the commit or branch whose unreleased sections this change may not edit")
-    commands.add_parser("preview", help="the next release's notes, from the unreleased entries and the fragments")
+    previewing = commands.add_parser("preview",
+                                     help="the next release's notes, from the unreleased entries and the fragments")
     releasing = commands.add_parser("release", help="the fragments into both changelogs, dated; prints the notes")
     releasing.add_argument("version", help="X.Y.Z")
     releasing.add_argument("date", help="YYYY-MM-DD")
+    for command in (previewing, releasing):
+        for name, which in (("en", "English"), ("zh", "Chinese")):
+            command.add_argument(f"--summary-{name}", metavar="TEXT", required=command is releasing,
+                                 help=f"what is new, a sentence or two in {which}: the update window's text")
     arguments = parser.parse_args(argv)
+    if arguments.command != "check":
+        summaries = {"en": arguments.summary_en, "zh-CN": arguments.summary_zh}
     try:
         if arguments.command == "check":
             print(f"changelog: {check(root, arguments.base)}")
         elif arguments.command == "preview":
-            text = preview(root)
+            text = preview(root, summaries)
             sys.stdout.write(text)
             if not text:
                 print("changelog: nothing to release yet: no unreleased entries and no fragments", file=sys.stderr)
         else:
-            text, count = release(root, arguments.version, arguments.date)
+            text, count = release(root, arguments.version, arguments.date, summaries)
             sys.stdout.write(text)
             print(f"changelog: {arguments.version} ({arguments.date}) written into both changelogs, with "
                   f"{count} fragment{'' if count == 1 else 's'} (removed with git rm); the release notes went to "

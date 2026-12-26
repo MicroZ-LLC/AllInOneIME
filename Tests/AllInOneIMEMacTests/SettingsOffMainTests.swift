@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct SettingsOffMainTests {
     static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -34,6 +34,32 @@ struct SettingsOffMainTests {
         #expect(lines.contains("READ other=false"), "read again as another window became key:\n\(output)")
         #expect(lines.contains("READ own=true"), "not read again as Settings became key:\n\(output)")
         #expect(lines.last == "DONE", "\(output)")
+    }
+
+    @Test func aPluginDeletedAndAJargonListMadeOutsideShowWhenSettingsComesBack() throws {
+        let output = try Self.run("folders")
+        let lines = output.split(separator: "\n").map(String.init)
+        #expect(lines.contains("PLUGIN installed=true"), "\(output)")
+        #expect(lines.contains("PLUGIN deleted=true"), "a deleted plugin is still listed:\n\(output)")
+        #expect(lines.contains("JARGON none=true"), "\(output)")
+        #expect(lines.contains("JARGON row=true found=true"), "the row shows and the search doesn't find it:\n\(output)")
+        #expect(lines.last == "DONE", "\(output)")
+    }
+
+    @Test func anUpdateKeepsAUsedAddonOnceAndNeverPutsARemovedOneBack() throws {
+        let output = try Self.run("addons")
+        let lines = output.split(separator: "\n").map(String.init)
+        #expect(lines.contains("ADDONS used first=true again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unused first=false again=false"), "\(output)")
+        #expect(lines.contains("ADDONS unreadable first=error again=error"), "\(output)")
+    }
+
+    @Test func sumsAreLeftToMacOSInItsOwnTextFieldsOnly() throws {
+        let output = try Self.run("sums")
+        let lines = output.split(separator: "\n").map(String.init)
+        for (app, system) in [("com.apple.TextEdit", true), ("com.google.Chrome", false), ("com.tencent.xinWeChat", false), ("none", false)] {
+            #expect(lines.contains("SUMS \(app) system=\(system)"), "\(app):\n\(output)")
+        }
     }
 
     @Test func eachModelAWindowObservesIsWatchedOffTheMainThread() throws {
@@ -94,9 +120,11 @@ struct SettingsOffMainTests {
         try childSource.write(to: child, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }.map(\.path).sorted()
+        let library = scratch.appendingPathComponent("PluginLibraryChild.swift")
+        try PluginLibraryPageTests.childSource.write(to: library, atomically: true, encoding: .utf8)
         let executable = scratch.appendingPathComponent("settings-off-main")
         let swift = try SourceCompiler.compile(repository: repository,
-                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path] + others,
+                                               sources: ["-enable-actor-data-race-checks", mainFile.path, child.path, library.path] + others,
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
             let errors = swift.output.split(separator: "\n").filter { $0.contains("error:") }
@@ -155,6 +183,7 @@ struct SettingsOffMainTests {
                                    HostedService.host ?? "", nil, Date())
                 APIKeys.keychain = keychain
                 let model = SettingsWindow.shared.settings
+                model.library = PluginLibraryChild.stubbed
                 watch(model, "SettingsModel")
                 watch(model.aws, "AWSProfileModel")
                 watch(AssistantModel.shared, "AssistantModel")
@@ -174,8 +203,21 @@ struct SettingsOffMainTests {
                     SettingsWindow.shared.show(page: .common)
                     pump(2)
                     becomingKey(model)
+                case "library":
+                    PluginLibraryChild.run(model)
                 case "watched":
                     watched(model)
+                case "folders":
+                    SettingsWindow.shared.show(page: .commands)
+                    pump(2)
+                    filesChangedOutside(model)
+                case "addons":
+                    usedAddons()
+                case "sums":
+                    for app in ["com.apple.TextEdit", "com.google.Chrome", "com.tencent.xinWeChat"] {
+                        say("SUMS \(app) system=\(SessionServices.mac.systemAnswersSums(app))")
+                    }
+                    say("SUMS none system=\(SessionServices.mac.systemAnswersSums(nil))")
                 default:
                     say("FAIL unknown way \(way)")
                     _exit(2)
@@ -190,6 +232,29 @@ struct SettingsOffMainTests {
         }
 
         extension SettingsOffMainChild {
+            @MainActor static func usedAddons() {
+                var used = CommandUsage()
+                used.record("imessage")
+                for (name, usage, text) in [("used", used, "{}"), ("unused", CommandUsage(), "{}"), ("unreadable", used, "{")] {
+                    let url = FileManager.default.temporaryDirectory.appendingPathComponent("addons-\(UUID().uuidString).json")
+                    let suite = "addons-\(UUID().uuidString)"
+                    guard let defaults = UserDefaults(suiteName: suite), (try? Data(text.utf8).write(to: url)) != nil else { return say("FAIL no store") }
+                    func settle() { CommandNames.keepUsedAddons(configURL: url, defaults: defaults, usage: usage) }
+                    func has() -> String { (try? Config.load(from: url)).map { String($0.addonCommands?.contains("imessage") == true) } ?? "error" }
+                    settle()
+                    let first = has()
+                    if first == "true" {
+                        let store = SettingsStore(configURL: url)
+                        store.config.setAddon("imessage", installed: false)
+                        store.save()
+                    }
+                    settle()
+                    say("ADDONS \(name) first=\(first) again=\(has())")
+                    defaults.removePersistentDomain(forName: suite)
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+
             /// `SettingsWindow.concerns`, then the config file changed by something else: another window becoming key
             /// reads nothing, Settings' own window becoming key reads it again.
             @MainActor static func becomingKey(_ model: SettingsModel) {
@@ -258,6 +323,37 @@ struct SettingsOffMainTests {
                     say("WATCHED \(name) stack=\(told.contains("__NSThread__start__") || told.contains("Combine"))")
                 }
                 say("VALUES \(messages.contains { $0.contains(marker) })")
+            }
+        }
+
+        extension SettingsOffMainChild {
+            @MainActor static func filesChangedOutside(_ model: SettingsModel) {
+                let fm = FileManager.default, folder = PluginStore.directory.appendingPathComponent("tidy")
+                let list = JargonLibrary.defaultURL
+                func shown() -> Bool { model.plugins.contains { $0.name == "tidy" } }
+                func comesBack() {
+                    NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: SettingsWindow.shared.window)
+                    pump(1.5)
+                }
+                func found() -> Bool { SettingsSpot.search("jargon", trigger: "@", config: model.config).contains(.jargonList) }
+                do {
+                    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try Data(#"{"name":"tidy","version":"1.0.0","api":1,"type":"prompt","prompt":"Tidy it."}"#.utf8)
+                        .write(to: folder.appendingPathComponent("plugin.json"))
+                    model.refreshPluginsInBackground()
+                    pump(1.5)
+                    say("PLUGIN installed=\(shown())")
+                    try fm.removeItem(at: folder)
+                    comesBack()
+                    say("PLUGIN deleted=\(!shown())")
+                    say("JARGON none=\(!found())")
+                    try fm.createDirectory(at: list.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try Data("PRFAQ = a proposal\n".utf8).write(to: list)
+                    comesBack()
+                    say("JARGON row=\(model.jargonExists) found=\(found())")
+                } catch {
+                    say("FAIL \(error)")
+                }
             }
         }
 

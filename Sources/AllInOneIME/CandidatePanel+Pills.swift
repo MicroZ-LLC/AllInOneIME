@@ -9,8 +9,7 @@ extension CandidateView {
         for item in candidates.components(separatedBy: "   ") where !item.isEmpty {
             let parts = item.split(separator: " ", maxSplits: 1)
             let (label, text) = parts.count == 2 ? (String(parts[0]), String(parts[1])) : ("", item)
-            let reserved = ceil(CGFloat(RowMagnification.peak) * Self.pillWidth(label: label, text: text))
-            let width = Metrics.pillInsetX * 2 + reserved
+            let width = ceil(Self.peakScale * (Metrics.pillInsetX * 2 + Self.pillWidth(label: label, text: text)))
             let start = out.isEmpty ? 0 : x + Metrics.pillGap
             guard out.isEmpty || start + width + hint <= Metrics.maxTextWidth else { break }
             out.append((NSRect(x: start, y: 0, width: width, height: Metrics.pillHeight), label, text))
@@ -35,7 +34,12 @@ extension CandidateView {
 
     var pillSelectionFrame: NSRect? {
         guard model.candidates != nil, pills.indices.contains(model.candidatesHighlighted) else { return nil }
-        return pills[model.candidatesHighlighted].frame
+        return pillGrown(model.candidatesHighlighted, scale: pillScale(model.candidatesHighlighted))
+    }
+
+    func pillGrown(_ index: Int, scale: CGFloat) -> NSRect {
+        let slot = pills[index].frame
+        return Self.scaled(Self.centred(NSSize(width: slot.width / Self.peakScale, height: slot.height), in: slot), by: scale)
     }
 
     func pillParts(_ index: Int) -> MagnifiedParts? {
@@ -55,15 +59,18 @@ extension CandidateView {
         let lineInset = Metrics.padding + Metrics.rowInsetX
         for (index, pill) in pills.enumerated() {
             let highlighted = index == model.candidatesHighlighted
+            let scale = pillScale(index), grown = pillGrown(index, scale: scale)
             if highlighted {
-                drawSelection(pill.frame, radius: 8)
+                drawSelection(grown, radius: 8 * scale)
             } else {
                 NSColor.labelColor.withAlphaComponent(dark ? 0.08 : 0.05).setFill()
-                NSBezierPath(roundedRect: pill.frame, xRadius: 8, yRadius: 8).fill()
+                NSBezierPath(roundedRect: grown, xRadius: 8 * scale, yRadius: 8 * scale).fill()
             }
             let text = Self.pillText(label: pill.label, text: pill.text, labelColor: highlighted ? ink : palette.pillNumber)
             let content = Self.centred(pillContentSize(pill), in: pill.frame)
-            Self.scaling(pillScale(index), about: NSPoint(x: pill.frame.midX, y: pill.frame.midY)) { text.draw(at: content.origin) }
+            Self.scaling(scale, about: NSPoint(x: pill.frame.midX, y: pill.frame.midY)) {
+                Self.onChosenBlock(highlighted) { text.draw(at: content.origin) }
+            }
         }
         if let hint = model.candidatesHint, let first = pills.first {
             let width = Self.hintWidth(hint)
@@ -72,4 +79,8 @@ extension CandidateView {
         let y = side == .below ? frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2
         Self.hairline(y: y - 0.25, from: lineInset, to: bounds.width - lineInset)
     }
+}
+
+extension PanelModel {
+    var holdsOnlyChip: Bool { chip != nil && self == PanelModel(chip: chip) }
 }

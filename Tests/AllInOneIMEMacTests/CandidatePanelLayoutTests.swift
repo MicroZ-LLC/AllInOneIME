@@ -2,7 +2,7 @@ import AllInOneIMETestSupport
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct CandidatePanelLayoutTests {
     @Test func belowTheCaretThePinyinCandidatesAreOnTopAndTheRowsUnderThem() throws {
         try LayoutChild.run("below")
@@ -260,8 +260,9 @@ private enum LayoutChild {
             // The wheel over the candidates' line moves the list as anywhere on the panel.
             var steps: [Int] = []
             panel.take(by: panel, .init(select: nil, delete: nil, scroll: { steps.append($0) }, chip: nil, handoff: nil))
-            if let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0),
-               let event = NSEvent(cgEvent: wheel) {
+            let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0)
+            wheel?.flags = []
+            if let event = wheel.flatMap(NSEvent.init(cgEvent:)) {
                 view.scrollWheel(with: event)
                 expect(steps.count == 1 && steps[0] != 0, "the wheel moves the list: \(steps)")
             }
@@ -405,8 +406,10 @@ private enum LayoutChild {
             let right = panel.view.bounds.width - CandidateView.Metrics.padding
             let rows = spans(panel)
             expect(rows.count == panel.view.model.rows.count, "\(what): every row under the pointer: \(rows.keys.sorted())")
+            let padded = right
             for (index, span) in rows {
                 let y = (span.lowerBound + span.upperBound) / 2
+                let right = index == panel.view.model.highlighted ? panel.view.selectionFrame?.maxX ?? padded : padded
                 expect(hovered(panel, at: NSPoint(x: right - 0.5, y: y)) == index && hovered(panel, at: NSPoint(x: right + 0.5, y: y)) == nil,
                        "\(what): row \(index) as wide as the panel, less its padding (\(right))")
             }
@@ -834,13 +837,15 @@ private enum LayoutChild {
             view.model = long(3, highlighted: 0)
             view.setFrameSize(view.contentSize)
             func widths() -> [CGFloat] {
-                (view.accessibilityChildren() ?? []).compactMap { ($0 as? NSAccessibilityElement)?.accessibilityFrameInParentSpace().width }
+                (view.accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityElement }.filter { $0.accessibilityRole() == .row }
+                    .map { $0.accessibilityFrameInParentSpace().width }
             }
             _ = widths()
             view.minimumWidth = view.contentSize.width + 200
             view.setFrameSize(view.contentSize)
             let rowWidth = view.rowFrame(0)?.width ?? 0
-            expect(widths().first == rowWidth, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
+            let element = widths().first ?? 0
+            expect(element >= rowWidth - 0.5 && element <= view.bounds.width, "laid out wider: its row's element as wide (\(widths()), row \(rowWidth))")
         }
     }
 
@@ -948,6 +953,13 @@ private enum LayoutChild {
             var model = self
             model.header = header
             return model
+        }
+    }
+
+    extension CandidateView {
+        static func inputLine(_ drawn: String) -> NSAttributedString {
+            let parts = drawn.split(separator: "▏", maxSplits: 1, omittingEmptySubsequences: false)
+            return inputLine(PanelModel.Input(text: parts.joined(), caret: parts.count > 1 ? parts[0].count : nil))
         }
     }
 

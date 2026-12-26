@@ -1,9 +1,11 @@
 import AllInOneIMECore
+import CoreGraphics
 import Foundation
 import Testing
 
 @testable import AllInOneIMEMac
 
+@Suite(.serialized)
 struct MagicChordLiveCheckAcceptanceTests {
     static let optionSpace = KeyShortcut(keyCode: 0x31, modifiers: .option, name: "⌥Space")
     static let commandSpace = KeyShortcut(keyCode: 0x31, modifiers: .command, name: "⌘Space")
@@ -89,6 +91,20 @@ struct MagicChordLiveCheckAcceptanceTests {
         let takers = Self.takers(launchers: [raycast])
         #expect(takers.takers(of: Self.optionSpace) == [MagicChordTaker(kind: .app(bundleID: "com.raycast.macos"), name: "Raycast")])
         #expect(takers.takers(of: Self.controlSpace).isEmpty)
+    }
+
+    @Test func onlyARunningLauncherOnTheExactCombinationUsesIt() {
+        let original = LauncherHotkeys.running.withLock { $0 }
+        defer { LauncherHotkeys.running.withLock { $0 = original } }
+        let raycast = LauncherHotkey(bundleID: LauncherHotkeys.raycastID, name: "Raycast", keyCode: 49, modifiers: .option)
+        LauncherHotkeys.running.withLock { $0 = { [raycast] } }
+        let option = CGEventFlags.maskAlternate, command = CGEventFlags.maskCommand
+        #expect(LauncherHotkeys.runningUses(keyCode: 49, flags: option.rawValue))
+        #expect(!LauncherHotkeys.runningUses(keyCode: 38, flags: option.rawValue))
+        #expect(!LauncherHotkeys.runningUses(keyCode: 49, flags: command.rawValue))
+        #expect(!LauncherHotkeys.runningUses(keyCode: 49, flags: option.union(.maskShift).rawValue))
+        LauncherHotkeys.running.withLock { $0 = { [] } }
+        #expect(!LauncherHotkeys.runningUses(keyCode: 49, flags: option.rawValue))
     }
 
     @Test func alfredsHotkeyParses() throws {

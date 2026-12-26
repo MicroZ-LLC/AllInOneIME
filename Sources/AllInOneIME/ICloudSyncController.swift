@@ -46,7 +46,7 @@ final class ICloudSyncController: ObservableObject {
             log.notice("iCloud sync: copied from another Mac; Rime gets an installation id of its own")
         }
     }
-    var secondsSinceKey: () -> TimeInterval = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) }
+    var secondsSinceKey: () -> TimeInterval = { RecentInput.shared.secondsSinceKey }
     var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing ?? false }
     var applyChanges: @MainActor (ICloudSyncEngine.Report) -> Void = { ICloudSyncController.applyLive($0) }
     var keys: KeySync.Stores? = KeySync.system
@@ -397,8 +397,8 @@ final class ICloudSyncController: ObservableObject {
     }
 
     static func unconfirmedNotice(_ names: [String]) -> String {
-        let trigger = LiveConfig.current.commandTrigger
-        let listed = names.map { trigger + $0 }.joined(separator: tr("、", ", "))
+        let prefix = LiveConfig.current.commandPrefix
+        let listed = names.map { prefix + $0 }.joined(separator: tr("、", ", "))
         let page = SettingsPage.commands.title
         return names.count == 1
             ? tr("来自另一台 Mac 的建议命令 \(listed)：在设置 →「\(page)」里允许之前，它在这台 Mac 上什么都不运行",

@@ -53,6 +53,12 @@ struct AuditEKeyTapCallbackTests {
         #expect(report["enabled"] == "false", "the callback enabled a detached tap: \(report)")
     }
 
+    @Test func aFieldMacOSNeverToldUsOfIsTheActiveOneOnceAKeyComes() throws {
+        let report = try ControllerOffMainChild.run("tap-untold-field")
+        #expect(report["before"] == "false" && report["afterKey"] == "true", "the field in front as the input method starts: \(report)")
+        #expect(report["afterLeaving"] == "false" && report["afterNextKey"] == "true", "\(report)")
+    }
+
     @Test func aStallDuringAnUnfinishedCommandDoesNotPassCommandVToTheApp() throws {
         let report = try ControllerOffMainChild.run("tap-command-paste")
         #expect(report["draft"] == "true", "unfinished command draft wasn't active: \(report)")
@@ -75,14 +81,18 @@ struct AuditEKeyTapCallbackTests {
         let copy = directory.appendingPathComponent(source.lastPathComponent)
         let code = try String(contentsOf: source, encoding: .utf8)
             .replacingOccurrences(of: "CGEvent.tapEnable(", with: "TestPort.tapEnable(")
-        try (code + "\n" + harness).write(to: copy, atomically: true, encoding: .utf8)
+            .replacingOccurrences(of: "guard AXIsProcessTrusted() else {", with: "guard tapTrusted() else {")
+            .replacingOccurrences(of: "if AXIsProcessTrusted() {", with: "if tapTrusted() {")
+        try [code, harness, MagicChordTakeoverKeyTapAcceptanceTests.harness, MagicChordOutsideFieldAcceptanceTests.harness,
+             SharedCombinationHarness.swift, FastKeysOrderHarness.swift, EmptiedBoxHarness.swift]
+            .joined(separator: "\n").write(to: copy, atomically: true, encoding: .utf8)
         return copy.path
     }
 
     static let harness = #"""
     import AllInOneIMECore
 
-    private func AXIsProcessTrusted() -> Bool { false }
+    private func tapTrusted() -> Bool { false }
 
     // Let detach overtake a pending enable if it can. If the two are serialized, finish the enable first.
     private enum TestPort {
@@ -164,6 +174,7 @@ struct AuditEKeyTapCallbackTests {
             case "tap-client": stuckClient()
             case "tap-posted": posted()
             case "tap-detach": detach()
+            case "tap-untold-field": untoldField()
             case "tap-command-paste": commandPasteDuringStall()
             case "tap-reenable-stall": reenableStall()
             case "tap-queued", "tap-started": focus(queued: way == "tap-queued")
@@ -174,7 +185,10 @@ struct AuditEKeyTapCallbackTests {
             case "tap-de-ghost-command-v": FollowUpDETap.ghostCommandV()
             case "tap-de-command-v-delivered": FollowUpDETap.commandVDelivered()
             case "tap-de-enable-thread": FollowUpDETap.enableThread()
-            default: exit(3)
+            case let name where name.hasPrefix("tap-takeover-"): TakeoverTap.run(name)
+            case let name where name.hasPrefix("tap-outside-"): OutsideTap.run(name)
+            case let name where name.hasPrefix("tap-shared-"): SharedCombination.run(name)
+            default: KeyOrder.run(way)
             }
         }
 
@@ -203,6 +217,19 @@ struct AuditEKeyTapCallbackTests {
             if !OffMain.controller.handle(event, client: field) {
                 field.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0))
             }
+        }
+
+        static func untoldField() {
+            UpdateController.shared.checksInBackground = false
+            let field = OffMainField()
+            func sayActive(_ when: String) { OffMain.say(when, AllInOneIMEInputController.activeController === OffMain.controller) }
+            sayActive("before")
+            press("a", code: 0, into: field)
+            sayActive("afterKey")
+            OffMain.controller.deactivateServer(field)
+            sayActive("afterLeaving")
+            press("a", code: 0, into: field)
+            sayActive("afterNextKey")
         }
 
         static func commandPasteDuringStall() {
@@ -385,6 +412,7 @@ struct AuditEKeyTapCallbackTests {
             OffMain.say("panelKey", took(36) && took(36, down: false))
             panel.hide()
             OffMain.say("panelHidden", !took(36))
+            press("\r", code: 36, into: OffMainField())
             ghost.owner = OffMain.controller
             OffMain.say("ghost", ghost.show("suggestion", at: .init(line: line, x: line.minX, font: nil)))
             OffMain.say("ghostKey", took(48) && took(48, down: false))

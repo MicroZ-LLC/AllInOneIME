@@ -27,11 +27,11 @@ struct DockMagnifyRenderTests {
         try DockMagnifyRenderChild.child.run("noRows")
     }
 
-    @Test func theDrawnPrimaryTextScalesFromItsLeftEdgeAndBaselineInThePixels() throws {
+    @Test func theDrawnPrimaryTextGrowsWithItsReportedFrameInThePixels() throws {
         try DockMagnifyRenderChild.child.run("inkText")
     }
 
-    @Test func theDrawnKeycapScalesAboutItsCentreInThePixels() throws {
+    @Test func theDrawnKeycapGrowsWithItsReportedFrameInThePixels() throws {
         try DockMagnifyRenderChild.child.run("inkKeycap")
     }
 
@@ -148,7 +148,8 @@ private enum DockMagnifyRenderChild {
                         view.model.highlighted = selected
                         for index in 0..<3 {
                             let parts = Rig.parts(view, index)
-                            guard let frame = view.rowFrame(index) else { continue }
+                            guard let resting = view.rowFrame(index) else { continue }
+                            let frame = Check.band(resting, parts.scale, in: view.bounds)
                             let label = "action \(withAction) row \(index) with \(selected) selected"
                             Check.inside(parts.primary, frame, "\(label) primary")
                             if let description = parts.description { Check.inside(description, frame, "\(label) description") }
@@ -266,11 +267,11 @@ private enum DockMagnifyRenderChild {
                         let view = prepared(model)
                         view.model.highlighted = selected
                         guard let shot = Snapshot(view, view.bounds), view.rowLayouts.indices.contains(index),
-                              let tile = view.rowLayouts[index].iconFrame else {
+                              let tile = Rig.icon(view, index) else {
                             Check.expect(false, "row \(index): no snapshot or no icon frame")
                             return
                         }
-                        let inset: CGFloat = 2.5
+                        let inset = 2.5 * view.magnifyScale(index)
                         let points = [NSPoint(x: tile.minX + inset, y: tile.minY + inset), NSPoint(x: tile.maxX - inset, y: tile.minY + inset),
                                       NSPoint(x: tile.minX + inset, y: tile.maxY - inset), NSPoint(x: tile.maxX - inset, y: tile.maxY - inset)]
                         shots.append((selected == nil ? "unselected" : "selected", points.map { shot.pixel(atPoint: $0) }))
@@ -290,12 +291,12 @@ private enum DockMagnifyRenderChild {
             static func ink(keycap: Bool) {
                 let row = 3
                 let model = Fixtures.commandPanel()
-                var boxes: [NSRect] = []
+                var boxes: [NSRect] = [], reported: [NSRect] = [], middle: CGFloat = 0
                 for selected in [row, 0] {
                     let view = prepared(model)
                     view.model.highlighted = selected
                     let parts = Rig.parts(view, row)
-                    guard let frame = view.rowFrame(row), let shot = Snapshot(view, view.bounds) else {
+                    guard let frame = view.rowFrame(row), let shot = Snapshot(view, view.bounds, factor: 4) else {
                         Check.expect(false, "no snapshot")
                         return
                     }
@@ -313,17 +314,19 @@ private enum DockMagnifyRenderChild {
                         return
                     }
                     boxes.append(box)
+                    reported.append(keycap ? parts.keycap ?? .zero : parts.primary)
+                    middle = frame.midY
                 }
                 guard boxes.count == 2 else { return }
                 let (peak, resting) = (boxes[0], boxes[1])
                 if keycap {
-                    Check.near(peak.midX, resting.midX, "keycap ink centre x", tolerance: 0.75)
-                    Check.near(peak.midY, resting.midY, "keycap ink centre y", tolerance: 0.75)
+                    Check.near(peak.midX - reported[0].midX, 1.12 * (resting.midX - reported[1].midX), "keycap ink x in its keycap", tolerance: 0.75)
+                    Check.near(peak.midY - reported[0].midY, 1.12 * (resting.midY - reported[1].midY), "keycap ink y in its keycap", tolerance: 0.75)
                     Check.near(peak.width / resting.width, 1.12, "keycap digit ink width ratio", tolerance: 0.1)
                 } else {
-                    Check.near(peak.minX, resting.minX, "primary ink left edge", tolerance: 1)
+                    Check.near(peak.minX - reported[0].minX, 1.12 * (resting.minX - reported[1].minX), "primary ink left edge in its frame", tolerance: 1)
                     Check.near(peak.width / resting.width, 1.12, "primary ink width ratio", tolerance: 0.04)
-                    Check.near(peak.maxY, resting.maxY, "primary ink bottom", tolerance: 1)
+                    Check.near(peak.maxY - middle, 1.12 * (resting.maxY - middle), "primary ink bottom from the row's middle", tolerance: 1)
                 }
             }
         }

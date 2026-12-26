@@ -2,6 +2,384 @@
 
 English | [中文](CHANGELOG.zh-CN.md)
 
+## 0.7.9 (2026-12-24)
+
+**New:** The magic key can now be a key combination, and its panels are easier to read and use. Updates install themselves while you aren't typing. Many fixes target Microsoft Teams, Lark and iCloud sync.
+
+### Added
+
+- The magic key can also be a key combination: in Settings → Common → Magic key, **Change**, then press
+  one modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** (⌥␣). Pressed anywhere, even right after a word, it
+  opens the commands, and every key is the input method's until the panel closes. Combinations macOS or another app
+  takes first (⌘␣ for Spotlight or Raycast, ⌃␣ for input sources …) are named; **Use anyway** turns a macOS shortcut off after you confirm, as System Settings would, and back on when you choose another one, a character, or uninstall. It is offered for an app's combination too: in text fields it opens AllInOneIME, elsewhere the other app while it is running (this needs Accessibility).
+  `magicChord` in `config.json`. ⌥ with a letter, digit or symbol is refused, as ⌘ with one is, because it types
+  characters (⌥E is an accent); ⌥␣ and ⌥ with an F-key work. ⌃ with a letter is refused too: it edits text in text fields or is a control key in terminals. Space is drawn as ␣, a wide key.
+- There is only one magic key: a key combination replaces the character, and a character replaces the key
+  combination. With a key combination set, the character is typed as any other, the panel opens with an empty line, and
+  commands show by their name alone (`improve`, not `@improve`).
+- In clipboard history (`⌃V`), tap `⌥` to see the text without its Markdown formatting, or a link without its tracking
+  parameters; `⏎` or a click puts in what shows, and another tap brings the original back.
+- `@` finds an emoji or symbol by its name (`@party` 🎉, `@箭头` → ← ↑ ↓), writes an amount in Chinese capitals and with
+  separators (`@12345.6`), and gives a date in several forms (`@today`, `@今天`, `@2026-12-22`). Sums, apps, reminders
+  and commands come before them.
+- A new install on a Chinese Mac types Chinese: it takes the way of typing and the characters from the Chinese input
+  method that is on, or else from the system's language, downloads the language pack, and the start shows it in one
+  line with `Change`. Where it can't tell, you pick. Settings you already have don't change.
+- Spaces between Chinese and English, learned from you: type them yourself three times in a row and AllInOneIME adds
+  them as you pick words, saying so once. Delete two in a row and it stops; forget it in Learned.
+- The last AI result can be opened again for 10 minutes: type the magic key in the field you asked in, and the second
+  row (such as `Last @improve · 3 versions`) shows it, without asking the AI again. Text you already typed or inserted
+  is never replaced automatically. Where the input method cannot tell one chat from another (chat apps such as WeChat, and web
+  browsers) the row is not shown, and in Slack it shows only in the chat you asked in.
+- `@improve` shows what each version changed: changed words are underlined, and a number, date, time, web or email
+  address or name that is different, missing or new is orange with a short note such as `3pm → 4pm`. The inserted text
+  is unchanged.
+- Settings' sidebar can shrink to icons only, which gives the page more room: click the sidebar button in the title bar,
+  or press `⌃⌘S`; again shows the names. Point at an icon for its page's name; the magnifying glass opens the search.
+  This Mac remembers the choice.
+- With Autocomplete on, some answers show in gray by themselves, and `Tab` puts them in: `3+5=` gives `8`, `下周三` its
+  date, `3pm PST` the time where you are, `5 miles` kilometers, and `1766448000` its date and time. A sum answers only
+  after `=`, and in TextEdit and other apps with the Mac's own text field macOS answers it. They are worked out on this Mac, with no AI request, and typing on ignores them.
+- With Autocomplete on, a promise with a time offers a reminder: after `I'll send you the quote tomorrow at 3pm`, press
+  `Tab` to add it to Apple Reminders. Your sentence does not change, and nothing is sent to an AI.
+- Autocomplete knows what you answer: in Slack, Discord and WhatsApp (by design also in Messages, Telegram, Signal and
+  LINE, not tested yet), each pause also sends the last messages above the field (up to 600 characters, other people's
+  included) to AllInOneIME Cloud, with sensitive information hidden first when that is turned on. Autocomplete stays off
+  by default. Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns the messages
+  off.
+- Settings → Common → Autocomplete shows how it works: point at the ⓘ beside its name, or click it, for a small example.
+
+### Changed
+
+- Autocomplete now always uses AllInOneIME Cloud and needs the AllInOneIME sign-in, whatever AI you chose for commands.
+  Apple Intelligence, Bedrock, your own keys and the other AI services are no longer used for it. If you had autocomplete
+  on, it is off until you turn it on again and sign in, once on each Mac. If you chose Apple Intelligence or your own key
+  so that your text stays there, leave it off: once it is on, each pause sends the text near the caret (at most 1,500
+  characters before it and 200 after it) to AllInOneIME Cloud. Signed out, or before you turn it on, nothing is sent.
+  Suggestions have their own daily allowance and never use up a command's requests. The AI for your commands doesn't
+  change, and sums and dates in gray stay as they are.
+- The keys at the bottom of the panels use one word for each action, the bare verb: `insert`, `close`, `↑↓ choose`,
+  `pick`, `as typed`, `back to edit`, `previous`, `ask`, `select more`, `type the filter`, `delete` (clipboard history
+  said "⏎ inserts · ↑↓ to pick · Esc hides", suggestions the same; "@" alone now says "⏎ / Tab pick · ↑↓ choose").
+  The recent questions of `@question` show keys only: "Digits pick · ↑↓ choose · ⌃V paste · Esc clear", "⏎ ask · ↑↓
+  choose · Esc clear". What each key does is unchanged.
+- "How long ago" is said one way everywhere: "just now", "5 min ago", "2 hr ago", "1 day ago", "3 days ago". The
+  recent questions said "2 hours ago" and "1 week ago", a saved answer "saved 2 hours ago", the suggestions panel "2 h
+  ago" and "3 d ago", iCloud's last sync "3 h ago".
+- A conversation's header shows no round in round 1 ("Claude Haiku 4.5", "Saved answer", "@weekly"); from round 2 it
+  says the round as before ("Claude · Round 2"). The right side of its footer no longer names who answered (the header
+  does): "new conversation · 12k tokens · 2.0s", "1.2s".
+- Lines that repeated the one beside them are gone: the gray "reply" on each of `@reply`'s three replies, the gray
+  "insert" beside a sum's result in the "@" list (`@6*7`), and the "⏎ → ask" line under Ask AI's rows in `@question`.
+- In the candidate row, a candidate's gray reading that doesn't fit beside it is left out instead of being cut
+  ("[wo shi yi ge zhong guo r…"); the candidate shows in full.
+- The other interface languages follow the same rule: one word for each action (French and Spanish said ↑↓'s word with
+  their word for "pick" in some footers, German had two words for "pick"). In every interface language the keys at the
+  bottom show as keys, as in English: the space bar by its name in that language ("Espace", "スペース", "空白鍵"), two keys
+  for one action joined by "/" ("→ / Esc fermer", where it said "→ ou Esc"), and `@reportissue`'s "⏎ opens it in the
+  browser once written" with ⏎ first.
+- Settings and help texts say only what is true. Notion's messages point to Settings → Commands → Notes, not
+  Plugins. Troubleshoot's "Accessibility isn't allowed" names the commands with your Magic key ("~ commands", "~agent and
+  ~reply"). This Week and the installer's last dialog say to type @ at the start of a line. "No extensions yet" quotes the
+  button: "in a folder under “Folders and sources…”".
+- Settings › AI, a CLI's card: the row is "Conversation" (it said "Session: kiro-session"); its line says "Each @question
+  starts a new conversation. Start Over begins one now; the old one stays in Kiro CLI's history, as “kiro-session”."
+  The help of "Choose the AI" is "Pick the AI your @ commands use".
+- Settings › Common: "Translate to" has no "Commands and features" header, and the last line is "41 more settings are
+  in More Settings." Removed candidates says its name once, its row "3, the newest first" or "None yet".
+- One word for removing: the AI command editor's Delete is Remove, and a removed preset says "Removed"; a Remove that
+  asks first ends in "…" (your commands, a command from another Mac or one that can't be read, plugins). Spanish and
+  French say it with one word too (Quitar, Retirer).
+- Shorter help: "@ reads the window in front and the Chrome page" (Privacy), the text after the move to a new system
+  identity (About), the line under the version (About), Your name (Privacy), and Feedback ("The AI drafts an issue from
+  the versions and the kinds of keys, events and settings, never your text. You submit it.").
+- "@improve also translates" is no longer a switch in Settings › AI › AI Commands or in the input menu: `@translate
+  @improve` together does both. `improveTranslates` in the config still works as before; while it is on, Settings shows
+  "@improve also translates: On" there with Restore Default.
+- Updates may also come from `MicroZ-LLC/AllInOneIME-releases` on GitHub, where releases are published from 0.8.0. The update is still checked against its signed manifest.
+- The magic key's setting is one field: click **Change** and press the key you want, a symbol (`~ ! @ # $ % ^ & * +`)
+  or a key combination. It is saved at once.
+- In the candidate, `@` command and clipboard lists, the selected row is magnified like the Dock and the rows next to it, and the ones after them, slightly less; the whole row grows as one (icon, number, text, description, action and highlight), easing to its size as the selection moves. The text stays sharp and the panel does not change size as the selection moves. The panel is a little wider than before and the first row sits 5 pt lower. The candidate strip shown in the `@` list while you type pinyin is magnified the same way. Rows too long for one line and conversation rows are not magnified. With Reduce Motion on there is no animation.
+- The text on the selected row is easier to read: the action label (`Run`, `⏎`), the description and the number keycap now reach at least 4.5:1 contrast in light and dark.
+- Updates now install themselves while you aren't typing, after telling you once. To turn that off: Settings → About →
+  "Install updates automatically".
+- With automatic installing off, a notification reminds you of a new version when it's found, after 3 days, then weekly,
+  until you update or choose Don't Show Again.
+- The panel the magic key opens has a small gear at its bottom right: a click opens AllInOneIME Settings.
+- `@setting`, `@settings` and `@system settings` (and the names in your interface language) now list macOS System
+  Settings first, and ⏎ opens it, also from the first three letters (`@set`) and in the list the magic key opens. **AllInOneIME Settings** is the second row: ↓ ⏎ opens it.
+- Candidates in a row: ↓ now opens five rows of them; ↑↓ change row, ← → move, digits pick from the highlighted row,
+  and Esc goes back to one row. To turn a page without opening them, press - or =. Long candidates keep whole pages
+  together: fewer pages show at once (never fewer than two), set apart by a line. While ↓ can open more rows, the
+  footer shows `↓ more`.
+- The grey text of the candidate panel (comments, numbers, footer, header and earlier rounds) is stronger, so it is
+  easier to read over light and dark pages.
+- Settings → Commands is one page with three tabs, **Plugins**, **Built-in** and **My Commands**: the command you choose is at
+  the top with an example and what you can do with it, the others are tiles below, and one search covers all three. See
+  a plugin's demo before you install it, and try an installed one right there without inserting anything. It says where
+  your text goes before you install.
+- The library no longer offers `@calculator`: type the sum right after the magic key, `@23*17`. An installed one keeps working.
+- Command icons are light, with a darker symbol; in dark mode, dim with a light symbol.
+- In a conversation with the AI, Esc first clears what you typed in the follow-up line; press it again to close.
+- `@reply` with a chat screenshot notices when the last message is yours, and writes a follow-up.
+- When a conversation is too long to send whole, what is sent starts after a long pause where the times are known, with at
+  least the latest 10 messages that fit.
+- `@imessage` is no longer in the `@` list from the start: install it in Settings → Commands → **Plugins**, where nothing is
+  downloaded. If you used it in the weeks before the update, it stays as it was; if longer ago, install it once. Removed, it leaves the list and its name is free for a command of your own.
+- Autocomplete shows nothing if you clicked, scrolled or used a shortcut before the answer was in.
+- Building from source no longer builds the Chinese language pack, and `make install-pack` is gone: add Chinese in
+  Settings → Common, which downloads the pack. The packs are now built and published in the repository
+  AllInOneIME-languages. If you use the released app, nothing changes.
+- The Korean and Hindi language packs now update by themselves too, as the Chinese one does: when nobody has typed for
+  ten minutes, and never when "Check for updates automatically" is off.
+
+### Fixed
+
+- Learned words and autocomplete data are kept when their file is damaged: the damaged file is set aside next to it,
+  and a file that can't be read is never written over.
+- iCloud sync no longer replaces a jargon list on this Mac that it can't read; it tries again next sync.
+- Recent questions are no longer written back or uploaded by a sync that was running when "Remember recent questions"
+  was turned off or the list was cleared.
+- In Microsoft Teams, "@" with a request about what is in front (`@summarize this`, `@reply`) reads the open chat:
+  the panel says "with what's in front" and names the conversation. Before, Teams told nothing about its window and
+  the request went without it.
+- In Microsoft Teams, the magic key opens the list in a field you have just emptied with ⌫, one character at a time.
+  Before, Teams kept telling the deleted character, so "@" was typed into the message instead.
+- Turning off "Remember recent questions" in Settings forgets them on this Mac for good: from that moment none of them
+  is listed, also in a field where `@question` is already open or in a draft kept for its field (what you typed and
+  didn't send stays), and an answer still on its way isn't kept, even before the switch is saved or while the config
+  file doesn't parse. Settings says "Deleting the saved questions…" until the file is gone, and says so if it couldn't
+  be deleted, rather than "No questions saved."; quitting waits for the delete, and one cut short (a crash) or one that
+  failed is finished the next time AllInOneIME starts, before the questions are listed or synced. If you turn it on
+  again before the file is gone, it stays on, also when AllInOneIME starts again, and the questions you ask from then on are kept. Before,
+  they could be listed again, or come back from iCloud, after such a delete.
+- `@open` fills its list with older matching files when few of them were used or changed lately. Before, a file used
+  since yesterday counted twice toward the list (it is among the last 30 days' too), so with 2 files used since
+  yesterday and 6 in the last 30 days, `@open` listed those 6 and none of the older ones.
+- A new jargon list, created from Settings, is written in your interface language: the lines that explain how to write it, the hint about `@improve` (with your own Magic key if you changed it) and the examples. In Simplified Chinese it is the same as before.
+- A recent-questions file that can't be read for the moment (for example, its permissions changed) is left as it is: it is never moved, written over or deleted, and its questions are used again once it can be read. Clearing your recent questions, or turning off "Remember recent questions", still deletes it.
+- iCloud sync: when this Mac's recent-questions file is damaged and can't be moved aside (its folder can't be written), only the recent questions wait, and the iCloud sync status in Settings and the Assistant's checks say why; your settings, custom commands and jargon list keep syncing, and the questions sync again once the file can be moved. A question you ask while a sync is running is no longer lost when the sync moves a damaged questions file aside.
+- iCloud sync merges a list item by item when two Macs both changed it between syncs: custom commands, words to hide,
+  the English-word lists, removed candidates, input and output languages and fuzzy pinyin. An item added, edited or
+  removed on one Mac is no longer lost, or brought back, by the other Mac's sync. When both Macs edited the same item,
+  the newer edit wins. For this, iCloud also keeps when each item of these lists last changed.
+- When an AI service, Notion or AllInOneIME Cloud repeats your API key or sign-in token in an error, the notice, the log
+  and the report of `@reportissue` show `***` in its place: however short the key, also when the service writes it
+  escaped or percent-encoded, or cuts it off partway.
+- The log and the report of `@reportissue` name an AI or Notion error only by a code the service documents (such as
+  `rate_limit_error`). Any other text a service sends back in an error, which can repeat what you typed, is written as
+  "other", and the system log keeps an error's message private.
+- An error that repeats an API key with the word "temperature" in it (such as a proxy's "Invalid API key") no longer
+  makes AllInOneIME stop sending the temperature setting to that model.
+- Turning "Remember recent questions" off and quickly on again no longer makes iCloud sync clear the questions on your
+  other Macs.
+- Your settings file (`config.json`), your jargon list, iCloud sync's record of your settings and the files
+  AllInOneIME gives a Claude Code or Kiro session (they can hold an API key) are readable by your account only, also in
+  a folder whose sharing settings pass access on to new files. A file that others can read now becomes readable by
+  you alone the next time it is saved; no file is made more open.
+- A `config.json` or jargon list that is a link (for example into your dotfiles) stays a link when AllInOneIME saves it:
+  the change goes into the file it points to, which keeps its own permissions and access list. Before, a save replaced
+  the link with a plain file.
+- When the link or a linked profile folder is switched to another profile while Settings is open or iCloud sync is
+  running, a change made to the first profile is no longer saved into the other one: the save fails, and Settings says
+  so.
+- A change another program saves to `config.json` while AllInOneIME is saving it is no longer written over:
+  AllInOneIME's save is refused instead.
+- After ⌫ in an app that is slow to show the deletion or can't tell what is before the cursor (such as Microsoft
+  Teams), the magic key and digit punctuation go by the text really before the cursor: the command list opens only in
+  an empty field or at the start of a line, and in pinyin a `.` or `,` after a digit stays ASCII.
+- For this, AllInOneIME reads up to two characters before the cursor in the background, only in a field it knows is not
+  a password field, and never in terminals or password managers.
+- Words to hide and API keys that AllInOneIME hides from the AI now stay hidden on every way out: `@agent` (with the web
+  page it takes along), custom terminal commands, a conversation handed on to Claude Code, another agent or a web chat
+  (with the selection, screenshot or window text it holds), and a follow-up in AllInOneIME's own Claude Code session.
+  The notice says how many items were hidden.
+- Autocomplete hides them on both sides of the cursor, also a phrase or key the cursor splits, phrases that overlap,
+  and a key broken over two lines.
+- A hidden phrase in a web address (written with `%20` or `+` between its words, or a Chinese word encoded) is
+  hidden too, also in an address inside it, such as a sign-in page's return link.
+- `@agent` in a web browser, and `@reply` with the web page, wait until AllInOneIME knows whether the field is a
+  password field. In a password field nothing is sent, also when the page was read first.
+- While the config file can't be read (for example while you edit it), `@agent`, custom terminal commands and handing
+  a conversation on send nothing and say why; what you typed stays, and copying the conversation still works.
+- A damaged or hand-edited `config.json` can no longer crash AllInOneIME or Settings. A file nested too deep is treated
+  as unreadable and left as it is, and a `typeOutRate` out of range (for example `0`) is used as the nearest speed
+  Settings allows; Troubleshoot still reports the value in the file.
+- Settings can change a `config.json` saved with a byte-order mark (Windows Notepad adds one), saved as UTF-16 or
+  UTF-32, or with a comma after its last setting. The rest of the file (order, layout, other values, exact numbers)
+  stays as it was; a UTF-16 or UTF-32 file is written back as UTF-8. Before, such a save failed, or wrote the whole
+  file again and could change a large number in it.
+- A setting written twice in `config.json` is now changed or restored completely. Before, Restore Default could leave
+  the second copy, so nothing seemed to change.
+- When a setting can't be changed in place, the change isn't saved and `config.json` is left as it is. It is never
+  written again whole.
+- These no longer crash AllInOneIME: words to hide made only of invisible characters, such as a zero-width joiner
+  (they are ignored); a script extension with a very large `timeout` or `statusRefresh`, such as `1e999` (the longest
+  a script can set is one year); an app or field that reports a wrong selection or a very long scroll.
+- When `@question` uses Claude Code and its settings file (`settings.json`) can't be read or isn't valid JSON, or the
+  gateway it sets can't be passed on to the session, the question stops and says why. It no longer starts the session
+  without those settings or goes to your AI provider, so it never goes around the gateway set there. Once the file is
+  fixed, the next question uses the session again.
+- Changing a setting (in Settings, with the Assistant, through iCloud sync or after an update) keeps the rest of
+  `config.json` as it was: entries AllInOneIME doesn't know, such as ones a newer version wrote, stay.
+- Very large whole numbers (beyond 9,007,199,254,740,992) and long decimals in `config.json` are kept exactly as written
+  when another setting changes. Before, they could be rounded.
+- Turning AI back on for an app, or turning off the last setting an app had, no longer removes the app's whole entry
+  from `config.json`: what a newer version wrote there stays. Removing the app in Settings still removes all of it.
+- Editing, removing or syncing custom commands, and adding an extension source, change only those items: what a newer
+  version wrote into each command and source stays.
+- A Settings window left open no longer brings back an app's entry that was removed meanwhile (for example by the
+  Assistant) when you then change something for that app.
+- In Microsoft Teams, the magic key also opens the list in a message box you have emptied with ⌫ after Chinese
+  (pinyin) input, after text put in from clipboard history (`⌃V`) or a suggestion row, after one ⌫ more than needed,
+  and after switching to another app and back with the keyboard. Before, "@" was typed into the message instead.
+- In Microsoft Teams, the magic key also opens the list when you have emptied the message box with ⌫, gone to another
+  app, and come back by clicking the Teams window or the box with the mouse. Before, the first `@` was typed into the
+  message and only a second one opened the list. Clicking after text that is really in the box still types "@" there.
+- Typing no longer freezes in every app after a window error inside the input method (#362): the input method now
+  restarts by itself within moments, and you keep typing. Two ways into the same freeze are closed too: one of its
+  panels opening while it read the field you type in, and Settings pages updating from the background.
+- Sync turned back on (or one of its switches): a custom command or word you edited while it was off counts as edited
+  when you edited it, not when you turned sync on, so a newer edit made on another Mac meanwhile wins; one you removed
+  while it was off stays removed only if you removed it after the other Mac's last edit of it.
+- A jargon list saved in your editor while a sync runs keeps the lines you saved.
+- In Lark, the magic key opens the command list in an empty message box, also after you delete what you typed, after
+  you switch back from another app and after a click. Before, the magic key was typed into the message.
+- In Lark, what you were typing comes back when you switch to another app and back without a click. Before, it was
+  dropped.
+- AllInOneIME recognizes Lark as an app built on Chromium, like Slack and WeChat, and so other apps built like Chrome
+  under a name of their own: without the Accessibility permission, the keys of a panel (↓ ↑ ⏎ Tab Esc) are kept from them.
+- Right after the magic key alone, ⌃V and ⌘V belong to the input method: ⌃V opens clipboard history into the request,
+  and ⌘V pastes into the request. Before, they went to the app.
+- In Lark, "@" with a request about what is in front (`@summarize this`, `@reply`) reads the open chat. Before, the
+  request went without it. AllInOneIME turns on Lark's accessibility information for the read, and
+  turns it off again after it.
+- "@reply" in WhatsApp and other apps reads the conversation again after one Accessibility read of the field failed.
+  Before, it showed "their message or a screenshot" until you moved to another field. A password field is still never
+  read.
+- With `@improve` deleted, rewriting a selection by typing what to change after `@` now works; before, Return did
+  nothing.
+- The candidate panel's small text (the footer, pinyin, row numbers, keycaps, tags, the marks of a rewrite, and all of it
+  in the highlighted row) stays readable over a black or colourful window, in light and dark. The other panels with the
+  same background follow. With Increase Contrast or Reduce Transparency on, they look as before.
+- "Secure input" no longer stays in the panel's footer after you leave a password field for an ordinary one.
+- With Translate as You Type on, the panel is only as wide as its language label once the notice beside it is gone.
+- With an external disk connected, pressing the magic key or typing after `@` no longer makes macOS ask for access to
+  files on a removable volume. The list after `@` leaves out what is on such a disk until you search with `@open`,
+  which looks there as before.
+- With an empty window in front, such as a new TextEdit document, the row "Ask AI · with what's in front" says
+  "Nothing in this window" instead of "Can't read this app".
+- A conversation you continue in Claude Code, Codex or Antigravity in Terminal shows your questions as you typed them,
+  without the input method's own long instruction about versions to insert after each one.
+- A conversation that you continue in Terminal ("Continue in …") no longer takes over the process number, effort and
+  other session variables of the Claude Code or other agent that Terminal was started from. Settings you set yourself, such as
+  `CLAUDE_CONFIG_DIR` or `CLAUDE_CODE_USE_BEDROCK`, are kept.
+- "Continue in Kiro" opens in a folder of its own, so Kiro asks to trust it once, not every time.
+- AllInOneIME no longer loads Apple Intelligence's on-device model just to name it in the input menu.
+- VoiceOver can now read the line in the panel that says what `@reply` will send (e.g. "Slack: conversation, 4 messages").
+- Typing in an app kept on an external or network disk no longer makes macOS ask for access to files on that volume. The
+  input method doesn't look into such an app's files; it knows an app built like Chrome, such as Slack, by the helper
+  programs it runs.
+- Answers from an AI model that don't quite keep to the expected format are read properly: replies and versions come as
+  separate rows, and labels, separators and code fences no longer end up in the text.
+- Translate mode keeps every line of a text with more than one line, also one that begins like `NOTE:`.
+- Asking about a chat screenshot without dates tells the AI that the dates are unknown.
+- Instructions inside selected text, pages or chats are treated as data in question conversations.
+- Pasting a saved image from clipboard history now counts as a paste, as text and `⌘V` do, so the magic key pressed right
+  after it no longer goes by what was typed before the image.
+- In pinyin, a common English word such as `what`, `test` or `for` is the first candidate, before a long Chinese guess
+  made from its letters as initials (我还爱他). Pinyin such as `women`, `he` or `can` stays Chinese first.
+- In a request or an answer's follow-up line typed in pinyin, English words keep the space between them, the last one
+  too while you still type it: `summarize this`. Before, they became `summarizethis`.
+- `@reply` always lists its three replies as three rows. In some answers all three were in one row, and ⏎ inserted them
+  together.
+- When an answer doesn't hold exactly three replies, AllInOneIME asks once more by itself. Text around the replies is
+  never a row.
+- `@reply` speaks of a screenshot only when one was sent with it.
+- Three more replies (⌘R) are always new. After closing the panel and running `@reply` on the same chat again, ⌘R brought
+  back the ones it had given before.
+- With text selected in Chrome, `⏎` right after the magic key no longer picks a command without the selection, however
+  often it is pressed. The panel says "Reading the selection…" while it waits, and then does the highlighted row on the
+  selected text. Typing on takes that `⏎` back.
+- With text selected in Chrome, a request typed at once after the magic key, spaces included (`make it shorter`), is about
+  the selected text, and so is a command (`@improve`, `⏎`). Before, a space typed within about two seconds sent it without
+  the selected text. If you leave while the text is still being read, your draft never replaces what you selected.
+- Sync through iCloud with three or more Macs no longer loses an item or brings a removed one back. The latest change
+  to each custom command, word or language wins on every Mac, whatever order the Macs sync in.
+- For this, iCloud keeps a hash of each removed item with the time, never its text. A removal older than 180 days no
+  longer counts, so a Mac that was away longer can bring the item back.
+- Opening a link, a folder or a System Settings page no longer freezes typing while macOS is slow to answer.
+- With the command list open, `⌘⏎` does the highlighted row, as `⏎` does. It typed the command's name and passed the
+  key on, which sent it in chat apps.
+- Starting voice input while a microphone or headset is plugged in or out no longer risks a crash.
+- A `config.json` or jargon file that is a symbolic link is read again after a change.
+- Reading an MCP server's tools in Settings no longer leaves a pipe open each time.
+- `@reply` and questions about a Slack conversation know on which day each message was sent. Slack shows only the time
+  beside a message, so the AI took old messages for today's. In other apps that show only a time, the AI is told not to
+  guess the day.
+- When the connection to an AI service stops answering, only the requests already on it can time out. The next one opens
+  a new connection. Before, every AI request could time out for several minutes.
+- Clicking another app with the mouse no longer loses what you were typing: it is there again when you come back, as with `⌘Tab`.
+- A card number or an international phone number is hidden from the AI also when the line above or below it holds a date
+  or a time, as in a copied chat or a list of orders. Before, such a number could go out as typed.
+- A mobile number is hidden from the AI also right behind a name or another number with one mark between (`张三-138…`,
+  `José/138…`), behind a closing bracket or `……`, and next to a second number (`138…/139…`). Before, such numbers could be
+  sent as they are.
+- `@reply` in Gmail reads a long email from its start, also when you have scrolled past it to the reply box. It read only
+  the box before.
+- When `@reply` finds no conversation, it says so and writes only from what you typed. It listed the AI's request for more
+  context as a reply before.
+- `@reminder 下午3点一定交报告` is set for 3:00, no longer for 3:01, and keeps its 一定; `看一下周三` is this Wednesday, no longer
+  next week's.
+- A new Chinese language pack is installed only when nobody has typed for ten minutes. Before, it was changed the
+  moment it had arrived, and for some seconds the pinyin you typed went into the text as plain letters.
+- After a new Chinese pack is in, the app types with it. If no candidates come, the pack you had is put back.
+- When the pinyin engine starts again, the field you type in keeps its language.
+- Keys that come very fast (a text expander, a macro) are handled in the order they were pressed: Esc no longer
+  overtakes the letter before it, which was then typed over the selected text. In Chrome, Slack and
+  other apps built on Chromium the letters of a pinyin syllable typed that fast no longer change places.
+- On web pages and in Electron apps, the magic key opens again right after you send a message with Return: the text that
+  was just sent no longer counts as still in the box, also when you pressed Backspace first. After a click on a
+  Send button it can still type itself on some web pages.
+- The gray text of Autocomplete can be read on light and dark pages alike: a white page while macOS is dark, or a dark
+  editor while macOS is light, no longer hides it.
+- While a second user is logged in to the Mac, Shift-click no longer switches between Chinese and English, and a scroll
+  or a click again keeps a gray suggestion from showing at the old place.
+- Settings: the places a conversation can continue in go on to a second line instead of being cut at the window's edge,
+  and the notes under Personal Dictionaries stand at the left like all others.
+- Settings: after a change of the interface language the names in the sidebar change at once with the page. What the
+  self-check found is told in the new language too.
+- Settings: a sixth language to translate into can no longer be added (before, it was added and then called an error), and
+  VoiceOver reads what each "Add…" button adds.
+- In Apple's Messages, `@reply` and "Ask AI · with what's in front" read the messages. They read only the labels between
+  them ("Delivered", the time) before. The typing language also follows what is written there.
+- In WhatsApp, `@reply` tells your messages from theirs in the current version of WhatsApp too, and the first `@reply` after
+  the input method starts reads the chat like the later ones. Before, it read nothing.
+- In WhatsApp, only what people wrote decides the typing language. Its own words around each message ("Your message",
+  "Sent to …") turned the typing to English in a Chinese chat.
+- In Messages and WhatsApp, `@reply` writes a follow-up when only you have written so far.
+- Sync through iCloud merges the jargon list line by line. Changed on two Macs at the same time, the newer list replaced
+  the other one, and the other Mac's lines were gone on both; now a line added on either Mac stays and a line removed on
+  either Mac goes. A Mac still on 0.7.8 or earlier replaces the whole list as before, so update every Mac.
+- Autocomplete no longer shows what the model writes about its task ("The user is typing …")
+  when the text asks for something it can't know, such as `The room code is`.
+- Autocomplete works in Lark too, where nothing showed before. The suggestion stands in the panel under the line, because
+  Lark has its buttons right behind the text.
+- A suggestion is no longer cut at the full stop of a number, a file name or a web address (`3.5 hours` showed only
+  `3.`), and suggestions in Korean keep their spaces and end with a whole word.
+- The autocomplete card in the menu bar panel says On or Off beside the switch, which looks gray there in both states.
+- `@question`: after an answer of AllInOneIME Cloud the button at the title said "Continue in Claude" to everybody. It now
+  names an AI that is on your Mac, and copies the conversation when there is none. After an answer of your own
+  subscription (Claude Code, Codex, Antigravity, Kiro) or API key it names that company, as before.
+- Autocomplete puts a space between two words where one is missing, and none inside a word it finishes.
+- What you typed after the magic key and did not send stays when you switch apps with ⌘Tab or ⌘`, or take a screenshot with
+  ⇧⌘3 to ⇧⌘6. In WeChat and other apps it was gone when you came back.
+- Two commands in one request (`@translate @improve …`) both reach the AI, and the name of the second never stands in the text.
+- A term of your own with a capital letter ("Klaviyo") is offered while you type pinyin.
+- `@reply` on a web page, such as Gmail: when the latest message is your own, the three texts follow up on it as its
+  writer. Before, they could thank you for your own message. With AllInOneIME Cloud, or another AI that answers without
+  thinking first, they can still do so.
+
 ## 0.7.8 (2026-12-16)
 
 ### Added

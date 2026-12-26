@@ -118,8 +118,18 @@ class WithABuild(unittest.TestCase):
         self.assertRun(0, says="this is Swift version 9.2")
         self.warns(*[("A", line, "told since 9.2") for line in range(1, 6)])
         self.assertRun(3, says="made with Swift version 9.1")
-        self.assertRun(0, "--update", says="updated: 5")
+        self.assertRun(1, "--update", says="only lowers")
+        self.warns(("A", 1, "told since 9.2"), ("A", 2, "told since 9.2"))
+        self.assertRun(0, "--update", says="updated: 2")
         self.assertRun(0, "--base", "HEAD", build=False)
+
+    def test_a_longer_list_fails_whatever_compiler_it_names(self):
+        self.commit()
+        path = os.path.join(self.root, tool.LIST)
+        with open(path, encoding="utf-8") as f:
+            listed = f.read().replace("9.1", "9.2")
+        self.write(tool.LIST, listed + "1\tSources/M/B.swift\tfresh\n")
+        self.assertRun(1, "--base", "HEAD", build=False, says="Sources/M/B.swift: fresh")
 
     def test_the_list_may_not_be_longer_than_the_bases(self):
         self.commit()

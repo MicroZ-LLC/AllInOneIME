@@ -2,7 +2,7 @@ import AllInOneIMEMac
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct ContactsAuthorizationTimeoutAcceptanceTests {
     @Test func unansweredPermissionRequestDoesNotHoldAWorkerForever() throws {
         let result = try ContactsAuthChild.run(
@@ -35,7 +35,7 @@ private enum ContactsAuthChild {
 
     static func compile() throws -> URL {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("contacts-auth-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("contacts-auth-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let messageFile = repository.appendingPathComponent("Sources/AllInOneIME/MessageSending.swift")
         let harnessFile = scratch.appendingPathComponent("main.swift")

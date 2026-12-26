@@ -9,6 +9,7 @@ final class GhostOverlay: NSPanel {
 
     weak var owner: AnyObject?
     let ghost = GhostView()
+    let light = GhostLight { CandidateView.seesThrough && !GhostOverlay.invisible }
     var text: String? { isVisible ? ghost.text : nil }
     static var invisible = false
     static var watchesPointer = true
@@ -36,6 +37,7 @@ final class GhostOverlay: NSPanel {
     private func resurface() {
         guard !ghost.text.isEmpty else { return }
         showWindow()
+        light.resurface(below: self)
     }
 
     override var canBecomeKey: Bool { false }
@@ -49,7 +51,8 @@ final class GhostOverlay: NSPanel {
 
     @discardableResult
     func show(_ text: String, at place: Place, field: NSRect? = nil) -> Bool {
-        ghost.text = text
+        let appearing = !isVisible || ghost.text.isEmpty
+        (ghost.text, ghost.offer) = (text, nil)
         ghost.font = Self.font(place.font, lineHeight: place.line.height)
         let line = place.line
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: line.midY)) } ?? NSScreen.main
@@ -62,13 +65,19 @@ final class GhostOverlay: NSPanel {
         let baseline = line.minY + ghost.descent
         frame.origin.y = line.minY
         frame.size.height = max(line.height, baseline - line.minY + ghost.ascent)
-        setFrame(frame, display: true)
         ghost.baseline = baseline - line.minY
+        present(in: frame)
+        light.show(caret: caret, around: frame, field: field, typed: text, below: self)
+        if appearing { ghost.emerge() }
+        return true
+    }
+
+    func present(in frame: NSRect) {
+        setFrame(frame, display: true)
         ghost.needsDisplay = true
         alphaValue = Self.invisible ? 0 : 1
         showWindow()
         watchPointer()
-        return true
     }
 
     private func showWindow() {
@@ -81,8 +90,9 @@ final class GhostOverlay: NSPanel {
     func hide() {
         guard isVisible || monitor != nil || !ghost.text.isEmpty else { return }
         orderOut(nil)
+        light.hide()
         CandidatePanel.publishKeys?(false)
-        ghost.text = ""
+        (ghost.text, ghost.offer) = ("", nil)
         monitor.map(NSEvent.removeMonitor)
         monitor = nil
     }
@@ -102,6 +112,7 @@ final class GhostOverlay: NSPanel {
 
 final class GhostView: NSView {
     var text = ""
+    var offer: (shown: SessionOffer, label: OfferLabel)?
     var font = NSFont.systemFont(ofSize: 13)
     var baseline: CGFloat = 3
 
@@ -115,11 +126,11 @@ final class GhostView: NSView {
     var ascent: CGFloat { Self.baselineOffset(font) }
 
     private var attributes: [NSAttributedString.Key: Any] {
-        [.font: font, .foregroundColor: NSColor.placeholderTextColor]
+        [.font: font, .foregroundColor: NSColor.suggestionGray]
     }
 
     private var keyAttributes: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.6, 8), weight: .medium), .foregroundColor: NSColor.tertiaryLabelColor]
+        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.6, 8), weight: .medium), .foregroundColor: NSColor.suggestionGray]
     }
 
     private var keySize: NSSize {
@@ -132,12 +143,13 @@ final class GhostView: NSView {
     var minimumTextWidth: CGFloat { ceil((String(text.prefix(4)) as NSString).size(withAttributes: attributes).width) }
 
     override var fittingSize: NSSize {
-        let size = (text as NSString).size(withAttributes: attributes)
+        let size = Self.fading(text, attributes).size()
         return NSSize(width: ceil(size.width) + chrome, height: ceil(max(size.height, keySize.height)))
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let string = NSAttributedString(string: text, attributes: attributes)
+        if let offer { return offer.label.draw(in: bounds) }
+        let string = Self.fading(text, attributes)
         let size = string.size()
         let key = keySize
         let room = bounds.width - chrome
@@ -146,7 +158,7 @@ final class GhostView: NSView {
         let keyRect = NSRect(x: min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
                              height: key.height)
         let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
-        NSColor.tertiaryLabelColor.setStroke()
+        NSColor.suggestionGray.withAlphaComponent(0.6).setStroke()
         cap.lineWidth = 1
         cap.stroke()
         let label = NSAttributedString(string: "Tab", attributes: keyAttributes)
@@ -159,18 +171,29 @@ final class GhostView: NSView {
 enum AutocompleteSwitch {
     static var store = AutocompleteStore(defaults: UserDefaultsStore())
 
-    static var isOn: Bool { LiveConfig.current.autocomplete }
+    static var cloudState: @MainActor () -> Autocomplete.CloudState = { store.cloudState() }
+    static var openSignIn: @MainActor () -> Void = { showSignIn() }
 
     @discardableResult
     static func set(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
+        let now = shown(LiveConfig.current)
+        if on, now.reason == .signIn {
+            openSignIn()
+            return false
+        }
+        if on, !now.available { return false }
+        return write(on, notify: field)
+    }
+
+    @discardableResult
+    static func write(_ on: Bool, notify field: AllInOneIMEInputController?) -> Bool {
         do {
-            let saved = try Config.change { $0.autocomplete = on }
+            try Config.change { $0.turnAutocomplete(on) }
             store.switched(on: on)
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
-            let config = fastConfig(saved) ?? saved
-            log.notice("autocomplete \(on ? "on" : "off", privacy: .public) (\(String(describing: Autocomplete.route(config)), privacy: .public))")
+            log.notice("autocomplete \(on ? "on" : "off", privacy: .public)")
             field?.applySettings()
-            field?.showNotice(on ? onNotice(config) : tr("续写 已关闭", "Autocomplete off"), client: nil, long: on && !modelReady(config))
+            field?.showNotice(on ? onNotice : tr("续写 已关闭", "Autocomplete off"), client: nil)
             return true
         } catch {
             log.error("could not turn autocomplete \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
@@ -180,96 +203,58 @@ enum AutocompleteSwitch {
 
     struct Shown: Equatable {
         var on: Bool
-        var model: String?
-        var line: String?
-        var fast: Config?
         var available: Bool
+        var reason: Autocomplete.Reason?
     }
 
     static func shown(_ config: Config) -> Shown {
-        guard let (fast, looked) = route(config) else { return Shown(on: false, model: nil, line: noFasterAI, fast: nil, available: false) }
-        return Shown(on: looked && config.autocomplete, model: modelName(fast), line: destination(fast), fast: fast, available: looked)
-    }
-
-    static var noFasterAI: String {
-        tr("选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）", "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)")
-    }
-
-    static func fastConfig(_ config: Config) -> Config? { route(config)?.fast }
-
-    private static func route(_ config: Config) -> (fast: Config, looked: Bool)? {
-        guard case .cli = config.ai else { return (config, true) }
         lookUp(config)
-        guard let found else { return nil }
-        let looked = found.config.provider == config.provider
-        guard let provider = looked ? found.provider : config.provider else { return nil }
-        var fast = config
-        fast.provider = provider
-        return (fast, looked)
+        guard let found else { return Shown(on: false, available: false) }
+        let state = Autocomplete.switchState(config, signedIn: found.signedIn, cloud: cloudState())
+        return Shown(on: state.on, available: state.available, reason: state.reason)
     }
 
-    private static var found: (config: Config, provider: Provider?, at: TimeInterval)?
-    private static var looking: Config?
+    private struct Found {
+        var service: ProviderSettings
+        var signedIn: Bool
+        var at: TimeInterval
+    }
+
+    private static var found: Found?
+    private static var looking: ProviderSettings?
     private static var looks = 0
     static var foundAnother: @MainActor () -> Void = { FloatingPanel.shared.setAutocomplete(nil) }
 
     static func lookUp(_ config: Config) {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard case .cli = config.ai, looking != config else { return }
-        if let found, found.config == config, now - found.at < 5 { return }
+        let service = config.settings(for: .hosted)
+        guard looking != service else { return }
+        if let found, found.service == service, ProcessInfo.processInfo.systemUptime - found.at < 5 { return }
         looks += 1
-        let (look, _) = (looks, looking = config)
+        let look = looks
+        looking = service
         Task.detached(priority: .userInitiated) {
-            let provider = sharedConverter.fastConfig(config, readingKeys: config.autocomplete)?.provider
+            let signedIn = APIKeys.source(.hosted).sent(by: .hosted, in: config) != .none
             await MainActor.run {
                 guard look == looks else { return foundAnother() }
                 looking = nil
-                let another = found.map { $0.provider != provider || $0.config.provider != config.provider } ?? true
-                found = (config, provider, ProcessInfo.processInfo.systemUptime)
+                let another = found?.signedIn != signedIn
+                found = Found(service: service, signedIn: signedIn, at: ProcessInfo.processInfo.systemUptime)
                 if another { foundAnother() }
             }
         }
     }
 
-    static func modelName(_ config: Config) -> String {
-        Autocomplete.Words(language: UIText.language).model(config, onDeviceAvailable: recentAvailability.availability(
-            now: ProcessInfo.processInfo.systemUptime, ask: { AppleModel.system.availability }) == .available)
+    static func cloudAccountChanged() {
+        store.cloudAccountChanged()
+        looking = nil
+        found?.at = -.infinity
+        lookUp(LiveConfig.current)
+        NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+        AllInOneIMEInputController.activeController?.received(.configChanged)
     }
 
-    static var recentAvailability = RecentAvailability()
-
-    static func destination(_ config: Config) -> String? {
-        Autocomplete.Words(language: UIText.language).destination(config)
-    }
-
-    static func lineItem(_ shown: Shown) -> NSMenuItem? {
-        guard let text = shown.line else { return nil }
-        let line = NSMenuItem(title: text, action: nil, keyEquivalent: "")
-        line.isEnabled = false
-        line.indentationLevel = 1
-        if shown.fast?.provider == .hosted {
-            line.toolTip = UIText.triggered(tr("AllInOneIME 云每天的免费次数，停顿几分钟就会用完，当天的 @ 命令就用不了了",
-                                               "A few minutes of pauses would use up AllInOneIME Cloud's free requests for the day, and your @ commands would fail"))
-        }
-        return line
-    }
-
-    static func modelReady(_ config: Config) -> Bool {
-        Autocomplete.route(config) != .onDevice || AppleModel.system.availability == .available
-    }
-
-    static func onNotice(_ config: Config) -> String {
-        if Autocomplete.route(config) == .onDevice {
-            let availability = AppleModel.system.availability
-            guard availability == .available else {
-                return tr("续写 已开启，但本机的 Apple Intelligence 不可用，不会出灰字：", "Autocomplete on, but Apple Intelligence on this Mac isn't available, so nothing shows: ")
-                    + UIText.describe(AppleModelError.unavailable(availability))
-            }
-            if config.provider == .hosted, let destination = destination(config) {
-                return tr("续写 已开启：", "Autocomplete on: ") + destination
-            }
-        }
-        let model = modelName(config)
+    static var onNotice: String {
+        let model = Provider.hosted.displayName
         return tr("续写 已开启（\(model)）：停一下，灰字出现后按 Tab 接受", "Autocomplete on (\(model)): pause, and Tab takes the gray text")
     }
 }
@@ -291,8 +276,10 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func placeGhost(_ text: String, in client: IMKTextInput) {
+        let token = ghostToken
         let rects = Self.caretRects(client)
-        let place = Self.ghostPlace(rects)
+        let place = Self.ghostPlace(rects, in: client.bundleIdentifier())
+        guard token == ghostToken else { return }
         log.debug("""
             autocomplete placed \(place == nil ? "in the panel" : "after the caret", privacy: .public) in \(client.bundleIdentifier() ?? "", privacy: .private): \
             caret \(Self.describe(rects.caret), privacy: .public), previous character \(Self.describe(rects.previous), privacy: .public), \
@@ -300,6 +287,7 @@ extension AllInOneIMEInputController {
             """)
         if let place {
             if ghostInPanel { hidePanelLine() }
+            guard token == ghostToken else { return }
             if ghostField == nil { askGhostField(client) }
             GhostOverlay.shared.owner = self
             if !GhostOverlay.shared.show(text, at: place, field: ghostField ?? nil) {
@@ -307,10 +295,7 @@ extension AllInOneIMEInputController {
             }
             return
         }
-        GhostOverlay.shared.hide()
-        let panel = CandidatePanel.shared
-        panel.take(by: self, .session({ [weak self] in self?.received($0) }))
-        if show(.autocomplete(text, language: UIText.language), anchoredIn: client) { ghostInPanel = true }
+        placeGhostInPanel(text, in: client)
     }
 
     @MainActor
@@ -328,7 +313,9 @@ extension AllInOneIMEInputController {
                     guard let self = box.value, self.ghostFieldAsked == asked, self.ghostField == .some(nil),
                           GhostOverlay.shared.owner === self, let text = GhostOverlay.shared.text else { return }
                     self.ghostField = .some(frame)
-                    if frame != nil { self.placeGhost(text, in: held.value) }
+                    guard frame != nil else { return }
+                    if let offer = GhostOverlay.shared.ghost.offer { return self.placeOffer(offer.shown, in: held.value) }
+                    self.placeGhost(text, in: held.value)
                 }
             }
         }
@@ -339,13 +326,6 @@ extension AllInOneIMEInputController {
         ghostField = nil
         if GhostOverlay.shared.owner === self || GhostOverlay.shared.owner == nil { GhostOverlay.shared.hide() }
         if ghostInPanel { hidePanelLine() }
-    }
-
-    @MainActor
-    private func hidePanelLine() {
-        ghostInPanel = false
-        let panel = CandidatePanel.shared
-        if panel.owner === self, !composer.wantsPanel { panel.hide() }
     }
 
     @MainActor static var focusedFieldReaders = FocusedFieldReaders()
@@ -364,51 +344,6 @@ extension AllInOneIMEInputController {
             if chromium { _ = FocusedField.element(in: app, chromium: true) }
             told(read(app))
         }
-    }
-
-    static func caretRect(_ client: IMKTextInput) -> NSRect? {
-        caretRect(client, selected: client.selectedRange())
-    }
-
-    private static func caretRect(_ client: IMKTextInput, selected: NSRange) -> NSRect? {
-        guard selected.location != NSNotFound else { return nil }
-        return onScreen(client.firstRect(forCharacterRange: NSRange(location: selected.location, length: 0), actualRange: nil))
-    }
-
-    struct CaretRects {
-        var caret: NSRect?
-        var previous: NSRect?
-        var line: NSRect?
-        var font: NSFont?
-    }
-
-    static func caretRects(_ client: IMKTextInput) -> CaretRects {
-        let selected = client.selectedRange()
-        var rects = CaretRects(caret: caretRect(client, selected: selected))
-        if selected.location != NSNotFound, selected.location > 0 {
-            rects.previous = onScreen(client.firstRect(forCharacterRange: NSRange(location: selected.location - 1, length: 1), actualRange: nil))
-        }
-        var line = NSRect.zero
-        let attributes = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &line) ?? [:]
-        rects.line = onScreen(line)
-        rects.font = (attributes[NSAttributedString.Key.font] ?? attributes[NSAttributedString.Key.font.rawValue]) as? NSFont
-        return rects
-    }
-
-    static func ghostPlace(_ rects: CaretRects) -> GhostOverlay.Place? {
-        GhostPlacement.line(rects.line, caret: rects.caret, previous: rects.previous).map {
-            GhostOverlay.Place(line: $0.line, x: $0.x, font: rects.font)
-        }
-    }
-
-    static func onScreen(_ rect: NSRect) -> NSRect? {
-        guard rect.height > 1, rect.origin != .zero,
-              NSScreen.screens.contains(where: { $0.frame.intersects(rect.insetBy(dx: -2, dy: -2)) }) else { return nil }
-        return rect
-    }
-
-    static func describe(_ rect: NSRect?) -> String {
-        rect.map { String(format: "x %.1f y %.1f w %.1f h %.1f", $0.minX, $0.minY, $0.width, $0.height) } ?? "none"
     }
 
     @MainActor

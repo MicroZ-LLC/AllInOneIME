@@ -5,17 +5,18 @@
 ```sh
 make test         # 单元测试，加上用真实 Rime 引擎跑的测试（和 make strings-check）：就是 make test-mac
 make test-mac     # Mac App 的测试，包括 Rime 的，以及固定版本的核心里要运行输入法的那些测试
+make test-pack    # 从一个语言包库安装语言包，再用它打字（PACK_LIBRARY、PACK_KEY、PACK_ID）
 make lint         # 每个改动都要过的静态检查：SwiftLint 和文件大小棘轮（只拦新问题）、make strings-check、核心的固定版本
 make check        # 先 make lint 再 make test：CI 对每个 pull request 的要求
 make strings      # 把新的界面文字加进 Resources/Localizable.xcstrings，不再用的标成 stale
-make pack         # 中文语言包：build/packs/zh-pinyin-<版本>.tar.xz、它的 sha256 和 packs.json 里的条目
-make packs        # 所有语言包：中文，以及核心的 LanguagePacks/ 里的韩语和印地语（ko-hangul、hi-phonetic）
+make deps         # 下载编译和测试要用的东西，包括已经发布的中文语言包（给测试用）
 make selftest     # 用模拟文本框驱动输入法：真实 Bedrock 调用
 make realtest     # 在真实 App 的文本框里打字测试（需要屏幕已解锁，会占用前台约 1 分钟）
 make screenshots  # 重新生成 docs/ 里的截图
 make cli && .build/release/allinoneime-cli "我今天有点不舒服"   # 在终端里试 @improve 的几种说法（--prompt 换一段提示词）
 make icon         # 从 Resources/AppIcon.png 重新生成 App 图标和菜单栏图标
 make dmg          # 发布用的安装包 build/AllInOneIME-<版本>.dmg（通用版；需要签名用的 Developer ID 证书和描述文件 DIST_PROFILE，可以顺便公证），和应用内更新用的 build/AllInOneIME-<版本>-update.zip
+make release-parts PARTS_DIR=<新文件夹>   # 发布流水线要构建、签名、发布的东西：两个 App、不带它们的安装程序和磁盘映像上的其他文件，ad hoc 签名（先 `swift package resolve`；用完把文件夹删掉）
 make app PROFILE=<描述文件> SIGN_IDENTITY=<它列出的证书>   # 带钥匙串权限的版本：可以经过 iCloud 钥匙串同步密钥
 make update-test  # 应用内更新的端到端测试：临时的安装目录、127.0.0.1 上的测试服务器、测试密钥（不碰装好的 App）
 ```
@@ -36,7 +37,7 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 `Scripts/import-translations.py <文件夹> --core <核心仓库的一份 clone>` 合进去；它从不改英文，占位符和 key 对不上的译文不收。核心里的文字也用界面语言的代码，用同一个查找表（`InterfaceText.lookup`，由各个 App 设置：macOS 上是它的
 `.lproj`；别的平台用 `StringCatalog` 读 catalog 里的表）。
 
-代码结构：这个仓库是 macOS App；各平台共用的核心是一个独立的 Swift 包，在自己的仓库 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 里（能单独在 macOS、Linux 和 Windows 上编译和测试：那边的 `make check`），有自己的 pull request 和 Quality gate。这里的 `Package.swift` 把它固定在一个提交上（`coreRevision`，核心 `release-<版本>` 上的提交；发布时改成版本号 `exact:`，那边打上 `v<版本>` 标签），SwiftPM 把它 checkout 到 `.build/checkouts/AllInOneIME-Core`（`Scripts/core-dir.sh` 会打印位置）。要在核心的改动上构建：`swift package edit allinoneime-core --path <你的核心 clone>`（`swift package unedit allinoneime-core` 结束）；两个仓库都要改时，先开核心的 pull request，再在这里开一个固定到它的 head 的（核心那个合并之前，`make lint` 的 `core-pin` 不通过；分支名不是 `<版本>/<名字>` 或 `release-<版本>` 时它认不出是哪个版本，要自己说：`make lint LINT_BASE=origin/release-<版本>`）。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于核心的标签。
+代码结构：这个仓库是 macOS App；各平台共用的核心是一个独立的 Swift 包，在自己的仓库 [AllInOneIME-Core](https://github.com/MicroZ-LLC/AllInOneIME-Core) 里（能单独在 macOS、Linux 和 Windows 上编译和测试：那边的 `make check`），有自己的 pull request 和 Quality gate。这里的 `Package.swift` 把它固定在一个提交上（`coreRevision`，核心 `release-<版本>` 上的提交；合并到 `mainline` 时要是那边打了 `v<版本>` 标签的那个），SwiftPM 把它 checkout 到 `.build/checkouts/AllInOneIME-Core`（`Scripts/core-dir.sh` 会打印位置）。要在核心的改动上构建：`swift package edit allinoneime-core --path <你的核心 clone>`（`swift package unedit allinoneime-core` 结束）；两个仓库都要改时，先开核心的 pull request，再在这里开一个固定到它的 head 的（核心那个合并之前，`make lint` 的 `core-pin` 不通过；分支名不是 `<版本>/<名字>` 或 `release-<版本>` 时它认不出是哪个版本，要自己说：`make lint LINT_BASE=origin/release-<版本>`）。Windows App 目前暂停开发，在单独的仓库 MicroZ-LLC/AllInOneIME-Windows 里，基于核心的标签。
 
 - 核心的 [`Sources/AllInOneIMECore`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMECore)：Bedrock 客户端、SigV4、提示词、两级输入状态机（含命令），不依赖 AppKit
 - 核心的 [`Sources/AllInOneIMEText`](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Sources/AllInOneIMEText)：界面文字及其语言（`UIString`、`InterfaceText`、`InterfaceLanguage`，以及在没有 `.lproj` 的平台上直接读 catalog 的 `StringCatalog`）；设置启动器只链接它（`AllInOneIMECore` 重新导出它）
@@ -48,9 +49,21 @@ key，用点分隔、写明用在哪里或怎么用：`tr("删除", "Remove", ke
 - `Sources/AllInOneIMESettings`：「AllInOneIME 设置」启动器
 - `Sources/AllInOneIMEInstaller`：DMG 里的「安装 AllInOneIME」：安装、更新和卸载
 
+语言包有自己的库，和插件分开：仓库 [MicroZ-LLC/AllInOneIME-languages](https://github.com/MicroZ-LLC/AllInOneIME-languages)，
+地址是 https://languages.allinoneime.com/ ，用自己的密钥签名。语言包在那里编译、测试和发布（做法见它的 README），这个仓库不编译语言包。
+Makefile 固定一个已经发布的中文语言包（`PACK_VERSION`、`PACK_SHA256`），`make deps` 下载它给测试用；编译 App 用不到它。App 读
+https://languages.allinoneime.com/packs.json ，先核对签名，再核对压缩包的大小和 SHA-256。要用本机的服务器试一个语言包（索引用测试密钥
+签名）：`make test-pack`，或者
+`AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <测试公钥> --packs-dir <文件夹>`。
+
 App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给
 自己的可执行文件（`--apply-update`）：它等输入法退出，像安装程序一样换 App（旧的先挪开，出错就放回去），再注册新的。
+
+更新要不要自己安装，由核心的 `AutomaticUpdate.swift` 里的纯函数决定（分批比例、是否空闲、失败次数、提醒）；`AllInOneIMEMac`
+里的 `AutomaticUpdater` 负责下载和安装，`Updates+Automatic.swift` 向它提供各项状态。清单里可选的 `share`（1 到 100）
+是自己安装这个版本的 Mac 的百分比；没有它就是全部。
+
 在本机试：`make update-test`，或者用 `Scripts/build-update-manifest.swift` 的 `--test-key`，再
 `AllInOneIME --install-update --manifest-url http://127.0.0.1:<端口>/update-v2.json --key <测试公钥> --target-dir <目录>`。
 
@@ -80,7 +93,8 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
   包括固定版本的核心里要用到输入法或这台 Mac 的那些测试。pull request 只在它改的文件可能影响到测试时才跑
   （`Scripts/test-scope.sh`：只改 docs/ 的不用跑）；推到 `mainline` 或 `release-*` 时总是跑。改动涉及更新器、
   安装器、核心的固定版本或 App 的构建方式时，以及每次推到 `release-*` 时，维护者的 Mac 上还会跑更新器的端到端测试
-  （`make update-test`，不联网）。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
+  （`make update-test`，不联网）；同样的改动和推送，GitHub 的机器还会用发布流水线的 Xcode 构建一遍流水线要构建的东西
+  （`make release-parts`），目前只给警告。推送之前先跑 `make check`。核心自己的测试在[它的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)的 Quality gate
   里跑，以 macOS 的结果为准，Linux 和 Windows 也跑、暂时不作数（那边的 `make check`，或者 `Scripts/test.sh`，它在 Linux 上也能跑）。
 - **review**（单独的工作流 `.github/workflows/review.yml`，在 Mac mini 上，第二台 runner 空闲时与 mac-test 并行；pull request 新开、推送、
   重新打开或标为可审阅时跑，改正文或标签时不跑；草稿和 fork 不跑）：另一个模型（Codex CLI，没有时用 Claude Code）按 AGENTS.md

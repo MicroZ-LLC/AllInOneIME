@@ -7,8 +7,13 @@ import Security
 enum Installer {
     static func settingsAppArguments(fresh: Bool) -> [String] { fresh ? ["--start"] : [] }
 
-    static func installedDetails(trigger: String) -> String {
-        UIText.triggered(tr("按 Ctrl+空格 切换到它。在任意输入框的行首打 @，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
+    static func installedDetails(trigger: String, chord: KeyShortcut? = nil) -> String {
+        if let chord {
+            let key = MagicChord.name(chord, language: UIText.language)
+            return tr("按 Ctrl+空格 切换到它。在任意输入框按 \(key)，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
+                      "Press Ctrl+Space to switch to it. In any text field, press \(key), then type whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account.")
+        }
+        return UIText.triggered(tr("按 Ctrl+空格 切换到它。在任意输入框的行首打 @，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
                             "Press Ctrl+Space to switch to it. At the start of a line in any text field, type @, then whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account."),
                          trigger: trigger)
     }

@@ -33,8 +33,12 @@ extension AllInOneIMEInputController {
         guard !KeyGuard.shared.disabled else { return }
         Self.pointerOwner = self
         guard Self.pointerMonitor == nil else { return }
-        Self.pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
-            MainActor.assumeIsolated { Self.pointerOwner?.pointerDown() }
+        Self.pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
+            let location = event.cgEvent?.location
+            MainActor.assumeIsolated {
+                AgentReturnKeeper.shared.clicked()
+                Self.pointerOwner?.pointerDown(at: location)
+            }
         }
     }
 
@@ -42,9 +46,14 @@ extension AllInOneIMEInputController {
     @MainActor static weak var pointerOwner: AllInOneIMEInputController?
 
     @MainActor
-    func pointerDown() {
-        if composer.isComposing { log.notice("a mouse down while composing: what is being typed is dropped") }
-        leaveField(.pointerDown, client: nil, insertingRest: true)
+    func pointerDown(at location: CGPoint? = nil) {
+        if draftOutlivesClick(at: location) {
+            log.notice("a mouse down in another app while composing: what is being typed stays")
+        } else {
+            if composer.isComposing { log.notice("a mouse down while composing: what is being typed is dropped") }
+            leaveField(.pointerDown, client: nil, insertingRest: true)
+        }
+        KeyGuard.shared.focusMayMove()
     }
 
     @MainActor

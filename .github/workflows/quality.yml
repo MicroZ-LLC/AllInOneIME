@@ -9,7 +9,9 @@
 # change touches the updater, the installer, the core's pin or how the apps are built (test-scope.sh's `update`), and
 # on every push to a release branch. mac-test keeps the names of the tests that failed under load and passed alone (the
 # core's Scripts/retry-failed-tests.sh) as an artifact, flaky-tests-*, which the weekly health report (health.yml)
-# counts. Require the check
+# counts. release-parts builds what the release pipeline signs (`make release-parts`), on GitHub's machine with the
+# pipeline's Xcode, when the change touches how the apps are built and on every push to a release branch; it only warns
+# yet. Require the check
 # "Quality gate" (Scripts/protect-branches.sh): it passes only when lint passed and each test job passed or wasn't
 # needed, so a PR from a fork, which never runs here (its code isn't trusted there), fails it instead of skipping it; a
 # maintainer who has read such a change pushes it to a branch here to have it checked. Nor does a draft run mac-test
@@ -135,7 +137,14 @@ jobs:
     # and for the core's in its Scripts/hosted-runner-skips.txt, which the Core repository's CI skips and `make test-mac`
     # runs here, from the pinned core.
     runs-on: [self-hosted, macmini-ci]
-    timeout-minutes: 150
+    timeout-minutes: 420
+    # This job and the jobs handed to the Mac mini's main user take turns at full test runs (Scripts/mac-build-lock.sh;
+    # the agent pipeline's builds run as another macOS user and don't take that lock). Three steps here
+    # may each wait, and 3 x 90 minutes and the tests themselves stay under timeout-minutes. With 30 minutes a run
+    # failed only because two long test runs were before it (2026-12-23).
+    env:
+      MAC_BUILD_LOCK_WAIT: "5400"
+      MAC_BUILD_LOCK_POLL: "0.5"
     permissions:
       contents: read
     outputs:
@@ -247,20 +256,24 @@ jobs:
           # A few tests need windows really drawn on screen; with the Mac mini's screen locked (no one there) they
           # can't pass. Skip only those then, and say so: `make test-screen` runs them on an unlocked Mac.
           # Kept as an artifact (on-screen-tests-*) either way: the weekly health report counts the runs that skipped them.
-          ON_SCREEN_FILE="$RUNNER_TEMP/on-screen-tests/on-screen-tests.txt"
+          export ON_SCREEN_FILE="$RUNNER_TEMP/on-screen-tests/on-screen-tests.txt"
           mkdir -p "${ON_SCREEN_FILE%/*}"
           echo "ON_SCREEN_FILE=$ON_SCREEN_FILE" >> "$GITHUB_ENV"
-          # Written after `make test-mac` passed (a failed run says nothing about them).
-          on_screen=ran
-          if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
-            on_screen=skipped
-            echo "::warning::The Mac mini's screen is locked: the on-screen tests were skipped; run make test-screen on an unlocked Mac."
-            [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "- on-screen tests **skipped** (the Mac mini's screen is locked): run \`make test-screen\` on an unlocked Mac before a release" >> "$GITHUB_STEP_SUMMARY"
-            TEST_SKIP="$(paste -sd'|' - < Scripts/on-screen-tests.txt)"
-            export TEST_SKIP
-          fi
-          make test-mac
-          echo "$on_screen" > "$ON_SCREEN_FILE"
+          # One hold of the lock for the screen check and the tests: the screen can lock during the wait. The file is
+          # written after `make test-mac` passed (a failed run says nothing about them). exec: a cancelled job signals
+          # only this shell, and the lock script has to get that to stop waiting.
+          exec Scripts/mac-build-lock.sh bash -e -c '
+            on_screen=ran
+            if [ "$(swift Scripts/screen-locked.swift)" = locked ]; then
+              on_screen=skipped
+              echo "::warning::The screen of the Mac mini is locked: the on-screen tests were skipped; run make test-screen on an unlocked Mac."
+              [ -z "${GITHUB_STEP_SUMMARY:-}" ] || echo "- on-screen tests **skipped** (the screen of the Mac mini is locked): run \`make test-screen\` on an unlocked Mac before a release" >> "$GITHUB_STEP_SUMMARY"
+              TEST_SKIP="$(paste -sd"|" - < Scripts/on-screen-tests.txt)"
+              export TEST_SKIP
+            fi
+            make test-mac
+            echo "$on_screen" > "$ON_SCREEN_FILE"
+          '
       - name: make update-test, offline
         # The updater end to end (Scripts/test-update.sh): a temporary install, a test server on 127.0.0.1, the apps
         # signed ad hoc (no certificate or Apple's timestamp server). Only when the change needs it (the changes job's
@@ -277,7 +290,7 @@ jobs:
             unset "$name"
           done
           export AWS_CONFIG_FILE=/nonexistent/aws-config AWS_SHARED_CREDENTIALS_FILE=/nonexistent/aws-credentials
-          make update-test
+          exec Scripts/mac-build-lock.sh make update-test
       - name: Where the dependencies go for the reproduction check (shared when the PR leaves the pins alone)
         if: ${{ !cancelled() && (steps.checkout.outcome == 'success' || steps.bootstrap-clean.outcome == 'success') && needs.follow-up-check.outputs.repro == 'true' && !github.event.pull_request.draft && needs.follow-up-check.outputs.draft != 'true' }}
         env:
@@ -319,7 +332,19 @@ jobs:
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null GIT_NO_REPLACE_OBJECTS=1
           git show "$BASE_SHA:Scripts/check-pr-rules.py" > "$script" && [ -s "$script" ] \
             || { echo "::error::Scripts/check-pr-rules.py could not be read at $BASE_SHA"; exit 1; }
-          python3 -I -B "$script" repro --base "$BASE_SHA" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
+          # Under the lock, by the base's copy of the lock script too: a changed one could skip the check and exit 0.
+          listing=$(git ls-tree --name-only "$BASE_SHA" Scripts/mac-build-lock.sh) \
+            || { echo "::error::Scripts/mac-build-lock.sh could not be looked up at $BASE_SHA"; exit 1; }
+          set --
+          if [ -n "$listing" ]; then
+            lock=$RUNNER_TEMP/mac-build-lock.sh
+            git show "$BASE_SHA:Scripts/mac-build-lock.sh" > "$lock" && [ -s "$lock" ] \
+              || { echo "::error::Scripts/mac-build-lock.sh could not be read at $BASE_SHA"; exit 1; }
+            set -- bash "$lock"
+          else
+            echo "::notice::The base has no Scripts/mac-build-lock.sh: the reproduction check runs without the lock."
+          fi
+          "$@" python3 -I -B "$script" repro --base "$BASE_SHA" --head "$HEAD_SHA" --tests "$REPRO_TESTS" \
             --worktree "$RUNNER_TEMP/repro-base" --scratch-path "$RUNNER_TEMP/repro-build" \
             --prepare "$REPRO_PREPARE"
           echo "result=passed" >> "$GITHUB_OUTPUT"
@@ -340,6 +365,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 35
 
+  release-parts:
+    # What the release pipeline (MicroZ-LLC/AllInOneIME-release) builds, signs and ships, built as it does: on the same
+    # machine and Xcode (its pins.json's `xcode`: change both together), from resolved packages, with `make deps` and
+    # `make release-parts`. Only when the change touches how the apps are built (the changes job's `update`), and on a
+    # push to a release branch. Advisory: these apps were never compiled with this Xcode before, so the gate doesn't
+    # need this job, it warns when it fails, and continue-on-error keeps the run green (the pipeline releases only a
+    # commit whose whole run on the release branch passed). Each long step stops by itself before the job's time is up:
+    # a job out of time counts as cancelled, not failed.
+    name: "Quality gate: release-parts"
+    needs: changes
+    if: needs.changes.outputs.update == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 120
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: The pipeline's Xcode
+        run: |
+          [ -d "$DEVELOPER_DIR" ] || { echo "::error::The image has no $DEVELOPER_DIR: the pipeline's pins.json names it too"; exit 1; }
+          xcodebuild -version
+      - name: The packages, as pinned
+        timeout-minutes: 10
+        run: swift package resolve --force-resolved-versions
+      - name: make deps
+        timeout-minutes: 20
+        run: make deps
+      - name: make release-parts
+        timeout-minutes: 75
+        run: make release-parts PARTS_DIR="$RUNNER_TEMP/parts"
+      - name: The parts, by name
+        run: Scripts/check-release-parts.sh "$RUNNER_TEMP/parts"
+      - name: Say that it failed
+        if: failure()
+        run: echo "::warning::make release-parts failed with the release pipeline's Xcode. It doesn't block; look at it before a release."
 
   follow-up-check:
     name: "Quality gate: follow-up-check"

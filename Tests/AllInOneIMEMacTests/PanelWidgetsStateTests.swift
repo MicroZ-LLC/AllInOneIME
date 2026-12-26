@@ -1,13 +1,13 @@
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct PanelWidgetsStateTests {
     private func report() throws -> [String: String] { try PanelWidgetsStateChild.report.get() }
 
     @Test func everyStateRendersAtThePanelsSize() throws {
         let report = try report()
-        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped"] {
+        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "returning"] {
             #expect(report["render.\(state)"] == "true", "\(state) wasn't drawn: \(report["output"] ?? "")")
         }
     }
@@ -18,6 +18,13 @@ struct PanelWidgetsStateTests {
                     "state.many", "state.swiped", "state.loadingAfterRender"] {
             #expect(report[key] == "true", "\(key): \(report["output"] ?? "")")
         }
+    }
+
+    @Test func aTaskWhoseResultGoesBackToItsBoxIsListedApart() throws {
+        let report = try report()
+        #expect(report["state.returning"] == "true", "\(report["output"] ?? "")")
+        #expect(report["returning.changed"] == "true", "the open panel keeps saying what is no longer so: \(report["output"] ?? "")")
+        #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
     }
 
     @Test func theWeekCardReadsThroughDashboardSources() throws {
@@ -226,6 +233,46 @@ MainActor.assumeIsolated {
         render(many, "swiped")
     }
     many.closeDropDown()
+
+    let returning = standIns()
+    returning.returns = ["e5f6a7b8": .putIn]
+    let grouped = shown(returning.sources)
+    say("state.returning", pump(3) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return AgentTaskList.groups(rows).map { $0.rows.map(\.id) } == [["e5f6a7b8"], ["a1b2c3d4"]]
+    })
+    render(grouped, "returning")
+    returning.sessions = returning.sessions?.map { session in
+        var session = session
+        session.state = "done"
+        return session
+    }
+    grouped.refresh()
+    _ = pump(3) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return rows.allSatisfy { $0.progress == .done }
+    }
+    let looksBefore = returning.agentLooks
+    returning.returns["a1b2c3d4"] = .putIn
+    NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: nil)
+    say("returning.changed", pump(1) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return AgentTaskList.groups(rows).map(\.rows.count) == [2]
+    } && returning.agentLooks == looksBefore)
+    grouped.closeDropDown()
+
+    let busy = standIns()
+    let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")
+    busy.returns["e5f6a7b8"] = AgentPlace(app: "com.tinyspeck.slackmacgap", place: ann).map { AgentTaskReturn(to: $0) }
+    busy.sessions = (busy.sessions ?? []) + (1...35).map {
+        AgentSession(id: "newer\($0)", sessionId: "newer\($0)", state: "done", startedAt: busy.now.timeIntervalSince1970 * 1000 + Double($0))
+    }
+    let full = shown(busy.sources)
+    say("returning.keptListed", pump(3) {
+        guard case let .list(rows) = full.tasks else { return false }
+        return rows.count == AgentTaskList.limit && rows.first?.id == "e5f6a7b8"
+    })
+    full.closeDropDown()
     say("height.atOnce", Opened.atItsHeight)
     fflush(stdout)
 }
@@ -234,7 +281,7 @@ exit(0)
 
     static func run() throws -> [String: String] {
         let fm = FileManager.default
-        let scratch = fm.temporaryDirectory.appendingPathComponent("panel-widgets-child-\(UUID().uuidString)")
+        let scratch = TestScratch.temporary("panel-widgets-child-\(UUID().uuidString)")
         try fm.createDirectory(at: scratch, withIntermediateDirectories: true)
         let home = fm.temporaryDirectory.appendingPathComponent("panel-widgets-home-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)

@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import AppKit
 import SwiftUI
 
@@ -102,10 +103,9 @@ struct ICloudSyncSection: View {
                 Button(tr("从 iCloud 移除…", "Remove from iCloud…")) { confirmingRemove = true }
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis.circle").accessibilityLabel(tr("更多 iCloud 选项", "More iCloud options"))
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .accessibilityLabel(tr("更多 iCloud 选项", "More iCloud options"))
     }
 
     private func setPrivate(_ on: Bool) {
@@ -204,8 +204,11 @@ struct ICloudSyncSection: View {
     static func openICloudSettings() {
         let panes = ["x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings?iCloud",
                      "x-apple.systempreferences:com.apple.preferences.AppleIDPrefPane"]
-        for pane in panes {
-            if let url = URL(string: pane), NSWorkspace.shared.open(url) { return }
-        }
+        openFirst(of: panes.compactMap(URL.init(string:)))
+    }
+
+    private static func openFirst(of panes: [URL]) {
+        guard let pane = panes.first else { return }
+        NSWorkspace.shared.openWithoutWaiting(pane, failed: { openFirst(of: Array(panes.dropFirst())) })
     }
 }

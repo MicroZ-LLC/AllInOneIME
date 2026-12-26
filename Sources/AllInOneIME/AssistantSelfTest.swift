@@ -451,9 +451,9 @@ extension SelfTest {
         model.config.agent = .claude
         let program = AgentKind.claude.program() ?? "claude"
         AgentAvailability.pretend(program, installed: true)
-        let installed = shown(.commands)
+        let installed = shown(.agent)
         AgentAvailability.pretend(program, installed: false)
-        let missing = shown(.commands)
+        let missing = shown(.agent)
         AgentAvailability.forget()
         let onThisMac = tr("在这台 Mac 上", "On this Mac")
         check(!installed.contains(onThisMac) && has(missing, onThisMac),
@@ -719,8 +719,7 @@ extension SelfTest {
 
         let search = open(SettingsView(model: model, assistant: assistant))
         _ = pump(timeout: 0.6) { false }
-        func textFields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(textFields) }
-        let field = search.contentView.map(textFields)?.first { $0.placeholderString == tr("搜索设置…", "Search settings…") }
+        let field = SettingsSidebarSearch.field(in: search)
         func type(_ text: String) {
             guard let field, search.makeFirstResponder(field), let editor = search.firstResponder as? NSTextView else { return }
             editor.selectAll(nil)

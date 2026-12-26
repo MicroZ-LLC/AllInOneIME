@@ -156,11 +156,12 @@ struct AuditEWatchdogTests {
         defer { waiting.release() }
         _ = try await waiting.started()
         let told = OSAllocatedUnfairLock(initialState: [String]())
-        let watchdog = MainThreadWatchdog(limit: 0.3, again: [0.8], brief: 0.1, every: 0.05,
+        let clock = AuditEStagedClock { told.withLock { $0.filter { $0.hasPrefix(Self.othersPrefix) }.count } }
+        let watchdog = MainThreadWatchdog(limit: 0.3, again: [0.8], brief: 0.1, every: 0.05, clock: { clock.now() },
                                           report: { line in told.withLock { $0.append(line) } },
                                           stalled: { _ in told.withLock { $0.append(Self.stalledCalled) } })
-        Self.holdUp(seconds: 1.5)
-        let lines = try await Self.lines(told, until: Self.answersPrefix, within: 20)
+        Self.holdUp(atMost: 60) { clock.isPastBothStages }
+        let lines = try await Self.lines(told, until: Self.answersPrefix, within: 60)
         withExtendedLifetime(watchdog) {}
 
         let end = try #require(lines.firstIndex { $0.hasPrefix(Self.answersPrefix) }, "the stall's end wasn't told: \(lines)")
@@ -268,6 +269,30 @@ struct AuditEWatchdogTests {
     }
 
     static func holdUp(seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
+
+    static func holdUp(atMost seconds: TimeInterval, until done: () -> Bool) {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline, !done() { Thread.sleep(forTimeInterval: 0.02) }
+    }
+}
+
+final class AuditEStagedClock: Sendable {
+    private let stagesTold: @Sendable () -> Int
+    private let state = OSAllocatedUnfairLock(initialState: (started: false, pastBothStages: false))
+
+    init(stagesTold: @escaping @Sendable () -> Int) { self.stagesTold = stagesTold }
+
+    var isPastBothStages: Bool { state.withLock { $0.pastBothStages } }
+
+    func now() -> TimeInterval {
+        let stages = stagesTold(), onWatchdog = !Thread.isMainThread
+        return state.withLock { state in
+            defer { state.started = true }
+            guard state.started else { return 0 }
+            if stages >= 2, onWatchdog { state.pastBothStages = true }
+            return stages == 0 ? 0.7 : 0.9
+        }
+    }
 }
 
 final class AuditEWaitingThread: Sendable {

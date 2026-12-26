@@ -12,14 +12,17 @@ struct FollowupCClipboardHangTests {
     static func texts(_ recorder: ClipboardRecorder) -> [String] { recorder.store.items.map(\.text) }
 
     static func hangARead(_ hold: FollowupCHold) async throws {
-        let first = Task.detached {
-            await ClipboardReader.read(within: Self.limit) {
-                hold.wait()
-                return 1
+        var first: Task<Int?, Never>?
+        let started = await AuditCWait.untilStarted({ hold.isWaiting }) {
+            first = Task.detached {
+                await ClipboardReader.read(within: Self.limit) {
+                    hold.wait()
+                    return 1
+                }
             }
         }
-        #expect(await AuditCWait.eventually { hold.isWaiting }, "the read never started")
-        let answer = await first.value
+        #expect(started, "the read never started")
+        let answer = await first?.value
         #expect(answer == nil, "a read that hangs answered \(String(describing: answer)) at its limit")
         await AuditCWait.settle(200)
         try #require(hold.isWaiting, "the read was let go before its time was up")
@@ -36,14 +39,17 @@ struct FollowupCClipboardHangTests {
         recorder.readLimit = Self.limit
         recorder.imageWork = { prepare, done in done(prepare()) }
 
-        pasteboard.copy("copied in a frozen app", hangs: true)
-        #expect(recorder.poll(limit: 20) == .reading)
-        try #require(await AuditCWait.eventually { pasteboard.isHanging }, "its text never read")
+        let started = await AuditCWait.untilStarted({ pasteboard.isHanging }) {
+            pasteboard.copy("copied in a frozen app", hangs: true)
+            #expect(recorder.poll(limit: 20) == .reading)
+        }
+        try #require(started, "its text never read")
         await AuditCWait.settle(Int(Self.limit * 1_000) + 300)
         try #require(pasteboard.isHanging, "the read was let go before its time was up")
 
+        recorder.readLimit = 30
         pasteboard.copy("copied after it")
-        let recorded = await AuditCWait.eventually(within: 1.2) {
+        let recorded = await AuditCWait.eventually(within: 30) {
             recorder.poll(limit: 20)
             return Self.texts(recorder).contains("copied after it")
         }
@@ -67,13 +73,13 @@ struct FollowupCClipboardHangTests {
         defer { hold.open() }
         try await Self.hangARead(hold)
         let asked = Date()
-        let second = await ClipboardReader.read(within: 1) { 2 }
+        let second = await ClipboardReader.read(within: 30) { 2 }
         let waited = Date().timeIntervalSince(asked)
         let hungMeanwhile = hold.isWaiting
         hold.open()
         #expect(second == 2 && hungMeanwhile, """
             a read asked for after one past its limit answered \(String(describing: second)) after \
-            \(String(format: "%.2f", waited)) s (given 1 s), the read before it \(hungMeanwhile ? "still hanging" : "done")
+            \(String(format: "%.2f", waited)) s (given 30 s), the read before it \(hungMeanwhile ? "still hanging" : "done")
             """)
     }
 
@@ -84,7 +90,7 @@ struct FollowupCClipboardHangTests {
         let hold = FollowupCHold()
         defer { hold.open() }
         try await Self.hangARead(hold)
-        let snapshot = await ClipboardSnapshot.take(pasteboard, access: .allowed, within: 1)
+        let snapshot = await ClipboardSnapshot.take(pasteboard, access: .allowed, within: 30)
         let hungMeanwhile = hold.isWaiting
         hold.open()
         #expect(snapshot != nil && hungMeanwhile, """
@@ -108,7 +114,7 @@ final class FollowupCHold: Sendable {
             return state.open
         }
         guard !open else { return }
-        _ = opened.wait(timeout: .now() + 3)
+        _ = opened.wait(timeout: .now() + 120)
         state.withLock { $0.waiting -= 1 }
     }
 

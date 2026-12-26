@@ -46,10 +46,7 @@ enum SelectedText {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &value) == .success,
               let text = value as? String, !text.isEmpty, text.utf16.count <= maxRead else { return nil }
-        guard !Composer.Selection.isNone(text) else {
-            log.notice("selection not read (AX): only blanks, \(text.utf16.count) UTF-16 units")
-            return nil
-        }
+        if Composer.Selection.isNone(text) { log.notice("selection read (AX): only blanks, \(text.utf16.count) UTF-16 units") }
         return text
     }
 

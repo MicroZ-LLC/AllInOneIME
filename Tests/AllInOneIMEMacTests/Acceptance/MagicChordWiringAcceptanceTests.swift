@@ -36,7 +36,7 @@ struct MagicChordWiringAcceptanceTests {
     }
 
     @Test func theListenersDeinitReleasesEverythingItHolds() throws {
-        let listener = try Self.source("MagicChordListener.swift")
+        let listener = try Self.source("MagicKeyListener.swift")
         let body = try #require(Self.braced(after: "deinit", in: listener))
         #expect(body.contains("NSEvent.removeMonitor"))
         let tap = try #require(body.range(of: "CGEvent.tapEnable(tap:"))
@@ -53,7 +53,7 @@ struct MagicChordWiringAcceptanceTests {
 
     @Test func theInputMethodRechecksAtItsStart() throws {
         let main = try Self.source("main.swift")
-        #expect(main.contains("MagicChordStatus.shared.recheck(config: LiveConfig.currentIfValid, atStart: true)"))
+        #expect(main.contains("MagicChordStatus.shared.recheckAtStart()"))
     }
 
     @Test func aConfigThatCouldNotBeLoadedIsRecheckedAsNil() throws {

@@ -32,7 +32,7 @@ struct RemindersWidget: View {
             Button(tr("打开系统设置", "Open System Settings")) { panel.openReminderSettings() }
                 .buttonStyle(.link).font(.system(size: 12))
         case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true)
         case let .list(items) where items.isEmpty:
             WidgetLine(text: FloatingPanel.emptyLine(.reminders, trigger: panel.commandTrigger))
         case let .list(items):
@@ -41,7 +41,7 @@ struct RemindersWidget: View {
                 let more = items.count - FloatingPanel.remindersShown
                 Button { panel.openReminders() } label: {
                     Text(items.count >= FloatingPanel.reminderReadLimit ? tr("还有更多…", "More…") : tr("还有 \(more) 个…", "\(more) more…"))
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
@@ -61,10 +61,10 @@ struct RemindersWidget: View {
             Button { panel.click { panel.openReminders() } } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(reminder.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        .foregroundStyle(done ? Color.secondary : Color.primary)
+                        .foregroundStyle(done ? Color.panelQuiet : Color.primary)
                     if let due {
                         Text(due).font(.system(size: 11)).lineLimit(1)
-                            .foregroundStyle(reminder.overdue ? Color.red : Color.secondary)
+                            .foregroundStyle(reminder.overdue ? Color.panelError : Color.panelQuiet)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,7 +122,7 @@ struct NotesWidget: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(RelativeTime.ago(note.saved, now: panel.now, language: UIText.language, style: .short))
-                    .font(.system(size: 10.5)).foregroundStyle(Color.black.opacity(0.5)).lineLimit(1)
+                    .font(.system(size: 10.5)).foregroundStyle(Color.black.opacity(0.65)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .rowHover()
@@ -166,7 +166,7 @@ struct TasksWidget: View {
         case .notInstalled:
             WidgetLine(text: tr("没有安装 Claude Code（找不到 claude 命令）", "Claude Code isn't installed (no claude command)"))
         case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(.red).lineLimit(3)
+            Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).lineLimit(3)
         case let .list(rows) where rows.isEmpty:
             WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
         case let .list(rows):
@@ -176,23 +176,36 @@ struct TasksWidget: View {
                 WidgetLine(text: tr("没有匹配的任务", "No matching tasks"))
             } else if shown.count > AgentTaskList.shown {
                 ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 7) { ForEach(shown) { row in task(row) } }
+                    VStack(alignment: .leading, spacing: 7) { groups(shown) }
                 }
-                .frame(height: CGFloat(AgentTaskList.shown) * 40)
+                .frame(height: CGFloat(AgentTaskList.shown) * 40 + headingsHeight(shown))
             } else {
-                ForEach(shown) { row in task(row) }
+                groups(shown)
             }
+        }
+    }
+
+    private func headingsHeight(_ rows: [AgentTaskRow]) -> CGFloat {
+        CGFloat(AgentTaskList.groups(rows).count { $0.title != nil }) * 21
+    }
+
+    private func groups(_ rows: [AgentTaskRow]) -> some View {
+        ForEach(AgentTaskList.groups(rows)) { group in
+            if let title = group.title {
+                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
+            }
+            ForEach(group.rows) { row in task(row) }
         }
     }
 
     private var search: some View {
         HStack(spacing: 4) {
-            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
             TextField(tr("搜索任务", "Search tasks"), text: $panel.taskQuery)
                 .textFieldStyle(.plain).font(.system(size: 12))
             if !panel.taskQuery.isEmpty {
                 Button { panel.taskQuery = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .buttonStyle(.plain).foregroundStyle(Color.panelQuiet)
                     .accessibilityLabel(tr("清除搜索", "Clear the search"))
             }
         }
@@ -203,12 +216,13 @@ struct TasksWidget: View {
 
     private func task(_ row: AgentTaskRow) -> some View {
         let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
+        let line = row.returns?.line ?? row.reply
         return Button { panel.click { panel.open(row) } } label: {
-            StatusRow(title: row.title, progress: row.progress, ago: ago, line: row.reply)
+            StatusRow(title: row.title, progress: row.progress, ago: ago, line: line)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, row.reply].compactMap { $0 }
+        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, line].compactMap { $0 }
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
@@ -261,9 +275,9 @@ struct StatusRow: View {
                 HStack(spacing: 6) {
                     Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                     Spacer(minLength: 6)
-                    if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1) }
+                    if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(1).layoutPriority(1) }
                 }
-                if let line { Text(line).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                if let line { Text(line).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(1) }
             }
         }
         .rowHover()
@@ -299,7 +313,7 @@ struct WidgetLine: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).fixedSize(horizontal: false, vertical: true)
     }
 }
 

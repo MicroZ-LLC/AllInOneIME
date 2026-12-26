@@ -102,6 +102,7 @@ final class RevAField: NSObject, IMKTextInput {
     }
 
     func insertText(_ string: Any!, replacementRange: NSRange) {
+        takeKeysDue()
         let s = Self.plain(string)
         record("insert", s, replacementRange)
         let range = handling == .appends && fits(replacementRange)
@@ -112,6 +113,7 @@ final class RevAField: NSObject, IMKTextInput {
     }
 
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
+        takeKeysDue()
         let s = Self.plain(string)
         record("mark", s, replacementRange)
         let range = place(for: replacementRange)
@@ -121,6 +123,21 @@ final class RevAField: NSObject, IMKTextInput {
         selection = NSRange(location: range.location + min(max(selectionRange.location, 0), length), length: 0)
     }
 
+    private(set) var keysDue: [Date] = []
+
+    func keysPosted(_ count: Int, startingIn start: TimeInterval) {
+        let posted = Date()
+        keysDue += (0..<count).map { posted.addingTimeInterval(start + Double($0) * 0.005) }
+    }
+
+    func takeKeysDue() {
+        let now = Date()
+        let arrived = keysDue.prefix { $0 <= now }.count
+        guard arrived > 0 else { return }
+        keysDue.removeFirst(arrived)
+        selectCharactersBefore(arrived)
+    }
+
     func selectCharactersBefore(_ count: Int) {
         let end = NSMaxRange(selection)
         let before = (text as NSString).substring(to: selection.location)
@@ -128,7 +145,11 @@ final class RevAField: NSObject, IMKTextInput {
         selection = NSRange(location: start, length: end - start)
     }
 
+    private(set) var selectionReads = 0
+
     func selectedRange() -> NSRange {
+        takeKeysDue()
+        selectionReads += 1
         if handling == .weChat, text.isEmpty { return NSRange(location: NSNotFound, length: NSNotFound) }
         return selection
     }
@@ -169,8 +190,9 @@ enum RevA {
     /// What the controller asked of `selectBackwards`, and when the field follows the Shift+← keys it stands for: soon (a
     /// key every 5 ms from 20 ms on), late (from 300 ms on: a long selection, a busy app), or never.
     static var backwards: [Int] = []
-    enum Follow { case soon, late, never }
+    enum Follow { case soon, late, held, never }
     static var follow = Follow.soon
+    static var heldKeys = 0
     /// The keys posted go to another field now (the focus moved): this one no longer follows them.
     static var keysGoElsewhere = false
     /// Accessibility allowed: keys posted reach the field, and a key comes at the key tap first.
@@ -207,7 +229,12 @@ enum RevA {
     /// no ⌃V or ⌘V here), and the key answered as `keyAtTap` answers it (`atTap`, `handleKeyDown`).
     static func atTap(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags) -> Bool? {
         guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return nil }
-        if flags.contains(.shift) { event.flags = .maskShift }
+        var asked: CGEventFlags = []
+        if flags.contains(.shift) { asked.insert(.maskShift) }
+        if flags.contains(.control) { asked.insert(.maskControl) }
+        if flags.contains(.option) { asked.insert(.maskAlternate) }
+        if flags.contains(.command) { asked.insert(.maskCommand) }
+        event.flags = asked
         let units = Array(characters.utf16)
         event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
         if controller.client() != nil { return controller.keyAtTap(event) }
@@ -230,7 +257,7 @@ enum RevA {
     }
 
     /// A key pressed: one the input method doesn't take is the app's (a printable one typed, ↑ the caret to the start).
-    static func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) {
+    static func press(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [], turnsRunLoop: Bool = true) {
         let before = field.calls.count
         let (taken, tap) = deliver(characters, code, flags)
         duringKey.formUnion(before..<field.calls.count)
@@ -251,7 +278,7 @@ enum RevA {
                 field.insertText(characters, replacementRange: NSRange(location: NSNotFound, length: 0))
             }
         }
-        pump(0.05)
+        if turnsRunLoop { pump(0.05) }
     }
 
     /// A → or ← posted to the field (`revaEventPosted`), unless the keys go elsewhere now: → collapses its selection to
@@ -260,6 +287,7 @@ enum RevA {
     static func posted(right: Bool) {
         if right { postedRights += 1 } else { postedLefts += 1 }
         guard !keysGoElsewhere else { return }
+        field.takeKeysDue()
         let now = field.selection
         if right {
             field.selection = NSRange(location: NSMaxRange(now), length: 0)

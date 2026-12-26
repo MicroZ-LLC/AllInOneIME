@@ -18,11 +18,15 @@ struct AcceptanceMenuServices {
 final class LanguagePackManager {
     static let shared = LanguagePackManager()
     func isUsable(_ language: Language) -> Bool { true }
+    static func isOff(_ language: Language) -> Bool { false }
 }
 final class UpdateController {
     struct Available { var version: String }
     static let shared = UpdateController()
     var available: Available? = nil
+}
+enum AppProfileText {
+    static func codingTitle(_ language: String) -> String { CodingLanguagePack.title(of: language) }
 }
 @objc final class AllInOneIMEInputController: NSObject {
     var services = AcceptanceMenuServices()

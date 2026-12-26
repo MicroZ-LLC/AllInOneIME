@@ -3,7 +3,7 @@ import AppKit
 import Foundation
 import Testing
 
-@Suite(.serialized)
+@Suite(.serialized, .removesItsScratch)
 struct TerminalPasteStopTests {
     @Test(arguments: TerminalPasteStopChild.Stop.allCases)
     func stoppingALongerTypeOutWhileTheClipboardIsKeptNeverPastesWhatTheUserCopied(_ stop: TerminalPasteStopChild.Stop) throws {

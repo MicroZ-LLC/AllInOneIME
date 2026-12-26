@@ -31,7 +31,7 @@ extension AllInOneIMEInputController {
             } else if let left = keeper.caret, let now = client?.selectedRange(), left.location != NSNotFound,
                       now.location != NSNotFound, !NSEqualRanges(left, now) {
                 dropKeptDraft("the caret is elsewhere: another field of the app")
-            } else if keeper.noElement, !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
+            } else if keeper.needsKnownCaret(fieldApp(field.app)), !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
                 dropKeptDraft("no element is told and the caret is not known to be the same")
             } else {
                 session.holdKeptDraft()
@@ -75,7 +75,7 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    var fieldApp: FieldApp { fieldApp(activeApp) }
+    var fieldApp: FieldApp { fieldApp(activeApp ?? appID) }
 
     @MainActor
     func fieldApp(_ app: String?) -> FieldApp {
@@ -111,6 +111,7 @@ struct FieldIdentity: Equatable, @unchecked Sendable {
 struct FieldRead: Sendable {
     var field: FieldIdentity?
     var told: Bool
+    var place: FieldPlace?
 }
 
 struct FieldApp: Sendable {
@@ -130,15 +131,19 @@ struct DraftKeeperReaders {
             }
         }
     }
+    var pane: @Sendable (FieldRead, FieldApp) -> AgentPane = { AgentFieldAccess.pane(of: $0, in: $1.id) }
     var sourceIsOurs: @MainActor () -> Bool = { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID }
     var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
     var frontmostProcess: @Sendable () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    var clickedProcess: @MainActor (CGPoint) -> pid_t? = { ClickedApp.process(at: $0) }
     var distributed: NotificationCenter = DistributedNotificationCenter.default()
 }
 
 struct TypedIn {
     let identity: FieldIdentity?
+    var pane = AgentPane.unknown
     var noElement = false
+    var front: pid_t?
 }
 
 @MainActor
@@ -163,26 +168,33 @@ final class DraftKeeper {
         let session: Int
         var told: Bool
         var element: FieldIdentity?
+        var pane = AgentPane.unknown
         var noElement = false
         let app: FieldApp
+        var front: pid_t?
     }
     private var expiry: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
     private var watching = 0
 
     func typedIn(by controller: AllInOneIMEInputController) {
-        let (box, session, read, app) = (WeakBox(controller), controller.fieldSession, readers.fieldIdentity, controller.fieldApp)
+        let (box, session, app) = (WeakBox(controller), controller.fieldSession, controller.fieldApp)
+        let (read, pane) = (readers.fieldIdentity, readers.pane)
+        let caretBeforeMarkedText = caretMayNameTheField(app) ? controller.client()?.selectedRange() : nil
         typing = Typing(by: box, session: session, told: false, element: nil, app: app)
         watching += 1
         DispatchQueue.global(qos: .userInitiated).async {
-            let read = read(app)
+            let read = read(app), pane = pane(read, app)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let controller = box.value, controller.fieldSession == session,
                           let typing = self.typing, typing.by === box else { return }
                     self.typing?.told = true
                     self.typing?.element = read.field
+                    self.typing?.pane = pane
                     self.typing?.noElement = !read.told
+                    controller.tellField(read, in: app, caret: caretBeforeMarkedText)
+                    self.typing?.front = self.readers.frontmostProcess()
                     self.watchField(of: controller)
                 }
             }
@@ -193,7 +205,7 @@ final class DraftKeeper {
         guard let typing, let element = typing.element, typing.by.value === controller else { return }
         watching += 1
         askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element,
-                       front: readers.frontmostProcess(), app: typing.app))
+                       front: typing.front, app: typing.app))
     }
 
     private struct Watch: Sendable {
@@ -236,7 +248,7 @@ final class DraftKeeper {
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
               typing.element?.secure != true else { return nil }
-        return TypedIn(identity: typing.element, noElement: typing.noElement)
+        return TypedIn(identity: typing.element, pane: typing.pane, noElement: typing.noElement, front: typing.front)
     }
 
     func keep(for controller: AllInOneIMEInputController, element: TypedIn, caret: NSRange?) {
@@ -250,9 +262,26 @@ final class DraftKeeper {
         DispatchQueue.main.asyncAfter(deadline: .now() + life, execute: expiry)
     }
 
+    private func isSilent(_ field: FieldInfo, _ app: FieldApp, noElement: Bool, told: Bool) -> Bool {
+        field.tellsNoField || (app.chromium || app.chromiumPage) && noElement && !told
+    }
+
+    func caretMayNameTheField(_ app: FieldApp) -> Bool {
+        isSilent(FieldInfo(app: app.id), app, noElement: true, told: false) && readers.trusted()
+    }
+
+    func needsKnownCaret(_ app: FieldApp) -> Bool {
+        noElement && app.chromiumPage && !FieldInfo(app: app.id).tellsNoField
+    }
+
     func caretIsKnownAndSame(as now: NSRange?) -> Bool {
         guard let left = caret, let now, left.location != NSNotFound, now.location != NSNotFound else { return false }
         return NSEqualRanges(left, now)
+    }
+
+    var keepsDraftOfAppInFront: Bool {
+        guard owner != nil else { return false }
+        return element?.process == nil || element?.process == readers.frontmostProcess()
     }
 
     func forget() {
@@ -278,9 +307,10 @@ final class DraftKeeper {
     func verify(_ controller: AllInOneIMEInputController, client: IMKTextInput?, field: FieldInfo, app: FieldApp) {
         verifying += 1
         waited = verifying
-        let (token, box, held, read) = (verifying, WeakBox(controller), MainThreadBox(client), readers.fieldIdentity)
+        let (token, box, held) = (verifying, WeakBox(controller), MainThreadBox(client))
+        let (read, pane) = (readers.fieldIdentity, readers.pane)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + settle) {
-            let now = read(app)
+            let now = read(app), pane = pane(now, app)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard token == self.verifying else {
@@ -290,18 +320,20 @@ final class DraftKeeper {
                     self.waited = nil
                     guard let controller = box.value, self.owner === controller else { return }
                     guard controller.session.keepsDraft else { return self.forget() }
-                    let silent = field.tellsNoField || (app.chromium || app.chromiumPage) && self.noElement && !now.told
-                    if silent, self.noElement, !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
+                    let silent = self.isSilent(field, app, noElement: self.noElement, told: now.told)
+                    if silent, self.needsKnownCaret(app), !self.caretIsKnownAndSame(as: held.value?.selectedRange()) {
                         return controller.dropKeptDraft("no element is told and the caret is not known to be the same")
                     }
                     guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),
                           now.field?.secure != true, !controller.services.secureInputActive() else {
                         return controller.dropKeptDraft("another element has the focus, or none told")
                     }
+                    let keptCaret = self.caret
                     self.forget()
-                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field,
-                                         noElement: !now.told, app: app)
+                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field, pane: pane,
+                                         noElement: !now.told, app: app, front: self.readers.frontmostProcess())
                     controller.showKeptDraft(client: held.value)
+                    controller.tellField(now, in: app, caret: keptCaret)
                     self.watchField(of: controller)
                 }
             }

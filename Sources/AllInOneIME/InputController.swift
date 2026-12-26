@@ -71,7 +71,7 @@ final class AllInOneIMEInputController: IMKInputController {
     }
     var readPageContext: @Sendable (pid_t, CGPoint) -> PageContext? = { PageContextReader.read(pid: $0, pointer: $1) }
     private(set) var fieldSession = 0
-    private(set) static weak var activeController: AllInOneIMEInputController?
+    static weak var activeController: AllInOneIMEInputController?
     lazy var scriptTasks: ScriptTasks = MainActor.assumeIsolated { ScriptTasks.shared }
     private let leftovers = Leftovers()
     var copyText: (String) -> Void {
@@ -100,7 +100,7 @@ final class AllInOneIMEInputController: IMKInputController {
     var afterReplace: [@MainActor (AllInOneIMEInputController) -> Void]?
     private var keepAlive: AllInOneIMEInputController?
     var ghostToken = 0
-    var ghostInPanel = false
+    var ghostInPanel = false, ghostPanelText = ""
     var passwordField: (@MainActor () -> Bool)?
     var chromiumApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isChromium($0) }
     var electronApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isElectron($0) }
@@ -126,7 +126,7 @@ final class AllInOneIMEInputController: IMKInputController {
             MainActor.assumeIsolated { box.value?.appliedLayout.flatMap(KeyboardLayout.cached(id:)) ?? KeyboardLayout.current() }
         }
         services.translateChip = { MainActor.assumeIsolated { box.value?.translateChip() } }
-        services.autocomplete = MainActor.assumeIsolated { MainThreadBox(AutocompleteSwitch.store) }.value
+        services.autocomplete = MainActor.assumeIsolated { MainThreadBox(AutocompleteSwitch.store) }.value; services.keptResults = SharedKeptResults.store
         services.learned = MainActor.assumeIsolated { LearnedShared.store }
         services.suggestions = MainActor.assumeIsolated { MainThreadBox(SuggestionsShared.services(field: box)) }.value
         services.clipboardHistory = MainActor.assumeIsolated { MainThreadBox(ClipboardHistoryShared.services) }.value
@@ -200,7 +200,7 @@ final class AllInOneIMEInputController: IMKInputController {
             Self.activeController = self
             attachKeyGuard()
             let app = (sender as? IMKTextInput)?.bundleIdentifier()
-            if let app { recordApp(app) }
+            if let app { recordApp(app); Self.chromiumApps.warm(app) }
             let field = FieldInfo(app: app, terminal: Self.isTerminal(app: app))
             takeFocus(field, client: sender as? IMKTextInput)
             translateModeFollow(services.loadSettings())
@@ -349,7 +349,7 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func handleKeyDown(_ event: NSEvent, client: IMKTextInput?) -> Bool {
         if !atTap, TerminalPaste.isOurs(event) { return false }
-        if !atTap, !KeyGuard.shared.isAttached(self) { attachKeyGuard() }
+        if !atTap { handedOver(event) }
         commitRow()
         return answeredOnce(event) { handleNewKeyDown(event, client: client) }
     }
@@ -468,7 +468,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 panelChanged = true
                 showPanel(model, target)
             case let .notice(text):
-                if !showTranslateChip(target), let target {
+                if !showTranslateChip(target), !showGhostAgain(target), let target {
                     let panel = CandidatePanel.shared
                     panel.take(by: self, .session({ [weak self] in self?.received($0) }))
                     show(.notice(text), anchoredIn: target)
@@ -501,8 +501,8 @@ final class AllInOneIMEInputController: IMKInputController {
             case let .readConversation(focus, parts): readConversation(focus: focus, parts: parts, in: target)
             case let .readSelection(id):
                 readSelectionAfterKey(id: id, in: target)
-            case let .ghost(text):
-                showGhost(text, in: target)
+            case let .ghost(text): showGhost(text, in: target)
+            case let .offer(offer): showOffer(offer, in: target)
             case let .startTimer(.notice(token), seconds):
                 let box = WeakBox(self)
                 let timer = Timer(timeInterval: seconds, repeats: false) { _ in
@@ -774,7 +774,7 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     func showPanel(_ model: PanelModel?, _ client: IMKTextInput?) {
         guard let model, let client, !translateChipListShown else {
-            if !showTranslateChip(client) { hidePanelIfOwned() }
+            if !showTranslateChip(client), !showGhostAgain(client) { hidePanelIfOwned() }
             return
         }
         let panel = CandidatePanel.shared

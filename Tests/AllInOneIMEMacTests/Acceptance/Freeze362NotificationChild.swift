@@ -29,6 +29,11 @@ enum Freeze362NotificationChild {
                 }
             }
 
+            @MainActor static func asAppKitPosts(_ note: Notification) -> Notification? {
+                guard [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].contains(note.name) else { return note }
+                return SettingsWindow.shared.window.map { Notification(name: note.name, object: $0) }
+            }
+
             @MainActor static func run(_ way: String) {
                 guard let note = notification(way) else { say("FAIL unknown way \(way)"); _exit(2) }
                 NSApplication.shared.setActivationPolicy(.accessory)
@@ -49,9 +54,10 @@ enum Freeze362NotificationChild {
                     say("PAGE \(page.rawValue)")
                     SettingsWindow.shared.show(page: page)
                     pump(0.8)
+                    guard let posting = asAppKitPosts(note) else { say("FAIL no Settings window on \(page.rawValue)"); _exit(2) }
                     let posted = DispatchSemaphore(value: 0)
                     Thread {
-                        NotificationCenter.default.post(note)
+                        NotificationCenter.default.post(posting)
                         posted.signal()
                     }.start()
                     while posted.wait(timeout: .now()) == .timedOut { pump(0.05) }

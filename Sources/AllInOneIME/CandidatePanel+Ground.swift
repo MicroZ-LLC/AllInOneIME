@@ -1,0 +1,131 @@
+import AllInOneIMEMac
+import AppKit
+
+extension CandidateView {
+    static let lightGlassBase = NSColor(white: PanelGround.base(dark: false).white, alpha: PanelGround.base(dark: false).alpha)
+
+    static var reducesTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    static var seesThrough: Bool { !increasesContrast && !reducesTransparency }
+
+    static func glassGround(dark: Bool) -> NSColor? { dark ? glassBase : seesThrough ? lightGlassBase : nil }
+
+    static func fillGround(_ shape: NSBezierPath, solid: Bool, dark: Bool) {
+        guard let color = solid ? background : glassGround(dark: dark) else { return }
+        color.setFill()
+        shape.fill()
+    }
+
+    static let quietText = NSColor(name: "AllInOneIMEQuietText") { appearance in
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        var secondary = NSColor.gray
+        appearance.performAsCurrentDrawingAppearance {
+            secondary = NSColor.secondaryLabelColor.usingColorSpace(.sRGB) ?? .gray
+        }
+        let white = dark ? 0.16 : 0.995, alpha = Double(secondary.alphaComponent)
+        let over = { (channel: CGFloat) in Double(channel) * alpha + white * (1 - alpha) }
+        let start = MagicKeyPalette.RGB(red: over(secondary.redComponent), green: over(secondary.greenComponent), blue: over(secondary.blueComponent))
+        let ink = MagicKeyPalette.legible(start, on: MagicKeyPalette.quietBackdrops(dark: dark), minimum: 4.5, dark: dark)
+        return NSColor(srgbRed: ink.red, green: ink.green, blue: ink.blue, alpha: 1)
+    }
+
+    static var quietNow: NSColor { increasesContrast ? .secondaryLabelColor : seesThrough ? groundedQuiet : quietText }
+
+    static var groundedQuiet: NSColor {
+        let accent = PanelGround.RGB(.controlAccentColor), key = [accent.red, accent.green, accent.blue]
+        if let made = groundedQuiets[key] { return made }
+        let made = NSColor(name: "AllInOneIMEPanelQuiet \(key)") { appearance in
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let start = PanelGround.RGB(quietText, in: appearance)
+            return NSColor(MagicKeyPalette.legible(start, on: quietGrounds(accent: accent, dark: dark), minimum: PanelGround.textContrast, dark: dark))
+        }
+        groundedQuiets[key] = made
+        return made
+    }
+    private static var groundedQuiets: [[Double]: NSColor] = [:]
+
+    private static func quietGrounds(accent: PanelGround.RGB, dark: Bool) -> [PanelGround.RGB] {
+        let plain = PanelGround.behindText(dark: dark, seesThrough: true), ink = PanelGround.gray(dark ? 1 : 0)
+        let rows = plain + PanelGround.layer(ink, dark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
+        let keycaps = PanelGround.layer(ink, dark ? 0.1 : 0.06, over: rows), badges = PanelGround.layer(ink, dark ? 0.12 : 0.07, over: plain)
+        return rows + keycaps + badges + PanelGround.layer(accent, dark ? 0.24 : 0.12, over: plain)
+    }
+
+    func quietInk(selected: Bool) -> NSColor { selected ? palette.selectedComment : Self.quietNow }
+
+    func groundIsDark(selected: Bool) -> Bool { isDark && !selected }
+
+    private func inkAppearance(selected: Bool) -> NSAppearance { selected ? NSAppearance(named: .aqua) ?? effectiveAppearance : effectiveAppearance }
+
+    func rowGrounds(selected: Bool) -> [PanelGround.RGB] {
+        guard !selected else { return [PanelGround.RGB(palette.selectedFill, in: effectiveAppearance)] }
+        let plain = PanelGround.behindText(dark: isDark, seesThrough: Self.seesThrough)
+        guard Self.seesThrough else { return plain }
+        return plain + PanelGround.layer(PanelGround.gray(isDark ? 1 : 0), isDark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
+    }
+
+    private func legible(_ ink: NSColor, filled fill: NSColor, _ alpha: Double, selected: Bool) -> NSColor {
+        let appearance = inkAppearance(selected: selected)
+        let grounds = PanelGround.layer(PanelGround.RGB(fill, in: appearance), alpha, over: rowGrounds(selected: selected))
+        return NSColor(MagicKeyPalette.legible(PanelGround.RGB(ink, in: appearance), on: grounds, minimum: PanelGround.textContrast,
+                                               dark: groundIsDark(selected: selected)))
+    }
+
+    func badgeInk(selected: Bool) -> NSColor {
+        let dark = groundIsDark(selected: selected), ink = Self.accentInk(dark: dark)
+        return Self.seesThrough || selected ? legible(ink, filled: .controlAccentColor, dark ? 0.24 : 0.12, selected: selected) : ink
+    }
+
+    static var accentTint: NSColor {
+        guard seesThrough else { return .controlAccentColor }
+        return NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, accent = PanelGround.RGB(.controlAccentColor, in: appearance)
+            let behind = PanelGround.layer(accent, 0.14, over: PanelGround.behindText(dark: dark, seesThrough: true))
+            return NSColor(MagicKeyPalette.legible(accent, on: behind, minimum: PanelGround.textContrast, dark: dark))
+        }
+    }
+
+    static var errorInk: NSColor { seesThrough ? groundedError : .systemRed }
+
+    private static let groundedError = NSColor(name: "AllInOneIMEPanelError") { appearance in
+        let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return NSColor(MagicKeyPalette.legible(MagicKeyPalette.problemText(dark: dark), on: PanelGround.behindText(dark: dark, seesThrough: true),
+                                               minimum: PanelGround.textContrast, dark: dark))
+    }
+
+    func tagColors(_ tint: String, selected: Bool, dark: Bool) -> (fill: NSColor, ink: NSColor) {
+        let dark = dark && !selected, grounded = Self.seesThrough || selected
+        let hue: NSColor? = switch tint {
+        case "POLISH": .systemOrange
+        case "CONCISE": .systemGreen
+        case "FORMAL": .systemIndigo
+        default: nil
+        }
+        guard let hue = hue?.usingColorSpace(.sRGB) else {
+            let alpha = dark ? 0.1 : 0.06, ink = quietInk(selected: selected)
+            return (NSColor.labelColor.withAlphaComponent(alpha),
+                    grounded ? legible(ink, filled: dark ? .white : .black, alpha, selected: selected) : ink)
+        }
+        let ink = dark ? hue.blended(withFraction: 0.3, of: .white) ?? hue : hue.blended(withFraction: 0.42, of: .black) ?? hue
+        let alpha = dark ? 0.24 : 0.14
+        return (hue.withAlphaComponent(alpha), grounded ? legible(ink, filled: hue, alpha, selected: selected) : ink)
+    }
+}
+
+extension NSColor {
+    convenience init(_ color: PanelGround.RGB) {
+        self.init(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
+    }
+}
+
+extension PanelGround.RGB {
+    init(_ color: NSColor) {
+        let srgb = color.usingColorSpace(.sRGB) ?? .gray
+        self.init(red: Double(srgb.redComponent), green: Double(srgb.greenComponent), blue: Double(srgb.blueComponent))
+    }
+
+    init(_ color: NSColor, in appearance: NSAppearance) {
+        var made = PanelGround.gray(0.5)
+        appearance.performAsCurrentDrawingAppearance { made = PanelGround.RGB(color) }
+        self = made
+    }
+}

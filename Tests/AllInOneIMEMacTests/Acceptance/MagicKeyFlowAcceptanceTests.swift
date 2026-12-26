@@ -22,10 +22,11 @@ struct MagicKeyFlowAcceptanceTests {
         #expect(MagicKeyFlow.buttons(for: .refused(problem)) == [.tryAnother], "\(problem)")
     }
 
-    @Test func anAppsCombinationOffersOnlyPickAnother() {
-        #expect(MagicKeyFlow.buttons(for: .taken([Self.raycast])) == [.tryAnother])
-        #expect(MagicKeyFlow.buttons(for: .taken([Self.alfred])) == [.tryAnother])
-        #expect(MagicKeyFlow.buttons(for: .taken([Self.raycast, Self.alfred])) == [.tryAnother])
+    @Test func anAppsCombinationOffersPickAnotherAndUseAnyway() {
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.raycast])) == [.tryAnother, .useAnyway])
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.alfred])) == [.tryAnother, .useAnyway])
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.raycast, Self.alfred])) == [.tryAnother, .useAnyway])
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.unknown])) == [.tryAnother, .useAnyway])
     }
 
     @Test func aMacOSShortcutYouCanTurnOffOffersPickAnotherAndUseAnyway() {
@@ -33,17 +34,17 @@ struct MagicKeyFlowAcceptanceTests {
         #expect(MagicKeyFlow.buttons(for: .taken([Self.spotlight, Self.inputSources])) == [.tryAnother, .useAnyway])
     }
 
-    @Test func whatWeCannotTurnOffOffersOnlyPickAnother() {
+    @Test func whatMacOSReservesAndAnEmptyListOfferOnlyPickAnother() {
         #expect(MagicKeyFlow.buttons(for: .taken([Self.system])) == [.tryAnother])
-        #expect(MagicKeyFlow.buttons(for: .taken([Self.unknown])) == [.tryAnother])
         #expect(MagicKeyFlow.buttons(for: .taken([])) == [.tryAnother])
     }
 
-    @Test func aMixOfASystemShortcutAndAnythingElseOffersOnlyPickAnother() {
-        #expect(MagicKeyFlow.buttons(for: .taken([Self.spotlight, Self.raycast])) == [.tryAnother])
-        #expect(MagicKeyFlow.buttons(for: .taken([Self.raycast, Self.spotlight])) == [.tryAnother])
+    @Test func aMixWithoutAReservedCombinationOffersUseAnywayAndOneWithItDoesNot() {
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.spotlight, Self.raycast])) == [.tryAnother, .useAnyway])
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.raycast, Self.spotlight])) == [.tryAnother, .useAnyway])
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.spotlight, Self.unknown])) == [.tryAnother, .useAnyway])
         #expect(MagicKeyFlow.buttons(for: .taken([Self.spotlight, Self.system])) == [.tryAnother])
-        #expect(MagicKeyFlow.buttons(for: .taken([Self.spotlight, Self.unknown])) == [.tryAnother])
+        #expect(MagicKeyFlow.buttons(for: .taken([Self.raycast, Self.system])) == [.tryAnother])
     }
 
     @Test func useAnywayAnswersTheIdsAndNamesOfTheSystemHotkeysToTurnOff() {

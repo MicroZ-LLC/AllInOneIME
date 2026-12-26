@@ -3,14 +3,37 @@ import AllInOneIMEMac
 import AppKit
 import UserNotifications
 
+struct AgentMonitorHost {
+    var load: @MainActor (_ key: String) -> Data? = { UserDefaults.standard.data(forKey: $0) }
+    var store: @MainActor (Data, _ key: String) -> Void = { UserDefaults.standard.set($0, forKey: $1) }
+    var askToNotify: @MainActor () -> Void = {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+    var notify: @MainActor (UNNotificationRequest, _ accepted: @escaping @MainActor () -> Void) -> Void = { request, accepted in
+        UNUserNotificationCenter.current().add(request) { @Sendable error in
+            guard error == nil else { return log.error("a notification about a background task wasn't accepted") }
+            DispatchQueue.main.async { MainActor.assumeIsolated { accepted() } }
+        }
+    }
+    var now: @MainActor () -> Date = { Date() }
+    var forgetsOldEvery: TimeInterval = 3600
+}
+
 @MainActor
 final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
-    static let shared = AgentMonitor()
+    static let shared = AgentMonitor(host: AgentMonitorHost(), keeper: .shared)
 
     private static let key = "agentWatch"
+    private static let resultsKey = "agentResultsOnTheirWay"
+    private let host: AgentMonitorHost
+    private let keeper: AgentReturnKeeper
     private var watch: AgentWatch
+    private var onTheirWay = AgentWatch()
+    private var titles: [String: String] = [:]
     private var timer: Timer?
+    private var forgetting: Timer?
     private var polling = false
+    private var isUnanswered = false
     static let interval: TimeInterval = 8
     private var waitingLooks = 0
     private var currentInterval: TimeInterval {
@@ -20,12 +43,30 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var seen: [AgentSession]?
     private var replies = AgentReplyCache()
     static let listed = 9
+    var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) || onTheirWay.tasks.contains { keeper.holds($0.id) } }
 
-    private override init() {
-        watch = UserDefaults.standard.data(forKey: Self.key)
-            .flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) } ?? AgentWatch()
+    init(host: AgentMonitorHost, keeper: AgentReturnKeeper) {
+        self.host = host
+        self.keeper = keeper
+        watch = Self.saved(Self.key, in: host)
+        let watched = Set(watch.tasks.map(\.id))
+        watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) }
         super.init()
+        keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
+        store(watch, Self.key)
+        store(onTheirWay, Self.resultsKey)
+        forgetOldInTime()
     }
+
+    private static func saved(_ key: String, in host: AgentMonitorHost) -> AgentWatch {
+        host.load(key).flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) } ?? AgentWatch()
+    }
+
+    static func hasRunningTask(_ watch: AgentWatch, now: Date) -> Bool {
+        watch.tasks.contains { !$0.toldWaiting && isOfToday($0, now: now) }
+    }
+
+    private static func isOfToday(_ task: AgentWatch.Task, now: Date) -> Bool { now.timeIntervalSince(task.started) < 24 * 3600 }
 
     var claude: String { ClaudeSessionMac.claudeURL?.path ?? "claude" }
 
@@ -35,12 +76,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func start(_ prompt: String) async throws -> String {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-        let output = try await Self.run(claude, ClaudeAgents.startArguments(prompt))
+        host.askToNotify()
+        let output = try await AgentFolder.own.start(claude, prompt)
         guard let id = ClaudeAgents.startedID(in: output) else {
             throw AgentError.notStarted(String(output.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)))
         }
-        watch.add(AgentWatch.Task(id: id, prompt: prompt))
+        watch.add(AgentWatch.Task(id: id, prompt: AgentPlace.question(in: prompt)))
         save()
         schedule()
         NotificationCenter.default.post(name: .allInOneIMEAgentStarted, object: self, userInfo: ["id": id])
@@ -51,7 +92,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func list() async throws -> [(session: AgentSession, reply: String?)] {
         lookOftenAgain()
         let output = try await Self.run(claude, ClaudeAgents.listArguments)
-        let sessions = Self.newest(ClaudeAgents.sessions(from: Data(output.utf8)))
+        let sessions = newest(ClaudeAgents.sessions(from: Data(output.utf8)))
         let known = replies.known
         let read = await Task.detached(priority: .userInitiated) { AgentReplyCache.readChanged(sessions, known: known) }.value
         replies.store(read)
@@ -67,8 +108,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         return sessions.map { ($0, known[$0.sessionId]) }
     }
 
-    static func newest(_ sessions: [AgentSession]) -> [AgentSession] {
-        Array(sessions.sorted { ($0.startedAt ?? 0) > ($1.startedAt ?? 0) }.prefix(listed))
+    private func newest(_ sessions: [AgentSession]) -> [AgentSession] {
+        AgentTaskList.newest(sessions, limit: Self.listed) { keeper.shown[$0] }
     }
 
     var isWatching: Bool { timer != nil && currentInterval == Self.interval }
@@ -109,7 +150,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         schedule()
     }
 
-    private func poll() {
+    func poll() {
         guard !polling, !watch.isEmpty else { return }
         polling = true
         Task { [claude] in
@@ -118,48 +159,109 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 self.waitingLooks = self.watch.allWaiting ? self.waitingLooks + 1 : 0
                 self.schedule()
             }
-            guard let output = try? await Self.run(claude, ClaudeAgents.listArguments) else { return }
+            let output = try? await Self.run(claude, ClaudeAgents.listArguments)
+            self.isUnanswered = output == nil
+            guard let output else { return }
             let sessions = ClaudeAgents.sessions(from: Data(output.utf8))
-            self.seen = Self.newest(sessions)
+            self.seen = self.newest(sessions)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
-            for event in self.watch.update(with: sessions) {
-                switch event {
-                case let .done(task, session):
-                    let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
-                    self.notify(id: task.id, title: tr("Claude 完成了：", "Claude is done: ") + (session.name ?? task.prompt),
-                                body: reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it"))
-                case let .needsYou(task, session):
-                    self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
-                                body: tr("点这里在终端里继续", "Click to go on in Terminal"))
-                }
+            let events = self.watch.update(with: sessions)
+            self.keepOnTheirWay(events)
+            for case let .needsYou(task, session) in events {
+                self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
+                            body: tr("点这里在终端里继续", "Click to go on in Terminal"))
             }
+            for case let .done(task, session) in events { await self.ended(task, session) }
             self.save()
         }
     }
 
-    private func notify(id: String, title: String, body: String) {
+    private func keepOnTheirWay(_ events: [AgentWatch.Event]) {
+        for case let .done(task, session) in events {
+            onTheirWay.add(task)
+            titles[task.id] = session.endedTitle(asked: task.prompt)
+        }
+        save()
+    }
+
+    private func ended(_ task: AgentWatch.Task, _ session: AgentSession) async {
+        let title = session.endedTitle(asked: task.prompt)
+        let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
+        switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
+        case .settled: break
+        case .waiting:
+            notify(id: task.id, title: title, body: tr("回到交代它的那个对话，输入框空着，结果就会自己放进去",
+                                                       "It goes into the box of the chat you asked in, once you're there and the box is empty"))
+        case .notKept:
+            notify(id: task.id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(task.id) }
+            if !Self.isOfToday(task, now: host.now()) { forget(task.id) }
+        }
+    }
+
+    private func settled(_ id: String, notPutIn reply: String?) {
+        guard let reply, let title = titles[id] else { return forget(id) }
+        notify(id: id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(id) }
+    }
+
+    private func forget(_ id: String) {
+        titles[id] = nil
+        guard onTheirWay.tasks.contains(where: { $0.id == id }) else { return }
+        onTheirWay.tasks.removeAll { $0.id == id }
+        save()
+    }
+
+    private func forgetOldInTime() {
+        guard forgetting == nil, !onTheirWay.isEmpty || !watch.isEmpty else { return }
+        forgetting = Timer.scheduledTimer(withTimeInterval: host.forgetsOldEvery, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.forgetting = nil
+                self?.forgetOld()
+            }
+        }
+    }
+
+    private func forgetOld() {
+        let now = host.now()
+        for task in onTheirWay.tasks where !Self.isOfToday(task, now: now) && !keeper.holds(task.id) { forget(task.id) }
+        if isUnanswered, watch.tasks.contains(where: { !Self.isOfToday($0, now: now) }) {
+            watch.tasks.removeAll { !Self.isOfToday($0, now: now) }
+            save()
+        }
+        forgetOldInTime()
+    }
+
+    private static func beginning(of reply: String?) -> String {
+        reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it")
+    }
+
+    private func notify(id: String, title: String, body: String, accepted: @escaping @MainActor () -> Void = {}) {
         let content = UNMutableNotificationContent()
         content.title = String(title.prefix(120))
         content.body = body
         content.sound = .default
         content.userInfo = ["agent": id]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "agent-\(id)-\(Date().timeIntervalSince1970)",
-                                                                     content: content, trigger: nil))
+        host.notify(UNNotificationRequest(identifier: "agent-\(id)-\(Date().timeIntervalSince1970)", content: content, trigger: nil), accepted)
         log.notice("background task \(id, privacy: .public) reported")
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(watch) { UserDefaults.standard.set(data, forKey: Self.key) }
+        store(onTheirWay, Self.resultsKey)
+        store(watch, Self.key)
+        forgetOldInTime()
+    }
+
+    private func store(_ tasks: AgentWatch, _ key: String) {
+        if let data = try? JSONEncoder().encode(tasks) { host.store(data, key) }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        let (id, run) = (info["agent"] as? String, info["scriptRun"] as? Int)
+        let (id, result) = (info["agent"] as? String, info[ScriptTasks.resultKey] as? String)
         let update = info[SystemUpdateNotices.userInfoKey] is String ? SystemUpdateNotices.action(response.actionIdentifier) : nil
         DispatchQueue.main.async {
             if let id { MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
-            if let run { MainActor.assumeIsolated { ScriptTasks.shared.openResult(run) } }
+            if let result { MainActor.assumeIsolated { ScriptTasks.shared.openResult(file: result) } }
             if let update { MainActor.assumeIsolated { UpdateController.shared.respond(update) } }
             completionHandler()
         }
@@ -183,7 +285,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    nonisolated static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 30) async throws -> String {
+    nonisolated static func run(_ executable: String, _ arguments: [String],
+                                in directory: URL = FileManager.default.homeDirectoryForCurrentUser,
+                                timeout: TimeInterval = 30) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global().async {
                 guard let url = CommandRunner.resolve(executable, path: ShellEnvironment.current["PATH"]) else {
@@ -193,7 +297,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 let result: ProcessOutput.Result
                 do {
                     result = try ProcessOutput.run(url, arguments, environment: ShellEnvironment.current,
-                                                   directory: FileManager.default.homeDirectoryForCurrentUser, timeout: timeout)
+                                                   directory: directory, timeout: timeout)
                 } catch {
                     continuation.resume(throwing: error)
                     return
@@ -216,4 +320,5 @@ extension Notification.Name {
     static let allInOneIMESettingsReopened = Notification.Name("AllInOneIMESettingsReopened")
     static let allInOneIMEAgentsPolled = Notification.Name("AllInOneIMEAgentsPolled")
     static let allInOneIMEAgentStarted = Notification.Name("AllInOneIMEAgentStarted")
+    static let allInOneIMEAgentReturnsChanged = Notification.Name("AllInOneIMEAgentReturnsChanged")
 }

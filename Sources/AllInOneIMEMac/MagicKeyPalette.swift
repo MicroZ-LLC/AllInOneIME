@@ -32,6 +32,12 @@ public enum MagicKeyPalette {
 
     public static func warning(dark: Bool) -> RGB { RGB(hex: dark ? 0xFF9F0A : 0xC25E00) }
 
+    public static func changed(dark: Bool) -> RGB { RGB(hex: dark ? 0x5CD67A : 0x00852B) }
+
+    public static func quietBackdrops(dark: Bool) -> [RGB] {
+        (dark ? [0.16, 0.3] : [0.995, 0.8]).map { RGB(red: $0, green: $0, blue: $0) }
+    }
+
     public static func border(dark: Bool) -> RGB { RGB(hex: dark ? 0x8C8C8C : 0x7A7A7A) }
 
     public static func keyFaces(dark: Bool) -> [RGB] { dark ? [RGB(hex: 0x28282B), RGB(hex: 0x1F1F22)] : [RGB(hex: 0xFFFFFF), RGB(hex: 0xF4F4F5)] }
@@ -48,8 +54,6 @@ public enum MagicKeyPalette {
         }
         return result
     }
-
-    public static func caret(accent: RGB, dark: Bool) -> RGB { legible(accent, on: keyFaces(dark: dark), minimum: 3, dark: dark) }
 
     public static func contrast(_ first: RGB, _ second: RGB) -> Double {
         let (light, dark) = (max(first.luminance, second.luminance), min(first.luminance, second.luminance))

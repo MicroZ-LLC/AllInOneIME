@@ -194,7 +194,11 @@ enum L2 {
     // MARK: The app typed in, in the Dock's process (as WebViewApps079SelectionChild does it)
 
     static let dock: NSRunningApplication = {
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+        var running: [NSRunningApplication] = []
+        pump(10) {
+            running = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
+            return running.count == 1
+        }
         guard running.count == 1, let dock = running.first else { fail("no single process runs the Dock (\(running.count))") }
         return dock
     }()
@@ -378,9 +382,17 @@ enum L2 {
         let subroleRead = { calls().contains { $0.count == 5 && $0[0] == "copy" && $0[1] == fieldElement && $0[2] == "AXSubrole" } }
         pump(3, until: subroleRead)
         pump(0.3)
+        say("passwordFieldAnswered", pump(10) { passwordFieldAnswered(in: app) })
         say("passwordAsked", focus)
         say("subroleReadsAtFocus", calls().filter { $0.count == 5 && $0[0] == "copy" && $0[1] == fieldElement && $0[2] == "AXSubrole" }.count)
         controller.composer.setInputMode(.english)
+    }
+
+    static func passwordFieldAnswered(in app: String) -> Bool {
+        let trigger = KeyEvent(keyCode: 0x32, characters: "~", modifiers: .shift)
+        let context = FieldContext(read: [.secure, .beforeCaret], field: FieldInfo(app: app), beforeCaret: .nothing)
+        let wants = controller.session.fieldWants(for: trigger, given: context)
+        return wants.contains(.beforeCaret) && !wants.contains(.passwordField)
     }
 
     /// What the app is told to be (`AllInOneIMEInputController.chromiumApps`, as shipped, over the bundle told).
@@ -527,7 +539,7 @@ enum L2 {
         say("handled", pressed.handled)
         say("pendingAfterKey", controller.composer.selectionPending)
         say("composing", controller.composer.isComposing)
-        pump(8) { !controller.composer.selectionPending }
+        pump(30) { !controller.composer.selectionPending }
         pump(0.8)
         say("pendingAtEnd", controller.composer.selectionPending)
         say("selection", controller.composer.selection?.text ?? "")

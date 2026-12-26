@@ -20,16 +20,23 @@ field, and you type the magic key yourself). Done, Skip or closing it ends it fo
 
 If Ctrl+Space doesn't get you to AllInOneIME, or it switches back to U.S. after a while, run the installer again: it adds AllInOneIME back to your input sources.
 
-Updating: Settings → About → Check for Updates. When there's a new version, About says so (and a line in the menu bar panel),
-with what's new; "Update to <version>" downloads it, checks it against the update information signed with AllInOneIME's
-release key, installs it and restarts the input method. Your settings, language packs, learned words and extensions stay, and
-if anything goes wrong the version you had is put back. AllInOneIME looks once a day by itself, in the background (turn it off
-with "Check for updates automatically" under About); nothing is installed until you click. When it finds a new version, a macOS
-notification says so, once a version: **Update** installs it as About does, **Don't Show Again** turns these notifications off
-(back on with Restore Default on its row under About), and clicking it opens About. It's never a window, so a key you
-are typing never lands on it; macOS asks whether AllInOneIME may notify you only before the first one, and if you say no, the
-line in About and the menu bar panel is all. This works from 0.6.3 on; to update an older version, or if you prefer, install the
-new version's disk image over it, without uninstalling first.
+Updating: AllInOneIME looks for a new version once a day, in the background, and installs it by itself: it downloads it,
+checks it against the update information signed with AllInOneIME's release key, and installs it and restarts the input
+method while you aren't typing: no key typed for 10 minutes, nothing being composed, no draft or panel open, no answer,
+agent task or voice recording running, and the settings window closed. The input method's panel tells you so once, at least
+a day before the first such install, and one line after each says it updated itself. Your settings, language packs, learned
+words and extensions stay, and if anything goes wrong the version you had is put back; a failed install is tried again at
+most once a day, three times. A copy that the installer didn't put in the usual place never updates itself. A release may
+reach some Macs before others.
+
+To install one right away: Settings → About → Check for Updates, then "Update to <version>". To stop updates installing by
+themselves, turn off "Install updates automatically" under About: then a new version is installed only when you click, and
+a macOS notification reminds you when it's found, again after 3 days, then weekly, until you update or click **Don't Show
+Again** (back on with Restore Default on its row under About). **Update** in the notification installs it as About does, and
+clicking the notification opens About. It's never a window, so a key you are typing never lands on it; macOS asks whether
+AllInOneIME may notify you only before the first one, and if you say no, the line in About and the menu bar panel is all.
+"Check for updates automatically", also under About, turns the daily look itself off. Updating from the app works from 0.6.3
+on; to update an older version, or if you prefer, install the new version's disk image over it, without uninstalling first.
 Before upgrading, read the [changelog](../CHANGELOG.md): it has each version's changes and upgrade notes.
 
 Updating to 0.6.3 from an earlier version: 0.6.3 is the first version signed with a Developer ID, so the keychain
@@ -59,6 +66,6 @@ cd AllInOneIME
 make install
 ```
 
-`make install` downloads librime and the rime-ice dictionaries and verifies them, builds, and installs into the same places; you add it to your input sources the same way.
-The app it installs has no Chinese dictionaries (they're the Chinese language pack): an install that had them keeps them as the pack; otherwise `make install-pack` installs the pack from the checkout's dictionaries, without a download.
+`make install` downloads librime and the app's Zhuyin, Wubi and shape code data and verifies them, builds, and installs into the same places; you add it to your input sources the same way.
+The app it installs has no Chinese dictionaries (they're the Chinese language pack): an install that had them keeps them as the pack; otherwise add Chinese in Settings → Common, which downloads the pack, as with the released app.
 `make status` shows the installed version (`version:`) and whether it's in your input sources (`listed:`). To uninstall: `make uninstall`.

@@ -13,137 +13,88 @@ extension CandidateView {
         var selectedInk: NSColor
         var selectedComment: NSColor
         var selectedKeycapFill: NSColor
+        var quiet: NSColor
     }
 
     static func palette(appearance: NSAppearance, increaseContrast: Bool) -> Palette {
         let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        var accent = NSColor.controlAccentColor, panel = background, ink = accent, secondary = NSColor.secondaryLabelColor
-        appearance.performAsCurrentDrawingAppearance {
-            accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-            panel = background.usingColorSpace(.sRGB) ?? .white
-            ink = accentInk(dark: dark)
-            secondary = NSColor.secondaryLabelColor.usingColorSpace(.sRGB) ?? .gray
+        let fill = NSColor(PanelLight.chosenFill(dark: dark, strong: increaseContrast))
+        let ink = NSColor(PanelLight.chosenInk), keycap = NSColor(PanelLight.chosenKeycap)
+        guard !increaseContrast else {
+            return Palette(rowComment: .labelColor, pillNumber: .labelColor, footerColor: .labelColor, selectedFill: fill,
+                           selectedBorder: .controlAccentColor, selectedBorderWidth: 1, selectedInk: ink, selectedComment: ink,
+                           selectedKeycapFill: keycap, quiet: .secondaryLabelColor)
         }
-        let tint = selectionTint(accent: accent, background: panel, dark: dark)
-        let keycap = shaded(accent, role: 2, accent: accent, dark: dark, step: 0.02, toward: .black) {
-            NSColor.white.contrastRatio(over: $0) >= Metrics.selectedContrast
-        }
-        guard increaseContrast else {
-            let highlight = panel.withAlphaComponent(1).blended(withFraction: tint.alpha, of: tint.color) ?? panel
-            let comment = highlight.blended(withFraction: secondary.alphaComponent, of: secondary.withAlphaComponent(1)) ?? secondary
-            return Palette(rowComment: .secondaryLabelColor, pillNumber: .secondaryLabelColor, footerColor: .secondaryLabelColor,
-                           selectedFill: tint.color.withAlphaComponent(tint.alpha), selectedBorder: nil, selectedBorderWidth: 0,
-                           selectedInk: readableInk(ink, over: highlight, accent: accent, dark: dark),
-                           selectedComment: shaded(comment, role: 1, accent: accent, dark: dark, step: 0.02) {
-                               $0.contrastRatio(over: highlight) >= Metrics.selectedContrast
-                           }, selectedKeycapFill: keycap)
-        }
-        let solid = panel.withAlphaComponent(1).blended(withFraction: min(tint.alpha + 0.15, 0.7), of: tint.color) ?? tint.color
-        return Palette(rowComment: .labelColor, pillNumber: .labelColor, footerColor: .labelColor, selectedFill: solid, selectedBorder: .controlAccentColor,
-                       selectedBorderWidth: 1, selectedInk: .labelColor, selectedComment: .labelColor, selectedKeycapFill: keycap)
+        let quiet = seesThrough ? groundedQuiet : quietText
+        return Palette(rowComment: quiet, pillNumber: quiet, footerColor: quiet, selectedFill: fill, selectedBorder: nil, selectedBorderWidth: 0,
+                       selectedInk: ink, selectedComment: NSColor(PanelLight.chosenQuiet(dark: dark)), selectedKeycapFill: keycap, quiet: quiet)
     }
 
-    static func selectionTint(accent: NSColor, background: NSColor, dark: Bool) -> (color: NSColor, alpha: CGFloat) {
-        let key = tintKey(accent, dark: dark)
-        if let tint = tints[key] { return tint }
-        var tint = (color: accent, alpha: CGFloat(0.5))
-        search: for shade in stride(from: CGFloat(0), through: 0.9, by: 0.1) {
-            let color = shade == 0 ? accent : accent.blended(withFraction: shade, of: dark ? .white : .black) ?? accent
-            for alpha in stride(from: dark ? CGFloat(0.28) : 0.14, through: 0.5, by: 0.01)
-            where color.withAlphaComponent(alpha).contrastRatio(over: background) >= 1.6 {
-                tint = (color, alpha)
-                break search
-            }
-        }
-        tints[key] = tint
-        return tint
-    }
-
-    struct TintKey: Hashable {
-        var accent: [CGFloat]
-        var dark: Bool
-        var role = 0
-    }
-    static var tints: [TintKey: (color: NSColor, alpha: CGFloat)] = [:]
-    static var inks: [TintKey: NSColor] = [:]
-
-    static func readableInk(_ ink: NSColor, over highlight: NSColor, accent: NSColor, dark: Bool) -> NSColor {
-        shaded(ink, role: 0, accent: accent, dark: dark, step: 0.05) { $0.contrastRatio(over: highlight) >= Metrics.readableContrast }
-    }
-
-    static func shaded(_ base: NSColor, role: Int, accent: NSColor, dark: Bool, step: CGFloat, toward: NSColor? = nil,
-                       reaches: (NSColor) -> Bool) -> NSColor {
-        let key = tintKey(accent, dark: dark, role: role)
-        if let made = inks[key] { return made }
-        let target = toward ?? (dark ? .white : .black)
-        var made = target
-        for fraction in stride(from: CGFloat(0), through: 1, by: step) {
-            let candidate = fraction == 0 ? base : base.blended(withFraction: fraction, of: target) ?? base
-            if reaches(candidate) {
-                made = candidate
-                break
-            }
-        }
-        inks[key] = made
-        return made
-    }
-
-    static func tintKey(_ accent: NSColor, dark: Bool, role: Int = 0) -> TintKey {
-        TintKey(accent: [accent.redComponent, accent.greenComponent, accent.blueComponent], dark: dark, role: role)
+    static func onChosenBlock(_ chosen: Bool, _ body: () -> Void) {
+        guard chosen, let light = NSAppearance(named: .aqua) else { return body() }
+        light.performAsCurrentDrawingAppearance(body)
     }
 
     func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
+        guard !layout.frame.isEmpty else { return }
+        let chosen = index == model.highlighted
+        Self.onChosenBlock(chosen) { drawRowContent(row, index: index, layout: layout, dark: dark && !chosen) }
+        if layout.header { growth(index).drawLeading { drawHeaderRule(layout) } }
+    }
+
+    private func drawHeaderRule(_ layout: RowLayout) {
+        let lineY = layout.frame.maxY + Metrics.headerRowGap / 2
+        Self.hairline(y: lineY - 0.25, from: layout.frame.minX + Metrics.rowInsetX, to: layout.frame.maxX - Metrics.rowInsetX)
+    }
+
+    private func drawRowContent(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         if let chatLook, row.chatLine != nil { return chatLook.drawRow(self, row, index: index, layout: layout, dark: dark) }
         let highlighted = index == model.highlighted
-        let placed = placedRow(index)
-        drawLabel(row, layout: layout, highlighted: highlighted, scale: placed?.parts.scale ?? 1, dark: dark)
-        if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: dark) }
-        if let parts = layout.parts, let placed {
-            drawFirstLine(row, parts: parts, placed: placed, layout: layout, highlighted: highlighted)
-        } else {
-            drawWholeText(row, layout: layout, highlighted: highlighted)
+        let growth = growth(index)
+        growth.drawLeading {
+            drawLabel(row, layout: layout, highlighted: highlighted, dark: dark)
+            if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: isDark) }
+            if layout.parts != nil, let rest = restParts(index) {
+                drawFirstLine(row, rest: rest, layout: layout, highlighted: highlighted)
+            } else {
+                drawWholeText(row, layout: layout, highlighted: highlighted)
+            }
         }
         guard !model.horizontal else { return }
-        drawTrailing(row, layout: layout, highlighted: highlighted, dark: dark)
+        growth.drawTrailing { drawTrailing(row, layout: layout, highlighted: highlighted, dark: dark) }
     }
 
     func drawnFrame(_ layout: RowLayout) -> NSRect {
         layout.header ? NSRect(x: layout.frame.minX, y: layout.frame.minY, width: layout.frame.width, height: layout.frame.height + Metrics.headerRowGap) : layout.frame
     }
 
-    private func drawLabel(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, scale: CGFloat, dark: Bool) {
+    private func drawLabel(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, dark: Bool) {
         if layout.header {
-            if layout.labelFrame.width > 0 { Self.drawSymbol("arrow.turn.down.left", in: layout.labelFrame, pointSize: 11, color: .secondaryLabelColor, dark: dark) }
-            let lineY = layout.frame.maxY + Metrics.headerRowGap / 2
-            Self.hairline(y: lineY - 0.25, from: layout.frame.minX + Metrics.rowInsetX, to: layout.frame.maxX - Metrics.rowInsetX)
+            if layout.labelFrame.width > 0 { Self.drawSymbol("arrow.turn.down.left", in: layout.labelFrame, pointSize: 11, color: quietInk(selected: highlighted), dark: dark) }
             return
         }
         guard !row.label.isEmpty else { return }
-        let centre = NSPoint(x: layout.labelFrame.midX, y: layout.labelFrame.midY)
-        Self.scaling(scale, about: centre) {
-            if Self.isKey(row.label) {
-                let fill = highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06)
-                Self.drawKeycap(row.label, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
-                                textColor: highlighted ? .white : .secondaryLabelColor)
-            } else {
-                let mark = NSAttributedString(string: row.label, attributes: [.font: Fonts.label, .foregroundColor: NSColor.secondaryLabelColor])
-                let size = mark.size()
-                mark.draw(at: NSPoint(x: centre.x - size.width / 2, y: centre.y - size.height / 2))
-            }
+        if Self.isKey(row.label) {
+            let fill = highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06)
+            Self.drawKeycap(row.label, in: layout.labelFrame, font: Fonts.label, radius: Metrics.keycapRadius, fill: fill,
+                            textColor: highlighted ? .white : Self.quietNow)
+        } else {
+            let mark = NSAttributedString(string: row.label, attributes: [.font: Fonts.label, .foregroundColor: quietInk(selected: highlighted)])
+            let size = mark.size()
+            mark.draw(at: NSPoint(x: layout.labelFrame.midX - size.width / 2, y: layout.labelFrame.midY - size.height / 2))
         }
     }
 
-    private func drawFirstLine(_ row: PanelModel.Row, parts: RowParts, placed: PlacedRow, layout: RowLayout, highlighted: Bool) {
+    private func drawFirstLine(_ row: PanelModel.Row, rest: MagnifiedParts, layout: RowLayout, highlighted: Bool) {
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
-        let text = primaryText(row, header: layout.header, selected: highlighted)
-        let width = highlighted ? parts.selectedWidth : parts.regularWidth
-        let left = parts.centred ? placed.anchor.x - width / 2 : layout.textFrame.minX
-        let box = NSRect(x: left, y: layout.textFrame.minY, width: ceil(width) + 4, height: ceil(parts.line.height) + 4)
-        Self.scaling(placed.parts.scale, about: placed.anchor) { text.draw(with: box, options: options) }
-        if let rect = placed.parts.description, let shown = placed.parts.descriptionText {
+        let whole = primaryText(row, header: layout.header, selected: highlighted)
+        let text = layout.cut.map { Self.fitted(whole, width: $0) } ?? whole
+        let box = NSRect(x: rest.primary.minX, y: rest.primary.minY, width: ceil(rest.primary.width) + 4, height: ceil(rest.primary.height) + 4)
+        text.draw(with: box, options: options)
+        if let rect = rest.description, let shown = rest.descriptionText {
             commentText(shown, selected: highlighted).draw(with: NSRect(x: rect.minX, y: rect.minY, width: rect.width + 4, height: rect.height + 4), options: options)
         }
-        if let rect = placed.parts.secondLine, let second = secondText(layout.drawn ?? row, header: layout.header, selected: highlighted) {
+        if let rect = rest.secondLine, let second = secondText(layout.drawn ?? row, header: layout.header, selected: highlighted) {
             second.draw(with: NSRect(x: rect.minX, y: rect.minY, width: Metrics.maxTextWidth, height: rect.height + 4), options: options)
         }
     }
@@ -158,10 +109,9 @@ extension CandidateView {
     }
 
     private func drawTrailing(_ row: PanelModel.Row, layout: RowLayout, highlighted: Bool, dark: Bool) {
-        let accent = NSColor.controlAccentColor
         let right = layout.frame.maxX - Metrics.rowInsetX
         if layout.header, let action = row.action {
-            let word = NSAttributedString(string: action, attributes: [.font: Fonts.comment, .foregroundColor: NSColor.secondaryLabelColor])
+            let word = NSAttributedString(string: action, attributes: [.font: Fonts.comment, .foregroundColor: quietInk(selected: highlighted)])
             let size = word.size()
             word.draw(at: NSPoint(x: right - size.width, y: layout.lineMidY - size.height / 2))
             let keyWidth = Self.smallKeycapWidth(row.label)
@@ -169,9 +119,9 @@ extension CandidateView {
                              width: keyWidth, height: Metrics.smallKeycapHeight)
             Self.drawKeycap(row.label, in: key, font: Fonts.key, radius: 4.5,
                             fill: highlighted ? palette.selectedKeycapFill : NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06),
-                            textColor: highlighted ? .white : .secondaryLabelColor)
+                            textColor: highlighted ? .white : Self.quietNow)
         } else if let tag = row.tag {
-            let (fill, ink) = Self.tagColors(tag.tint, dark: dark)
+            let (fill, ink) = tagColors(tag.tint, selected: highlighted, dark: dark)
             let label = NSAttributedString(string: tag.text, attributes: [.font: Fonts.tag, .foregroundColor: ink])
             let size = label.size()
             let pill = NSRect(x: right - ceil(size.width) - 2 * Metrics.tagInsetX, y: (layout.lineMidY - Metrics.tagHeight / 2).rounded(),
@@ -183,20 +133,29 @@ extension CandidateView {
             let keyWidth = Self.smallKeycapWidth("⏎")
             let key = NSRect(x: right - keyWidth, y: (layout.lineMidY - Metrics.smallKeycapHeight / 2).rounded(),
                              width: keyWidth, height: Metrics.smallKeycapHeight)
-            Self.drawKeycap("⏎", in: key, font: Fonts.key, radius: 4.5, fill: accent.withAlphaComponent(dark ? 0.22 : 0.12),
-                            textColor: ink, stroke: accent.withAlphaComponent(0.45))
+            Self.drawKeycap("⏎", in: key, font: Fonts.key, radius: 4.5, fill: ink.withAlphaComponent(0.08), textColor: ink,
+                            stroke: ink.withAlphaComponent(0.3))
             let word = NSAttributedString(string: action, attributes: [.font: Fonts.action, .foregroundColor: ink])
             let size = word.size()
             word.draw(at: NSPoint(x: key.minX - 5 - size.width, y: layout.lineMidY - size.height / 2))
         }
     }
 
+    static func accentInk(dark: Bool) -> NSColor {
+        let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .controlAccentColor
+        return dark ? accent.blended(withFraction: 0.25, of: .white) ?? accent : accent.blended(withFraction: 0.2, of: .black) ?? accent
+    }
+
     func drawFooter(dark: Bool) {
         let inset = Metrics.padding + Metrics.rowInsetX
         Self.hairline(y: footerY, from: inset, to: bounds.width - inset)
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
-        var right = bounds.width - inset
-        if let detail = model.detail {
+        drawSettingsButton(dark: dark)
+        var right = settingsFrame.map { $0.minX - SettingsButtonMetrics.gap } ?? bounds.width - inset
+        if let more = model.detailHint {
+            drawHint(more, at: NSPoint(x: right - Self.hintWidth(more), y: midY), dark: dark)
+            right -= Self.hintWidth(more) + 16
+        } else if let detail = model.detail {
             let text = NSAttributedString(string: detail, attributes: [.font: Fonts.detail, .foregroundColor: palette.footerColor])
             let size = text.size()
             text.draw(at: NSPoint(x: right - size.width, y: midY - size.height / 2))
@@ -254,12 +213,12 @@ extension CandidateView {
     }
 
     static func hoverFill(dark: Bool) -> NSColor {
-        NSColor.controlAccentColor.withAlphaComponent(dark ? 0.12 : 0.07)
+        NSColor(white: dark ? 1 : 0, alpha: dark ? PanelLight.hover.dark : PanelLight.hover.light)
     }
 
     private static func drawSmallKeycap(_ key: String, in frame: NSRect, dark: Bool) {
         drawKeycap(key, in: frame, font: Fonts.key, radius: 4.5, fill: NSColor.labelColor.withAlphaComponent(dark ? 0.06 : 0.03),
-                   textColor: .secondaryLabelColor, stroke: NSColor.labelColor.withAlphaComponent(dark ? 0.28 : 0.2))
+                   textColor: Self.quietNow, stroke: NSColor.labelColor.withAlphaComponent(dark ? 0.28 : 0.2))
     }
 
     static func drawKeycap(_ key: String, in frame: NSRect, font: NSFont, radius: CGFloat, fill: NSColor, textColor: NSColor,
@@ -280,33 +239,6 @@ extension CandidateView {
     static func hairline(y: CGFloat, from left: CGFloat, to right: CGFloat) {
         NSColor.separatorColor.setFill()
         NSRect(x: left, y: y, width: right - left, height: 0.5).fill()
-    }
-
-    private static func tagColors(_ tint: String, dark: Bool) -> (fill: NSColor, ink: NSColor) {
-        if let colors = tagColorsMade[TagTint(tint: tint, dark: dark)] { return colors }
-        let colors = makeTagColors(tint, dark: dark)
-        tagColorsMade[TagTint(tint: tint, dark: dark)] = colors
-        return colors
-    }
-
-    private struct TagTint: Hashable {
-        var tint: String
-        var dark: Bool
-    }
-    private static var tagColorsMade: [TagTint: (fill: NSColor, ink: NSColor)] = [:]
-
-    private static func makeTagColors(_ tint: String, dark: Bool) -> (fill: NSColor, ink: NSColor) {
-        let hue: NSColor? = switch tint {
-        case "POLISH": .systemOrange
-        case "CONCISE": .systemGreen
-        case "FORMAL": .systemIndigo
-        default: nil
-        }
-        guard let hue = hue?.usingColorSpace(.sRGB) else {
-            return (NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.06), .secondaryLabelColor)
-        }
-        let ink = dark ? hue.blended(withFraction: 0.3, of: .white) ?? hue : hue.blended(withFraction: 0.42, of: .black) ?? hue
-        return (hue.withAlphaComponent(dark ? 0.24 : 0.14), ink)
     }
 
     private static func drawSymbol(_ name: String, in frame: NSRect, pointSize: CGFloat, color: NSColor, dark: Bool) {
@@ -330,17 +262,16 @@ extension CandidateView {
             return
         }
         if let emoji = icon.emoji {
-            let text = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8)])
+            let text = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8), .foregroundColor: NSColor.labelColor])
             let size = text.size()
             text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
             return
         }
-        let panel = NSColor(white: 0.995, alpha: 1)
-        let tile = dark ? icon.color.withAlphaComponent(0.26) : panel.blended(withFraction: 0.15, of: icon.color) ?? icon.color.withAlphaComponent(0.15)
-        tile.setFill()
+        let tone = icon.lightTone(dark: dark), ink = NSColor(tone.ink)
+        NSColor(tone.ground).setFill()
         NSBezierPath(roundedRect: frame, xRadius: frame.width * 0.28, yRadius: frame.height * 0.28).fill()
-        guard let image = symbol(icon.symbol, pointSize: frame.height * 0.52, color: icon.color, dark: dark, inked: true)
-                ?? symbol("command", pointSize: frame.height * 0.52, color: icon.color, dark: dark, inked: true) else { return }
+        guard let image = symbol(icon.symbol, pointSize: frame.height * 0.52, color: ink, dark: dark, cutOut: true)
+                ?? symbol("command", pointSize: frame.height * 0.52, color: ink, dark: dark, cutOut: true) else { return }
         let size = image.size
         let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
         image.draw(in: NSRect(origin: origin, size: size), from: .zero, operation: .sourceOver, fraction: 1,
@@ -362,8 +293,4 @@ extension CandidateView {
             text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
         }
     }
-}
-
-extension CandidateView.Metrics {
-    static let selectedContrast: CGFloat = 4.8
 }

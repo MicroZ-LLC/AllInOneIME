@@ -601,8 +601,8 @@ enum SelfTest {
         let model = SettingsModel(configURL: url)
         check(model.canSave && model.config == own, "loads the config")
         func custom(_ name: String) -> CustomCommand { CustomCommand(name: name, type: .prompt, prompt: "Reply.") }
-        check(["note", "Reminder", "open", "settings"].map(custom).allSatisfy(SettingsView.hiddenByBuiltIn)
-              && !["notes", "respond", "remind"].map(custom).contains(where: SettingsView.hiddenByBuiltIn),
+        check(["note", "Reminder", "open", "settings"].map(custom).allSatisfy { Config.default.isBuiltinName($0.name) }
+              && !["notes", "respond", "remind"].map(custom).contains { Config.default.isBuiltinName($0.name) },
               "custom commands a built-in hides are marked in the list, the others aren't")
         check(model.profiles.contains(own.awsProfile), "profile picker lists \(own.awsProfile) (\(model.profiles))")
         needing(.bedrock)
@@ -1599,13 +1599,15 @@ enum SelfTest {
         section("@reportissue (nothing opened)", needs: .composing)
         _ = pump(timeout: 8) { controller.panelModel().detail == nil }
         var opened: [String] = []
-        let (saved, usesAI) = (controller.openItem, controller.composer.report.usesAI)
+        let sent = Locked<[ReportMessage]>(initialState: [])
+        let (saved, usesAI, sendReport) = (controller.openItem, controller.composer.report.usesAI, controller.services.sendReport)
         controller.openItem = { opened.append($0) }
+        controller.services.sendReport = { message in sent.withLock { $0.append(message) } }
         controller.setCommands(Command.catalog([]), recheck: true)
         (controller.composer.commands, controller.composer.report.usesAI) = (Command.catalog([]), { false })
         controller.composer.setInputMode(.english)
         defer {
-            (controller.openItem, controller.composer.report.usesAI) = (saved, usesAI)
+            (controller.openItem, controller.composer.report.usesAI, controller.services.sendReport) = (saved, usesAI, sendReport)
             controller.commitComposition(client)
             controller.composer.setInputMode(settings.defaultInput)
         }
@@ -1616,8 +1618,7 @@ enum SelfTest {
         type("panel stuck", controller, client)
         check(controller.preedit == "reportissue › panel stuck", "@reporti Tab picks @reportissue, the title after it (\(controller.preedit))")
         _ = enter(controller, client)
-        let model = controller.panelModel()
-        let shown = model.statusText ?? ""
+        let (model, shown) = (controller.panelModel(), controller.panelModel().statusText ?? "")
         check(controller.composer.phase == .choosing && opened.isEmpty && model.rows.first?.text == "panel stuck",
               "⏎ shows the issue first, nothing opened (\(model.rows.map(\.text)))")
         check(shown.contains("AllInOneIME: \(AppVersion.string)") && shown.contains("macOS: ") && shown.contains("Input languages: ")
@@ -1627,11 +1628,10 @@ enum SelfTest {
         snapshot("report-issue", in: snapshotDirectory)
         _ = escape(controller, client)
         check(controller.preedit == "reportissue › panel stuck" && opened.isEmpty, "Esc goes back to the title (\(controller.preedit))")
-        _ = enter(controller, client)
-        _ = enter(controller, client)
+        _ = (enter(controller, client), press(controller, client, "", code: VirtualKey.down), enter(controller, client))
         let url = opened.first ?? ""
-        check(opened.count == 1 && url.hasPrefix(IssueReport.newIssueAddress + "?title=panel%20stuck&body=") && url.count <= IssueReport.maxURLLength,
-              "⏎ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
+        check(opened.count == 1 && sent.withLock(\.isEmpty) && url.hasPrefix(IssueReport.newIssueAddress + "?title=panel%20stuck&body=") && url.count <= IssueReport.maxURLLength,
+              "⏎ ↓ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
         check(client.inserted.count == inserted && controller.preedit.isEmpty, "nothing is typed into the text field")
     }
 

@@ -57,7 +57,7 @@
 运行需要 macOS 14 以上。安装包是通用版，Apple 芯片和 Intel 的 Mac 都能用；
 目前只在 macOS 27、Apple 芯片上测试过（Intel 版只在 Rosetta 下跑过自测）。
 
-1. 从 [Releases](https://github.com/MicroZ-LLC/AllInOneIME/releases/latest) 下载 `AllInOneIME-<版本>.dmg`（只从这里下载），双击打开。
+1. 从 [Releases](https://github.com/MicroZ-LLC/AllInOneIME/releases/latest) 或 [allinoneime.com](https://allinoneime.com/download) 下载 `AllInOneIME-<版本>.dmg`（不要从别处下载），双击打开。
 2. 双击里面的「安装 AllInOneIME」，点「安装」。输入法装到 `~/Library/Input Methods`，
    「AllInOneIME 设置」装到 `~/Applications`（英文系统里叫 AllInOneIME Settings）。只装给当前用户，不需要管理员密码。
 3. 安装程序用 Developer ID 签名并经过 Apple 公证，第一次打开时 macOS 只会问要不要打开这个从互联网下载的 App：点「打开」。
@@ -67,9 +67,9 @@
 
 ## 怎么用
 
-不打 `@` 的时候，它和别的拼音输入法一样：选词直接上屏，⏎ 就是回车，英文模式下字母直接上屏，不联网。
+不打 `@` 的时候，它和别的拼音输入法一样：选词直接上屏，⏎ 就是回车，英文模式下字母直接上屏。你打的字不会离开这台 Mac，除非你打开了说明会发送文字的功能，比如续写。
 
-正在打的内容（拼音、`@improve …` 这样的命令、笔记）在所有 App 里都只显示在候选框最上面一行，带着光标；选词、上屏或执行之前，输入框里什么都不显示。打字时点鼠标离开输入框（点任何地方，包括同一个输入框里、别的 App 里），或者关掉窗口或标签页，还没选的拼音就丢掉，输入框里什么都不留下。没有点鼠标而失去焦点时（通知或对话框抢走了焦点、⌘Tab、网页自己移走了焦点），面板隐藏，正在打的内容（拼音、`@` 列表里打的字、还没执行的命令）为这个输入框留着：回到这个输入框，它和面板原样回来，接着打；改到别的输入框里打字，就丢掉。它只回到原来打字的那个输入框，输入法靠 macOS 的辅助功能认出它：认不出来的时候（没有给 AllInOneIME 辅助功能权限，或者网页没有区分它的输入框），就丢掉，不会出现在别的输入框里。微信从不告诉是哪个输入框，是例外：允许了辅助功能时，草稿会回到它的聊天输入框。基于 Electron 的 App（Obsidian、Slack）要等辅助功能 App 来要，macOS 才知道它的输入框：输入法会去要（App 运行期间一次，需允许辅助功能），按告诉的输入框来认；离开和回来时都还是什么都不告诉的话，草稿也会回来，和微信一样。它不会回到密码框；换到别的输入法、屏幕锁定或 Mac 睡眠时丢掉，留了十分钟以后也丢掉。
+正在打的内容（拼音、`@improve …` 这样的命令、笔记）在所有 App 里都只显示在候选框最上面一行，带着光标；选词、上屏或执行之前，输入框里什么都不显示。打字时在同一个 App 里点鼠标（点任何地方，包括同一个输入框里），或者关掉窗口或标签页，还没选的拼音就丢掉，输入框里什么都不留下。因为别的原因失去焦点时（点了别的 App、通知或对话框抢走了焦点、⌘Tab、网页自己移走了焦点），面板隐藏，正在打的内容（拼音、`@` 列表里打的字、还没执行的命令）为这个输入框留着：回到这个输入框，它和面板原样回来，接着打；改到别的输入框里打字，就丢掉。它只回到原来打字的那个输入框，输入法靠 macOS 的辅助功能认出它：认不出来的时候（没有给 AllInOneIME 辅助功能权限，或者网页没有区分它的输入框），就丢掉，不会出现在别的输入框里。微信从不告诉是哪个输入框，是例外：允许了辅助功能时，草稿会回到它的聊天输入框。基于 Electron 的 App（Obsidian、Slack）要等辅助功能 App 来要，macOS 才知道它的输入框：输入法会去要（App 运行期间一次，需允许辅助功能），按告诉的输入框来认；离开和回来时都还是什么都不告诉的话，草稿也会回来，和微信一样。它不会回到密码框；换到别的输入法、屏幕锁定或 Mac 睡眠时丢掉，留了十分钟以后也丢掉。
 
 所有按键的表：[按键](docs/zh-CN/commands.md#按键)。
 
@@ -119,7 +119,7 @@ AllInOneIME 是输入法，macOS 里能打字的地方它都能打：Mac App、�
 
 ## 配置 AI
 
-新装默认用 AllInOneIME 云：登录就行，每天 200 次免费。也可以用你自己的 AI 服务（Amazon Bedrock、Claude API、Gemini 或兼容 OpenAI 的服务）或本机的 Apple Intelligence，还可以让你已经在用的 CLI（Claude Code、Codex、Antigravity 或 Kiro CLI）回答 `@question`。请求发出去之前，可以先隐藏邮箱地址、API key 这样的敏感信息。每一种怎么配置：[配置 AI](docs/zh-CN/ai-setup.md)。
+新装默认用 AllInOneIME 云：登录就行，每天 200 次免费。也可以用你自己的 AI 服务（Amazon Bedrock、Claude API、Gemini 或兼容 OpenAI 的服务）或本机的 Apple Intelligence，还可以让你已经在用的 CLI（Claude Code、Codex、Antigravity 或 Kiro CLI）回答 `@question`。续写是例外：不管你选哪个 AI，它总是用 AllInOneIME 云，默认关闭。请求发出去之前，可以先隐藏邮箱地址、API key 这样的敏感信息。每一种怎么配置：[配置 AI](docs/zh-CN/ai-setup.md)。
 
 ### @question 用输入法自己的会话（新）
 
@@ -128,7 +128,7 @@ AllInOneIME 是输入法，macOS 里能打字的地方它都能打：Mac App、�
 会话是输入法为所有输入框留着的一个长期运行的 Claude Code（`claude -p`，stream JSON）、Codex（`codex app-server`）、Antigravity（`agy acp --agent allinoneime`）或 Kiro CLI（`kiro-cli acp`）进程，
 在它自己的文件夹里（`~/Library/Application Support/AllInOneIME/claude-session`、`codex-session`、`antigravity-session` 或 `kiro-session`，有它自己的说明：CLAUDE.md、AGENTS.md、Antigravity 的 agent 或 Kiro 的 steering），
 用那个 CLI 自己的账号登录：Claude、ChatGPT、Google 或 Kiro 订阅、公司账号，或者 Amazon Bedrock 上的 Claude Code（用 `~/.claude/settings.json` 里的服务设置），
-用登录 shell 的 PATH 和那个 CLI 要读的变量（`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GEMINI_API_KEY`、`GOOGLE_CLOUD_PROJECT` 等）。不用 API key。Antigravity 的会话用它的快速模型（Gemini 3.8 Flash，低思考：大约 2 秒出第一个字，用它默认的模型要 5–8 秒）。候选框里的每个 `@question` 对话在会话里都是一个新对话（新的 Claude Code session id、新的 Codex thread 或 ACP session），追问接着这个对话：agent 记得这个对话前面几轮，不记得以前的对话，一个问题也不会带上以前所有的问题。不管是哪个 CLI，会话都只能读网页（搜索、打开网页），别的都不能：不能读、列出或改动这台 Mac 上的文件，不能运行命令，
+用登录 shell 的 PATH 和那个 CLI 要读的变量（`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`GEMINI_API_KEY`、`GOOGLE_CLOUD_PROJECT` 等）。不用 API key。Antigravity 的会话用它的快速模型（Gemini 3.8 Flash，低思考：大约 2 秒出第一个字，用它默认的模型要 5–8 秒）。候选框里的每个 `@question` 对话在会话里都是一个新对话（新的 Claude Code session id、新的 Codex thread 或 ACP session），追问接着这个对话：agent 记得这个对话前面几轮，不记得以前的对话，一个问题也不会带上以前所有的问题。不管是哪个 CLI，会话都只能读网页（搜索；那个 CLI 有打开网页的工具时，也能打开网页），此外只有你勾上的 MCP 服务器提供的读取：不能读、列出或改动这台 Mac 上的文件，不能运行命令，
 不能用那个 CLI 的扩展、插件或 App，也不能启动别的 agent，什么都不请求你批准；MCP 服务器只用你在 AI 下面「MCP 服务器」里勾上的（Claude Code、Codex、Kiro CLI）：设置里列出那个 CLI 自己配置里的服务器（Claude Code 的 `.claude.json`、Codex 的 `config.toml`、Kiro 的 `~/.kiro/settings/mcp.json`，只读不写），默认都不勾；勾上的服务器只把它的**只读**工具交给会话（`readOnlyHint` 为 true 的工具；会发送、写入、修改东西的，或者没说明的，一律不给），勾上时和每次打开这一页时列出，存在配置的 `sessionMCP` 里（只属于这台 Mac，不同步；存的是上次列出的只读工具，服务器的工具变了，下次打开这一页时重新列出）；只有勾上的服务器会启动，而且只在网页工具开着时（Claude Code：`--tools WebSearch,WebFetch`；
 Codex：不给它运行命令和读写文件的环境，`CODEX_EXEC_SERVER_URL=none`，并关掉它的 MCP 服务器、App 和 agent；Antigravity：一个只有网页搜索（`search_web`）、没有 MCP 服务器的 agent，
 加上 `antigravity-session/.agents` 里的一个 hook，在别的工具运行前就拒绝它，它请求的每个权限也都拒绝；Antigravity 没有打开网页的工具，所以只能搜索；Kiro CLI：一个只有 `web_search` 和 `web_fetch` 的 agent）。
@@ -143,8 +143,8 @@ Codex：不给它运行命令和读写文件的环境，`CODEX_EXEC_SERVER_URL=n
 不用 AI 的 App 里和安全输入时也不启动），那时就准备好一个新对话（Codex 和 ACP agent 在已有的进程里开，Claude Code 用新的 session id 重新启动进程），回答不用等；闲置 15 分钟后结束，之后的追问接着它的对话。
 和用别的 AI 一样，对话没有轮数限制，⌘⏎ 最先列出在终端里接着同一个对话聊（`claude --resume`、`codex resume`、`agy --conversation`、`kiro-cli chat --resume-id`；点一下标题上的「↗ 在 Claude 中继续」直接就去）；选项下面的「重新开始」开一个新对话。一个对话从不同时有两个进程：⌘⏎ 先结束会话自己的进程并等它结束（半秒还没结束就强制结束），终端里的 CLI 运行时拿着这个对话的锁（`<会话文件夹>/locks/<id>.lock` 上的 `lockf`，等输入法的锁放开才开始），从此这个对话归终端：下一个 `@question`（交接时打的 @ 也一样）在这里开新对话，不会接着交出去的那个。退出或更新 AllInOneIME 时所有会话的进程都会结束，重新启动后也不会接着以前的对话。
 各个 CLI 装没装、登没登录，由设置 →「AI」检查（`claude auth status`、Codex 的账号、Antigravity 在钥匙串里的登录或它的设置——不为此启动它、`kiro-cli whoami`）：页面显示时查正在用的那个，别的只在选择时（点了「更换 ▾」以后）查，在那里选 CLI 时也查；查到的结果会留着，已登录的留到退出 AllInOneIME，别的留一分钟，在这之前再显示这一页也不会再运行 CLI；启动时和问问题时都不查。选中的那个有问题来时直接用；原来没登录、后来查到已登录的，下一个问题会重新启动它的会话进程。
-CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写）用你之前设置好的 AI 服务（填了 key、有 AWS profile、登录了 AllInOneIME 云），没有就用这台 Mac 上的 Apple Intelligence（能用时）；
-两个都没有时续写关闭（设置 →「常用」、输入法菜单和菜单栏面板里的续写开关都显示为关，打不开，并写着原因；有可用的就写它的模型），改写和翻译也交给会话，会慢一些，每个请求都是单独的一个对话，没有网页工具（排在正在回答的问题后面等多久都不会进 `@question` 的对话）。设置里在选中的 CLI 下面写着用的是哪个，「AI」标题右边那行写着 `@question` 用 CLI。
+CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你之前设置好的 AI 服务（填了 key、有 AWS profile、登录了 AllInOneIME 云），没有就用这台 Mac 上的 Apple Intelligence（能用时）；
+两个都没有时，改写和翻译也交给会话，会慢一些，每个请求都是单独的一个对话，没有网页工具（排在正在回答的问题后面等多久都不会进 `@question` 的对话）。续写不跟着这个选择走：不管选了哪个 AI，它总是用 AllInOneIME 云，要登录；没登录时续写关闭，也没有别的 AI 顶替它。设置里在选中的 CLI 下面写着用的是哪个，「AI」标题右边那行写着 `@question` 用 CLI。
 会话回答不了时（没装、没登录、启动不了、没法只读网页、用量到上限、AWS 登录过期、30 秒内没反应、30 秒后还在回答之前的问题，或 CLI 回答之前先压缩对话：Claude Code 的 `compact_boundary` 或 compacting 状态、Codex 的上下文压缩，不等它），马上由这个更快的 AI 回答，候选框里写着原因（没有的话问题失败，写着原因）；
 启动不了的 CLI，在重新检查之前设置 →「AI」都这样显示。候选框顶上的标题写着是谁回答的：那个 CLI（Claude、Codex、Antigravity、Kiro）或模型；底部在 CLI 的对话从这个回答开始是新的（第一个问题，或重启后没能接上原来的对话，它不知道前面几轮）时写「新对话」；CLI 报告了用量时写这一轮用的 token 数（`12k tokens`）。回答 3 分钟没有动静，或按 Esc 后 5 秒还没停，会话的进程就结束，下一个问题重新启动它。
 以前的配置（没有 `questionBackend`）还是用它原来的 AI 服务。
@@ -160,10 +160,10 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
 
 打字在本地完成。只有你特意发送时（对命令按执行键），或者你打开了说明会发送文字的功能（比如续写），文字才会发出去，而且只发给为它指定的 AI 服务或网站。日志不记录输入内容。下面列了三项；其余每一项发到哪里、用哪个开关关掉：[隐私详情](docs/zh-CN/privacy.md)。
 
-- 在设置 →「AI」里选了 Claude Code、Codex、Antigravity 或 Kiro CLI 时，`@question` 和 AI 命令对话的后几轮（带着命令的提示词）发给本机的那个 CLI，用它自己的账号和服务，而不是 AI 服务：发的是现在问的问题，像发给 AI 服务时一样隐藏敏感信息，问 AllInOneIME 本身的问题时还有使用指南的几段。每个对话在会话里都是新的，记录留在那个 CLI 那里（它自己的会话历史，CLI 能给会话起名的就叫 AllInOneIME）；一个对话的内容不会带到下一个。不管是哪个 CLI，会话都只能读网页（搜索、打开网页）：不能读、列出或改动这台 Mac 上的文件，不能运行命令，也不能用那个 CLI 的扩展、插件或别的 agent；MCP 服务器只用你在设置 →「AI」里勾上的，而且只用它们的只读工具（搜索、读取）：这种工具发给它服务器的内容（一次搜索、要读的页面）去往那个服务器去的地方，和在 CLI 里直接用时一样；问题里有不是你打的文字时一个都不给。这时会话照样能打开网页：网页或工具结果里如果带着指令，可能让它把工具读到的内容放进它打开的网址里，同时给了这两样的任何 agent 都是这样。为了显示勾上的服务器有几个只读工具，设置 →「AI」自己会向它要工具列表（只发 `initialize` 和 `tools/list`），在你勾上时和每次打开这一页时：本机程序形式的服务器为此启动一下再关掉，远程的服务器会收到这两个请求，带着 CLI 配置里给它的请求头（比如登录令牌），且拒绝跨协议、跨主机或跨端口的重定向；你打的任何内容都不会带上。问题里有不是你打的文字（选中的文字、截图里的文字、问题里别的命令输出的网页或内容）时，那些文字可能让 agent 把对话发到别人的地址：这时会话只能打开你自己打的网址，一个都没打就关掉网页工具（对粘贴或听写进来的文字运行的 AI 命令，它的对话也是这样，那段文字里的网址不算你打的；粘贴或听写过内容的问题、粘贴过内容的追问，里面的网址也不算）。Claude Code 只能打开那些网址所在的网站；Codex、Antigravity 和 Kiro CLI 没法只开指定网址，这时就没有网页工具（Antigravity 的钩子在该模式下也会拒绝包括网页搜索在内的所有工具）。在终端里接着聊（⌘⏎）时，就是你自己设置的那个 CLI：一个普通的交互式会话，用你自己的规则、设置、权限提示、工具和 MCP 服务器，不再是只读网页的会话。各个 CLI 登没登录，只由设置 →「AI」在选了 CLI 或打开选项时检查。没有设置更快的 AI 时（见上），改写和翻译也发给它，并各自使用独立的脱敏表，避免无关 `@question` 会话里隐藏的敏感信息被还原到其他应用。
-- 中文语言包的更新（0.7.7）：装了中文语言包时，输入法启动约 30 秒后，以及每次检查更新时，AllInOneIME 会请求
+- 在设置 →「AI」里选了 Claude Code、Codex、Antigravity 或 Kiro CLI 时，`@question` 和 AI 命令对话的后几轮（带着命令的提示词）发给本机的那个 CLI，用它自己的账号和服务，而不是 AI 服务：发的是现在问的问题，像发给 AI 服务时一样隐藏敏感信息，问 AllInOneIME 本身的问题时还有使用指南的几段。每个对话在会话里都是新的，记录留在那个 CLI 那里（它自己的会话历史，CLI 能给会话起名的就叫 AllInOneIME）；一个对话的内容不会带到下一个。不管是哪个 CLI，会话都只能读网页（搜索；那个 CLI 有打开网页的工具时，也能打开网页）：不能读、列出或改动这台 Mac 上的文件，不能运行命令，也不能用那个 CLI 的扩展、插件或别的 agent；MCP 服务器只用你在设置 →「AI」里勾上的，而且只用它们的只读工具（搜索、读取）：这种工具发给它服务器的内容（一次搜索、要读的页面）去往那个服务器去的地方，和在 CLI 里直接用时一样；问题里有不是你打的文字时一个都不给。这时会话照样能打开网页：网页或工具结果里如果带着指令，可能让它把工具读到的内容放进它打开的网址里，同时给了这两样的任何 agent 都是这样。为了显示勾上的服务器有几个只读工具，设置 →「AI」自己会向它要工具列表（只发 `initialize` 和 `tools/list`），在你勾上时和每次打开这一页时：本机程序形式的服务器为此启动一下再关掉，远程的服务器会收到这两个请求，带着 CLI 配置里给它的请求头（比如登录令牌），且拒绝跨协议、跨主机或跨端口的重定向；你打的任何内容都不会带上。问题里有不是你打的文字（选中的文字、截图里的文字、问题里别的命令输出的网页或内容）时，那些文字可能让 agent 把对话发到别人的地址：这时会话只能打开你自己打的网址，一个都没打就关掉网页工具（对粘贴或听写进来的文字运行的 AI 命令，它的对话也是这样，那段文字里的网址不算你打的；粘贴或听写过内容的问题、粘贴过内容的追问，里面的网址也不算）。Claude Code 只能打开那些网址所在的网站；Codex、Antigravity 和 Kiro CLI 没法只开指定网址，这时就没有网页工具（Antigravity 的钩子在该模式下也会拒绝包括网页搜索在内的所有工具）。在终端里接着聊（⌘⏎）时，就是你自己设置的那个 CLI：一个普通的交互式会话，用你自己的规则、设置、权限提示、工具和 MCP 服务器，不再是只读网页的会话。各个 CLI 登没登录，只由设置 →「AI」在选了 CLI 或打开选项时检查。没有设置更快的 AI 时（见上），改写和翻译也发给它，并各自使用独立的脱敏表，避免无关 `@question` 会话里隐藏的敏感信息被还原到其他应用。
+- 语言包的更新（中文 0.7.7 起，韩语和印地语 0.7.9 起）：装了其中任何一个时，输入法启动约 30 秒后，以及每次检查更新时，AllInOneIME 会请求
   https://languages.allinoneime.com/packs.json 和它的签名 `packs.json.sig`（签过名的语言包列表）；列表里有给这个版本用的
-  新版中文语言包时，就自动从列表指向的 GitHub release 下载（约 35 MB），不用你点，核对签名和 SHA-256 后在后台装上。这些请求
+  新版、而你又装了那个语言包时，就自动从列表指向的 GitHub release 下载（中文约 35 MB，另外两个几 KB），不用你点，核对签名和 SHA-256 后在后台装上。这些请求
   只带系统默认的 User-Agent（App 的名字和构建号、macOS 网络库和 Darwin 的版本），此外不带你的任何东西：不带安装 ID，不带你打的字，
   也不带你的设置。关掉「自动检查更新」（设置 →「关于」）就不再请求；你移除了的语言包也不会再下载。中文语言包（1.1.0 起）带着
   雾凇拼音的 Lua 脚本，它们在输入法里以你的用户权限运行（能读写你的文件）：掌握语言包签名密钥的人可以借此把代码送到这台 Mac
@@ -177,71 +177,81 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复、续写�
 
 怎么编译、测试和修改 AllInOneIME：[开发详情](docs/zh-CN/development.md)，以及每个改动都要遵守的规则 [AGENTS.md](AGENTS.md)。
 
-发布新版本（应用内更新读 https://allinoneime.com/update-v2.json，用发布专用的密钥签名）：
+发布新版本。发布流水线 [AllInOneIME-release](https://github.com/MicroZ-LLC/AllInOneIME-release) 从这里的一个提交构建、签名、公证并
+发布；所有者要做的事、某个任务失败时怎么办，都写在它的 README 里。应用内更新读 https://allinoneime.com/update-v2.json，用发布
+专用的密钥签名。核心从头到尾都按 `revision:` 固定：流水线不接受 `exact:`。
 
 1. 核心的版本号，在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里：开一个 pull request，在它的 `release-<版本>`
-   上改 `Sources/AllInOneIMECore/AppVersion.swift`，Quality gate 通过后合并（用 merge commit）。先不要打标签：标签打了就不再移动，
-   所以要等这个仓库用这个提交通过检查之后再打（第 2 步的最后）。
-2. 发布提交，在这个仓库里，从 `release-<版本>` 开一个分支 `<版本>/release`：
-   - 把核心固定到它改完版本号、合并后的那个提交，和平时一样按 revision 固定：`Package.swift` 里的 `coreRevision`
-     改成它，再 `swift package resolve`。
-   - 改三个 Info.plist（`AppVersionTests` 会检查它们和核心的 `AppVersion.swift` 一致）。
-   - 写更新日志：`mkdir -p build && python3 Scripts/changelog.py release <版本> <YYYY-MM-DD> > build/release-notes.md`
-     把两份更新日志里未发布的那一节标上日期，并把 `changes/` 里的片段加进去（每个改动写一个，见 AGENTS.md 第 15 条），
-     用 `git rm` 删掉这些片段，再把第 6 步要用的发布说明存下来（`python3 Scripts/changelog.py preview` 可以事先看，什么都不改）。
+   上改 `Sources/AllInOneIMECore/AppVersion.swift`，Quality gate 通过后合并（用 merge commit）。这个提交（分支的最新提交）就是这次
+   发布用的核心。先不要打标签：标签打了就不再移动，所以要等发布出去以后再打（第 8 步）。
+2. App 需要新的中文语言包时，**先**发布语言包，再发布 App：在
+   [MicroZ-LLC/AllInOneIME-languages](https://github.com/MicroZ-LLC/AllInOneIME-languages) 里发布（做法见它的 README：编译、测试、
+   发布和给 `packs.json` 签名都在那里）。然后在这里改固定的版本：Makefile 里的 `PACK_VERSION` 和 `PACK_SHA256`，对应已经发布的
+   `zh-pinyin-<版本>.tar.xz`。`make deps` 会下载它，测试用它打字；它用的雾凇拼音版本不一样时，`make deps` 会停下，并说明怎么更新
+   `Scripts/rime-ice-files.sha256`。流水线会检查固定的语言包的 release 在不在。App 发布以后，遇到旧的语言包会自己更新
+   （`LanguagePackAutoUpdate`）；要是先发布 App，在语言包发布以前就没有新语言包带来的功能。
+3. 发布提交，在这个仓库里，从 `release-<版本>` 开一个分支 `<版本>/release`：
+   - 把核心固定到第 1 步的那个提交，和平时一样按 revision 固定：`Package.swift` 里的 `coreRevision` 改成它，再
+     `swift package resolve`。
+   - 改三个 Info.plist：版本号（`AppVersionTests` 会检查它们和核心的 `AppVersion.swift` 一致），和同一个 build 号，要比上一次
+     发布的大。
+   - 写更新日志：`mkdir -p build && python3 Scripts/changelog.py release <版本> <YYYY-MM-DD> --summary-en "…" --summary-zh "…" >
+     build/release-notes.md` 把两份更新日志里未发布的那一节标上日期，把 `changes/` 里的片段加进去（每个改动写一个，见 AGENTS.md
+     第 15 条），再用 `git rm` 删掉这些片段。两句摘要（各一两句，10 到 300 个字符，纯文字，不带链接）是每一节的第一行
+     （`**New:** …`、`**新功能：** …`）：流水线从这里取更新窗口里的文字，发布说明用的就是这两节。
+     `python3 Scripts/changelog.py preview` 可以事先看，什么都不改。
    - `make lint`，然后全部提交（`Package.swift`、`Package.resolved`、Info.plist、更新日志、删掉的片段），开一个合并到
-     `release-<版本>` 的 pull request，等它的「Quality gate」和「review」都通过后合并。
+     `release-<版本>` 的 pull request，等它的「Quality gate」和「review」都通过后合并。分支的最新提交就是发布提交。
+   - 等两次推送的 Quality 运行都通过：这里 `release-<版本>` 在这个提交上的，和核心仓库在固定的那个提交上的。发布出去以前，
+     两个分支都不要再合并别的：流水线只接受它们的最新提交。
    - 在没锁屏的 Mac 上跑 `make test-screen`：需要真的在屏幕上画窗口的测试，Mac mini 锁屏时 CI 会跳过它们（Quality 的运行会
      给出警告并写进摘要，每周的健康报告也会统计）。除非发布提交自己的 Quality 运行没有跳过它们，这一步不能省。
-   - 到这里，gate、`make test-screen` 和真机检查都在这个提交上通过了，才给核心打标签：
-     `git push <核心的 remote> <固定的那个提交>:refs/tags/v<版本>`。发布固定的就是这个提交，Windows 版
-     （MicroZ-LLC/AllInOneIME-Windows）也基于这个标签。核心仓库的「Release tags」规则不允许移动或删除它：
-     打完标签之后才发现的核心问题，只能发新版本。
-   - 再开一个小的 pull request 合并到 `release-<版本>`，固定到标签：`Package.swift` 里核心的依赖把
-     `revision: coreRevision` 换成 `exact: "<版本>"`（删掉 `coreRevision` 这个常量），再 `swift package resolve`，
-     它把版本和同一个提交写进 `Package.resolved`。`make core-pin` 检查这两个文件一致、标签就是固定的提交、核心的
-     `AppVersion.string` 就是 `<版本>`。核心的代码还是同一个提交，变的只有固定的写法。
-3. 发布的 pull request：从 `release-<版本>` 合并到 `mainline`（它的 gate 会按发布再检查一次固定：`exact:`，有标签）。
-   「Quality gate」和「review」都通过后合并，再给合并提交打标签：
-   `git fetch origin && git tag v<版本> <合并提交> && git push origin v<版本>`。第 4 到 8 步都在这个标签上做（`git checkout v<版本>`）。
-4. `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
-   App 和磁盘映像用钥匙串里的 Developer ID Application 证书签名，磁盘映像再用这个 `xcrun notarytool` 钥匙串配置公证并装订（staple）。
-   输入法带着 Developer ID 描述文件（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`，`DIST_PROFILE`），钥匙串权限来自它；
-   描述文件没列出签名用的证书、不是所有设备都能用、或剩下不到 30 天时，构建会停下（`Scripts/profile-entitlements.sh`），签名里没有钥匙串权限也会停下，
-   签好后还会运行一次输入法（描述文件不对的话 macOS 会直接杀掉它）。`DIST_PROFILE` 为空也会停下：没有这些权限的版本，会看不到所有已经移进 iCloud 钥匙串的密钥。描述文件只列了团队的三张 Developer ID Application 证书（都是 G1）：换用别的证书（G2 的）签名前，先在开发者网站上手动做一个列出它的
-   新描述文件（这个 App ID 的签名不要再交给 Xcode 自动管理），提交进来。
-5. 中文语言包的数据变了时（Makefile 里的 `PACK_VERSION` 改大了：和 0.7.7 一起的 1.1.0 在 `lua/` 里带上了雾凇拼音的 Lua
-   脚本和农历数据库，还有速成的数据和仓颉辅助码的码表，App 都不再带），**先**发布语言包，再发布 App：`make deps && make pack`
-   生成 `build/packs/zh-pinyin-<版本>.tar.xz`、它的 `.sha256` 和 `packs.json` 条目（`.json`，最低 App 版本是 `PACK_MIN_APP`）；
-   检查一下（`tar -tJf` 列出 `lua/date_translator.lua`、`lua/lunar.db`、`lua/LICENSE`、`quick5.schema.yaml` 和
-   `aux_code/cangjie5_quick_code.txt`，没有 `bopomofo` 或 `wubi86` 的文件）；把压缩包传到 MicroZ-LLC/AllInOneIME-languages
-   新建的 `zh-pinyin-<版本>` release（`PACK_URL` 写的地址）；再用 `swift Scripts/build-packs-index.swift <语言库仓库> <条目>…`，
-   带上新条目和 `packs.json` 现在列着的每一个（各存成一个文件；包括 zh-pinyin 1.0.0：0.7.6 及更早的版本还要用它，1.1.0 的
-   最低 App 版本让它们看不到 1.1.0，它们也会拒收带 `lua/` 的语言包、丢掉墨奇、鹤形和五笔的码表），写出 `packs.json` 并签名成
-   `packs.json.sig`，在那个仓库提交并推送。用 `AllInOneIME --install-pack zh-pinyin --packs-dir <空目录>` 确认能装上新版本。
-   然后才发布 App（第 6 步）：它发布以后，遇到 1.0.0 会自己更新到新的语言包（`LanguagePackAutoUpdate`），设置 →「常用」的
-   「下载」也马上能拿到；要是先发布 App，在语言包发布以前，拼音照常打，但没有雾凇拼音 Lua 脚本的功能。`make app`（所以
-   `make dmg` 也一样）发现 App 里有任何 GPL 的文件就停下（`Scripts/check-bundle-licenses.sh`）。
-6. 把两个文件传到 GitHub 的 `v<版本>` release（第 3 步的标签上）并发布，发布说明用 `build/release-notes.md`，在每种语言前面加一段摘要
-   （`**New:** …`、`**新功能：** …`），最后加上磁盘映像的 SHA-256 那一行，和以前的版本一样。
-7. `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`（各一两句）：写出官网仓库 MicroZ-LLC/AllInOneIME-site 里的 `public/update-v2.json`
-   （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）
-   （版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、更新说明的地址和摘要），再用登录钥匙串里的密钥
-   （`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。两个文件都提交到官网仓库，先不要推送。0.7.1 及以后读
-   update-v2.json；0.7.0 及以前读的 `update.json`（和它的 `.sig`）只在 App 还是旧系统身份的版本（0.7.1，它们能装的最后一个版本）
-   时一起写出，从 0.7.2 起不再动：它一直指向 0.7.1，由 0.7.1 把 AllInOneIME 换到新身份。
-   0.7.2 的摘要（0.7.1 安装它之前会显示）要说 macOS 会重新询问给过 AllInOneIME 的权限，比如
-   `UPDATE_SUMMARY_EN="AllInOneIME gets its own system identity: your settings and keys come along, and macOS asks once more for the permissions you gave it (Accessibility, Paste from Other Apps, Automation, Contacts, Reminders, Notifications); About says which."`
-   和 `UPDATE_SUMMARY_ZH="AllInOneIME 换成自己的系统身份：设置和密钥都会带过来，macOS 会再问一次你给过它的权限（辅助功能、从其他 App 粘贴、自动化、通讯录、提醒事项、通知），「关于」页会说是哪些。"`。
-8. 等 release 的文件能下载了，再把这个提交推到官网仓库的 `main`，推送会自动部署网站（它的 `Deploy` 工作流）：App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。
-9. 在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里，开一个从 `release-<版本>` 合并到它的 `mainline` 的
-   pull request，合并（用 merge commit）。然后两个仓库一起从 `mainline` 开下一个 `release-<下一版>`；在这个仓库里，下一个周期的
-   第一个 pull request（合并到新的 `release-<下一版>`）把核心重新按提交固定：`revision: coreRevision`，`coreRevision` 是核心
-   `release-<下一版>` 的 head，再 `swift package resolve`（周期里固定在别的版本的 `exact:` 上，`make core-pin` 会不通过）。
+4. 用这个提交启动流水线：`gh workflow run release.yml -R MicroZ-LLC/AllInOneIME-release -f version=<版本> -f commit=<发布提交>`。
+   它的第一个任务会检查上面这些，还有没有打开着的 `release-blocker` issue；在那个仓库的 checkout 里运行
+   `python3 tools/release.py status <版本>`，可以事先列出它会拒绝什么。它用 `make release-parts` 构建。它签名的东西都固定在它的
+   `pins.json` 里：描述文件、entitlements、App 里的二进制文件或磁盘映像上的文件有变化时，要先在那边开 pull request。
+5. 第一次点击，大约 50 分钟以后，由所有者来：在 GitHub Mobile 上批准 `1-sign-rc`。流水线给两个 App、安装程序和磁盘映像签名、公证，
+   再检查一遍。
+6. 装上这个候选版本：在流水线的 checkout 里运行 `python3 tools/onscreen.py install <版本> --run <运行的 ID>`，做真机检查，把它
+   打印的运行编号告诉所有者。第二次点击也由所有者来，试用以后，只批准这个编号的 `2-ship-to-all-users`。流水线随后发布 GitHub 的
+   `v<版本>` release，这会在这里的发布提交上打上 `v<版本>` 标签，带着发布说明、磁盘映像的 SHA-256 和签过名的更新清单。
+7. 官网，要等那个任务成功以后（失败了就别动官网，怎么办看流水线的 README）：由启动发布的人在 MicroZ-LLC/AllInOneIME-site 开一个
+   pull request，把 release 里的 `update-v2.json` 和 `update-v2.json.sig` 原样（一个字节都不差）放进 `public/`。合并后自动部署
+   （它的 `Deploy` 工作流）。确认线上的两个文件都对；App 每天看一次，`AllInOneIME --check-update` 能看到它们看到的。0.7.0 及以前读的
+   `update.json`（和它的 `.sig`）不动：它一直指向 0.7.1。
+8. 给核心打标签：`git push <核心的 remote> <固定的那个提交>:refs/tags/v<版本>`。Windows 版（MicroZ-LLC/AllInOneIME-Windows）
+   基于这个标签；核心仓库的「Release tags」规则不允许移动或删除它：打完标签之后才发现的核心问题，只能发新版本。
+9. 然后才是发布的 pull request，从 `release-<版本>` 合并到 `mainline`：它的 gate 里的 `make core-pin` 要求固定的提交就是核心的
+   `v<版本>` 标签（像发布时那样写 `revision:`，或者写 `exact:`，都行）。「Quality gate」和「review」都通过后，用 merge commit
+   合并，这样打了标签的发布提交就在 `mainline` 上；合并提交不打标签。
+10. 在[核心的仓库](https://github.com/MicroZ-LLC/AllInOneIME-Core)里，开一个从 `release-<版本>` 合并到它的 `mainline` 的
+    pull request，合并（用 merge commit）。然后两个仓库一起从 `mainline` 开下一个 `release-<下一版>`；在这个仓库里，下一个周期的
+    第一个 pull request（合并到新的 `release-<下一版>`）把核心固定到它的 `release-<下一版>` 的 head（`coreRevision`，再
+    `swift package resolve`）。
+
+**流水线用不了时手动发布**（GitHub Actions 停了好几天，又等不了），要在钥匙串里有 Developer ID 证书和发布密钥的 Mac 上做。第 1 到
+3 步一样；然后在发布提交上（`git checkout <它>`）：
+
+- `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
+  App 和磁盘映像用钥匙串里的 Developer ID Application 证书签名，磁盘映像再用这个 `xcrun notarytool` 钥匙串配置公证并装订（staple）。
+  输入法带着 Developer ID 描述文件（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`，`DIST_PROFILE`），钥匙串权限来自它；
+  描述文件没列出签名用的证书、不是所有设备都能用、或剩下不到 30 天时，构建会停下（`Scripts/profile-entitlements.sh`），签名里没有钥匙串权限也会停下，
+  签好后还会运行一次输入法（描述文件不对的话 macOS 会直接杀掉它）。`DIST_PROFILE` 为空也会停下：没有这些权限的版本，会看不到所有已经移进 iCloud 钥匙串的密钥。
+  App 里有任何 GPL 的文件也会停下（`Scripts/check-bundle-licenses.sh`）。描述文件只列了团队的三张 Developer ID Application 证书（都是 G1）：
+  换用别的证书（G2 的）签名前，先在开发者网站上手动做一个列出它的新描述文件（这个 App ID 的签名不要再交给 Xcode 自动管理），提交进来。
+- `make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"`，用更新日志里的那两句摘要（分批发布再加 `UPDATE_SHARE=25`，即自己安装它的
+  Mac 的百分比：以后换更大的数再运行一次就是扩大，不写就是所有人）：写出官网仓库 MicroZ-LLC/AllInOneIME-site 里的 `public/update-v2.json`
+  （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）（版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、
+  更新说明的地址和摘要），再用登录钥匙串里的密钥（`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。
+  两个文件都提交到官网仓库，先不要推送。
+- GitHub 的 `v<版本>` release，先在发布提交上建成草稿：放进磁盘映像、它的 `.sha256` 和更新压缩包，发布说明用 `build/release-notes.md`，最后加上
+  磁盘映像的 SHA-256 那一行。发布它就会打上标签，要由所有者来做（这个仓库里只有管理员和流水线的 App 能打标签）；发布以后里面的东西就不能再改，
+  所以文件要先放齐。
+- 文件能下载以后，把官网的提交推到它的 `main`，推送会自动部署。然后是第 8 到 10 步。
 
 ## 许可证
 
 Copyright © 2026 MicroZ LLC。源码公开，采用 [Functional Source License 1.1](LICENSE)（FSL-1.1-ALv2）：
 除了做竞品，怎么用、读、改、分享都行。每个版本发布满两年后转为 Apache-2.0。0.6.1 及以前的版本以 GPL-3.0 发布，仍可按 GPL-3.0 使用。
 
-用到的第三方组件（librime 及插件为 BSD-3-Clause；中文语言包，即雾凇拼音的数据和 Lua 脚本，为 GPL-3.0，App 里一样都没有；注音的数据 rime-bopomofo、rime-terra-pinyin、rime-stroke 和 rime-essay，五笔的 rime-wubi，以及速成的 rime-quick 和 rime-cangjie，为 LGPL-3.0）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+用到的第三方组件（librime 及插件为 BSD-3-Clause；中文语言包里，雾凇拼音的数据和 Lua 脚本为 GPL-3.0，速成的数据为 LGPL-3.0，App 里一样都没有；注音的数据 rime-bopomofo、rime-terra-pinyin、rime-stroke 和 rime-essay，以及五笔的 rime-wubi，为 LGPL-3.0）见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
