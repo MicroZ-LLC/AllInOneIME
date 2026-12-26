@@ -205,7 +205,7 @@ extension AllInOneIMEInputController {
         guard restoresItsOldSelection, range.location != NSNotFound, !text.isEmpty else { return }
         let end = NSRange(location: range.location + text.utf16.count, length: 0), session = fieldSession
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.fieldSession == session, self.markedRow == nil else { return }
+            guard let self, self.fieldSession == session, !self.hasMarkedText else { return }
             target.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: end)
         }
     }
