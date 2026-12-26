@@ -33,6 +33,12 @@ struct AgentMonitorTests {
         #expect(report["toldAfterRestart"] == "done" && report["savedAfterRestart"] == "0", "\(report)")
     }
 
+    @Test func aResultStillAwaitedStaysListedHoweverManyNewerTasksThereAre() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-list")
+        #expect(report["awaited"] == "9 with it", "what waits for the user is gone from the list: \(report)")
+        #expect(report["putIn"] == "9 without it", "results long back in their boxes push newer tasks out: \(report)")
+    }
+
     @Test func aResultPutInAsItComesInIsForgottenAtOnce() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-put")
         #expect(report["wrote"] == "It timed out." && report["told"] == "", "\(report)")
@@ -91,6 +97,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-forgets": forgetsOld()
             case "agent-monitor-late": tooLateForItsBox()
             case "agent-monitor-put": putInAtOnce()
+            case "agent-monitor-list": listed()
             default: endedTogether()
             }
         }
@@ -209,7 +216,36 @@ enum AgentMonitorHarness {
             AgentReturnRound.say("savedAfterRestart", savedTasks.count)
         }
 
+        static func listed() {
+            let (keeper, box) = keeperOfOneBox()
+            guard let monitor = asked("aaaaaaa1", with: keeper) else { return AgentReturnRound.say("place", "none") }
+            let newer = (1...12).map { AgentSession(id: "newer\($0)", sessionId: "newer\($0)", state: "done", startedAt: 1000 + Double($0)) }
+            let sessions = newer + [AgentSession(id: "aaaaaaa1", sessionId: "aaaaaaa1", state: "done", startedAt: 1000)]
+            try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+            func say(_ key: String) {
+                AgentReturnRound.wait {
+                    let ids = ((try? await monitor.list()) ?? []).map(\.session.shortID)
+                    AgentReturnRound.say(key, "\(ids.count) \(ids.contains("aaaaaaa1") ? "with it" : "without it")")
+                }
+            }
+            say("awaited")
+            AgentReturnRound.wait { _ = await keeper.ended("aaaaaaa1", reply: "It timed out.", succeeded: true) }
+            AgentReturnRound.say("wrote", box.text("A"))
+            say("putIn")
+        }
+
         static func putInAtOnce() {
+            let (keeper, box) = keeperOfOneBox()
+            guard let monitor = asked("aaaaaaa1", with: keeper) else { return AgentReturnRound.say("place", "none") }
+            monitor.poll()
+            AgentReturnRound.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
+            AgentReturnRound.say("wrote", box.text("A"))
+            AgentReturnRound.say("holdsUpdatesOff", monitor.hasRunningTask)
+            AgentReturnRound.say("told", titles)
+            AgentReturnRound.say("saved", savedTasks.count)
+        }
+
+        static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {
             let (keeper, box, slack) = (AgentReturnKeeper(), AgentBoxes(), AgentReturnRound.slack)
             box.set("A", AgentReturnRound.ann)
             box.focus("A")
@@ -218,13 +254,7 @@ enum AgentMonitorHarness {
                                                text: { box.lastText($0) }, write: { box.write($0, $1) },
                                                moveCaret: { box.moveCaret($0, to: $1) }, frontmost: { slack }, composing: { false },
                                                usedWithin: { _ in false }, filled: {})
-            guard let monitor = asked("aaaaaaa1", with: keeper) else { return AgentReturnRound.say("place", "none") }
-            monitor.poll()
-            AgentReturnRound.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
-            AgentReturnRound.say("wrote", box.text("A"))
-            AgentReturnRound.say("holdsUpdatesOff", monitor.hasRunningTask)
-            AgentReturnRound.say("told", titles)
-            AgentReturnRound.say("saved", savedTasks.count)
+            return (keeper, box)
         }
 
         static func isStillTold(startedHoursAgo hours: Double) -> Bool {

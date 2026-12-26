@@ -350,7 +350,7 @@ final class FloatingPanel: ObservableObject {
     }
 
     private var tasksUnfinished: Bool {
-        sessions.map { AgentTaskList.newest($0).contains { $0.progress != .done } } ?? false
+        sessions.map { newest($0).contains { $0.progress != .done } } ?? false
     }
 
     func refresh() {
@@ -547,7 +547,7 @@ final class FloatingPanel: ObservableObject {
 
     private func lookAtTasks(force: Bool) {
         if !force, sources.monitorWatching(), let sessions {
-            readReplies(of: AgentTaskList.newest(sessions))
+            readReplies(of: newest(sessions))
             return
         }
         guard !askingAgents else { return }
@@ -574,7 +574,7 @@ final class FloatingPanel: ObservableObject {
 
     private func show(_ sessions: [AgentSession]) {
         self.sessions = sessions
-        let newest = AgentTaskList.newest(sessions)
+        let newest = newest(sessions)
         replies.keep(only: newest)
         tasks = .list(taskRows(newest))
         readReplies(of: newest)
@@ -594,8 +594,7 @@ final class FloatingPanel: ObservableObject {
             guard generation == self.generation else { return }
             self.readingReplies = false
             self.replies.store(read)
-            if let sessions = self.sessions {
-                let newest = AgentTaskList.newest(sessions)
+            if let newest = self.sessions.map({ self.newest($0) }) {
                 self.replies.keep(only: newest)
                 if !read.isEmpty { self.listTasksAgain() }
                 if self.readRepliesAgain {
@@ -606,7 +605,9 @@ final class FloatingPanel: ObservableObject {
         }
     }
 
-    private func listTasksAgain() { if let sessions { tasks = .list(taskRows(AgentTaskList.newest(sessions))) } }
+    private func newest(_ sessions: [AgentSession]) -> [AgentSession] { AgentTaskList.newest(sessions, returns: sources.returns) }
+
+    private func listTasksAgain() { if let sessions { tasks = .list(taskRows(newest(sessions))) } }
 
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)

@@ -90,7 +90,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func list() async throws -> [(session: AgentSession, reply: String?)] {
         lookOftenAgain()
         let output = try await Self.run(claude, ClaudeAgents.listArguments)
-        let sessions = Self.newest(ClaudeAgents.sessions(from: Data(output.utf8)))
+        let sessions = newest(ClaudeAgents.sessions(from: Data(output.utf8)))
         let known = replies.known
         let read = await Task.detached(priority: .userInitiated) { AgentReplyCache.readChanged(sessions, known: known) }.value
         replies.store(read)
@@ -106,8 +106,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         return sessions.map { ($0, known[$0.sessionId]) }
     }
 
-    static func newest(_ sessions: [AgentSession]) -> [AgentSession] {
-        Array(sessions.sorted { ($0.startedAt ?? 0) > ($1.startedAt ?? 0) }.prefix(listed))
+    private func newest(_ sessions: [AgentSession]) -> [AgentSession] {
+        AgentTaskList.newest(sessions, limit: Self.listed) { keeper.shown[$0] }
     }
 
     var isWatching: Bool { timer != nil && currentInterval == Self.interval }
@@ -159,7 +159,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             }
             guard let output = try? await Self.run(claude, ClaudeAgents.listArguments) else { return }
             let sessions = ClaudeAgents.sessions(from: Data(output.utf8))
-            self.seen = Self.newest(sessions)
+            self.seen = self.newest(sessions)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             let events = self.watch.update(with: sessions)
             self.keepOnTheirWay(events)
