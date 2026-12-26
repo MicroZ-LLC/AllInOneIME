@@ -149,7 +149,7 @@ Every change, whoever writes it (a person, Claude Code, Codex, Kiro or the agent
   (GitHub then runs mac-test, where the reproduction check is a step, and the gate again: `make test-mac` runs again too). The label `owner-design-ok` (description "The owner looked at
   the design: a third follow-up may go on", color `0E8A16`) is created once in each repository, and only the owner adds
   it to a pull request.
-- **review** (its own workflow, `.github/workflows/review.yml`, on the Mac mini, in parallel with mac-test when the second runner is free;
+- **review** (its own workflow, `.github/workflows/review.yml`, on the Mac mini, on a runner of its own beside mac-test's;
   for a pull request that was opened, pushed to, reopened or marked ready, not for an edit of its body or labels; never a
   draft or a fork): an independent review of the diff against AGENTS.md by another model (Codex CLI, else Claude Code),
   as one comment on the pull request and the status `review`. It fails only for a high-confidence correctness or privacy
