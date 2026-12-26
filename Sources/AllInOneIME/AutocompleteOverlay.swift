@@ -9,14 +9,16 @@ final class GhostOverlay: NSPanel {
 
     weak var owner: AnyObject?
     let ghost = GhostView()
-    let light = GhostLight { CandidateView.seesThrough && !GhostOverlay.invisible }
+    let light: GhostLight
+    private var shown: (place: Place, field: NSRect?)?
     var text: String? { isVisible ? ghost.text : nil }
     static var invisible = false
     static var watchesPointer = true
     private var monitor: Any?
     private var screenEvents: ScreenEvents?
 
-    init() {
+    init(lightIsAllowed: @escaping @MainActor () -> Bool = { CandidateView.seesThrough && !GhostOverlay.invisible }) {
+        light = GhostLight(isAllowed: lightIsAllowed)
         super.init(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: true)
         isOpaque = false
@@ -32,6 +34,12 @@ final class GhostOverlay: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         contentView = ghost
         screenEvents = ScreenEvents { [weak self] in self?.resurface() }
+        light.turned = { [weak self] in self?.layOutAgain() }
+    }
+
+    private func layOutAgain() {
+        guard let shown, let text, ghost.offer == nil, !show(text, at: shown.place, field: shown.field) else { return }
+        (owner as? AllInOneIMEInputController)?.received(.ghostNotShown(text))
     }
 
     private func resurface() {
@@ -51,9 +59,11 @@ final class GhostOverlay: NSPanel {
 
     @discardableResult
     func show(_ text: String, at place: Place, field: NSRect? = nil) -> Bool {
+        shown = (place, field)
         let appearing = !isVisible || ghost.text.isEmpty
         (ghost.text, ghost.offer) = (text, nil)
         ghost.font = Self.font(place.font, lineHeight: place.line.height)
+        ghost.lead = light.isAllowed() ? PanelLight.suggestionLead(lineHeight: place.line.height) : 0
         let line = place.line
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: line.midY)) } ?? NSScreen.main
         let caret = NSRect(x: place.x, y: line.minY, width: 0, height: line.height)
@@ -91,6 +101,7 @@ final class GhostOverlay: NSPanel {
         guard isVisible || monitor != nil || !ghost.text.isEmpty else { return }
         orderOut(nil)
         light.hide()
+        shown = nil
         CandidatePanel.publishKeys?(false)
         (ghost.text, ghost.offer) = ("", nil)
         monitor.map(NSEvent.removeMonitor)
@@ -115,6 +126,7 @@ final class GhostView: NSView {
     var offer: (shown: SessionOffer, label: OfferLabel)?
     var font = NSFont.systemFont(ofSize: 13)
     var baseline: CGFloat = 3
+    var lead: CGFloat = 0
 
     override var isFlipped: Bool { false }
 
@@ -130,15 +142,15 @@ final class GhostView: NSView {
     }
 
     private var keyAttributes: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.6, 8), weight: .medium), .foregroundColor: NSColor.suggestionGray]
+        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.68, 8), weight: .medium), .foregroundColor: NSColor.suggestionGray]
     }
 
     private var keySize: NSSize {
         let label = ("Tab" as NSString).size(withAttributes: keyAttributes)
-        return NSSize(width: label.width + 8, height: label.height + 2)
+        return NSSize(width: label.width + 10, height: max(min(label.height + 4, Self.lineHeight(font)), label.height + 1))
     }
 
-    var chrome: CGFloat { keySize.width + 8 }
+    var chrome: CGFloat { lead + keySize.width + 8 }
 
     var minimumTextWidth: CGFloat { ceil((String(text.prefix(4)) as NSString).size(withAttributes: attributes).width) }
 
@@ -153,12 +165,12 @@ final class GhostView: NSView {
         let size = string.size()
         let key = keySize
         let room = bounds.width - chrome
-        string.draw(with: NSRect(x: 0, y: baseline - descent, width: max(room, 0), height: Self.lineHeight(font)),
+        string.draw(with: NSRect(x: lead, y: baseline - descent, width: max(room, 0), height: Self.lineHeight(font)),
                     options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        let keyRect = NSRect(x: min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
+        let keyRect = NSRect(x: lead + min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
                              height: key.height)
-        let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
-        NSColor.suggestionGray.withAlphaComponent(0.6).setStroke()
+        let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 4, yRadius: 4)
+        NSColor.suggestionGray.withAlphaComponent(0.9).setStroke()
         cap.lineWidth = 1
         cap.stroke()
         let label = NSAttributedString(string: "Tab", attributes: keyAttributes)

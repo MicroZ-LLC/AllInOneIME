@@ -19,14 +19,13 @@ struct PanelLightPictures: @unchecked Sendable {
     }
 
     private static func beam(on ground: PanelLight.Ground, random: inout LightRandom) -> CGImage? {
-        let light = PanelBeam(), near = ground.near, far = ground.far
+        let light = PanelBeam()
         let columns = Int((PanelBeam.lead + PanelBeam.length) * pixels), rows = Int(PanelBeam.height * pixels)
         return picture(columns, rows) { column, row in
             let x = Double(column) / pixels - PanelBeam.lead, y = Double(row) / pixels - PanelBeam.height / 2
             let smooth = light.brightness(x: x, y: y)
             let grained = smooth * Double.random(in: 0.83...1.17, using: &random)
-            let start = ground == .page ? min(max((x + 12) / 26, 0), 1) : 1
-            return (blend(near, far, min(max(x, 0) / 85, 1)), min(grained, 0.96) * ground.share * start * start)
+            return (ground.tint(at: x), min(grained, 0.96) * ground.share(at: x))
         }
     }
 
@@ -47,10 +46,6 @@ struct PanelLightPictures: @unchecked Sendable {
             let away = hypot(Double(column) + 0.5 - middle, Double(row) + 0.5 - middle) / middle
             return (color, min(exp(-pow(away / 0.16, 2)) + 0.22 * exp(-pow(away / 0.4, 2)), 1) * (away < 1 ? 1 : 0))
         }
-    }
-
-    private static func blend(_ a: PanelLight.RGB, _ b: PanelLight.RGB, _ share: Double) -> PanelLight.RGB {
-        PanelLight.RGB(red: a.red + (b.red - a.red) * share, green: a.green + (b.green - a.green) * share, blue: a.blue + (b.blue - a.blue) * share)
     }
 
     private static func picture(_ columns: Int, _ rows: Int, _ color: (Int, Int) -> (PanelLight.RGB, Double)) -> CGImage? {
