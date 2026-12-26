@@ -17,4 +17,4 @@ You handed something to Claude Code with `@agent` and want to know how it is goi
 
 ## Tips
 
-- The menu bar panel shows the same tasks, in two groups: “Back to the message box” and “Other background tasks”.
+- The menu bar panel shows the same tasks, always in two groups: “Back to the message box” (asked with `@agent` in a Slack message box) and “Other background tasks”.

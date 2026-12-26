@@ -170,32 +170,30 @@ struct TasksWidget: View {
         case let .list(rows) where rows.isEmpty:
             WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
         case let .list(rows):
-            let shown = AgentTaskList.matching(rows, panel.taskQuery)
+            let groups = AgentTaskList.groups(rows, matching: panel.taskQuery)
             if rows.count > AgentTaskList.shown { search }
-            if shown.isEmpty {
-                WidgetLine(text: tr("没有匹配的任务", "No matching tasks"))
-            } else if shown.count > AgentTaskList.shown {
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 7) { groups(shown) }
-                }
-                .frame(height: CGFloat(AgentTaskList.shown) * 40 + headingsHeight(shown))
-            } else {
-                groups(shown)
-            }
+            if groups.isEmpty { WidgetLine(text: tr("没有匹配的任务", "No matching tasks")) }
+            ForEach(groups) { group in section(group) }
         }
     }
 
-    private func headingsHeight(_ rows: [AgentTaskRow]) -> CGFloat {
-        CGFloat(AgentTaskList.groups(rows).count { $0.title != nil }) * 21
+    @ViewBuilder
+    private func section(_ group: AgentTaskList.Group) -> some View {
+        Text(group.title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
+        if group.rows.isEmpty {
+            WidgetLine(text: UIText.triggered(group.emptyLine, trigger: panel.commandTrigger))
+        } else if group.rows.count > group.shown {
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 7) { tasks(group) }
+            }
+            .frame(height: CGFloat(group.shown) * 40)
+        } else {
+            tasks(group)
+        }
     }
 
-    private func groups(_ rows: [AgentTaskRow]) -> some View {
-        ForEach(AgentTaskList.groups(rows)) { group in
-            if let title = group.title {
-                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
-            }
-            ForEach(group.rows) { row in task(row) }
-        }
+    private func tasks(_ group: AgentTaskList.Group) -> some View {
+        ForEach(group.rows) { row in task(row) }
     }
 
     private var search: some View {

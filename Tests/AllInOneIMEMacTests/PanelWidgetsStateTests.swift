@@ -7,7 +7,7 @@ struct PanelWidgetsStateTests {
 
     @Test func everyStateRendersAtThePanelsSize() throws {
         let report = try report()
-        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "returning"] {
+        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "returning", "returningMany"] {
             #expect(report["render.\(state)"] == "true", "\(state) wasn't drawn: \(report["output"] ?? "")")
         }
     }
@@ -23,7 +23,9 @@ struct PanelWidgetsStateTests {
     @Test func aTaskWhoseResultGoesBackToItsBoxIsListedApart() throws {
         let report = try report()
         #expect(report["state.returning"] == "true", "\(report["output"] ?? "")")
+        #expect(report["returning.none"] == "true", "with no such task the two groups look like one list: \(report["output"] ?? "")")
         #expect(report["returning.changed"] == "true", "the open panel keeps saying what is no longer so: \(report["output"] ?? "")")
+        #expect(report["returning.bothInSight"] == "true", "many tasks of one group push the other out of sight: \(report["output"] ?? "")")
         #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
     }
 
@@ -226,7 +228,18 @@ MainActor.assumeIsolated {
         if case let .list(items) = many.reminders, items.count == 22, case let .list(rows) = many.tasks, rows.count > 5 { return true }
         return false
     })
+    say("returning.none", {
+        guard case let .list(rows) = many.tasks else { return false }
+        return AgentTaskList.groups(rows).map { [$0.rows.count, $0.shown] } == [[0, 0], [14, 5]]
+    }())
     render(many, "many")
+    for number in 1...8 { crowded.returns["more\(number)"] = .putIn }
+    NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: nil)
+    say("returning.bothInSight", pump(1) {
+        guard case let .list(rows) = many.tasks else { return false }
+        return AgentTaskList.groups(rows).map { [$0.rows.count, $0.shown] } == [[8, 2], [6, 3]]
+    })
+    render(many, "returningMany")
     if case let .list(rows) = many.tasks, let row = rows.first {
         many.showSwiped(.task(row.id))
         say("state.swiped", many.swipedRow == .task(row.id))
@@ -257,7 +270,7 @@ MainActor.assumeIsolated {
     NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: nil)
     say("returning.changed", pump(1) {
         guard case let .list(rows) = grouped.tasks else { return false }
-        return AgentTaskList.groups(rows).map(\.rows.count) == [2]
+        return AgentTaskList.groups(rows).map(\.rows.count) == [2, 0]
     } && returning.agentLooks == looksBefore)
     grouped.closeDropDown()
 
