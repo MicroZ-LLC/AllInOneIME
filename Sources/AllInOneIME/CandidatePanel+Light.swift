@@ -31,27 +31,34 @@ extension CandidateView {
 
     var lightView: PanelLightView? { subviews.lazy.compactMap { $0 as? PanelLightView }.first }
 
-    var showsLight: Bool { lightView != nil }
+    var showsLight: Bool { lightView?.isHidden == false }
 
     func lightShown(_ shown: Bool) {
-        let lit = shown && Self.seesThrough && caretFrame != nil
-        guard lit != showsLight else { return }
-        if lit {
-            let light = PanelLightView(frame: .zero)
-            light.displayOptionsChanged = { [weak self] in
-                self?.lightShown(true)
-                self?.placeLight()
-            }
-            addSubview(light)
-            placeLight()
-        } else {
+        guard shown, caretFrame != nil else {
+            if showsLight { needsDisplay = true }
             lightView?.removeFromSuperview()
+            return
         }
+        let light = lightView ?? addLight(), lit = Self.seesThrough
+        guard light.isHidden == lit else { return }
+        light.isHidden = !lit
+        if lit { placeLight() } else { light.still() }
         needsDisplay = true
     }
 
+    private func addLight() -> PanelLightView {
+        let light = PanelLightView(frame: .zero)
+        light.isHidden = true
+        light.displayOptionsChanged = { [weak self] in
+            self?.lightShown(true)
+            self?.placeLight()
+        }
+        addSubview(light)
+        return light
+    }
+
     func placeLight() {
-        guard let light = lightView else { return }
+        guard showsLight, let light = lightView else { return }
         guard let caret = caretFrame, let area = lightArea else { return lightShown(false) }
         let place = PanelLightView.Place(caret: caret.offsetBy(dx: -area.minX, dy: -area.minY), reach: lightReach,
                                          ground: isDark ? .dark : .light, ruled: chatLook == nil)

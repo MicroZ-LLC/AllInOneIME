@@ -62,6 +62,9 @@ public final class PanelLightView: NSView {
 
     public var isMoving: Bool { settling != nil }
 
+    var isGliding: Bool { gliding.contains { $0.animation(forKey: "glide") != nil } }
+    private var gliding: [CALayer] { [lamp, caret, rule] }
+
     var lampCentre: CGPoint { convert(CGPoint(x: lampSpot.bounds.midX, y: lampSpot.bounds.midY), from: lampSpot) }
     var caretCentre: CGPoint { convert(CGPoint(x: caretSpot.bounds.midX, y: caretSpot.bounds.midY), from: caretSpot) }
 
@@ -76,6 +79,7 @@ public final class PanelLightView: NSView {
         frame = area
         if drawnGround != next.ground { color(on: next.ground) }
         arrange(next)
+        if previous?.caret != next.caret || !sameArea { gliding.forEach { $0.removeAnimation(forKey: "glide") } }
         CATransaction.commit()
         if glides, let previous { glide(from: previous.caret.midX - next.caret.midX) }
         guard moves else { return still() }
@@ -159,7 +163,7 @@ public final class PanelLightView: NSView {
 
     private func glide(from distance: CGFloat) {
         guard distance != 0 else { return }
-        for part in [lamp, caret, rule] {
+        for part in gliding {
             let move = CABasicAnimation(keyPath: "transform.translation.x")
             move.fromValue = distance
             move.toValue = 0

@@ -92,6 +92,19 @@ struct PanelLightTests {
         #expect(told == 1)
     }
 
+    @MainActor @Test func aJumpEndsTheGlideBeforeIt() {
+        let view = PanelLightView(frame: .zero), area = NSRect(x: 0, y: 0, width: 600, height: 80)
+        func move(to x: Double, _ y: Double, _ text: String) {
+            view.show(PanelLightView.Place(caret: CGRect(x: x, y: y, width: 2, height: 22), reach: .typing, ground: .dark), in: area, typed: text, moves: true)
+        }
+        move(to: 500, 10, "a")
+        move(to: 510, 10, "ab")
+        #expect(view.isGliding)
+        move(to: 20, 40, "abc")
+        #expect(!view.isGliding)
+        view.still()
+    }
+
     @MainActor @Test func theLightStopsWhenToldTo() {
         let view = PanelLightView(frame: .zero), place = PanelLightView.Place(caret: CGRect(x: 40, y: 10, width: 2, height: 22), reach: .typing, ground: .dark)
         view.show(place, in: NSRect(x: 0, y: 0, width: 300, height: 42), typed: "a", moves: true)
