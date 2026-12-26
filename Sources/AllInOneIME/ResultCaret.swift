@@ -38,6 +38,7 @@ enum ResultCaret {
     private enum Ending: String {
         case moved = "its selection taken off, the caret after it"
         case pressed = "a key or a click came first, the caret left alone"
+        case fieldLeft = "another field has the focus by then, the caret left alone"
         case notSelected = "not seen selected, the caret left alone"
         case stillSelected = "still selected, the app didn't take the caret"
     }
@@ -45,10 +46,13 @@ enum ResultCaret {
     private static func follow(_ wanted: String, in app: String, wakesTree: Bool, _ access: ResultCaretAccess,
                                since start: TimeInterval) async -> Ending {
         var hasMoved = false
+        var insertedIn: FieldIdentity?
         for pause in looks {
             try? await Task.sleep(for: pause)
             guard !access.wasPressed(start) else { return hasMoved ? .moved : .pressed }
             guard let field = access.focused(app, wakesTree) else { continue }
+            guard insertedIn.map({ $0 == field }) ?? true else { return hasMoved ? .moved : .fieldLeft }
+            insertedIn = field
             guard let selected = access.selected(field), letters(of: selected.text) == wanted else {
                 if hasMoved { return .moved }
                 continue

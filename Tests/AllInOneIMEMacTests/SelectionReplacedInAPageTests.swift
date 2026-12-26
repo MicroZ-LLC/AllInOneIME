@@ -27,6 +27,11 @@ struct SelectionReplacedInAPageTests {
         #expect(report["selected"] == "我想", "the new selection is gone: \(report)")
     }
 
+    @Test func theSameTextSelectedInAnotherFieldIsLeftAlone() throws {
+        let report = try ControllerOffMainChild.run("replace-left")
+        #expect(report["selected"] == "我想吃饭", "the caret moved in a field the result didn't go into: \(report)")
+    }
+
     @Test(arguments: ["com.microsoft.VSCode", "com.google.Chrome"])
     func theMagicKeyKeepsASelectionTheFieldDoesNotTell(_ app: String) throws {
         let report = try ControllerOffMainChild.run("replace-untold-\(app)")
@@ -50,6 +55,7 @@ enum SelectionReplacedHarness {
     import AllInOneIMECore
     import AppKit
     import InputMethodKit
+    import os
 
     final class SelectingField: NSObject, IMKTextInput {
         let app: String
@@ -122,8 +128,9 @@ enum SelectionReplacedHarness {
             if let app = after("untold-", name) { return untold(app) }
             let longer = after("longer-", name)
             let moved = name == "moved"
-            let field = field(moved || name == "elsewhere" ? "com.google.Chrome" : longer ?? name)
+            let field = field(moved || ["elsewhere", "left"].contains(name) ? "com.google.Chrome" : longer ?? name)
             tellSelection(of: field)
+            if name == "left" { leaveTheFieldAfterTheFirstLook() }
             if moved { field.selection = NSRange(location: 0, length: 0) }
             let selected = Composer.Selection(text: "woxiangchifan", range: 3..<16)
             let result = longer == nil ? "我想吃饭" : "a much longer answer than that"
@@ -149,6 +156,17 @@ enum SelectionReplacedHarness {
             }
             ResultCaret.access.moveCaret = { _, offset in
                 DispatchQueue.main.sync { field.selection = NSRange(location: offset, length: 0) }
+            }
+        }
+
+        static func leaveTheFieldAfterTheFirstLook() {
+            let looks = OSAllocatedUnfairLock(initialState: 0)
+            let selected = ResultCaret.access.selected
+            ResultCaret.access.focused = { _, _ in
+                FieldIdentity(element: (looks.withLock { $0 += 1; return $0 } == 1 ? "field" : "another") as CFString)
+            }
+            ResultCaret.access.selected = { field in
+                field == FieldIdentity(element: "field" as CFString) ? nil : selected(field)
             }
         }
 
