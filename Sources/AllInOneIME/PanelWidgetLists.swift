@@ -183,20 +183,22 @@ struct TasksWidget: View {
         if group.rows.isEmpty {
             WidgetLine(text: UIText.triggered(group.emptyLine, trigger: panel.commandTrigger))
         } else if group.rows.count > group.shown {
-            ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 7) { tasks(group) }
-            }
-            .frame(height: CGFloat(group.shown) * Self.rowHeight + Self.nextRowsEdge)
+            list(group.rows.prefix(group.shown))
+                .padding(.bottom, Self.rowSpacing + Self.nextRowsEdge)
+                .hidden()
+                .overlay { ScrollView(.vertical) { list(group.rows) } }
         } else {
-            tasks(group)
+            list(group.rows)
         }
     }
 
-    private static let rowHeight: CGFloat = 38
+    private static let rowSpacing: CGFloat = 7
     private static let nextRowsEdge: CGFloat = 10
 
-    private func tasks(_ group: AgentTaskList.Group) -> some View {
-        ForEach(group.rows) { row in task(row) }
+    private func list(_ rows: some RandomAccessCollection<AgentTaskRow>) -> some View {
+        VStack(alignment: .leading, spacing: Self.rowSpacing) {
+            ForEach(rows) { row in task(row) }
+        }
     }
 
     private var search: some View {

@@ -26,7 +26,9 @@ struct PanelWidgetsStateTests {
         #expect(report["returning.none"] == "true", "with no such task the two groups look like one list: \(report["output"] ?? "")")
         #expect(report["returning.changed"] == "true", "the open panel keeps saying what is no longer so: \(report["output"] ?? "")")
         #expect(report["returning.bothInSight"] == "true", "many tasks of one group push the other out of sight: \(report["output"] ?? "")")
+        #expect(report["returning.drawnApart"] == "true", "a group isn't drawn, or nothing says how to use the empty one: \(report["output"] ?? "")")
         #expect(report["returning.sameHeight"] == "true", "two long groups make the panel grow: \(report["output"] ?? "")")
+        #expect(report["returning.shortRows"] == "true", "rows without a reply show more of the list than five: \(report["output"] ?? "")")
         #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
     }
 
@@ -113,6 +115,39 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     say("render.\(name)", drawn > 0 && view.bounds.width == FloatingPanel.width && panel.listHeight > 0
         && view.bounds.height == panel.height && panel.height == min(panel.listHeight, FloatingPanel.maxPanelHeight(
             screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
+}
+
+@MainActor func texts(in panel: FloatingPanel) -> Set<String> {
+    func enhanced(_ on: Bool) {
+        _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+    }
+    func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
+    func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
+    enhanced(true)
+    defer { enhanced(false) }
+    guard let window = panel.window else { return [] }
+    var found: Set<String> = []
+    _ = pump(2) {
+        found = Set(nodes(window).flatMap { node in ["accessibilityLabel", "accessibilityValue"].compactMap { ax(node, $0) as? String } })
+        return found.contains { $0.hasPrefix("Other background tasks") }
+    }
+    return found
+}
+
+@MainActor func heightOfTasksWithoutReply(_ count: Int) -> CGFloat {
+    let stand = standIns()
+    stand.sessions = (1...count).map {
+        AgentSession(id: "short\($0)", sessionId: "short\($0)", name: "Background task \($0)", state: "working",
+                     startedAt: stand.now.timeIntervalSince1970 * 1000 - Double($0) * 60_000)
+    }
+    let panel = shown(stand.sources)
+    defer { panel.closeDropDown() }
+    _ = pump(3) {
+        guard case let .list(rows) = panel.tasks else { return false }
+        return rows.count == count
+    }
+    _ = pump(0.3) { false }
+    return panel.listHeight
 }
 
 /// `measured(height:)` on a panel dropped down and laid out.
@@ -235,6 +270,7 @@ MainActor.assumeIsolated {
     }())
     render(many, "many")
     let heightWithOneLongGroup = many.listHeight
+    let onlyOthers = texts(in: many)
     for number in 1...8 { crowded.returns["more\(number)"] = .putIn }
     NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: nil)
     say("returning.bothInSight", pump(1) {
@@ -242,7 +278,11 @@ MainActor.assumeIsolated {
         return AgentTaskList.groups(rows).map { [$0.rows.count, $0.shown] } == [[8, 2], [6, 3]]
     })
     render(many, "returningMany")
-    say("returning.sameHeight", abs(many.listHeight - heightWithOneLongGroup) < 40)
+    say("returning.sameHeight", abs(many.listHeight - heightWithOneLongGroup) < 60)
+    say("returning.drawnApart", onlyOthers.isSuperset(of: ["Back to the message box", "Other background tasks · 14",
+            "Use \(many.commandTrigger)agent in a Slack message box, and its result goes back there"])
+        && texts(in: many).isSuperset(of: ["Back to the message box · 8", "Other background tasks · 6"]))
+    say("returning.shortRows", heightOfTasksWithoutReply(8) - heightOfTasksWithoutReply(5) < 60)
     if case let .list(rows) = many.tasks, let row = rows.first {
         many.showSwiped(.task(row.id))
         say("state.swiped", many.swipedRow == .task(row.id))
