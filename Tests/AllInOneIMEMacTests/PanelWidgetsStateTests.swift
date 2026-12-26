@@ -355,8 +355,10 @@ MainActor.assumeIsolated {
         return rows.filter(\.goesBack).map(\.id) == ["a1b2c3d4"]
     })
     let asked = if case let .list(rows) = grouped.tasks { rows.first(where: \.goesBack) } else { AgentTaskRow?.none }
+    if let asked { grouped.showSwiped(.task(asked.id)) }
     asked.map(grouped.openInTerminal)
-    say("spots.inTerminal", returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4"] && grouped.isShowing)
+    say("spots.inTerminal", returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4"] && grouped.isShowing
+        && grouped.swipedRow == nil)
     returning.sessions = [AgentSession(id: "asks", sessionId: "asks", state: "blocked", startedAt: returning.now.timeIntervalSince1970 * 1000)]
     returning.askedIn = ["asks": "com.apple.Notes"]
     grouped.refresh()

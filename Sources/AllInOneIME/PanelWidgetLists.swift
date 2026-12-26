@@ -203,7 +203,7 @@ struct TasksWidget: View {
     }
 
     private func inTerminal(_ row: AgentTaskRow) -> PanelRowAction {
-        PanelRowAction(label: tr("在终端里打开", "Open in Terminal")) { panel.click { panel.openInTerminal(row) } }
+        PanelRowAction(label: tr("在终端里打开", "Open in Terminal")) { panel.openInTerminal(row) }
     }
 
     private var search: some View {

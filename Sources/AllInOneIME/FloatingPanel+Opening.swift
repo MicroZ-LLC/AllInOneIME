@@ -18,5 +18,8 @@ extension FloatingPanel {
         if task.goesBack { closeDropDown() }
     }
 
-    func openInTerminal(_ task: AgentTaskRow) { sources.openAgentInTerminal(task.id) }
+    func openInTerminal(_ task: AgentTaskRow) {
+        closeSwipe()
+        sources.openAgentInTerminal(task.id)
+    }
 }
