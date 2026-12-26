@@ -118,8 +118,8 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
 22. **Three tries, then the design.** *Why: a fix that keeps coming back is a design problem, and another patch hides it.*
     - A PR that fixes a problem a merged PR was meant to fix is a follow-up of it, and its body says `Follow-up of: #N`
       (`OWNER/REPO#N` for the other repository); any other PR says `Follow-up of: none`. Each names the one before it.
-    - The second in a chain also says `Why the last fix didn't hold:`, the cause it missed. At the third the work stops,
-      until the owner has looked at the design and labelled the PR `owner-design-ok` **(checked)**.
+    - The second follow-up in a chain also says `Why the last fix didn't hold:`, the cause it missed. At the third,
+      the work stops until the owner has looked at the design and labelled the PR `owner-design-ok` **(checked)**.
     - A PR whose behaviour only shows in real apps on screen (Teams, Lark, WeChat, Slack, focus, drafts, AX timing) gets
       the label `needs-manual-verification`. No follow-up in that area merges until the owner has tried it by hand and
       labelled it `manually-verified` **(checked for its follow-ups)**; the Mac mini's on-screen runs come first, but
