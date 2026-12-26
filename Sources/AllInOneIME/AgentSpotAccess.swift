@@ -11,6 +11,7 @@ enum AgentSpotAccess {
     }
 
     private static let timeToRead: TimeInterval = 0.7
+    private static let timeToFindBox: TimeInterval = 0.4
     private static let pause: TimeInterval = 0.1
     private static let looksForChat = 40
     private static let looksForField = 10
@@ -53,9 +54,16 @@ enum AgentSpotAccess {
     }
 
     private static func askForFocus(_ spot: AgentSpot) -> Bool {
-        guard spot.pane == .unknown || isOnScreen(spot), let field = spot.field.flatMap(element) else { return false }
+        let known = spot.pane == .unknown || isOnScreen(spot) ? spot.field.flatMap(element) : nil
+        guard let field = known ?? box(of: spot) else { return false }
         AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         return true
+    }
+
+    private static func box(of spot: AgentSpot) -> AXUIElement? {
+        guard spot.pane != .unknown, let start = FocusedField.element(in: spot.app, chromium: true) ?? focusedWindow(of: spot.app) else { return nil }
+        var fields = NearbyFields(in: AXTree(deadline: ProcessInfo.processInfo.systemUptime + timeToFindBox))
+        return fields.first(near: start) { pane(of: FieldIdentity(element: $0), in: spot.app) == spot.pane }
     }
 
     private static func pane(of field: FieldIdentity, in app: String) -> AgentPane {

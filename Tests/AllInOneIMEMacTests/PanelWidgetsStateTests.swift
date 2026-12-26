@@ -360,11 +360,13 @@ MainActor.assumeIsolated {
     returning.sessions = [AgentSession(id: "asks", sessionId: "asks", state: "blocked", startedAt: returning.now.timeIntervalSince1970 * 1000)]
     returning.askedIn = ["asks": "com.apple.Notes"]
     grouped.refresh()
-    say("spots.answered", pump(3) {
-        guard case let .list(rows) = grouped.tasks, let row = rows.first, row.id == "asks" else { return false }
-        grouped.open(row)
-        return true
-    } && returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4", "asks"] && grouped.isShowing)
+    var asks: AgentTaskRow?
+    _ = pump(3) {
+        if case let .list(rows) = grouped.tasks { asks = rows.first { $0.id == "asks" } }
+        return asks != nil
+    }
+    asks.map(grouped.open)
+    say("spots.answered", asks != nil && returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4", "asks"] && grouped.isShowing)
     asked.map(grouped.open)
     say("spots.opened", returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal.count == 2)
     say("spots.outOfTheWay", !grouped.isShowing)
