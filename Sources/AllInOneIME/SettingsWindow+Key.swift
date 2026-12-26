@@ -11,6 +11,7 @@ extension SettingsModel {
     func windowBecameKey(_ keyWindow: Any?) {
         guard SettingsWindow.concerns(keyWindow: keyWindow, settings: SettingsWindow.shared.window) else { return }
         refreshJargonInBackground()
+        refreshPluginsInBackground()
         readExtensionDigests()
         refreshNotesFolder()
         refreshRecentQuestions()

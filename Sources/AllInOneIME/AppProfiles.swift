@@ -267,6 +267,7 @@ extension AllInOneIMEInputController {
             }
             LearnedShared.store.forget(LearnedItem(kind: .startingInput(app: app, input: input)))
             log.notice("an app's learned starting input forgotten")
+            applySettings()
         }
     }
 

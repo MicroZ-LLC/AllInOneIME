@@ -152,8 +152,8 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | 不用 AI：`@improve`、`@translate`、`@question`、`@agent` 和你的提示词命令在那里不发给 AI，并提示一下；打字和别的命令照常 | 设置 →「更多设置」→「隐私」→「不用 AI 的 App」 | `noAI` |
 
 「添加 App…」列出最近打过字的 App，也可以在「应用程序」文件夹里选；「移除」把 App 从这个列表里拿掉（另一项设置不动）。「在这些 App 里」
-选了「关闭」，那个 App 原来插入什么还记着，以后再选回来时用。输入法菜单里的「这个 App：<名字>」对正在打字的 App 也是这两项：「不用 AI」，
-有建议来源时还有建议插入什么，或「关闭」。配置里在 `appProfiles` 下，按 bundle ID 写：
+选了「关闭」，那个 App 原来插入什么还记着，以后再选回来时用。输入法菜单里的「这个 App：<名字>」对正在打字的 App 也是这两项：「不用 AI」一直都在；
+建议插入什么（或「关闭」）要装了会出建议的插件、脚本扩展，或有自己的建议命令才显示。只加了「代码」输入时不显示，因为代码的建议插入什么是固定的。配置里在 `appProfiles` 下，按 bundle ID 写：
 `"appProfiles": {"com.tinyspeck.slackmacgap": {"suggestionsInsert": "titleAndLink"}, "com.apple.Terminal": {"noAI": true}}`。
 bundle ID 不分大小写（手写的 `com.apple.Mail` 就是「邮件」的 `com.apple.mail`）。`@reportissue` 只写有几个 App 设了东西，
 不写是哪些 App。
