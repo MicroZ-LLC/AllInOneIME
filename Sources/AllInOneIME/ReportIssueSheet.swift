@@ -196,14 +196,13 @@ struct ReportIssueSheet: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let writing = draft.writing, draft.outgoing?.sentence.isEmpty == true {
-            let preview = IssueDraft.preview(writing)
+        if let writing = draft.writing, let report = draft.outgoing, report.sentence.isEmpty {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(tr("AI 在写问题报告…", "The AI is writing the report…")).foregroundStyle(.secondary)
             }
-            Text(preview.title.isEmpty ? tr("正在写标题…", "Writing the title…") : preview.title).font(.headline)
-            lines(preview.lines)
+            Text(tr("（没有写说明）", "(nothing written)")).font(.headline)
+            lines(IssueDraft.preview(writing, onto: report).lines)
         } else if let report = draft.outgoing {
             Text(report.title.isEmpty ? tr("（没有写说明）", "(nothing written)") : report.title).font(.headline)
             lines(report.written.map { IssueDraft.firstLines(of: $0, limit: .max) } ?? [])
