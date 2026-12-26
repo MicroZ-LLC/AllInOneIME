@@ -243,7 +243,7 @@ final class AgentReturnKeeper {
             }
         }
         caretsToPlace.append(PutIn(field: box.field, text: text))
-        log.notice("a task's result: the caret didn't stay behind it, or the box never showed it")
+        log.notice("a task's result: its caret is looked at again when its box is in front")
     }
 
     private nonisolated static func distinct(_ fields: [FieldIdentity]) -> [FieldIdentity] {
