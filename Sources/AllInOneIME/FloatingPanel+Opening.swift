@@ -13,7 +13,9 @@ extension FloatingPanel {
 
     func openReminders() { sources.openReminders() }
 
-    func open(_ task: AgentTaskRow) { sources.openAgent(task.id) }
+    func open(_ task: AgentTaskRow) {
+        if task.progress.isAnsweredInTerminal { openInTerminal(task) } else { sources.openAgent(task.id) }
+    }
 
     func openInTerminal(_ task: AgentTaskRow) { sources.openAgentInTerminal(task.id) }
 }

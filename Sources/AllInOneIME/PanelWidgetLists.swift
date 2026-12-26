@@ -181,7 +181,8 @@ struct TasksWidget: View {
     private func section(_ group: AgentTaskList.Group) -> some View {
         Text(verbatim: group.heading).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
         if group.rows.isEmpty {
-            WidgetLine(text: UIText.triggered(group.emptyLine, trigger: panel.commandTrigger))
+            let line = group.emptyLine(agentRunsInBackground: LiveConfig.current.agentRunsInBackground)
+            WidgetLine(text: UIText.triggered(line, trigger: panel.commandTrigger))
         } else if group.rows.count > group.shown {
             list(group.rows.prefix(group.shown))
                 .padding(.bottom, Self.rowSpacing + Self.nextRowsEdge)

@@ -3,7 +3,7 @@ import ApplicationServices
 import Testing
 
 struct ChosenTabsTests {
-    private static let browser = FixtureTree("""
+    private static var browser: FixtureTree { FixtureTree("""
     AXWindow
       AXGroup
         AXTabGroup
@@ -22,7 +22,7 @@ struct ChosenTabsTests {
       AXWebArea
         AXTabGroup
           AXRadioButton/AXTabButton id=anotherPage
-    """)
+    """) }
 
     private static func tabs(in tree: FixtureTree, chosen: Set<String>, elements: Int = 1200) throws -> [String] {
         var tabs = ChosenTabs(in: tree, elements: elements) { tree.string($0, "AXDOMIdentifier").map(chosen.contains) == true }

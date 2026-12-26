@@ -36,6 +36,7 @@ struct PanelWidgetsStateTests {
         let report = try report()
         #expect(report["spots.listed"] == "true", "the open panel doesn't learn where a task was asked: \(report["output"] ?? "")")
         #expect(report["spots.opened"] == "true", "a click and Open in Terminal do the same: \(report["output"] ?? "")")
+        #expect(report["spots.answered"] == "true", "a question of Claude's isn't shown where it is answered: \(report["output"] ?? "")")
     }
 
     @Test func theWeekCardReadsThroughDashboardSources() throws {
@@ -332,6 +333,14 @@ MainActor.assumeIsolated {
         grouped.openInTerminal(row)
     }
     say("spots.opened", returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal == ["a1b2c3d4"])
+    returning.sessions = [AgentSession(id: "asks", sessionId: "asks", state: "blocked", startedAt: returning.now.timeIntervalSince1970 * 1000)]
+    returning.askedIn = ["asks": "com.apple.Notes"]
+    grouped.refresh()
+    say("spots.answered", pump(3) {
+        guard case let .list(rows) = grouped.tasks, let row = rows.first, row.id == "asks" else { return false }
+        grouped.open(row)
+        return true
+    } && returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal == ["a1b2c3d4", "asks"])
     grouped.closeDropDown()
 
     let busy = standIns()
