@@ -44,15 +44,6 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["summary
 # cancelled job left running, and ends it.
 ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "DEVELOPER_DIR", "CODEX_HOME",
        "RUNNER_TRACKING_ID")
-# What Codex's commands may read: the system's own files and the checkout. No writes, no network. In place of `--sandbox
-# read-only`, which reads the whole disk (and would win over this). `:minimal` has the temporary folders in it.
-CODEX_SCOPE = {
-    "default_permissions": '"review"',
-    "permissions.review.filesystem": '{":minimal"="read", ":workspace_roots"={"."="read"}, "/tmp"="deny", '
-                                     '"/private/tmp"="deny"}',
-    "permissions.review.network.enabled": "false",
-    "allow_login_shell": "false",
-}
 
 
 def sh(*args: str, input: str | None = None, check: bool = True) -> str:
@@ -120,11 +111,26 @@ def codex_env() -> dict:
     return env
 
 
+def codex_scope(program: Path) -> list[str]:
+    """What Codex's commands may read: the system's own files, Codex's (it starts itself again inside the sandbox) and
+    the checkout. No writes, no network. In place of `--sandbox read-only`, which reads the whole disk and would win over
+    this. `:minimal` has the temporary folders in it."""
+    files = {":workspace_roots": '{"."="read"}', ":minimal": '"read"', str(program.parents[1]): '"read"',
+             "/tmp": '"deny"', "/private/tmp": '"deny"'}
+    settings = {"default_permissions": '"review"',
+                "permissions.review.filesystem":
+                    "{" + ", ".join(f"{json.dumps(path)}={access}" for path, access in files.items()) + "}",
+                "permissions.review.network.enabled": "false",
+                "allow_login_shell": "false"}
+    return [part for key, value in settings.items() for part in ("-c", f"{key}={value}")]
+
+
 def codex(prompt: str, workdir: Path) -> dict:
     schema, out = workdir / "schema.json", workdir / "answer.json"
     schema.write_text(json.dumps(SCHEMA))
-    scope = [part for key, value in CODEX_SCOPE.items() for part in ("-c", f"{key}={value}")]
-    subprocess.run(["codex", "exec", *scope, "--ephemeral", "--ignore-user-config",
+    # The program itself, not the link to it on PATH: the sandbox lets it be started again only by its own path.
+    program = Path(shutil.which("codex")).resolve()
+    subprocess.run([str(program), "exec", *codex_scope(program), "--ephemeral", "--ignore-user-config",
                     "--skip-git-repo-check", "--color", "never", "--output-schema", str(schema),
                     "--output-last-message", str(out), "-C", str(ROOT), "-"],
                    input=prompt, text=True, capture_output=True, env=codex_env(), timeout=MINUTES * 60, check=True)
@@ -165,6 +171,7 @@ def review(prompt: str) -> tuple[str, dict]:
             except Exception as error:  # a timeout, a sign-in or usage limit, a malformed answer: try the next one
                 detail = getattr(error, "stderr", "") or ""
                 errors.append(f"{name}: {error} {detail.strip()[-500:]}")
+                print(errors[-1], file=sys.stderr)  # also when the next one answers: a setting that broke this one shows
     raise RuntimeError("no reviewer could answer:\n" + "\n".join(errors))
 
 

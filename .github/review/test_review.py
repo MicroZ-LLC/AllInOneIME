@@ -286,6 +286,15 @@ class ReviewerFailures(unittest.TestCase):
 class Scope(unittest.TestCase):
     """What each reviewer may reach: the checkout, never the home folder around it."""
 
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.release = Path(tmp.name).resolve() / "releases/1.2.3"
+        (self.release / "bin").mkdir(parents=True)
+        (self.release / "bin/codex").touch()
+        self.link = Path(tmp.name) / "codex"
+        self.link.symlink_to(self.release / "bin/codex")
+
     def call(self, name, platform="darwin", **env):
         module = load()
         seen = {}
@@ -299,17 +308,20 @@ class Scope(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(module.subprocess, "run", run), \
                 mock.patch.object(module, "sh", lambda *a, **k: "/Xcode/Developer\n"), \
                 mock.patch.object(module.sys, "platform", platform), \
+                mock.patch.object(module.shutil, "which", lambda name: self.link), \
                 mock.patch.dict(os.environ, {"PATH": "/usr/bin", "GH_TOKEN": "t", "RUNNER_TRACKING_ID": "job", **env}):
             getattr(module, name)("prompt", Path(tmp))
         self.root = str(module.ROOT)
         return seen
 
-    def test_codex_reads_only_the_system_and_the_checkout(self):
+    def test_codex_reads_only_the_system_itself_and_the_checkout(self):
         cmd = self.call("codex")["cmd"]
         settings = dict(cmd[i + 1].split("=", 1) for i, part in enumerate(cmd) if part == "-c")
         self.assertEqual(settings["default_permissions"], '"review"')
         self.assertEqual(settings["permissions.review.filesystem"],
-                         '{":minimal"="read", ":workspace_roots"={"."="read"}, "/tmp"="deny", "/private/tmp"="deny"}')
+                         f'{{":workspace_roots"={{"."="read"}}, ":minimal"="read", "{self.release}"="read", '
+                         '"/tmp"="deny", "/private/tmp"="deny"}')
+        self.assertEqual(cmd[0], str(self.release / "bin/codex"))
         self.assertEqual(settings["permissions.review.network.enabled"], "false")
         self.assertEqual(cmd[cmd.index("-C") + 1], self.root)
         self.assertIn("--ignore-user-config", cmd)
