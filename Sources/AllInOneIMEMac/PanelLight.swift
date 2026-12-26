@@ -11,9 +11,8 @@ public enum PanelLight {
 
         public var near: RGB {
             switch self {
-            case .dark: RGB(hex: 0xDED8FF)
+            case .dark, .darkPage: RGB(hex: 0xDED8FF)
             case .light: RGB(hex: 0x8072EE)
-            case .darkPage: RGB(hex: 0xCFC9FF)
             case .lightPage: RGB(hex: 0xA79EF6)
             }
         }
@@ -22,25 +21,28 @@ public enum PanelLight {
             switch self {
             case .dark: RGB(hex: 0x827AE4)
             case .light: RGB(hex: 0x8072EE)
-            case .darkPage: RGB(hex: 0x5A4FB8)
+            case .darkPage: RGB(hex: 0x7A70D0)
             case .lightPage: RGB(hex: 0xA79EF6)
             }
         }
 
         public func tint(at x: Double) -> RGB {
-            near.blended(with: far, isPage ? Self.pastCore(x) : min(max(x / 85, 0), 1))
+            near.blended(with: far, isPage ? Self.eased(x, from: 4, over: 24) : min(max(x / 85, 0), 1))
         }
 
         public func share(at x: Double) -> Double {
             switch self {
             case .dark: 1
             case .light: 0.62
-            case .darkPage: Self.start(x) * (1 - 0.1 * Self.pastCore(x))
-            case .lightPage: Self.start(x) * (1 - 0.2 * Self.pastCore(x))
+            case .darkPage: Self.start(x) * (1 - 0.45 * Self.eased(x, from: 4, over: 16))
+            case .lightPage: Self.start(x) * (1 - 0.2 * Self.eased(x, from: 6, over: 10))
             }
         }
 
-        private static func pastCore(_ x: Double) -> Double { min(max((x - 6) / 10, 0), 1) }
+        private static func eased(_ x: Double, from start: Double, over length: Double) -> Double {
+            let share = min(max((x - start) / length, 0), 1)
+            return share * share * (3 - 2 * share)
+        }
         private static func start(_ x: Double) -> Double { pow(min(max((x + 4) / 5, 0), 1), 2) }
 
         public var dust: RGB {
