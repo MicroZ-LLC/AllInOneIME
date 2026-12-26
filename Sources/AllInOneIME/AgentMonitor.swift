@@ -222,8 +222,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func forgetOld() {
         let now = host.now()
         for task in onTheirWay.tasks where !Self.isOfToday(task, now: now) && !keeper.holds(task.id) { forget(task.id) }
-        if isUnanswered { watch.tasks.removeAll { !Self.isOfToday($0, now: now) } }
-        save()
+        if isUnanswered, watch.tasks.contains(where: { !Self.isOfToday($0, now: now) }) {
+            watch.tasks.removeAll { !Self.isOfToday($0, now: now) }
+            save()
+        }
+        forgetOldInTime()
     }
 
     private static func beginning(of reply: String?) -> String {
