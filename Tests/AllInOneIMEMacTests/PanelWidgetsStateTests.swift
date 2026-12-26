@@ -7,7 +7,7 @@ struct PanelWidgetsStateTests {
 
     @Test func everyStateRendersAtThePanelsSize() throws {
         let report = try report()
-        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped"] {
+        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "returning"] {
             #expect(report["render.\(state)"] == "true", "\(state) wasn't drawn: \(report["output"] ?? "")")
         }
     }
@@ -18,6 +18,11 @@ struct PanelWidgetsStateTests {
                     "state.many", "state.swiped", "state.loadingAfterRender"] {
             #expect(report[key] == "true", "\(key): \(report["output"] ?? "")")
         }
+    }
+
+    @Test func aTaskWhoseResultGoesBackToItsBoxIsListedApart() throws {
+        let report = try report()
+        #expect(report["state.returning"] == "true", "\(report["output"] ?? "")")
     }
 
     @Test func theWeekCardReadsThroughDashboardSources() throws {
@@ -226,6 +231,16 @@ MainActor.assumeIsolated {
         render(many, "swiped")
     }
     many.closeDropDown()
+
+    let returning = standIns()
+    returning.returns = ["e5f6a7b8": .putIn]
+    let grouped = shown(returning.sources)
+    say("state.returning", pump(3) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return AgentTaskList.groups(rows).map { $0.rows.map(\.id) } == [["e5f6a7b8"], ["a1b2c3d4"]]
+    })
+    render(grouped, "returning")
+    grouped.closeDropDown()
     say("height.atOnce", Opened.atItsHeight)
     fflush(stdout)
 }

@@ -142,6 +142,7 @@ extension SessionServices {
         }
         services.listAgents = { try await AgentMonitor.shared.list() }
         services.lastAgents = { MainActor.assumeIsolated { AgentMonitor.shared.lastListed } }
+        services.agentReturns = { MainActor.assumeIsolated { AgentReturnKeeper.shared.shown } }
         services.runProgram = { CommandRunner.run($0, input: $1) }
         services.runPlugin = { plugin, input, language in
             PluginRunner.run(plugin, input: input, language: language, preferences: { SuggestionsShared.pluginPreferences(plugin) })

@@ -12,6 +12,7 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
+    private(set) var shown: [String: AgentTaskReturn] = [:]
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
     private var hidden: [String: Redaction] = [:]
@@ -50,6 +51,7 @@ final class AgentReturnKeeper {
     func began(_ id: String, asked token: String? = nil, at place: AgentPlace, in field: FieldIdentity) {
         returns.began(id, asked: token, at: place, now: readers.now())
         fields[id] = field
+        shown[id] = AgentTaskReturn(to: place)
         log.notice("task \(id, privacy: .public): its result goes back to the box it was asked in (box seen empty: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
         watch()
         Task { await look() }
@@ -70,6 +72,7 @@ final class AgentReturnKeeper {
             await lookingAgain.value
         }
         guard returns.ids.contains(id), !returns.isPut(id) else { return .put }
+        shown[id] = shown[id]?.waiting
         log.notice("task \(id, privacy: .public): its result waits for its box (box empty when left: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
         return .waiting
     }
@@ -251,6 +254,7 @@ final class AgentReturnKeeper {
     private func forgetOthers() {
         let givenUp = Set(returns.takeGivenUp().map(\.id))
         for id in fields.keys where !returns.ids.contains(id) || returns.isPut(id) {
+            shown[id] = repliesAsTold[id] == nil || givenUp.contains(id) ? nil : .putIn
             if let reply = repliesAsTold[id] { settled(id, givenUp.contains(id) ? reply : nil) }
         }
         fields = fields.filter { returns.ids.contains($0.key) }

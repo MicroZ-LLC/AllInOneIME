@@ -9,6 +9,7 @@ struct AgentReturnKeeperTests {
         #expect(report["onMain"] == "0", "Accessibility asked on the main thread: \(report)")
         #expect(report["afterReturn"] == "A:It timed out.", "written again on coming back: \(report)")
         #expect(report["settled"] == "in", "\(report)")
+        #expect(report["listedAtFirst"] == "working" && report["listed"] == "putIn", "what @tasks says of it: \(report)")
         #expect(report["filled"] == "0", "the input method was told of a box that wasn't in front: \(report)")
         #expect(report["watching"] == "false", "still watching with nothing left to put: \(report)")
         #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
@@ -23,6 +24,7 @@ struct AgentReturnKeeperTests {
     @Test func inAnotherChatItWaitsUntilTheUserIsBack() throws {
         let report = try ControllerOffMainChild.run("agent-other-chat")
         #expect(report["outcome"] == "waiting" && report["inOtherChat"] == "", "\(report)")
+        #expect(report["listedInOtherChat"] == "waiting" && report["listed"] == "putIn", "what @tasks says of it: \(report)")
         #expect(report["back"] == "B:It timed out.", "the chat's new box isn't the element it was asked in: \(report)")
         #expect(report["filled"] == "1", "the input method wasn't told that the box in front has text now: \(report)")
         #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
@@ -127,6 +129,7 @@ struct AgentReturnKeeperTests {
     @Test func aResultThatWaitedADayIsToldWhicheverAppIsInFront() throws {
         let report = try ControllerOffMainChild.run("agent-expired")
         #expect(report["outcome"] == "waiting" && report["aDayLater"] == "told It timed out.", "\(report)")
+        #expect(report["listed"] == "none", "it no longer goes back to its box: \(report)")
         #expect(report["watching"] == "false" && report["onMain"] == "0", "\(report)")
     }
 
@@ -167,6 +170,7 @@ struct AgentReturnKeeperTests {
 
     @Test func aFailedTaskPutsNothing() throws {
         let report = try ControllerOffMainChild.run("agent-failed")
+        #expect(report["listed"] == "none", "\(report)")
         #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
     }
 
@@ -357,6 +361,7 @@ enum AgentReturnHarness {
             if way == "agent-thread" { return elsewhereInSlack(place, field) }
             if way == "agent-search" { return search(place, field) }
             keeper.began("task", at: place, in: field)
+            say("listedAtFirst", listed)
             wait { await keeper.look() }
             switch way {
             case "agent-behind": behind()
@@ -413,7 +418,10 @@ enum AgentReturnHarness {
             say("filled", filled)
             say("settled", settled)
             say("watching", keeper.isWatching)
+            say("listed", listed)
         }
+
+        static var listed: String { keeper.shown["task"].map { "\($0.stage)" } ?? "none" }
 
         static func end(_ reply: String = "It timed out.", succeeded: Bool = true) {
             wait { say("outcome", await keeper.ended("task", reply: reply, succeeded: succeeded)) }
@@ -634,6 +642,7 @@ enum AgentReturnHarness {
             boxes.focus("G")
             end()
             say("inOtherChat", boxes.written)
+            say("listedInOtherChat", listed)
             boxes.set("B", ann)
             boxes.focus("B")
             wait { await keeper.look() }

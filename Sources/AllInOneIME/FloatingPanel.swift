@@ -58,6 +58,7 @@ struct DashboardSources {
     var monitorWatching: @MainActor () -> Bool
     var prompt: @MainActor (_ id: String) -> String?
     var openAgent: @MainActor (_ id: String) -> Void
+    var returns: @MainActor (_ id: String) -> AgentTaskReturn? = { AgentReturnKeeper.shared.shown[$0] }
     var defaults: any KeyValueStore
     var now: @MainActor () -> Date
     var autocompleteOn: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).on }
@@ -70,9 +71,7 @@ struct DashboardSources {
     var autocompleteDestination: @MainActor () -> String = { AutocompleteSwitch.words.destination(LiveConfig.current) }
     var autocompleteReason: @MainActor () -> Autocomplete.Reason? = { AutocompleteSwitch.shown(LiveConfig.current).reason }
     var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
-    var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
-        WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
-    }
+    var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = { WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language) }
     var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week, activating: true) }
 
     @MainActor static var live: DashboardSources {
@@ -610,7 +609,7 @@ final class FloatingPanel: ObservableObject {
 
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)
-        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt).filter { !dismissed.contains($0.id) }
+        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns).filter { !dismissed.contains($0.id) }
     }
 
     static let dismissedRemindersKey = "dismissedReminders"
