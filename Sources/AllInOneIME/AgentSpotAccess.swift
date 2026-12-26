@@ -12,9 +12,8 @@ enum AgentSpotAccess {
 
     private static let timeToRead: TimeInterval = 0.7
     private static let timeToFindBox: TimeInterval = 0.4
-    private static let pause: TimeInterval = 0.1
-    private static let looksForChat = 40
-    private static let looksForField = 10
+    private static let timeForChat: TimeInterval = 6
+    private static let timeForField: TimeInterval = 1
     private static let doubleClick: TimeInterval = 0.5
 
     static func surroundings(of spot: AgentSpot) -> Surroundings? {
@@ -38,13 +37,13 @@ enum AgentSpotAccess {
         return await GoingBack<AXUIElement>(
             isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { isUsed(since: clicked + doubleClick) }, raise: raise, isChosen: isChosen,
             press: { AXUIElementPerformAction($0, kAXPressAction as CFString) }, hasFocus: { hasFocus(spot) }, askForFocus: { askForFocus(spot) },
-            pause: { try? await Task.sleep(for: .seconds(pause)) }
-        ).go(to: trusted ? spot.surroundings?.window : nil, tabs: trusted ? spot.surroundings?.tabs ?? [] : [], looksForField: trusted ? looks(for: spot) : 0)
+            now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
+        ).go(to: trusted ? spot.surroundings?.window : nil, tabs: trusted ? spot.surroundings?.tabs ?? [] : [], timeForField: trusted ? timeToLook(for: spot) : 0)
     }
 
-    static func looks(for spot: AgentSpot) -> Int {
-        if spot.pane != .unknown { return looksForChat }
-        return spot.field != nil && FieldPlace.tellsConversationsApart(nil, app: spot.app) ? looksForField : 0
+    static func timeToLook(for spot: AgentSpot) -> TimeInterval {
+        if spot.pane != .unknown { return timeForChat }
+        return spot.field != nil && FieldPlace.tellsConversationsApart(nil, app: spot.app) ? timeForField : 0
     }
 
     private static func hasFocus(_ spot: AgentSpot) -> Bool {
