@@ -12,7 +12,7 @@ Something does not work and you want us to know.
 
 1. Type `@reportissue` and one short sentence, in any language. Press `⏎`.
 2. Your AI writes a draft from your sentence and some facts about the app and your Mac. Read it in the panel.
-   With no sentence, the draft says that you didn't say what went wrong and lists only your last steps.
+   With no sentence, the report has no title and lists only the kinds of your last actions.
 3. Press `⏎` again to send it to us. You need no account, and it is not public.
 
 ## Tips
