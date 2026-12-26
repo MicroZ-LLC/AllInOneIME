@@ -20,11 +20,9 @@ final class SettingsReportDraft: ObservableObject {
     static let shared = OffMainPublishLog.watched(SettingsReportDraft())
 
     @Published private(set) var report: IssueReport?
-    @Published private(set) var writing: String?
     @Published private(set) var delivery = Delivery.ready
     @Published private(set) var heldBySecureInput = false
     @Published var words = ""
-    private var task: Task<Void, Never>?
     private var sending: Task<Void, Never>?
     private var openings = 0
     var deliver: ReportDelivery.Send = { try await ReportDelivery.send($0) }
@@ -48,35 +46,7 @@ final class SettingsReportDraft: ObservableObject {
         let now = ProcessInfo.processInfo.systemUptime
         let context = IssueDraft.Context(trace: ReportTraceRecorder.shared.trace.lines(at: now), frontApp: app,
                                          problems: RecentProblems.shared.withLock { $0.lines(now: Date()) })
-        let template = IssueDraft.template(sentence: "", context: context, diagnostics: IssueReporting.current(config: config))
-        report = template
-        guard !SecureInput.isOn, config.allowsAI(in: app) else { return }
-        writing = ""
-        let stream = sharedConverter.generate(.reportIssue, input: IssueDraft.prompt(for: template), app: app)
-        task = Task { @MainActor [weak self] in
-            let deadline = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(IssueDraft.timeout))
-                if !Task.isCancelled { self?.giveUp() }
-            }
-            defer { deadline.cancel() }
-            var text = ""
-            do {
-                for try await update in stream where !Task.isCancelled {
-                    text = update.result.versions.first?.text ?? text
-                    self?.writing = text
-                }
-            } catch {
-                log.notice("@reportissue (Settings): the AI's draft failed, the template instead")
-            }
-            guard !Task.isCancelled, let self else { return }
-            if let written = IssueDraft.written(text, onto: template) { report = written }
-            writing = nil
-        }
-    }
-
-    private func giveUp() {
-        stopWriting()
-        log.notice("@reportissue (Settings): the AI's draft took too long, the template instead")
+        report = IssueDraft.template(sentence: "", context: context, diagnostics: IssueReporting.current(config: config))
     }
 
     var outgoing: IssueReport? {
@@ -86,13 +56,11 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     var canSend: Bool {
-        guard !isLeaving, delivery != .sent, let outgoing else { return false }
-        return !isWriting || !outgoing.sentence.isEmpty
+        !isLeaving && delivery != .sent && outgoing != nil
     }
 
     func send() {
         guard canSend, mayLeave(), let message = outgoing?.message else { return }
-        stopWriting()
         delivery = .sending
         sending = Task { @MainActor [weak self, deliver] in
             let outcome = await ReportDelivery.outcome(of: message, with: deliver)
@@ -119,7 +87,6 @@ final class SettingsReportDraft: ObservableObject {
 
     func open() {
         guard canSend, mayLeave(), let report = outgoing else { return }
-        stopWriting()
         delivery = .opening
         openings += 1
         let opening = openings
@@ -131,21 +98,14 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     func cancel() {
-        stopWriting()
         sending?.cancel()
         (sending, report, delivery, words, heldBySecureInput) = (nil, nil, .ready, "", false)
-    }
-
-    private func stopWriting() {
-        task?.cancel()
-        (task, writing) = (nil, nil)
     }
 
     private var holdsUnsentReport: Bool {
         report != nil && delivery != .sent && (delivery != .ready || !words.isEmpty)
     }
 
-    var isWriting: Bool { writing != nil }
     var isLeaving: Bool { delivery == .sending || delivery == .opening }
     var hasFailed: Bool { delivery == .failed || delivery == .tooManyToday || delivery == .notOpened }
 }
@@ -164,8 +124,8 @@ struct ReportIssueSheet: View {
                     .disabled(draft.isLeaving)
                 ScrollView { content.frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 240)
                 Divider()
-                Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前报告不会发给我们；如果由你选的 AI 写草稿，它会先拿到这些信息。",
-                        "Send sends this only to us, not in public, with no screenshot. The report isn't sent to us before that; if the AI you chose drafts it, it gets these facts first.")).font(.callout)
+                Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前什么都不会发出去。",
+                        "Send sends this only to us, not in public, with no screenshot. Nothing is sent before that.")).font(.callout)
                 if let problem {
                     Text(problem).font(.callout).foregroundStyle(.red)
                 }
@@ -196,14 +156,7 @@ struct ReportIssueSheet: View {
     }
 
     @ViewBuilder private var content: some View {
-        if let writing = draft.writing, let report = draft.outgoing, report.sentence.isEmpty {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text(tr("AI 在写问题报告…", "The AI is writing the report…")).foregroundStyle(.secondary)
-            }
-            Text(tr("（没有写说明）", "(nothing written)")).font(.headline)
-            lines(IssueDraft.preview(writing, onto: report).lines)
-        } else if let report = draft.outgoing {
+        if let report = draft.outgoing {
             Text(report.title.isEmpty ? tr("（没有写说明）", "(nothing written)") : report.title).font(.headline)
             lines(report.written.map { IssueDraft.firstLines(of: $0, limit: .max) } ?? [])
             Text(tr("会一起发送：", "Sent along:")).font(.callout)
