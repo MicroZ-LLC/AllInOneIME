@@ -110,7 +110,10 @@ final class LanguagePackManager: ObservableObject {
         states[pack.id] = .failed(why)
     }
 
-    fileprivate func staysOff(_ pack: LanguagePack) { states[pack.id] = .failed(whyOff) }
+    fileprivate func staysOff(_ pack: LanguagePack) {
+        guard states[pack.id] != .notInstalled else { return }
+        states[pack.id] = .failed(whyOff)
+    }
 
     fileprivate func turnedOnAgain(_ pack: LanguagePack) {
         if case .failed = states[pack.id] { states[pack.id] = nil }
