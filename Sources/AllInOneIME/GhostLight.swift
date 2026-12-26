@@ -8,6 +8,15 @@ final class GhostLight {
     private var shows = false
     private let view = PanelLightView(frame: .zero)
 
+    init() {
+        view.displayOptionsChanged = { [weak self] in self?.followDisplayOptions() }
+    }
+
+    private func followDisplayOptions() {
+        if !CandidateView.seesThrough { return hide() }
+        if CandidateView.reducesMotion { view.still() }
+    }
+
     func show(caret: NSRect, around text: NSRect, field: NSRect?, typed: String, below overlay: NSWindow) {
         guard CandidateView.seesThrough, !GhostOverlay.invisible else { return hide() }
         let spill = (caret.height * 0.5).rounded(), lead: CGFloat = 8
@@ -31,6 +40,7 @@ final class GhostLight {
 
     func hide() {
         shows = false
+        view.still()
         panel?.orderOut(nil)
     }
 

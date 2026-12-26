@@ -83,6 +83,23 @@ struct PanelLightTests {
         #expect(fade[1] > 0 && fade[1] * width < caret && fade[2] < 1 && fade[2] * width > caret)
     }
 
+    @MainActor @Test func aChangeOfTheDisplayOptionsReachesTheLight() async throws {
+        let view = PanelLightView(frame: .zero)
+        var told = 0
+        view.displayOptionsChanged = { told += 1 }
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        for _ in 0..<100 where told == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(told == 1)
+    }
+
+    @MainActor @Test func theLightStopsWhenToldTo() {
+        let view = PanelLightView(frame: .zero), place = PanelLightView.Place(caret: CGRect(x: 40, y: 10, width: 2, height: 22), reach: .typing, ground: .dark)
+        view.show(place, in: NSRect(x: 0, y: 0, width: 300, height: 42), typed: "a", moves: true)
+        #expect(view.isMoving)
+        view.still()
+        #expect(!view.isMoving)
+    }
+
     @MainActor @Test(arguments: [24.0, 50, 76]) func theLightComesOutOfTheCaretOnWhicheverLineItIs(middle: Double) {
         let view = PanelLightView(frame: .zero), caret = CGRect(x: 120, y: middle - 11, width: 2, height: 22)
         view.show(PanelLightView.Place(caret: caret, reach: .typing, ground: .dark), in: NSRect(x: 0, y: 0, width: 400, height: 100), typed: "a", moves: false)

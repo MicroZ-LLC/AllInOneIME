@@ -19,7 +19,9 @@ public final class PanelLightView: NSView {
     private let drifts = [CALayer(), CALayer()]
     private let motes = PanelMote.scattered()
     private var place: Place?
-    private var typed: String?
+    private var shownText: Int?
+    private var displayOptions: DisplayOptionEvents?
+    public var displayOptionsChanged: (@MainActor () -> Void)?
     private var drawnGround: PanelLight.Ground?
     private var settling: DispatchWorkItem?
     private var moves = true
@@ -48,6 +50,7 @@ public final class PanelLightView: NSView {
         lampSpot.layer?.addSublayer(lamp)
         caretSpot.layer?.addSublayer(caret)
         ruleSpot.layer?.addSublayer(rule)
+        displayOptions = DisplayOptionEvents { [weak self] in self?.displayOptionsChanged?() }
     }
 
     @available(*, unavailable)
@@ -63,11 +66,11 @@ public final class PanelLightView: NSView {
     var caretCentre: CGPoint { convert(CGPoint(x: caretSpot.bounds.midX, y: caretSpot.bounds.midY), from: caretSpot) }
 
     public func show(_ next: Place, in area: NSRect, typed text: String, moves: Bool) {
-        let previous = place, sameArea = frame == area
-        guard previous != next || typed != text || !sameArea || self.moves != moves else { return }
+        let previous = place, sameArea = frame == area, change = text.hashValue
+        guard previous != next || shownText != change || !sameArea || self.moves != moves else { return }
         let glides = moves && sameArea && previous.map { abs($0.caret.midX - next.caret.midX) < 60 && $0.caret.midY == next.caret.midY } == true
-        let pulses = moves && typed != text
-        (place, typed, self.moves) = (next, text, moves)
+        let pulses = moves && shownText != change
+        (place, shownText, self.moves) = (next, change, moves)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         frame = area
@@ -75,9 +78,15 @@ public final class PanelLightView: NSView {
         arrange(next)
         CATransaction.commit()
         if glides, let previous { glide(from: previous.caret.midX - next.caret.midX) }
-        guard moves else { return settle() }
+        guard moves else { return still() }
         if pulses { pulse() }
         stir()
+    }
+
+    public func still() {
+        moves = false
+        settle()
+        for part in [beam, veil, dust, lamp, caret, rule] { ["pulse", "glide"].forEach { part.removeAnimation(forKey: $0) } }
     }
 
     private func color(on ground: PanelLight.Ground) {

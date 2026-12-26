@@ -37,7 +37,12 @@ extension CandidateView {
         let lit = shown && Self.seesThrough && caretFrame != nil
         guard lit != showsLight else { return }
         if lit {
-            addSubview(PanelLightView(frame: .zero))
+            let light = PanelLightView(frame: .zero)
+            light.displayOptionsChanged = { [weak self] in
+                self?.lightShown(true)
+                self?.placeLight()
+            }
+            addSubview(light)
             placeLight()
         } else {
             lightView?.removeFromSuperview()
