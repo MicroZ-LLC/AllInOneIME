@@ -132,12 +132,12 @@ final class GhostView: NSView {
     }
 
     private var keyAttributes: [NSAttributedString.Key: Any] {
-        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.6, 8), weight: .medium), .foregroundColor: NSColor.suggestionGray]
+        [.font: NSFont.systemFont(ofSize: max(font.pointSize * 0.68, 8), weight: .medium), .foregroundColor: NSColor.suggestionGray]
     }
 
     private var keySize: NSSize {
         let label = ("Tab" as NSString).size(withAttributes: keyAttributes)
-        return NSSize(width: label.width + 8, height: label.height + 2)
+        return NSSize(width: label.width + 10, height: max(min(label.height + 4, Self.lineHeight(font)), label.height + 1))
     }
 
     var chrome: CGFloat { lead + keySize.width + 8 }
@@ -159,7 +159,7 @@ final class GhostView: NSView {
                     options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         let keyRect = NSRect(x: lead + min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
                              height: key.height)
-        let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
+        let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 4, yRadius: 4)
         NSColor.suggestionGray.withAlphaComponent(0.9).setStroke()
         cap.lineWidth = 1
         cap.stroke()
