@@ -5,9 +5,9 @@ import Testing
 struct ReportDraftReviewControllerTests {
     @Test func theSheetsDraftIsTheAppsItWasStartedFor() throws {
         let report = try Review076SecondPassChild.run("report-sheet-for-app")
-        #expect(report["noAIAsked"] == "false", "the AI was asked for an app with No AI: \(report)")
+        #expect(report["noAIReady"] == "true", "\(report)")
         #expect(report["noAIFacts"]?.hasPrefix("Front app: com.example.bank") == true, "\(report)")
-        #expect(report["allowedAsked"] == "true" || report["secureInput"] == "true", "\(report)")
+        #expect(report["allowedReady"] == "true", "the report waits for an AI's draft it won't use: \(report)")
         #expect(report["allowedFacts"]?.hasPrefix("Front app: com.example.notes") == true, "\(report)")
     }
 
