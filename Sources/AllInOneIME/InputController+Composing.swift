@@ -200,19 +200,8 @@ extension AllInOneIMEInputController {
     @MainActor
     private func insertInPlace(_ text: String, of range: NSRange, in target: IMKTextInput) {
         target.insertText(text, replacementRange: range)
-        let app = target.bundleIdentifier()
-        let restoresItsOldSelection = chromiumApp(app) && !FieldInfo(app: app).tellsNoField && !CodeEditors.contains(app)
-        guard restoresItsOldSelection, range.location != NSNotFound, !text.isEmpty else { return }
-        let end = NSRange(location: range.location + text.utf16.count, length: 0), session = fieldSession
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.fieldSession == session, !self.hasMarkedText else { return }
-            let selected = target.selectedRange()
-            guard selected.location == range.location, selected.length > 0 else {
-                log.notice("a result in place of the selection: the caret left where it is (the old range isn't selected again)")
-                return
-            }
-            target.setMarkedText("", selectionRange: NSRange(location: 0, length: 0), replacementRange: end)
-        }
+        guard range.location != NSNotFound, let app = target.bundleIdentifier(), chromiumApp(app), !FieldInfo(app: app).tellsNoField else { return }
+        ResultCaret.placeAfter(text, in: app, wakesTree: wakesTree(app))
     }
 
     @MainActor

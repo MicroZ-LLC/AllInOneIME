@@ -24,7 +24,7 @@ struct SelectionReplacedInAPageTests {
     @Test func aSelectionMadeRightAfterTheResultIsKept() throws {
         let report = try ControllerOffMainChild.run("replace-elsewhere")
         #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
-        #expect(report["selected"] == "ok", "the new selection is gone: \(report)")
+        #expect(report["selected"] == "我想", "the new selection is gone: \(report)")
     }
 
     @Test(arguments: ["com.microsoft.VSCode", "com.google.Chrome"])
@@ -55,7 +55,7 @@ enum SelectionReplacedHarness {
         let app: String
         var text: String
         var selection: NSRange
-        var selectsItsOldRangeAgain: Bool { ["com.google.Chrome", "com.tinyspeck.slackmacgap", "com.microsoft.VSCode"].contains(app) }
+        var selectsWhatItsRangeTook: Bool { ["com.google.Chrome", "com.tinyspeck.slackmacgap", "com.microsoft.VSCode"].contains(app) }
         var marksOverItsSelection: Bool { app == "com.microsoft.VSCode" }
         var tellsItsText = true
         var marked: NSRange?
@@ -69,19 +69,19 @@ enum SelectionReplacedHarness {
 
         func insertText(_ string: Any!, replacementRange: NSRange) {
             let inserted = (string as? NSAttributedString)?.string ?? string as? String ?? ""
-            let old = selection
             let asked = replacementRange.location != NSNotFound
             let range = asked ? replacementRange : marked ?? selection
             marked = nil
             text = (text as NSString).replacingCharacters(in: range, with: inserted)
             selection = NSRange(location: range.location + (inserted as NSString).length, length: 0)
-            if asked, selectsItsOldRangeAgain { selection = NSIntersectionRange(old, NSRange(location: 0, length: length16)) }
+            if asked, selectsWhatItsRangeTook { selection = NSRange(location: range.location, length: (inserted as NSString).length) }
         }
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
             let marking = (string as? NSAttributedString)?.string ?? string as? String ?? ""
             let asked = replacementRange.location != NSNotFound && !marksOverItsSelection
             let range = asked ? replacementRange : marked ?? selection
             let length = (marking as NSString).length
+            guard length > 0 || marked != nil else { return }
             text = (text as NSString).replacingCharacters(in: range, with: marking)
             marked = length == 0 ? nil : NSRange(location: range.location, length: length)
             selection = NSRange(location: range.location + length, length: 0)
@@ -123,16 +123,33 @@ enum SelectionReplacedHarness {
             let longer = after("longer-", name)
             let moved = name == "moved"
             let field = field(moved || name == "elsewhere" ? "com.google.Chrome" : longer ?? name)
+            tellSelection(of: field)
             if moved { field.selection = NSRange(location: 0, length: 0) }
             let selected = Composer.Selection(text: "woxiangchifan", range: 3..<16)
             let result = longer == nil ? "我想吃饭" : "a much longer answer than that"
             OffMain.controller.perform([.replaceSelection(result, selected)], client: field)
-            if name == "elsewhere" { field.selection = NSRange(location: 0, length: 2) }
-            OffMain.pump(0.3)
+            if name == "elsewhere" { field.selection = NSRange(location: 3, length: 2) }
+            OffMain.pump(0.8)
             OffMain.say("replaced", field.text)
             OffMain.say("selected", (field.text as NSString).substring(with: field.selection))
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text)
+        }
+
+        static func tellSelection(of field: SelectingField) {
+            nonisolated(unsafe) let field = field
+            ResultCaret.access.focused = { _, _ in FieldIdentity(element: "field" as CFString) }
+            ResultCaret.access.wasPressed = { _ in false }
+            ResultCaret.access.selected = { _ in
+                DispatchQueue.main.sync {
+                    let range = field.selection
+                    return range.length == 0 ? nil : ResultCaretAccess.Selected(text: (field.text as NSString).substring(with: range),
+                                                                               end: NSMaxRange(range))
+                }
+            }
+            ResultCaret.access.moveCaret = { _, offset in
+                DispatchQueue.main.sync { field.selection = NSRange(location: offset, length: 0) }
+            }
         }
 
         static func after(_ prefix: String, _ name: String) -> String? {
