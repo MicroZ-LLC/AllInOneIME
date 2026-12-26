@@ -65,6 +65,13 @@ struct SelectionReplacedInAPageTests {
         #expect(report["typedOn"] == before + "alpha one|beta two|gamma threex", "\(report)")
     }
 
+    @Test(arguments: apps + ["com.microsoft.VSCode"], ["key", "click"])
+    func aResultWithLineBreaksGoesInAsItIsAndTheCaretComesAfterIt(_ app: String, _ by: String) throws {
+        guard by == "key" || app != "com.tinyspeck.slackmacgap" else { return }
+        let report = try ControllerOffMainChild.run("replace-lines-\(by)-\(app)")
+        #expect(report["typedOn"] == "ok if a {|    b|}x", "\(report)")
+    }
+
     @Test func aRowOfHistoryIsInsertedWhereTheClipboardCannotBeKept() throws {
         let report = try ControllerOffMainChild.run("replace-history-unkept")
         #expect(report["text"] == "alpha one|beta two|gamma three", "\(report)")
@@ -122,11 +129,14 @@ enum SelectionReplacedHarness {
             let inserted = (string as? NSAttributedString)?.string ?? string as? String ?? ""
             let asked = replacementRange.location != NSNotFound
             let range = asked ? replacementRange : marked ?? selection
-            undoSteps = marked == nil ? inserted.split(separator: " ").count : 1
+            let typed = marked == nil
+            undoSteps = typed ? inserted.split(separator: " ").count : 1
             marked = nil
-            text = (text as NSString).replacingCharacters(in: range, with: inserted)
-            selection = NSRange(location: range.location + (inserted as NSString).length, length: 0)
-            if app == "com.tinyspeck.slackmacgap" { selection.location -= inserted.filter(\.isNewline).count }
+            let indents = typed && app == "com.microsoft.VSCode"
+            let landed = indents ? inserted.replacingOccurrences(of: "\n", with: "\n    ") : inserted
+            text = (text as NSString).replacingCharacters(in: range, with: landed)
+            selection = NSRange(location: range.location + (landed as NSString).length, length: 0)
+            if typed, app == "com.tinyspeck.slackmacgap" { selection.location -= inserted.filter(\.isNewline).count }
             if asked, selectsWhatItsRangeTook { selection = NSRange(location: range.location, length: (inserted as NSString).length) }
         }
         func paste(_ pasted: String) {
@@ -179,6 +189,8 @@ enum SelectionReplacedHarness {
             if let app = after("untold-", name) { return untold(app) }
             if name == "starting" { return starting() }
             if let before = after("history-", name) { return history(before) }
+            if let app = after("lines-key-", name) { return lines(app, marking: true) }
+            if let app = after("lines-click-", name) { return lines(app, marking: false) }
             let byKey = after("bykey-", name)
             let longer = after("longer-", name) ?? byKey
             let moved = name == "moved"
@@ -232,6 +244,14 @@ enum SelectionReplacedHarness {
             OffMain.pump(4)
             OffMain.say("later", selectionTold())
             OffMain.say("asked", count.get("asked"))
+        }
+
+        static func lines(_ app: String, marking: Bool) {
+            let field = SelectingField(app: app, text: "ok ", selection: NSRange(location: 3, length: 0))
+            _ = OffMain.controller.commitText("if a {\n    b\n}", marking: marking && app != "com.apple.TextEdit", pastedOver: false, in: field)
+            OffMain.pump(0.3)
+            field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+            OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
         }
 
         static func history(_ name: String) {

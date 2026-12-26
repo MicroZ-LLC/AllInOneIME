@@ -93,6 +93,8 @@ extension AllInOneIMEInputController {
             return putInAfter(text, end: end, marking: marking, in: target)
         } else if let target, pastesHistoryRow(text, marking: marking, in: target) {
             return false
+        } else if let target, putsLinesAsOneChange(text, marking: marking, in: target) {
+            return false
         } else if marking, let target, text.utf16.count < 2 {
             markRow(text, replacing: nil, in: target, for: "a row put in by a key")
         } else {
@@ -212,7 +214,7 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    private func undoesTypedTextByWord(_ target: IMKTextInput) -> Bool {
+    func undoesTypedTextByWord(_ target: IMKTextInput) -> Bool {
         let app = target.bundleIdentifier()
         return CodeEditors.contains(app) && chromiumApp(app)
     }

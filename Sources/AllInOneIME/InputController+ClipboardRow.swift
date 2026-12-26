@@ -43,6 +43,22 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
+    func putsLinesAsOneChange(_ text: String, marking: Bool, in target: IMKTextInput) -> Bool {
+        guard text.contains(where: \.isNewline) else { return false }
+        let what = "text with line breaks, as one change"
+        if undoesTypedTextByWord(target) {
+            commitRow()
+            markRow(" ", replacing: nil, in: target, for: what, thenPutting: text)
+        } else if marking, miscountsLineBreaks(target) {
+            markRow(text, replacing: nil, in: target, for: what)
+        } else {
+            return false
+        }
+        if !marking { commitRow() }
+        return true
+    }
+
+    @MainActor
     private func miscountsLineBreaks(_ target: IMKTextInput) -> Bool {
         let app = target.bundleIdentifier()
         return chromiumApp(app) && !CodeEditors.contains(app) && !Self.isTerminal(target) && !FieldInfo(app: app).tellsNoField
