@@ -49,8 +49,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         self.host = host
         self.keeper = keeper
         watch = Self.saved(Self.key, in: host)
-        let (watched, now) = (Set(watch.tasks.map(\.id)), host.now())
-        watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) && Self.isOfToday($0, now: now) }
+        let watched = Set(watch.tasks.map(\.id))
+        watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) }
         super.init()
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
         store(watch, Self.key)
@@ -194,6 +194,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                                                        "It goes into the box of the chat you asked in, once you're there and the box is empty"))
         case .notKept:
             notify(id: task.id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(task.id) }
+            if !Self.isOfToday(task, now: host.now()) { forget(task.id) }
         }
     }
 
