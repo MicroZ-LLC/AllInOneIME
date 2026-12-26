@@ -539,7 +539,6 @@ final class AllInOneIMEInputController: IMKInputController {
         if tookKey, let target { keepFromTerminal(target) }
         keepAlive = session.waitsForPage ? self : nil
         noteUntoldSelection()
-        clipboardWasShown = session.clipboardShown
         if composer.translateMode != nil { scheduleChipRefresh() }
     }
 

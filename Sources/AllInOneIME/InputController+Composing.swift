@@ -135,6 +135,7 @@ extension AllInOneIMEInputController {
     func noteUntoldSelection() {
         untoldSelection.command = writesCommandWithoutSelection
         untoldSelection.pending = composer.selectionPending
+        clipboardWasShown = session.clipboardShown
         if !untoldSelection.command { untoldSelection.markedAfter = false }
     }
 

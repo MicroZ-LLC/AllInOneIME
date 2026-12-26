@@ -343,6 +343,30 @@ extension AllInOneIMEInputController {
     @MainActor static var focusedFieldReaders = FocusedFieldReaders()
 
     @MainActor
+    func readPasswordField(focus: Int, in client: IMKTextInput?) {
+        let box = WeakBox(self)
+        let told: @Sendable (Bool?) -> Void = { answer in
+            DispatchQueue.main.async { MainActor.assumeIsolated { box.value?.received(.passwordField(answer, focus: focus)) } }
+        }
+        if let harness = passwordField { return told(harness()) }
+        if services.secureInputActive() { return told(nil) }
+        let (read, app) = (Self.focusedFieldReaders.isSecure, (client ?? clientOverride ?? self.client())?.bundleIdentifier())
+        let (chromium, session) = (wakesTree(app), fieldSession)
+        DispatchQueue.global(qos: .userInitiated).async {
+            if chromium { _ = FocusedField.element(in: app, chromium: true) }
+            let answer = read(app)
+            told(answer)
+            guard answer == nil, chromium else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self = box.value, self.fieldSession == session else { return }
+                    self.askPasswordFieldWhileAppStarts(app, focus: focus)
+                }
+            }
+        }
+    }
+
+    @MainActor
     func readFieldAfterPause(id: Int, in client: IMKTextInput?, focus: Int? = nil) {
         let (box, held) = (WeakBox(self), MainThreadBox(client))
         let read: @Sendable (Bool?) -> Void = { told in
