@@ -103,6 +103,9 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 | WeChat | By design | WeChat tells no field to Accessibility; the selection is read through the field itself. |
 | Terminals, password managers | No | Never read there (by code). |
 
+"Turn into Chinese", the first row for selected pinyin letters, works wherever the selection is read (by design; it uses
+the same replacement).
+
 An app whose field does not put the result in place of the selection is remembered on this Mac, and its selection is
 not used again. Settings → More Settings → Privacy → Learned… lists it; Forget lets it try again.
 

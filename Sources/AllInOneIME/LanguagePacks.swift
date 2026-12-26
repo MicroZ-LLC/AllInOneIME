@@ -286,6 +286,7 @@ final class LanguagePackManager: ObservableObject {
         } else if states[pack.id] != .notInstalled {
             states[pack.id] = store.installed(pack).map(State.installed) ?? .notInstalled
         }
+        if pack == .chineseSentences { startRimeIfInstalled() }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
     }
 
@@ -301,6 +302,7 @@ final class LanguagePackManager: ObservableObject {
     }
 
     private func removeNow(_ pack: LanguagePack) {
+        if pack == .chinesePinyin || pack == .chineseSentences { SentenceModel.followForReadAhead(sharedData: nil) }
         do {
             try store.remove(pack)
             (states[pack.id], sizes[pack.id], measuring[pack.id]) = (.notInstalled, nil, nil)
@@ -308,7 +310,20 @@ final class LanguagePackManager: ObservableObject {
         } catch {
             states[pack.id] = .failed(error.localizedDescription)
         }
+        removeAddOns(of: pack)
+        if pack == .chineseSentences { startRimeIfInstalled() }
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
+    }
+
+    private func removeAddOns(of pack: LanguagePack) {
+        for addOn in pack.addOns {
+            let isOnDisk = FileManager.default.fileExists(atPath: store.folder(addOn).path)
+            if isOnDisk || downloads[addOn.id] != nil { remove(addOn) }
+        }
+    }
+
+    private func startRimeIfInstalled() {
+        if isInstalled(.chinesePinyin) { RimeStartup.start() }
     }
 }
 
@@ -366,6 +381,13 @@ enum RimeStartup {
         } catch {
             log.error("could not link the shape codes' tables: \(String(describing: error), privacy: .public)")
         }
+        do {
+            let model = store.installed(.chineseSentences).map { _ in store.folder(.chineseSentences) }
+            try store.linkData(.chinesePinyin, from: model, names: [SentenceModel.fileName])
+        } catch {
+            log.error("could not link the sentence model: \(String(describing: error), privacy: .public)")
+        }
+        SentenceModel.followForReadAhead(sharedData: shared)
         let fuzzy = LiveConfig.currentIfValid.flatMap {
             RimeFuzzy.write($0.fuzzyPinyin, characters: $0.typedChinese, scheme: $0.typedPinyin, shapeCode: $0.typedShapeCode)
         }
