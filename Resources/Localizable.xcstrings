@@ -40392,49 +40392,49 @@
         }
       }
     },
-    "Send sends this only to us, not in public, with no screenshot. Nothing is sent to us before that." : {
-      "comment" : "按「发送」只发给我们，不公开，不带截图。在那之前不会发给我们。",
+    "Send sends this only to us, not in public, with no screenshot. The report isn't sent to us before that; if the AI you chose drafts it, it gets these facts first." : {
+      "comment" : "按「发送」只发给我们，不公开，不带截图。在那之前报告不会发给我们；如果由你选的 AI 写草稿，它会先拿到这些信息。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Senden“ sendet dies nur an uns, nicht öffentlich und ohne Bildschirmfoto. Vorher wird nichts an uns gesendet."
+            "value" : "„Senden“ sendet dies nur an uns, nicht öffentlich und ohne Bildschirmfoto. Vorher wird der Bericht nicht an uns gesendet; wenn die von dir gewählte KI ihn entwirft, erhält sie diese Angaben zuerst."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviar lo manda solo a nosotros, no en público y sin captura de pantalla. Antes de eso no se nos envía nada."
+            "value" : "Enviar lo manda solo a nosotros, no en público y sin captura de pantalla. El informe no se nos envía antes; si lo redacta la IA que elegiste, ella recibe antes estos datos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Rien ne nous est envoyé avant."
+            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Le rapport ne nous est pas envoyé avant ; si l’IA que vous avez choisie le rédige, elle reçoit d’abord ces informations."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「送信」を押すと、公開せず、スクリーンショットなしで私たちだけに送信します。それまでは何も送信されません。"
+            "value" : "「送信」を押すと、公開せず、スクリーンショットなしで私たちだけに送信します。それまでレポートは私たちに送信されません。選択したAIが下書きを作る場合は、先にこれらの情報がAIに渡されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘보내기’를 누르면 공개되지 않고 스크린샷 없이 저희에게만 전송됩니다. 그 전에는 아무것도 전송되지 않습니다."
+            "value" : "‘보내기’를 누르면 공개되지 않고 스크린샷 없이 저희에게만 전송됩니다. 그 전에는 보고서가 저희에게 전송되지 않습니다. 선택한 AI가 초안을 작성하는 경우 AI가 이 정보를 먼저 받습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Enviar” manda isto só para nós, não em público e sem captura de tela. Antes disso, nada é enviado para nós."
+            "value" : "“Enviar” manda isto só para nós, não em público e sem captura de tela. O relatório não é enviado para nós antes disso; se a IA que você escolheu o redigir, ela recebe estas informações primeiro."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按「傳送」只傳送給我們，不公開，不附截圖。在那之前不會傳送給我們。"
+            "value" : "按「傳送」只傳送給我們，不公開，不附截圖。在那之前報告不會傳送給我們；如果由你選的 AI 寫草稿，它會先拿到這些資訊。"
           }
         }
       }

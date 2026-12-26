@@ -145,8 +145,8 @@ struct ReportIssueSheet: View {
                     .disabled(draft.delivery == .sending)
                 ScrollView { content.frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 240)
                 Divider()
-                Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前不会发给我们。",
-                        "Send sends this only to us, not in public, with no screenshot. Nothing is sent to us before that.")).font(.callout)
+                Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前报告不会发给我们；如果由你选的 AI 写草稿，它会先拿到这些信息。",
+                        "Send sends this only to us, not in public, with no screenshot. The report isn't sent to us before that; if the AI you chose drafts it, it gets these facts first.")).font(.callout)
                 if let problem {
                     Text(problem).font(.callout).foregroundStyle(.red)
                 }
