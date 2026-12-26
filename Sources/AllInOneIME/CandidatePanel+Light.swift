@@ -20,7 +20,7 @@ extension CandidateView {
     }
 
     private static func caretLead(in line: String) -> CGFloat {
-        (Metrics.caretRoom - Metrics.caretWidth) * (line.hasSuffix(PanelModel.caretMark) ? 1 : 0.5)
+        (Metrics.caretRoom - Metrics.caretWidth) * (line.hasSuffix(PanelModel.caretMark) ? 1 : 0.8)
     }
 
     static let caretInk = NSColor(name: "AllInOneIMEPanelCaret") { appearance in

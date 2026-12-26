@@ -157,8 +157,8 @@ public final class PanelLightView: NSView {
 
     static func sideFade(caret: Double, width: Double) -> [Double] {
         guard width > 0 else { return [0, 0, 1, 1] }
-        let left = min(max(caret, 0) / 2, 48), right = min(max(width - caret, 0) / 2, 48)
-        return [0, left / width, 1 - right / width, 1]
+        let left = max(caret, 0), right = max(width - caret, 0)
+        return [min(left / 4, 2) / width, min(left / 2, 48) / width, 1 - min(right / 2, 48) / width, 1 - min(right / 4, 2) / width]
     }
 
     private func glide(from distance: CGFloat) {
