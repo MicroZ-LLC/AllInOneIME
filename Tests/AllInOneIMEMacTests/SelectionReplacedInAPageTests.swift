@@ -21,6 +21,12 @@ struct SelectionReplacedInAPageTests {
         #expect(report["typedOn"] == "ok a much longer answer than thatx then", "the next letter went into the result: \(report)")
     }
 
+    @Test func aSelectionMadeRightAfterTheResultIsKept() throws {
+        let report = try ControllerOffMainChild.run("replace-elsewhere")
+        #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
+        #expect(report["selected"] == "ok", "the new selection is gone: \(report)")
+    }
+
     @Test(arguments: ["com.microsoft.VSCode", "com.google.Chrome"])
     func theMagicKeyKeepsASelectionTheFieldDoesNotTell(_ app: String) throws {
         let report = try ControllerOffMainChild.run("replace-untold-\(app)")
@@ -116,11 +122,12 @@ enum SelectionReplacedHarness {
             if let app = after("untold-", name) { return untold(app) }
             let longer = after("longer-", name)
             let moved = name == "moved"
-            let field = field(moved ? "com.google.Chrome" : longer ?? name)
+            let field = field(moved || name == "elsewhere" ? "com.google.Chrome" : longer ?? name)
             if moved { field.selection = NSRange(location: 0, length: 0) }
             let selected = Composer.Selection(text: "woxiangchifan", range: 3..<16)
             let result = longer == nil ? "我想吃饭" : "a much longer answer than that"
             OffMain.controller.perform([.replaceSelection(result, selected)], client: field)
+            if name == "elsewhere" { field.selection = NSRange(location: 0, length: 2) }
             OffMain.pump(0.3)
             OffMain.say("replaced", field.text)
             OffMain.say("selected", (field.text as NSString).substring(with: field.selection))
