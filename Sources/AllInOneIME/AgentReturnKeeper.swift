@@ -219,11 +219,12 @@ final class AgentReturnKeeper {
         await follow(left.text, in: seen, since: left.inFrontSince ?? ProcessInfo.processInfo.systemUptime)
     }
 
-    private func moveCaretIfFocused(in box: Seen, to end: Int, unlessPressedSince start: TimeInterval?) async {
+    private func moveCaretIfFocused(in box: Seen, to end: Int, unlessPressedSince start: TimeInterval) async {
         let readers = readers
         await Task.detached(priority: .userInitiated) {
-            guard readers.hasFocus(box.field, in: box.told.app), start.map(readers.wasPressed) != true else { return }
-            readers.moveCaret(box.field, end)
+            let offset = readers.end(box.field, end)
+            guard readers.hasFocus(box.field, in: box.told.app), !readers.wasPressed(since: start) else { return }
+            readers.moveCaret(box.field, offset)
         }.value
     }
 
@@ -284,7 +285,7 @@ final class AgentReturnKeeper {
             case .stays: return
             case .notYet: continue
             case .to where inFront.wasPressed: return
-            case let .to(end): await moveCaretIfFocused(in: box, to: end, unlessPressedSince: inFront.since)
+            case let .to(end): await moveCaretIfFocused(in: box, to: end, unlessPressedSince: inFront.since ?? ProcessInfo.processInfo.systemUptime)
             }
         }
         guard !inFront.wasPressed else { return }

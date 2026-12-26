@@ -9,7 +9,8 @@ struct AgentFieldReaders: Sendable {
     var read: @Sendable (FieldIdentity, _ app: String, _ inFront: Bool) -> AgentField? = { AgentFieldAccess.read($0, app: $1, inFront: $2) }
     var text: @Sendable (FieldIdentity) -> String? = { AgentFieldAccess.text(in: $0) }
     var write: @Sendable (_ text: String, FieldIdentity) -> Bool = { AgentFieldAccess.write($0, in: $1) }
-    var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaretToEnd(of: $0, told: $1) }
+    var end: @Sendable (FieldIdentity, _ told: Int) -> Int = { AgentFieldAccess.end(of: $0, told: $1) }
+    var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var composing: @MainActor () -> Bool = {
         AllInOneIMEInputController.activeController?.composer.isComposing == true || DraftKeeper.shared.keepsDraftOfAppInFront
@@ -134,11 +135,14 @@ enum AgentFieldAccess {
 
     static func mayHaveTaken(_ answer: AXError) -> Bool { answer == .success || answer == .cannotComplete }
 
-    static func moveCaretToEnd(of field: FieldIdentity, told end: Int) {
-        guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return }
-        let element = unsafeDowncast(field.element, to: AXUIElement.self)
-        var place = CFRange(location: content(of: element)?.end ?? end, length: 0)
-        guard let caret = AXValueCreate(.cfRange, &place) else { return }
-        AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, caret)
+    static func end(of field: FieldIdentity, told end: Int) -> Int {
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return end }
+        return content(of: unsafeDowncast(field.element, to: AXUIElement.self))?.end ?? end
+    }
+
+    static func moveCaret(in field: FieldIdentity, to offset: Int) {
+        var place = CFRange(location: offset, length: 0)
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID(), let caret = AXValueCreate(.cfRange, &place) else { return }
+        AXUIElementSetAttributeValue(unsafeDowncast(field.element, to: AXUIElement.self), kAXSelectedTextRangeAttribute as CFString, caret)
     }
 }

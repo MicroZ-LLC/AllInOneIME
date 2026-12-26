@@ -164,6 +164,13 @@ struct AgentReturnKeeperTests {
         #expect(report["caret"] == "0" && report["later"] == "0", "the user's Home is undone: \(report)")
     }
 
+    @Test(arguments: ["agent-caret-moved-meanwhile", "agent-focus-moved-meanwhile"])
+    func aCaretMovedWhileTheEndIsMeasuredStaysThere(way: String) throws {
+        let report = try ControllerOffMainChild.run(way)
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out." && report["settled"] == "in", "\(report)")
+        #expect(report["moves"] == "0", "the caret is moved from where the user has just put it: \(report)")
+    }
+
     @Test func aTaskSentAfterItsBoxWentToAnotherChatGoesToNeither() throws {
         let report = try ControllerOffMainChild.run("agent-switched-chat")
         #expect(report["outcome"] == "notKept" && report["written"] == "", "\(report)")
@@ -239,6 +246,8 @@ enum AgentReturnHarness {
         private var focus: String?
         private var focusOnceMoved: String?
         private var onceMoved: (@Sendable () -> Void)?
+        private var onceMeasured: (@Sendable () -> Void)?
+        private var moved = 0
         private var writes: [String] = []
         private var mainReads = 0
         private var typed = ""
@@ -257,6 +266,8 @@ enum AgentReturnHarness {
         func focus(_ name: String?) { lock.withLock { focus = name } }
         func focusOnceCaretMoves(_ name: String) { lock.withLock { focusOnceMoved = name } }
         func onceCaretMoves(_ then: @escaping @Sendable () -> Void) { lock.withLock { onceMoved = then } }
+        func onceMeasured(_ then: @escaping @Sendable () -> Void) { lock.withLock { onceMeasured = then } }
+        var moves: Int { lock.withLock { moved } }
         func typeOnceFilled(_ text: String) { lock.withLock { typed = text } }
         func typeAfterNextText(_ text: String, then: @escaping @Sendable () -> Void) { lock.withLock { typedAtLast = (text, then) } }
         func pasteBeforeNextText(_ text: String) { lock.withLock { pastedBeforeLast = text } }
@@ -307,9 +318,20 @@ enum AgentReturnHarness {
             }
         }
 
+        func end(_ told: Int) -> Int {
+            let then = lock.withLock {
+                if Thread.isMainThread { mainReads += 1 }
+                defer { onceMeasured = nil }
+                return onceMeasured
+            }
+            then?()
+            return told
+        }
+
         func moveCaret(_ field: FieldIdentity, to offset: Int) {
             lock.withLock {
                 if Thread.isMainThread { mainReads += 1 }
+                moved += 1
                 guard let name = field.element as? String, let ignored = boxes[name]?.movesIgnored else { return }
                 focus = focusOnceMoved ?? focus
                 onceMoved?()
@@ -388,7 +410,7 @@ enum AgentReturnHarness {
             keeper.boxes = AgentBoxesSeen(settling: boxesSettle ? 0.4 : 0)
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                text: { boxes.lastText($0) }, write: { boxes.write($0, $1) },
-                                               moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
+                                               end: { boxes.end($1) }, moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
                                                composing: { false }, insertsOnReturn: { inserting }, secureInput: { false },
                                                usedWithin: { seconds in pressed.withLock { $0 } || lastUse.withLock { $0 < seconds } },
                                                pressedWithin: { seconds in
@@ -461,6 +483,12 @@ enum AgentReturnHarness {
                 say("caret", boxes.caret("A"))
             case "agent-focus-untold": focusUntold()
             case "agent-caret-moved", "agent-caret-moved-on-coming-back": caretMoved(onComingBack: way != "agent-caret-moved")
+            case "agent-caret-moved-meanwhile", "agent-focus-moved-meanwhile":
+                let boxes = boxes
+                boxes.onceMeasured { way == "agent-caret-moved-meanwhile" ? pressNow() : boxes.focus("G") }
+                end()
+                say("written", boxes.written)
+                say("moves", boxes.moves)
             case "agent-types-at-last", "agent-types-at-last-unseen": typesAtLast(seen: way == "agent-types-at-last")
             default:
                 end(succeeded: false)
