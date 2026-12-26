@@ -17,7 +17,7 @@ enum AgentSpotAccess {
     private static let doubleClick: TimeInterval = 0.5
 
     static func surroundings(of spot: AgentSpot) -> Surroundings? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard isReadable(spot.app) else { return nil }
         let field = spot.field.flatMap(element)
         guard let window = field.flatMap({ child(of: $0, kAXWindowAttribute) }) ?? focusedWindow(of: spot.app) else { return nil }
         var tabs = chosenTabs(), inPages = chosenTabs()
@@ -29,17 +29,19 @@ enum AgentSpotAccess {
     }
 
     static func isOnScreen(_ spot: AgentSpot) -> Bool {
-        AXIsProcessTrusted() && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
+        isReadable(spot.app) && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
     }
 
     static func goBack(to spot: AgentSpot, clicked: TimeInterval) async -> Reached {
-        let trusted = AXIsProcessTrusted()
+        let readable = isReadable(spot.app)
         return await GoingBack<AXUIElement>(
             isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { isUsed(since: clicked + doubleClick) }, raise: raise, isChosen: isChosen,
             press: { AXUIElementPerformAction($0, kAXPressAction as CFString) }, hasFocus: { hasFocus(spot) }, askForFocus: { askForFocus(spot) },
             now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
-        ).go(to: trusted ? spot.surroundings?.window : nil, tabs: trusted ? spot.surroundings?.tabs ?? [] : [], timeForField: trusted ? timeToLook(for: spot) : 0)
+        ).go(to: readable ? spot.surroundings?.window : nil, tabs: readable ? spot.surroundings?.tabs ?? [] : [], timeForField: readable ? timeToLook(for: spot) : 0)
     }
+
+    private static func isReadable(_ app: String) -> Bool { AXIsProcessTrusted() && !FocusedField.isOwn(app: app) }
 
     static func timeToLook(for spot: AgentSpot) -> TimeInterval {
         if spot.pane != .unknown { return timeForChat }
@@ -85,8 +87,9 @@ enum AgentSpotAccess {
         AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
         guard AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success else { return false }
         var process: pid_t = 0
-        if AXUIElementGetPid(window, &process) == .success, NSRunningApplication(processIdentifier: process)?.isActive == false {
-            AXUIElementSetAttributeValue(AXUIElementCreateApplication(process), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        if AXUIElementGetPid(window, &process) == .success, NSRunningApplication(processIdentifier: process)?.isActive == false,
+           let application = FocusedField.application(process) {
+            AXUIElementSetAttributeValue(application, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         }
         return true
     }
@@ -96,7 +99,7 @@ enum AgentSpotAccess {
     }
 
     private static func focusedWindow(of app: String) -> AXUIElement? {
-        FocusedField.process(of: app).flatMap { child(of: AXUIElementCreateApplication($0), kAXFocusedWindowAttribute) }
+        FocusedField.process(of: app).flatMap(FocusedField.application).flatMap { child(of: $0, kAXFocusedWindowAttribute) }
     }
 
     private static func element(_ field: FieldIdentity) -> AXUIElement? {
