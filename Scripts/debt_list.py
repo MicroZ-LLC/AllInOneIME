@@ -43,6 +43,13 @@ def at_commit(commit, path, key):
     return parse(shown.stdout, key) if shown.returncode == 0 else None
 
 
+def renamed_since(commit):
+    """{old path: new path} of the files git sees renamed since `commit`."""
+    shown = subprocess.run(["git", "diff", "-M", "--name-status", "--diff-filter=R", "--relative", "-z", commit, "--"],
+                           check=True, capture_output=True, text=True, encoding="utf-8").stdout.split("\0")
+    return dict(zip(shown[1::3], shown[2::3]))
+
+
 def more(new, old):
     """What `new` has more of than `old`, by key (a list's: path and problem): {key: (new count, old count)}."""
     return {k: (n, old[k]) for k, n in sorted(new.items()) if n > old[k]}

@@ -6,18 +6,19 @@ Scripts/compiler-warnings.txt fails, so new code compiles clean and old warnings
                                                   `make test-mac`), then the check. Exits with COMMAND's status when it
                                                    fails, with 3 on a new warning, or when some are gone:
                                                    the list is lowered in the same change
-  Scripts/check-warnings.py --update -- COMMAND…   lower the list to today's (`make warnings-baseline`). It takes moved
-                                                   code too, and refuses when there are more of any
-  Scripts/check-warnings.py --base COMMIT          no build: the list has no more of any warning than COMMIT's, moved
-                                                   code aside, so a fixed one pays for no new one (CI: the PR's base;
-                                                   part of `make lint`)
+  Scripts/check-warnings.py --update -- COMMAND…   lower the list to today's (`make warnings-baseline`). It takes a renamed
+                                                   file too, and refuses when there are more of any in all
+  Scripts/check-warnings.py --base COMMIT          no build: no file has more of a warning in the list than in COMMIT's,
+                                                   where a renamed file (git diff -M) keeps its own. Code moved to
+                                                   another file leaves its warnings behind: they are fixed (CI: the
+                                                   PR's base; part of `make lint`)
 
 An incremental build tells a file's warnings only when it compiles it: CI keeps .build between runs, and a run that
 compiled nothing told none (2026-12-21), so a second run would have let a new warning through. The Swift files in
 Sources/ are therefore touched first: they compile again, the packages' code doesn't.
 
 A warning is its file and text, without its line. Another compiler tells other warnings, so the list names the one that
-made it (`swift --version`), and one that is gone fails only with that compiler. The list grows with no compiler: the
+made it (`swift --version`): elsewhere one that is gone fails only with that compiler, in CI always. The list grows with no compiler: the
 warnings a new Xcode adds are fixed in the change that moves to it."""
 import collections
 import os
@@ -78,6 +79,10 @@ def say(text):
     print("check-warnings: " + text, file=sys.stderr)
 
 
+def in_ci():
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
 def raised(now, before):
     """The warnings `now` has more of than `before` in all files together: {text: (new count, old count)}."""
     def by_text(debt):
@@ -91,12 +96,13 @@ def raised(now, before):
 def against_base(base):
     was = debt_list.at_commit(base, LIST, KEY)
     now = debt_list.read(LIST, KEY)
-    up = was and raised(now, was)
+    renamed = debt_list.renamed_since(base)
+    up = was and debt_list.more(now.counts, collections.Counter(
+        {(renamed.get(path, path), text): n for (path, text), n in was.counts.items()}))
     if up:
         say("%s lists warnings that %s's lacks. Fix them instead." % (LIST, base))
-        for (path, text), (n, m) in debt_list.more(now.counts, was.counts).items():
-            if text in up:
-                say("  %s: %s (%d, was %d)" % (path, text, n, m))
+        for (path, text), (n, m) in up.items():
+            say("  %s: %s (%d, was %d)" % (path, text, n, m))
         return 1
     print("check-warnings: the list isn't longer (%d listed)" % sum(now.counts.values()))
     return 0
@@ -122,14 +128,14 @@ def check(warnings, now, listed):
         if (path, text) not in new:
             continue
         say("new: %s:%d:%d: %s" % (path, line, column, text))
-        if os.environ.get("GITHUB_ACTIONS") == "true":
+        if in_ci():
             print("::error file=%s,line=%d,col=%d::New compiler warning: %s" % (path, line, column, text))
     if new:
-        say("fix the new warnings (where a file has the same one more than once, each is named). Only moved the code? "
+        say("fix the new warnings (where a file has the same one more than once, each is named). Only renamed the file? "
             "make warnings-baseline")
         return CHANGED
     gone = debt_list.more(listed.counts, now.counts)
-    if gone and now.made_with == listed.made_with:
+    if gone and (now.made_with == listed.made_with or in_ci()):
         for (path, text), (was, n) in gone.items():
             say("listed %d times, told %d: %s: %s" % (was, n, path, text))
         say("lower %s to that in the same change (make warnings-baseline), or they could come back" % LIST)

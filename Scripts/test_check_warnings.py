@@ -102,7 +102,7 @@ class WithABuild(unittest.TestCase):
         self.assertRun(0, "--update", says="updated: 1")
         self.assertRun(0)
 
-    def test_update_takes_moved_code_and_refuses_more(self):
+    def test_update_takes_a_renamed_file_and_refuses_more(self):
         self.warns(("A", 1, "old"), ("B", 5, "old"), ("B", 7, "other"))
         self.assertRun(3)
         self.assertRun(0, "--update")
@@ -151,6 +151,25 @@ class WithABuild(unittest.TestCase):
             self.write(tool.LIST, listed + "%d\tSources/M/B.swift\tother\n" % count)
             self.assertRun(1, "--base", "HEAD", build=False, says="a count under 1")
             self.assertRun(1, says="a count under 1")
+
+    def test_the_same_warning_fixed_in_one_file_pays_for_none_in_another(self):
+        self.commit()
+        self.warns(("A", 1, "old"), ("A", 7, "other"), ("B", 5, "old"))
+        self.assertRun(0, "--update")
+        self.assertRun(1, "--base", "HEAD", build=False, says="Sources/M/B.swift: old (1, was 0)")
+
+    def test_a_renamed_file_keeps_its_own(self):
+        self.commit()
+        self.git("mv", "Sources/M/A.swift", "Sources/M/B.swift")
+        self.warns(("B", 1, "old"), ("B", 5, "old"), ("B", 7, "other"))
+        self.assertRun(0, "--update")
+        self.assertRun(0, "--base", "HEAD", build=False)
+
+    def test_in_ci_a_fixed_one_leaves_the_list_whatever_compiler_it_names(self):
+        self.compiler("9.2")
+        self.warns(("A", 1, "old"))
+        self.assertRun(0)
+        self.assertRun(3, says="listed 2 times, told 1", actions="true")
 
     def test_a_base_without_a_list(self):
         os.rename(os.path.join(self.root, tool.LIST), os.path.join(self.root, "kept"))
