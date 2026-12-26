@@ -492,7 +492,7 @@ enum AgentReturnHarness {
             end()
             front = "com.apple.Safari"
             later = 25 * 3600
-            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            wait { while settled.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
             say("aDayLater", settled)
         }
 
