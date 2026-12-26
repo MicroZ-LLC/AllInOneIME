@@ -41,6 +41,13 @@ struct PanelWidgetsStateTests {
         }
     }
 
+    @Test func theIconsSecondClickAndEscCloseThePanel() throws {
+        let report = try report()
+        #expect(report["close.icon"] == "true", "the click on the icon closed the panel before the icon was told, which opens it again: \(report["output"] ?? "")")
+        #expect(report["close.outside"] == "true", "\(report["output"] ?? "")")
+        #expect(report["close.esc"] == "true", "\(report["output"] ?? "")")
+    }
+
     @Test func noWidgetReadsTheStatsStore() throws {
         let folder = PanelWidgetsStateChild.repository.appendingPathComponent("Sources/AllInOneIME")
         for name in ["PanelWidgets.swift", "PanelWidgetLists.swift", "PanelWidgetExtras.swift", "PanelParts.swift"] {
@@ -273,6 +280,22 @@ MainActor.assumeIsolated {
         return rows.count == AgentTaskList.limit && rows.first?.id == "e5f6a7b8"
     })
     full.closeDropDown()
+    let icon = CGRect(x: 600, y: 700, width: 22, height: 24)
+    func click(_ x: CGFloat, _ y: CGFloat) -> NSEvent {
+        NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: x, y: y), modifierFlags: [], timestamp: 0, windowNumber: 0,
+                           context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    }
+    let clicked = shown(standIns().sources)
+    clicked.pressed(click(610, 710), whileBelow: icon)
+    let staysForTheIcon = clicked.droppedDown
+    clicked.toggleDropDown(below: icon)
+    say("close.icon", staysForTheIcon && !clicked.droppedDown)
+    clicked.toggleDropDown(below: icon)
+    clicked.pressed(click(100, 100), whileBelow: icon)
+    say("close.outside", !clicked.droppedDown)
+    clicked.toggleDropDown(below: icon)
+    clicked.window?.cancelOperation(nil)
+    say("close.esc", !clicked.droppedDown)
     say("height.atOnce", Opened.atItsHeight)
     fflush(stdout)
 }

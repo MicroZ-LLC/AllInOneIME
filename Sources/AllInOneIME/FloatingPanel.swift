@@ -225,10 +225,7 @@ final class FloatingPanel: ObservableObject {
         generation += 1
         open(below: anchor)
         let close: (NSEvent) -> Void = { [weak self] event in
-            MainActor.assumeIsolated {
-                guard let self, self.droppedDown, event.window !== self.window, !MenuBarIcon.shared.owns(event) else { return }
-                self.closeDropDown()
-            }
+            MainActor.assumeIsolated { self?.pressed(event, whileBelow: anchor) }
         }
         if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: close) {
             outsideClicks.append(global)
@@ -739,6 +736,7 @@ final class FloatingPanel: ObservableObject {
 extension FloatingPanel {
     private func makeWindow() -> DashboardWindow {
         let window = DashboardWindow()
+        window.onExit = { [weak self] in self?.closeDropDown() }
         let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
         host.sizingOptions = []
         window.contentView = host
@@ -760,31 +758,6 @@ extension FloatingPanel {
         guard let window, window.isVisible else { return false }
         return !checksOcclusion || window.occlusionState.contains(.visible)
     }
-}
-
-final class DashboardWindow: NSPanel {
-    init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: FloatingPanel.width, height: FloatingPanel.maxHeight),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        title = "AllInOneIME"
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = true
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        hidesOnDeactivate = false
-        isFloatingPanel = true
-        becomesKeyOnlyIfNeeded = true
-        isMovableByWindowBackground = false
-        isReleasedWhenClosed = false
-    }
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-}
-
-final class DashboardHostingView: NSHostingView<FloatingPanelView> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 enum PanelRow: Hashable {
