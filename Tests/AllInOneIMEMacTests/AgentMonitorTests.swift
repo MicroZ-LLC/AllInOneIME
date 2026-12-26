@@ -13,8 +13,8 @@ struct AgentMonitorTests {
 
     @Test func aTaskThatAnsweredWithAnEmojiAloneIsToldAsDone() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-emoji")
-        #expect(report["listed"] == "done,working,working,working", "Claude Code calls it working for good: \(report)")
-        #expect(report["told"] == "done" && report["body"] == "\u{1F44D}", "\(report)")
+        #expect(report["listed"] == "done,working,working,working,done", "Claude Code calls it working for good: \(report)")
+        #expect(report["told"] == "done,done" && report["bodies"] == "1\u{FE0F}\u{20E3},\u{1F44D}", "\(report)")
     }
 
     @Test func tasksThatEndTogetherAreAllKeptUntilTheirResultsAreIn() throws {
@@ -175,7 +175,8 @@ enum AgentMonitorHarness {
         static func answeredWithAnEmoji() {
             let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
             let tasks = [("aaaaaaa1", "\u{1F44D}", "end_turn", "idle"), ("aaaaaaa2", "Done.", "end_turn", "idle"),
-                         ("aaaaaaa3", "\u{1F44D}", "end_turn", "busy"), ("aaaaaaa4", "\u{1F44D}", "tool_use", "idle")]
+                         ("aaaaaaa3", "\u{1F44D}", "end_turn", "busy"), ("aaaaaaa4", "\u{1F44D}", "tool_use", "idle"),
+                         ("aaaaaaa5", "1\u{FE0F}\u{20E3}", "end_turn", "idle")]
             start(tasks.map { $0.0 }, with: monitor)
             end(tasks.map { ($0.0, "working") })
             let transcripts = ClaudeAgents.projectsRoot.appendingPathComponent("agent", isDirectory: true)
@@ -190,9 +191,9 @@ enum AgentMonitorHarness {
                 let listed = ((try? await monitor.list()) ?? []).sorted { $0.session.shortID < $1.session.shortID }
                 AgentReturnRound.say("listed", listed.map { $0.session.progress == .done ? "done" : "working" }.joined(separator: ","))
             }
-            poll(monitor, untilTold: 1)
+            poll(monitor, untilTold: 2)
             AgentReturnRound.say("told", titles)
-            AgentReturnRound.say("body", told.first?.body ?? "none")
+            AgentReturnRound.say("bodies", told.map(\.body).sorted().joined(separator: ","))
         }
 
         static func untold() {
