@@ -53,6 +53,13 @@ This works with full pinyin, on your Mac, without AI. English words such as “b
 
 To stop, press ⌫ back over the added space and type the rest again, two times in a row. Or forget it in **Settings → More Settings → Privacy → Learned…**.
 
+## Chinese is off for now?
+
+If AllInOneIME crashes at start several times in a row, it turns Chinese off so that you can still type in other languages.
+
+1. Open **Settings → Common**. It says that the Chinese language pack is off for now.
+2. Click **Retry**. The dictionaries are built again and Chinese comes back. The words it learned from you stay.
+
 ## Tips
 
 - **Characters** switches between Simplified and Traditional (Taiwan or Hong Kong).

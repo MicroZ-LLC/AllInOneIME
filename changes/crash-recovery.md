@@ -1,6 +1,6 @@
 ---
 section: Fixed
-guide: none
+guide: features/typing-chinese
 ---
 
 ## en
