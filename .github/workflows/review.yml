@@ -52,6 +52,10 @@ jobs:
     runs-on: [self-hosted, macmini-light]
     timeout-minutes: 60
     steps:
+      - name: The command line tools
+        # First: gh, which the next steps call, Codex and Claude Code are in ~/.local/bin, which this runner's service
+        # doesn't have on its PATH.
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Check the PR of a manual run
         id: validate
         if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -152,9 +156,6 @@ jobs:
         id: bootstrap-clean
         if: ${{ steps.bootstrap.outcome == 'success' }}
         run: git clean -ffdx -e .build/
-      - name: The reviewers' CLIs
-        # Codex and Claude Code install into ~/.local/bin, which the runner's service doesn't have on its PATH.
-        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Review
         env:
           GH_TOKEN: ${{ github.token }}
