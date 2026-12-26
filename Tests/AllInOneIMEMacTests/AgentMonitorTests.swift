@@ -137,6 +137,7 @@ enum AgentMonitorHarness {
         static func isStillTold(startedHoursAgo hours: Double) -> Bool {
             var untold = AgentWatch()
             untold.add(AgentWatch.Task(id: "aaaaaaa3", prompt: "ask", started: Date().addingTimeInterval(-hours * 3600)))
+            saved = [:]
             saved["agentResultsOnTheirWay"] = try? JSONEncoder().encode(untold)
             return AgentMonitor(host: host, keeper: AgentReturnKeeper()).prompt(for: "aaaaaaa3") != nil
         }
