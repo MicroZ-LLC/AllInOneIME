@@ -31,7 +31,7 @@ extension CandidateView {
         static let badgeRadius: CGFloat = 5
         static let roundInsetY: CGFloat = 4
         static let compactInsetY: CGFloat = 3
-        static let fieldInsetY: CGFloat = 6
+        static let fieldInsetY = Metrics.chatFieldInsetY
         static let fieldGap: CGFloat = 6
         static let fieldRadius: CGFloat = 9
         static let fadeHeight: CGFloat = 30
@@ -239,15 +239,15 @@ extension CandidateView {
 
     private func chatInputString() -> NSAttributedString? {
         guard let input = model.input, let line = model.inputLine else { return nil }
-        let out = NSMutableAttributedString(attributedString: Self.inputLine(line))
+        let out = NSMutableAttributedString(attributedString: Self.inputLine(input, drawsCaret: !showsLight))
         if let selection = input.selection, let caret = input.caret {
             let start = input.prompt.count + selection.lowerBound, length = selection.count + (selection.lowerBound == caret ? 1 : 0)
             if let range = Self.utf16Range(start..<start + length, in: line) {
                 out.addAttribute(.backgroundColor, value: chatSelectionFill, range: range)
             }
         }
-        if input.text.isEmpty, let placeholder = model.chat?.placeholder, !placeholder.isEmpty {
-            out.append(NSAttributedString(string: placeholder, attributes: [.font: Fonts.candidate, .foregroundColor: Self.placeholderInk]))
+        if let hint = model.hint {
+            out.append(NSAttributedString(string: hint, attributes: [.font: Fonts.input, .foregroundColor: Self.placeholderInk]))
         }
         return out
     }
@@ -289,7 +289,7 @@ extension CandidateView {
             let key = NSRect(x: right - width, y: (layout.lineMidY - Metrics.smallKeycapHeight / 2).rounded(), width: width,
                              height: Metrics.smallKeycapHeight)
             Self.drawKeycap(mark, in: key, font: Fonts.key, radius: 4.5,
-                            fill: highlighted ? accent.withAlphaComponent(Self.actionKeycapAlpha(dark: dark)) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
+                            fill: highlighted ? ink.withAlphaComponent(0.08) : NSColor.labelColor.withAlphaComponent(dark ? 0.07 : 0.04),
                             textColor: highlighted ? ink : Self.quietNow)
         }
     }
@@ -321,14 +321,14 @@ extension CandidateView {
         let shape = NSBezierPath(roundedRect: field, xRadius: ChatMetrics.fieldRadius, yRadius: ChatMetrics.fieldRadius)
         NSColor.labelColor.withAlphaComponent(dark ? 0.06 : 0.035).setFill()
         shape.fill()
-        let accent = NSColor.controlAccentColor
+        let glow = NSColor((dark ? PanelLight.Ground.dark : .light).near)
         if model.highlighted == nil {
             let ring = NSBezierPath(roundedRect: field.insetBy(dx: -1.5, dy: -1.5), xRadius: ChatMetrics.fieldRadius + 1.5,
                                     yRadius: ChatMetrics.fieldRadius + 1.5)
             ring.lineWidth = 3
-            accent.withAlphaComponent(dark ? 0.3 : 0.18).setStroke()
+            glow.withAlphaComponent(dark ? 0.16 : 0.18).setStroke()
             ring.stroke()
-            accent.withAlphaComponent(0.6).setStroke()
+            glow.withAlphaComponent(0.5).setStroke()
             shape.lineWidth = 1
         } else {
             NSColor.separatorColor.setStroke()

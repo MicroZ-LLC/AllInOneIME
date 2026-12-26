@@ -36,12 +36,29 @@ This is for candidates shown in a row.
 
 To turn a page without opening the rows, press `-` or `=`. With long candidates, fewer pages show at once, at least two, with a line between them.
 
+## Forgot to switch to Chinese?
+
+You typed `womingtiandao` while the input was English.
+
+1. Select the letters.
+2. Press the magic key (`@`, unless you changed it). The first row says **Turn into Chinese: 我明天到**.
+3. Press `⏎`. The Chinese replaces the letters. Press `Esc` to leave them as they are.
+
+This works with full pinyin, on your Mac, without AI. English words such as “banana” get no such row.
+
 ## Spaces between Chinese and English
 
 1. Type the space yourself three times in a row, as in 我们用 Bedrock.
 2. AllInOneIME tells you once. From then on it adds the space as you pick words.
 
 To stop, press ⌫ back over the added space and type the rest again, two times in a row. Or forget it in **Settings → More Settings → Privacy → Learned…**.
+
+## Chinese is off for now?
+
+If AllInOneIME crashes at start several times in a row, it turns Chinese off so that you can still type in other languages.
+
+1. Open **Settings → Common**. It says that the Chinese language pack is off for now.
+2. Click **Retry**. The dictionaries are built again and Chinese comes back. The words it learned from you stay.
 
 ## Tips
 

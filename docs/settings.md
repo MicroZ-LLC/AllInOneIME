@@ -74,6 +74,12 @@ Insert's "ID only" (Suggestions), how many texts the clipboard history keeps (Co
 (`useSelection`, Advanced), and a new version's notification turned off (About).
 Then their row shows, with Restore Default. Shown or not, they work as before.
 
+**The sidebar.** It is frosted glass: the colors of the desktop, or of the window behind, show through it, in light and in
+dark. With Reduce transparency or Increase contrast on (System Settings → Accessibility → Display) it is a solid color.
+Rest the pointer on More Settings and its five groups show beside it; a click on one opens that group, and a click on More
+Settings itself opens the page that lists them, also from inside a group. In the same way, a click on Commands goes back to
+it from Agent or Notes.
+
 **Icons only.** The sidebar button in the title bar, right of the close, minimize and zoom buttons (or `⌃⌘S`), shrinks
 the sidebar to the pages' icons and gives the page the room; the same button or keys show the names again. The window
 keeps its size. Point at an icon for its page's name. A page's dot and the number of updates at Commands stay, on the
@@ -213,8 +219,9 @@ An app has two settings of its own; everything else is the same in every app:
 
 "Add App…" lists the apps you typed in lately, or picks one in /Applications; Remove takes an app off that list (its
 other setting stays). Off in "In these apps" keeps what the app's rows inserted, for when you pick one again. The input
-menu's "This App: <name>" has the same two for the app you're typing in: No AI and, with a suggestion source, what a row
-inserts there, or Off. In the config they're under `appProfiles`, by bundle ID:
+menu's "This App: <name>" has the same two for the app you're typing in: No AI, always, and what a row inserts there, or
+Off. The second shows only once you have a plugin, a script extension or a command of your own that suggests rows: with
+Code as the only source it isn't there, since what Code's rows insert never changes. In the config they're under `appProfiles`, by bundle ID:
 `"appProfiles": {"com.tinyspeck.slackmacgap": {"suggestionsInsert": "titleAndLink"}, "com.apple.Terminal": {"noAI": true}}`.
 Bundle IDs match ignoring case (`com.apple.Mail` is Mail's `com.apple.mail`). `@reportissue` counts the apps that set
 something, never naming them.
@@ -385,7 +392,7 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 - Notes, on a sticky note: the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
 - This Week: the commands run this week, big, how that compares with last week ("↑18%") and the days so far as a line; click it for Settings → This Week (see [This week's stats](#this-weeks-stats-new)). Not shown before the first command is counted.
 - Autocomplete: its switch, that the text goes to AllInOneIME Cloud, why it is off (with **Sign In…** when nobody is signed in) and how many suggestions were shown and taken (see [Autocomplete](input.md#autocomplete-beta-new)).
-- Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on.
+- Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on. Tasks whose result goes back into the Slack message box they were asked in are a group of their own on top, "Back to the message box", with the chat's name instead of the reply; the rest are under "Other background tasks".
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.

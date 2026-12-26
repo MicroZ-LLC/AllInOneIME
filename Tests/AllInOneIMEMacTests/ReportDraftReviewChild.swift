@@ -6,6 +6,8 @@ enum ReportDraftReviewChild {
     final class ReportPages {
         var opened: [String] = []
         var secondTaken = false
+        var opens = false
+        var late: (@MainActor @Sendable (Bool) -> Void)?
     }
 
     /// The front window `ReportPictures.copy` takes (`takeWindow`): given once `released`; `taken`, how many were.
@@ -34,6 +36,86 @@ enum ReportDraftReviewChild {
                 draft.cancel()
             }
             say("secureInput", SecureInput.isOn)
+        }
+
+        /// Settings' sheet with words of the user's, its service a stand-in that fails, says the day is full, then takes it:
+        /// what was sent each time, what the sheet says after each, and that secure input holds every way out.
+        static func reportSheetSends() {
+            var config = Config.default
+            config.uiLanguage = "en"
+            config.appProfiles = ["com.example.notes": AppProfile(noAI: true)]
+            write(config, to: home.appendingPathComponent("config.json"))
+            let sent = Locked<[ReportMessage]>(initialState: [])
+            let draft = SettingsReportDraft.shared
+            draft.deliver = { message in
+                let count = sent.withLock { $0.append(message); return $0.count }
+                if count == 1 { throw URLError(.notConnectedToInternet) }
+                if count == 2 { throw ProviderError.http(provider: .hosted, status: 429, type: nil, message: "") }
+            }
+            SecureInput.probe = { nil }
+            draft.start(config: config, frontApp: "com.example.notes")
+            draft.words = "the panel is stuck"
+            SecureInput.probe = { { 1 } }
+            draft.send()
+            say("secure", "\(draft.delivery)|\(draft.heldBySecureInput)|\(sent.withLock(\.count))")
+            SecureInput.probe = { nil }
+            var states: [String] = []
+            for _ in 0..<3 {
+                draft.send()
+                draft.send()
+                pump(5) { draft.delivery != .sending }
+                states.append("\(draft.delivery)")
+            }
+            say("states", states.joined(separator: ","))
+            say("sent", sent.withLock { "\($0.count)|\(Set($0.map(\.body)).count)|\($0[0].title)" })
+            draft.cancel()
+            say("cancelled", draft.report == nil && draft.words.isEmpty)
+        }
+
+        static func reportSheetOpensGitHub() {
+            _ = NSApplication.shared
+            var config = Config.default
+            config.uiLanguage = "en"
+            config.clipboardHistory = false
+            config.appProfiles = ["com.example.notes": AppProfile(noAI: true)]
+            write(config, to: home.appendingPathComponent("config.json"))
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            ReportPictures.pasteboard = pasteboard
+            SecureInput.probe = { nil }
+            let pages = ReportPages()
+            let draft = SettingsReportDraft.shared
+            draft.openPage = { url, finished in
+                pages.opened.append(url.absoluteString)
+                finished(pages.opens)
+            }
+            draft.start(config: config, frontApp: "com.example.notes")
+            draft.words = "the panel is stuck"
+            draft.open()
+            say("failed", "\(draft.delivery)|\(draft.words)|\(draft.canSend)")
+            SecureInput.probe = { { 1 } }
+            draft.copy()
+            say("copiedInSecureInput", pasteboard.string(forType: .string) ?? "nothing")
+            SecureInput.probe = { nil }
+            draft.copy()
+            let copied = pasteboard.string(forType: .string) ?? ""
+            say("copied", "\(copied.hasPrefix("the panel is stuck\n\n"))|\(copied.contains("com.example.notes"))")
+            draft.start(config: config, frontApp: "com.example.notes")
+            say("startedAgain", "\(draft.delivery)|\(draft.words)")
+            pages.opens = true
+            draft.open()
+            say("opened", "\(draft.report == nil)|\(draft.words.isEmpty)")
+            say("asked", "\(pages.opened.count)|\(Set(pages.opened).count)")
+            draft.openPage = { _, finished in if pages.late == nil { pages.late = finished } }
+            for words in ["the first report", "the second report"] {
+                draft.cancel()
+                draft.start(config: config, frontApp: "com.example.notes")
+                draft.words = words
+                draft.open()
+            }
+            pages.late?(true)
+            say("late", "\(draft.delivery)|\(draft.words)")
+            draft.cancel()
         }
 
         /// Two reports, each with no panel (the front window taken: `ReportPictures.taking`, `whenTaken`): the first's
@@ -135,6 +217,8 @@ enum ReportDraftReviewChild {
         static func reportDraftReview(_ way: String) -> Bool {
             switch way {
             case "report-sheet-for-app": reportSheetForApp()
+            case "report-sheet-sends": reportSheetSends()
+            case "report-sheet-opens-github": reportSheetOpensGitHub()
             case "report-menu-in-field": reportMenu(active: true, field: P2Field())
             // The third review: the controller typed in last, no client now (activated with none).
             case "report-menu-no-client": reportMenu(active: true, field: nil)

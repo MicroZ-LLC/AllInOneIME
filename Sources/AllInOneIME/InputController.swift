@@ -71,7 +71,7 @@ final class AllInOneIMEInputController: IMKInputController {
     }
     var readPageContext: @Sendable (pid_t, CGPoint) -> PageContext? = { PageContextReader.read(pid: $0, pointer: $1) }
     private(set) var fieldSession = 0
-    private(set) static weak var activeController: AllInOneIMEInputController?
+    static weak var activeController: AllInOneIMEInputController?
     lazy var scriptTasks: ScriptTasks = MainActor.assumeIsolated { ScriptTasks.shared }
     private let leftovers = Leftovers()
     var copyText: (String) -> Void {

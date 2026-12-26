@@ -103,6 +103,9 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 | WeChat | By design | WeChat tells no field to Accessibility; the selection is read through the field itself. |
 | Terminals, password managers | No | Never read there (by code). |
 
+"Turn into Chinese", the first row for selected pinyin letters, works wherever the selection is read (by design; it uses
+the same replacement).
+
 An app whose field does not put the result in place of the selection is remembered on this Mac, and its selection is
 not used again. Settings → More Settings → Privacy → Learned… lists it; Forget lets it try again.
 
@@ -176,6 +179,10 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
 - **The last AI result** shows in the magic key's list only in the field it was asked in, told through Accessibility.
   Where the input method can't tell one chat from another, no row shows: WeChat and the other chat apps, and web browsers.
   In Slack it shows only in the chat it was asked in. Without Accessibility, none shows (by code).
+- **The result of a background `@agent` task** goes back into the message box it was asked in, in Slack only: Slack tells
+  Accessibility which chat a box belongs to. It is put there only while the box is empty, and never sent. A task asked in a
+  thread comes back to that thread. Elsewhere (Slack's search and a message being edited too), and without Accessibility, a
+  notification says the task is done (by code; writing to Slack's box from behind was tried in Slack 4.53).
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open
@@ -200,4 +207,4 @@ app gives only buttons or nothing, as WeChat and Zoom do, use a screenshot or co
 "Features that work in every app" works there either way.
 
 To report an app that does not work, type `@reportissue` and one short sentence, or use Settings → About → Report an
-Issue…. Both open GitHub's new-issue page, prefilled; nothing is posted until you post it.
+Issue…. Both draft a report and show it; it is sent to us only when you confirm.

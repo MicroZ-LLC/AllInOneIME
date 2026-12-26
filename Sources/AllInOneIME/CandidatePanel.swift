@@ -102,7 +102,7 @@ final class CandidatePanel: NSPanel {
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
         view.minimumWidth = appearing || model.holdsOnlyChip ? 0 : frame.width
         view.model = model
-        view.voiceBarsShown(true)
+        view.motionShown(true)
         let (nextFrame, side) = placement(at: anchor)
         view.side = side
         placed = (side, anchor)
@@ -166,7 +166,7 @@ final class CandidatePanel: NSPanel {
         view.minimumWidth = 0
         view.panelHidden()
         _ = CandidateView.chatLook?.mouse(view, nil)
-        view.voiceBarsShown(false)
+        view.motionShown(false)
         contentView?.layer?.removeAnimation(forKey: "appear")
         scheduleHide()
         Self.publishKeys?(false)
@@ -393,8 +393,8 @@ final class CandidateView: NSView {
         static let labelGap: CGFloat = 10
         static let maxTextWidth: CGFloat = 520
         static let minWidth: CGFloat = 280
-        static let cornerRadius: CGFloat = 16
-        static let rowRadius: CGFloat = 10
+        static let cornerRadius: CGFloat = 18
+        static let rowRadius: CGFloat = 12
         static let footerGap: CGFloat = 7
         static let screenMargin: CGFloat = 8
         static let keycapSize: CGFloat = 20
@@ -407,7 +407,6 @@ final class CandidateView: NSView {
         static let cellSpacing: CGFloat = 4
         static let cellLineSpacing: CGFloat = 2
         static let ruleClearance: CGFloat = 5
-        static let readableContrast: CGFloat = 5
         static let descriptionGap: CGFloat = 6
         static let maxRowWidth: CGFloat = 600
         static let maxCellTextWidth: CGFloat = 280
@@ -466,7 +465,7 @@ final class CandidateView: NSView {
 
     static let background = NSColor(name: "AllInOneIMEPanelBackground") { appearance in
         appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(white: 0.16, alpha: 0.98) : NSColor(white: 0.995, alpha: 0.98)
+            ? NSColor(srgbRed: 17 / 255, green: 19 / 255, blue: 27 / 255, alpha: 0.98) : NSColor(white: 0.995, alpha: 0.98)
     }
 
     static var increasesContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
@@ -627,8 +626,8 @@ final class CandidateView: NSView {
         if chatLook == nil, let input = inputString() {
             let size = Self.measure(input, minHeight: 0)
             widest = max(widest, size.width + p + Metrics.rowInsetX - inset)
-            inputFrame = NSRect(x: p + Metrics.rowInsetX, y: y + Metrics.rowInsetY, width: Metrics.maxTextWidth, height: size.height)
-            y += size.height + 2 * Metrics.rowInsetY
+            inputFrame = NSRect(x: p + Metrics.rowInsetX, y: y + Metrics.inputInsetY, width: Metrics.maxTextWidth, height: size.height)
+            y += size.height + 2 * Metrics.inputInsetY
         }
         topRuleY = model.handoff != nil || inputFrame != nil ? y : nil
         candidatesFrame = nil
@@ -810,7 +809,6 @@ final class CandidateView: NSView {
                 NSAttributedString(string: chip.target, attributes: attributes))
     }
 
-    func inputString() -> NSAttributedString? { model.inputLine.map(Self.inputLine) }
 
     func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
         NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
@@ -891,15 +889,14 @@ final class CandidateView: NSView {
 
         if showsFooter { drawFooter(dark: dark) }
 
-        (dark ? NSColor.white.withAlphaComponent(0.14) : NSColor.black.withAlphaComponent(0.1)).setStroke()
-        shape.lineWidth = 0.5
-        shape.stroke()
+        Self.drawEdge(in: bounds, dark: dark)
     }
 
     static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     private func updateMotion() {
         updateShimmer()
+        placeLight()
         placeVoiceBars(status: statusFrame)
         updateSettingsToolTip()
     }
@@ -923,6 +920,7 @@ final class CandidateView: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
+        placeLight()
         if shimmer != nil { updateShimmer() }
     }
 
@@ -978,7 +976,7 @@ final class CandidateView: NSView {
             pointer.handoffClicked(target + 1)
         } else if let index = row(at: point, clicked: true) {
             if event.modifierFlags.contains(.control) { pointer.rightClicked(index) } else { pointer.clicked(index) }
-        } else if let input = model.input, let frame = inputFrame, abs(point.y - frame.midY) <= frame.height / 2 + Metrics.rowInsetY {
+        } else if let input = model.input, let frame = inputFrame, abs(point.y - frame.midY) <= frame.height / 2 + Metrics.inputInsetY {
             pointer.caretClicked(Self.boundary(in: input, at: NSPoint(x: point.x - frame.minX, y: point.y - frame.minY)))
         }
     }
