@@ -65,6 +65,9 @@ public final class PanelLightView: NSView {
     var isGliding: Bool { gliding.contains { $0.animation(forKey: "glide") != nil } }
     private var gliding: [CALayer] { [lamp, caret, rule] }
 
+    var isFlaring: Bool { flaring.contains { $0.animation(forKey: "pulse") != nil } }
+    private var flaring: [CALayer] { [beam, veil, dust] }
+
     var lampCentre: CGPoint { convert(CGPoint(x: lampSpot.bounds.midX, y: lampSpot.bounds.midY), from: lampSpot) }
     var caretCentre: CGPoint { convert(CGPoint(x: caretSpot.bounds.midX, y: caretSpot.bounds.midY), from: caretSpot) }
 
@@ -79,6 +82,7 @@ public final class PanelLightView: NSView {
         frame = area
         if drawnGround != next.ground { color(on: next.ground) }
         arrange(next)
+        if previous?.reach != next.reach { flaring.forEach { $0.removeAnimation(forKey: "pulse") } }
         if previous?.caret != next.caret || !sameArea { gliding.forEach { $0.removeAnimation(forKey: "glide") } }
         CATransaction.commit()
         if glides, let previous { glide(from: previous.caret.midX - next.caret.midX) }
@@ -90,7 +94,8 @@ public final class PanelLightView: NSView {
     public func still() {
         moves = false
         settle()
-        for part in [beam, veil, dust, lamp, caret, rule] { ["pulse", "glide"].forEach { part.removeAnimation(forKey: $0) } }
+        flaring.forEach { $0.removeAnimation(forKey: "pulse") }
+        gliding.forEach { $0.removeAnimation(forKey: "glide") }
     }
 
     private func color(on ground: PanelLight.Ground) {
@@ -176,7 +181,7 @@ public final class PanelLightView: NSView {
     private func pulse() { flare(beam, from: min(beam.opacity * 1.22, 1), for: PanelLight.pulse) }
 
     public func arrive() {
-        for part in [beam, veil, dust] { flare(part, from: Float(PanelLight.arrival.strength), for: PanelLight.arrival.duration) }
+        for part in flaring { flare(part, from: Float(PanelLight.arrival.strength), for: PanelLight.arrival.duration) }
     }
 
     private func flare(_ part: CALayer, from brightness: Float, for duration: Double) {

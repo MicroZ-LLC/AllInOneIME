@@ -38,6 +38,7 @@ struct ChatPanelLayoutTests {
 
     @Test func theLightKnowsWhatFollowsTheCaret() throws {
         try Self.run("caret")
+        try Self.run("suggestion")
     }
 
     static let compiled: Result<URL, Error> = Result { try compile() }
@@ -57,7 +58,7 @@ struct ChatPanelLayoutTests {
         try program.write(to: main, atomically: true, encoding: .utf8)
         try EarlierRoundChild.source.write(to: earlier, atomically: true, encoding: .utf8)
         let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CandidatePanel+Chat.swift", "CandidatePanel+ChatSelection.swift", "CommandIcons.swift",
-                       "LiveSettings.swift", "CandidatePanel+ChatContinue.swift"]
+                       "LiveSettings.swift", "CandidatePanel+ChatContinue.swift", "GhostLight.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("chat")
         let swiftc = try SourceCompiler.compile(repository: repository, sources: sources + [main.path, earlier.path], executable: executable,
@@ -194,6 +195,7 @@ struct ChatPanelLayoutTests {
             case "gone": gone()
             case "keep": keep()
             case "caret": afterTheCaret()
+            case "suggestion": suggestionLight()
             case "routed": routed()
             case "continue": continueButton(output)
             case "behind", "fade", "one", "top": earlierRound(scenario, arguments.last ?? "light")
@@ -359,6 +361,23 @@ struct ChatPanelLayoutTests {
             panel.show(model, anchor: anchor)
             expect(scrolled < resting && view.rowsShift == scrolled, "scrolled up \(resting) → \(scrolled), stays after the drag: \(view.rowsShift)")
             panel.hide()
+        }
+
+        @MainActor static func suggestionLight() {
+            var allowed = true
+            let light = GhostLight(isAllowed: { allowed }), caret = NSRect(x: -4000, y: -4000, width: 0, height: 17)
+            let overlay = NSPanel(contentRect: caret, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+            light.show(caret: caret, around: NSRect(x: -4000, y: -4000, width: 120, height: 17), field: nil, typed: "tomorrow", below: overlay)
+            expect(light.shows, "the light beside a suggestion")
+            allowed = false
+            light.followDisplayOptions()
+            expect(!light.shows, "no light once Increase Contrast is on")
+            allowed = true
+            light.followDisplayOptions()
+            expect(light.shows, "the light is back beside the same suggestion once it is off")
+            light.hide()
+            light.followDisplayOptions()
+            expect(!light.shows, "no light after the suggestion is gone")
         }
 
         @MainActor static func afterTheCaret() {

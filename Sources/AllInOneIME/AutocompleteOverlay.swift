@@ -9,7 +9,7 @@ final class GhostOverlay: NSPanel {
 
     weak var owner: AnyObject?
     let ghost = GhostView()
-    let light = GhostLight()
+    let light = GhostLight { CandidateView.seesThrough && !GhostOverlay.invisible }
     var text: String? { isVisible ? ghost.text : nil }
     static var invisible = false
     static var watchesPointer = true

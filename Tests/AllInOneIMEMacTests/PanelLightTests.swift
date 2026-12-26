@@ -105,6 +105,18 @@ struct PanelLightTests {
         view.still()
     }
 
+    @MainActor @Test func aFainterLightEndsThePulseOfTheBrighterOne() {
+        let view = PanelLightView(frame: .zero), caret = CGRect(x: 40, y: 10, width: 2, height: 22)
+        func show(_ reach: PanelLight.Reach) {
+            view.show(PanelLightView.Place(caret: caret, reach: reach, ground: .dark), in: NSRect(x: 0, y: 0, width: 300, height: 42), typed: "", moves: true)
+        }
+        show(.waiting)
+        #expect(view.isFlaring)
+        show(.beforeHint)
+        #expect(!view.isFlaring)
+        view.still()
+    }
+
     @MainActor @Test func theLightStopsWhenToldTo() {
         let view = PanelLightView(frame: .zero), place = PanelLightView.Place(caret: CGRect(x: 40, y: 10, width: 2, height: 22), reach: .typing, ground: .dark)
         view.show(place, in: NSRect(x: 0, y: 0, width: 300, height: 42), typed: "a", moves: true)
