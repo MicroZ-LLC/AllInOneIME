@@ -165,7 +165,7 @@ func prepareDictionaries() {
         return
     }
     let started = Date()
-    MainActor.assumeIsolated { RimeStartup.start() }
+    MainActor.assumeIsolated { ChineseCrashGuard.startUnlessGivenUp() }
     guard RimeService.shared.isStarted else {
         printError("could not start Rime")
         return
