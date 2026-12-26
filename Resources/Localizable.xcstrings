@@ -44428,55 +44428,56 @@
         }
       }
     },
-    "The AI drafts a report from the versions and the kinds of keys, events and settings, never your text. You check it and send it to us; no GitHub account needed." : {
-      "comment" : "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后发给我们，不用 GitHub 账号。",
+    "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us." : {
+      "comment" : "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die KI entwirft einen Bericht aus den Versionen und den Arten von Tasten, Ereignissen und Einstellungen, nie aus deinem Text. Du prüfst ihn und sendest ihn an uns; kein GitHub-Konto nötig."
+            "value" : "Die KI entwirft einen Bericht aus Versionen und Arten von Tasten, Ereignissen und Einstellungen, nie aus deinem Text. Du sendest ihn an uns."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La IA redacta un informe con las versiones y los tipos de teclas, eventos y ajustes, nunca con tu texto. Lo revisas y nos lo envías; no hace falta cuenta de GitHub."
+            "value" : "La IA redacta un informe con las versiones y los tipos de teclas, eventos y ajustes, nunca con tu texto. Tú nos lo envías."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’IA rédige un rapport à partir des versions et des types de touches, d’événements et de réglages, jamais de votre texte. Vous le vérifiez et nous l’envoyez ; aucun compte GitHub requis."
+            "value" : "L’IA rédige un rapport à partir des versions et des types de touches, d’événements et de réglages, jamais de votre texte. Vous nous l’envoyez."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AIがバージョンと、キー・イベント・設定の種類からレポートの下書きを作ります。入力した文章は使いません。確認して私たちに送信でき、GitHubアカウントは不要です。"
+            "value" : "AIがバージョンとキー・イベント・設定の種類からレポートの下書きを作ります。入力した文章は含みません。確認して私たちに送信します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI가 버전과 키·이벤트·설정의 종류로 보고서 초안을 작성하며, 입력한 글은 쓰지 않습니다. 확인한 뒤 저희에게 보내면 되고 GitHub 계정은 필요 없습니다."
+            "value" : "AI가 버전과 키, 이벤트, 설정의 종류로 보고서 초안을 작성하며 입력한 글은 포함하지 않습니다. 확인 후 저희에게 보냅니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A IA escreve um relatório com as versões e os tipos de teclas, eventos e ajustes, nunca com o seu texto. Você confere e envia para nós; não precisa de conta do GitHub."
+            "value" : "A IA redige um relatório a partir das versões e dos tipos de teclas, eventos e ajustes, nunca do seu texto. Você o envia para nós."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AI 依版本號和按鍵、事件、設定的種類寫一份草稿，不含你輸入的文字。你看過後傳送給我們，不需要 GitHub 帳號。"
+            "value" : "AI 依版本號和按鍵、事件、設定的種類寫一份草稿，不含你打的字。你看過以後，傳送給我們。"
           }
         }
       }
     },
     "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it." : {
       "comment" : "AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
