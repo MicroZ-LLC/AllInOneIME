@@ -176,12 +176,25 @@ struct TasksWidget: View {
                 WidgetLine(text: tr("没有匹配的任务", "No matching tasks"))
             } else if shown.count > AgentTaskList.shown {
                 ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 7) { ForEach(shown) { row in task(row) } }
+                    VStack(alignment: .leading, spacing: 7) { groups(shown) }
                 }
-                .frame(height: CGFloat(AgentTaskList.shown) * 40)
+                .frame(height: CGFloat(AgentTaskList.shown) * 40 + headingsHeight(shown))
             } else {
-                ForEach(shown) { row in task(row) }
+                groups(shown)
             }
+        }
+    }
+
+    private func headingsHeight(_ rows: [AgentTaskRow]) -> CGFloat {
+        CGFloat(AgentTaskList.groups(rows).count { $0.title != nil }) * 21
+    }
+
+    private func groups(_ rows: [AgentTaskRow]) -> some View {
+        ForEach(AgentTaskList.groups(rows)) { group in
+            if let title = group.title {
+                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
+            }
+            ForEach(group.rows) { row in task(row) }
         }
     }
 
@@ -203,12 +216,13 @@ struct TasksWidget: View {
 
     private func task(_ row: AgentTaskRow) -> some View {
         let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
+        let line = row.returns?.line ?? row.reply
         return Button { panel.click { panel.open(row) } } label: {
-            StatusRow(title: row.title, progress: row.progress, ago: ago, line: row.reply)
+            StatusRow(title: row.title, progress: row.progress, ago: ago, line: line)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, row.reply].compactMap { $0 }
+        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, line].compactMap { $0 }
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
