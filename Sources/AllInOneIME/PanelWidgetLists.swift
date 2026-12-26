@@ -203,6 +203,7 @@ struct TasksWidget: View {
             Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
             TextField(tr("搜索任务", "Search tasks"), text: $panel.taskQuery)
                 .textFieldStyle(.plain).font(.system(size: 12))
+                .onExitCommand { if panel.taskQuery.isEmpty { panel.closeDropDown() } else { panel.taskQuery = "" } }
             if !panel.taskQuery.isEmpty {
                 Button { panel.taskQuery = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain).foregroundStyle(Color.panelQuiet)

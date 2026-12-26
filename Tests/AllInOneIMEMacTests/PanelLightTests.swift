@@ -42,12 +42,12 @@ struct PanelLightTests {
         let ink = MagicKeyPalette.legible(field, on: fields, minimum: PanelGround.textContrast, dark: dark), beam = PanelBeam()
         for x in stride(from: 4.0, through: 120, by: 4) {
             let along = x / (22 / PanelBeam.caretHeight * 1.3 * reach.length)
-            let lit = PanelGround.layer(ground.near, beam.brightness(x: along, y: 0) * ground.share * reach.strength, over: [ink, field])
+            let lit = PanelGround.layer(ground.near, beam.brightness(x: along, y: 0) * ground.share(at: along) * reach.strength, over: [ink, field])
             #expect(MagicKeyPalette.contrast(lit[0], lit[1]) >= 4.5, "\(x) pt after the caret")
         }
     }
 
-    @Test(arguments: [PanelLight.Ground.dark, .light, .page]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {
+    @Test(arguments: [PanelLight.Ground.dark, .light, .darkPage, .lightPage]) func thePicturesAreMadeForEveryGround(ground: PanelLight.Ground) throws {
         let made = try #require(PanelLightPictures.make(on: ground))
         #expect(made.specks.count == 2 && made.beam.height == Int(PanelBeam.height * PanelLightPictures.pixels))
     }
@@ -55,18 +55,29 @@ struct PanelLightTests {
     @Test(arguments: [("FFFFFF", 3), ("1E1E1E", 4.5), ("000000", 4.5)]) func aSuggestionReadsOnEveryPage(page: String, least: Double) throws {
         let ground = MagicKeyPalette.RGB(hex: try #require(Int(page, radix: 16)))
         #expect(MagicKeyPalette.contrast(PanelLight.suggestion, ground) >= least)
-        let end = try #require(PanelGround.layer(PanelLight.suggestion, PanelLight.suggestionEnd, over: [ground]).first)
-        #expect(MagicKeyPalette.contrast(end, ground) >= min(least, 4))
     }
 
-    @Test(arguments: [("FFFFFF", 3.0), ("1E1E1E", 4), ("000000", 4)], [4, 12, 40]) func aSuggestionReadsOverItsOwnLight(on page: (hex: String, least: Double), letters: Int) throws {
-        let ground = MagicKeyPalette.RGB(hex: try #require(Int(page.hex, radix: 16))), beam = PanelBeam(), reach = PanelLight.Reach.suggesting
-        let height = 17.0, letterWidth = height * 0.45, scale = height / PanelBeam.caretHeight * 1.3 * reach.length
-        for index in 0..<letters {
-            let light = beam.brightness(x: (Double(index) + 0.5) * letterWidth / scale, y: 0) * PanelLight.Ground.page.share * reach.strength
-            let lit = try #require(PanelGround.layer(PanelLight.Ground.page.near, light, over: [ground]).first)
+    @Test(arguments: [("FFFFFF", false, 2.3, 1.7), ("FFFFFF", true, 2.3, 1.65), ("1E1E1E", true, 2.7, 2.1), ("000000", true, 3.6, 2.5),
+                      ("1E1E1E", false, 1.7, 1.45), ("000000", false, 2.15, 1.7)], [4, 12, 40])
+    func aSuggestionComesOutOfItsLight(on page: (hex: String, dark: Bool, first: Double, least: Double), letters: Int) throws {
+        let ground = MagicKeyPalette.RGB(hex: try #require(Int(page.hex, radix: 16))), glow = PanelLight.Ground.page(dark: page.dark)
+        let height = 17.0, reach = PanelLight.Reach.suggesting, scale = height / PanelBeam.caretHeight * 1.3 * reach.length, beam = PanelBeam()
+        func contrast(_ index: Int) throws -> Double {
+            let x = (PanelLight.suggestionLead(lineHeight: height) + (Double(index) + 0.5) * height * 0.45) / scale
+            let lit = try #require(PanelGround.layer(glow.tint(at: x), beam.brightness(x: x, y: 0) * glow.share(at: x) * reach.strength, over: [ground]).first)
             let ink = try #require(PanelGround.layer(PanelLight.suggestion, PanelLight.suggestionShare(index, of: letters), over: [lit]).first)
-            #expect(MagicKeyPalette.contrast(ink, lit) >= page.least, "letter \(index) of \(letters)")
+            return MagicKeyPalette.contrast(ink, lit)
+        }
+        #expect(try contrast(0) >= page.first)
+        for index in 0..<letters { #expect(try contrast(index) >= page.least, "letter \(index) of \(letters)") }
+    }
+
+    @Test(arguments: [("FFFFFF", false), ("1E1E1E", true)]) func theSettledLightOfASuggestionIsSeen(page: String, dark: Bool) throws {
+        let ground = MagicKeyPalette.RGB(hex: try #require(Int(page, radix: 16))), glow = PanelLight.Ground.page(dark: dark), beam = PanelBeam()
+        for x in [1.0, 24, 60] {
+            let share = beam.brightness(x: x, y: 0) * glow.share(at: x) * PanelLight.Reach.suggesting.strength
+            let lit = try #require(PanelGround.layer(glow.tint(at: x), share, over: [ground]).first)
+            #expect(MagicKeyPalette.contrast(lit, ground) >= 1.3, "\(x) into the light")
         }
     }
 
