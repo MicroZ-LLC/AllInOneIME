@@ -244,13 +244,13 @@ extension CandidateView.Metrics {
 }
 
 extension CandidateView {
-    func warningInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.warning(dark: isDark), selected: selected) }
+    func warningInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.warning(dark: groundIsDark(selected: selected)), selected: selected) }
 
-    func changedInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.changed(dark: isDark), selected: selected) }
+    func changedInk(selected: Bool) -> NSColor { markInk(MagicKeyPalette.changed(dark: groundIsDark(selected: selected)), selected: selected) }
 
     private func markInk(_ color: MagicKeyPalette.RGB, selected: Bool) -> NSColor {
         NSColor(MagicKeyPalette.legible(color, on: rowGrounds(selected: selected),
-                                        minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: isDark))
+                                        minimum: Self.seesThrough ? PanelGround.textContrast : 4.5, dark: groundIsDark(selected: selected)))
     }
 
     func colorChanges(_ text: NSMutableAttributedString, of said: String, marks: PanelModel.RowMarks?, selected: Bool) {

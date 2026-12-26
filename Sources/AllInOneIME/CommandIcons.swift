@@ -148,7 +148,10 @@ extension CandidateView {
         view.needsDisplay = true
     }
 
-    func voiceBarsShown(_ shown: Bool) { voiceBars?.shown = shown }
+    func motionShown(_ shown: Bool) {
+        voiceBars?.shown = shown
+        lightShown(shown)
+    }
 
     private var voiceBars: VoiceBarsView? { subviews.lazy.compactMap { $0 as? VoiceBarsView }.first }
 
@@ -162,13 +165,6 @@ extension CandidateView {
 }
 
 extension CandidateView {
-    static func inputLine(_ text: String) -> NSAttributedString {
-        let line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.candidate, .foregroundColor: NSColor.labelColor])
-        let caret = (text as NSString).range(of: "▏")
-        if caret.location != NSNotFound { line.addAttributes([.foregroundColor: NSColor.controlAccentColor, .kern: 3 - width("▏", Fonts.candidate)], range: caret) }
-        return line
-    }
-
     static func laidOut<T>(_ text: NSAttributedString, _ body: (NSLayoutManager, NSTextContainer) -> T) -> T {
         let storage = NSTextStorage(attributedString: text), layout = NSLayoutManager()
         let container = NSTextContainer(size: NSSize(width: Metrics.maxTextWidth, height: .greatestFiniteMagnitude))
@@ -179,7 +175,7 @@ extension CandidateView {
     }
 
     static func boundary(in input: PanelModel.Input, at point: NSPoint) -> Int {
-        laidOut(inputLine(input.line)) { layout, container in
+        laidOut(inputLine(input)) { layout, container in
             guard layout.numberOfGlyphs > 0 else { return 0 }
             var fraction: CGFloat = 0
             let glyph = layout.glyphIndex(for: point, in: container, fractionOfDistanceThroughGlyph: &fraction)
