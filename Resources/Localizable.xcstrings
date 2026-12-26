@@ -5056,6 +5056,53 @@
         }
       }
     },
+    "A password is being typed, so nothing is sent now. Try again after that." : {
+      "comment" : "正在输入密码，现在什么都不会发出去。输完再试。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade wird ein Passwort eingegeben, daher wird nichts gesendet. Versuche es danach erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se está escribiendo una contraseña, así que ahora no se envía nada. Inténtalo después."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mot de passe est en cours de saisie : rien n’est envoyé pour l’instant. Réessayez ensuite."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワードの入力中のため、今は何も送信されません。入力後にもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비밀번호를 입력하는 중이라 지금은 아무것도 전송되지 않습니다. 입력을 마친 후 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma senha está sendo digitada, então nada é enviado agora. Tente de novo depois."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在輸入密碼，現在什麼都不會傳送出去。輸入完再試。"
+          }
+        }
+      }
+    },
     "A symbol works at line start, a key combination anywhere." : {
       "comment" : "符号在行首能用，组合键在哪里都能用。",
       "localizations" : {
@@ -23092,6 +23139,53 @@
         }
       }
     },
+    "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way." : {
+      "comment" : "没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: heute zu viele Berichte. Sende ihn morgen oder kopiere ihn und sende ihn anders."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha enviado: demasiados informes hoy. Envíalo mañana, o cópialo y envíalo de otra forma."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : trop de rapports aujourd’hui. Envoyez-le demain, ou copiez-le pour l’envoyer autrement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信できませんでした。今日はレポートが多すぎます。明日送るか、コピーして別の方法で送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전송되지 않았습니다. 오늘 보고서가 너무 많습니다. 내일 보내거나 복사해 다른 방법으로 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi enviado: relatórios demais hoje. Envie amanhã, ou copie o relatório e envie de outra forma."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有傳送成功：今天收到的報告太多了。請明天再傳送，或拷貝報告用其他方式傳送給我們。"
+          }
+        }
+      }
+    },
     "Its clone goes to the Trash and its commands stop loading; its preferences are kept." : {
       "comment" : "克隆的文件夹会移到废纸篓，它的命令不再加载；偏好设置会保留。",
       "localizations" : {
@@ -40269,7 +40363,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Rien ne nous est envoyé avant."
+            "value" : "« Envoyer » l’envoie seulement à nous, pas en public, sans capture d’écran. Rien ne nous est envoyé avant."
           }
         },
         "ja" : {

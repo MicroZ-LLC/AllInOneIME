@@ -22,6 +22,7 @@ final class SettingsReportDraft: ObservableObject {
     @Published private(set) var report: IssueReport?
     @Published private(set) var writing: String?
     @Published private(set) var delivery = Delivery.ready
+    @Published private(set) var heldBySecureInput = false
     @Published var words = ""
     private var task: Task<Void, Never>?
     private var sending: Task<Void, Never>?
@@ -31,6 +32,7 @@ final class SettingsReportDraft: ObservableObject {
         case ready
         case sending
         case failed
+        case tooManyToday
         case sent
     }
 
@@ -77,31 +79,39 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     var canSend: Bool {
-        guard delivery == .ready || delivery == .failed, let outgoing else { return false }
+        guard delivery != .sending, delivery != .sent, let outgoing else { return false }
         return !isWriting || !outgoing.sentence.isEmpty
     }
 
     func send() {
-        guard canSend, let message = outgoing?.message else { return }
+        guard canSend, mayLeave(), let message = outgoing?.message else { return }
         stopWriting()
         delivery = .sending
         sending = Task { @MainActor [weak self, deliver] in
-            var sent = true
-            do { try await deliver(message) } catch { sent = false }
+            let outcome = await ReportDelivery.outcome(of: message, with: deliver)
             guard !Task.isCancelled else { return }
-            log.notice("@reportissue (Settings): \(sent ? "sent" : "not sent", privacy: .public)")
-            self?.delivery = sent ? .sent : .failed
+            log.notice("@reportissue (Settings): \(String(describing: outcome), privacy: .public)")
+            self?.delivery = switch outcome {
+            case .sent: .sent
+            case .notSent: .failed
+            case .tooManyToday: .tooManyToday
+            }
         }
     }
 
+    private func mayLeave() -> Bool {
+        heldBySecureInput = SecureInput.isOn
+        return !heldBySecureInput
+    }
+
     func copy() {
-        guard let report = outgoing else { return }
+        guard mayLeave(), let report = outgoing else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report.title + "\n\n" + report.message.body, forType: .string)
     }
 
     func open() {
-        guard let report = outgoing else { return }
+        guard mayLeave(), let report = outgoing else { return }
         ReportPictures.copyOwnWindow(SettingsWindow.shared.window?.contentView)
         NSWorkspace.shared.openWithoutWaiting(report.url)
         cancel()
@@ -110,7 +120,7 @@ final class SettingsReportDraft: ObservableObject {
     func cancel() {
         stopWriting()
         sending?.cancel()
-        (sending, report, delivery, words) = (nil, nil, .ready, "")
+        (sending, report, delivery, words, heldBySecureInput) = (nil, nil, .ready, "", false)
     }
 
     private func stopWriting() {
@@ -133,20 +143,34 @@ struct ReportIssueSheet: View {
                           text: $draft.words, axis: .vertical)
                     .lineLimit(2...5)
                     .disabled(draft.delivery == .sending)
-                content
+                ScrollView { content.frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 240)
                 Divider()
                 Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前不会发给我们。",
                         "Send sends this only to us, not in public, with no screenshot. Nothing is sent to us before that.")).font(.callout)
-                if draft.delivery == .failed {
-                    Text(tr("没有发出去。检查网络后再试，或复制报告用别的方式发给我们。",
-                            "It wasn't sent. Check the network and try again, or copy the report and send it another way."))
-                        .font(.callout).foregroundStyle(.red)
+                if let problem {
+                    Text(problem).font(.callout).foregroundStyle(.red)
                 }
                 buttons
             }
         }
         .padding(20)
         .frame(width: 520)
+    }
+
+    private var problem: String? {
+        if draft.heldBySecureInput {
+            return tr("正在输入密码，现在什么都不会发出去。输完再试。", "A password is being typed, so nothing is sent now. Try again after that.")
+        }
+        switch draft.delivery {
+        case .failed:
+            return tr("没有发出去。检查网络后再试，或复制报告用别的方式发给我们。",
+                      "It wasn't sent. Check the network and try again, or copy the report and send it another way.")
+        case .tooManyToday:
+            return tr("没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
+                      "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way.")
+        default:
+            return nil
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -159,8 +183,8 @@ struct ReportIssueSheet: View {
             Text(preview.title.isEmpty ? tr("正在写标题…", "Writing the title…") : preview.title).font(.headline)
             lines(preview.lines)
         } else if let report = draft.outgoing {
-            Text(report.title.isEmpty ? tr("（没有写说明）", "(nothing written)") : report.title).font(.headline).lineLimit(3)
-            lines(report.written.map { IssueDraft.firstLines(of: $0) } ?? [])
+            Text(report.title.isEmpty ? tr("（没有写说明）", "(nothing written)") : report.title).font(.headline)
+            lines(report.written.map { IssueDraft.firstLines(of: $0, limit: .max) } ?? [])
             Text(tr("会一起发送：", "Sent along:")).font(.callout)
             lines(report.filledIn(InterfaceWords(language: UIText.language)))
         }
@@ -180,7 +204,7 @@ struct ReportIssueSheet: View {
                 .disabled(!draft.canSend)
                 .help(tr("要有 GitHub 账号。截图会复制到剪贴板，在 GitHub 页面上按 ⌘V 贴上。",
                          "Needs a GitHub account. A screenshot goes on the clipboard: press ⌘V on the GitHub page."))
-            if draft.delivery == .failed {
+            if draft.delivery == .failed || draft.delivery == .tooManyToday {
                 Button(tr("复制报告", "Copy the Report")) { draft.copy() }
             }
             Spacer()
@@ -193,7 +217,7 @@ struct ReportIssueSheet: View {
     private func lines(_ lines: [String]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(line).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

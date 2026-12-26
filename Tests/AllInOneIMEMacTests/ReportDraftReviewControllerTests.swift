@@ -11,6 +11,14 @@ struct ReportDraftReviewControllerTests {
         #expect(report["allowedFacts"]?.hasPrefix("Front app: com.example.notes") == true, "\(report)")
     }
 
+    @Test func theSheetSendsOnceAFailureKeepsItAndSecureInputHoldsIt() throws {
+        let report = try Review076SecondPassChild.run("report-sheet-sends")
+        #expect(report["secure"] == "ready|true|0", "sent during secure input: \(report)")
+        #expect(report["states"] == "failed,tooManyToday,sent", "\(report)")
+        #expect(report["sent"] == "3|1|the panel is stuck", "\(report)")
+        #expect(report["cancelled"] == "true", "\(report)")
+    }
+
     @Test func anEarlierReportsWaitOpensNoLaterPage() throws {
         let report = try Review076SecondPassChild.run("report-pages-wait-ends")
         #expect(report["opened"] == "first,second", "a page opened before its window was taken: \(report)")

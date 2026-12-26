@@ -36,6 +36,40 @@ enum ReportDraftReviewChild {
             say("secureInput", SecureInput.isOn)
         }
 
+        /// Settings' sheet with words of the user's, its service a stand-in that fails, says the day is full, then takes it:
+        /// what was sent each time, what the sheet says after each, and that secure input holds every way out.
+        static func reportSheetSends() {
+            var config = Config.default
+            config.uiLanguage = "en"
+            config.appProfiles = ["com.example.notes": AppProfile(noAI: true)]
+            write(config, to: home.appendingPathComponent("config.json"))
+            let sent = Locked<[ReportMessage]>(initialState: [])
+            let draft = SettingsReportDraft.shared
+            draft.deliver = { message in
+                let count = sent.withLock { $0.append(message); return $0.count }
+                if count == 1 { throw URLError(.notConnectedToInternet) }
+                if count == 2 { throw ProviderError.http(provider: .hosted, status: 429, type: nil, message: "") }
+            }
+            SecureInput.probe = { nil }
+            draft.start(config: config, frontApp: "com.example.notes")
+            draft.words = "the panel is stuck"
+            SecureInput.probe = { { 1 } }
+            draft.send()
+            say("secure", "\(draft.delivery)|\(draft.heldBySecureInput)|\(sent.withLock(\.count))")
+            SecureInput.probe = { nil }
+            var states: [String] = []
+            for _ in 0..<3 {
+                draft.send()
+                draft.send()
+                pump(5) { draft.delivery != .sending }
+                states.append("\(draft.delivery)")
+            }
+            say("states", states.joined(separator: ","))
+            say("sent", sent.withLock { "\($0.count)|\(Set($0.map(\.body)).count)|\($0[0].title)" })
+            draft.cancel()
+            say("cancelled", draft.report == nil && draft.words.isEmpty)
+        }
+
         /// Two reports, each with no panel (the front window taken: `ReportPictures.taking`, `whenTaken`): the first's
         /// window taken in `first` seconds, the second started `gap` seconds after it, its window taken in 0.8 s. Told:
         /// the pages opened, "second-early" for the second's opened before its window was taken.
@@ -135,6 +169,7 @@ enum ReportDraftReviewChild {
         static func reportDraftReview(_ way: String) -> Bool {
             switch way {
             case "report-sheet-for-app": reportSheetForApp()
+            case "report-sheet-sends": reportSheetSends()
             case "report-menu-in-field": reportMenu(active: true, field: P2Field())
             // The third review: the controller typed in last, no client now (activated with none).
             case "report-menu-no-client": reportMenu(active: true, field: nil)
