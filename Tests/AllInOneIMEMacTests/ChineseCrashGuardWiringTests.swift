@@ -27,6 +27,8 @@ struct ChineseCrashGuardWiringTests {
     @Test func aStartThatWorkedFailedOrWasQuitIsNoCrash() throws {
         let ready = try Self.body("check", in: "RimeReadinessLogger.swift")
         #expect(ready.components(separatedBy: "} else").first?.contains("ChineseCrashGuard.workedSoon()") == true)
+        #expect(ready.components(separatedBy: "workedSoon()").count == 2, "a start still not ready after 300 s hasn't worked yet")
+        #expect(ready.contains("ask(every: 5)"), "it is asked on until it is ready")
         let failed = try #require(Self.body("start", in: "LanguagePacks.swift").components(separatedBy: "could not start Rime").last)
         #expect(failed.contains("crashGuard?.failed()"))
         #expect(try Self.body("watchStarts", in: "ChineseCrashGuard.swift").contains("QuitCleanup.waitFor { starts.endedOnPurpose() }"))

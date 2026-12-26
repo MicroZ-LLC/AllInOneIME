@@ -5,6 +5,7 @@ import os
 final class RimeReadinessLogger: NSObject {
     static let shared = RimeReadinessLogger()
     private let started = Date()
+    private var isSlow = false
 
     private static let signposter = OSSignposter(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "rime")
 
@@ -14,8 +15,10 @@ final class RimeReadinessLogger: NSObject {
         return RimeService.shared.makeSession()
     }
 
-    func start() {
-        Timer.scheduledTimer(timeInterval: 0.05, target: self, selector: #selector(check(_:)), userInfo: nil, repeats: true)
+    func start() { ask(every: 0.05) }
+
+    private func ask(every interval: TimeInterval) {
+        Timer.scheduledTimer(timeInterval: interval, target: self, selector: #selector(check(_:)), userInfo: nil, repeats: true)
     }
 
     @objc private func check(_ timer: Timer) {
@@ -26,10 +29,11 @@ final class RimeReadinessLogger: NSObject {
             RimeService.shared.prewarmSession()
             ChineseCrashGuard.workedSoon()
             MainActor.assumeIsolated { LaunchWarmUp.run() }
-        } else if elapsed > 300 {
+        } else if elapsed > 300, !isSlow {
             timer.invalidate()
-            ChineseCrashGuard.workedSoon()
+            isSlow = true
             log.error("Rime still deploying after 300s")
+            ask(every: 5)
         }
     }
 }

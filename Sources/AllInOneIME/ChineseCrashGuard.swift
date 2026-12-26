@@ -60,8 +60,11 @@ enum ChineseCrashGuard {
     private static func removeBuiltDictionaries() {
         let built = RimeDirectories.user.appendingPathComponent("build", isDirectory: true)
         guard FileManager.default.fileExists(atPath: built.path) else { return }
-        let setAside = FileManager.default.temporaryDirectory.appendingPathComponent("rime-build-\(UUID().uuidString)", isDirectory: true)
-        do { try FileManager.default.moveItem(at: built, to: setAside) } catch {
+        let setAside: URL
+        do {
+            setAside = try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: built, create: true)
+            try FileManager.default.moveItem(at: built, to: setAside.appendingPathComponent("build", isDirectory: true))
+        } catch {
             log.error("the built dictionaries not set aside: \(String(describing: error), privacy: .public)")
             return
         }
