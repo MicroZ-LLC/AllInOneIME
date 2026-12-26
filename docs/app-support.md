@@ -207,4 +207,4 @@ app gives only buttons or nothing, as WeChat and Zoom do, use a screenshot or co
 "Features that work in every app" works there either way.
 
 To report an app that does not work, type `@reportissue` and one short sentence, or use Settings → About → Report an
-Issue…. Both open GitHub's new-issue page, prefilled; nothing is posted until you post it.
+Issue…. Both draft a report and show it; it is sent to us only when you confirm.

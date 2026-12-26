@@ -48,6 +48,7 @@ extension SessionServices {
         services.reportTrace = .shared
         services.recentProblems = { RecentProblems.shared.withLock { $0.lines(now: Date()) } }
         services.reportScreenshot = { typed in MainActor.assumeIsolated { ReportPictures.availability(typed: typed) } }
+        services.sendReport = { try await ReportDelivery.send($0) }
         services.needsTheUser = { error in
             switch error {
             case NotesBridge.NotesError.notPermitted, RemindersBridge.RemindersError.notPermitted,
