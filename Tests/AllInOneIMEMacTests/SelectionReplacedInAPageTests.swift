@@ -112,6 +112,7 @@ enum SelectionReplacedHarness {
         static func run(_ way: String) {
             let name = String(way.dropFirst("replace-".count))
             OffMain.make()
+            OffMain.controller.chromiumApp = { $0 != "com.apple.TextEdit" }
             if let app = after("untold-", name) { return untold(app) }
             let longer = after("longer-", name)
             let moved = name == "moved"
@@ -136,7 +137,6 @@ enum SelectionReplacedHarness {
         }
 
         static func untold(_ app: String) {
-            OffMain.controller.chromiumApp = { _ in true }
             let field = field(app)
             field.tellsItsText = false
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: ProcessInfo.processInfo.systemUptime,
