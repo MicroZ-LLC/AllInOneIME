@@ -32,6 +32,12 @@ struct PanelWidgetsStateTests {
         #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
     }
 
+    @Test func aTaskGoesBackToWhereItWasAskedOrToTerminalOnRequest() throws {
+        let report = try report()
+        #expect(report["spots.listed"] == "true", "the open panel doesn't learn where a task was asked: \(report["output"] ?? "")")
+        #expect(report["spots.opened"] == "true", "a click and Open in Terminal do the same: \(report["output"] ?? "")")
+    }
+
     @Test func theWeekCardReadsThroughDashboardSources() throws {
         let report = try report()
         #expect(report["week.first"] == "true", "the card's numbers aren't the sources' value: \(report["output"] ?? "")")
@@ -315,6 +321,17 @@ MainActor.assumeIsolated {
         guard case let .list(rows) = grouped.tasks else { return false }
         return AgentTaskList.groups(rows).map(\.rows.count) == [2, 0]
     } && returning.agentLooks == looksBefore)
+    returning.askedIn = ["a1b2c3d4": "com.apple.Notes"]
+    NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: nil)
+    say("spots.listed", pump(1) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return rows.filter(\.goesBack).map(\.id) == ["a1b2c3d4"]
+    })
+    if case let .list(rows) = grouped.tasks, let row = rows.first(where: \.goesBack) {
+        grouped.open(row)
+        grouped.openInTerminal(row)
+    }
+    say("spots.opened", returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal == ["a1b2c3d4"])
     grouped.closeDropDown()
 
     let busy = standIns()

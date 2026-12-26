@@ -306,7 +306,7 @@ final class AgentReturnKeeper {
     private func forgetOthers() {
         let givenUp = Set(returns.takeGivenUp().map(\.id))
         for id in fields.keys where !returns.ids.contains(id) || returns.isPut(id) {
-            shown[id] = repliesAsTold[id] == nil || givenUp.contains(id) ? nil : .putIn
+            shown[id] = repliesAsTold[id] == nil || givenUp.contains(id) ? nil : shown[id]?.putIn
             if let reply = repliesAsTold[id] { settled(id, givenUp.contains(id) ? reply : nil) }
         }
         fields = fields.filter { returns.ids.contains($0.key) }

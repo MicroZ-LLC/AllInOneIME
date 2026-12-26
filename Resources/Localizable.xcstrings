@@ -4207,53 +4207,6 @@
         }
       }
     },
-    "It goes into the box of the chat you asked in, once you're there and the box is empty" : {
-      "comment" : "回到交代它的那个对话，输入框空着，结果就会自己放进去",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es kommt in das Feld des Chats, in dem du gefragt hast, sobald du dort bist und das Feld leer ist"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entra en el cuadro del chat donde lo pediste en cuanto estés allí y el cuadro esté vacío"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il se place dans le champ de la discussion où vous l’avez demandé, dès que vous y êtes et que le champ est vide"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "頼んだチャットを開いていて入力欄が空なら、結果が自動で入ります"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "요청한 대화가 열려 있고 입력란이 비어 있으면 결과가 저절로 들어갑니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ele entra na caixa da conversa em que você pediu, assim que você estiver lá e a caixa estiver vazia"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到交代它的那個對話，輸入框空著，結果就會自己放進去"
-          }
-        }
-      }
-    },
     "In text fields it opens AllInOneIME; elsewhere, the other app." : {
       "comment" : "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
       "localizations" : {
@@ -13766,6 +13719,53 @@
         }
       }
     },
+    "Click to go to the chat you asked in; the result goes into its box once that is empty" : {
+      "comment" : "点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke, um zu dem Chat zu gehen, in dem du gefragt hast; das Ergebnis kommt in sein Feld, sobald es leer ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para ir al chat donde lo pediste; el resultado entra en su cuadro en cuanto esté vacío"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez pour aller à la discussion où vous l’avez demandé ; le résultat se place dans son champ dès qu’il est vide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックすると頼んだチャットに戻ります。入力欄が空なら、結果が自動で入ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "클릭하면 요청한 대화로 이동합니다. 입력란이 비어 있으면 결과가 저절로 들어갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique para ir para a conversa em que você pediu; o resultado entra na caixa assim que ela estiver vazia"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下回到交代它的那個對話，輸入框空著，結果就會自己放進去"
+          }
+        }
+      }
+    },
     "Click to record another key" : {
       "comment" : "点一下录制新的键",
       "localizations" : {
@@ -20673,6 +20673,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "git 需要「指令列工具」：請在「終端機」中執行 xcode-select --install。"
+          }
+        }
+      }
+    },
+    "Goes back to where you asked" : {
+      "comment" : "回到交代它的地方",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geht zurück zur Stelle, an der du gefragt hast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a donde lo pediste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revient là où vous l’avez demandé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "頼んだ場所に戻ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청한 곳으로 돌아갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volta aonde você pediu"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到交代它的地方"
           }
         }
       }

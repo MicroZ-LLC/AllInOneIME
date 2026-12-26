@@ -14,7 +14,7 @@ final class PanelStandIns {
     var reminders: [RemindersBridge.Reminder] = []
     var sessions: [AgentSession]? = []
     var replies: [String: String] = [:]
-    var returns: [String: AgentTaskReturn] = [:]
+    var returns: [String: AgentTaskReturn] = [:], askedIn: [String: String] = [:]
     var monitorWatching = false
     var autocomplete = false
     var commandTrigger = "@"
@@ -22,7 +22,7 @@ final class PanelStandIns {
     let defaults = MemoryKeyValueStore()
 
     private(set) var noteLists = 0, reminderReads = 0, agentLooks = 0, transcriptReads = 0
-    private(set) var shownNotes: [String] = [], completed: [String] = [], openedAgents: [String] = []
+    private(set) var shownNotes: [String] = [], completed: [String] = [], openedAgents: [String] = [], openedInTerminal: [String] = []
     private(set) var openedURLs: [URL] = []
     var notesFolder: URL?
     private(set) var openedReminders = 0, openedSettings = 0
@@ -76,7 +76,9 @@ final class PanelStandIns {
             openAgent: { self.openedAgents.append($0) },
             defaults: defaults,
             now: { self.now })
+        sources.openAgentInTerminal = { self.openedInTerminal.append($0) }
         sources.returns = { self.returns[$0] }
+        sources.askedIn = { self.askedIn[$0] }
         sources.autocompleteOn = { self.autocomplete }
         sources.setAutocomplete = { self.autocomplete = $0; return $0 }
         sources.autocompleteSummary = { nil }

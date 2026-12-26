@@ -58,7 +58,9 @@ struct DashboardSources {
     var monitorWatching: @MainActor () -> Bool
     var prompt: @MainActor (_ id: String) -> String?
     var openAgent: @MainActor (_ id: String) -> Void
+    var openAgentInTerminal: @MainActor (_ id: String) -> Void = { AgentMonitor.shared.openInTerminal($0) }
     var returns: @MainActor (_ id: String) -> AgentTaskReturn? = { AgentReturnKeeper.shared.shown[$0] }
+    var askedIn: @MainActor (_ id: String) -> String? = { AgentSpots.shared.app(of: $0) }
     var defaults: any KeyValueStore
     var now: @MainActor () -> Date
     var autocompleteOn: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).on }
@@ -307,7 +309,9 @@ final class FloatingPanel: ObservableObject {
             if let sessions = note.userInfo?["sessions"] as? [AgentSession] { panel.show(sessions) }
         }
         on(.allInOneIMEAgentStarted) { panel, _ in panel.lookAtTasks(force: true) }
-        on(.allInOneIMEAgentReturnsChanged) { panel, _ in panel.listTasksAgain() }
+        for changed in [Notification.Name.allInOneIMEAgentReturnsChanged, .allInOneIMEAgentSpotsChanged] {
+            on(changed) { panel, _ in panel.listTasksAgain() }
+        }
         on(.allInOneIMEScriptRunsChanged) { panel, _ in panel.scriptRuns = ScriptTasks.shared.background }
         on(NSApplication.didChangeScreenParametersNotification) { panel, _ in panel.closeDropDown() }
         on(.allInOneIMEInterfaceLanguageChanged) { panel, _ in panel.language = UIText.language }
@@ -611,7 +615,8 @@ final class FloatingPanel: ObservableObject {
 
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)
-        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns).filter { !dismissed.contains($0.id) }
+        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns, askedIn: sources.askedIn)
+            .filter { !dismissed.contains($0.id) }
     }
 
     static let dismissedRemindersKey = "dismissedReminders"
@@ -652,14 +657,6 @@ final class FloatingPanel: ObservableObject {
 
     func hover(_ row: PanelRow, _ inside: Bool) {
         if inside { hoveredRow = row } else if hoveredRow == row { hoveredRow = nil }
-    }
-
-    func click(_ action: () -> Void) {
-        guard swipedRow == nil else {
-            closeSwipe()
-            return
-        }
-        action()
     }
 
     func showSwiped(_ row: PanelRow) { (swipedRow, swipeOffset) = (row, -RowSwipe.buttonWidth) }

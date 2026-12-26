@@ -201,6 +201,10 @@ struct TasksWidget: View {
         }
     }
 
+    private func inTerminal(_ row: AgentTaskRow) -> PanelRowAction {
+        PanelRowAction(label: tr("在终端里打开", "Open in Terminal")) { panel.click { panel.openInTerminal(row) } }
+    }
+
     private var search: some View {
         HStack(spacing: 4) {
             Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
@@ -228,8 +232,8 @@ struct TasksWidget: View {
         .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, line].compactMap { $0 }
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
-        .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
-        .swipeable(.task(row.id), in: panel, scheme: scheme)
+        .accessibilityHint(row.goesBack ? tr("回到交代它的地方", "Goes back to where you asked") : tr("在终端里打开", "Opens it in Terminal"))
+        .swipeable(.task(row.id), in: panel, scheme: scheme, also: row.goesBack ? inTerminal(row) : nil)
     }
 }
 
