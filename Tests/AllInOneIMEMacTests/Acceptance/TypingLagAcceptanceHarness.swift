@@ -18,6 +18,7 @@ struct AcceptanceMenuServices {
 final class LanguagePackManager {
     static let shared = LanguagePackManager()
     func isUsable(_ language: Language) -> Bool { true }
+    static func isOff(_ language: Language) -> Bool { false }
 }
 final class UpdateController {
     struct Available { var version: String }

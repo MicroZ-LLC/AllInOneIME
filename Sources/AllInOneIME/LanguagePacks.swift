@@ -192,6 +192,7 @@ final class LanguagePackManager: ObservableObject {
             log.notice("language pack \(pack.id, privacy: .public) \(record.version, privacy: .public) installed")
             guard isWanted else { return false }
             states[pack.id] = .installed(record)
+            if Self.isOff(pack) { RimeStartup.start() }
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
             return isLast
         case let .failure(error):
