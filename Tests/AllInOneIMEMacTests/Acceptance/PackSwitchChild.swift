@@ -44,7 +44,7 @@ enum PackSwitchChild {
         PackSettlesAtStartAcceptanceTests.scenes, PackTurnsAcceptanceTests.scenes, PackAsksNobodyAcceptanceTests.scenes,
         PackNeighboursAcceptanceTests.scenes, PackRoomAcceptanceTests.scenes, PackSwitchClockTests.scenes,
         KoreanHindiPackUpdateAcceptanceTests.scenes, KoreanHindiPackUpdateTurnsAcceptanceTests.scenes,
-        SentenceModelPackAcceptanceTests.scenes,
+        SentenceModelPackAcceptanceTests.scenes, ChineseCrashGuardAcceptanceTests.scenes,
     ]
 
     private static func compile() throws -> URL {

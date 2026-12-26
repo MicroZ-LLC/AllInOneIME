@@ -65,15 +65,7 @@ extension AllInOneIMEInputController {
                                    action: nil, keyEquivalent: "")
         let inputs = NSMenu()
         for language in current.inputLanguages {
-            let usable = LanguagePackManager.shared.isUsable(language)
-            let title = SessionText.inputName(language, language: UIText.language, chinese: current.typedChinese)
-                + (usable ? "" : tr("（还没有语言包）", " (no language pack yet)"))
-            let item = NSMenuItem(title: title, action: #selector(setDefaultInput(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = language.rawValue
-            item.state = current.defaultInput == language ? .on : .off
-            item.isEnabled = config != nil && usable
-            inputs.addItem(item)
+            inputs.addItem(inputChoice(language, current: current, canChange: config != nil))
         }
         inputs.addItem(.separator())
         if current.inputs.count > 1 {
@@ -110,6 +102,24 @@ extension AllInOneIMEInputController {
         update.target = self
         menu.addItem(update)
         return menu
+    }
+
+    @MainActor
+    private func inputChoice(_ language: Language, current: Config, canChange: Bool) -> NSMenuItem {
+        let isInstalled = LanguagePackManager.shared.isUsable(language)
+        let isOff = LanguagePackManager.isOff(language)
+        var title = SessionText.inputName(language, language: UIText.language, chinese: current.typedChinese)
+        if !isInstalled {
+            title += tr("（还没有语言包）", " (no language pack yet)")
+        } else if isOff {
+            title += tr("（暂时停用）", " (off for now)")
+        }
+        let item = NSMenuItem(title: title, action: #selector(setDefaultInput(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = language.rawValue
+        item.state = current.defaultInput == language ? .on : .off
+        item.isEnabled = canChange && isInstalled && !isOff
+        return item
     }
 
     static func menuItem(from sender: Any?) -> NSMenuItem? {
