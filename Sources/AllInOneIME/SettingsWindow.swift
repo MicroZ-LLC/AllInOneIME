@@ -1461,8 +1461,8 @@ struct SettingsView: View {
                 ReportIssueButton(config: model.config)
             } label: {
                 titled(tr("反馈", "Feedback"),
-                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
-                          "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it."))
+                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
+                          "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us."))
             }
             .settingsRow(.reportIssue, shown: model.spot)
         }
