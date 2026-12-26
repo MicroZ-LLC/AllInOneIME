@@ -25,10 +25,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private static let key = "agentWatch"
     private static let resultsKey = "agentResultsOnTheirWay"
+    private static let putInKey = "agentResultsPutIn"
     private let host: AgentMonitorHost
     private let keeper: AgentReturnKeeper
     private var watch: AgentWatch
     private var onTheirWay = AgentWatch()
+    private var putIn: [String]
     private var titles: [String: String] = [:]
     private var timer: Timer?
     private var forgetting: Timer?
@@ -48,10 +50,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     init(host: AgentMonitorHost, keeper: AgentReturnKeeper) {
         self.host = host
         self.keeper = keeper
+        putIn = host.load(Self.putInKey).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
         watch = Self.saved(Self.key, in: host)
         let watched = Set(watch.tasks.map(\.id))
         watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) }
         super.init()
+        keeper.recall(putIn: putIn)
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
         store(watch, Self.key)
         store(onTheirWay, Self.resultsKey)
@@ -199,8 +203,14 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func settled(_ id: String, notPutIn reply: String?) {
+        if reply == nil { remember(putIn: id) }
         guard let reply, let title = titles[id] else { return forget(id) }
         notify(id: id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(id) }
+    }
+
+    private func remember(putIn id: String) {
+        putIn = (putIn.filter { $0 != id } + [id]).suffix(AgentTaskList.limit)
+        if let data = try? JSONEncoder().encode(putIn) { host.store(data, Self.putInKey) }
     }
 
     private func forget(_ id: String) {

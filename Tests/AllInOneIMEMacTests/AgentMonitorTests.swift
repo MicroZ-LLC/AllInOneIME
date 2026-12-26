@@ -55,6 +55,7 @@ struct AgentMonitorTests {
         #expect(report["wrote"] == "It timed out." && report["told"] == "", "\(report)")
         #expect(report["saved"] == "0" && report["timedOut"] == nil, "what was asked is kept with its result in its box: \(report)")
         #expect(report["holdsUpdatesOff"] == "false", "\(report)")
+        #expect(report["listedAfterRestart"] == "putIn", "after an update it is listed with the tasks that never come back: \(report)")
     }
 
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
@@ -258,6 +259,9 @@ enum AgentMonitorHarness {
             AgentReturnRound.say("holdsUpdatesOff", monitor.hasRunningTask)
             AgentReturnRound.say("told", titles)
             AgentReturnRound.say("saved", savedTasks.count)
+            let restarted = AgentReturnKeeper()
+            _ = AgentMonitor(host: host, keeper: restarted)
+            AgentReturnRound.say("listedAfterRestart", restarted.shown["aaaaaaa1"].map { "\($0.stage)" } ?? "none")
         }
 
         static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {

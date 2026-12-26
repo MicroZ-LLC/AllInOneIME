@@ -171,7 +171,7 @@ struct TasksWidget: View {
             WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
         case let .list(rows):
             let groups = AgentTaskList.groups(rows, matching: panel.taskQuery)
-            if rows.count > AgentTaskList.shown { search }
+            if rows.count > AgentTaskList.shown || !panel.taskQuery.isEmpty { search }
             if groups.isEmpty { WidgetLine(text: tr("没有匹配的任务", "No matching tasks")) }
             ForEach(groups) { group in section(group) }
         }
@@ -179,18 +179,21 @@ struct TasksWidget: View {
 
     @ViewBuilder
     private func section(_ group: AgentTaskList.Group) -> some View {
-        Text(group.title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
+        Text(verbatim: group.heading).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
         if group.rows.isEmpty {
             WidgetLine(text: UIText.triggered(group.emptyLine, trigger: panel.commandTrigger))
         } else if group.rows.count > group.shown {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 7) { tasks(group) }
             }
-            .frame(height: CGFloat(group.shown) * 40)
+            .frame(height: CGFloat(group.shown) * Self.rowHeight + Self.nextRowsEdge)
         } else {
             tasks(group)
         }
     }
+
+    private static let rowHeight: CGFloat = 38
+    private static let nextRowsEdge: CGFloat = 10
 
     private func tasks(_ group: AgentTaskList.Group) -> some View {
         ForEach(group.rows) { row in task(row) }

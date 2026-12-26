@@ -85,6 +85,10 @@ final class AgentReturnKeeper {
         }
     }
 
+    func recall(putIn ids: [String]) {
+        shown.merge(ids.map { ($0, AgentTaskReturn.putIn) }) { current, _ in current }
+    }
+
     func holds(_ id: String) -> Bool { returns.ids.contains(id) }
 
     func show(_ hidden: Redaction, inReplyOf id: String) { self.hidden[id] = hidden }
