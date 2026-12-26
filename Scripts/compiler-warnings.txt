@@ -1,20 +1,27 @@
 # The compiler's warnings in Sources/ today, per file (Scripts/check-warnings.py). It only gets shorter:
 # `make warnings-baseline`, on the Mac mini's Xcode, lowers it after a fix. COUNT<tab>PATH<tab>WARNING
-# compiler: unknown
-1	Sources/AllInOneIME/AgentMonitor.swift	consider using asynchronous alternative function
+# compiler: Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)
+1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'composing' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Bool'; this is an error in the Swift 6 language mode
+1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'filled' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> ()'; this is an error in the Swift 6 language mode
+1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'frontmost' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Optional<String>'; this is an error in the Swift 6 language mode
+1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'insertsOnReturn' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Bool'; this is an error in the Swift 6 language mode
+1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'now' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Date'; this is an error in the Swift 6 language mode
+1	Sources/AllInOneIME/AgentFieldAccess.swift	stored property 'secureInput' of 'Sendable'-conforming struct 'AgentFieldReaders' has non-Sendable type '@MainActor () -> Bool'; this is an error in the Swift 6 language mode
+1	Sources/AllInOneIME/AgentMonitor.swift	main actor-isolated static property 'resultKey' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
 1	Sources/AllInOneIME/AssistantSelfTest.swift	use '#selector' instead of explicitly constructing a 'Selector'
-1	Sources/AllInOneIME/CandidatePanel.swift	initialization of immutable value 'accent' was never used; consider replacing with assignment to '_' or removing it
 1	Sources/AllInOneIME/ElectronSelfTest.swift	immutable value 'returnKey' was never used; consider replacing with '_' or removing it
+1	Sources/AllInOneIME/LanguagePacks.swift	main actor-isolated static property 'shared' cannot be accessed from outside of the actor; this is an error in the Swift 6 language mode
 2	Sources/AllInOneIME/LaunchWarmUp.swift	main actor-isolated static property 'log' can not be referenced from a Sendable closure
 1	Sources/AllInOneIME/LearnedSelfTest.swift	use '#selector' instead of explicitly constructing a 'Selector'
 1	Sources/AllInOneIME/LearnedSettings.swift	left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1	Sources/AllInOneIME/MagicCharacterListener.swift	conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
-1	Sources/AllInOneIME/MagicChordListener.swift	conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
-3	Sources/AllInOneIME/MagicChordRecorderField.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
 1	Sources/AllInOneIME/MagicChordStatus.swift	main actor-isolated static property 'log' can not be referenced from a Sendable closure
-5	Sources/AllInOneIME/MagicKeyCard.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
-13	Sources/AllInOneIME/MagicKeyPopover.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
+3	Sources/AllInOneIME/MagicKeyCard.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
+1	Sources/AllInOneIME/MagicKeyListener.swift	conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
+7	Sources/AllInOneIME/MagicKeyPopover.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
+2	Sources/AllInOneIME/MagicKeyRecorderField.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
 1	Sources/AllInOneIME/MagicKeyStyle.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
+1	Sources/AllInOneIME/PluginLibraryPage.swift	converting non-Sendable function value to '@Sendable (InstalledPlugin, String, Config) async -> Result<String, PluginStage.Failure>' may introduce data races
+1	Sources/AllInOneIME/PluginStageModel.swift	converting non-Sendable function value to '@Sendable (InstalledPlugin, String, Config) async -> Result<String, PluginStage.Failure>' may introduce data races
 1	Sources/AllInOneIME/RedactionSelfTest.swift	'LoggingProxyProtocol' inherits an unavailable 'Sendable' conformance; conforming here risks data races
 1	Sources/AllInOneIME/ReleaseImagesSelfTest.swift	'ReleaseImageEndpoint' inherits an unavailable 'Sendable' conformance; conforming here risks data races
 1	Sources/AllInOneIME/ReplySelfTest.swift	'ReplySelfTestEndpoint' inherits an unavailable 'Sendable' conformance; conforming here risks data races
