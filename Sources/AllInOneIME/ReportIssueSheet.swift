@@ -43,6 +43,7 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     func start(config: Config, frontApp app: String? = Bundle.main.bundleIdentifier) {
+        guard !holdsUnsentReport else { return }
         cancel()
         let now = ProcessInfo.processInfo.systemUptime
         let context = IssueDraft.Context(trace: ReportTraceRecorder.shared.trace.lines(at: now), frontApp: app,
@@ -112,8 +113,8 @@ final class SettingsReportDraft: ObservableObject {
 
     func copy() {
         guard mayLeave(), let report = outgoing else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(report.title + "\n\n" + report.message.body, forType: .string)
+        ReportPictures.pasteboard.clearContents()
+        ReportPictures.pasteboard.setString(report.title + "\n\n" + report.message.body, forType: .string)
     }
 
     func open() {
@@ -138,6 +139,10 @@ final class SettingsReportDraft: ObservableObject {
     private func stopWriting() {
         task?.cancel()
         (task, writing) = (nil, nil)
+    }
+
+    private var holdsUnsentReport: Bool {
+        report != nil && delivery != .sent && (delivery != .ready || !words.isEmpty)
     }
 
     var isWriting: Bool { writing != nil }

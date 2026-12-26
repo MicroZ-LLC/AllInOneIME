@@ -93,12 +93,22 @@ enum ReportDraftReviewChild {
             draft.words = "the panel is stuck"
             draft.open()
             say("failed", "\(draft.delivery)|\(draft.words)|\(draft.canSend)")
+            SecureInput.probe = { { 1 } }
+            draft.copy()
+            say("copiedInSecureInput", pasteboard.string(forType: .string) ?? "nothing")
+            SecureInput.probe = { nil }
+            draft.copy()
+            let copied = pasteboard.string(forType: .string) ?? ""
+            say("copied", "\(copied.hasPrefix("the panel is stuck\n\n"))|\(copied.contains("com.example.notes"))")
+            draft.start(config: config, frontApp: "com.example.notes")
+            say("startedAgain", "\(draft.delivery)|\(draft.words)")
             pages.opens = true
             draft.open()
             say("opened", "\(draft.report == nil)|\(draft.words.isEmpty)")
             say("asked", "\(pages.opened.count)|\(Set(pages.opened).count)")
             draft.openPage = { _, finished in if pages.late == nil { pages.late = finished } }
             for words in ["the first report", "the second report"] {
+                draft.cancel()
                 draft.start(config: config, frontApp: "com.example.notes")
                 draft.words = words
                 draft.open()
