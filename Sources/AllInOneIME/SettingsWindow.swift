@@ -627,7 +627,7 @@ final class SettingsModel: ObservableObject {
     }
 
     @Published private(set) var jargonCount = 0
-    @Published private(set) var jargonExists = false
+    @Published private(set) var jargonExists = false { didSet { LiveJargon.listExists = jargonExists } }
 
     var jargonPath: String { (config.jargonURL.path as NSString).abbreviatingWithTildeInPath }
 
@@ -965,8 +965,8 @@ struct SettingsView: View {
                     }
                 } label: {
                     titled(SettingsSpot.jargonList.title, model.jargonExists ? model.jargonPath
-                           : model.triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
-                                                "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")))
+                           : model.triggered(tr("@improve 用的词表，用默认提示词或提示词要黑话时会发给 AI：文本文件，每行一个词，可以加解释。",
+                                                "Your terms for @improve, sent to the AI with its default prompt or one that asks for jargon: a text file, one term per line, optionally with its meaning.")))
                 }
                 .settingsRow(.jargonList, shown: model.spot)
             }
@@ -1247,20 +1247,8 @@ struct SettingsView: View {
     }
 
     private var pageList: some View {
-        List(selection: Binding(get: { page.sidebarPage }, set: { if let new = $0, new != page.sidebarPage { pickPage(new) } })) {
-            ForEach(SettingsPage.sidebar) { item in
-                if item == .more {
-                    Divider().padding(.horizontal, 6).padding(.vertical, 2)
-                        .selectionDisabled()
-                }
-                let worst = assistant.issues.map(\.element).filter { SettingsPage.of($0.area).sidebarPage == item }.map(\.status).min()
-                SettingsSidebarRow(page: item, worst: worst,
-                                   updates: item == .commands ? extensionSources.updateCount(for: model.config.extensionSources) : 0,
-                                   full: sidebar.isFull)
-                .tag(item)
-            }
-        }
-        .listStyle(.sidebar)
+        SettingsSidebarList(page: page, config: model.config, issues: assistant.issues.map(\.element),
+                            updates: extensionSources.updateCount(for: model.config.extensionSources), full: sidebar.isFull, pick: pickPage)
     }
 
     private func pickPage(_ new: SettingsPage) {
@@ -1278,17 +1266,17 @@ struct SettingsView: View {
                             switch result {
                             case let .spot(spot):
                                 Text(spot.title).lineLimit(1)
-                                Text(spot.page.place).font(.caption).foregroundStyle(.secondary)
+                                Text(spot.page.place).font(.caption).foregroundStyle(Color.quietOnSidebarGlass)
                             case let .builtin(command):
                                 Text(BuiltinText.title(of: command)).lineLimit(1)
                                 Text(SettingsSearchResult.place(of: command, model.config, plugins: model.plugins.map(\.name)))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Color.quietOnSidebarGlass)
                             }
                         }
                     }
                 }
                 if results.isEmpty {
-                    Text(tr("没有匹配的设置", "No matching settings")).font(.callout).foregroundStyle(.secondary)
+                    Text(tr("没有匹配的设置", "No matching settings")).font(.callout).foregroundStyle(Color.quietOnSidebarGlass)
                         .padding(.horizontal, 8).padding(.vertical, 4)
                 }
                 resultRow(results.count) {
@@ -1473,8 +1461,8 @@ struct SettingsView: View {
                 ReportIssueButton(config: model.config)
             } label: {
                 titled(tr("反馈", "Feedback"),
-                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，在 GitHub 上提交。",
-                          "The AI drafts an issue from the versions and the kinds of keys, events and settings, never your text. You submit it."))
+                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
+                          "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us."))
             }
             .settingsRow(.reportIssue, shown: model.spot)
         }
@@ -1542,7 +1530,7 @@ struct SettingsView: View {
 
     private var settings: some View {
         NavigationSplitView {
-            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar))
+            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsSidebarGlass().ignoresSafeArea())
         } detail: {
             if page == .week {
                 WeekStatsPage().id(pageID)

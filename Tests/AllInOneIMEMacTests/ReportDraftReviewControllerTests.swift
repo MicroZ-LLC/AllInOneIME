@@ -11,6 +11,25 @@ struct ReportDraftReviewControllerTests {
         #expect(report["allowedFacts"]?.hasPrefix("Front app: com.example.notes") == true, "\(report)")
     }
 
+    @Test func theSheetSendsOnceAFailureKeepsItAndSecureInputHoldsIt() throws {
+        let report = try Review076SecondPassChild.run("report-sheet-sends")
+        #expect(report["secure"] == "ready|true|0", "sent during secure input: \(report)")
+        #expect(report["states"] == "failed,tooManyToday,sent", "\(report)")
+        #expect(report["sent"] == "3|1|the panel is stuck", "\(report)")
+        #expect(report["cancelled"] == "true", "\(report)")
+    }
+
+    @Test func theSheetKeepsTheReportUntilGitHubsPageOpens() throws {
+        let report = try Review076SecondPassChild.run("report-sheet-opens-github")
+        #expect(report["failed"] == "notOpened|the panel is stuck|true", "\(report)")
+        #expect(report["copiedInSecureInput"] == "nothing", "copied during secure input: \(report)")
+        #expect(report["copied"] == "true|true", "\(report)")
+        #expect(report["startedAgain"] == "notOpened|the panel is stuck", "the menu's item replaced an unsent report: \(report)")
+        #expect(report["opened"] == "true|true", "\(report)")
+        #expect(report["asked"] == "2|1", "\(report)")
+        #expect(report["late"] == "opening|the second report", "an earlier page's answer closed a later report: \(report)")
+    }
+
     @Test func anEarlierReportsWaitOpensNoLaterPage() throws {
         let report = try Review076SecondPassChild.run("report-pages-wait-ends")
         #expect(report["opened"] == "first,second", "a page opened before its window was taken: \(report)")
