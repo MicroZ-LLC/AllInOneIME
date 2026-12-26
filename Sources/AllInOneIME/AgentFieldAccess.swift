@@ -88,7 +88,7 @@ enum AgentFieldAccess {
 
     private static func text(of element: AXUIElement) -> String? {
         guard let text = value(of: element, kAXValueAttribute) as? String else { return nil }
-        return AgentBoxContent.showsNoWords(text) ? content(of: element).told(text) : text
+        return AgentBoxContent.isLeftOut(of: text) ? content(of: element).told(text) : text
     }
 
     private static func content(of element: AXUIElement) -> AgentBoxContent {
