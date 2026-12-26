@@ -1,0 +1,22 @@
+name: Warnings once
+on:
+  push:
+    branches: [claude/upbeat-euler-uapgcz]
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode_27* ; swift --version
+          swift package resolve --force-resolved-versions
+          rm Scripts/compiler-warnings.txt
+          make warnings-baseline > "$RUNNER_TEMP/out" 2>&1 || { tail -40 "$RUNNER_TEMP/out"; exit 1; }
+          tail -2 "$RUNNER_TEMP/out"
+          sed 's/^/LIST|/' Scripts/compiler-warnings.txt
