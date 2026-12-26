@@ -13,7 +13,9 @@ final class GhostLight {
 
     private var panel: NSPanel?
     private var suggestion: Suggestion?
+    private var appearance: NSKeyValueObservation?
     private(set) var shows = false
+    private(set) var ground = PanelLight.Ground.page(dark: false)
     private let view = PanelLightView(frame: .zero)
     let isAllowed: @MainActor () -> Bool
     var turned: @MainActor () -> Void = {}
@@ -21,6 +23,9 @@ final class GhostLight {
     init(isAllowed: @escaping @MainActor () -> Bool) {
         self.isAllowed = isAllowed
         view.displayOptionsChanged = { [weak self] in self?.followDisplayOptions() }
+        appearance = NSApplication.shared.observe(\.effectiveAppearance) { [weak self] _, _ in
+            Task { @MainActor [weak self] in self?.followDisplayOptions() }
+        }
     }
 
     func followDisplayOptions() {
@@ -42,12 +47,13 @@ final class GhostLight {
         let spill = (caret.height * 0.75).rounded(), lead: CGFloat = 8
         var area = NSRect(x: caret.minX - lead, y: caret.minY - spill, width: max(text.width, caret.height * 9) + lead, height: caret.height + 2 * spill)
         if let field = suggestion.field, field.intersects(area) { area = area.intersection(field) }
+        ground = .page(dark: Self.isDark)
         let window = panel ?? Self.makePanel(view)
         panel = window
         window.level = overlay.level
         window.setFrame(area, display: false)
         let place = PanelLightView.Place(caret: CGRect(x: caret.minX - area.minX, y: area.maxY - caret.maxY, width: 2, height: caret.height),
-                                         reach: .suggesting, ground: .page(dark: Self.isDark))
+                                         reach: .suggesting, ground: ground)
         view.show(place, in: NSRect(origin: .zero, size: area.size), typed: suggestion.typed, moves: !CandidateView.reducesMotion)
         if !shows, !CandidateView.reducesMotion { view.arrive() }
         shows = true

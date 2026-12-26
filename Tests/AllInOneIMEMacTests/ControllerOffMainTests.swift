@@ -73,6 +73,7 @@ struct ControllerOffMainTests {
         #expect(report["putOut"] == "no gap", "Increase Contrast came on beside a suggestion: \(report)")
         #expect(report["litAgain"] == "gap", "Increase Contrast went off beside a suggestion: \(report)")
         #expect(report["offerKept"] == "true", "\(report)")
+        #expect(report["dark"] == "true" && report["lightAgain"] == "true", "the tint after the appearance changed: \(report)")
         #expect(report["beforeNoRoom"] == "no gap" && report["noRoom"] == "hidden", "no room for the gap: \(report)")
     }
 
@@ -496,6 +497,10 @@ enum ControllerOffMainChild {
             let room = overlay.ghost.chrome + overlay.ghost.minimumTextWidth
             turn(true)
             say("litAgain", overlay.frame.width == wide ? state() : "width \(overlay.frame.width) of \(wide)")
+            NSApplication.shared.appearance = NSAppearance(named: .darkAqua)
+            say("dark", pump(2) { overlay.light.ground == .darkPage })
+            NSApplication.shared.appearance = NSAppearance(named: .aqua)
+            say("lightAgain", pump(2) { overlay.light.ground == .lightPage })
             overlay.show(SessionOffer(kind: .reminder, text: "an offer"), at: place)
             turn(false)
             say("offerKept", overlay.ghost.offer != nil && overlay.isVisible)
