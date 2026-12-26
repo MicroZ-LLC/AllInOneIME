@@ -5,8 +5,9 @@ import Testing
 struct AgentMonitorTests {
     @Test func aTaskIsStartedOutsideTheHomeFolderAndToldAsItEnded() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-told")
-        #expect(report["started"] == "aaaaaaa1,aaaaaaa2,aaaaaaa3", "Claude Code refuses to start a task in the home folder: \(report)")
-        #expect(report["told"] == "done,cut short,cut short", "a task that failed or was stopped is told as done: \(report)")
+        #expect(report["started"] == "aaaaaaa1,aaaaaaa2,aaaaaaa3,aaaaaaa4", "Claude Code refuses to start a task in the home folder: \(report)")
+        #expect(report["told"] == "needs you,done,cut short,cut short",
+                "a task that failed or was stopped is told as done, or a question waits for the results: \(report)")
         #expect(report["body"] == "It timed out.", "\(report)")
     }
 
@@ -15,6 +16,12 @@ struct AgentMonitorTests {
         #expect(report["fewestSaved"] == "2", "quitting now loses a result: \(report)")
         #expect(report["afterRestart"] == "2" && report["toldAfterRestart"] == "done,done", "\(report)")
         #expect(report["afterQuittingAnywhere"] == "2", "each of them once, wherever the saving was cut off: \(report)")
+    }
+
+    @Test func aResultWhoseNotificationIsNotAcceptedIsToldAfterARestart() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-untold")
+        #expect(report["saved"] == "2" && report["told"] == "done,done", "forgotten before the notification was accepted: \(report)")
+        #expect(report["toldAfterRestart"] == "done,done" && report["savedAfterRestart"] == "0", "\(report)")
     }
 }
 
@@ -28,6 +35,7 @@ enum AgentMonitorHarness {
         static var saved: [String: Data] = [:]
         static var countsSaved = false
         static var fewestSaved = Int.max
+        static var accepts = true
         static var moments: [[String: Data]] = []
         static var told: [UNNotificationContent] = []
         static let host = AgentMonitorHost(load: { saved[$0] }, store: { data, key in
@@ -35,7 +43,10 @@ enum AgentMonitorHarness {
             guard countsSaved else { return }
             fewestSaved = min(fewestSaved, savedTasks.count)
             moments.append(saved)
-        }, askToNotify: {}, notify: { told.append($0.content) })
+        }, askToNotify: {}, notify: { request, accepted in
+            told.append(request.content)
+            if accepts { accepted() }
+        })
 
         static var savedTasks: Set<String> {
             Set(saved.values.flatMap { (try? JSONDecoder().decode(AgentWatch.self, from: $0))?.tasks.map(\.id) ?? [] })
@@ -44,13 +55,18 @@ enum AgentMonitorHarness {
         static var titles: String {
             told.map { content in
                 if content.title.hasPrefix(tr("Claude 完成了：", "Claude is done: ")) { return "done" }
+                if content.title.hasPrefix(tr("Claude 在等你：", "Claude needs you: ")) { return "needs you" }
                 return content.title.hasPrefix(tr("Claude 没做完：", "Claude didn't finish: ")) ? "cut short" : content.title
             }.joined(separator: ",")
         }
 
         static func run(_ way: String) {
             guard installClaude() else { return AgentReturnRound.say("claude", "none") }
-            if way == "agent-monitor-told" { toldAsEnded() } else { endedTogether() }
+            switch way {
+            case "agent-monitor-told": toldAsEnded()
+            case "agent-monitor-untold": untold()
+            default: endedTogether()
+            }
         }
 
         static func installClaude() -> Bool {
@@ -93,16 +109,32 @@ enum AgentMonitorHarness {
 
         static func toldAsEnded() {
             let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
-            start(["aaaaaaa1", "aaaaaaa2", "aaaaaaa3"], with: monitor)
-            end([("aaaaaaa1", "done"), ("aaaaaaa2", "failed"), ("aaaaaaa3", "stopped")])
-            poll(monitor, untilTold: 3)
+            start(["aaaaaaa1", "aaaaaaa2", "aaaaaaa3", "aaaaaaa4"], with: monitor)
+            end([("aaaaaaa1", "done"), ("aaaaaaa2", "failed"), ("aaaaaaa3", "stopped"), ("aaaaaaa4", "blocked")])
+            poll(monitor, untilTold: 4)
             AgentReturnRound.say("told", titles)
-            AgentReturnRound.say("body", told.first?.body ?? "none")
+            AgentReturnRound.say("body", told.dropFirst().first?.body ?? "none")
+        }
+
+        static func untold() {
+            let ids = ["aaaaaaa1", "aaaaaaa2"]
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            start(ids, with: monitor)
+            end(ids.map { ($0, "done") })
+            accepts = false
+            poll(monitor, untilTold: 2)
+            AgentReturnRound.say("told", titles)
+            AgentReturnRound.say("saved", savedTasks.count)
+            (told, accepts) = ([], true)
+            poll(AgentMonitor(host: host, keeper: AgentReturnKeeper()), untilTold: 2)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            AgentReturnRound.say("toldAfterRestart", titles)
+            AgentReturnRound.say("savedAfterRestart", savedTasks.count)
         }
 
         static func endedTogether() {
             let round = AgentReturnRound.self
-            guard let place = AgentPlace(app: round.slack, place: round.ann, pane: .chat(in: "Team")) else { return round.say("place", "none") }
+            guard let place = AgentPlace(app: round.slack, place: round.ann, pane: .chat("D024BE91L", in: "T024BE7LD")) else { return round.say("place", "none") }
             let keeper = AgentReturnKeeper()
             keeper.readers.frontmost = { "com.apple.Safari" }
             keeper.readers.read = { _, _, _ in nil }

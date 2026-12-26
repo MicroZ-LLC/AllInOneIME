@@ -13,7 +13,7 @@ final class AgentReturnKeeper {
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
-    private var justAsked: Set<String> = []
+    private var justAsked: [String: FieldIdentity] = [:]
     private var hidden: [String: Redaction] = [:]
     private var repliesAsTold: [String: String] = [:]
     private var caretsToPlace: [PutIn] = []
@@ -37,7 +37,8 @@ final class AgentReturnKeeper {
         place.pane = .unknown
         returns.asked(token, at: place, now: readers.now())
         fields[token] = field
-        justAsked.insert(token)
+        justAsked[token] = field
+        lastReturn = ProcessInfo.processInfo.systemUptime
         watch()
         Task { await look() }
         return { [place] id in
@@ -59,11 +60,11 @@ final class AgentReturnKeeper {
 
     func ended(_ id: String, reply: String?, succeeded: Bool) async -> Outcome {
         let hidden = hidden.removeValue(forKey: id)
-        repliesAsTold[id] = repliesAsTold[id] ?? reply
         guard returns.ended(id, reply: reply.map { hidden?.restore($0) ?? $0 }, succeeded: succeeded) else {
             forgetOthers()
             return .notKept
         }
+        repliesAsTold[id] = repliesAsTold[id] ?? reply
         await look()
         for _ in 0..<Self.looksAtOnce {
             guard let lookingAgain else { break }
@@ -76,8 +77,8 @@ final class AgentReturnKeeper {
 
     private static let looksAtOnce = 3
 
-    func typed(_ key: UInt16) {
-        let isReturn = Self.returnKeys.contains(key)
+    func typed(_ key: UInt16?) {
+        let isReturn = key.map(Self.returnKeys.contains) == true && !readers.insertsOnReturn()
         lastReturn = isReturn ? ProcessInfo.processInfo.systemUptime : -.infinity
         guard !returns.isEmpty, let app = readers.frontmost() else { return }
         guard !isReturn else { return returns.used(app) }
@@ -128,12 +129,12 @@ final class AgentReturnKeeper {
     private func lookOnce() async {
         returns.expire(now: readers.now())
         let asked = justAsked
-        justAsked = []
+        justAsked = [:]
         for app in returns.apps where !readers.secureInput() {
             let inFront = readers.frontmost() == app
             let (composing, afterKey, before) = (inFront && readers.composing(), inFront && justTyped, keysTyped)
             for var seen in await read(Array(fields.values), in: app, inFront: inFront) {
-                for id in asked where fields[id] == seen.field { returns.found(id, in: seen.told.pane) }
+                for (token, field) in asked where field == seen.field { returns.found(token, in: seen.told.pane) }
                 seen.told.composing = composing || inFront && keysTyped != before
                 seen.told.justTyped = afterKey
                 await placeCaretLeftBehind(in: seen)
@@ -191,29 +192,20 @@ final class AgentReturnKeeper {
             if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }
+        guard !readers.secureInput() else { return lookAgainSoon() }
         let start = ProcessInfo.processInfo.systemUptime
-        guard await isStillFree(seen, since: start) else { return lookAgainSoon() }
         let access = readers
-        let (wrote, hasFocus) = await Task.detached(priority: .userInitiated) {
-            (access.write(draft.text, seen.field), access.hasFocus(seen.field, in: told.app))
+        let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
+            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
         }.value
+        guard writing != .notNow else { return lookAgainSoon() }
+        let wrote = writing == .taken
         returns.put(draft, wrote: wrote, seen: false)
         if wrote {
             if hasFocus, readers.frontmost() == told.app { readers.filled() }
             await follow(draft.text, in: seen, since: start)
         }
         log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))")
-    }
-
-    private func isStillFree(_ box: Seen, since start: TimeInterval) async -> Bool {
-        let readers = readers
-        guard await Task.detached(priority: .userInitiated, operation: { readers.isStillEmpty(box.field, asSeen: box.told) }).value
-        else { return false }
-        return !readers.secureInput() && !wasUsed(box.told, since: start)
-    }
-
-    private func wasUsed(_ box: AgentField, since start: TimeInterval) -> Bool {
-        (box.inFront || readers.frontmost() == box.app) && readers.sinceLastUse() <= ProcessInfo.processInfo.systemUptime - start
     }
 
     static let quiet: TimeInterval = 0.5
@@ -235,7 +227,8 @@ final class AgentReturnKeeper {
             try? await Task.sleep(for: pause)
             let told = await Task.detached(priority: .userInitiated) { readers.read(box.field, box.told.app, box.told.inFront) }.value
             guard let told else { continue }
-            returns.saw(told, untouchedSincePut: !wasUsed(box.told, since: start))
+            let mayBeTheUsers = box.told.inFront || readers.frontmost() == box.told.app
+            returns.saw(told, untouchedSincePut: !mayBeTheUsers || !readers.wasUsed(since: start))
             switch told.caretMove(sincePutIn: box.told) {
             case .stays: return
             case .notYet: continue
@@ -255,13 +248,13 @@ final class AgentReturnKeeper {
     private func forgetOthers() {
         let givenUp = Set(returns.takeGivenUp().map(\.id))
         for id in fields.keys where !returns.ids.contains(id) || returns.isPut(id) {
-            settled(id, givenUp.contains(id) ? repliesAsTold[id] : nil)
+            if let reply = repliesAsTold[id] { settled(id, givenUp.contains(id) ? reply : nil) }
         }
         fields = fields.filter { returns.ids.contains($0.key) }
         repliesAsTold = repliesAsTold.filter { returns.ids.contains($0.key) }
+        hidden = hidden.filter { returns.ids.contains($0.key) }
         caretsToPlace.removeAll { !fields.values.contains($0.field) }
         guard returns.isEmpty else { return }
-        hidden = [:]
         timer?.invalidate()
         timer = nil
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)

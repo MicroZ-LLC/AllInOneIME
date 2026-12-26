@@ -9,7 +9,12 @@ struct AgentMonitorHost {
     var askToNotify: @MainActor () -> Void = {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
-    var notify: @MainActor (UNNotificationRequest) -> Void = { UNUserNotificationCenter.current().add($0) }
+    var notify: @MainActor (UNNotificationRequest, _ accepted: @escaping @MainActor () -> Void) -> Void = { request, accepted in
+        UNUserNotificationCenter.current().add(request) { @Sendable error in
+            guard error == nil else { return log.error("a notification about a background task wasn't accepted") }
+            DispatchQueue.main.async { MainActor.assumeIsolated { accepted() } }
+        }
+    }
 }
 
 @MainActor
@@ -153,14 +158,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             let events = self.watch.update(with: sessions)
             self.keepOnTheirWay(events)
-            for event in events {
-                switch event {
-                case let .done(task, session): await self.ended(task, session)
-                case let .needsYou(task, session):
-                    self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
-                                body: tr("点这里在终端里继续", "Click to go on in Terminal"))
-                }
+            for case let .needsYou(task, session) in events {
+                self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
+                            body: tr("点这里在终端里继续", "Click to go on in Terminal"))
             }
+            for case let .done(task, session) in events { await self.ended(task, session) }
             self.save()
         }
     }
@@ -177,35 +179,38 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         let title = session.endedTitle(asked: task.prompt)
         let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
-        case .put: settled(task.id, notPutIn: nil)
+        case .put: forget(task.id)
         case .waiting:
             notify(id: task.id, title: title, body: tr("回到交代它的那个对话，输入框空着，结果就会自己放进去",
                                                        "It goes into the box of the chat you asked in, once you're there and the box is empty"))
         case .notKept:
-            settled(task.id, notPutIn: nil)
-            notify(id: task.id, title: title, body: Self.beginning(of: reply))
+            notify(id: task.id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(task.id) }
         }
     }
 
     private func settled(_ id: String, notPutIn reply: String?) {
+        guard let reply, let title = titles[id] else { return forget(id) }
+        notify(id: id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(id) }
+    }
+
+    private func forget(_ id: String) {
+        titles[id] = nil
         guard onTheirWay.tasks.contains(where: { $0.id == id }) else { return }
         onTheirWay.tasks.removeAll { $0.id == id }
         save()
-        let title = titles.removeValue(forKey: id)
-        if let reply, let title { notify(id: id, title: title, body: Self.beginning(of: reply)) }
     }
 
     private static func beginning(of reply: String?) -> String {
         reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it")
     }
 
-    private func notify(id: String, title: String, body: String) {
+    private func notify(id: String, title: String, body: String, accepted: @escaping @MainActor () -> Void = {}) {
         let content = UNMutableNotificationContent()
         content.title = String(title.prefix(120))
         content.body = body
         content.sound = .default
         content.userInfo = ["agent": id]
-        host.notify(UNNotificationRequest(identifier: "agent-\(id)-\(Date().timeIntervalSince1970)", content: content, trigger: nil))
+        host.notify(UNNotificationRequest(identifier: "agent-\(id)-\(Date().timeIntervalSince1970)", content: content, trigger: nil), accepted)
         log.notice("background task \(id, privacy: .public) reported")
     }
 

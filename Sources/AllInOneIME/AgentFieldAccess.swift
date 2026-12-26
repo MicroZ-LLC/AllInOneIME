@@ -12,8 +12,11 @@ struct AgentFieldReaders: Sendable {
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing == true }
+    var insertsOnReturn: @MainActor () -> Bool = {
+        AllInOneIMEInputController.activeController?.composer.isComposing == true || CandidatePanel.shared.isShowing
+    }
     var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
-    var sinceLastUse: @MainActor () -> TimeInterval = {
+    var sinceLastUse: @Sendable () -> TimeInterval = {
         min(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown),
             CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown))
     }
@@ -22,10 +25,15 @@ struct AgentFieldReaders: Sendable {
 
     func hasFocus(_ field: FieldIdentity, in app: String) -> Bool { focused(app) == field }
 
-    func isStillEmpty(_ field: FieldIdentity, asSeen seen: AgentField) -> Bool {
-        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure else { return false }
-        return text(field).map(AgentField.isEmpty) == true
+    enum Writing { case taken, refused, notNow }
+
+    func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) -> Writing {
+        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
+              text(field).map(AgentField.isEmpty) == true, !wasUsed(since: start) else { return .notNow }
+        return write(draft, field) ? .taken : .refused
     }
+
+    func wasUsed(since start: TimeInterval) -> Bool { sinceLastUse() <= ProcessInfo.processInfo.systemUptime - start }
 }
 
 enum AgentFieldAccess {
@@ -54,14 +62,10 @@ enum AgentFieldAccess {
               CFGetTypeID(parent) == AXUIElementGetTypeID() {
             inside = unsafeDowncast(parent, to: AXUIElement.self)
             AXUIElementSetMessagingTimeout(inside, 0.5)
-            var holder = AgentPane.Holder(id: value(of: inside, "AXDOMIdentifier") as? String ?? "",
-                                          classes: value(of: inside, "AXDOMClassList") as? [String] ?? [])
-            if holder.isWorkspace {
-                holder.label = [kAXTitleAttribute, kAXDescriptionAttribute].lazy.compactMap { value(of: inside, $0) as? String }
-                    .first { !$0.isEmpty }
-            }
-            holders.append(holder)
-            if holder.isWorkspace { break }
+            holders.append(AgentPane.Holder(id: value(of: inside, "AXDOMIdentifier") as? String ?? "",
+                                            classes: value(of: inside, "AXDOMClassList") as? [String] ?? [],
+                                            page: value(of: inside, kAXURLAttribute) as? URL))
+            if holders.last?.page != nil { break }
         }
         return holders
     }
@@ -83,12 +87,11 @@ enum AgentFieldAccess {
         guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return false }
         let element = unsafeDowncast(field.element, to: AXUIElement.self)
         let result = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
-        guard result == .success else {
-            log.notice("a task's result: the box didn't take it (\(result.rawValue, privacy: .public))")
-            return false
-        }
-        return true
+        if result != .success { log.notice("a task's result: the box answered \(result.rawValue, privacy: .public)") }
+        return mayHaveTaken(result)
     }
+
+    static func mayHaveTaken(_ answer: AXError) -> Bool { answer == .success || answer == .cannotComplete }
 
     static func moveCaret(in field: FieldIdentity, to offset: Int) {
         var place = CFRange(location: offset, length: 0)
