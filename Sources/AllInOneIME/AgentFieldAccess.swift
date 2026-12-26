@@ -52,6 +52,12 @@ enum AgentFieldAccess {
         return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
     }
 
+    static func pane(of read: FieldRead, in app: String?) -> AgentPane {
+        guard AgentPlace(app: app, place: read.place) != nil, let field = read.field, !field.secure,
+              CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return .unknown }
+        return AgentPane(holders: holders(of: unsafeDowncast(field.element, to: AXUIElement.self)))
+    }
+
     private static func holders(of element: AXUIElement) -> [AgentPane.Holder] {
         var holders: [AgentPane.Holder] = []
         var inside = element

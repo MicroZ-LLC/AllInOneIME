@@ -75,7 +75,7 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    var fieldApp: FieldApp { fieldApp(activeApp) }
+    var fieldApp: FieldApp { fieldApp(activeApp ?? appID) }
 
     @MainActor
     func fieldApp(_ app: String?) -> FieldApp {
@@ -131,6 +131,7 @@ struct DraftKeeperReaders {
             }
         }
     }
+    var pane: @Sendable (FieldRead, FieldApp) -> AgentPane = { AgentFieldAccess.pane(of: $0, in: $1.id) }
     var sourceIsOurs: @MainActor () -> Bool = { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID }
     var trusted: @MainActor () -> Bool = { AXIsProcessTrusted() }
     var frontmostProcess: @Sendable () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
@@ -140,6 +141,7 @@ struct DraftKeeperReaders {
 
 struct TypedIn {
     let identity: FieldIdentity?
+    var pane = AgentPane.unknown
     var noElement = false
     var front: pid_t?
 }
@@ -166,6 +168,7 @@ final class DraftKeeper {
         let session: Int
         var told: Bool
         var element: FieldIdentity?
+        var pane = AgentPane.unknown
         var noElement = false
         let app: FieldApp
         var front: pid_t?
@@ -175,18 +178,20 @@ final class DraftKeeper {
     private var watching = 0
 
     func typedIn(by controller: AllInOneIMEInputController) {
-        let (box, session, read, app) = (WeakBox(controller), controller.fieldSession, readers.fieldIdentity, controller.fieldApp)
+        let (box, session, app) = (WeakBox(controller), controller.fieldSession, controller.fieldApp)
+        let (read, pane) = (readers.fieldIdentity, readers.pane)
         let caretBeforeMarkedText = caretMayNameTheField(app) ? controller.client()?.selectedRange() : nil
         typing = Typing(by: box, session: session, told: false, element: nil, app: app)
         watching += 1
         DispatchQueue.global(qos: .userInitiated).async {
-            let read = read(app)
+            let read = read(app), pane = pane(read, app)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let controller = box.value, controller.fieldSession == session,
                           let typing = self.typing, typing.by === box else { return }
                     self.typing?.told = true
                     self.typing?.element = read.field
+                    self.typing?.pane = pane
                     self.typing?.noElement = !read.told
                     controller.tellField(read, in: app, caret: caretBeforeMarkedText)
                     self.typing?.front = self.readers.frontmostProcess()
@@ -243,7 +248,7 @@ final class DraftKeeper {
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
               typing.element?.secure != true else { return nil }
-        return TypedIn(identity: typing.element, noElement: typing.noElement, front: typing.front)
+        return TypedIn(identity: typing.element, pane: typing.pane, noElement: typing.noElement, front: typing.front)
     }
 
     func keep(for controller: AllInOneIMEInputController, element: TypedIn, caret: NSRange?) {
@@ -297,9 +302,10 @@ final class DraftKeeper {
     func verify(_ controller: AllInOneIMEInputController, client: IMKTextInput?, field: FieldInfo, app: FieldApp) {
         verifying += 1
         waited = verifying
-        let (token, box, held, read) = (verifying, WeakBox(controller), MainThreadBox(client), readers.fieldIdentity)
+        let (token, box, held) = (verifying, WeakBox(controller), MainThreadBox(client))
+        let (read, pane) = (readers.fieldIdentity, readers.pane)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + settle) {
-            let now = read(app)
+            let now = read(app), pane = pane(now, app)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard token == self.verifying else {
@@ -319,7 +325,7 @@ final class DraftKeeper {
                     }
                     let keptCaret = self.caret
                     self.forget()
-                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field,
+                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field, pane: pane,
                                          noElement: !now.told, app: app, front: self.readers.frontmostProcess())
                     controller.showKeptDraft(client: held.value)
                     controller.tellField(now, in: app, caret: keptCaret)

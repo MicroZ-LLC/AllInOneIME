@@ -14,7 +14,6 @@ final class AgentReturnKeeper {
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
-    private var justAsked: [String: FieldIdentity] = [:]
     private var hidden: [String: Redaction] = [:]
     private var repliesAsTold: [String: String] = [:]
     private var caretsToPlace: [PutIn] = []
@@ -28,17 +27,16 @@ final class AgentReturnKeeper {
     var isWatching: Bool { timer != nil }
 
     func keep(_ place: AgentPlace, typedBy controller: AllInOneIMEInputController?) -> (@Sendable (String) -> Void)? {
-        guard let controller, let field = DraftKeeper.shared.elementTypedIn(by: controller)?.identity else { return nil }
-        return keep(place, in: field)
+        keep(place, typedIn: controller.flatMap { DraftKeeper.shared.elementTypedIn(by: $0) })
     }
 
-    func keep(_ asked: AgentPlace, in field: FieldIdentity) -> @Sendable (String) -> Void {
+    func keep(_ asked: AgentPlace, typedIn box: TypedIn?) -> (@Sendable (String) -> Void)? {
+        guard let box, let field = box.identity, box.pane != .unknown else { return nil }
         let token = UUID().uuidString
         var place = asked
-        place.pane = .unknown
+        place.pane = box.pane
         returns.asked(token, at: place, now: readers.now())
         fields[token] = field
-        justAsked[token] = field
         lastReturn = ProcessInfo.processInfo.systemUptime
         watch()
         Task { await look() }
@@ -134,14 +132,11 @@ final class AgentReturnKeeper {
 
     private func lookOnce() async {
         returns.expire(now: readers.now())
-        let asked = justAsked
-        justAsked = [:]
         boxes.startLook()
         for app in returns.apps where !readers.secureInput() {
             let inFront = readers.frontmost() == app
             let (composing, afterKey, before) = (inFront && readers.composing(), inFront && justTyped, keysTyped)
             for var seen in await read(Array(fields.values), in: app, inFront: inFront) {
-                for (token, field) in asked where field == seen.field { returns.found(token, in: seen.told.pane) }
                 seen.told.composing = composing || inFront && keysTyped != before
                 seen.told.justTyped = afterKey
                 seen.told.justOpened = boxes.hasJustOpened(seen.field, as: seen.told, at: ProcessInfo.processInfo.systemUptime)

@@ -83,6 +83,8 @@ struct AgentReturnKeeperTests {
 
     @Test func aBoxThatIsNoChatsBoxGetsNothing() throws {
         let report = try ControllerOffMainChild.run("agent-search")
+        #expect(report["untold"] == "false" && report["search"] == "false", "the panel would promise to bring the result back: \(report)")
+        #expect(report["chat"] == "true" && report["thread"] == "true", "\(report)")
         #expect(report["outcome"] == "notKept" && report["written"] == "" && report["watching"] == "false", "\(report)")
     }
 
@@ -343,9 +345,11 @@ enum AgentReturnHarness {
                 sinceLastUse = 0.05
                 keeper.typed(36)
             }
-            if way.hasPrefix("agent-quick") { return quick(keeper.keep(place, in: field), way) }
-            if way == "agent-started-first" { return startedFirst(place, field) }
-            if way == "agent-thread" || way == "agent-search" { return elsewhereInSlack(place, field, way) }
+            let typedIn = TypedIn(identity: field, pane: place.pane)
+            if way.hasPrefix("agent-quick") { return keeper.keep(place, typedIn: typedIn).map { quick($0, way) } ?? say("kept", false) }
+            if way == "agent-started-first" { return startedFirst(place, typedIn) }
+            if way == "agent-thread" { return elsewhereInSlack(place, field) }
+            if way == "agent-search" { return search(place, field) }
             keeper.began("task", at: place, in: field)
             wait { await keeper.look() }
             switch way {
@@ -423,9 +427,9 @@ enum AgentReturnHarness {
             say("written", boxes.written)
         }
 
-        static func startedFirst(_ place: AgentPlace, _ field: FieldIdentity) {
+        static func startedFirst(_ place: AgentPlace, _ typedIn: TypedIn) {
             boxes.readSlowly()
-            keeper.keep(place, in: field)("task")
+            keeper.keep(place, typedIn: typedIn)?("task")
             RunLoop.main.run(until: Date().addingTimeInterval(0.4))
             end()
             say("written", boxes.written)
@@ -536,21 +540,37 @@ enum AgentReturnHarness {
             say("written", boxes.written)
         }
 
-        static func elsewhereInSlack(_ place: AgentPlace, _ field: FieldIdentity, _ way: String) {
-            let thread = AgentPane.thread("C024BE91L-1766690000.000100", in: "T024BE7LD")
-            boxes.set("A", ann, in: way == "agent-thread" ? thread : .unknown)
-            let started = keeper.keep(place, in: field)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            started("task")
-            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            if way == "agent-thread" {
-                boxes.remove("A")
-                boxes.set("M", ann)
-                boxes.set("G", ann, in: .thread("C024BE91L-1766690000.000200", in: "T024BE7LD"))
-                boxes.focus("G")
+        static let thread = AgentPane.thread("C024BE91L-1766690000.000100", in: "T024BE7LD")
+
+        static func search(_ place: AgentPlace, _ field: FieldIdentity) {
+            OffMain.make()
+            let told = FieldRead(field: field, told: true, place: place.place)
+            func isKept(typedIn pane: AgentPane) -> Bool {
+                DraftKeeper.shared.readers.fieldIdentity = { _ in told }
+                DraftKeeper.shared.readers.pane = { _, _ in pane }
+                DraftKeeper.shared.typedIn(by: OffMain.controller)
+                OffMain.pump(5) { DraftKeeper.shared.elementTypedIn(by: OffMain.controller) != nil }
+                return AgentReturnKeeper().keep(place, typedBy: OffMain.controller) != nil
             }
+            say("untold", keeper.keep(place, typedBy: nil) != nil)
+            say("chat", isKept(typedIn: place.pane))
+            say("thread", isKept(typedIn: thread))
+            say("search", isKept(typedIn: .unknown))
             end()
-            say(way == "agent-thread" ? "inOtherThread" : "written", boxes.written)
+            say("written", boxes.written)
+            sayRest()
+        }
+
+        static func elsewhereInSlack(_ place: AgentPlace, _ field: FieldIdentity) {
+            boxes.set("A", ann, in: thread)
+            keeper.keep(place, typedIn: TypedIn(identity: field, pane: thread))?("task")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            boxes.remove("A")
+            boxes.set("M", ann)
+            boxes.set("G", ann, in: .thread("C024BE91L-1766690000.000200", in: "T024BE7LD"))
+            boxes.focus("G")
+            end()
+            say("inOtherThread", boxes.written)
             boxes.set("B", ann, in: thread)
             boxes.focus("B")
             wait { await keeper.look() }
