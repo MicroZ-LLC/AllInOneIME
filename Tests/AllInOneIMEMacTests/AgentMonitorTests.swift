@@ -13,7 +13,7 @@ struct AgentMonitorTests {
 
     @Test func aTaskThatAnsweredWithAnEmojiAloneIsToldAsDone() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-emoji")
-        #expect(report["listed"] == "done,working,working,working,done", "Claude Code calls it working for good: \(report)")
+        #expect(report["listed"] == "done,working,working,working,done,working", "Claude Code calls it working for good: \(report)")
         #expect(report["told"] == "done,done" && report["bodies"] == "1\u{FE0F}\u{20E3},\u{1F44D}", "\(report)")
     }
 
@@ -176,13 +176,14 @@ enum AgentMonitorHarness {
             let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
             let tasks = [("aaaaaaa1", "\u{1F44D}", "end_turn", "idle"), ("aaaaaaa2", "Done.", "end_turn", "idle"),
                          ("aaaaaaa3", "\u{1F44D}", "end_turn", "busy"), ("aaaaaaa4", "\u{1F44D}", "tool_use", "idle"),
-                         ("aaaaaaa5", "1\u{FE0F}\u{20E3}", "end_turn", "idle")]
+                         ("aaaaaaa5", "1\u{FE0F}\u{20E3}", "end_turn", "idle"), ("aaaaaaa6", "\u{1F44D}", "end_turn", "idle")]
             start(tasks.map { $0.0 }, with: monitor)
             end(tasks.map { ($0.0, "working") })
             let transcripts = ClaudeAgents.projectsRoot.appendingPathComponent("agent", isDirectory: true)
             for (id, reply, stop, _) in tasks {
                 let answer = #"{"type":"assistant","message":{"stop_reason":""# + stop + #"","content":[{"type":"text","text":""# + reply + #""}]}}"#
-                let lines = [#"{"type":"user","message":{"content":"Say yes"}}"#, answer, #"{"type":"system","subtype":"turn_duration"}"#]
+                let last = id == "aaaaaaa6" ? #"{"type":"user","mess"# : #"{"type":"system","subtype":"turn_duration"}"#
+                let lines = [#"{"type":"user","message":{"content":"Say yes"}}"#, answer, last]
                 try? Data(lines.joined(separator: "\n").utf8).write(to: transcripts.appendingPathComponent(id + ".jsonl"))
             }
             let sessions = tasks.map { AgentSession(id: $0.0, sessionId: $0.0, status: $0.3, state: "working") }
