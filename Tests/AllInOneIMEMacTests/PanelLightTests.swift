@@ -57,7 +57,8 @@ struct PanelLightTests {
         #expect(MagicKeyPalette.contrast(PanelLight.suggestion, ground) >= least)
     }
 
-    @Test(arguments: [("FFFFFF", false, 2.3, 1.7), ("FFFFFF", true, 2.3, 1.65), ("1E1E1E", true, 2.7, 2.1), ("000000", true, 3.6, 2.5)], [4, 12, 40])
+    @Test(arguments: [("FFFFFF", false, 2.3, 1.7), ("FFFFFF", true, 2.3, 1.65), ("1E1E1E", true, 2.7, 2.1), ("000000", true, 3.6, 2.5),
+                      ("1E1E1E", false, 1.7, 1.45), ("000000", false, 2.15, 1.7)], [4, 12, 40])
     func aSuggestionComesOutOfItsLight(on page: (hex: String, dark: Bool, first: Double, least: Double), letters: Int) throws {
         let ground = MagicKeyPalette.RGB(hex: try #require(Int(page.hex, radix: 16))), glow = PanelLight.Ground.page(dark: page.dark)
         let height = 17.0, reach = PanelLight.Reach.suggesting, scale = height / PanelBeam.caretHeight * 1.3 * reach.length, beam = PanelBeam()
