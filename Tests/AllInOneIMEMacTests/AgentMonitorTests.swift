@@ -33,6 +33,12 @@ struct AgentMonitorTests {
         #expect(report["toldAfterRestart"] == "done" && report["savedAfterRestart"] == "0", "\(report)")
     }
 
+    @Test func whatWasAskedIsForgottenAfterADayWhenClaudeCodeNoLongerAnswers() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-unanswered")
+        #expect(report["savedBeforeAsking"] == "1", "a task that ended while the Mac slept is never told: \(report)")
+        #expect(report["savedUnanswered"] == "0" && report["timedOut"] == nil, "what was asked is kept with nobody to say how it ended: \(report)")
+    }
+
     @Test func aResultStillAwaitedStaysListedHoweverManyNewerTasksThereAre() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-list")
         #expect(report["awaited"] == "9 with it", "what waits for the user is gone from the list: \(report)")
@@ -98,13 +104,13 @@ enum AgentMonitorHarness {
             case "agent-monitor-late": tooLateForItsBox()
             case "agent-monitor-put": putInAtOnce()
             case "agent-monitor-list": listed()
+            case "agent-monitor-unanswered": unanswered()
             default: endedTogether()
             }
         }
 
         static func installClaude() -> Bool {
-            let folder = home.appendingPathComponent(".local/bin", isDirectory: true)
-            let script = """
+            install("""
                 #!/bin/sh
                 if [ "$1" = agents ]; then cat "$HOME/sessions.json"; exit 0; fi
                 if [ "$(basename "$(pwd)")" = "$(basename "$HOME")" ]; then
@@ -112,7 +118,11 @@ enum AgentMonitorHarness {
                 fi
                 for last; do :; done
                 echo "backgrounded · $last"
-                """
+                """)
+        }
+
+        static func install(_ script: String) -> Bool {
+            let folder = home.appendingPathComponent(".local/bin", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             return FileManager.default.createFile(atPath: folder.appendingPathComponent("claude").path, contents: Data(script.utf8),
                                                   attributes: [.posixPermissions: 0o700])
@@ -255,6 +265,19 @@ enum AgentMonitorHarness {
                                                moveCaret: { box.moveCaret($0, to: $1) }, frontmost: { slack }, composing: { false },
                                                usedWithin: { _ in false }, filled: {})
             return (keeper, box)
+        }
+
+        static func unanswered() {
+            start(["aaaaaaa1"], with: AgentMonitor(host: host, keeper: AgentReturnKeeper()))
+            guard install("#!/bin/sh\nexit 1\n") else { return AgentReturnRound.say("claude", "none") }
+            now = Date().addingTimeInterval(25 * 3600)
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            AgentReturnRound.say("savedBeforeAsking", savedTasks.count)
+            monitor.poll()
+            AgentReturnRound.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
+            AgentReturnRound.say("savedUnanswered", savedTasks.count)
+            withExtendedLifetime(monitor) {}
         }
 
         static func isStillTold(startedHoursAgo hours: Double) -> Bool {

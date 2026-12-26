@@ -33,6 +33,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var timer: Timer?
     private var forgetting: Timer?
     private var polling = false
+    private var isUnanswered = false
     static let interval: TimeInterval = 8
     private var waitingLooks = 0
     private var currentInterval: TimeInterval {
@@ -54,6 +55,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
         store(watch, Self.key)
         store(onTheirWay, Self.resultsKey)
+        forgetOldInTime()
     }
 
     private static func saved(_ key: String, in host: AgentMonitorHost) -> AgentWatch {
@@ -157,7 +159,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 self.waitingLooks = self.watch.allWaiting ? self.waitingLooks + 1 : 0
                 self.schedule()
             }
-            guard let output = try? await Self.run(claude, ClaudeAgents.listArguments) else { return }
+            let output = try? await Self.run(claude, ClaudeAgents.listArguments)
+            self.isUnanswered = output == nil
+            guard let output else { return }
             let sessions = ClaudeAgents.sessions(from: Data(output.utf8))
             self.seen = self.newest(sessions)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
@@ -206,7 +210,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func forgetOldInTime() {
-        guard forgetting == nil, !onTheirWay.isEmpty else { return }
+        guard forgetting == nil, !onTheirWay.isEmpty || !watch.isEmpty else { return }
         forgetting = Timer.scheduledTimer(withTimeInterval: host.forgetsOldEvery, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.forgetting = nil
@@ -216,8 +220,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func forgetOld() {
-        for task in onTheirWay.tasks where !Self.isOfToday(task, now: host.now()) && !keeper.holds(task.id) { forget(task.id) }
-        forgetOldInTime()
+        let now = host.now()
+        for task in onTheirWay.tasks where !Self.isOfToday(task, now: now) && !keeper.holds(task.id) { forget(task.id) }
+        if isUnanswered { watch.tasks.removeAll { !Self.isOfToday($0, now: now) } }
+        save()
     }
 
     private static func beginning(of reply: String?) -> String {
