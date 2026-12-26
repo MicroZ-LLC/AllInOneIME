@@ -40,7 +40,6 @@ public final class PanelLightView: NSView {
         layer?.masksToBounds = true
         for across in [rule, ends] { (across.startPoint, across.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5)) }
         for fade in [edges, ends] { fade.colors = [0, 1, 1, 0].map { CGColor(gray: 0, alpha: $0) } }
-        edges.locations = [0, 0.3, 0.7, 1]
         glow.layer?.mask = edges
         sides.layer?.mask = ends
         veil.mask = veilShape
@@ -101,6 +100,7 @@ public final class PanelLightView: NSView {
     private func color(on ground: PanelLight.Ground) {
         drawnGround = ground
         let glow = ground.near
+        edges.locations = ground.isPage ? [0, 0.2, 0.8, 1] : [0, 0.3, 0.7, 1]
         caret.isHidden = ground.isPage
         caret.backgroundColor = PanelLight.caret(dark: ground == .dark).cgColor()
         caret.shadowColor = glow.cgColor()

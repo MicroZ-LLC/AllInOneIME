@@ -36,7 +36,7 @@ final class GhostLight {
     private func light(_ suggestion: Suggestion, below overlay: NSWindow) {
         guard isAllowed() else { return putOut() }
         let caret = suggestion.caret, text = suggestion.text
-        let spill = (caret.height * 0.5).rounded(), lead: CGFloat = 8
+        let spill = (caret.height * 0.75).rounded(), lead: CGFloat = 8
         var area = NSRect(x: caret.minX - lead, y: caret.minY - spill, width: max(text.width, caret.height * 9) + lead, height: caret.height + 2 * spill)
         if let field = suggestion.field, field.intersects(area) { area = area.intersection(field) }
         let window = panel ?? Self.makePanel(view)

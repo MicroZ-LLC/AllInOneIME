@@ -13,7 +13,8 @@ public enum PanelLight {
             switch self {
             case .dark: RGB(hex: 0xDED8FF)
             case .light: RGB(hex: 0x8072EE)
-            case .darkPage, .lightPage: RGB(hex: 0xC4BDFF)
+            case .darkPage: RGB(hex: 0xCFC9FF)
+            case .lightPage: RGB(hex: 0xA79EF6)
             }
         }
 
@@ -21,30 +22,35 @@ public enum PanelLight {
             switch self {
             case .dark: RGB(hex: 0x827AE4)
             case .light: RGB(hex: 0x8072EE)
-            case .darkPage: RGB(hex: 0x5F50DC)
+            case .darkPage: RGB(hex: 0x5A4FB8)
             case .lightPage: RGB(hex: 0xA79EF6)
             }
         }
 
         public func tint(at x: Double) -> RGB {
-            let toFar = isPage ? (x - 9) / 13 : x / 85
-            return near.blended(with: far, min(max(toFar, 0), 1))
+            near.blended(with: far, isPage ? Self.pastCore(x) : min(max(x / 85, 0), 1))
         }
 
-        func start(at x: Double) -> Double {
-            guard isPage else { return 1 }
-            return pow(min(max((x + 4) / 5, 0), 1), 2)
+        public func share(at x: Double) -> Double {
+            switch self {
+            case .dark: 1
+            case .light: 0.62
+            case .darkPage: Self.start(x) * (1 - 0.1 * Self.pastCore(x))
+            case .lightPage: Self.start(x) * (1 - 0.2 * Self.pastCore(x))
+            }
         }
+
+        private static func pastCore(_ x: Double) -> Double { min(max((x - 6) / 10, 0), 1) }
+        private static func start(_ x: Double) -> Double { pow(min(max((x + 4) / 5, 0), 1), 2) }
 
         public var dust: RGB {
             switch self {
             case .dark: RGB(hex: 0xEEEBFF)
             case .light: RGB(hex: 0x5A4BD0)
-            case .darkPage, .lightPage: RGB(hex: 0x9A8FF2)
+            case .darkPage: RGB(hex: 0xDDD8FF)
+            case .lightPage: RGB(hex: 0x8A7EEE)
             }
         }
-
-        var share: Double { self == .dark ? 1 : 0.62 }
     }
 
     public static func caret(dark: Bool) -> RGB { RGB(hex: dark ? 0xFFFFFF : 0x5548C4) }
@@ -52,7 +58,7 @@ public enum PanelLight {
     public static let suggestion = RGB(hex: 0x867FD4)
     public static let suggestionEnd = 0.65
     public static let emerging = 0.35
-    public static func suggestionLead(lineHeight: Double) -> Double { (lineHeight * 0.42).rounded() }
+    public static func suggestionLead(lineHeight: Double) -> Double { (lineHeight * 0.5).rounded() }
 
     public static func suggestionShare(_ index: Int, of count: Int) -> Double {
         1 - (1 - suggestionEnd) * Double(index) / Double(max(count - 1, 3))
@@ -82,7 +88,7 @@ public enum PanelLight {
         public static let typing = Reach(strength: 0.85, length: 0.7)
         public static let picking = Reach(strength: 0.7, length: 0.38)
         public static let waiting = Reach(strength: 1, length: 1)
-        public static let suggesting = Reach(strength: 0.75, length: 1)
+        public static let suggesting = Reach(strength: 1, length: 1)
         public static let amongText = Reach(strength: 0.35, length: 0.38)
         public static let beforeHint = Reach(strength: 0.12, length: 0.38)
     }

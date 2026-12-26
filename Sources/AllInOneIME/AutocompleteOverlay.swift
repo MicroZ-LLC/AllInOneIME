@@ -160,7 +160,7 @@ final class GhostView: NSView {
         let keyRect = NSRect(x: lead + min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
                              height: key.height)
         let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
-        NSColor.suggestionGray.withAlphaComponent(0.6).setStroke()
+        NSColor.suggestionGray.withAlphaComponent(0.9).setStroke()
         cap.lineWidth = 1
         cap.stroke()
         let label = NSAttributedString(string: "Tab", attributes: keyAttributes)
