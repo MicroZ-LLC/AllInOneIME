@@ -225,6 +225,14 @@ selection (the selected text still there afterwards, the result not) is remember
 used again; Settings → More Settings → Privacy → Learned… lists it, and Forget lets it try again.
 `"useSelection": false` in the config turns it off in every app.
 
+Pinyin typed while the input was still English turns back into Chinese the same way: select the letters
+(`womingtiandao`) and press the magic key. The first row says "Turn into Chinese: 我明天到"; ⏎ replaces the letters, Esc
+leaves them, and typing goes on to today's rows. It is worked out on this Mac with your Chinese dictionary, never sent to
+an AI, so the row is there in apps with No AI too, and Rime learns nothing from it. The row shows only when the whole
+selection is full pinyin of two or more syllables, at most 100 letters, with single spaces or `'` between syllables if you
+like, and isn't English words (`banana`, `women`): anything else in it, such as a digit, punctuation or a capital after
+the first letter, and there is no such row. It needs Chinese among the input languages with Full pinyin.
+
 ## AI commands in one conversation (new)
 
 `@improve`, `@translate`, your own prompt commands and prompt plugins are **AI commands**: a name and a prompt. Each runs
@@ -272,8 +280,9 @@ they stay in `config.json`).
 
 ### Jargon list (your own terms)
 
-When `@improve`'s prompt asks for jargon (it says "jargon" or 黑话, as the Jargon style of earlier versions does), you can
-prepare a list of your own terms (for example, the phrases your team uses), and the model prefers them.
+You can prepare a list of your own terms (for example, the phrases your team uses) for `@improve`. With its default
+prompt, it names a thing the text speaks of as your list does. When its prompt asks for jargon (it says "jargon" or 黑话, as the Jargon style of earlier
+versions does), it uses your terms wherever they fit.
 
 The list is a text file with one term per line, optionally followed by its meaning, separated by "=", a colon or a
 Tab (you can copy two columns from a spreadsheet and paste them). Lines starting with `#` are comments:
@@ -284,9 +293,9 @@ COE = an incident review
 two-way door = a decision you can undo at any time
 ```
 
-Under "Jargon list" in Settings → AI → AI Commands (shown when `@improve`'s prompt asks for jargon), click "New" to create an empty list at `~/.config/allinoneime/jargon.txt` and open it;
+Under "Jargon list" in Settings → AI → AI Commands (shown when `@improve`'s prompt asks for jargon, or once the list exists), click "New" to create an empty list at `~/.config/allinoneime/jargon.txt` and open it. With the default prompt, make that file yourself; the row then shows, with "Open";
 if you already have a list file, click "Choose File…" to use it where it is (`jargonFile` in the config). Changes apply right away.
-Only the first 150 terms are read. While `@improve`'s prompt asks for jargon, the list goes to the AI with its requests.
+Only the first 150 terms are read. The list goes to the AI with each `@improve` request whose prompt is the default one or asks for jargon; an empty or missing list sends nothing.
 
 <img src="en/panel-dark.png" width="420" alt="The candidate panel in dark mode">
 

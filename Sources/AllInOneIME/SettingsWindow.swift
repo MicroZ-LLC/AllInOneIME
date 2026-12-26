@@ -627,7 +627,7 @@ final class SettingsModel: ObservableObject {
     }
 
     @Published private(set) var jargonCount = 0
-    @Published private(set) var jargonExists = false
+    @Published private(set) var jargonExists = false { didSet { LiveJargon.listExists = jargonExists } }
 
     var jargonPath: String { (config.jargonURL.path as NSString).abbreviatingWithTildeInPath }
 
@@ -965,8 +965,8 @@ struct SettingsView: View {
                     }
                 } label: {
                     titled(SettingsSpot.jargonList.title, model.jargonExists ? model.jargonPath
-                           : model.triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
-                                                "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")))
+                           : model.triggered(tr("@improve 用的词表，用默认提示词或提示词要黑话时会发给 AI：文本文件，每行一个词，可以加解释。",
+                                                "Your terms for @improve, sent to the AI with its default prompt or one that asks for jargon: a text file, one term per line, optionally with its meaning.")))
                 }
                 .settingsRow(.jargonList, shown: model.spot)
             }
@@ -1375,7 +1375,7 @@ struct SettingsView: View {
                           systemImage: "arrow.down.circle")
                         .foregroundStyle(.secondary)
                 }
-                packInfo(pack)
+                LanguagePackInfoRows(pack: pack, model: model) { packToDelete = pack }
             }
             switch language {
             case .chinese:
@@ -1492,7 +1492,7 @@ struct SettingsView: View {
         } message: {
             if let pack = packToRemove {
                 Text(tr("占用 \(packs.sizeText(pack))；以后用 ＋ 加回来时要重新下载。",
-                        "It takes \(packs.sizeText(pack)); adding the language back with + downloads it again."))
+                        "It takes \(packs.sizeText(pack)); adding the language back with + downloads it again.") + packs.addOnsRemoved(with: pack))
             }
         }
         .confirmationDialog(packToDelete.map { tr("移除\($0.name.text(chinese: true))语言包？", "Remove the \($0.name.en) language pack?") } ?? "",
@@ -1505,7 +1505,7 @@ struct SettingsView: View {
         } message: {
             if let pack = packToDelete {
                 Text(tr("\(pack.name.text(chinese: true))也会从输入语言里移除。占用 \(packs.sizeText(pack))；以后用 ＋ 加回来时要重新下载。",
-                        "\(pack.name.en) is removed from your input languages too. It takes \(packs.sizeText(pack)); adding it back with + downloads it again."))
+                        "\(pack.name.en) is removed from your input languages too. It takes \(packs.sizeText(pack)); adding it back with + downloads it again.") + packs.addOnsRemoved(with: pack))
             }
         }
     }
@@ -1743,21 +1743,6 @@ struct SettingsView: View {
             }
         case .notInstalled, .installed:
             EmptyView()
-        }
-    }
-
-    @ViewBuilder private func packInfo(_ pack: LanguagePack) -> some View {
-        if case let .installed(record) = packs.state(pack) {
-            let size = packs.sizeText(pack)
-            LabeledContent {
-                Button(tr("移除…", "Remove…")) { packToDelete = pack }
-            } label: {
-                titled(tr("语言包", "Language pack"),
-                       record.source == .library
-                       ? tr("\(record.version) · \(size) · 从语言包库下载", "\(record.version) · \(size) · downloaded from the language library")
-                       : tr("\(record.version) · \(size) · 更新时从旧版本留下，没有重新下载",
-                            "\(record.version) · \(size) · kept from the earlier version when updating, not downloaded"))
-            }
         }
     }
 
