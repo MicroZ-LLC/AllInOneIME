@@ -7,8 +7,9 @@ Scripts/compiler-warnings.txt fails, so new code compiles clean and old warnings
                                                    fails, with 3 on a new warning, or when some are gone:
                                                    the list is lowered in the same change
   Scripts/check-warnings.py --update -- COMMAND…   lower the list to today's (`make warnings-baseline`). It takes moved
-                                                   code too, and refuses when there are more in all
-  Scripts/check-warnings.py --base COMMIT          no build: the list isn't longer than COMMIT's (CI: the PR's base;
+                                                   code too, and refuses when there are more of any
+  Scripts/check-warnings.py --base COMMIT          no build: the list has no more of any warning than COMMIT's, moved
+                                                   code aside, so a fixed one pays for no new one (CI: the PR's base;
                                                    part of `make lint`)
 
 An incremental build tells a file's warnings only when it compiles it: CI keeps .build between runs, and a run that
@@ -78,9 +79,13 @@ def say(text):
 
 
 def raised(now, before):
-    """The total of `now` and of `before` when it went up, else None."""
-    n, was = sum(now.counts.values()), sum(before.counts.values())
-    return (n, was) if n > was else None
+    """The warnings `now` has more of than `before` in all files together: {text: (new count, old count)}."""
+    def by_text(debt):
+        counts = collections.Counter()
+        for (_, text), n in debt.counts.items():
+            counts[text] += n
+        return counts
+    return debt_list.more(by_text(now), by_text(before))
 
 
 def against_base(base):
@@ -88,9 +93,10 @@ def against_base(base):
     now = debt_list.read(LIST, KEY)
     up = was and raised(now, was)
     if up:
-        say("%s lists more warnings than %s: %d, was %d. Fix the new ones instead." % ((LIST, base) + up))
+        say("%s lists warnings that %s's lacks. Fix them instead." % (LIST, base))
         for (path, text), (n, m) in debt_list.more(now.counts, was.counts).items():
-            say("  %s: %s (%d, was %d)" % (path, text, n, m))
+            if text in up:
+                say("  %s: %s (%d, was %d)" % (path, text, n, m))
         return 1
     print("check-warnings: the list isn't longer (%d listed)" % sum(now.counts.values()))
     return 0
@@ -99,7 +105,9 @@ def against_base(base):
 def update(now, listed):
     up = os.path.exists(LIST) and raised(now, listed)
     if up:
-        say("%d warnings, %d listed. Fix the new ones first: --update only lowers." % up)
+        say("new warnings. Fix them first: --update only lowers.")
+        for text, (n, m) in up.items():
+            say("  %s (%d, was %d)" % (text, n, m))
         return 1
     debt_list.write(LIST, ABOUT, KEY, now)
     print("check-warnings: %s updated: %d" % (LIST, sum(now.counts.values())))

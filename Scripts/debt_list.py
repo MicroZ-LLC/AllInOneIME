@@ -16,6 +16,8 @@ def parse(text, key):
         if line.startswith("#") or not line.strip():
             continue
         count, path, problem = line.split("\t", 2)
+        if int(count) < 1:
+            raise ValueError("a count under 1: " + line)
         counts[(path, problem)] += int(count)
     return Debt(made_with, counts)
 
@@ -42,5 +44,5 @@ def at_commit(commit, path, key):
 
 
 def more(new, old):
-    """What `new` has more of than `old`, per file: {(path, problem): (new count, old count)}."""
+    """What `new` has more of than `old`, by key (a list's: path and problem): {key: (new count, old count)}."""
     return {k: (n, old[k]) for k, n in sorted(new.items()) if n > old[k]}

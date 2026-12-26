@@ -119,7 +119,7 @@ class WithABuild(unittest.TestCase):
         self.warns(*[("A", line, "told since 9.2") for line in range(1, 6)])
         self.assertRun(3, says="made with Swift version 9.1")
         self.assertRun(1, "--update", says="only lowers")
-        self.warns(("A", 1, "told since 9.2"), ("A", 2, "told since 9.2"))
+        self.warns(("A", 1, "old"), ("A", 2, "old"))
         self.assertRun(0, "--update", says="updated: 2")
         self.assertRun(0, "--base", "HEAD", build=False)
 
@@ -137,6 +137,20 @@ class WithABuild(unittest.TestCase):
         with open(os.path.join(self.root, tool.LIST), "a", encoding="utf-8") as f:
             f.write("1\tSources/M/B.swift\tfresh\n")
         self.assertRun(1, "--base", "HEAD", build=False, says="Sources/M/B.swift: fresh")
+
+    def test_a_fixed_one_pays_for_no_other(self):
+        self.commit()
+        self.warns(("A", 1, "old"), ("A", 5, "old"), ("A", 7, "fresh"))
+        self.assertRun(1, "--update", says="fresh (1, was 0)")
+        path = os.path.join(self.root, tool.LIST)
+        with open(path, encoding="utf-8") as f:
+            listed = f.read()
+        self.write(tool.LIST, listed.replace("\tother", "\tfresh"))
+        self.assertRun(1, "--base", "HEAD", build=False, says="Sources/M/A.swift: fresh")
+        for count in (0, -1):
+            self.write(tool.LIST, listed + "%d\tSources/M/B.swift\tother\n" % count)
+            self.assertRun(1, "--base", "HEAD", build=False, says="a count under 1")
+            self.assertRun(1, says="a count under 1")
 
     def test_a_base_without_a_list(self):
         os.rename(os.path.join(self.root, tool.LIST), os.path.join(self.root, "kept"))
