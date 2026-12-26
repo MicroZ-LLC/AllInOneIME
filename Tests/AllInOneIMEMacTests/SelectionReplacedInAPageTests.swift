@@ -140,7 +140,7 @@ enum SelectionReplacedHarness {
             let field = field(app)
             field.tellsItsText = false
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: ProcessInfo.processInfo.systemUptime,
-                                       windowNumber: 0, context: nil, characters: "~", charactersIgnoringModifiers: "~", isARepeat: false, keyCode: 50)!
+                                       windowNumber: 0, context: nil, characters: "@", charactersIgnoringModifiers: "@", isARepeat: false, keyCode: 19)!
             _ = OffMain.controller.handle(key, client: field)
             OffMain.pump(0.5)
             OffMain.say("composing", OffMain.controller.composer.isComposing)
