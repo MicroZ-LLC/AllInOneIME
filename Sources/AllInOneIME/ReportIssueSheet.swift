@@ -26,6 +26,7 @@ final class SettingsReportDraft: ObservableObject {
     @Published var words = ""
     private var task: Task<Void, Never>?
     private var sending: Task<Void, Never>?
+    private var openings = 0
     var deliver: ReportDelivery.Send = { try await ReportDelivery.send($0) }
     var openPage: @MainActor (URL, _ finished: @escaping @MainActor @Sendable (_ opened: Bool) -> Void) -> Void = { url, finished in
         NSWorkspace.shared.openWithoutWaiting(url, failed: { finished(false) }, opened: { finished(true) })
@@ -119,9 +120,11 @@ final class SettingsReportDraft: ObservableObject {
         guard canSend, mayLeave(), let report = outgoing else { return }
         stopWriting()
         delivery = .opening
+        openings += 1
+        let opening = openings
         ReportPictures.copyOwnWindow(SettingsWindow.shared.window?.contentView)
         openPage(report.url) { [weak self] opened in
-            guard let self, delivery == .opening else { return }
+            guard let self, delivery == .opening, opening == openings else { return }
             if opened { cancel() } else { delivery = .notOpened }
         }
     }
@@ -139,6 +142,7 @@ final class SettingsReportDraft: ObservableObject {
 
     var isWriting: Bool { writing != nil }
     var isLeaving: Bool { delivery == .sending || delivery == .opening }
+    var hasFailed: Bool { delivery == .failed || delivery == .tooManyToday || delivery == .notOpened }
 }
 
 struct ReportIssueSheet: View {
@@ -217,7 +221,7 @@ struct ReportIssueSheet: View {
                 .disabled(!draft.canSend)
                 .help(tr("要有 GitHub 账号。截图会复制到剪贴板，在 GitHub 页面上按 ⌘V 贴上。",
                          "Needs a GitHub account. A screenshot goes on the clipboard: press ⌘V on the GitHub page."))
-            if problem != nil, !draft.heldBySecureInput {
+            if draft.hasFailed {
                 Button(tr("复制报告", "Copy the Report")) { draft.copy() }
             }
             Spacer()

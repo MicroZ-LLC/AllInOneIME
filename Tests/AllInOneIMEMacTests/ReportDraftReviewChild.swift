@@ -7,6 +7,7 @@ enum ReportDraftReviewChild {
         var opened: [String] = []
         var secondTaken = false
         var opens = false
+        var late: (@MainActor @Sendable (Bool) -> Void)?
     }
 
     /// The front window `ReportPictures.copy` takes (`takeWindow`): given once `released`; `taken`, how many were.
@@ -96,6 +97,15 @@ enum ReportDraftReviewChild {
             draft.open()
             say("opened", "\(draft.report == nil)|\(draft.words.isEmpty)")
             say("asked", "\(pages.opened.count)|\(Set(pages.opened).count)")
+            draft.openPage = { _, finished in if pages.late == nil { pages.late = finished } }
+            for words in ["the first report", "the second report"] {
+                draft.start(config: config, frontApp: "com.example.notes")
+                draft.words = words
+                draft.open()
+            }
+            pages.late?(true)
+            say("late", "\(draft.delivery)|\(draft.words)")
+            draft.cancel()
         }
 
         /// Two reports, each with no panel (the front window taken: `ReportPictures.taking`, `whenTaken`): the first's

@@ -24,6 +24,7 @@ struct ReportDraftReviewControllerTests {
         #expect(report["failed"] == "notOpened|the panel is stuck|true", "\(report)")
         #expect(report["opened"] == "true|true", "\(report)")
         #expect(report["asked"] == "2|1", "\(report)")
+        #expect(report["late"] == "opening|the second report", "an earlier page's answer closed a later report: \(report)")
     }
 
     @Test func anEarlierReportsWaitOpensNoLaterPage() throws {
