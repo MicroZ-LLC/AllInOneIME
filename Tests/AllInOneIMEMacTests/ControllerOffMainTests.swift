@@ -67,6 +67,15 @@ struct ControllerOffMainTests {
         #expect(took < 10, "\(took) s")
     }
 
+    @Test func theGapBeforeASuggestionFollowsItsLight() throws {
+        let report = try ControllerOffMainChild.run("ghost-light")
+        #expect(report["lit"] == "gap", "\(report)")
+        #expect(report["putOut"] == "no gap", "Increase Contrast came on beside a suggestion: \(report)")
+        #expect(report["litAgain"] == "gap", "Increase Contrast went off beside a suggestion: \(report)")
+        #expect(report["offerKept"] == "true", "\(report)")
+        #expect(report["beforeNoRoom"] == "no gap" && report["noRoom"] == "hidden", "no room for the gap: \(report)")
+    }
+
     @Test func aStaleFieldFrameIsNotTakenForTheNewerSuggestion() throws {
         let report = try ControllerOffMainChild.run("ghost")
         #expect(report["shown"] == "true", "the gray text never showed (no screen?): \(report)")
@@ -468,6 +477,35 @@ enum ControllerOffMainChild {
             say("reads", count.get("frame"))
         }
 
+        static func ghostLight() {
+            make()
+            GhostOverlay.watchesPointer = false
+            var allowed = true
+            let overlay = GhostOverlay(lightIsAllowed: { allowed })
+            let line = NSRect(x: -4000, y: -4000, width: 1, height: 18), place = GhostOverlay.Place(line: line, x: line.minX, font: nil)
+            func state() -> String { overlay.text == nil ? "hidden" : overlay.ghost.lead > 0 ? "gap" : "no gap" }
+            func turn(_ on: Bool) {
+                allowed = on
+                overlay.light.followDisplayOptions()
+            }
+            overlay.show("suggestion", at: place)
+            let wide = overlay.frame.width, lead = overlay.ghost.lead
+            say("lit", state())
+            turn(false)
+            say("putOut", overlay.frame.width == wide - lead ? state() : "width \(overlay.frame.width) of \(wide)")
+            let room = overlay.ghost.chrome + overlay.ghost.minimumTextWidth
+            turn(true)
+            say("litAgain", overlay.frame.width == wide ? state() : "width \(overlay.frame.width) of \(wide)")
+            overlay.show(SessionOffer(kind: .reminder, text: "an offer"), at: place)
+            turn(false)
+            say("offerKept", overlay.ghost.offer != nil && overlay.isVisible)
+            overlay.show("suggestion", at: place, field: NSRect(x: line.minX - 100, y: line.minY - 5, width: 100 + room + 3, height: 28))
+            say("beforeNoRoom", state())
+            turn(true)
+            say("noRoom", state())
+            overlay.hide()
+        }
+
         static func window() {
             make()
             let count = OffMainCount()
@@ -563,6 +601,7 @@ enum ControllerOffMainChild {
         case "pause": OffMain.pause()
         case "password-field": OffMain.passwordField()
         case "ghost": OffMain.ghost()
+        case "ghost-light": OffMain.ghostLight()
         case "window": OffMain.window()
         case "untrusted": OffMain.untrusted()
         case "terminate": OffMain.terminate(arguments.count > 1 ? arguments[1] : "")

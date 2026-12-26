@@ -16,6 +16,7 @@ final class GhostLight {
     private(set) var shows = false
     private let view = PanelLightView(frame: .zero)
     let isAllowed: @MainActor () -> Bool
+    var turned: @MainActor () -> Void = {}
 
     init(isAllowed: @escaping @MainActor () -> Bool) {
         self.isAllowed = isAllowed
@@ -24,7 +25,9 @@ final class GhostLight {
 
     func followDisplayOptions() {
         guard let suggestion, let overlay = suggestion.overlay else { return }
+        let shone = shows
         light(suggestion, below: overlay)
+        if shows != shone { turned() }
     }
 
     func show(caret: NSRect, around text: NSRect, field: NSRect?, typed: String, below overlay: NSWindow) {

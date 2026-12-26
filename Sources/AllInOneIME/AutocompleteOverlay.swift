@@ -9,14 +9,16 @@ final class GhostOverlay: NSPanel {
 
     weak var owner: AnyObject?
     let ghost = GhostView()
-    let light = GhostLight { CandidateView.seesThrough && !GhostOverlay.invisible }
+    let light: GhostLight
+    private var shown: (place: Place, field: NSRect?)?
     var text: String? { isVisible ? ghost.text : nil }
     static var invisible = false
     static var watchesPointer = true
     private var monitor: Any?
     private var screenEvents: ScreenEvents?
 
-    init() {
+    init(lightIsAllowed: @escaping @MainActor () -> Bool = { CandidateView.seesThrough && !GhostOverlay.invisible }) {
+        light = GhostLight(isAllowed: lightIsAllowed)
         super.init(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: true)
         isOpaque = false
@@ -32,6 +34,12 @@ final class GhostOverlay: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         contentView = ghost
         screenEvents = ScreenEvents { [weak self] in self?.resurface() }
+        light.turned = { [weak self] in self?.layOutAgain() }
+    }
+
+    private func layOutAgain() {
+        guard let shown, let text, ghost.offer == nil, !show(text, at: shown.place, field: shown.field) else { return }
+        (owner as? AllInOneIMEInputController)?.received(.ghostNotShown(text))
     }
 
     private func resurface() {
@@ -51,6 +59,7 @@ final class GhostOverlay: NSPanel {
 
     @discardableResult
     func show(_ text: String, at place: Place, field: NSRect? = nil) -> Bool {
+        shown = (place, field)
         let appearing = !isVisible || ghost.text.isEmpty
         (ghost.text, ghost.offer) = (text, nil)
         ghost.font = Self.font(place.font, lineHeight: place.line.height)
@@ -92,6 +101,7 @@ final class GhostOverlay: NSPanel {
         guard isVisible || monitor != nil || !ghost.text.isEmpty else { return }
         orderOut(nil)
         light.hide()
+        shown = nil
         CandidatePanel.publishKeys?(false)
         (ghost.text, ghost.offer) = ("", nil)
         monitor.map(NSEvent.removeMonitor)
