@@ -95,6 +95,53 @@
         }
       }
     },
+    " %@ (%@) is deleted with it." : {
+      "comment" : "「%@」（%@）也会一起删除。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@ (%2$@) wird mitgelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " También se elimina %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@ (%2$@) est supprimé avec."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）も一緒に削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@(%2$@)도 함께 삭제됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@ (%2$@) também é apagado."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」（%2$@）也會一起刪除。"
+          }
+        }
+      }
+    },
     " — %@ isn't installed" : {
       "comment" : " — 没装 %@",
       "extractionState" : "stale",
