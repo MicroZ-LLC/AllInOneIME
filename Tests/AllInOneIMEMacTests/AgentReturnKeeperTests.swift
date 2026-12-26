@@ -14,6 +14,12 @@ struct AgentReturnKeeperTests {
         #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
     }
 
+    @Test func aResultOfSeveralLinesShowsNoEmptyLinesOfItsOwn() throws {
+        let report = try ControllerOffMainChild.run("agent-lines")
+        #expect(report["outcome"] == "put" && report["settled"] == "in", "\(report)")
+        #expect(report["written"] == "A:one<2028>two<2028><2028>three", "Slack makes an empty line of each \\n: \(report)")
+    }
+
     @Test func inAnotherChatItWaitsUntilTheUserIsBack() throws {
         let report = try ControllerOffMainChild.run("agent-other-chat")
         #expect(report["outcome"] == "waiting" && report["inOtherChat"] == "", "\(report)")
@@ -248,7 +254,7 @@ enum AgentReturnHarness {
                     writes.append(name + ":" + text)
                     return true
                 }
-                boxes[name]?.text = typed + text
+                boxes[name]?.text = typed + text.replacingOccurrences(of: "\u{2028}", with: "\n")
                 boxes[name]?.caret = typed.utf16.count
                 boxes[name]?.movesIgnored = 1
                 writes.append(name + ":" + text)
@@ -354,6 +360,7 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             switch way {
             case "agent-behind": behind()
+            case "agent-lines": lines()
             case "agent-other-chat": otherChat()
             case "agent-address-ahead": addressAhead()
             case "agent-typed-at-once":
@@ -604,6 +611,11 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             say("afterReturn", boxes.written)
             say("caret", boxes.caret("A"))
+        }
+
+        static func lines() {
+            end("one\ntwo\r\n\nthree")
+            say("written", boxes.written.replacingOccurrences(of: "\u{2028}", with: "<2028>"))
         }
 
         static func addressAhead() {

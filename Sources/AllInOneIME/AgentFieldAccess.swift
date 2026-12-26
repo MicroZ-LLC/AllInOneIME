@@ -9,7 +9,7 @@ struct AgentFieldReaders: Sendable {
     var read: @Sendable (FieldIdentity, _ app: String, _ inFront: Bool) -> AgentField? = { AgentFieldAccess.read($0, app: $1, inFront: $2) }
     var text: @Sendable (FieldIdentity) -> String? = { AgentFieldAccess.text(in: $0) }
     var write: @Sendable (_ text: String, FieldIdentity) -> Bool = { AgentFieldAccess.write($0, in: $1) }
-    var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
+    var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaretToEnd(of: $0, told: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var composing: @MainActor () -> Bool = { AllInOneIMEInputController.activeController?.composer.isComposing == true }
     var insertsOnReturn: @MainActor () -> Bool = {
@@ -27,7 +27,7 @@ struct AgentFieldReaders: Sendable {
     func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) -> Writing {
         guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
               text(field).map(AgentField.isEmpty) == true, !wasUsed(since: start) else { return .notNow }
-        return write(draft, field) ? .taken : .refused
+        return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 
     func wasUsed(since start: TimeInterval) -> Bool { usedWithin(ProcessInfo.processInfo.systemUptime - start) }
@@ -44,7 +44,7 @@ enum AgentFieldAccess {
         guard let told = FocusedField.identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole)) else { return nil }
         guard !told.secure else { return AgentField(app: app, place: nil, pane: .unknown, text: nil, secure: true, inFront: inFront) }
         return AgentField(app: app, place: FocusedField.place(of: element), pane: AgentPane(holders: holders(of: element)),
-                          text: value(of: element, kAXValueAttribute) as? String, inFront: inFront, selected: selected(in: element))
+                          text: text(of: element), inFront: inFront, selected: selected(in: element))
     }
 
     private static func value(of element: AXUIElement, _ attribute: String) -> CFTypeRef? {
@@ -83,7 +83,31 @@ enum AgentFieldAccess {
 
     static func text(in field: FieldIdentity) -> String? {
         guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return nil }
-        return value(of: unsafeDowncast(field.element, to: AXUIElement.self), kAXValueAttribute) as? String
+        return text(of: unsafeDowncast(field.element, to: AXUIElement.self))
+    }
+
+    private static func text(of element: AXUIElement) -> String? {
+        guard let text = value(of: element, kAXValueAttribute) as? String else { return nil }
+        return AgentField.isEmpty(text) ? content(of: element).told(text) : text
+    }
+
+    private static func content(of element: AXUIElement) -> AgentBoxContent {
+        var left = AgentBoxContent.mostParts
+        return AgentBoxContent(parts: parts(in: element, left: &left))
+    }
+
+    private static func parts(in element: AXUIElement, left: inout Int) -> [AgentBoxContent.Part] {
+        var parts: [AgentBoxContent.Part] = []
+        for child in value(of: element, kAXChildrenAttribute) as? [AXUIElement] ?? [] where left > 0 {
+            left -= 1
+            AXUIElementSetMessagingTimeout(child, 0.5)
+            switch value(of: child, kAXRoleAttribute) as? String {
+            case kAXStaticTextRole: parts.append(.text(value(of: child, kAXValueAttribute) as? String ?? ""))
+            case kAXImageRole: parts.append(.image)
+            default: parts.append(.holder(self.parts(in: child, left: &left)))
+            }
+        }
+        return parts
     }
 
     static func write(_ text: String, in field: FieldIdentity) -> Bool {
@@ -96,10 +120,11 @@ enum AgentFieldAccess {
 
     static func mayHaveTaken(_ answer: AXError) -> Bool { answer == .success || answer == .cannotComplete }
 
-    static func moveCaret(in field: FieldIdentity, to offset: Int) {
-        var place = CFRange(location: offset, length: 0)
-        guard CFGetTypeID(field.element) == AXUIElementGetTypeID(), let caret = AXValueCreate(.cfRange, &place) else { return }
+    static func moveCaretToEnd(of field: FieldIdentity, told end: Int) {
+        guard CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return }
         let element = unsafeDowncast(field.element, to: AXUIElement.self)
+        var place = CFRange(location: content(of: element).end ?? end, length: 0)
+        guard let caret = AXValueCreate(.cfRange, &place) else { return }
         AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, caret)
     }
 }
