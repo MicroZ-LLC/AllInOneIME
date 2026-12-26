@@ -15,6 +15,8 @@ struct AgentMonitorHost {
             DispatchQueue.main.async { MainActor.assumeIsolated { accepted() } }
         }
     }
+    var now: @MainActor () -> Date = { Date() }
+    var forgetsOldEvery: TimeInterval = 3600
 }
 
 @MainActor
@@ -29,6 +31,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var onTheirWay = AgentWatch()
     private var titles: [String: String] = [:]
     private var timer: Timer?
+    private var forgetting: Timer?
     private var polling = false
     static let interval: TimeInterval = 8
     private var waitingLooks = 0
@@ -45,7 +48,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         self.host = host
         self.keeper = keeper
         watch = Self.saved(Self.key, in: host)
-        let (watched, now) = (Set(watch.tasks.map(\.id)), Date())
+        let (watched, now) = (Set(watch.tasks.map(\.id)), host.now())
         watch.tasks += Self.saved(Self.resultsKey, in: host).tasks.filter { !watched.contains($0.id) && Self.isOfToday($0, now: now) }
         super.init()
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
@@ -202,6 +205,21 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         save()
     }
 
+    private func forgetOldInTime() {
+        guard forgetting == nil, !onTheirWay.isEmpty else { return }
+        forgetting = Timer.scheduledTimer(withTimeInterval: host.forgetsOldEvery, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.forgetting = nil
+                self?.forgetOld()
+            }
+        }
+    }
+
+    private func forgetOld() {
+        for task in onTheirWay.tasks where !Self.isOfToday(task, now: host.now()) && !keeper.holds(task.id) { forget(task.id) }
+        forgetOldInTime()
+    }
+
     private static func beginning(of reply: String?) -> String {
         reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it")
     }
@@ -219,6 +237,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func save() {
         store(onTheirWay, Self.resultsKey)
         store(watch, Self.key)
+        forgetOldInTime()
     }
 
     private func store(_ tasks: AgentWatch, _ key: String) {

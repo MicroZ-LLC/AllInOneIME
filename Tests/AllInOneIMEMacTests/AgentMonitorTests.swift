@@ -24,6 +24,12 @@ struct AgentMonitorTests {
         #expect(report["toldAfterRestart"] == "done,done" && report["savedAfterRestart"] == "0", "\(report)")
         #expect(report["keptForADay"] == "true,false", "with notifications off, old results would pile up: \(report)")
     }
+
+    @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-forgets")
+        #expect(report["saved"] == "2" && report["savedSameDay"] == "2", "forgotten too early: \(report)")
+        #expect(report["savedNextDay"] == "0" && report["timedOut"] == nil, "what was asked is kept with nothing to come: \(report)")
+    }
 }
 
 enum AgentMonitorHarness {
@@ -37,6 +43,7 @@ enum AgentMonitorHarness {
         static var countsSaved = false
         static var fewestSaved = Int.max
         static var accepts = true
+        static var now = Date()
         static var moments: [[String: Data]] = []
         static var told: [UNNotificationContent] = []
         static let host = AgentMonitorHost(load: { saved[$0] }, store: { data, key in
@@ -47,7 +54,7 @@ enum AgentMonitorHarness {
         }, askToNotify: {}, notify: { request, accepted in
             told.append(request.content)
             if accepts { accepted() }
-        })
+        }, now: { now }, forgetsOldEvery: 0.05)
 
         static var savedTasks: Set<String> {
             Set(saved.values.flatMap { (try? JSONDecoder().decode(AgentWatch.self, from: $0))?.tasks.map(\.id) ?? [] })
@@ -66,6 +73,7 @@ enum AgentMonitorHarness {
             switch way {
             case "agent-monitor-told": toldAsEnded()
             case "agent-monitor-untold": untold()
+            case "agent-monitor-forgets": forgetsOld()
             default: endedTogether()
             }
         }
@@ -132,6 +140,23 @@ enum AgentMonitorHarness {
             AgentReturnRound.say("toldAfterRestart", titles)
             AgentReturnRound.say("savedAfterRestart", savedTasks.count)
             AgentReturnRound.say("keptForADay", [23, 25].map { "\(isStillTold(startedHoursAgo: $0))" }.joined(separator: ","))
+        }
+
+        static func forgetsOld() {
+            let ids = ["aaaaaaa1", "aaaaaaa2"]
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            start(ids, with: monitor)
+            end(ids.map { ($0, "done") })
+            accepts = false
+            poll(monitor, untilTold: 2)
+            AgentReturnRound.say("saved", savedTasks.count)
+            now = Date().addingTimeInterval(23 * 3600)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            AgentReturnRound.say("savedSameDay", savedTasks.count)
+            now = Date().addingTimeInterval(25 * 3600)
+            AgentReturnRound.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
+            AgentReturnRound.say("savedNextDay", savedTasks.count)
+            withExtendedLifetime(monitor) {}
         }
 
         static func isStillTold(startedHoursAgo hours: Double) -> Bool {
