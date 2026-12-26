@@ -3,7 +3,7 @@
 # grow past: "SIZE PATH". Lowered by `make lint-baseline` when a file shrinks; never raised (CI fails a PR that raises a
 # number or adds a file). Make them smaller. The core's files are in the Core repository's list.
 634 Sources/AllInOneIME/AssistantPage.swift
-896 Sources/AllInOneIME/AssistantSelfTest.swift
+895 Sources/AllInOneIME/AssistantSelfTest.swift
 498 Sources/AllInOneIME/AutocompleteSelfTest.swift
 956 Sources/AllInOneIME/CandidatePanel.swift
 535 Sources/AllInOneIME/CommandEditor.swift
@@ -13,7 +13,7 @@
 724 Sources/AllInOneIME/FloatingPanel.swift
 757 Sources/AllInOneIME/InputController.swift
 2919 Sources/AllInOneIME/SelfTest.swift
-2208 Sources/AllInOneIME/SettingsWindow.swift
+2196 Sources/AllInOneIME/SettingsWindow.swift
 449 Sources/AllInOneIME/SuggestionsSelfTest.swift
 603 Sources/AllInOneIME/Updates.swift
 401 Sources/AllInOneIME/main.swift
