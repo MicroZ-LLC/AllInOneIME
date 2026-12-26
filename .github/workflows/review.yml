@@ -52,10 +52,6 @@ jobs:
     runs-on: [self-hosted, macmini-light]
     timeout-minutes: 60
     steps:
-      - name: The command line tools
-        # First: gh, which the next steps call, Codex and Claude Code are in ~/.local/bin, which this runner's service
-        # doesn't have on its PATH.
-        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Check the PR of a manual run
         id: validate
         if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -64,6 +60,7 @@ jobs:
           PR: ${{ inputs.pr }}
         run: |
           set -euo pipefail
+          PATH="$PATH:$HOME/.local/bin"   # gh is there, and this runner's service doesn't have it on its PATH
           case $PR in
             ''|*[!0-9]*|0*) echo "::error::not a PR number"; exit 1 ;;
           esac
@@ -101,6 +98,7 @@ jobs:
           BASE: ${{ github.base_ref || steps.validate.outputs.base }}
         run: |
           set -euo pipefail
+          PATH="$PATH:$HOME/.local/bin"   # gh is there, and this runner's service doesn't have it on its PATH
           re='^(mainline|release-[0-9]+(\.[0-9]+)*)$'
           [[ $BASE =~ $re ]] || { echo "::error::The base branch is not mainline or a release branch (release-N.N)"; exit 1; }
           # The branch only: a tag of the same name must not win (commits/<name> prefers the tag).
@@ -156,6 +154,9 @@ jobs:
         id: bootstrap-clean
         if: ${{ steps.bootstrap.outcome == 'success' }}
         run: git clean -ffdx -e .build/
+      - name: The reviewers' CLIs
+        # Codex and Claude Code install into ~/.local/bin, which the runner's service doesn't have on its PATH.
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Review
         env:
           GH_TOKEN: ${{ github.token }}
