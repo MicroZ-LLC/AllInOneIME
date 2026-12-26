@@ -54,6 +54,7 @@ final class GhostOverlay: NSPanel {
         let appearing = !isVisible || ghost.text.isEmpty
         (ghost.text, ghost.offer) = (text, nil)
         ghost.font = Self.font(place.font, lineHeight: place.line.height)
+        ghost.lead = light.isAllowed() ? PanelLight.suggestionLead(lineHeight: place.line.height) : 0
         let line = place.line
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: line.midY)) } ?? NSScreen.main
         let caret = NSRect(x: place.x, y: line.minY, width: 0, height: line.height)
@@ -115,6 +116,7 @@ final class GhostView: NSView {
     var offer: (shown: SessionOffer, label: OfferLabel)?
     var font = NSFont.systemFont(ofSize: 13)
     var baseline: CGFloat = 3
+    var lead: CGFloat = 0
 
     override var isFlipped: Bool { false }
 
@@ -138,7 +140,7 @@ final class GhostView: NSView {
         return NSSize(width: label.width + 8, height: label.height + 2)
     }
 
-    var chrome: CGFloat { keySize.width + 8 }
+    var chrome: CGFloat { lead + keySize.width + 8 }
 
     var minimumTextWidth: CGFloat { ceil((String(text.prefix(4)) as NSString).size(withAttributes: attributes).width) }
 
@@ -153,9 +155,9 @@ final class GhostView: NSView {
         let size = string.size()
         let key = keySize
         let room = bounds.width - chrome
-        string.draw(with: NSRect(x: 0, y: baseline - descent, width: max(room, 0), height: Self.lineHeight(font)),
+        string.draw(with: NSRect(x: lead, y: baseline - descent, width: max(room, 0), height: Self.lineHeight(font)),
                     options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        let keyRect = NSRect(x: min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
+        let keyRect = NSRect(x: lead + min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
                              height: key.height)
         let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
         NSColor.suggestionGray.withAlphaComponent(0.6).setStroke()

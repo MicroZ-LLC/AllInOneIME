@@ -101,7 +101,7 @@ public final class PanelLightView: NSView {
     private func color(on ground: PanelLight.Ground) {
         drawnGround = ground
         let glow = ground.near
-        caret.isHidden = ground == .page
+        caret.isHidden = ground.isPage
         caret.backgroundColor = PanelLight.caret(dark: ground == .dark).cgColor()
         caret.shadowColor = glow.cgColor()
         rule.colors = [glow.cgColor(0), glow.cgColor(ground == .dark ? 0.8 : 0.6), glow.cgColor(0)]

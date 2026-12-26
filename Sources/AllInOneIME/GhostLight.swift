@@ -15,7 +15,7 @@ final class GhostLight {
     private var suggestion: Suggestion?
     private(set) var shows = false
     private let view = PanelLightView(frame: .zero)
-    private let isAllowed: @MainActor () -> Bool
+    let isAllowed: @MainActor () -> Bool
 
     init(isAllowed: @escaping @MainActor () -> Bool) {
         self.isAllowed = isAllowed
@@ -37,14 +37,14 @@ final class GhostLight {
         guard isAllowed() else { return putOut() }
         let caret = suggestion.caret, text = suggestion.text
         let spill = (caret.height * 0.5).rounded(), lead: CGFloat = 8
-        var area = NSRect(x: caret.minX - lead, y: caret.minY - spill, width: max(text.width, caret.height * 5) + lead, height: caret.height + 2 * spill)
+        var area = NSRect(x: caret.minX - lead, y: caret.minY - spill, width: max(text.width, caret.height * 9) + lead, height: caret.height + 2 * spill)
         if let field = suggestion.field, field.intersects(area) { area = area.intersection(field) }
         let window = panel ?? Self.makePanel(view)
         panel = window
         window.level = overlay.level
         window.setFrame(area, display: false)
         let place = PanelLightView.Place(caret: CGRect(x: caret.minX - area.minX, y: area.maxY - caret.maxY, width: 2, height: caret.height),
-                                         reach: .suggesting, ground: .page)
+                                         reach: .suggesting, ground: .page(dark: Self.isDark))
         view.show(place, in: NSRect(origin: .zero, size: area.size), typed: suggestion.typed, moves: !CandidateView.reducesMotion)
         if !shows, !CandidateView.reducesMotion { view.arrive() }
         shows = true
@@ -65,6 +65,8 @@ final class GhostLight {
         view.still()
         panel?.orderOut(nil)
     }
+
+    private static var isDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 
     private static func makePanel(_ view: NSView) -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
