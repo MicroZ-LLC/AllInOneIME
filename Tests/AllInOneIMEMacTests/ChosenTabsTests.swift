@@ -6,10 +6,6 @@ struct ChosenTabsTests {
     private static var browser: FixtureTree { FixtureTree("""
     AXWindow
       AXGroup
-        AXTabGroup
-          AXRadioButton/AXTabButton id=mail
-          AXRadioButton/AXTabButton id=notes
-      AXGroup
         AXWebArea
           AXGroup
             AXTabGroup
@@ -19,19 +15,57 @@ struct ChosenTabsTests {
               AXRadioButton/AXTabButton id=draft
               AXRadioButton/AXTabButton id=preview
             AXTextArea <== FOCUSED
+      AXGroup
+        AXTabGroup
+          AXRadioButton/AXTabButton id=mail
+          AXRadioButton/AXTabButton id=notes
       AXWebArea
         AXTabGroup
           AXRadioButton/AXTabButton id=anotherPage
     """) }
 
-    private static func tabs(in tree: FixtureTree, chosen: Set<String>, elements: Int = 1200) throws -> [String] {
-        var tabs = ChosenTabs(in: tree, elements: elements) { tree.string($0, "AXDOMIdentifier").map(chosen.contains) == true }
-        return tabs.outermostFirst(around: try #require(tree.focused)).compactMap { tree.string($0, "AXDOMIdentifier") }
+    private static var editor: FixtureTree { FixtureTree("""
+    AXWindow
+      AXWebArea
+        AXGroup
+          AXTextArea <== FOCUSED
+        AXGroup
+          AXTabGroup
+            AXRadioButton/AXTabButton id=left
+          AXTabGroup
+            AXRadioButton/AXTabButton id=right
+    """) }
+
+    private static func ids(_ tabs: [Int], in tree: FixtureTree) -> [String] { tabs.compactMap { tree.string($0, "AXDOMIdentifier") } }
+
+    private static func finder(in tree: FixtureTree, _ chosen: Set<String>, elements: Int = 1000) -> ChosenTabs<FixtureTree> {
+        ChosenTabs(in: tree, elements: elements) { tree.string($0, "AXDOMIdentifier").map(chosen.contains) == true }
     }
 
-    @Test func theNearestTabOfThePageAndTheBrowsersTabAreRemembered() throws {
-        let tabs = try Self.tabs(in: Self.browser, chosen: ["notes", "elsewhereInPage", "draft", "anotherPage"])
-        #expect(tabs == ["notes", "draft"])
+    private static func inPages(of tree: FixtureTree, _ chosen: Set<String>, elements: Int = 1000) throws -> [String] {
+        var tabs = finder(in: tree, chosen, elements: elements)
+        return ids(tabs.inPagesOutermostFirst(around: try #require(tree.focused)), in: tree)
+    }
+
+    private static func inWindow(_ tree: FixtureTree, _ chosen: Set<String>) -> [String] {
+        var tabs = finder(in: tree, chosen)
+        return ids(tabs.inWindow(0), in: tree)
+    }
+
+    private static let chosen: Set<String> = ["notes", "elsewhereInPage", "draft", "anotherPage"]
+
+    @Test func theBrowsersTabIsFoundFromTheWindowWithoutLookingIntoPages() {
+        #expect(Self.inWindow(Self.browser, Self.chosen) == ["notes"])
+    }
+
+    @Test func inThePageItIsTheTabNearestToTheField() throws {
+        #expect(try Self.inPages(of: Self.browser, Self.chosen) == ["draft"])
+        #expect(try Self.inPages(of: Self.browser, ["elsewhereInPage"]) == ["elsewhereInPage"])
+    }
+
+    @Test func whereSeveralAreChosenNobodyKnowsWhichHoldsTheField() throws {
+        #expect(try Self.inPages(of: Self.editor, ["left", "right"]).isEmpty)
+        #expect(Self.inWindow(Self.browser, ["mail", "notes"]).isEmpty)
     }
 
     @Test func aWindowWithoutTabsHasNone() throws {
@@ -41,10 +75,10 @@ struct ChosenTabsTests {
             AXTextArea <== FOCUSED
           AXButton
         """)
-        #expect(try Self.tabs(in: tree, chosen: ["any"]).isEmpty)
+        #expect(try Self.inPages(of: tree, ["any"]).isEmpty && Self.inWindow(tree, ["any"]).isEmpty)
     }
 
-    @Test func itStopsAfterSoManyElements() throws {
-        #expect(try Self.tabs(in: Self.browser, chosen: ["notes", "draft"], elements: 2) == ["draft"])
+    @Test func aLongPageIsNotReadToItsEnd() throws {
+        #expect(try Self.inPages(of: Self.browser, Self.chosen, elements: 1).isEmpty)
     }
 }

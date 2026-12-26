@@ -35,7 +35,9 @@ struct PanelWidgetsStateTests {
     @Test func aTaskGoesBackToWhereItWasAskedOrToTerminalOnRequest() throws {
         let report = try report()
         #expect(report["spots.listed"] == "true", "the open panel doesn't learn where a task was asked: \(report["output"] ?? "")")
-        #expect(report["spots.opened"] == "true", "a click and Open in Terminal do the same: \(report["output"] ?? "")")
+        #expect(report["spots.inTerminal"] == "true", "Open in Terminal does something else: \(report["output"] ?? "")")
+        #expect(report["spots.opened"] == "true", "a click doesn't go back: \(report["output"] ?? "")")
+        #expect(report["spots.outOfTheWay"] == "true", "the panel stays over the place it led to: \(report["output"] ?? "")")
         #expect(report["spots.answered"] == "true", "a question of Claude's isn't shown where it is answered: \(report["output"] ?? "")")
     }
 
@@ -352,11 +354,9 @@ MainActor.assumeIsolated {
         guard case let .list(rows) = grouped.tasks else { return false }
         return rows.filter(\.goesBack).map(\.id) == ["a1b2c3d4"]
     })
-    if case let .list(rows) = grouped.tasks, let row = rows.first(where: \.goesBack) {
-        grouped.open(row)
-        grouped.openInTerminal(row)
-    }
-    say("spots.opened", returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal == ["a1b2c3d4"])
+    let asked = if case let .list(rows) = grouped.tasks { rows.first(where: \.goesBack) } else { AgentTaskRow?.none }
+    asked.map(grouped.openInTerminal)
+    say("spots.inTerminal", returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4"] && grouped.isShowing)
     returning.sessions = [AgentSession(id: "asks", sessionId: "asks", state: "blocked", startedAt: returning.now.timeIntervalSince1970 * 1000)]
     returning.askedIn = ["asks": "com.apple.Notes"]
     grouped.refresh()
@@ -364,8 +364,10 @@ MainActor.assumeIsolated {
         guard case let .list(rows) = grouped.tasks, let row = rows.first, row.id == "asks" else { return false }
         grouped.open(row)
         return true
-    } && returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal == ["a1b2c3d4", "asks"])
-    grouped.closeDropDown()
+    } && returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4", "asks"] && grouped.isShowing)
+    asked.map(grouped.open)
+    say("spots.opened", returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal.count == 2)
+    say("spots.outOfTheWay", !grouped.isShowing)
 
     let busy = standIns()
     let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")

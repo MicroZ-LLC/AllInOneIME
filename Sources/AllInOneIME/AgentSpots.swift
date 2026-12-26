@@ -23,7 +23,9 @@ struct AgentSpotReaders: Sendable {
             Task { @MainActor in done(opened) }
         }
     }
-    var goBack: @Sendable (AgentSpot) async -> AgentSpotAccess.Reached = { await AgentSpotAccess.goBack(to: $0) }
+    var goBack: @Sendable (AgentSpot, _ clicked: TimeInterval) async -> AgentSpotAccess.Reached = {
+        await AgentSpotAccess.goBack(to: $0, clicked: $1)
+    }
     var load: @MainActor @Sendable () -> Data? = { UserDefaults.standard.data(forKey: AgentSpots.key) }
     var store: @MainActor @Sendable (Data) -> Void = { UserDefaults.standard.set($0, forKey: AgentSpots.key) }
 }
@@ -44,13 +46,19 @@ final class AgentSpots {
         let pane: AgentPane
     }
 
+    private struct Read: Decodable {
+        let kept: Kept?
+
+        init(from decoder: any Decoder) throws { kept = try? Kept(from: decoder) }
+    }
+
     private let readers: AgentSpotReaders
     private var marked: [Marked]
 
     init(_ readers: AgentSpotReaders) {
         self.readers = readers
-        let kept = readers.load().flatMap { try? JSONDecoder().decode([Kept].self, from: $0) } ?? []
-        marked = kept.map { Marked(id: $0.id, spot: AgentSpot(app: $0.app, pane: $0.pane)) }
+        let read = readers.load().flatMap { try? JSONDecoder().decode([Read].self, from: $0) } ?? []
+        marked = read.compactMap(\.kept).map { Marked(id: $0.id, spot: AgentSpot(app: $0.app, pane: $0.pane)) }
     }
 
     var ids: Set<String> { Set(marked.map(\.id)) }
@@ -86,18 +94,24 @@ final class AgentSpots {
 
     func goBack(to id: String, otherwise: @escaping @MainActor @Sendable () -> Void) {
         guard let spot = spot(of: id) else { return otherwise() }
-        let readers = readers
-        let opened: @MainActor @Sendable (Bool) -> Void = { opened in
+        guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, id, otherwise)) }
+        let isOnScreen = readers.isOnScreen
+        let (still, anew) = (going(to: spot, id, otherwise), going(to: AgentSpot(app: spot.app, pane: spot.pane, field: spot.field), id, otherwise))
+        Task {
+            let onScreen = await Task.detached(priority: .userInitiated) { isOnScreen(spot) }.value
+            if onScreen { self.readers.openApp(spot.app, still) } else { self.readers.openLink(chat, anew) }
+        }
+    }
+
+    private func going(to spot: AgentSpot, _ id: String,
+                       _ otherwise: @escaping @MainActor @Sendable () -> Void) -> @MainActor @Sendable (_ opened: Bool) -> Void {
+        let (goBack, clicked) = (readers.goBack, ProcessInfo.processInfo.systemUptime)
+        return { opened in
             guard opened else { return otherwise() }
             Task.detached(priority: .userInitiated) {
-                let reached = await readers.goBack(spot)
-                log.notice("background task \(id, privacy: .public): went back to its \(reached.rawValue, privacy: .public)")
+                let reached = await goBack(spot, clicked)
+                log.notice("background task \(id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }
-        }
-        guard let chat = spot.pane.link else { return readers.openApp(spot.app, opened) }
-        Task {
-            let onScreen = await Task.detached(priority: .userInitiated) { readers.isOnScreen(spot) }.value
-            if onScreen { readers.openApp(spot.app, opened) } else { readers.openLink(chat, opened) }
         }
     }
 }

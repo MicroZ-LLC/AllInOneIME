@@ -22,6 +22,8 @@ struct AgentMonitorTests {
         #expect(report["fewestSaved"] == "2", "quitting now loses a result: \(report)")
         #expect(report["holdsUpdatesOff"] == "true", "an update's restart takes the results from their boxes: \(report)")
         #expect(report["afterRestart"] == "2" && report["toldAfterRestart"] == "done,done", "\(report)")
+        #expect(report["leadToChat"] == "true,true", "a click on \u{201C}it waits for its box\u{201D} opens Terminal: \(report)")
+        #expect(report["leadToChatAfterRestart"] == "false,false", "a click on the result itself opens the chat: \(report)")
         #expect(report["afterQuittingAnywhere"] == "2", "each of them once, wherever the saving was cut off: \(report)")
     }
 
@@ -67,9 +69,10 @@ struct AgentMonitorTests {
     @Test func aTaskGoesBackToWhereItWasAskedAlsoAfterARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-goes-back")
         let slack = "slack://channel?team=T024BE7LD&id=D024BE91L"
-        #expect(report["opened"] == "\(slack) field. com.apple.Notes field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap field. terminal.",
+        #expect(report["opened"] == "\(slack) field. com.apple.Notes window field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap window field. terminal.",
                 "Terminal is for a question of Claude's, an app that is gone and a place nobody knows; a chat still shown isn't opened anew: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
+        #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
         #expect(report["listed"] == "30 none", "\(report)")
     }
@@ -116,6 +119,8 @@ enum AgentMonitorHarness {
                 return content.title.hasPrefix(tr("Claude 没做完：", "Claude didn't finish: ")) ? "cut short" : content.title
             }.joined(separator: ",")
         }
+
+        static var leadToChat: String { told.map { "\($0.userInfo["agentGoesBack"] as? Bool == true)" }.joined(separator: ",") }
 
         static func run(_ way: String) {
             guard installClaude() else { return AgentReturnRound.say("claude", "none") }
@@ -314,14 +319,14 @@ enum AgentMonitorHarness {
 
         static func spots() -> AgentSpots {
             let (steps, stillShown) = (steps, stillShown)
-            return AgentSpots(AgentSpotReaders(frontmost: { nil }, surroundings: { _ in nil }, isOnScreen: { $0.pane == stillShown }, openLink: { link, done in
+            return AgentSpots(AgentSpotReaders(frontmost: { nil }, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: { $0.pane == stillShown }, openLink: { link, done in
                 step(link.absoluteString)
                 done(true)
             }, openApp: { app, done in
                 step(app)
                 done(app != "com.example.gone")
-            }, goBack: { spot in
-                steps.withLock { $0.append(spot.field == nil ? "app." : "field.") }
+            }, goBack: { spot, _ in
+                steps.withLock { $0.append((spot.surroundings == nil ? "" : "window ") + (spot.field == nil ? "app." : "field.")) }
                 return .app
             }, load: { saved["agentSpots"] }, store: { saved["agentSpots"] = $0 }))
         }
@@ -365,6 +370,10 @@ enum AgentMonitorHarness {
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
+            var damaged = kept
+            damaged[0]["app"] = 1
+            saved["agentSpots"] = try? JSONSerialization.data(withJSONObject: damaged)
+            round.say("afterDamage", Self.spots().ids.sorted().joined(separator: ","))
             mark((1...30).map { ("newer\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
             round.say("listed", "\(spots.ids.count) \(spots.app(of: "aaaaaaa1") ?? "none")")
         }
@@ -423,6 +432,7 @@ enum AgentMonitorHarness {
             countsSaved = true
             poll(monitor, untilTold: 2)
             round.say("holdsUpdatesOff", monitor.hasRunningTask)
+            round.say("leadToChat", leadToChat)
             told = []
             let restarted = AgentMonitor(host: host, keeper: AgentReturnKeeper())
             countsSaved = false
@@ -430,6 +440,7 @@ enum AgentMonitorHarness {
             round.say("afterRestart", ids.filter { restarted.prompt(for: $0) != nil }.count)
             poll(restarted, untilTold: 2)
             round.say("toldAfterRestart", titles)
+            round.say("leadToChatAfterRestart", leadToChat)
             round.say("afterQuittingAnywhere", Set(moments.map(watchedAfterQuitting)).map(String.init).joined(separator: ","))
         }
 
