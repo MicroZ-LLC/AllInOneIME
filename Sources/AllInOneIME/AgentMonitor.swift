@@ -310,4 +310,5 @@ extension Notification.Name {
     static let allInOneIMESettingsReopened = Notification.Name("AllInOneIMESettingsReopened")
     static let allInOneIMEAgentsPolled = Notification.Name("AllInOneIMEAgentsPolled")
     static let allInOneIMEAgentStarted = Notification.Name("AllInOneIMEAgentStarted")
+    static let allInOneIMEAgentReturnsChanged = Notification.Name("AllInOneIMEAgentReturnsChanged")
 }

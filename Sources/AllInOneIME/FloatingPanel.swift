@@ -307,6 +307,7 @@ final class FloatingPanel: ObservableObject {
             if let sessions = note.userInfo?["sessions"] as? [AgentSession] { panel.show(sessions) }
         }
         on(.allInOneIMEAgentStarted) { panel, _ in panel.lookAtTasks(force: true) }
+        on(.allInOneIMEAgentReturnsChanged) { panel, _ in panel.listTasksAgain() }
         on(.allInOneIMEScriptRunsChanged) { panel, _ in panel.scriptRuns = ScriptTasks.shared.background }
         on(NSApplication.didChangeScreenParametersNotification) { panel, _ in panel.closeDropDown() }
         on(.allInOneIMEInterfaceLanguageChanged) { panel, _ in panel.language = UIText.language }
@@ -596,9 +597,7 @@ final class FloatingPanel: ObservableObject {
             if let sessions = self.sessions {
                 let newest = AgentTaskList.newest(sessions)
                 self.replies.keep(only: newest)
-                if !read.isEmpty {
-                    self.tasks = .list(self.taskRows(newest))
-                }
+                if !read.isEmpty { self.listTasksAgain() }
                 if self.readRepliesAgain {
                     self.readRepliesAgain = false
                     self.readReplies(of: newest)
@@ -606,6 +605,8 @@ final class FloatingPanel: ObservableObject {
             }
         }
     }
+
+    private func listTasksAgain() { if let sessions { tasks = .list(taskRows(AgentTaskList.newest(sessions))) } }
 
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)

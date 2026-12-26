@@ -23,6 +23,7 @@ struct PanelWidgetsStateTests {
     @Test func aTaskWhoseResultGoesBackToItsBoxIsListedApart() throws {
         let report = try report()
         #expect(report["state.returning"] == "true", "\(report["output"] ?? "")")
+        #expect(report["returning.changed"] == "true", "the open panel keeps saying what is no longer so: \(report["output"] ?? "")")
     }
 
     @Test func theWeekCardReadsThroughDashboardSources() throws {
@@ -240,6 +241,23 @@ MainActor.assumeIsolated {
         return AgentTaskList.groups(rows).map { $0.rows.map(\.id) } == [["e5f6a7b8"], ["a1b2c3d4"]]
     })
     render(grouped, "returning")
+    returning.sessions = returning.sessions?.map { session in
+        var session = session
+        session.state = "done"
+        return session
+    }
+    grouped.refresh()
+    _ = pump(3) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return rows.allSatisfy { $0.progress == .done }
+    }
+    let looksBefore = returning.agentLooks
+    returning.returns["a1b2c3d4"] = .putIn
+    NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: nil)
+    say("returning.changed", pump(1) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return AgentTaskList.groups(rows).map(\.rows.count) == [2]
+    } && returning.agentLooks == looksBefore)
     grouped.closeDropDown()
     say("height.atOnce", Opened.atItsHeight)
     fflush(stdout)

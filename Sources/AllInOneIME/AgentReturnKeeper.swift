@@ -12,7 +12,11 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
-    private(set) var shown: [String: AgentTaskReturn] = [:]
+    private(set) var shown: [String: AgentTaskReturn] = [:] {
+        didSet {
+            if shown != oldValue { NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: self) }
+        }
+    }
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
     private var hidden: [String: Redaction] = [:]

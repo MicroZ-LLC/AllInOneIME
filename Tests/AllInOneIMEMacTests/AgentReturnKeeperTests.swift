@@ -25,6 +25,7 @@ struct AgentReturnKeeperTests {
         let report = try ControllerOffMainChild.run("agent-other-chat")
         #expect(report["outcome"] == "waiting" && report["inOtherChat"] == "", "\(report)")
         #expect(report["listedInOtherChat"] == "waiting" && report["listed"] == "putIn", "what @tasks says of it: \(report)")
+        #expect(report["changes"] == "working,waiting,putIn", "an open task panel isn't told: \(report)")
         #expect(report["back"] == "B:It timed out.", "the chat's new box isn't the element it was asked in: \(report)")
         #expect(report["filled"] == "1", "the input method wasn't told that the box in front has text now: \(report)")
         #expect(report["caret"] == "13", "what is typed next goes in front of the result: \(report)")
@@ -292,6 +293,7 @@ enum AgentReturnHarness {
         static let keeper = AgentReturnKeeper()
         static var filled = 0
         static var settled = ""
+        static var changes: [String] = []
         static let lastUse = Locked<TimeInterval>(initialState: 60)
         static var sinceLastUse: TimeInterval {
             get { lastUse.withLock { $0 } }
@@ -354,6 +356,9 @@ enum AgentReturnHarness {
                                                usedWithin: { seconds in pressed.withLock { $0 } || lastUse.withLock { $0 < seconds } },
                                                now: { Date().addingTimeInterval(later) }, filled: { filled += 1 })
             keeper.settled = { id, notPutIn in if id == "task" { settled = notPutIn.map { "told " + $0 } ?? "in" } }
+            _ = NotificationCenter.default.addObserver(forName: .allInOneIMEAgentReturnsChanged, object: keeper, queue: .main) { _ in
+                MainActor.assumeIsolated { changes.append(listed) }
+            }
             boxes.set("A", ann)
             boxes.focus("A")
             guard let place = AgentPlace(app: slack, place: ann, pane: .chat("D024BE91L", in: "T024BE7LD")) else { return say("place", "none") }
@@ -427,6 +432,7 @@ enum AgentReturnHarness {
             say("settled", settled)
             say("watching", keeper.isWatching)
             say("listed", listed)
+            say("changes", changes.joined(separator: ","))
         }
 
         static var listed: String { keeper.shown["task"].map { "\($0.stage)" } ?? "none" }
