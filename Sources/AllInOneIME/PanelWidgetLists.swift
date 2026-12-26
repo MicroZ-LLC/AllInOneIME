@@ -178,11 +178,15 @@ struct TasksWidget: View {
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 7) { groups(shown) }
                 }
-                .frame(height: CGFloat(AgentTaskList.shown) * 40)
+                .frame(height: CGFloat(AgentTaskList.shown) * 40 + headingsHeight(shown))
             } else {
                 groups(shown)
             }
         }
+    }
+
+    private func headingsHeight(_ rows: [AgentTaskRow]) -> CGFloat {
+        CGFloat(AgentTaskList.groups(rows).count { $0.title != nil }) * 21
     }
 
     private func groups(_ rows: [AgentTaskRow]) -> some View {
