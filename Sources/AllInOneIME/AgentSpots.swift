@@ -10,13 +10,13 @@ struct AgentSpot: Sendable {
 }
 
 struct AgentSpotReaders: Sendable {
-    var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    var frontmost: @MainActor @Sendable () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var surroundings: @Sendable (AgentSpot) -> AgentSpotAccess.Surroundings? = { AgentSpotAccess.surroundings(of: $0) }
     var isOnScreen: @Sendable (AgentSpot) -> Bool = { AgentSpotAccess.isOnScreen($0) }
-    var openLink: @MainActor (URL, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { link, done in
+    var openLink: @MainActor @Sendable (URL, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { link, done in
         NSWorkspace.shared.openWithoutWaiting(link, failed: { done(false) }, opened: { done(true) })
     }
-    var openApp: @MainActor (_ app: String, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { app, done in
+    var openApp: @MainActor @Sendable (_ app: String, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { app, done in
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return done(false) }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
             let opened = error == nil
@@ -24,8 +24,8 @@ struct AgentSpotReaders: Sendable {
         }
     }
     var goBack: @Sendable (AgentSpot) async -> AgentSpotAccess.Reached = { await AgentSpotAccess.goBack(to: $0) }
-    var load: @MainActor () -> Data? = { UserDefaults.standard.data(forKey: AgentSpots.key) }
-    var store: @MainActor (Data) -> Void = { UserDefaults.standard.set($0, forKey: AgentSpots.key) }
+    var load: @MainActor @Sendable () -> Data? = { UserDefaults.standard.data(forKey: AgentSpots.key) }
+    var store: @MainActor @Sendable (Data) -> Void = { UserDefaults.standard.set($0, forKey: AgentSpots.key) }
 }
 
 @MainActor

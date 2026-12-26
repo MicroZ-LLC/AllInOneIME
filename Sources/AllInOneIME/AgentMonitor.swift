@@ -100,7 +100,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func list() async throws -> [(session: AgentSession, reply: String?)] {
         lookOftenAgain()
         let output = try await Self.run(claude, ClaudeAgents.listArguments)
-        let sessions = newest(ClaudeAgents.sessions(from: Data(output.utf8)))
+        let sessions = newest(await ClaudeAgents.currentSessions(from: output))
         let known = replies.known
         let read = await Task.detached(priority: .userInitiated) { AgentReplyCache.readChanged(sessions, known: known) }.value
         replies.store(read)
@@ -176,7 +176,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             let output = try? await Self.run(claude, ClaudeAgents.listArguments)
             self.isUnanswered = output == nil
             guard let output else { return }
-            let sessions = ClaudeAgents.sessions(from: Data(output.utf8))
+            let sessions = await ClaudeAgents.currentSessions(from: output)
             self.seen = self.newest(sessions)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             let events = self.watch.update(with: sessions)
