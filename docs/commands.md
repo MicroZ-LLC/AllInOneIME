@@ -225,6 +225,14 @@ selection (the selected text still there afterwards, the result not) is remember
 used again; Settings → More Settings → Privacy → Learned… lists it, and Forget lets it try again.
 `"useSelection": false` in the config turns it off in every app.
 
+Pinyin typed while the input was still English turns back into Chinese the same way: select the letters
+(`womingtiandao`) and press the magic key. The first row says "Turn into Chinese: 我明天到"; ⏎ replaces the letters, Esc
+leaves them, and typing goes on to today's rows. It is worked out on this Mac with your Chinese dictionary, never sent to
+an AI, so the row is there in apps with No AI too, and Rime learns nothing from it. The row shows only when the whole
+selection is full pinyin of two or more syllables, at most 100 letters, with single spaces or `'` between syllables if you
+like, and isn't English words (`banana`, `women`): anything else in it, such as a digit, punctuation or a capital after
+the first letter, and there is no such row. It needs Chinese among the input languages with Full pinyin.
+
 ## AI commands in one conversation (new)
 
 `@improve`, `@translate`, your own prompt commands and prompt plugins are **AI commands**: a name and a prompt. Each runs
