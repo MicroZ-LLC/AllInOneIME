@@ -28,6 +28,11 @@ struct SelectionReplacedInAPageTests {
         #expect(report["text"] == "ok woxiangchifan then", "the selected text is gone: \(report)")
     }
 
+    @Test func aCodeEditorKeepsTheResult() throws {
+        let report = try ControllerOffMainChild.run("replace-com.microsoft.VSCode")
+        #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
+    }
+
     @Test func aSelectionThatMovedMeanwhileIsStillReplacedWhereItWas() throws {
         let report = try ControllerOffMainChild.run("replace-moved")
         #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
@@ -44,7 +49,7 @@ enum SelectionReplacedHarness {
         let app: String
         var text: String
         var selection: NSRange
-        var selectsItsOldRangeAgain: Bool { app == "com.google.Chrome" || app == "com.tinyspeck.slackmacgap" }
+        var selectsItsOldRangeAgain: Bool { ["com.google.Chrome", "com.tinyspeck.slackmacgap", "com.microsoft.VSCode"].contains(app) }
         var marksOverItsSelection: Bool { app == "com.microsoft.VSCode" }
         var tellsItsText = true
         var marked: NSRange?
