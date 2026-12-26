@@ -35,7 +35,10 @@ extension AllInOneIMEInputController {
         guard Self.pointerMonitor == nil else { return }
         Self.pointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { event in
             let location = event.cgEvent?.location
-            MainActor.assumeIsolated { Self.pointerOwner?.pointerDown(at: location) }
+            MainActor.assumeIsolated {
+                AgentReturnKeeper.shared.clicked()
+                Self.pointerOwner?.pointerDown(at: location)
+            }
         }
     }
 

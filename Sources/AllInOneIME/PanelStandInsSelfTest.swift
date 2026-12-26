@@ -14,6 +14,7 @@ final class PanelStandIns {
     var reminders: [RemindersBridge.Reminder] = []
     var sessions: [AgentSession]? = []
     var replies: [String: String] = [:]
+    var returns: [String: AgentTaskReturn] = [:]
     var monitorWatching = false
     var autocomplete = false
     var commandTrigger = "@"
@@ -75,6 +76,7 @@ final class PanelStandIns {
             openAgent: { self.openedAgents.append($0) },
             defaults: defaults,
             now: { self.now })
+        sources.returns = { self.returns[$0] }
         sources.autocompleteOn = { self.autocomplete }
         sources.setAutocomplete = { self.autocomplete = $0; return $0 }
         sources.autocompleteSummary = { nil }
