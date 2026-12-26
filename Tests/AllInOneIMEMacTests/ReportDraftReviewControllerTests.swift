@@ -19,6 +19,13 @@ struct ReportDraftReviewControllerTests {
         #expect(report["cancelled"] == "true", "\(report)")
     }
 
+    @Test func theSheetKeepsTheReportUntilGitHubsPageOpens() throws {
+        let report = try Review076SecondPassChild.run("report-sheet-opens-github")
+        #expect(report["failed"] == "notOpened|the panel is stuck|true", "\(report)")
+        #expect(report["opened"] == "true|true", "\(report)")
+        #expect(report["asked"] == "2|1", "\(report)")
+    }
+
     @Test func anEarlierReportsWaitOpensNoLaterPage() throws {
         let report = try Review076SecondPassChild.run("report-pages-wait-ends")
         #expect(report["opened"] == "first,second", "a page opened before its window was taken: \(report)")

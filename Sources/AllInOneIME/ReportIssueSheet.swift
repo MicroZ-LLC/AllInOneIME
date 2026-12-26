@@ -27,12 +27,17 @@ final class SettingsReportDraft: ObservableObject {
     private var task: Task<Void, Never>?
     private var sending: Task<Void, Never>?
     var deliver: ReportDelivery.Send = { try await ReportDelivery.send($0) }
+    var openPage: @MainActor (URL, _ finished: @escaping @MainActor @Sendable (_ opened: Bool) -> Void) -> Void = { url, finished in
+        NSWorkspace.shared.openWithoutWaiting(url, failed: { finished(false) }, opened: { finished(true) })
+    }
 
     enum Delivery {
         case ready
         case sending
         case failed
         case tooManyToday
+        case opening
+        case notOpened
         case sent
     }
 
@@ -79,7 +84,7 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     var canSend: Bool {
-        guard delivery != .sending, delivery != .sent, let outgoing else { return false }
+        guard !isLeaving, delivery != .sent, let outgoing else { return false }
         return !isWriting || !outgoing.sentence.isEmpty
     }
 
@@ -111,10 +116,14 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     func open() {
-        guard mayLeave(), let report = outgoing else { return }
+        guard canSend, mayLeave(), let report = outgoing else { return }
+        stopWriting()
+        delivery = .opening
         ReportPictures.copyOwnWindow(SettingsWindow.shared.window?.contentView)
-        NSWorkspace.shared.openWithoutWaiting(report.url)
-        cancel()
+        openPage(report.url) { [weak self] opened in
+            guard let self, delivery == .opening else { return }
+            if opened { cancel() } else { delivery = .notOpened }
+        }
     }
 
     func cancel() {
@@ -129,6 +138,7 @@ final class SettingsReportDraft: ObservableObject {
     }
 
     var isWriting: Bool { writing != nil }
+    var isLeaving: Bool { delivery == .sending || delivery == .opening }
 }
 
 struct ReportIssueSheet: View {
@@ -142,7 +152,7 @@ struct ReportIssueSheet: View {
                 TextField(tr("哪里不对？写一两句，什么语言都行（可不填）", "What went wrong? A sentence or two, in any language (optional)"),
                           text: $draft.words, axis: .vertical)
                     .lineLimit(2...5)
-                    .disabled(draft.delivery == .sending)
+                    .disabled(draft.isLeaving)
                 ScrollView { content.frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 240)
                 Divider()
                 Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前报告不会发给我们；如果由你选的 AI 写草稿，它会先拿到这些信息。",
@@ -168,6 +178,9 @@ struct ReportIssueSheet: View {
         case .tooManyToday:
             return tr("没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
                       "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way.")
+        case .notOpened:
+            return tr("没有打开 GitHub 页面。再试一次，或复制报告用别的方式发给我们。",
+                      "The GitHub page didn't open. Try again, or copy the report and send it another way.")
         default:
             return nil
         }
@@ -204,11 +217,11 @@ struct ReportIssueSheet: View {
                 .disabled(!draft.canSend)
                 .help(tr("要有 GitHub 账号。截图会复制到剪贴板，在 GitHub 页面上按 ⌘V 贴上。",
                          "Needs a GitHub account. A screenshot goes on the clipboard: press ⌘V on the GitHub page."))
-            if draft.delivery == .failed || draft.delivery == .tooManyToday {
+            if problem != nil, !draft.heldBySecureInput {
                 Button(tr("复制报告", "Copy the Report")) { draft.copy() }
             }
             Spacer()
-            if draft.delivery == .sending { ProgressView().controlSize(.small) }
+            if draft.isLeaving { ProgressView().controlSize(.small) }
             Button(tr("取消", "Cancel")) { draft.cancel() }.keyboardShortcut(.cancelAction)
             Button(tr("发送", "Send")) { draft.send() }.keyboardShortcut(.defaultAction).disabled(!draft.canSend)
         }

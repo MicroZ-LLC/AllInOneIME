@@ -6,6 +6,7 @@ enum ReportDraftReviewChild {
     final class ReportPages {
         var opened: [String] = []
         var secondTaken = false
+        var opens = false
     }
 
     /// The front window `ReportPictures.copy` takes (`takeWindow`): given once `released`; `taken`, how many were.
@@ -68,6 +69,33 @@ enum ReportDraftReviewChild {
             say("sent", sent.withLock { "\($0.count)|\(Set($0.map(\.body)).count)|\($0[0].title)" })
             draft.cancel()
             say("cancelled", draft.report == nil && draft.words.isEmpty)
+        }
+
+        static func reportSheetOpensGitHub() {
+            _ = NSApplication.shared
+            var config = Config.default
+            config.uiLanguage = "en"
+            config.clipboardHistory = false
+            config.appProfiles = ["com.example.notes": AppProfile(noAI: true)]
+            write(config, to: home.appendingPathComponent("config.json"))
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            ReportPictures.pasteboard = pasteboard
+            SecureInput.probe = { nil }
+            let pages = ReportPages()
+            let draft = SettingsReportDraft.shared
+            draft.openPage = { url, finished in
+                pages.opened.append(url.absoluteString)
+                finished(pages.opens)
+            }
+            draft.start(config: config, frontApp: "com.example.notes")
+            draft.words = "the panel is stuck"
+            draft.open()
+            say("failed", "\(draft.delivery)|\(draft.words)|\(draft.canSend)")
+            pages.opens = true
+            draft.open()
+            say("opened", "\(draft.report == nil)|\(draft.words.isEmpty)")
+            say("asked", "\(pages.opened.count)|\(Set(pages.opened).count)")
         }
 
         /// Two reports, each with no panel (the front window taken: `ReportPictures.taking`, `whenTaken`): the first's
@@ -170,6 +198,7 @@ enum ReportDraftReviewChild {
             switch way {
             case "report-sheet-for-app": reportSheetForApp()
             case "report-sheet-sends": reportSheetSends()
+            case "report-sheet-opens-github": reportSheetOpensGitHub()
             case "report-menu-in-field": reportMenu(active: true, field: P2Field())
             // The third review: the controller typed in last, no client now (activated with none).
             case "report-menu-no-client": reportMenu(active: true, field: nil)

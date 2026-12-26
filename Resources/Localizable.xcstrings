@@ -23139,6 +23139,53 @@
         }
       }
     },
+    "The GitHub page didn't open. Try again, or copy the report and send it another way." : {
+      "comment" : "没有打开 GitHub 页面。再试一次，或复制报告用别的方式发给我们。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die GitHub-Seite wurde nicht geöffnet. Versuche es erneut, oder kopiere den Bericht und sende ihn anders."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página de GitHub no se ha abierto. Inténtalo de nuevo, o copia el informe y envíalo de otra forma."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page GitHub ne s’est pas ouverte. Réessayez, ou copiez le rapport pour l’envoyer autrement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubのページを開けませんでした。もう一度試すか、レポートをコピーして別の方法で送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 페이지가 열리지 않았습니다. 다시 시도하거나 보고서를 복사해 다른 방법으로 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A página do GitHub não abriu. Tente de novo, ou copie o relatório e envie de outra forma."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有打開 GitHub 頁面。再試一次，或拷貝報告用其他方式傳送給我們。"
+          }
+        }
+      }
+    },
     "It wasn't sent. Check the network and try again, or copy the report and send it another way." : {
       "comment" : "没有发出去。检查网络后再试，或复制报告用别的方式发给我们。",
       "localizations" : {
