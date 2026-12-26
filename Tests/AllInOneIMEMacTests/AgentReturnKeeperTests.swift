@@ -25,7 +25,7 @@ struct AgentReturnKeeperTests {
     @Test func aBoxWhoseAddressHasOnlyJustChangedGetsNothingYet() throws {
         let report = try ControllerOffMainChild.run("agent-address-ahead")
         #expect(report["outcome"] == "waiting" && report["atOnce"] == "", "the box may still be the other Ann's: \(report)")
-        #expect(report["settled"] == "A:It timed out.", "\(report)")
+        #expect(report["onceOpen"] == "A:It timed out.", "\(report)")
     }
 
     @Test func whatIsTypedWhileTheResultComesInKeepsItsCaret() throws {
@@ -593,7 +593,7 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             say("atOnce", boxes.written)
             wait { while boxes.written.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
-            say("settled", boxes.written)
+            say("onceOpen", boxes.written)
         }
 
         static func otherChat() {
