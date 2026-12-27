@@ -38,9 +38,10 @@ extension CandidateView {
     func placeRing() {
         guard let ring = ringView else { return }
         guard let button = settingsFrame else { return ringShown(false) }
+        ring.alphaValue = keptFooter == nil ? 1 : KeptCommandPanel.footerAlpha
         guard !ring.isHidden else { return ring.still() }
         ring.frame = SettingsRingView.frame(for: Self.settingsWord, button: button)
-        ring.show(Self.settingsWord, dark: isDark, moves: !Self.reducesMotion)
+        ring.show(Self.settingsWord, dark: isDark, moves: keptFooter == nil && !Self.reducesMotion)
         ring.open(hoveredSettings)
     }
 

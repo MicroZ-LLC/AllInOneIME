@@ -1088,6 +1088,7 @@ private enum LayoutChild {
             let panel = CandidatePanel(), kept = KeptCommandPanel.shared
             var command = column(["Add to Reminders", "Translate"])
             command.input = PanelModel.Input(text: "@reminder tomorrow at 3", caret: 23)
+            command.showsSettings = true
             panel.show(command, anchor: anchor)
             let alone = panel.frame, line = inputLine(panel)
             expect(!kept.isShown && line != nil, "\(place), no list: one panel")
@@ -1100,6 +1101,8 @@ private enum LayoutChild {
             guard let stays = kept.frame else { return expect(false, "\(place): the command's panel is kept") }
             expect(kept.panel.isVisible && kept.panel.view.model.input == command.input, "\(place): what was typed is still shown")
             expect(kept.panel.view.model.footer == command.footer, "\(place): its footer stays, dimmed")
+            expect(panel.view.ringView == nil && kept.panel.view.ringView.map { $0.alphaValue < 1 && !$0.isMoving } ?? false,
+                   "\(place): the settings button's ring dims with it and stands still")
             expect(stays == alone && inputLine(kept.panel) == line, "\(place): it didn't move: \(stays) / \(alone)")
             expect(!panel.frame.intersects(stays) && !panel.frame.intersects(anchor), "\(place): the list covers neither: \(panel.frame) / \(stays)")
             expect(panel.view.model.rows.map(\.text) == ["gamma", "beta"], "\(place): the panel with the keys is the list")
@@ -1111,6 +1114,7 @@ private enum LayoutChild {
 
             panel.show(command, anchor: anchor)
             expect(!kept.isShown && !kept.panel.isVisible && panel.frame == alone, "\(place), closed: the command where it was: \(panel.frame) / \(alone)")
+            expect(panel.view.ringView?.alphaValue == 1, "\(place), closed: its settings button is bright again")
             panel.show(list, anchor: anchor)
             panel.hide()
             expect(!kept.isShown && !kept.panel.isVisible, "\(place), hidden: both go")
