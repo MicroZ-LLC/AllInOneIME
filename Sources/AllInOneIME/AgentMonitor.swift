@@ -109,7 +109,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
         watch.add(AgentWatch.Task(id: id, prompt: AgentPlace.question(in: prompt)))
         save()
-        lookFromNowOn()
+        schedule()
         NotificationCenter.default.post(name: .allInOneIMEAgentStarted, object: self, userInfo: ["id": id])
         log.notice("background task \(id, privacy: .public) started")
         return id
@@ -140,7 +140,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     var looksNext: Date? { timer?.fireDate }
 
-    var isWatching: Bool { timer != nil && currentInterval == Self.interval }
+    var isWatching: Bool { looksNext != nil && currentInterval == Self.interval }
 
     func prompt(for id: String) -> String? { watch.tasks.first { $0.id == id }?.prompt }
 
@@ -211,12 +211,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func lookOftenAgain() {
-        if waitingLooks > 0 { lookFromNowOn() }
-    }
-
-    private func lookFromNowOn() {
+        guard waitingLooks > 0 else { return }
         waitingLooks = 0
-        if let looksNext, looksNext.timeIntervalSinceNow <= currentInterval { return }
         timer?.invalidate()
         timer = nil
         schedule()
