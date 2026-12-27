@@ -162,10 +162,9 @@ extension CandidatePanel {
 
     func placeBothPanels(at anchor: NSRect) {
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
-        if KeptCommandPanel.shared.gaveWayAt != nil { _ = keepCommandPanel(view.model, anchor: anchor, appearing: false) }
+        _ = keepCommandPanel(view.model, anchor: anchor, appearing: false)
         fitBesideCommand(at: anchor)
         let (nextFrame, side) = placement(at: anchor)
-        if KeptCommandPanel.shared.isShown { placeCommandPanel(at: anchor) }
         view.side = side
         setFrame(nextFrame, display: true)
     }

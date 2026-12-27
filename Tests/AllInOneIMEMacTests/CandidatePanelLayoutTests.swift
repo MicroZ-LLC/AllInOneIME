@@ -1054,10 +1054,12 @@ private enum LayoutChild {
             NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
             RunLoop.main.run(until: Date().addingTimeInterval(1))
             expect(kept.frame.map { !$0.intersects(panel.frame) } ?? false, "the display grew: the command is back")
-            let placed = panel.frame
+            let placed = panel.frame, commandPlaced = kept.frame
             panel.setFrameOrigin(NSPoint(x: screen.maxX - 30, y: placed.minY))
+            kept.panel.view.screenHeight = 200
             NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
             RunLoop.main.run(until: Date().addingTimeInterval(1))
+            expect(kept.panel.view.screenHeight == screen.height && kept.frame == commandPlaced, "the command is as tall as this display lets it")
             expect(panel.frame == placed, "the display shrank under the list: back on it whole: \(panel.frame) / \(placed)")
             panel.show(list, anchor: middle)
             panel.hide()
