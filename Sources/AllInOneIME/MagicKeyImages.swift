@@ -39,7 +39,8 @@ enum MagicKeyImages {
         let spotlight = MagicChordTaker(kind: .systemHotkey(ids: [64]), name: SymbolicHotkeys.displayName(id: 64, language: language))
         let notASymbol = Config.CommandTriggerProblem.notASymbol.message(typed: "a", language: language)
         let outlook = MagicChordTaker(kind: .app(bundleID: "com.microsoft.Outlook"), name: "Microsoft Outlook (Work Profile)")
-        let contoso = MagicChordTaker(kind: .app(bundleID: "com.contoso.remotedesktop"), name: "Contoso Remote Desktop Connection Manager Enterprise")
+        let contoso = MagicChordTaker(
+            kind: .app(bundleID: "com.contoso.remotedesktop"), name: "Contoso Remote Desktop Connection Manager Enterprise")
         let inputSource = MagicChordTaker(kind: .systemHotkey(ids: [60]), name: SymbolicHotkeys.displayName(id: 60, language: language))
         func refused(_ problem: MagicChordProblem, _ chord: KeyShortcut, takers: [MagicChordTaker] = []) -> Shot {
             let text = problem.message(chord, language: language)
@@ -68,8 +69,10 @@ enum MagicKeyImages {
         return cards + states + verdicts
     }
 
-    private static func cardShots(spotlight: MagicChordTaker, outlook: MagicChordTaker, contoso: MagicChordTaker,
-                                  inputSource: MagicChordTaker) -> [Shot] {
+    private static func cardShots(
+        spotlight: MagicChordTaker, outlook: MagicChordTaker, contoso: MagicChordTaker,
+        inputSource: MagicChordTaker
+    ) -> [Shot] {
         [
             Shot(name: "card-character", chord: nil, card: true),
             Shot(name: "card-chord", chord: MagicChord.recommended, card: true),
@@ -101,23 +104,29 @@ enum MagicKeyImages {
         }
     }
 
-    private static func verdictShot(_ name: String, chord: KeyShortcut, text: String, check: MagicChordCheck, takers: [MagicChordTaker]) -> Shot {
+    private static func verdictShot(_ name: String, chord: KeyShortcut, text: String, check: MagicChordCheck, takers: [MagicChordTaker])
+        -> Shot
+    {
         let verdict = MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: MagicKeyFlow.buttons(for: check), opens: nil)
         return Shot(name: name, chord: nil, stage: .verdict(verdict), takers: takers)
     }
 
     private static func nothingArrived(language: String) -> Shot {
-        let verdict = MagicKeyVerdict(chord: nil, text: MagicKeyText.nothingArrived(language: language), isProblem: true,
-                                      buttons: [.tryAnother], opens: nil)
+        let verdict = MagicKeyVerdict(
+            chord: nil, text: MagicKeyText.nothingArrived(language: language), isProblem: true,
+            buttons: [.tryAnother], opens: nil)
         return Shot(name: "popover-nothing-arrived", chord: nil, stage: .verdict(verdict))
     }
 
     private static func turnOffFailed(_ spotlight: MagicChordTaker, language: String) -> Shot {
-        let text = ChordInlineText.fitting(spotlight.name, width: MagicKeyLayout.popoverWarningLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
+        let text = ChordInlineText.fitting(
+            spotlight.name, width: MagicKeyLayout.popoverWarningLineWidth, fontSize: MagicKeyLayout.problemFontSize
+        ) {
             MagicKeyText.turnOffFailed(chord: commandSpace, names: $0, language: language)
         }
-        let verdict = MagicKeyVerdict(chord: commandSpace, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts, saved: true,
-                                      warning: true)
+        let verdict = MagicKeyVerdict(
+            chord: commandSpace, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts, saved: true,
+            warning: true)
         return Shot(name: "popover-turn-off-failed", chord: commandSpace, stage: .verdict(verdict))
     }
 
@@ -131,11 +140,13 @@ enum MagicKeyImages {
         dialog.stage = shot.stage
         dialog.recommendedTakers = shot.takers
         if shot.card {
-            SettingsPageImages.render(Form { MagicKeyCard(model: model) }.formStyle(.grouped), size: cardSize, to: url, appearance: appearance)
+            SettingsPageImages.render(
+                Form { MagicKeyCard(model: model) }.formStyle(.grouped), size: cardSize, to: url, appearance: appearance)
         } else {
             let fitting = NSHostingView(rootView: MagicKeyPopover(dialog: dialog)).fittingSize
-            SettingsPageImages.render(MagicKeyPopover(dialog: dialog).frame(maxHeight: .infinity, alignment: .top),
-                                      size: fitting, to: url, appearance: appearance)
+            SettingsPageImages.render(
+                MagicKeyPopover(dialog: dialog).frame(maxHeight: .infinity, alignment: .top),
+                size: fitting, to: url, appearance: appearance)
         }
     }
 }

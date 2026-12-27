@@ -76,7 +76,9 @@ final class PluginStageModel: ObservableObject {
         }
     }
 
-    nonisolated static func runPlugin(_ plugin: InstalledPlugin, _ text: String, _ config: Config) async -> Result<String, PluginStage.Failure> {
+    nonisolated static func runPlugin(_ plugin: InstalledPlugin, _ text: String, _ config: Config) async -> Result<
+        String, PluginStage.Failure
+    > {
         do {
             return .success(try await output(of: plugin, text, config))
         } catch {
@@ -93,12 +95,14 @@ final class PluginStageModel: ObservableObject {
 
     private nonisolated static func output(of plugin: InstalledPlugin, _ text: String, _ config: Config) async throws -> String {
         if plugin.manifest.type == .prompt {
-            let command = CustomCommand(name: plugin.name, type: .prompt, summary: plugin.manifest.summary?.en, prompt: plugin.manifest.prompt,
-                                        ascii: plugin.manifest.ascii)
+            let command = CustomCommand(
+                name: plugin.name, type: .prompt, summary: plugin.manifest.summary?.en, prompt: plugin.manifest.prompt,
+                ascii: plugin.manifest.ascii)
             return try await CommandTrial.run(command, sample: text) { try await CommandTrial.ask($0, sample: $1, config: config) }
         }
         var shown = ""
-        let updates = PluginRunner.run(plugin, input: text, language: config.inputLanguages.first, preferences: { SuggestionsShared.pluginPreferences(plugin) })
+        let updates = PluginRunner.run(
+            plugin, input: text, language: config.inputLanguages.first, preferences: { SuggestionsShared.pluginPreferences(plugin) })
         for try await update in updates where update.isFinal {
             shown = update.result.versions.map(\.text).joined(separator: "\n")
         }

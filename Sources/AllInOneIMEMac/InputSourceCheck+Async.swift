@@ -8,12 +8,14 @@ extension InputSourceCheck {
     }
 
     public static func system(id: String, bundle: URL?) -> InputSourceCheck {
-        InputSourceCheck(id: id, state: { state(of: id) }, register: {
-            guard let bundle, onMain({ TISRegisterInputSource(bundle as CFURL) == noErr }) else { return }
-            let deadline = Date().addingTimeInterval(2)
-            // swiftlint:disable:next blocking_call - the check's queue or the identity cleanup's
-            while onMain({ source(id) == nil }), Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
-        })
+        InputSourceCheck(
+            id: id, state: { state(of: id) },
+            register: {
+                guard let bundle, onMain({ TISRegisterInputSource(bundle as CFURL) == noErr }) else { return }
+                let deadline = Date().addingTimeInterval(2)
+                // swiftlint:disable:next blocking_call - the check's queue or the identity cleanup's
+                while onMain({ source(id) == nil }), Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+            })
     }
 
     static func onMain<T>(_ body: () -> T) -> T {

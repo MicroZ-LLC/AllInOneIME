@@ -30,7 +30,9 @@ extension AllInOneIMEInputController {
         settings.target = self
         menu.addItem(settings)
         menu.addItem(.separator())
-        let model = config.map { tr("模型：", "Model: ") + ($0.settings(for: $0.provider).model ?? "") } ?? tr("配置文件有误", "The config file has an error")
+        let model =
+            config.map { tr("模型：", "Model: ") + ($0.settings(for: $0.provider).model ?? "") }
+            ?? tr("配置文件有误", "The config file has an error")
         let info = NSMenuItem(title: model, action: nil, keyEquivalent: "")
         info.isEnabled = false
         menu.addItem(info)
@@ -38,8 +40,9 @@ extension AllInOneIMEInputController {
         menu.addItem(.separator())
         let current = config ?? .default
         let named = { (language: OutputLanguage) in UIText.name(language, typing: current.typedChinese) }
-        let outputItem = NSMenuItem(title: tr("翻译成：", "Translate to: ") + current.outputLanguages.map(named).joined(separator: tr("、", ", ")),
-                                    action: nil, keyEquivalent: "")
+        let outputItem = NSMenuItem(
+            title: tr("翻译成：", "Translate to: ") + current.outputLanguages.map(named).joined(separator: tr("、", ", ")),
+            action: nil, keyEquivalent: "")
         let outputs = NSMenu()
         for language in current.outputLanguages {
             let item = NSMenuItem(title: named(language), action: #selector(setOutputLanguage(_:)), keyEquivalent: "")
@@ -50,7 +53,8 @@ extension AllInOneIMEInputController {
             outputs.addItem(item)
         }
         outputs.addItem(.separator())
-        let addOutput = NSMenuItem(title: tr("添加 / 排序语言…", "Add or Reorder Languages…"), action: #selector(showPreferences(_:)), keyEquivalent: "")
+        let addOutput = NSMenuItem(
+            title: tr("添加 / 排序语言…", "Add or Reorder Languages…"), action: #selector(showPreferences(_:)), keyEquivalent: "")
         addOutput.target = self
         addOutput.representedObject = SettingsSpot.outputLanguages.rawValue
         outputs.addItem(addOutput)
@@ -61,18 +65,20 @@ extension AllInOneIMEInputController {
         let inputNames = current.inputs.map {
             SessionText.inputName($0, language: UIText.language, coding: coding, chinese: current.typedChinese)
         }
-        let inputItem = NSMenuItem(title: tr("输入：", "Input: ") + inputNames.joined(separator: " + "),
-                                   action: nil, keyEquivalent: "")
+        let inputItem = NSMenuItem(
+            title: tr("输入：", "Input: ") + inputNames.joined(separator: " + "),
+            action: nil, keyEquivalent: "")
         let inputs = NSMenu()
         for language in current.inputLanguages {
             inputs.addItem(inputChoice(language, current: current, canChange: config != nil))
         }
         inputs.addItem(.separator())
         if current.inputs.count > 1 {
-            let switchNote = NSMenuItem(title: current.switchKey == .capsLock
-                                            ? tr("✓ 是默认；大写锁定键切换", "✓ is the default; Caps Lock switches")
-                                            : tr("✓ 是默认；Shift 切换", "✓ is the default; Shift switches"),
-                                        action: nil, keyEquivalent: "")
+            let switchNote = NSMenuItem(
+                title: current.switchKey == .capsLock
+                    ? tr("✓ 是默认；大写锁定键切换", "✓ is the default; Caps Lock switches")
+                    : tr("✓ 是默认；Shift 切换", "✓ is the default; Shift switches"),
+                action: nil, keyEquivalent: "")
             switchNote.isEnabled = false
             inputs.addItem(switchNote)
         }
@@ -85,8 +91,9 @@ extension AllInOneIMEInputController {
         menu.addItem(inputItem)
         if let appItem = appMenuItem(config: config, app: activeApp ?? appID) { menu.addItem(appItem) }
         menu.addItem(.separator())
-        let rimeDir = NSMenuItem(title: tr("打开 Rime 用户目录", "Open Rime User Folder"), action: #selector(openRimeDirectory(_:)),
-                                 keyEquivalent: "")
+        let rimeDir = NSMenuItem(
+            title: tr("打开 Rime 用户目录", "Open Rime User Folder"), action: #selector(openRimeDirectory(_:)),
+            keyEquivalent: "")
         rimeDir.target = self
         menu.addItem(rimeDir)
         let deploy = NSMenuItem(title: tr("重新部署词库", "Redeploy Dictionaries"), action: #selector(redeploy(_:)), keyEquivalent: "")
@@ -97,8 +104,9 @@ extension AllInOneIMEInputController {
         report.target = self
         menu.addItem(report)
         let newer = UpdateController.shared.available?.version
-        let update = NSMenuItem(title: newer.map { tr("更新到 \($0)…", "Update to \($0)…") } ?? tr("检查更新…", "Check for Updates…"),
-                                action: #selector(checkForUpdates(_:)), keyEquivalent: "")
+        let update = NSMenuItem(
+            title: newer.map { tr("更新到 \($0)…", "Update to \($0)…") } ?? tr("检查更新…", "Check for Updates…"),
+            action: #selector(checkForUpdates(_:)), keyEquivalent: "")
         update.target = self
         menu.addItem(update)
         return menu
@@ -155,11 +163,14 @@ extension AllInOneIMEInputController {
         let shown = AutocompleteSwitch.shown(config ?? .default)
         var items: [NSMenuItem] = []
         let model = Provider.hosted.displayName
-        let autocomplete = NSMenuItem(title: tr("续写（Beta） · \(model)", "Autocomplete (Beta) · \(model)"), action: #selector(toggleAutocomplete(_:)), keyEquivalent: "")
+        let autocomplete = NSMenuItem(
+            title: tr("续写（Beta） · \(model)", "Autocomplete (Beta) · \(model)"), action: #selector(toggleAutocomplete(_:)), keyEquivalent: ""
+        )
         autocomplete.target = self
         autocomplete.state = shown.on ? .on : .off
         autocomplete.isEnabled = config != nil && shown.available
-        autocomplete.toolTip = AutocompleteSwitch.store.metrics.summary(language: UIText.language)
+        autocomplete.toolTip =
+            AutocompleteSwitch.store.metrics.summary(language: UIText.language)
             ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         items.append(autocomplete)
         for line in AutocompleteSwitch.lineItems(shown, config ?? .default) {
@@ -204,16 +215,20 @@ extension AllInOneIMEInputController {
         let config = LiveConfig.currentIfValid
         let current = config ?? .default
         guard let coding = current.codingLanguage,
-              let inputs = menu.items.lazy.compactMap(\.submenu).first(where: { $0.items.contains { $0.action == #selector(setDefaultInput(_:)) } }),
-              let last = inputs.items.lastIndex(where: { $0.action == #selector(setDefaultInput(_:)) }) else { return menu }
+            let inputs = menu.items.lazy.compactMap(\.submenu).first(where: {
+                $0.items.contains { $0.action == #selector(setDefaultInput(_:)) }
+            }),
+            let last = inputs.items.lastIndex(where: { $0.action == #selector(setDefaultInput(_:)) })
+        else { return menu }
         let code = NSMenuItem(title: AppProfileText.inputName(.code, current), action: nil, keyEquivalent: "")
         code.image = NSImage(systemSymbolName: "curlybraces", accessibilityDescription: nil)
         let languages = NSMenu()
         let packs = CodingPackManager.shared
         for offered in CodingLanguagePack.choices(current, installed: packs.installed) {
             let installed = packs.installed.contains { $0.language == offered.language }
-            let item = NSMenuItem(title: offered.title + (installed ? "" : tr("（下载语言包）", " (downloads a language pack)")),
-                                  action: #selector(setCodingLanguage(_:)), keyEquivalent: "")
+            let item = NSMenuItem(
+                title: offered.title + (installed ? "" : tr("（下载语言包）", " (downloads a language pack)")),
+                action: #selector(setCodingLanguage(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = offered.language
             item.state = offered.language == coding ? .on : .off
@@ -235,8 +250,9 @@ extension AllInOneIMEInputController {
             let packs = CodingPackManager.shared
             if !packs.installed.contains(where: { $0.language == language }) {
                 let title = AppProfileText.codingTitle(language)
-                showNotice(tr("正在下载 \(title) 编程语言包，好了就切到代码（\(title)）", "Downloading the \(title) coding pack: Code is in \(title) once it's in"),
-                           client: nil)
+                showNotice(
+                    tr("正在下载 \(title) 编程语言包，好了就切到代码（\(title)）", "Downloading the \(title) coding pack: Code is in \(title) once it's in"),
+                    client: nil)
             }
             packs.pick(language) { language in
                 do {

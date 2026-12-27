@@ -76,7 +76,8 @@ struct PluginStageView: View {
                 Text(tr("设置", "Settings")).tag(true)
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize().frame(height: 22)
-            .opacity(plugin?.hasSettings == true ? 1 : 0).disabled(plugin?.hasSettings != true).accessibilityHidden(plugin?.hasSettings != true)
+            .opacity(plugin?.hasSettings == true ? 1 : 0).disabled(plugin?.hasSettings != true).accessibilityHidden(
+                plugin?.hasSettings != true)
             if showsSettings, let plugin {
                 ScrollView { PluginCompletionsView(model: model, plugin: plugin).padding(.vertical, 4).padding(.trailing, 10) }
                     .disabled(!model.canSave)
@@ -116,8 +117,11 @@ struct PluginStageView: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(tr("示例：", "Example: ") + item.samples.map { name + " " + $0.typed + ($0.result.map { " → " + $0 } ?? "") }
-                .joined(separator: tr("；", "; ")))
+            .accessibilityLabel(
+                tr("示例：", "Example: ")
+                    + item.samples.map { name + " " + $0.typed + ($0.result.map { " → " + $0 } ?? "") }
+                    .joined(separator: tr("；", "; "))
+            )
             .task(id: item.id) { started = Date() }
             notes(tr("示例。安装后可以在这里自己打字试。", "An example. Once it's installed, you can try it here."))
         }
@@ -129,13 +133,17 @@ struct PluginStageView: View {
 
     @ViewBuilder private var trial: some View {
         StagePanel(result: shown.result, error: shown.error, running: shown.running, lines: lines) { field(send: !item.runsAsYouType) }
-        notes(item.runsAsYouType ? tr("这里会真的运行；结果只显示在这里。", "This runs for real. The result shows only here.")
+        notes(
+            item.runsAsYouType
+                ? tr("这里会真的运行；结果只显示在这里。", "This runs for real. The result shows only here.")
                 : tr("按 ⏎ 才会发出；结果只显示在这里。", "Sent only when you press ⏎. The result shows only here."))
     }
 
     @ViewBuilder private var linkPreview: some View {
         let url = shown.typed.isEmpty ? nil : LinkTemplate.url(plugin?.manifest.url ?? "", input: shown.typed)
-        StagePanel(result: url.map { tr("会打开 \($0.absoluteString)", "Would open \($0.absoluteString)") }, error: nil, lines: lines) { field(send: false) }
+        StagePanel(result: url.map { tr("会打开 \($0.absoluteString)", "Would open \($0.absoluteString)") }, error: nil, lines: lines) {
+            field(send: false)
+        }
         notes(tr("只告诉你会打开什么，不会真的打开。", "It only says what it would open; nothing opens."))
     }
 
@@ -148,9 +156,13 @@ struct PluginStageView: View {
                 .onSubmit { stage.submit() }
                 .accessibilityLabel(model.triggered(tr("试试 @\(UIText.verbatim(item.id))", "Try @\(UIText.verbatim(item.id))")))
             if send {
-                Button { stage.submit() } label: { Text("⏎").font(.callout).foregroundStyle(Color.quietText) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tr("运行", "Run"))
+                Button {
+                    stage.submit()
+                } label: {
+                    Text("⏎").font(.callout).foregroundStyle(Color.quietText)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("运行", "Run"))
             }
         }
     }
@@ -191,9 +203,11 @@ private struct PluginFacts: View {
         let (hosts, id) = (UIText.verbatim(item.hosts.joined(separator: ", ")), UIText.verbatim(item.id))
         switch item.type {
         case .prompt: return tr("AI 指令，发给你选的 AI 服务", "An AI instruction, sent to your AI provider")
-        case .link: return model.triggered(tr("@\(id) 后面的内容会在浏览器里打开 \(hosts)", "Opens what you type after @\(id) at \(hosts) in the browser"))
+        case .link:
+            return model.triggered(tr("@\(id) 后面的内容会在浏览器里打开 \(hosts)", "Opens what you type after @\(id) at \(hosts) in the browser"))
         case .script:
-            return hosts.isEmpty ? tr("不联网，只在这台 Mac 上运行", "No network: it stays on this Mac")
+            return hosts.isEmpty
+                ? tr("不联网，只在这台 Mac 上运行", "No network: it stays on this Mac")
                 : model.triggered(tr("@\(id) 后面输入的内容会发到 \(hosts)", "What you type after @\(id) goes to \(hosts)"))
         }
     }

@@ -5,8 +5,10 @@ import AppKit
 enum TerminalLauncher {
     static let claudePath: String? = {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude",
-                "/usr/local/bin/claude"].first { FileManager.default.isExecutableFile(atPath: $0) }
+        return [
+            "\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude",
+            "/usr/local/bin/claude",
+        ].first { FileManager.default.isExecutableFile(atPath: $0) }
     }()
 
     static func agent(_ arguments: [String], prompt: String, directory: String? = nil) throws {
@@ -19,7 +21,8 @@ enum TerminalLauncher {
         let folder = files.temporaryDirectory.appendingPathComponent("AllInOneIME", isDirectory: true)
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         let hourAgo = Date().addingTimeInterval(-3600)
-        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where (name.hasPrefix("agent-prompt-") || name.hasPrefix("claude-prompt-")) && name.hasSuffix(".txt") {
+        for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? []
+        where (name.hasPrefix("agent-prompt-") || name.hasPrefix("claude-prompt-")) && name.hasSuffix(".txt") {
             let url = folder.appendingPathComponent(name)
             if let modified = (try? files.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date, modified < hourAgo {
                 try? files.removeItem(at: url)
@@ -45,9 +48,10 @@ enum TerminalLauncher {
         let scriptURL = base.appendingPathExtension("command")
         let marker = base.appendingPathExtension("started")
         let changeDirectory = directory.map { "cd \(shellQuote($0)) 2>/dev/null || cd ~ || exit 1" } ?? "cd ~ || exit 1"
-        let readPrompt = promptFile.map {
-            "prompt=\"$(cat -- \(shellQuote($0.path)); printf x)\"; prompt=\"${prompt%x}\"; rm -f -- \(shellQuote($0.path))\n"
-        } ?? ""
+        let readPrompt =
+            promptFile.map {
+                "prompt=\"$(cat -- \(shellQuote($0.path)); printf x)\"; prompt=\"${prompt%x}\"; rm -f -- \(shellQuote($0.path))\n"
+            } ?? ""
         let kept = SessionAgent.environmentVariables.filter { $0.hasPrefix("CLAUDE_CODE_") }.joined(separator: "|")
         func write(path: String) throws {
             let script = """
@@ -79,11 +83,14 @@ enum TerminalLauncher {
 
     private static func runWhenReady(_ script: URL, marker: URL) -> Bool {
         let terminalRunning = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Terminal").isEmpty == false
-        let open = terminalRunning
+        let open =
+            terminalRunning
             ? ["tell application \"Terminal\"", "activate", "do script \"\"", "return id of front window", "end tell"]
-            : ["tell application \"Terminal\"", "activate",
-               "repeat 50 times", "if (count of windows) > 0 then exit repeat", "delay 0.1", "end repeat",
-               "if (count of windows) = 0 then do script \"\"", "activate", "return id of front window", "end tell"]
+            : [
+                "tell application \"Terminal\"", "activate",
+                "repeat 50 times", "if (count of windows) > 0 then exit repeat", "delay 0.1", "end repeat",
+                "if (count of windows) = 0 then do script \"\"", "activate", "return id of front window", "end tell",
+            ]
         guard let window = osascript(open), let windowID = Int(window) else { return false }
         let tab = "selected tab of window id \(windowID)"
         let started = Date()
@@ -105,8 +112,10 @@ enum TerminalLauncher {
                 break
             }
         }
-        _ = osascript(["tell application \"Terminal\"",
-                       "do script \"exec \" & quoted form of \"\(script.path)\" in \(tab)", "end tell"])
+        _ = osascript([
+            "tell application \"Terminal\"",
+            "do script \"exec \" & quoted form of \"\(script.path)\" in \(tab)", "end tell",
+        ])
         for _ in 0..<50 where !FileManager.default.fileExists(atPath: marker.path) { Thread.sleep(forTimeInterval: 0.1) }
         if !FileManager.default.fileExists(atPath: marker.path) { log.error("Terminal didn't run the command in time") }
         return true

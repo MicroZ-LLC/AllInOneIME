@@ -81,8 +81,10 @@ enum NotesBridge {
 
     private static let queue = DispatchQueue(label: "AllInOneIME.notes", qos: .userInitiated)
 
-    static func run<T: Sendable>(_ source: String, _ arguments: [String],
-                                 read: @escaping @Sendable (NSAppleEventDescriptor) throws -> T) async throws -> T {
+    static func run<T: Sendable>(
+        _ source: String, _ arguments: [String],
+        read: @escaping @Sendable (NSAppleEventDescriptor) throws -> T
+    ) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             queue.async { continuation.resume(with: Result { try read(execute(source, arguments)) }) }
         }
@@ -94,9 +96,10 @@ enum NotesBridge {
         for (index, argument) in arguments.enumerated() {
             argv.insert(NSAppleEventDescriptor(string: argument), at: index + 1)
         }
-        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenApplication),
-                                           targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
-                                           transactionID: AETransactionID(kAnyTransactionID))
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenApplication),
+            targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID))
         event.setParam(argv, forKeyword: AEKeyword(keyDirectObject))
         var error: NSDictionary?
         let result = script.executeAppleEvent(event, error: &error)
@@ -115,8 +118,9 @@ extension NotesBridge.NotesError: InterfaceDescribedError {
     var interfaceDescription: String? {
         switch self {
         case .notPermitted:
-            return tr("没有权限控制「备忘录」：在 系统设置 → 隐私与安全性 → 自动化 里允许 AllInOneIME",
-                      "Not allowed to control Notes: allow AllInOneIME in System Settings → Privacy & Security → Automation")
+            return tr(
+                "没有权限控制「备忘录」：在 系统设置 → 隐私与安全性 → 自动化 里允许 AllInOneIME",
+                "Not allowed to control Notes: allow AllInOneIME in System Settings → Privacy & Security → Automation")
         case let .failed(number):
             return tr("没有存到备忘录（错误 \(number)）", "Not saved to Notes (error \(number))")
         }

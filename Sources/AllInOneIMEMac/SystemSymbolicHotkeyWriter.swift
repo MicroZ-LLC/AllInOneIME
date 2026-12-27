@@ -37,8 +37,10 @@ public struct SystemSymbolicHotkeyWriter: SymbolicHotkeyWriter {
     private let domain: any SymbolicHotkeyDomain
     private let activation: @Sendable () throws -> Void
 
-    public init(domain: any SymbolicHotkeyDomain = PreferencesSymbolicHotkeyDomain(),
-                activate: @escaping @Sendable () throws -> Void = SystemSymbolicHotkeyWriter.runActivateSettings) {
+    public init(
+        domain: any SymbolicHotkeyDomain = PreferencesSymbolicHotkeyDomain(),
+        activate: @escaping @Sendable () throws -> Void = SystemSymbolicHotkeyWriter.runActivateSettings
+    ) {
         self.domain = domain
         activation = activate
     }

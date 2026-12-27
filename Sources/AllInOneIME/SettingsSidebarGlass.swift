@@ -82,7 +82,8 @@ final class SettingsSidebarPillAnchor: NSView {
 
     private func attach() {
         guard window != nil, let table = sequence(first: self as NSView, next: \.superview).lazy.compactMap({ $0 as? NSTableView }).first,
-              table !== self.table else { return }
+            table !== self.table
+        else { return }
         detach()
         self.table = table
         keepSystemHighlightOff(in: table)

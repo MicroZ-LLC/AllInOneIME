@@ -19,8 +19,9 @@ extension SelfTest {
         let cancelled = !picker.choosing && picker.chosen == .provider(.openai)
         picker.change()
         picker.pick(.cli(.kiro))
-        check(collapsed && open && cancelled && picker.chosen == .cli(.kiro) && !picker.choosing,
-              "Settings → AI starts collapsed, Change shows all \(all) cards, Cancel changes nothing, a card picked collapses it")
+        check(
+            collapsed && open && cancelled && picker.chosen == .cli(.kiro) && !picker.choosing,
+            "Settings → AI starts collapsed, Change shows all \(all) cards, Cancel changes nothing, a card picked collapses it")
 
         let url = snapshotDirectory.appendingPathComponent("ai-choosing-config.json")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -31,15 +32,18 @@ extension SelfTest {
         let kiro = SettingsSpot.search("kiro", trigger: "@", config: .default).first
         model.point(at: .provider, search: "kiro")
         let searched = model.aiCards.choosing && model.spotIDs.last == AnyHashable(AIChoice.cli(.kiro))
-        check(kiro == .provider && searched,
-              "searching for \"kiro\" lands on the AI page with the choices open, Kiro CLI's card scrolled to (\(String(describing: kiro)))")
+        check(
+            kiro == .provider && searched,
+            "searching for \"kiro\" lands on the AI page with the choices open, Kiro CLI's card scrolled to (\(String(describing: kiro)))")
         model.point(at: .provider, card: model.config.ai)
-        check(!model.aiCards.choosing && model.spotIDs == [AnyHashable(SettingsSpot.provider)],
-              "pointed at the AI in use, the page stays collapsed (\(model.spotIDs))")
+        check(
+            !model.aiCards.choosing && model.spotIDs == [AnyHashable(SettingsSpot.provider)],
+            "pointed at the AI in use, the page stays collapsed (\(model.spotIDs))")
         model.point(at: nil)
 
         func enhanced(_ on: Bool) {
-            _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+            _ = NSApp.perform(
+                NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
         }
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
@@ -66,8 +70,9 @@ extension SelfTest {
         let shown = named(card, in: window) != nil && model.aiCards.choosing
         _ = named(cancel, in: window)?.perform(NSSelectorFromString("accessibilityPerformPress"))
         _ = pump(timeout: 1) { named(card, in: window) == nil }
-        check(row != nil && hidden && shown && named(card, in: window) == nil && !model.aiCards.choosing,
-              "Settings → AI shows the AI in use with Change ▾ and no other AI's card; pressed, the cards show (\(card)'s: \(shown)); "
-                  + "Cancel collapses it (row: \(row != nil), collapsed at first: \(hidden))")
+        check(
+            row != nil && hidden && shown && named(card, in: window) == nil && !model.aiCards.choosing,
+            "Settings → AI shows the AI in use with Change ▾ and no other AI's card; pressed, the cards show (\(card)'s: \(shown)); "
+                + "Cancel collapses it (row: \(row != nil), collapsed at first: \(hidden))")
     }
 }

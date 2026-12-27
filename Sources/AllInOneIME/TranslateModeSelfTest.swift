@@ -53,9 +53,11 @@ extension SelfTest {
     static func testTranslateMode(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
         section("Translate as You Type (canned translations)", needs: .composing)
         let (notes, chat, mail) = ("com.example.notes", "com.example.chat", "com.example.mail")
-        let saved = (converter: controller.services.converter, settings: settings, defaults: TranslateModeShared.defaults,
-                     lastTarget: TranslateModeShared.lastTarget, pointer: TranslateModeShared.pointer,
-                     stickyKeys: TranslateModeShared.stickyKeys, shiftHeld: TranslateModeShared.shiftHeld)
+        let saved = (
+            converter: controller.services.converter, settings: settings, defaults: TranslateModeShared.defaults,
+            lastTarget: TranslateModeShared.lastTarget, pointer: TranslateModeShared.pointer,
+            stickyKeys: TranslateModeShared.stickyKeys, shiftHeld: TranslateModeShared.shiftHeld
+        )
         (TranslateModeShared.pointer, TranslateModeShared.stickyKeys, TranslateModeShared.shiftHeld) = ({ .zero }, { false }, { true })
         let suite = "com.allinoneime.selftest.translatemode"
         UserDefaults.standard.removePersistentDomain(forName: suite)
@@ -109,10 +111,14 @@ extension SelfTest {
             shift(false)
             return (hinted, toggled)
         }
-        let (onHint, offHint) = (tr("继续按住 → 边打边译", "Keep holding → Translate as You Type"),
-                                 tr("继续按住 → 关闭边打边译", "Keep holding → Translate as You Type off"))
+        let (onHint, offHint) = (
+            tr("继续按住 → 边打边译", "Keep holding → Translate as You Type"),
+            tr("继续按住 → 关闭边打边译", "Keep holding → Translate as You Type off")
+        )
 
-        check(!controller.composer.commands.contains { $0.name == "mode" || $0.name == "exit" }, "no @mode or @exit (the interface in \(UIText.language))")
+        check(
+            !controller.composer.commands.contains { $0.name == "mode" || $0.name == "exit" },
+            "no @mode or @exit (the interface in \(UIText.language))")
         shift(true)
         press(controller, client, "A", code: 0x00, flags: .shift)
         _ = pump(timeout: 1.3) { false }
@@ -141,14 +147,18 @@ extension SelfTest {
         check(hinted && !TranslateModeShared.state.isOn, "a long press of Shift: \(controller.notice ?? "no hint") at about 0.5 s")
         let on = pump(timeout: 1.5) { TranslateModeShared.state.isOn }
         shift(false)
-        check(on && controller.composer.translateMode?.target == .english
-              && controller.notice == tr("边打边译 已开启：中文 → 英文 · 再长按 Shift 关闭", "Translate as You Type on: Chinese → English · hold Shift again to turn off")
-              && controller.composer.inputLanguage == .chinese && MenuBarIcon.shared.translating
-              && controller.session.panelModel().rows.isEmpty,
-              "…at 1.0 s it's on (\(controller.notice ?? "-")), no chooser, the menu bar badge shown, the input language not switched")
+        check(
+            on && controller.composer.translateMode?.target == .english
+                && controller.notice
+                    == tr("边打边译 已开启：中文 → 英文 · 再长按 Shift 关闭", "Translate as You Type on: Chinese → English · hold Shift again to turn off")
+                && controller.composer.inputLanguage == .chinese && MenuBarIcon.shared.translating
+                && controller.session.panelModel().rows.isEmpty,
+            "…at 1.0 s it's on (\(controller.notice ?? "-")), no chooser, the menu bar badge shown, the input language not switched")
         check(pump(timeout: 2.2) { controller.notice == nil }, "…its notice up about 1.5 s")
         tapShift(controller, client)
-        check(controller.composer.inputLanguage == .english && TranslateModeShared.state.isOn, "a tap of Shift still switches the input language")
+        check(
+            controller.composer.inputLanguage == .english && TranslateModeShared.state.isOn,
+            "a tap of Shift still switches the input language")
         check(!press(controller, client, "o", code: 0x1F) && controller.preedit.isEmpty, "typing in English (the target) goes in as typed")
         tapShift(controller, client)
 
@@ -158,15 +168,20 @@ extension SelfTest {
         check(controller.preedit == "你好" && client.inserted.isEmpty, "the words picked collect into the draft: '\(controller.preedit)'")
         model.delay = 0.3
         _ = enter(controller, client)
-        check(controller.preedit == "你好" && controller.panelModel().rows.isEmpty && controller.panelModel().status == .loading(tr("AI 翻译中…", "Translating…")),
-              "⏎: the panel says it is translating (\(controller.panelModel().status)), no candidates")
+        check(
+            controller.preedit == "你好" && controller.panelModel().rows.isEmpty
+                && controller.panelModel().status == .loading(tr("AI 翻译中…", "Translating…")),
+            "⏎: the panel says it is translating (\(controller.panelModel().status)), no candidates")
         let inserted = pump(timeout: 5) { client.inserted.last == "Hello" }
-        check(inserted && controller.preedit.isEmpty && !controller.composer.isComposing, "…and the translation goes in at once (\(client.inserted))")
+        check(
+            inserted && controller.preedit.isEmpty && !controller.composer.isComposing,
+            "…and the translation goes in at once (\(client.inserted))")
         check(!enter(controller, client), "…not sent: the next ⏎ is the app's")
         let instructions = model.requests.last?.instructions ?? ""
-        check(instructions.contains("Tone of the translation") && instructions.contains(AppTone.natural.rule)
-              && model.requests.last?.examples.isEmpty == true,
-              "Translate as You Type's own request: one line, a tone line (natural here)")
+        check(
+            instructions.contains("Tone of the translation") && instructions.contains(AppTone.natural.rule)
+                && model.requests.last?.examples.isEmpty == true,
+            "Translate as You Type's own request: one line, a tone line (natural here)")
 
         draft("nihao")
         _ = shiftEnter(controller, client)
@@ -177,7 +192,9 @@ extension SelfTest {
         let typed = controller.composer.draft
         _ = enter(controller, client)
         _ = escape(controller, client)
-        check(controller.preedit == "\(typed)" && controller.composer.phase == .drafting, "Esc while translating stops it, the draft kept: '\(controller.preedit)'")
+        check(
+            controller.preedit == "\(typed)" && controller.composer.phase == .drafting,
+            "Esc while translating stops it, the draft kept: '\(controller.preedit)'")
         let count = client.inserted.count
         _ = pump(timeout: 2.3) { false }
         check(client.inserted.count == count, "…and nothing goes in later")
@@ -189,8 +206,9 @@ extension SelfTest {
         let failing = controller.composer.draft
         _ = enter(controller, client)
         let failed = pump(timeout: 5) { controller.notice?.contains("canned failure") == true }
-        check(failed && controller.preedit == "\(failing)" && controller.composer.phase == .drafting,
-              "a failure keeps the draft, with a notice: \(controller.notice ?? "-")")
+        check(
+            failed && controller.preedit == "\(failing)" && controller.composer.phase == .drafting,
+            "a failure keeps the draft, with a notice: \(controller.notice ?? "-")")
         let before = client.inserted.count
         _ = enter(controller, client)
         let retried = pump(timeout: 5) { client.inserted.count > before && !controller.composer.isComposing }
@@ -199,7 +217,9 @@ extension SelfTest {
         settings.appProfiles[notes] = AppProfile(noAI: true)
         draft("nihao")
         _ = enter(controller, client)
-        check(client.inserted.last == "你好" && controller.notice == AppProfileText.refusal, "no AI in the app: ⏎ inserts as typed, with the notice")
+        check(
+            client.inserted.last == "你好" && controller.notice == AppProfileText.refusal,
+            "no AI in the app: ⏎ inserts as typed, with the notice")
         settings.appProfiles[notes] = nil
 
         let japanese = OutputLanguage("ja")
@@ -211,16 +231,20 @@ extension SelfTest {
             guard let frames = panel.view.chipFrames else { return check(false, "the chip is in the panel to click") }
             let rect = part == .source ? frames.source : frames.target
             let point = panel.view.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
-            guard let down = NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
-                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
-                                                context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+            guard
+                let down = NSEvent.mouseEvent(
+                    with: .leftMouseDown, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            else { return }
             check(panel.view.chipPart(at: panel.view.convert(point, from: nil)) == part, "a click there is on the chip's \(part) part")
             panel.view.mouseDown(with: down)
         }
         endNotice()
         controller.refreshTranslateChip()
-        check(chip() == zhEn && panel.view.model.rows.isEmpty && !panel.canBecomeKey && !panel.isKeyWindow
-              && panel.styleMask.contains(.nonactivatingPanel), "the chip near the caret while it's on: \(chip())")
+        check(
+            chip() == zhEn && panel.view.model.rows.isEmpty && !panel.canBecomeKey && !panel.isKeyWindow
+                && panel.styleMask.contains(.nonactivatingPanel), "the chip near the caret while it's on: \(chip())")
         snapshot("translate-mode-chip", in: snapshotDirectory)
         type("nihao", controller, client)
         check(chip() == zhEn && panel.view.model.rows.first?.text == "你好", "…on top of the mode's candidates")
@@ -228,55 +252,65 @@ extension SelfTest {
         _ = space(controller, client)
         check(chip() == zhEn && controller.preedit == "你好", "…and over the draft (\(chip()))")
         click(.source)
-        check(controller.composer.inputLanguage == .english && chip() == enEn && controller.preedit == "你好",
-              "a click on 「中」 switches the input language, as a tap of Shift: \(chip())")
+        check(
+            controller.composer.inputLanguage == .english && chip() == enEn && controller.preedit == "你好",
+            "a click on 「中」 switches the input language, as a tap of Shift: \(chip())")
         click(.source)
         check(controller.composer.inputLanguage == .chinese && chip() == zhEn, "…and back (\(chip()))")
         click(.target)
         let listed = panel.view.model.rows
         let names = [OutputLanguage.english, japanese, .chinese].map { UIText.name($0, typing: controller.composer.chineseCharacters) }
-        check(listed.map(\.text) == names && listed.map(\.label) == ["✓", "", ""]
-              && chip() == zhEn, "a click on 「英」 lists the output languages, English checked: \(listed.map { $0.label + $0.text })")
+        check(
+            listed.map(\.text) == names && listed.map(\.label) == ["✓", "", ""]
+                && chip() == zhEn, "a click on 「英」 lists the output languages, English checked: \(listed.map { $0.label + $0.text })")
         snapshot("translate-mode-chip-list", in: snapshotDirectory)
         panel.view.pointer.clicked(1)
-        check(controller.composer.translateMode?.target == japanese && chip() == zhJa && panel.view.model.rows.isEmpty
-              && controller.preedit == "你好" && TranslateModeShared.defaults.string(forKey: "translateModeTarget") == "ja",
-              "Japanese clicked: the target at once, the chip \(chip()), the draft '\(controller.preedit)', kept as the last pick")
+        check(
+            controller.composer.translateMode?.target == japanese && chip() == zhJa && panel.view.model.rows.isEmpty
+                && controller.preedit == "你好" && TranslateModeShared.defaults.string(forKey: "translateModeTarget") == "ja",
+            "Japanese clicked: the target at once, the chip \(chip()), the draft '\(controller.preedit)', kept as the last pick")
         _ = enter(controller, client)
         check(pump(timeout: 5) { client.inserted.last == "こんにちは" }, "…and the next translation into it (\(client.inserted.last ?? ""))")
         click(.target)
         type("ni", controller, client)
-        check(!TranslateModeShared.listOpen && chip() == zhJa && panel.view.model.rows.first?.label == "1",
-              "a key closes the list: the candidates again, under the chip")
+        check(
+            !TranslateModeShared.listOpen && chip() == zhJa && panel.view.model.rows.first?.label == "1",
+            "a key closes the list: the candidates again, under the chip")
         _ = escape(controller, client)
         check(pump(timeout: 1) { chip() == zhJa && panel.view.model.rows.isEmpty }, "…the chip alone again (\(chip()))")
 
         let off = longPress(hint: offHint)
-        check(off.hinted && off.toggled && controller.composer.translateMode == nil && !MenuBarIcon.shared.translating
-              && controller.notice == tr("边打边译 已关闭", "Translate as You Type off") && panel.view.model.chip == nil,
-              "a long press again turns it off, the chip gone: \(controller.notice ?? "-")")
+        check(
+            off.hinted && off.toggled && controller.composer.translateMode == nil && !MenuBarIcon.shared.translating
+                && controller.notice == tr("边打边译 已关闭", "Translate as You Type off") && panel.view.model.chip == nil,
+            "a long press again turns it off, the chip gone: \(controller.notice ?? "-")")
         draft("nihao")
         check(client.inserted.last == "你好" && controller.preedit.isEmpty, "off: words go straight in again")
 
         let again = longPress(hint: onHint)
-        check(again.toggled && controller.composer.translateMode?.target == japanese
-              && controller.notice == tr("边打边译 已开启：中文 → 日语 · 再长按 Shift 关闭", "Translate as You Type on: Chinese → Japanese · hold Shift again to turn off"),
-              "on again: into the last pick, \(controller.notice ?? "-")")
+        check(
+            again.toggled && controller.composer.translateMode?.target == japanese
+                && controller.notice
+                    == tr("边打边译 已开启：中文 → 日语 · 再长按 Shift 关闭", "Translate as You Type on: Chinese → Japanese · hold Shift again to turn off"),
+            "on again: into the last pick, \(controller.notice ?? "-")")
         draft("nihao")
         check(controller.preedit == "你好", "…the draft as typed, the chip naming 中 → 日: '\(controller.preedit)'")
         controller.commitComposition(client)
         settings.setOrder([OutputLanguage.english, .chinese])
         type("ni", controller, client)
-        check(TranslateModeShared.state.session?.target == .english && controller.composer.translateMode?.target == .english
-              && chip() == zhEn && MenuBarIcon.shared.translating,
-              "the target removed while it's on: into English at once, the chip following (\(chip()))")
+        check(
+            TranslateModeShared.state.session?.target == .english && controller.composer.translateMode?.target == .english
+                && chip() == zhEn && MenuBarIcon.shared.translating,
+            "the target removed while it's on: into English at once, the chip following (\(chip()))")
         _ = escape(controller, client)
         _ = longPress(hint: offHint)
         tapShift(controller, client)
         let english = longPress(hint: onHint)
-        check(english.toggled && controller.composer.translateMode?.target == .english && controller.composer.inputLanguage == .english
-              && controller.notice == tr("边打边译 已开启：中文 → 英文 · 再长按 Shift 关闭", "Translate as You Type on: Chinese → English · hold Shift again to turn off"),
-              "a pick no longer offered: the first output language; English typed doesn't change it (\(controller.notice ?? "-"))")
+        check(
+            english.toggled && controller.composer.translateMode?.target == .english && controller.composer.inputLanguage == .english
+                && controller.notice
+                    == tr("边打边译 已开启：中文 → 英文 · 再长按 Shift 关闭", "Translate as You Type on: Chinese → English · hold Shift again to turn off"),
+            "a pick no longer offered: the first output language; English typed doesn't change it (\(controller.notice ?? "-"))")
         check(!press(controller, client, "o", code: 0x1F) && controller.preedit.isEmpty, "…and English goes in as typed")
         tapShift(controller, client)
         _ = longPress(hint: offHint)
@@ -287,19 +321,22 @@ extension SelfTest {
         shift(true)
         let holding = pump(timeout: 0.9) { controller.notice == offHint }
         AllInOneIMEInputController.otherAppActivated("com.apple.finder")
-        check(holding && !TranslateModeShared.state.isOn && controller.composer.translateMode == nil && client.inserted.last == "你好"
-              && controller.preedit.isEmpty && ["hidden", "none"].contains(chip()) && !MenuBarIcon.shared.translating
-              && controller.notice == nil,
-              "Finder active: off, the draft in as typed (\(client.inserted.last ?? "-")), no chip (\(chip())), no badge, no notice (\(controller.notice ?? "none"))")
+        check(
+            holding && !TranslateModeShared.state.isOn && controller.composer.translateMode == nil && client.inserted.last == "你好"
+                && controller.preedit.isEmpty && ["hidden", "none"].contains(chip()) && !MenuBarIcon.shared.translating
+                && controller.notice == nil,
+            "Finder active: off, the draft in as typed (\(client.inserted.last ?? "-")), no chip (\(chip())), no badge, no notice (\(controller.notice ?? "none"))"
+        )
         let later = pump(timeout: 0.7) { TranslateModeShared.state.isOn }
         shift(false)
         check(!later, "…the press of Shift held then turns nothing on later")
         let (own, other) = (ProcessInfo.processInfo.processIdentifier, pid_t(1))
-        check(TranslateModeShared.isOtherApp(pid: other, id: "com.apple.finder", frontmost: other)
-              && !TranslateModeShared.isOtherApp(pid: own, id: Bundle.main.bundleIdentifier, frontmost: own)
-              && !TranslateModeShared.isOtherApp(pid: other, id: Updater.settingsBundleID, frontmost: other)
-              && !TranslateModeShared.isOtherApp(pid: other, id: "com.apple.finder", frontmost: own),
-              "…not the input method itself, its settings app, or an app no longer frontmost (a stale notice)")
+        check(
+            TranslateModeShared.isOtherApp(pid: other, id: "com.apple.finder", frontmost: other)
+                && !TranslateModeShared.isOtherApp(pid: own, id: Bundle.main.bundleIdentifier, frontmost: own)
+                && !TranslateModeShared.isOtherApp(pid: other, id: Updater.settingsBundleID, frontmost: other)
+                && !TranslateModeShared.isOtherApp(pid: other, id: "com.apple.finder", frontmost: own),
+            "…not the input method itself, its settings app, or an app no longer frontmost (a stale notice)")
 
         controller.toggleTranslateMode()
         controller.commitComposition(client)
@@ -308,8 +345,9 @@ extension SelfTest {
         check(chip() != zhEn, "the field left: the chip goes (\(chip()))")
         client.bundleIDOverride = chat
         controller.activateServer(client)
-        check(!TranslateModeShared.state.isOn && controller.composer.translateMode == nil && controller.notice == nil
-              && !MenuBarIcon.shared.translating && chip() != zhEn, "switching to another app leaves it, with no notice and no chip")
+        check(
+            !TranslateModeShared.state.isOn && controller.composer.translateMode == nil && controller.notice == nil
+                && !MenuBarIcon.shared.translating && chip() != zhEn, "switching to another app leaves it, with no notice and no chip")
         let renames = controller.services.takeRenameNotice
         var renameTold = false
         controller.services.takeRenameNotice = { messages in
@@ -319,14 +357,17 @@ extension SelfTest {
         client.bundleIDOverride = mail
         controller.activateServer(client)
         controller.services.takeRenameNotice = renames
-        check(TranslateModeShared.state.isOn && controller.composer.translateMode?.target == .english, "an app that translates always turns it on")
+        check(
+            TranslateModeShared.state.isOn && controller.composer.translateMode?.target == .english,
+            "an app that translates always turns it on")
         let renamed = controller.composer.messages.reply.renamed(old: "reply", new: "myreply")
         check(renameTold && controller.notice == renamed, "…a rename told then is the notice up (\(controller.notice ?? "none"))")
         endNotice()
         draft("nihao")
         _ = enter(controller, client)
-        check(pump(timeout: 5) { client.inserted.last == "Hello" } && model.requests.last?.instructions.contains(AppTone.formal.rule) == true,
-              "…in the app's tone (its first rewrite style, 正式)")
+        check(
+            pump(timeout: 5) { client.inserted.last == "Hello" } && model.requests.last?.instructions.contains(AppTone.formal.rule) == true,
+            "…in the app's tone (its first rewrite style, 正式)")
         controller.commitComposition(client)
         client.bundleIDOverride = notes
         controller.activateServer(client)
@@ -334,7 +375,8 @@ extension SelfTest {
         var previous = Config.default
         previous.appProfiles = [mail: AppProfile(translateAlways: true)]
         let row = previous.previousAppSettings(appName: { _ in "Mail" }).first?.text ?? ""
-        check(row == tr("Mail：总是边打边译", "Mail: Always Translate as You Type"),
-              "Settings → General's previous per-app settings say so: \(row)")
+        check(
+            row == tr("Mail：总是边打边译", "Mail: Always Translate as You Type"),
+            "Settings → General's previous per-app settings say so: \(row)")
     }
 }

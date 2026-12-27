@@ -6,15 +6,19 @@ public enum ChromiumApps {
     static let frameworks: Set<String> = [electronFramework, "Chromium Embedded Framework.framework"]
     static let webViewFrameworks: Set<String> = ["MSWebView2.framework"]
     static let frameworkNameParts = ["Chromium", "CEF", "libcef", "mmmojo", "mojo_core"]
-    static let browserFrameworks = ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser", "Arc", "Vivaldi", "Opera",
-                                    "Yandex", "Whale"]
+    static let browserFrameworks = [
+        "Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser", "Arc", "Vivaldi", "Opera",
+        "Yandex", "Whale",
+    ]
 
     public static let browsers = ChromiumBrowsers.ids
 
     public static func isBrowser(_ bundleID: String) -> Bool { ChromiumBrowsers.contains(bundleID) }
 
     static let otherApps: Set<String> = ["com.tencent.xinWeChat"]
-    public static let brandedChats: Set<String> = ["com.larksuite.larkapp", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu"]
+    public static let brandedChats: Set<String> = [
+        "com.larksuite.larkapp", "com.electron.lark", "com.bytedance.lark", "com.bytedance.macos.feishu",
+    ]
 
     public static func frameworkNames(in bundle: URL) -> [String]? {
         try? FileManager.default.contentsOfDirectory(atPath: bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true).path)
@@ -51,7 +55,8 @@ public enum ChromiumApps {
     static func hasChromium(frameworks names: [String]) -> Bool {
         names.contains { name in
             guard !frameworks.contains(name), !webViewFrameworks.contains(name),
-                  !frameworkNameParts.contains(where: { name.contains($0) }) else { return true }
+                !frameworkNameParts.contains(where: { name.contains($0) })
+            else { return true }
             guard name.hasSuffix(" Framework.framework") else { return false }
             let stem = name.dropLast(" Framework.framework".count)
             return browserFrameworks.contains { stem == $0 || stem.hasPrefix($0 + " ") }
@@ -89,11 +94,13 @@ public enum ChromiumApps {
         private let retry: TimeInterval
         private let now: () -> TimeInterval
 
-        public init(retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                    listFrameworks: @escaping (_ bundle: URL) -> [String]? = BrandedChromium.frameworkNames(in:),
-                    onInternalVolume: @escaping (_ bundle: URL) -> Bool = { Mounts().isInternal($0.path) },
-                    helperPaths: @escaping (_ bundleID: String) -> [String] = ChromiumHelpers.helperPaths(of:),
-                    locate: @escaping (String) -> URL?) {
+        public init(
+            retry: TimeInterval = Known.retry, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+            listFrameworks: @escaping (_ bundle: URL) -> [String]? = BrandedChromium.frameworkNames(in:),
+            onInternalVolume: @escaping (_ bundle: URL) -> Bool = { Mounts().isInternal($0.path) },
+            helperPaths: @escaping (_ bundleID: String) -> [String] = ChromiumHelpers.helperPaths(of:),
+            locate: @escaping (String) -> URL?
+        ) {
             (self.retry, self.now, self.listFrameworks, self.locate) = (retry, now, listFrameworks, locate)
             (self.onInternalVolume, self.helperPaths) = (onInternalVolume, helperPaths)
             branded = BrandedChromium(retry: retry, now: now)
@@ -152,9 +159,10 @@ public enum ChromiumApps {
                     return lock.withLock { apps[bundleID] }
                         ?? Kind(chromium: branded.isChromium(bundleID, in: bundle, listed: listed, at: time), electron: false)
                 }
-                found = Kind(chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
-                             electron: names.contains(ChromiumApps.electronFramework),
-                             webView: ChromiumApps.hasWebView(frameworks: names))
+                found = Kind(
+                    chromium: ChromiumApps.hasChromium(bundle: bundle, frameworks: names),
+                    electron: names.contains(ChromiumApps.electronFramework),
+                    webView: ChromiumApps.hasWebView(frameworks: names))
             } else {
                 lock.withLock { missing[bundleID] = time }
                 branded.fail(bundleID, at: time)

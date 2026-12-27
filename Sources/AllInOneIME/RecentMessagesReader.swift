@@ -23,11 +23,14 @@ enum RecentMessagesReader {
         guard !stopped(), let pid = FocusedField.process(of: app), !FocusedField.isOwn(pid) else { return [] }
         PageContextReader.boundCalls()
         let application = AXUIElementCreateApplication(pid)
-        return RecentMessages.read(AXTree(deadline: start + Autocomplete.messagesBudget, stopped: stopped), app: app, focused: {
-            ConversationReader.element(application, kAXFocusedUIElementAttribute, by: start + lastLook, perCall: perCall)
-        }, refused: {
-            stopped() || !AXIsProcessTrusted() || SecureInput.isOn || touched(since: made)
-        })
+        return RecentMessages.read(
+            AXTree(deadline: start + Autocomplete.messagesBudget, stopped: stopped), app: app,
+            focused: {
+                ConversationReader.element(application, kAXFocusedUIElementAttribute, by: start + lastLook, perCall: perCall)
+            },
+            refused: {
+                stopped() || !AXIsProcessTrusted() || SecureInput.isOn || touched(since: made)
+            })
     }
 
     private static func touched(since made: TimeInterval) -> Bool {

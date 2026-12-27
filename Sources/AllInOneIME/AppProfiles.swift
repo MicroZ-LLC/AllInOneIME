@@ -57,7 +57,8 @@ enum AppProfileText {
     }
 
     static func inputName(_ input: Input, _ config: Config) -> String {
-        SessionText.inputName(input, language: UIText.language, coding: config.codingLanguage.map(codingTitle), chinese: config.typedChinese)
+        SessionText.inputName(
+            input, language: UIText.language, coding: config.codingLanguage.map(codingTitle), chinese: config.typedChinese)
     }
 
     static func codingTitle(_ language: String) -> String {
@@ -115,7 +116,11 @@ struct AddAppMenu: View {
                         Button {
                             add(app)
                         } label: {
-                            Label { Text(AppNames.name(for: app)) } icon: { Image(nsImage: AppNames.icon(for: app)) }
+                            Label {
+                                Text(AppNames.name(for: app))
+                            } icon: {
+                                Image(nsImage: AppNames.icon(for: app))
+                            }
                         }
                     }
                 }
@@ -133,7 +138,8 @@ struct AddAppMenu: View {
         panel.allowsMultipleSelection = false
         panel.prompt = tr("添加", "Add")
         guard panel.runModal() == .OK, let url = panel.url, let app = Bundle(url: url)?.bundleIdentifier,
-              AppProfile.isBundleID(app) else { return }
+            AppProfile.isBundleID(app)
+        else { return }
         add(app)
     }
 }
@@ -182,8 +188,10 @@ struct PreviousAppSettingsSection: View {
                     }
                 }
             } header: {
-                SectionTitle(SettingsSpot.previousAppSettings.title, icon: CandidateView.Icon(symbol: "square.grid.2x2.fill", color: .systemIndigo))
-                    .settingsRow(.previousAppSettings, shown: model.spot)
+                SectionTitle(
+                    SettingsSpot.previousAppSettings.title, icon: CandidateView.Icon(symbol: "square.grid.2x2.fill", color: .systemIndigo)
+                )
+                .settingsRow(.previousAppSettings, shown: model.spot)
             } footer: {
                 Text(SettingsSpot.previousNote).font(.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -222,7 +230,10 @@ extension AllInOneIMEInputController {
         }
         add(tr("不用 AI", "No AI"), #selector(toggleAppNoAI(_:)), on: profile.noAI == true)
         if !current.completionSources.isEmpty || current.customCommands.contains(where: { $0.type == .suggestions })
-            || LiveExtensions.current(current).commands.contains(where: { if case .success? = $0.completion { return true } else { return false } }) {
+            || LiveExtensions.current(current).commands.contains(where: {
+                if case .success? = $0.completion { return true } else { return false }
+            })
+        {
             menu.addItem(.separator())
             let inserts = NSMenuItem(title: tr("建议插入：", "Suggestions Insert:"), action: nil, keyEquivalent: "")
             inserts.isEnabled = false
@@ -261,7 +272,8 @@ extension AllInOneIMEInputController {
     @objc func forgetAppStartingInput(_ sender: Any?) {
         MainActor.assumeIsolated {
             guard let info = Self.menuItem(from: sender)?.representedObject as? [String: String], let app = info["app"],
-                  let input = info["value"].flatMap(Input.init(rawValue:)) else {
+                let input = info["value"].flatMap(Input.init(rawValue:))
+            else {
                 log.error("app menu action without an app's learned starting input")
                 return
             }

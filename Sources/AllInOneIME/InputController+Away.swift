@@ -4,18 +4,23 @@ import InputMethodKit
 
 enum MacAway {
     @MainActor
-    static func observe(distributed: NotificationCenter,
-                        _ away: @escaping @MainActor @Sendable (StaticString) -> Void) -> [NSObjectProtocol] {
+    static func observe(
+        distributed: NotificationCenter,
+        _ away: @escaping @MainActor @Sendable (StaticString) -> Void
+    ) -> [NSObjectProtocol] {
         let tell: @Sendable (StaticString) -> @Sendable (Notification) -> Void = { why in
             { _ in MainActor.assumeIsolated { away(why) } }
         }
         let workspace = NSWorkspace.shared.notificationCenter
-        let asleep = [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification,
-                      NSWorkspace.willSleepNotification].map {
+        let asleep = [
+            NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.willSleepNotification,
+        ].map {
             workspace.addObserver(forName: $0, object: nil, queue: .main, using: tell("the screen or the Mac sleeps"))
         }
-        let locked = distributed.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main,
-                                             using: tell("the screen locked"))
+        let locked = distributed.addObserver(
+            forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main,
+            using: tell("the screen locked"))
         return asleep + [locked]
     }
 }

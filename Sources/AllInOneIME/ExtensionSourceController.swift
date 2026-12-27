@@ -56,7 +56,8 @@ final class ExtensionSourceController: ObservableObject {
     nonisolated static let changedNotification = Notification.Name("com.allinoneime.inputmethod.AllInOneIME.extensionSourcesChanged")
 
     nonisolated static func postChanged() {
-        DistributedNotificationCenter.default().postNotificationName(changedNotification, object: nil, userInfo: nil, deliverImmediately: true)
+        DistributedNotificationCenter.default().postNotificationName(
+            changedNotification, object: nil, userInfo: nil, deliverImmediately: true)
     }
 
     func show(_ shown: [String: ExtensionSourceStatus]) {
@@ -91,8 +92,10 @@ final class ExtensionSourceController: ObservableObject {
     }
 
     @discardableResult
-    func perform(_ source: ExtensionSource, automatic: Bool = false,
-                 _ work: @escaping @Sendable (ExtensionSourceManager, ExtensionSourceStatus) async throws -> ExtensionSourceStatus) async -> Error? {
+    func perform(
+        _ source: ExtensionSource, automatic: Bool = false,
+        _ work: @escaping @Sendable (ExtensionSourceManager, ExtensionSourceStatus) async throws -> ExtensionSourceStatus
+    ) async -> Error? {
         guard !busy.contains(source.url) else { return SourceBusy() }
         guard let status = statuses[source.url] else { return ExtensionSourceError.notTrusted }
         busy.insert(source.url)
@@ -136,8 +139,9 @@ final class ExtensionSourceController: ObservableObject {
         if let pin {
             return await perform(source) { try await $0.pin(source, to: pin, $1) }
         }
-        let following = ExtensionSource(url: source.url, path: source.path, branch: source.branch, pin: nil,
-                                        autoCheck: source.autoCheck, authHint: source.authHint, trustUpdates: source.trustUpdates)
+        let following = ExtensionSource(
+            url: source.url, path: source.path, branch: source.branch, pin: nil,
+            autoCheck: source.autoCheck, authHint: source.authHint, trustUpdates: source.trustUpdates)
         return await perform(following) { try await $0.update(following, $1) }
     }
 
@@ -174,7 +178,8 @@ final class ExtensionSourceController: ObservableObject {
 
     func quarantineConfigFile(_ url: URL = Config.defaultURL) {
         guard let removed = try? ExtensionSources.quarantineConfigFile(at: url, statuses: statuses, root: root),
-              !removed.isEmpty else { return }
+            !removed.isEmpty
+        else { return }
         log.notice("extension sources: \(removed.count) unreviewed folder(s) taken out of the load list")
     }
 }
@@ -207,9 +212,10 @@ enum ExtensionSourceGate {
 
     static func folders(_ config: Config, found: [String], recheck: Bool = false) -> [ExtensionStore.Folder] {
         let statuses = statuses(root)
-        let key = FoldersKey(root: root, statusesDate: cachedStatuses?.date, findRaycastScripts: config.findRaycastScripts,
-                             extensionFolders: config.extensionFolders, hiddenExtensionFolders: config.hiddenExtensionFolders,
-                             found: found, sources: config.extensionSources)
+        let key = FoldersKey(
+            root: root, statusesDate: cachedStatuses?.date, findRaycastScripts: config.findRaycastScripts,
+            extensionFolders: config.extensionFolders, hiddenExtensionFolders: config.hiddenExtensionFolders,
+            found: found, sources: config.extensionSources)
         if !recheck, let cachedFolders, cachedFolders.key == key { return cachedFolders.folders }
         let folders = ExtensionSources.loadFolders(config, found: found, statuses: statuses, root: root)
         cachedFolders = (key, folders)
@@ -232,8 +238,9 @@ enum ExtensionSourceText {
     }
 
     static func gitHint(_ url: String) -> String {
-        tr("这里用的是你自己的 git 和 SSH 设置；先在终端里确认 git ls-remote \(url) 能用。",
-           "This uses your own git and SSH setup; check that git ls-remote \(url) works in Terminal.")
+        tr(
+            "这里用的是你自己的 git 和 SSH 设置；先在终端里确认 git ls-remote \(url) 能用。",
+            "This uses your own git and SSH setup; check that git ls-remote \(url) works in Terminal.")
     }
 
     static var trustUpdates: String { tr("信任它的更新", "Trust its updates") }
@@ -241,8 +248,10 @@ enum ExtensionSourceText {
         tr("信任它的更新：\(source.repositoryName)", "Trust its updates: \(source.repositoryName)")
     }
     static var trustUpdatesHelp: String {
-        tr("更新以后，它的扩展给的建议照常运行；只对你信任的来源打开，比如你团队的仓库。",
-           "Its extensions' suggestions keep running after its updates; turn on only for a source you trust, such as your team's repository.")
+        tr(
+            "更新以后，它的扩展给的建议照常运行；只对你信任的来源打开，比如你团队的仓库。",
+            "Its extensions' suggestions keep running after its updates; turn on only for a source you trust, such as your team's repository."
+        )
     }
 
     static func updates(_ count: Int) -> String {
@@ -258,10 +267,12 @@ enum ExtensionSourceText {
         guard let error = error as? ExtensionSourceError else { return error.localizedDescription }
         switch error {
         case let .invalidURL(url):
-            return tr("不是 Git 地址（ssh://、git@主机:、https:// 或 file://）：\(url)", "Not a Git address (ssh://, git@host:, https:// or file://): \(url)")
+            return tr(
+                "不是 Git 地址（ssh://、git@主机:、https:// 或 file://）：\(url)", "Not a Git address (ssh://, git@host:, https:// or file://): \(url)")
         case .notHTTPS: return tr("不用明文的 http://：请用 https:// 或 ssh。", "Plain http:// isn't used: use https:// or ssh.")
         case .gitNotInstalled:
-            return tr("git 需要命令行开发工具：在终端里运行 xcode-select --install。", "git needs the Command Line Tools: run xcode-select --install in Terminal.")
+            return tr(
+                "git 需要命令行开发工具：在终端里运行 xcode-select --install。", "git needs the Command Line Tools: run xcode-select --install in Terminal.")
         case let .git(message): return message
         case let .timedOut(seconds): return tr("git 在 \(Int(seconds)) 秒内没有完成。", "git didn't finish within \(Int(seconds)) seconds.")
         case let .noBundle(path):
@@ -272,16 +283,19 @@ enum ExtensionSourceText {
         case .notAdded: return tr("没有这个来源。", "No such source is added.")
         case .notTrusted: return tr("还没有检查并启用。", "Not reviewed and enabled yet.")
         case .notFastForward:
-            return tr("仓库的历史变了（强制推送），不能直接更新：重新克隆，并重新检查一遍。",
-                      "The repository's history changed (a force push), so it can't simply update: re-clone it and review it again.")
+            return tr(
+                "仓库的历史变了（强制推送），不能直接更新：重新克隆，并重新检查一遍。",
+                "The repository's history changed (a force push), so it can't simply update: re-clone it and review it again.")
         case let .invalidRef(ref): return tr("不是有效的分支、标签或提交名：\(ref)", "Not a valid branch, tag or commit name: \(ref)")
         case .credentialsInURL:
-            return tr("地址里不要写用户名、密码或令牌：交给 git 的凭据助手保存（git help credential）。",
-                      "Don't put a user name, password or token in the address: let git's credential helper keep them (git help credential).")
+            return tr(
+                "地址里不要写用户名、密码或令牌：交给 git 的凭据助手保存（git help credential）。",
+                "Don't put a user name, password or token in the address: let git's credential helper keep them (git help credential).")
         case let .outsideClone(path): return tr("\(path) 指向仓库外面。", "\(path) leads out of the repository.")
         case let .folderTaken(folder, other):
-            return tr("它的文件夹 \(folder) 已经是另一个来源（\(other)）的了：先移除那个来源。",
-                      "Its folder, \(folder), is already another source's (\(other)): remove that source first.")
+            return tr(
+                "它的文件夹 \(folder) 已经是另一个来源（\(other)）的了：先移除那个来源。",
+                "Its folder, \(folder), is already another source's (\(other)): remove that source first.")
         }
     }
 }

@@ -24,7 +24,8 @@ public enum SymbolicHotkeys {
     public static func fromCopied(_ entries: [[String: Any]]) -> [SymbolicHotkey] {
         entries.compactMap { entry in
             guard let code = (entry["kHISymbolicHotKeyCode"] as? NSNumber)?.intValue, (0...0xFFFF).contains(code),
-                  let flags = (entry["kHISymbolicHotKeyModifiers"] as? NSNumber)?.intValue else { return nil }
+                let flags = (entry["kHISymbolicHotKeyModifiers"] as? NSNumber)?.intValue
+            else { return nil }
             let enabled = (entry["kHISymbolicHotKeyEnabled"] as? NSNumber)?.boolValue ?? false
             return SymbolicHotkey(id: nil, keyCode: UInt16(code), modifiers: modifiers(flags, table: carbonFlags), enabled: enabled)
         }
@@ -35,9 +36,11 @@ public enum SymbolicHotkeys {
             guard let id = Int(identifier), let entry = value as? [String: Any] else { return nil }
             let enabled = (entry["enabled"] as? NSNumber)?.boolValue ?? false
             if let parameters = parameters(id: id, preferences: appleSymbolicHotKeys), parameters.count >= 3,
-               (0...0xFFFF).contains(parameters[1]) {
-                return SymbolicHotkey(id: id, keyCode: UInt16(parameters[1]),
-                                      modifiers: modifiers(parameters[2], table: eventFlags), enabled: enabled)
+                (0...0xFFFF).contains(parameters[1])
+            {
+                return SymbolicHotkey(
+                    id: id, keyCode: UInt16(parameters[1]),
+                    modifiers: modifiers(parameters[2], table: eventFlags), enabled: enabled)
             }
             guard var standard = defaults.first(where: { $0.id == id }) else { return nil }
             standard.enabled = enabled
@@ -48,7 +51,8 @@ public enum SymbolicHotkeys {
 
     public static func parameters(id: Int, preferences: [String: Any]) -> [Int]? {
         guard let entry = preferences[String(id)] as? [String: Any], let value = entry["value"] as? [String: Any],
-              let parameters = value["parameters"] as? [Any] else { return nil }
+            let parameters = value["parameters"] as? [Any]
+        else { return nil }
         let numbers = parameters.compactMap { ($0 as? NSNumber)?.intValue }
         return numbers.count == parameters.count ? numbers : nil
     }
@@ -65,7 +69,8 @@ public enum SymbolicHotkeys {
         func same(_ hotkey: SymbolicHotkey) -> Bool { hotkey.keyCode == code && hotkey.modifiers.intersection(kinds) == wanted }
         guard copied.contains(where: { $0.enabled && same($0) }) else { return nil }
         let changed = Dictionary(preferences.compactMap { hotkey in hotkey.id.map { ($0, hotkey) } }) { $1 }
-        let effective = defaults.compactMap { standard in standard.id.map { id in changed[id] ?? standard } }
+        let effective =
+            defaults.compactMap { standard in standard.id.map { id in changed[id] ?? standard } }
             + preferences.filter { hotkey in !defaults.contains { $0.id == hotkey.id } }
         return effective.filter { $0.enabled && same($0) }.compactMap(\.id).sorted()
     }

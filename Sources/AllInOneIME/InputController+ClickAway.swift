@@ -7,7 +7,8 @@ extension AllInOneIMEInputController {
     func draftOutlivesClick(at location: CGPoint?) -> Bool {
         let keeper = DraftKeeper.shared
         guard let location, composesOnlyADraft, composer.draftOutlivesFocus, let typed = keeper.elementTypedIn(by: self),
-              let front = typed.front, let clicked = keeper.readers.clickedProcess(location) else { return false }
+            let front = typed.front, let clicked = keeper.readers.clickedProcess(location)
+        else { return false }
         return clicked != front && clicked != typed.identity?.process
     }
 
@@ -29,14 +30,16 @@ enum ClickedApp {
     static func process(at location: CGPoint) -> pid_t? {
         let point = NSPoint(x: location.x, y: FocusedField.screenTop - location.y)
         guard let window = described(NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)),
-              let clicked = owner(of: window), !FocusedField.isOwn(clicked),
-              let program = UpdateRelaunch.executablePath(of: clicked), !showsWindowsForOtherApps(program) else { return nil }
+            let clicked = owner(of: window), !FocusedField.isOwn(clicked),
+            let program = UpdateRelaunch.executablePath(of: clicked), !showsWindowsForOtherApps(program)
+        else { return nil }
         return clicked
     }
 
     private static func owner(of window: [String: Any]) -> pid_t? {
         guard let layer = window[kCGWindowLayer as String] as? NSNumber,
-              layer.int32Value < CGWindowLevelForKey(.mainMenuWindow) else { return nil }
+            layer.int32Value < CGWindowLevelForKey(.mainMenuWindow)
+        else { return nil }
         return (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
     }
 

@@ -14,8 +14,12 @@ extension SettingsView {
     var commandsPage: some View {
         PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) { query in
             Form {
-                Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
-                    .disabled(!model.canSave)
+                Section {
+                    scriptExtensionRows(matching: query)
+                } header: {
+                    CommandsHeader(.scriptExtensions, shown: model.spot)
+                }
+                .disabled(!model.canSave)
                 if query.isEmpty {
                     ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
                 }
@@ -27,17 +31,19 @@ extension SettingsView {
     private var commandBanners: AnyView? {
         let hasIssue = assistant.issues.contains { SettingsPage.of($0.element.area) == .commands }
         guard model.loadError != nil || hasIssue || assistant.showsChange else { return nil }
-        return AnyView(Form {
-            loadErrorSection
-            ProblemBanners(assistant: assistant, page: .commands)
-            ChangeCard(assistant: assistant)
-        }.modifier(FormInPage()))
+        return AnyView(
+            Form {
+                loadErrorSection
+                ProblemBanners(assistant: assistant, page: .commands)
+                ChangeCard(assistant: assistant)
+            }.modifier(FormInPage()))
     }
 
     private var commandActions: CommandActions {
-        CommandActions(add: { commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run)) },
-                       edit: edit, remove: { commandToDelete = $0 }, removeRefused: { AnyView(removeRefusedButton($0)) }, settings: builtinSettings,
-                       languages: { open(.common, SettingsRoute(), spot: .outputLanguages) })
+        CommandActions(
+            add: { commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run)) },
+            edit: edit, remove: { commandToDelete = $0 }, removeRefused: { AnyView(removeRefusedButton($0)) }, settings: builtinSettings,
+            languages: { open(.common, SettingsRoute(), spot: .outputLanguages) })
     }
 
     private func edit(_ command: CustomCommand) {

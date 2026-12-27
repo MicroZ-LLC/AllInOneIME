@@ -210,14 +210,17 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
             return
         }
         guard case let .told(subrole) = heed(tree.answer(element, kAXSubroleAttribute)),
-              subrole != kAXSecureTextFieldSubrole as String else { return }
+            subrole != kAXSecureTextFieldSubrole as String
+        else { return }
         if depth == 0, tree.endsPane(element, role: role, subrole: subrole, inPage: inPage) {
             paneEnded = true
             return
         }
         var place = place
         place.link = place.link || role == "AXLink"
-        let goesInto = inPage ? collectPage(element, role: role, subrole: subrole, depth: depth, in: place)
+        let goesInto =
+            inPage
+            ? collectPage(element, role: role, subrole: subrole, depth: depth, in: place)
             : collectNative(element, role: role, subrole: subrole, depth: depth, in: place)
         guard goesInto, !(wholeRows && done) else { return }
         let own = !inPage && place.row == nil && isCatalystList(element, role: role)
@@ -227,7 +230,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         }
         guard case let .told(children) = heed(tree.answer(childrenOf: element)) else { return }
         if inPage, place.row != nil, role == kAXButtonRole as String, children.isEmpty,
-           let title = string(element, kAXTitleAttribute) {
+            let title = string(element, kAXTitleAttribute)
+        {
             return add(title, place, label: true)
         }
         for child in children.reversed() {
@@ -248,8 +252,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         paneEnded = paneEnded || own && !listRead
     }
 
-    private mutating func collectPage(_ element: Tree.Element, role: String, subrole: String?, depth: Int,
-                                      in place: Place) -> Bool {
+    private mutating func collectPage(
+        _ element: Tree.Element, role: String, subrole: String?, depth: Int,
+        in place: Place
+    ) -> Bool {
         if conversationPageSkippedRoles.contains(role) { return false }
         if role == kAXStaticTextRole as String, let text = string(element, kAXValueAttribute) {
             add(text, place, of: element)
@@ -258,8 +264,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
         return depth == 0 || subrole.map(conversationNestedPaneSubroles.contains) != true
     }
 
-    private mutating func collectNative(_ element: Tree.Element, role: String, subrole: String?, depth: Int,
-                                        in place: Place) -> Bool {
+    private mutating func collectNative(
+        _ element: Tree.Element, role: String, subrole: String?, depth: Int,
+        in place: Place
+    ) -> Bool {
         if conversationSkippedRoles.contains(role) {
             if ConversationShape.formFieldRoles.contains(role), subrole != ConversationShape.searchSubrole {
                 fieldsMet += 1
@@ -335,7 +343,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
 
     private mutating func isCatalystList(_ element: Tree.Element, role: String) -> Bool {
         guard let catalystList, role == kAXGroupRole as String,
-              case let .told(identifier) = heed(tree.answer(element, kAXIdentifierAttribute)) else { return false }
+            case let .told(identifier) = heed(tree.answer(element, kAXIdentifierAttribute))
+        else { return false }
         return identifier == catalystList.identifier
     }
 
@@ -359,7 +368,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
                 continue
             }
             guard case let .told(role) = heed(tree.answer(child, kAXRoleAttribute)),
-                  case let .told(text) = heed(tree.answer(child, kAXDescriptionAttribute)) else { return }
+                case let .told(text) = heed(tree.answer(child, kAXDescriptionAttribute))
+            else { return }
             if let text {
                 add(text, place, label: CatalystChatList.isNote(role), of: child)
             } else {
@@ -390,8 +400,10 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private mutating func add(_ text: String, _ place: Place, label: Bool = false, of element: Tree.Element? = nil) {
         let framed = place.row != nil && !label && !place.link && (sides || findsNotes)
         let frame = framed ? element.flatMap { tree.frame(of: $0) } : nil
-        pieces.append(ConversationRows.Piece(text: text, row: place.row, link: place.link, label: label, frame: frame,
-                                             sent: place.sent))
+        pieces.append(
+            ConversationRows.Piece(
+                text: text, row: place.row, link: place.link, label: label, frame: frame,
+                sent: place.sent))
         count += text.count
     }
 
@@ -431,7 +443,8 @@ public struct ConversationWalk<Tree: AccessibilityTree> {
     private mutating func nameIfNamed(_ element: Tree.Element) -> String? {
         nameVisited += 1
         guard let identifier = tree.string(element, kAXIdentifierAttribute),
-              conversationNameIdentifiers.contains(identifier) else { return nil }
+            conversationNameIdentifiers.contains(identifier)
+        else { return nil }
         return tree.string(element, kAXValueAttribute) ?? tree.string(element, kAXDescriptionAttribute)
     }
 }

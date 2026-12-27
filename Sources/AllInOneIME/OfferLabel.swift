@@ -52,10 +52,13 @@ struct OfferLabel {
             bell.draw(in: NSRect(x: x, y: chip.midY - bell.size.height / 2, width: bell.size.width, height: bell.size.height))
             x += ceil(bell.size.width) + Self.spacing
         }
-        let key = NSRect(x: chip.maxX - Self.inset - keySize.width, y: chip.midY - keySize.height / 2, width: keySize.width, height: keySize.height)
+        let key = NSRect(
+            x: chip.maxX - Self.inset - keySize.width, y: chip.midY - keySize.height / 2, width: keySize.width, height: keySize.height)
         NSAttributedString(string: text, attributes: textAttributes)
-            .draw(with: NSRect(x: x, y: chip.midY - ceil(textSize.height) / 2, width: key.minX - Self.spacing - x, height: ceil(textSize.height)),
-                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            .draw(
+                with: NSRect(
+                    x: x, y: chip.midY - ceil(textSize.height) / 2, width: key.minX - Self.spacing - x, height: ceil(textSize.height)),
+                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         drawKey(in: key)
     }
 
@@ -73,8 +76,11 @@ extension GhostOverlay {
         let label = OfferLabel(text: offer.text, lineHeight: place.line.height)
         let caret = NSRect(x: place.x, y: place.line.minY, width: 0, height: place.line.height)
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: caret.midY)) } ?? NSScreen.main
-        guard let frame = GhostPlacement.frame(size: label.size, caret: caret, visible: screen?.visibleFrame, field: field,
-                                               chrome: label.chrome, minimumText: label.minimumTextWidth) else {
+        guard
+            let frame = GhostPlacement.frame(
+                size: label.size, caret: caret, visible: screen?.visibleFrame, field: field,
+                chrome: label.chrome, minimumText: label.minimumTextWidth)
+        else {
             hide()
             return false
         }

@@ -8,11 +8,15 @@ let conversationNameElements = 60
 let conversationNameIdentifiers: Set<String> = ["ConversationTitle", "NavigationBar_HeaderViewButton"]
 
 let conversationTextRoles: Set<String> = [kAXStaticTextRole, kAXCellRole, "AXLink", "AXHeading"]
-let conversationSkippedRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole,
-                                             kAXMenuBarRole, kAXMenuRole, kAXScrollBarRole]
+let conversationSkippedRoles: Set<String> = [
+    kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole, kAXToolbarRole,
+    kAXMenuBarRole, kAXMenuRole, kAXScrollBarRole,
+]
 let conversationPageSkippedRoles: Set<String> = [kAXToolbarRole, kAXTabGroupRole, kAXMenuBarRole, kAXMenuRole]
-let conversationPaneSubroles: Set<String> = ["AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
-                                             "AXLandmarkNavigation", "AXTabPanel"]
+let conversationPaneSubroles: Set<String> = [
+    "AXApplicationDialog", "AXLandmarkMain", "AXLandmarkComplementary",
+    "AXLandmarkNavigation", "AXTabPanel",
+]
 let conversationBesideSubroles = conversationPaneSubroles.subtracting(["AXLandmarkMain"])
 let conversationThreadFieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole]
 let conversationNestedPaneSubroles = conversationBesideSubroles.subtracting(["AXTabPanel"])

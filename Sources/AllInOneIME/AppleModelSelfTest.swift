@@ -31,8 +31,9 @@ extension SelfTest {
         if finishConversion(controller, "Apple Intelligence @improve (English)") {
             let choices = controller.composer.choices
             let versions = choices.filter { $0.kind == .version }
-            check(versions.count == 3 && versions.allSatisfy { !$0.text.containsHan && $0.text.wordingKey != sentence.wordingKey },
-                  "3 polished English versions in the line-tagged format")
+            check(
+                versions.count == 3 && versions.allSatisfy { !$0.text.containsHan && $0.text.wordingKey != sentence.wordingKey },
+                "3 polished English versions in the line-tagged format")
             check(choices.contains { $0.kind == .rewrite("简洁") && !$0.text.containsHan }, "the concise rewrite, in English")
         }
         _ = escape(controller, client)
@@ -45,8 +46,9 @@ extension SelfTest {
         _ = enter(controller, client)
         if finishConversion(controller, "Apple Intelligence @improve (Chinese)") {
             let versions = controller.composer.choices.filter { $0.kind == .version }
-            check((2...3).contains(versions.count) && versions.allSatisfy(\.text.containsHan),
-                  "Chinese versions (\(versions.count) shown)")
+            check(
+                (2...3).contains(versions.count) && versions.allSatisfy(\.text.containsHan),
+                "Chinese versions (\(versions.count) shown)")
         }
         _ = escape(controller, client)
         _ = escape(controller, client)
@@ -68,8 +70,10 @@ extension SelfTest {
             } else {
                 check(false, "Test Connection with Apple Intelligence failed: \(preview.testStatus)")
             }
-            SettingsImage.render(preview, page: .ai,
-                                 to: snapshotDirectory.appendingPathComponent(chinese ? "apple-settings.png" : "apple-settings-en.png")) { seconds in
+            SettingsImage.render(
+                preview, page: .ai,
+                to: snapshotDirectory.appendingPathComponent(chinese ? "apple-settings.png" : "apple-settings-en.png")
+            ) { seconds in
                 _ = pump(timeout: seconds) { false }
             }
         }

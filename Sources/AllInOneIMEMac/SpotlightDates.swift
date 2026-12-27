@@ -18,7 +18,9 @@ public final class SpotlightDates: @unchecked Sendable {
 
     static func spotlight(_ path: String) -> Dates? {
         guard let item = NSMetadataItem(url: URL(fileURLWithPath: path)) else { return nil }
-        return (item.value(forAttribute: "kMDItemLastUsedDate") as? Date, item.value(forAttribute: "kMDItemContentModificationDate") as? Date)
+        return (
+            item.value(forAttribute: "kMDItemLastUsedDate") as? Date, item.value(forAttribute: "kMDItemContentModificationDate") as? Date
+        )
     }
 
     func dated(_ apps: [FileSearchRanking.Found]) -> [FileSearchRanking.Found] {
@@ -52,6 +54,10 @@ public final class SpotlightDates: @unchecked Sendable {
         private var done = false
         var stopped: Bool { lock.withLock { done } }
         func set(_ index: Int, _ found: Dates?) { lock.withLock { if !done, let found { dates[index] = found } } }
-        func stop() -> [Int: Dates] { lock.withLock { done = true; return dates } }
+        func stop() -> [Int: Dates] {
+            lock.withLock {
+                done = true; return dates
+            }
+        }
     }
 }

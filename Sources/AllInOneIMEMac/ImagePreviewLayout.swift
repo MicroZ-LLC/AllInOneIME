@@ -41,10 +41,13 @@ public enum ImagePreviewLayout {
 
     public static func shown(_ panel: Panel?, inset: CGFloat = 0, image: (Int) -> ImageRow?) -> Shown? {
         guard let panel, let index = row(hovered: panel.hovered, chosen: panel.chosen, isImage: { image($0) != nil }),
-              let row = image(index) else { return nil }
-        return frame(image: size(pixels: row.pixels, scale: panel.scale), inset: inset, panel: panel.frame, rowTop: row.top,
-                     visible: panel.visible)
-            .map { Shown(row: index, imageSize: $0.image, frame: $0.frame) }
+            let row = image(index)
+        else { return nil }
+        return frame(
+            image: size(pixels: row.pixels, scale: panel.scale), inset: inset, panel: panel.frame, rowTop: row.top,
+            visible: panel.visible
+        )
+        .map { Shown(row: index, imageSize: $0.image, frame: $0.frame) }
     }
 
     public static func row(hovered: Int?, chosen: Int?, isImage: (Int) -> Bool) -> Int? {
@@ -61,8 +64,10 @@ public enum ImagePreviewLayout {
         return CGSize(width: max((points.width * factor).rounded(), 1), height: max((points.height * factor).rounded(), 1))
     }
 
-    public static func frame(image size: CGSize, inset: CGFloat = 0, panel: CGRect, rowTop: CGFloat,
-                             visible: CGRect) -> (image: CGSize, frame: CGRect)? {
+    public static func frame(
+        image size: CGSize, inset: CGFloat = 0, panel: CGRect, rowTop: CGFloat,
+        visible: CGRect
+    ) -> (image: CGSize, frame: CGRect)? {
         guard size.width > 0, size.height > 0, size.height + 2 * inset <= visible.height else { return nil }
         let right = panel.maxX + gap, left = panel.minX - gap
         let x: CGFloat, image: CGSize
@@ -166,10 +171,12 @@ public final class ImagePreviewImages {
 
     public nonisolated static func thumbnail(_ key: Key) -> CGImage? {
         guard key.pixels > 0,
-              let source = CGImageSourceCreateWithURL(key.file as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+            let source = CGImageSourceCreateWithURL(key.file as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
         else { return nil }
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                                        kCGImageSourceThumbnailMaxPixelSize: key.pixels, kCGImageSourceShouldCacheImmediately: true]
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: key.pixels, kCGImageSourceShouldCacheImmediately: true,
+        ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }

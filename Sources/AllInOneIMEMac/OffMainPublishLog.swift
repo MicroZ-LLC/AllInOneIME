@@ -4,18 +4,24 @@ import os
 
 public enum OffMainPublishLog {
     public static func watch<O: ObservableObject>(_ object: O, report: @escaping @Sendable (String) -> Void = unifiedLog)
-        -> AnyCancellable where O.ObjectWillChangePublisher == ObservableObjectPublisher {
+        -> AnyCancellable where O.ObjectWillChangePublisher == ObservableObjectPublisher
+    {
         let name = String(describing: type(of: object))
         let told = OSAllocatedUnfairLock(initialState: false)
         return object.objectWillChange.sink { _ in
-            guard !Thread.isMainThread, told.withLock({ told in defer { told = true }; return !told }) else { return }
-            report("objectWillChange of \(name) sent off the main thread, on \(ExceptionLog.threadName()):\n"
-                   + Thread.callStackSymbols.joined(separator: "\n"))
+            guard !Thread.isMainThread,
+                told.withLock({ told in
+                    defer { told = true }; return !told
+                })
+            else { return }
+            report(
+                "objectWillChange of \(name) sent off the main thread, on \(ExceptionLog.threadName()):\n"
+                    + Thread.callStackSymbols.joined(separator: "\n"))
         }
     }
 
     public static func watched<O: ObservableObject>(_ object: O) -> O
-        where O.ObjectWillChangePublisher == ObservableObjectPublisher {
+    where O.ObjectWillChangePublisher == ObservableObjectPublisher {
         let entry = Kept(object, watch(object))
         kept.withLock { kept in
             kept.removeAll { $0.object == nil }

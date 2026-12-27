@@ -20,7 +20,8 @@ public struct FrontWindowWalk<Tree: AccessibilityTree> {
         let root = walk(window, viewport: viewport, depth: 0)
         let source = FrontWindowNodes.window(root, title: title, viewport: viewport)
         if case let .window(_, lines) = source {
-            holdsNoText = emptyField && !missed && lines.isEmpty && !tree.timeUp && visited < elements
+            holdsNoText =
+                emptyField && !missed && lines.isEmpty && !tree.timeUp && visited < elements
                 && characters < ReplyContext.Limits.message * 2
         }
         return source
@@ -75,7 +76,8 @@ public struct FrontWindowWalk<Tree: AccessibilityTree> {
         if kind.isField {
             if attributes[kAXSubroleAttribute] == nil {
                 guard case let .told(subrole) = tree.answer(element, kAXSubroleAttribute),
-                      subrole != kAXSecureTextFieldSubrole else { return attributes }
+                    subrole != kAXSecureTextFieldSubrole
+                else { return attributes }
             }
             if let visible = tree.visibleText(of: element) {
                 attributes[FrontWindowNodes.visibleText] = visible

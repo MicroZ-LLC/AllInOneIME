@@ -32,7 +32,8 @@ public struct FocusTold: Sendable {
 
     public var isNoTextField: Bool {
         guard !editable, !isText, role != "AXWebArea", !above.contains("AXWebArea"),
-              above.last == kAXApplicationRole else { return false }
+            above.last == kAXApplicationRole
+        else { return false }
         if Self.controlRoles.contains(role) { return true }
         guard Self.containerRoles.contains(role) else { return false }
         return contents || above == [kAXScrollAreaRole, kAXApplicationRole]

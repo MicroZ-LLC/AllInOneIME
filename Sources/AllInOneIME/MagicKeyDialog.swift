@@ -17,12 +17,15 @@ struct MagicKeyVerdict: Equatable {
     @MainActor
     static func taken(_ chord: KeyShortcut, takers: [MagicChordTaker], allowed: Bool, language: String) -> MagicKeyVerdict {
         let primary = MagicChordTaker.primary(takers)
-        let text = ChordInlineText.fitting(primary?.name ?? "", width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
+        let text = ChordInlineText.fitting(
+            primary?.name ?? "", width: MagicKeyLayout.popoverLineWidth, fontSize: MagicKeyLayout.problemFontSize
+        ) {
             MagicKeyText.takenReason(chord: chord, takers: MagicChordTaker.renamingPrimary(of: takers, to: $0), language: language)
         }
         let buttons = MagicKeyFlow.buttons(for: .taken(takers))
-        var verdict = MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: buttons, opens: nil,
-                                      spoken: MagicKeyText.takenReason(chord: chord, takers: takers, language: language))
+        var verdict = MagicKeyVerdict(
+            chord: chord, text: text, isProblem: true, buttons: buttons, opens: nil,
+            spoken: MagicKeyText.takenReason(chord: chord, takers: takers, language: language))
         guard buttons.contains(.useAnyway), takers.contains(where: \.isApp) else { return verdict }
         let detail = allowed ? MagicKeyPopoverText.appKeepsElsewhere : MagicKeyPopoverText.needsAccessibility
         verdict.detail = detail
@@ -201,12 +204,16 @@ final class MagicKeyDialog: ObservableObject {
         if case let .taken(takers) = result { stillTurnable = takers.contains(where: \.canTurnOff) }
         if failed || stillTurnable {
             let joined = names.joined(separator: ", "), language = self.language
-            let text = ChordInlineText.fitting(joined, width: MagicKeyLayout.popoverWarningLineWidth, fontSize: MagicKeyLayout.problemFontSize) {
+            let text = ChordInlineText.fitting(
+                joined, width: MagicKeyLayout.popoverWarningLineWidth, fontSize: MagicKeyLayout.problemFontSize
+            ) {
                 MagicKeyText.turnOffFailed(chord: chord, names: $0, language: language)
             }
             let spoken = MagicKeyText.turnOffFailed(chord: chord, names: joined, language: language)
-            stage = .verdict(MagicKeyVerdict(chord: chord, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts,
-                                             saved: true, warning: true, spoken: spoken))
+            stage = .verdict(
+                MagicKeyVerdict(
+                    chord: chord, text: text, isProblem: true, buttons: [], opens: .keyboardShortcuts,
+                    saved: true, warning: true, spoken: spoken))
         } else {
             stage = .idle
             finished = true
@@ -236,8 +243,10 @@ final class MagicKeyDialog: ObservableObject {
         let actionKey = settings.config.actionKey
         if let problem = MagicChord.problem(chord, actionKey: actionKey) {
             let text = problem.message(chord, language: language)
-            stage = .verdict(MagicKeyVerdict(chord: chord, text: text, isProblem: true,
-                                             buttons: MagicKeyFlow.buttons(for: .refused(problem)), opens: nil))
+            stage = .verdict(
+                MagicKeyVerdict(
+                    chord: chord, text: text, isProblem: true,
+                    buttons: MagicKeyFlow.buttons(for: .refused(problem)), opens: nil))
             return
         }
         stage = .checking(chord)

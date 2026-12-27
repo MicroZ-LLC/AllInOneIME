@@ -69,9 +69,12 @@ enum PluginLibraryImages {
         static var all: [State] {
             let offline = CommandsShown(typed: "12 * 3", run: { _, _, _ in .success("12 * 3 = 36") })
             let waiting = CommandsShown(typed: "AAPL")
-            let failing = CommandsShown(typed: "12 *", run: { _, _, _ in .failure(PluginStageModel.failure(CommandRunner.RunError.failed(status: 1, message: "Unexpected end"))) })
+            let failing = CommandsShown(
+                typed: "12 *",
+                run: { _, _, _ in .failure(PluginStageModel.failure(CommandRunner.RunError.failed(status: 1, message: "Unexpected end"))) })
             return [
-                State(name: "trial", plugin: "calculator", shown: offline), State(name: "trial-small", plugin: "calculator", shown: offline, small: true),
+                State(name: "trial", plugin: "calculator", shown: offline),
+                State(name: "trial-small", plugin: "calculator", shown: offline, small: true),
                 State(name: "trial-error", plugin: "calculator", shown: failing), State(name: "update", plugin: "days"),
                 State(name: "online", plugin: "stock", shown: waiting),
                 State(name: "settings", plugin: "stock", shown: CommandsShown(settings: true)),
@@ -87,16 +90,21 @@ enum PluginLibraryImages {
                 State(name: "unloaded", tile: .unloaded("broken-plugin")),
                 State(name: "addon", tile: .addon("imessage")), State(name: "addon-small", tile: .addon("imessage"), small: true),
                 State(name: "addon-installed", tile: .addon("imessage")) { $0.config.setAddon("imessage", installed: true) },
-                State(name: "builtin-translate", tile: .builtin("translate")), State(name: "builtin-translate-small", tile: .builtin("translate"), small: true),
+                State(name: "builtin-translate", tile: .builtin("translate")),
+                State(name: "builtin-translate-small", tile: .builtin("translate"), small: true),
                 State(name: "builtin-agent", tile: .builtin("agent")), State(name: "builtin-js", tile: .builtin("js")),
-                State(name: "builtin-removed", tile: .builtin("improve")) { $0.config.presetCommands["improve"] = PresetOverride(deleted: true) },
+                State(name: "builtin-removed", tile: .builtin("improve")) {
+                    $0.config.presetCommands["improve"] = PresetOverride(deleted: true)
+                },
                 State(name: "mine-link", tile: .own("lunch")), State(name: "mine-add", tile: .add),
                 State(name: "mine-refused", tile: .refused(0)) { $0.config = refusedConfig ?? $0.config },
-                State(name: "mine-waiting", tile: .own("tickets"), change: waits), State(name: "mine-waiting-small", tile: .own("tickets"), small: true, change: waits),
+                State(name: "mine-waiting", tile: .own("tickets"), change: waits),
+                State(name: "mine-waiting-small", tile: .own("tickets"), small: true, change: waits),
                 State(name: "mine-empty", tile: .add) { $0.config.customCommands = [] },
                 State(name: "mine-empty-small", tile: .add, small: true) { $0.config.customCommands = [] },
                 State(name: "search-message", shown: CommandsShown(query: UIText.chinese ? "短信" : "imessage")),
-                State(name: "search-all", shown: CommandsShown(query: "e")), State(name: "search-all-small", shown: CommandsShown(query: "e"), small: true),
+                State(name: "search-all", shown: CommandsShown(query: "e")),
+                State(name: "search-all-small", shown: CommandsShown(query: "e"), small: true),
                 State(name: "search-builtin", shown: CommandsShown(query: "translate")),
                 State(name: "search-nothing", shown: CommandsShown(query: "qwertz")),
             ]
@@ -114,7 +122,9 @@ enum PluginLibraryImages {
         model.commandsPlace = CommandShelfPlace()
         if let tile = state.tile ?? state.plugin.map({ .plugin($0) }) { model.commandsPlace.land(on: tile) }
         model.installingPlugin = state.installing
-        model.installError = state.plugin.flatMap { plugin in failures.map { SettingsModel.InstallFailure(plugin: plugin, message: $0.install) } }
+        model.installError = state.plugin.flatMap { plugin in
+            failures.map { SettingsModel.InstallFailure(plugin: plugin, message: $0.install) }
+        }
     }
 
     private struct OfflineMessages: Sendable {
@@ -155,8 +165,9 @@ enum PluginLibraryImages {
 
     private static func snapshot(_ model: SettingsModel, _ size: NSSize, _ dark: Bool, _ output: URL, _ name: String) {
         let host = NSHostingView(rootView: SettingsView(model: model, page: .commands).environment(\.controlActiveState, .key))
-        let window = KeyLookingWindow(contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size),
-                              styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = KeyLookingWindow(
+            contentRect: NSRect(origin: NSPoint(x: -20000, y: -20000), size: size),
+            styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -183,8 +194,9 @@ enum PluginLibraryImages {
 
     private static func atList(chinese: Bool, dark: Bool, _ output: URL, _ name: String) {
         let rows = Command.catalog([], plugins: installed).enumerated().map { index, command in
-            PanelModel.Row(label: index < 9 ? "\(index + 1)" : "", text: "@" + command.name, comment: UIText.summary(command), kind: .candidate,
-                           icon: IconToken.command(command))
+            PanelModel.Row(
+                label: index < 9 ? "\(index + 1)" : "", text: "@" + command.name, comment: UIText.summary(command), kind: .candidate,
+                icon: IconToken.command(command))
         }
         CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 0), anchor: NSRect(x: 100, y: 600, width: 2, height: 20))
         SelfTest.snapshot(name, in: output, appearance: dark ? .darkAqua : .aqua)

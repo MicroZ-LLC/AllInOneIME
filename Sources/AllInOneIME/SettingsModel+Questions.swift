@@ -26,12 +26,16 @@ struct RecentQuestionsRow: View {
     private var status: String {
         if model.forgettingQuestions {
             return QuestionHistoryStore.deleteFailed
-                ? tr("保存的问题没能删掉。它们不再显示，也不再同步；AllInOneIME 下次启动时会再删。",
-                     "The saved questions couldn't be deleted. They're no longer shown or synced, and are deleted the next time AllInOneIME starts.")
+                ? tr(
+                    "保存的问题没能删掉。它们不再显示，也不再同步；AllInOneIME 下次启动时会再删。",
+                    "The saved questions couldn't be deleted. They're no longer shown or synced, and are deleted the next time AllInOneIME starts."
+                )
                 : tr("正在删除保存的问题…", "Deleting the saved questions…")
         }
-        return model.recentQuestions == 0 ? tr("没有保存的问题。", "No questions saved.")
-            : model.recentQuestions == 1 ? tr("保存了 1 个问题。", "1 saved question.")
-            : tr("保存了 \(model.recentQuestions) 个问题。", "\(model.recentQuestions) saved questions.")
+        return model.recentQuestions == 0
+            ? tr("没有保存的问题。", "No questions saved.")
+            : model.recentQuestions == 1
+                ? tr("保存了 1 个问题。", "1 saved question.")
+                : tr("保存了 \(model.recentQuestions) 个问题。", "\(model.recentQuestions) saved questions.")
     }
 }

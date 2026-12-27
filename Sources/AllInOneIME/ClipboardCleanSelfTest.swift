@@ -6,9 +6,10 @@ import InputMethodKit
 extension SelfTest {
     private static func leftOption(down: Bool) -> NSEvent? {
         let flags = down ? NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.option.rawValue | 0x20) : []
-        return NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags,
-                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: "",
-                                charactersIgnoringModifiers: "", isARepeat: false, keyCode: 58)
+        return NSEvent.keyEvent(
+            with: .flagsChanged, location: .zero, modifierFlags: flags,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil, characters: "",
+            charactersIgnoringModifiers: "", isARepeat: false, keyCode: 58)
     }
 
     static func testClipboardCleanPaste(_ controller: AllInOneIMEInputController, snapshotDirectory: URL) {
@@ -21,8 +22,9 @@ extension SelfTest {
         let item = "**First** line"
         let now = Date()
         let history = [ClipboardHistoryItem(text: item, copiedAt: now - 120)]
-        controller.services.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: { history }, canPassPasteKey: { false },
-                                                                       firstShowing: { false }, now: { now })
+        controller.services.clipboardHistory = ClipboardHistoryServices(
+            state: { .recording }, items: { history }, canPassPasteKey: { false },
+            firstShowing: { false }, now: { now })
         controller.peekClipboard = { .text(item) }
         let panel = CandidatePanel.shared
         let view = TextViewClient()
@@ -42,8 +44,9 @@ extension SelfTest {
         _ = controller.handle(event("\r", code: VirtualKey.returnKey), client: view)
         _ = pump(timeout: 0.3) { false }
         controller.deactivateServer(view)
-        check(shown && taken == [true, true] && cleaned && view.text == "First line",
-              "⌃V, a tap of ⌥, ⏎: both changes taken \(taken), \(view.text.debugDescription) put in")
+        check(
+            shown && taken == [true, true] && cleaned && view.text == "First line",
+            "⌃V, a tap of ⌥, ⏎: both changes taken \(taken), \(view.text.debugDescription) put in")
         view.close()
     }
 }

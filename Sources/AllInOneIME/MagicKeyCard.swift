@@ -41,24 +41,29 @@ struct MagicKeyCard: View {
             Button(MagicKeyPopoverText.turnOff) { dialog.turnOff(asked) }
             Button(tr("取消", "Cancel"), role: .cancel) {}
         } message: { asked in
-            Text(MagicKeyPopoverText.confirmMessage(chord: MagicChord.name(asked.chord, language: UIText.language),
-                                                    names: asked.names.joined(separator: ", ")))
+            Text(
+                MagicKeyPopoverText.confirmMessage(
+                    chord: MagicChord.name(asked.chord, language: UIText.language),
+                    names: asked.names.joined(separator: ", ")))
         }
     }
 
     private var confirmTitle: String {
         dialog.confirming.map {
-            MagicKeyPopoverText.confirmTitle(chord: MagicChord.name($0.chord, language: UIText.language),
-                                             names: $0.names.joined(separator: ", "))
+            MagicKeyPopoverText.confirmTitle(
+                chord: MagicChord.name($0.chord, language: UIText.language),
+                names: $0.names.joined(separator: ", "))
         } ?? ""
     }
 
     private var confirming: Binding<Bool> {
-        Binding(get: { dialog.confirming != nil }, set: { asking in
-            guard !asking else { return }
-            dialog.confirming = nil
-            if !open { dialog.stopListening() }
-        })
+        Binding(
+            get: { dialog.confirming != nil },
+            set: { asking in
+                guard !asking else { return }
+                dialog.confirming = nil
+                if !open { dialog.stopListening() }
+            })
     }
 
     private var card: some View {
@@ -69,7 +74,9 @@ struct MagicKeyCard: View {
     }
 
     private var bigKey: some View {
-        Button { open.toggle() } label: {
+        Button {
+            open.toggle()
+        } label: {
             Group {
                 if let chord {
                     MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)
@@ -128,12 +135,14 @@ struct MagicKeyCard: View {
 
     private func taken(_ chord: KeyShortcut, _ takers: [MagicChordTaker]) -> some View {
         let language = UIText.language, size = Self.calloutSize
-        let line = ChordInlineText.fitting(MagicChordTaker.primary(takers)?.name ?? "", width: MagicKeyLayout.cardLineWidth, fontSize: size) {
+        let line = ChordInlineText.fitting(MagicChordTaker.primary(takers)?.name ?? "", width: MagicKeyLayout.cardLineWidth, fontSize: size)
+        {
             MagicKeyText.cardTakenOff(chord: chord, takers: MagicChordTaker.renamingPrimary(of: takers, to: $0), language: language)
         }
         let spoken = MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.magicKey(MagicKeyPalette.warning)).accessibilityHidden(true)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.magicKey(MagicKeyPalette.warning)).accessibilityHidden(
+                true)
             ChordInlineText.text(line, fontSize: size).foregroundStyle(.primary)
         }
         .font(.callout)

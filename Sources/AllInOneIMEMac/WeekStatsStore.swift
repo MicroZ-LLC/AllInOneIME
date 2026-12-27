@@ -30,12 +30,15 @@ public final class WeekStatsStore: @unchecked Sendable {
     private var mayWrite = true
 
     public convenience init() {
-        self.init(applicationSupportDirectory: FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent("Library/Application Support"), keychain: Self.saltKeychain)
+        self.init(
+            applicationSupportDirectory: FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support"), keychain: Self.saltKeychain)
     }
 
-    public init(applicationSupportDirectory: URL, now: @escaping () -> Date = { Platform.current.clock.now },
-                calendar: Calendar = WeekStats.defaultCalendar(), keychain: SecretStore = .inMemory()) {
+    public init(
+        applicationSupportDirectory: URL, now: @escaping () -> Date = { Platform.current.clock.now },
+        calendar: Calendar = WeekStats.defaultCalendar(), keychain: SecretStore = .inMemory()
+    ) {
         fileURL = applicationSupportDirectory.appendingPathComponent("AllInOneIME/usage.json")
         self.keychain = keychain
         var salt: Data?
@@ -50,7 +53,9 @@ public final class WeekStatsStore: @unchecked Sendable {
         if let unread {
             stats.saltUnread()
             let code = (unread as? APIKeys.KeychainError).map { "\($0.status)" } ?? String(describing: type(of: unread))
-            Self.log.error("week stats: the keychain couldn't read the apps' salt (\(code)): the apps counted before are kept as they are, none is counted until the input method starts again")
+            Self.log.error(
+                "week stats: the keychain couldn't read the apps' salt (\(code)): the apps counted before are kept as they are, none is counted until the input method starts again"
+            )
         }
         var again = false
         if FileManager.default.fileExists(atPath: fileURL.path) {
@@ -77,7 +82,9 @@ public final class WeekStatsStore: @unchecked Sendable {
             Self.log.error("week stats: usage.json couldn't be read (\(why)): kept as \(aside.lastPathComponent), counting starts again")
         } catch {
             mayWrite = false
-            Self.log.error("week stats: usage.json couldn't be read (\(why)) nor kept aside (\(String(describing: type(of: error)))): not written over, nothing counted is kept this run")
+            Self.log.error(
+                "week stats: usage.json couldn't be read (\(why)) nor kept aside (\(String(describing: type(of: error)))): not written over, nothing counted is kept this run"
+            )
         }
     }
 
@@ -97,7 +104,8 @@ public final class WeekStatsStore: @unchecked Sendable {
             do {
                 try writeIfChanged(forgetting: true)
             } catch {
-                Self.log.error("week stats: usage.json couldn't be deleted or written after Forget All (\(String(describing: type(of: error))))")
+                Self.log.error(
+                    "week stats: usage.json couldn't be deleted or written after Forget All (\(String(describing: type(of: error))))")
             }
         }
     }
@@ -135,10 +143,12 @@ public final class WeekStatsStore: @unchecked Sendable {
     }
 
     private func writeIfChanged(forgetting: Bool = false) throws {
-        guard state.withLock({ state -> Bool in
-            defer { state.dirty = false }
-            return state.dirty
-        }) || forgetting else { return }
+        guard
+            state.withLock({ state -> Bool in
+                defer { state.dirty = false }
+                return state.dirty
+            }) || forgetting
+        else { return }
         guard mayWrite || forgetting else { return }
         do {
             let (kept, salt) = try stats.kept()
@@ -164,8 +174,9 @@ public final class WeekStatsStore: @unchecked Sendable {
     }
 
     private func keep(_ salt: Data) {
-        let status = keychain.write(Self.saltAccount, salt.base64EncodedString(), Self.saltService,
-                                    "The salt of this Mac's week stats (apps are counted as its hashes); never synced", nil, nil)
+        let status = keychain.write(
+            Self.saltAccount, salt.base64EncodedString(), Self.saltService,
+            "The salt of this Mac's week stats (apps are counted as its hashes); never synced", nil, nil)
         guard status != .ok else {
             keptSalt = salt
             return
@@ -173,7 +184,9 @@ public final class WeekStatsStore: @unchecked Sendable {
         stats.countsApps = false
         if refusedSalt != salt {
             refusedSalt = salt
-            Self.log.error("week stats: the keychain didn't keep the apps' salt (\(status.code)): the apps aren't counted until the input method starts again")
+            Self.log.error(
+                "week stats: the keychain didn't keep the apps' salt (\(status.code)): the apps aren't counted until the input method starts again"
+            )
         }
         forgetSalt(always: false)
     }

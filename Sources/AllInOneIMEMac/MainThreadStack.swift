@@ -24,7 +24,8 @@ public struct MainThreadStack: Sendable {
         var found = [strip(pc)]
         var frame = fp
         while found.count < limit, bounds.contains(frame), bounds.upperBound - frame >= 16, frame % 8 == 0,
-              let (next, back) = record(at: frame) {
+            let (next, back) = record(at: frame)
+        {
             guard back != 0 else { break }
             found.append(strip(back))
             guard next > frame else { break }
@@ -58,8 +59,9 @@ public struct MainThreadStack: Sendable {
         var record: (UInt, UInt) = (0, 0)
         var size: vm_size_t = 0
         let result = withUnsafeMutableBytes(of: &record) { buffer in
-            vm_read_overwrite(mach_task_self_, vm_address_t(address), vm_size_t(buffer.count),
-                              vm_address_t(UInt(bitPattern: buffer.baseAddress)), &size)
+            vm_read_overwrite(
+                mach_task_self_, vm_address_t(address), vm_size_t(buffer.count),
+                vm_address_t(UInt(bitPattern: buffer.baseAddress)), &size)
         }
         return result == KERN_SUCCESS && size == MemoryLayout<(UInt, UInt)>.size ? record : nil
     }

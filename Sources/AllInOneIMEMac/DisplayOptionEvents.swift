@@ -5,7 +5,8 @@ final class DisplayOptionEvents {
     private let observer: NSObjectProtocol
 
     init(_ changed: @escaping @MainActor () -> Void) {
-        observer = center.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { _ in
+        observer = center.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) {
+            _ in
             MainActor.assumeIsolated { changed() }
         }
     }

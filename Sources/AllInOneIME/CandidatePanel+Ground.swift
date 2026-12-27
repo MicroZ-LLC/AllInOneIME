@@ -23,7 +23,8 @@ extension CandidateView {
         }
         let white = dark ? 0.16 : 0.995, alpha = Double(secondary.alphaComponent)
         let over = { (channel: CGFloat) in Double(channel) * alpha + white * (1 - alpha) }
-        let start = MagicKeyPalette.RGB(red: over(secondary.redComponent), green: over(secondary.greenComponent), blue: over(secondary.blueComponent))
+        let start = MagicKeyPalette.RGB(
+            red: over(secondary.redComponent), green: over(secondary.greenComponent), blue: over(secondary.blueComponent))
         let ink = MagicKeyPalette.legible(start, on: MagicKeyPalette.quietBackdrops(dark: dark), minimum: 4.5, dark: dark)
         return NSColor(srgbRed: ink.red, green: ink.green, blue: ink.blue, alpha: 1)
     }
@@ -36,7 +37,8 @@ extension CandidateView {
         let made = NSColor(name: "AllInOneIMEPanelQuiet \(key)") { appearance in
             let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             let start = PanelGround.RGB(quietText, in: appearance)
-            return NSColor(MagicKeyPalette.legible(start, on: quietGrounds(accent: accent, dark: dark), minimum: PanelGround.textContrast, dark: dark))
+            return NSColor(
+                MagicKeyPalette.legible(start, on: quietGrounds(accent: accent, dark: dark), minimum: PanelGround.textContrast, dark: dark))
         }
         groundedQuiets[key] = made
         return made
@@ -46,7 +48,8 @@ extension CandidateView {
     private static func quietGrounds(accent: PanelGround.RGB, dark: Bool) -> [PanelGround.RGB] {
         let plain = PanelGround.behindText(dark: dark, seesThrough: true), ink = PanelGround.gray(dark ? 1 : 0)
         let rows = plain + PanelGround.layer(ink, dark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
-        let keycaps = PanelGround.layer(ink, dark ? 0.1 : 0.06, over: rows), badges = PanelGround.layer(ink, dark ? 0.12 : 0.07, over: plain)
+        let keycaps = PanelGround.layer(ink, dark ? 0.1 : 0.06, over: rows),
+            badges = PanelGround.layer(ink, dark ? 0.12 : 0.07, over: plain)
         return rows + keycaps + badges + PanelGround.layer(accent, dark ? 0.24 : 0.12, over: plain)
     }
 
@@ -54,20 +57,25 @@ extension CandidateView {
 
     func groundIsDark(selected: Bool) -> Bool { isDark && !selected }
 
-    private func inkAppearance(selected: Bool) -> NSAppearance { selected ? NSAppearance(named: .aqua) ?? effectiveAppearance : effectiveAppearance }
+    private func inkAppearance(selected: Bool) -> NSAppearance {
+        selected ? NSAppearance(named: .aqua) ?? effectiveAppearance : effectiveAppearance
+    }
 
     func rowGrounds(selected: Bool) -> [PanelGround.RGB] {
         guard !selected else { return [PanelGround.RGB(palette.selectedFill, in: effectiveAppearance)] }
         let plain = PanelGround.behindText(dark: isDark, seesThrough: Self.seesThrough)
         guard Self.seesThrough else { return plain }
-        return plain + PanelGround.layer(PanelGround.gray(isDark ? 1 : 0), isDark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
+        return plain
+            + PanelGround.layer(PanelGround.gray(isDark ? 1 : 0), isDark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
     }
 
     private func legible(_ ink: NSColor, filled fill: NSColor, _ alpha: Double, selected: Bool) -> NSColor {
         let appearance = inkAppearance(selected: selected)
         let grounds = PanelGround.layer(PanelGround.RGB(fill, in: appearance), alpha, over: rowGrounds(selected: selected))
-        return NSColor(MagicKeyPalette.legible(PanelGround.RGB(ink, in: appearance), on: grounds, minimum: PanelGround.textContrast,
-                                               dark: groundIsDark(selected: selected)))
+        return NSColor(
+            MagicKeyPalette.legible(
+                PanelGround.RGB(ink, in: appearance), on: grounds, minimum: PanelGround.textContrast,
+                dark: groundIsDark(selected: selected)))
     }
 
     func badgeInk(selected: Bool) -> NSColor {
@@ -78,7 +86,8 @@ extension CandidateView {
     static var accentTint: NSColor {
         guard seesThrough else { return .controlAccentColor }
         return NSColor(name: nil) { appearance in
-            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, accent = PanelGround.RGB(.controlAccentColor, in: appearance)
+            let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+                accent = PanelGround.RGB(.controlAccentColor, in: appearance)
             let behind = PanelGround.layer(accent, 0.14, over: PanelGround.behindText(dark: dark, seesThrough: true))
             return NSColor(MagicKeyPalette.legible(accent, on: behind, minimum: PanelGround.textContrast, dark: dark))
         }
@@ -88,22 +97,27 @@ extension CandidateView {
 
     private static let groundedError = NSColor(name: "AllInOneIMEPanelError") { appearance in
         let dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        return NSColor(MagicKeyPalette.legible(MagicKeyPalette.problemText(dark: dark), on: PanelGround.behindText(dark: dark, seesThrough: true),
-                                               minimum: PanelGround.textContrast, dark: dark))
+        return NSColor(
+            MagicKeyPalette.legible(
+                MagicKeyPalette.problemText(dark: dark), on: PanelGround.behindText(dark: dark, seesThrough: true),
+                minimum: PanelGround.textContrast, dark: dark))
     }
 
     func tagColors(_ tint: String, selected: Bool, dark: Bool) -> (fill: NSColor, ink: NSColor) {
         let dark = dark && !selected, grounded = Self.seesThrough || selected
-        let hue: NSColor? = switch tint {
-        case "POLISH": .systemOrange
-        case "CONCISE": .systemGreen
-        case "FORMAL": .systemIndigo
-        default: nil
-        }
+        let hue: NSColor? =
+            switch tint {
+            case "POLISH": .systemOrange
+            case "CONCISE": .systemGreen
+            case "FORMAL": .systemIndigo
+            default: nil
+            }
         guard let hue = hue?.usingColorSpace(.sRGB) else {
             let alpha = dark ? 0.1 : 0.06, ink = quietInk(selected: selected)
-            return (NSColor.labelColor.withAlphaComponent(alpha),
-                    grounded ? legible(ink, filled: dark ? .white : .black, alpha, selected: selected) : ink)
+            return (
+                NSColor.labelColor.withAlphaComponent(alpha),
+                grounded ? legible(ink, filled: dark ? .white : .black, alpha, selected: selected) : ink
+            )
         }
         let ink = dark ? hue.blended(withFraction: 0.3, of: .white) ?? hue : hue.blended(withFraction: 0.42, of: .black) ?? hue
         let alpha = dark ? 0.24 : 0.14

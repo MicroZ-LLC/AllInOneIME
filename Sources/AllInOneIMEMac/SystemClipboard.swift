@@ -17,9 +17,9 @@ public struct ClipboardImage: Equatable, Sendable {
 
     public static func from(_ data: Data) -> ClipboardImage? {
         guard data.count <= maxDataBytes, let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
-              width > 0, height > 0, width * height <= maxPixels
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+            width > 0, height > 0, width * height <= maxPixels
         else { return nil }
         return ClipboardImage(data: data, width: width, height: height)
     }
@@ -63,14 +63,16 @@ public final class SystemClipboard: ClipboardSource, @unchecked Sendable {
 
     public func image() -> ClipboardImage? {
         guard let connection = PasteboardConnection(name), let first = connection.types.first, ClipboardImage.types.contains(first),
-              !connection.types.contains(Self.remoteType), let data = connection.data(first)
+            !connection.types.contains(Self.remoteType), let data = connection.data(first)
         else { return nil }
         return ClipboardImage.from(data)
     }
 
-    static let hidden: Set<String> = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType", "com.agilebits.onepassword",
-                                      "de.petermaurer.TransientPasteboardType", "com.typeit4me.clipping", "Pasteboard generator type",
-                                      "net.antelle.keeweb"]
+    static let hidden: Set<String> = [
+        "org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType", "com.agilebits.onepassword",
+        "de.petermaurer.TransientPasteboardType", "com.typeit4me.clipping", "Pasteboard generator type",
+        "net.antelle.keeweb",
+    ]
 
     public func content(imageData: Bool = true) -> ClipboardContent {
         guard let connection = PasteboardConnection(name) else { return .none }

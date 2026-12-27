@@ -17,11 +17,15 @@ final class ChineseStart: ObservableObject {
     }
 
     private func begin(started: Bool) {
-        guard ChineseSetup.isFresh(started: started, configFile: Config.defaultURL,
-                                   rimeUserFolder: RimeDirectories.user) else { return }
-        setup = ChineseSetup.propose(sources: EnabledInputSources.keyboardInput(),
-                                     systemLanguages: Locale.preferredLanguages,
-                                     ours: InputSourceRegistrar.bundleID)
+        guard
+            ChineseSetup.isFresh(
+                started: started, configFile: Config.defaultURL,
+                rimeUserFolder: RimeDirectories.user)
+        else { return }
+        setup = ChineseSetup.propose(
+            sources: EnabledInputSources.keyboardInput(),
+            systemLanguages: Locale.preferredLanguages,
+            ours: InputSourceRegistrar.bundleID)
         guard case let .chosen(typing) = setup else { return }
         write(typing)
     }

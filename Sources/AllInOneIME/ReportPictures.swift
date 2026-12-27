@@ -81,8 +81,9 @@ enum ReportPictures {
         let configuration = SCStreamConfiguration()
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         (configuration.width, configuration.height) = (Int(window.frame.width * scale), Int(window.frame.height * scale))
-        let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window),
-                                                               configuration: configuration)
+        let image = try await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(desktopIndependentWindow: window),
+            configuration: configuration)
         return await Task.detached(priority: .userInitiated) {
             NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         }.value

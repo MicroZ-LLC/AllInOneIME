@@ -149,8 +149,10 @@ enum StartWindow {
     nonisolated static func markSeen(_ defaults: UserDefaults) { defaults.set(true, forKey: seenKey) }
 
     static func launched(start: Bool, settings: Bool) {
-        listening = DistributedNotificationCenter.default().addObserver(forName: Notification.Name(showNotification),
-                                                                        object: nil, queue: .main) { _ in
+        listening = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(showNotification),
+            object: nil, queue: .main
+        ) { _ in
             MainActor.assumeIsolated { show() }
         }
         guard start || settings else { return }
@@ -193,17 +195,21 @@ enum StartWindow {
         window.isReleasedWhenClosed = false
         window.center()
         self.window = window
-        observers.append(DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                model.showSourceName(currentSourceName())
-                model.inputSourceChanged(to: InputSourceRegistrar.currentSourceID())
-            }
-        })
-        observers.append(DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { model.inputSourceAdded(sourceAdded()) }
-        })
+        observers.append(
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    model.showSourceName(currentSourceName())
+                    model.inputSourceChanged(to: InputSourceRegistrar.currentSourceID())
+                }
+            })
+        observers.append(
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String), object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { model.inputSourceAdded(sourceAdded()) }
+            })
         signIn = settings.$account.receive(on: RunLoop.main).sink { account in
             if account != nil { MainActor.assumeIsolated { model.signedIn() } }
         }
@@ -213,17 +219,23 @@ enum StartWindow {
                 model.aiReady(settings.aiFacts.status(settings.config.ai, config: settings.config).isReady)
             }
         }
-        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window,
-                                                                queue: .main) { _ in
-            MainActor.assumeIsolated {
-                refreshAI(settings, step: model.step)
-                model.windowBecameKey(trusted: AXIsProcessTrusted())
-            }
-        })
-        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window,
-                                                                queue: .main) { _ in
-            MainActor.assumeIsolated { closed(model) }
-        })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didBecomeKeyNotification, object: window,
+                queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    refreshAI(settings, step: model.step)
+                    model.windowBecameKey(trusted: AXIsProcessTrusted())
+                }
+            })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window,
+                queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { closed(model) }
+            })
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }

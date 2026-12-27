@@ -11,8 +11,10 @@ public enum CrashReports {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports")
     }
 
-    public static func newest(in folder: URL = folder, process: String = "AllInOneIME",
-                              skipIncomplete: Bool = true, modifiedSince: Date = .distantPast) -> CrashReport? {
+    public static func newest(
+        in folder: URL = folder, process: String = "AllInOneIME",
+        skipIncomplete: Bool = true, modifiedSince: Date = .distantPast
+    ) -> CrashReport? {
         let keys: Set<URLResourceKey> = [.contentModificationDateKey]
         guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))
         else { return nil }
@@ -77,8 +79,10 @@ public enum CrashReports {
             name = name.dropFirst(2).dropLast()
             return name.split(separator: " ").joined(separator: ".")
         }
-        let prefixes = ["@objc ", "@nonobjc ", "partial apply for ", "thunk for ", "specialized ", "merged ", "static ",
-                        "implicit closure #", "closure #", "protocol witness for ", "reabstraction thunk helper for "]
+        let prefixes = [
+            "@objc ", "@nonobjc ", "partial apply for ", "thunk for ", "specialized ", "merged ", "static ",
+            "implicit closure #", "closure #", "protocol witness for ", "reabstraction thunk helper for ",
+        ]
         while let prefix = prefixes.first(where: name.hasPrefix) {
             name = name.dropFirst(prefix.count)
             if prefix.hasSuffix("#"), let range = name.range(of: " in ") { name = name[range.upperBound...] }

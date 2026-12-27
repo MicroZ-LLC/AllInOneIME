@@ -30,7 +30,8 @@ extension AllInOneIMEInputController {
 
     @MainActor
     private func clipboardRead(_ content: ClipboardContent, id: Int) {
-        log.notice("clipboard for \(id < 0 ? "clipboard history" : "a command", privacy: .public): \(Self.logged(content), privacy: .public)")
+        log.notice(
+            "clipboard for \(id < 0 ? "clipboard history" : "a command", privacy: .public): \(Self.logged(content), privacy: .public)")
         received(.clipboard(content, id: id))
     }
 
@@ -59,13 +60,15 @@ extension AllInOneIMEInputController {
     @MainActor
     func readFieldText(from target: IMKTextInput?) -> FieldText? {
         guard !Self.fieldInfo(target).textStaysHere else { return nil }
-        return readFieldText(from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter, purpose: "@reply")
+        return readFieldText(
+            from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter, purpose: "@reply")
     }
 
     @MainActor
     func readFieldText(from target: IMKTextInput?, before beforeLimit: Int, after afterLimit: Int, purpose: String) -> FieldText? {
-        FieldTextReading.read(from: target, before: beforeLimit, after: afterLimit, purpose: purpose,
-                              secureInputActive: services.secureInputActive, isTerminal: Self.isTerminal(app:))
+        FieldTextReading.read(
+            from: target, before: beforeLimit, after: afterLimit, purpose: purpose,
+            secureInputActive: services.secureInputActive, isTerminal: Self.isTerminal(app:))
     }
 }
 
@@ -88,8 +91,10 @@ enum BuiltinRenames {
     static let key = "builtinRenamesToTell"
 
     @discardableResult
-    static func apply(configURL url: URL = Config.defaultURL, defaults: UserDefaults = .standard,
-                      taken: [String]? = nil) -> [(old: String, new: String)] {
+    static func apply(
+        configURL url: URL = Config.defaultURL, defaults: UserDefaults = .standard,
+        taken: [String]? = nil
+    ) -> [(old: String, new: String)] {
         guard var config = try? Config.load(from: url) else { return [] }
         guard config.customCommands.contains(where: { config.isBuiltinName($0.name) }) else { return [] }
         let others = taken ?? PluginStore.load().0.map(\.name) + LiveExtensions.load(config).commands.flatMap(\.names)

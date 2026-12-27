@@ -52,8 +52,10 @@ final class ScriptTasks {
         content.body = String(body.prefix(240))
         content.sound = .default
         content.userInfo = [resultKey: run.resultFile]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "script-\(run.id)-\(Date().timeIntervalSince1970)",
-                                                                     content: content, trigger: nil))
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(
+                identifier: "script-\(run.id)-\(Date().timeIntervalSince1970)",
+                content: content, trigger: nil))
     }
 
     var resultsFolder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -64,8 +66,10 @@ final class ScriptTasks {
 
     func showSamples(_ samples: [Run]) { runs = samples }
 
-    func start(_ command: ScriptCommand, arguments: [String], environment: [String: String], detached: Bool,
-               handler: ((Event) -> Void)?) -> Int? {
+    func start(
+        _ command: ScriptCommand, arguments: [String], environment: [String: String], detached: Bool,
+        handler: ((Event) -> Void)?
+    ) -> Int? {
         if detached {
             guard BackgroundRuns.admits(command.id, running: runningInBackground) else { return nil }
             askToNotify()
@@ -98,9 +102,11 @@ final class ScriptTasks {
 
     private var preparing: [UUID: Task<Void, Never>] = [:]
 
-    func startInBackground(_ command: ScriptCommand, arguments: [String],
-                           prepare: @escaping @Sendable () async -> Result<[String: String], DescribedError>,
-                           say: @escaping (String) -> Void) {
+    func startInBackground(
+        _ command: ScriptCommand, arguments: [String],
+        prepare: @escaping @Sendable () async -> Result<[String: String], DescribedError>,
+        say: @escaping (String) -> Void
+    ) {
         let token = UUID()
         preparing[token] = Task { @MainActor [weak self] in
             let prepared = await prepare()
@@ -110,8 +116,10 @@ final class ScriptTasks {
             case let .failure(error): say(error.message)
             case let .success(environment):
                 if self.start(command, arguments: arguments, environment: environment, detached: true, handler: nil) == nil {
-                    say(tr("\(command.title) 已经在后台运行了（或后台命令太多）",
-                           "\(command.title) is already running in the background (or too many are)"))
+                    say(
+                        tr(
+                            "\(command.title) 已经在后台运行了（或后台命令太多）",
+                            "\(command.title) is already running in the background (or too many are)"))
                 }
             }
         }
@@ -170,8 +178,9 @@ final class ScriptTasks {
         let title = run.command.title
         switch outcome {
         case .done:
-            notify(run, tr("完成了：", "Done: ", key: "task.done") + title,
-                   run.output?.notificationBody ?? tr("点这里查看输出", "Click to see what it printed"))
+            notify(
+                run, tr("完成了：", "Done: ", key: "task.done") + title,
+                run.output?.notificationBody ?? tr("点这里查看输出", "Click to see what it printed"))
         case let .failed(message):
             notify(run, tr("出错了：", "Failed: ") + title, message)
         case .running: break

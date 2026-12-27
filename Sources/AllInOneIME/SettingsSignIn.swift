@@ -15,8 +15,11 @@ extension SettingsView {
                         .fixedSize(horizontal: false, vertical: true)
                     if let reason = state.reason {
                         HStack {
-                            Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                            if reason == .signIn, !showsTheAccount || model.account != nil { signInButtons(choosing: false).controlSize(.small) }
+                            Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(
+                                horizontal: false, vertical: true)
+                            if reason == .signIn, !showsTheAccount || model.account != nil {
+                                signInButtons(choosing: false).controlSize(.small)
+                            }
                         }
                     }
                     if state.reason == .signIn, !showsTheAccount, let error = model.accountError {

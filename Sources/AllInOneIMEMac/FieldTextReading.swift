@@ -14,8 +14,10 @@ public enum FieldTextReading {
         var toldLength: Int? { length > 0 && length != NSNotFound && length < Int(Int32.max) ? length : nil }
     }
 
-    public static func read(_ signals: Signals, before beforeLimit: Int, after afterLimit: Int,
-                            substring: (NSRange) -> String?) -> FieldText? {
+    public static func read(
+        _ signals: Signals, before beforeLimit: Int, after afterLimit: Int,
+        substring: (NSRange) -> String?
+    ) -> FieldText? {
         let (marked, selected) = (signals.marked, signals.selected)
         let around: NSRange
         if marked.length > 0, FieldReading.range(marked) != nil {
@@ -27,8 +29,9 @@ public enum FieldTextReading {
         }
         let (span, afterSpan) = (beforeLimit * 2, afterLimit * 2)
         guard let length = signals.toldLength else {
-            return readToTheCaret(around.location, end: NSMaxRange(around), span: span, afterSpan: afterSpan,
-                                  substring: substring)
+            return readToTheCaret(
+                around.location, end: NSMaxRange(around), span: span, afterSpan: afterSpan,
+                substring: substring)
         }
         let start = min(around.location, length)
         let end = min(NSMaxRange(around), length)
@@ -41,8 +44,10 @@ public enum FieldTextReading {
         return FieldText(before: before ?? "", after: after ?? "")
     }
 
-    static func readToTheCaret(_ caret: Int, end: Int, span: Int, afterSpan: Int,
-                               substring: (NSRange) -> String?) -> FieldText? {
+    static func readToTheCaret(
+        _ caret: Int, end: Int, span: Int, afterSpan: Int,
+        substring: (NSRange) -> String?
+    ) -> FieldText? {
         let after = readAfter(end, span: afterSpan, substring: substring)
         guard caret > 0 else { return FieldText(before: "", after: after) }
         let from = max(0, caret - span)

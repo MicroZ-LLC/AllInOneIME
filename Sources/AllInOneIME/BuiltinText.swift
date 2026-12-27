@@ -6,7 +6,9 @@ enum BuiltinText {
         command.preset.map { model.config.preset($0, plugins: model.plugins.map(\.name)) }
     }
 
-    @MainActor static func name(of command: Command, in model: SettingsModel) -> String { preset(of: command, in: model)?.name ?? command.name }
+    @MainActor static func name(of command: Command, in model: SettingsModel) -> String {
+        preset(of: command, in: model)?.name ?? command.name
+    }
 
     @MainActor static func line(on command: Command, _ preset: ResolvedPreset?, in model: SettingsModel) -> String {
         let summary = PanelPresenter.withTrigger(summary(of: command, preset, in: model), model.config.commandPrefix)
@@ -18,7 +20,8 @@ enum BuiltinText {
         if let preset {
             let (words, languages) = (UIText.language, model.config.outputLanguages)
             guard preset.preset == .translate, !languages.isEmpty,
-                  preset.summary == preset.preset.defaultSummary(language: words, config: model.config) else { return preset.summary }
+                preset.summary == preset.preset.defaultSummary(language: words, config: model.config)
+            else { return preset.summary }
             let names = languages.map { $0.name(in: words) }.joined(separator: tr("、", ", ", key: "builtinCommand.languages"))
             return tr("翻译：翻成\(names)", "Translate: into \(names)")
         }

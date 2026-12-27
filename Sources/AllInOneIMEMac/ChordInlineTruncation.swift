@@ -9,7 +9,9 @@ extension ChordInlineText {
     private static let tailTrimmed: Set<Character> = [" ", ".", ",", ";", ":", "!", "?", "。", "，", "、", "；", "：", "！", "？"]
     private static let closingPunctuation: Set<Character> = ["。", "，", "、", "；", "：", "！", "？"]
     private static let continuation = "国"
-    private static let cjkRanges: [ClosedRange<UInt32>] = [0x3000...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0xFF00...0xFFEF]
+    private static let cjkRanges: [ClosedRange<UInt32>] = [
+        0x3000...0x30FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0xFF00...0xFFEF,
+    ]
 
     public static func middleTruncated(_ name: String, keeping count: Int) -> String {
         guard count < name.count else { return name }

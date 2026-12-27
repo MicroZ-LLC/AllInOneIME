@@ -28,8 +28,10 @@ struct CommandsProblems: View {
     var body: some View {
         if library, let error = model.libraryError {
             HStack(alignment: .firstTextBaseline) {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).fixedSize(
+                    horizontal: false, vertical: true
+                )
+                .textSelection(.enabled)
                 Spacer()
                 Button(tr("重试", "Retry")) { model.refreshLibrary() }.disabled(model.libraryBusy)
             }
@@ -59,8 +61,11 @@ struct CommandsBelowTiles<Extensions: View>: View {
             if model.libraryEntries == nil, let fetch = model.libraryFetchTitle {
                 Button(fetch) { model.refreshLibrary() }.disabled(model.libraryBusy)
             }
-            note(tr("插件库里的插件都经过审核和签名；点「浏览插件库…」或「刷新插件库」时才会联网（\(model.libraryHost)）。",
-                    "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… or Refresh Library (\(model.libraryHost))."))
+            note(
+                tr(
+                    "插件库里的插件都经过审核和签名；点「浏览插件库…」或「刷新插件库」时才会联网（\(model.libraryHost)）。",
+                    "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… or Refresh Library (\(model.libraryHost))."
+                ))
         case .builtin: EmptyView()
         case .mine:
             if contents.shelf.tiles.isEmpty {
@@ -91,7 +96,8 @@ struct CommandsBelowTiles<Extensions: View>: View {
 
 extension SettingsModel {
     func matches(_ command: ScriptCommand, _ query: String) -> Bool {
-        CommandShelf.matches([config.commandPrefix + (extensionNames[command.id] ?? command.name), command.title, command.description ?? ""], query: query)
+        CommandShelf.matches(
+            [config.commandPrefix + (extensionNames[command.id] ?? command.name), command.title, command.description ?? ""], query: query)
     }
 
     func matches(_ bundle: ExtensionBundle, _ query: String) -> Bool {

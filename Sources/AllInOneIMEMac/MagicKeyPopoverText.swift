@@ -21,7 +21,9 @@ public enum MagicKeyPopoverText {
     }
 
     public static func confirmMessage(chord: String, names: String) -> String {
-        tr("将像在「系统设置 → 键盘 → 键盘快捷键」里那样关闭「\(names)」的 \(chord)，改由它打开命令。换成别的魔法键时会重新打开。",
-           "\(names)'s \(chord) will be turned off, as in System Settings → Keyboard → Keyboard Shortcuts, and \(chord) opens the commands instead. Choosing another magic key turns it back on.")
+        tr(
+            "将像在「系统设置 → 键盘 → 键盘快捷键」里那样关闭「\(names)」的 \(chord)，改由它打开命令。换成别的魔法键时会重新打开。",
+            "\(names)'s \(chord) will be turned off, as in System Settings → Keyboard → Keyboard Shortcuts, and \(chord) opens the commands instead. Choosing another magic key turns it back on."
+        )
     }
 }

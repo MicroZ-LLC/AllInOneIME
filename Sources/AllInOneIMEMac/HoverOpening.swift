@@ -23,8 +23,10 @@ public final class HoverOpening: ObservableObject {
     private let wait: @MainActor (Duration) async -> Void
     private let uptime: @MainActor () -> TimeInterval
 
-    public init(wait: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
-                uptime: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    public init(
+        wait: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        uptime: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
         (self.wait, self.uptime) = (wait, uptime)
     }
 

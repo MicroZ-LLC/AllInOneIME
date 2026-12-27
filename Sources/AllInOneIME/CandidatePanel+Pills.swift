@@ -47,8 +47,9 @@ extension CandidateView {
         let pill = pills[index], scale = pillScale(index)
         let size = pillContentSize(pill)
         let shown = Self.scaled(Self.centred(size, in: pill.frame), by: scale)
-        return MagnifiedParts(scale: scale, primary: shown, baseline: shown.minY + scale * Fonts.pill.ascender, keycap: nil,
-                              description: nil, descriptionText: nil, action: nil)
+        return MagnifiedParts(
+            scale: scale, primary: shown, baseline: shown.minY + scale * Fonts.pill.ascender, keycap: nil,
+            description: nil, descriptionText: nil, action: nil)
     }
 
     private func pillContentSize(_ pill: (frame: NSRect, label: String, text: String)) -> NSSize {
@@ -76,7 +77,9 @@ extension CandidateView {
             let width = Self.hintWidth(hint)
             drawHint(hint, at: NSPoint(x: bounds.width - lineInset - width, y: first.frame.midY), dark: dark)
         }
-        let y = side == .below ? frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2
+        let y =
+            side == .below
+            ? frame.maxY + (Metrics.rowInsetY - Metrics.stripGap) / 2 : frame.minY - (Metrics.rowInsetY - Metrics.stripGap) / 2
         Self.hairline(y: y - 0.25, from: lineInset, to: bounds.width - lineInset)
     }
 }

@@ -45,8 +45,9 @@ public enum FrontWindowNodes {
         }
         let role = text(kAXRoleAttribute) ?? ""
         let secure = isPassword(attributes)
-        var node = PageNode(role: role, subrole: secure ? kAXSecureTextFieldSubrole : text(kAXSubroleAttribute),
-                            frame: attributes[frame] as? CGRect)
+        var node = PageNode(
+            role: role, subrole: secure ? kAXSecureTextFieldSubrole : text(kAXSubroleAttribute),
+            frame: attributes[frame] as? CGRect)
         guard !secure else { return node }
         if node.isField {
             node.value = text(visibleText) ?? text(kAXValueAttribute)
@@ -116,9 +117,10 @@ public enum FrontWindowNodes {
     public static func plainText(_ url: URL, limit: Int) -> String? {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .ubiquitousItemDownloadingStatusKey]
         guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .text),
-              let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
-              values.ubiquitousItemDownloadingStatus.map({ $0 == .current }) ?? true,
-              let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+            let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true,
+            values.ubiquitousItemDownloadingStatus.map({ $0 == .current }) ?? true,
+            let handle = try? FileHandle(forReadingFrom: url)
+        else { return nil }
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: limit * 4) else { return nil }
         var text = String(decoding: data, as: UTF8.self)

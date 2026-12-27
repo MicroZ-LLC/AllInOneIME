@@ -7,8 +7,10 @@ struct AIChoiceSettings: View {
     var body: some View {
         let facts = model.aiFacts
         let cards = model.aiCards
-        AIChoicesGrid(chosen: cards.chosen, groups: cards.visibleGroups,
-                      status: { facts.status($0, config: model.config) }, pick: choose, cancel: collapse)
+        AIChoicesGrid(
+            chosen: cards.chosen, groups: cards.visibleGroups,
+            status: { facts.status($0, config: model.config) }, pick: choose, cancel: collapse
+        )
         .padding(.vertical, 6)
         .settingsRow(.provider, shown: model.spot)
         .onAppear { model.aiPageShown() }
@@ -48,11 +50,12 @@ extension SettingsModel {
 
     var aiFacts: AIFacts {
         let keyed: [Provider] = [.anthropic, .gemini, .openai]
-        return AIFacts(sessions: sessionAvailability,
-                       keys: Dictionary(uniqueKeysWithValues: keyed.map { ($0, keyState($0)) }),
-                       hostedSignedIn: account != nil || keyState(.hosted).isSet,
-                       awsProfiles: aws.requestProfiles,
-                       apple: AppleModel.system.availability)
+        return AIFacts(
+            sessions: sessionAvailability,
+            keys: Dictionary(uniqueKeysWithValues: keyed.map { ($0, keyState($0)) }),
+            hostedSignedIn: account != nil || keyState(.hosted).isSet,
+            awsProfiles: aws.requestProfiles,
+            apple: AppleModel.system.availability)
     }
 
     var fastConfig: Config? { config.fastConfig(aiFacts) }
@@ -77,14 +80,16 @@ extension SettingsModel {
     }
 
     var cli: Binding<QuestionBackend?> {
-        Binding(get: { self.config.questionBackend }, set: { backend in
-            let before = self.config.questionSessionAgent
-            self.config.questionBackend = backend
-            self.save()
-            guard self.persists, self.config.questionSessionAgent != before else { return }
-            for session in ClaudeSessionMac.managers.values { session.stop() }
-            if backend != nil { self.refreshSessions() }
-        })
+        Binding(
+            get: { self.config.questionBackend },
+            set: { backend in
+                let before = self.config.questionSessionAgent
+                self.config.questionBackend = backend
+                self.save()
+                guard self.persists, self.config.questionSessionAgent != before else { return }
+                for session in ClaudeSessionMac.managers.values { session.stop() }
+                if backend != nil { self.refreshSessions() }
+            })
     }
 
     func aiPageShown() {

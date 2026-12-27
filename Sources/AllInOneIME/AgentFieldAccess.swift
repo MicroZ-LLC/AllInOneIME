@@ -30,7 +30,8 @@ struct AgentFieldReaders: Sendable {
 
     func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) -> Writing {
         guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }), !wasUsed(since: start) else { return .notNow }
+            [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }), !wasUsed(since: start)
+        else { return .notNow }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 
@@ -49,8 +50,9 @@ enum AgentFieldAccess {
         let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
         guard let told = FocusedField.identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole)) else { return nil }
         guard !told.secure else { return AgentField(app: app, place: nil, pane: .unknown, text: nil, secure: true, inFront: inFront) }
-        return AgentField(app: app, place: FocusedField.place(of: element), pane: AgentPane(holders: holders(of: element)),
-                          text: text(of: element), inFront: inFront, selected: selected(in: element))
+        return AgentField(
+            app: app, place: FocusedField.place(of: element), pane: AgentPane(holders: holders(of: element)),
+            text: text(of: element), inFront: inFront, selected: selected(in: element))
     }
 
     private static func value(of element: AXUIElement, _ attribute: String) -> CFTypeRef? {
@@ -60,7 +62,8 @@ enum AgentFieldAccess {
 
     static func pane(of read: FieldRead, in app: String?) -> AgentPane {
         guard AgentPlace(app: app, place: read.place) != nil, let field = read.field, !field.secure,
-              CFGetTypeID(field.element) == AXUIElementGetTypeID() else { return .unknown }
+            CFGetTypeID(field.element) == AXUIElementGetTypeID()
+        else { return .unknown }
         return AgentPane(holders: holders(of: unsafeDowncast(field.element, to: AXUIElement.self)))
     }
 
@@ -68,12 +71,15 @@ enum AgentFieldAccess {
         var holders: [AgentPane.Holder] = []
         var inside = element
         while holders.count < AgentPane.holdersToRead, let parent = value(of: inside, kAXParentAttribute),
-              CFGetTypeID(parent) == AXUIElementGetTypeID() {
+            CFGetTypeID(parent) == AXUIElementGetTypeID()
+        {
             inside = unsafeDowncast(parent, to: AXUIElement.self)
             AXUIElementSetMessagingTimeout(inside, 0.5)
-            holders.append(AgentPane.Holder(id: value(of: inside, "AXDOMIdentifier") as? String ?? "",
-                                            classes: value(of: inside, "AXDOMClassList") as? [String] ?? [],
-                                            page: value(of: inside, kAXURLAttribute) as? URL))
+            holders.append(
+                AgentPane.Holder(
+                    id: value(of: inside, "AXDOMIdentifier") as? String ?? "",
+                    classes: value(of: inside, "AXDOMClassList") as? [String] ?? [],
+                    page: value(of: inside, kAXURLAttribute) as? URL))
             if holders.last?.page != nil { break }
         }
         return holders
@@ -82,7 +88,8 @@ enum AgentFieldAccess {
     private static func selected(in element: AXUIElement) -> Range<Int>? {
         var range = CFRange()
         guard let value = value(of: element, kAXSelectedTextRangeAttribute), CFGetTypeID(value) == AXValueGetTypeID(),
-              AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range) else { return nil }
+            AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range)
+        else { return nil }
         return selected(from: range)
     }
 

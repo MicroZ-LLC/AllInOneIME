@@ -32,7 +32,8 @@ extension CandidateView {
         }
         let width = ceil(shown.size().width)
         let cut = width > limit ? limit : nil
-        return CellFit(width: (cut.map { ceil(Self.fitted(shown, width: $0).size().width) } ?? width) + 1, cut: cut, drawn: drawn, parts: nil)
+        return CellFit(
+            width: (cut.map { ceil(Self.fitted(shown, width: $0).size().width) } ?? width) + 1, cut: cut, drawn: drawn, parts: nil)
     }
 
     func layoutCells(top: CGFloat) -> (bottom: CGFloat, width: CGFloat) {
@@ -45,8 +46,10 @@ extension CandidateView {
         let spare = model.lines.isEmpty ? 0 : ownWidths.max() ?? 0
         for (index, row) in model.rows.enumerated() {
             labelWidths.append(row.label.isEmpty ? spare : ownWidths[index])
-            cells.append(fitCell(row, limit: Self.cellTextLimit(index: index, label: labelWidths[index]),
-                                 label: labelWidths[index]))
+            cells.append(
+                fitCell(
+                    row, limit: Self.cellTextLimit(index: index, label: labelWidths[index]),
+                    label: labelWidths[index]))
         }
         let sizes = zip(labelWidths, cells).map { label, cell in
             let natural = Metrics.rowInsetX * 2 + label + cell.width
@@ -61,13 +64,19 @@ extension CandidateView {
             let frame = cell.offsetBy(dx: p, dy: top)
             let midY = frame.midY
             let left = Self.restCell(frame).minX + Metrics.rowInsetX
-            let textFrame = NSRect(x: left + labelWidths[index], y: (midY - lineHeight / 2).rounded(),
-                                   width: cells[index].width, height: lineHeight)
-            let labelFrame = model.rows[index].label.isEmpty ? NSRect.zero
-                : NSRect(x: left, y: (midY - Metrics.keycapSize / 2).rounded(),
-                         width: labelWidths[index] - Metrics.cellLabelGap, height: Metrics.keycapSize)
-            rowLayouts.append(RowLayout(frame: frame, textFrame: textFrame, labelFrame: labelFrame, iconFrame: nil, cut: cells[index].cut,
-                                        lineMidY: midY, drawn: cells[index].drawn, parts: cells[index].parts))
+            let textFrame = NSRect(
+                x: left + labelWidths[index], y: (midY - lineHeight / 2).rounded(),
+                width: cells[index].width, height: lineHeight)
+            let labelFrame =
+                model.rows[index].label.isEmpty
+                ? NSRect.zero
+                : NSRect(
+                    x: left, y: (midY - Metrics.keycapSize / 2).rounded(),
+                    width: labelWidths[index] - Metrics.cellLabelGap, height: Metrics.keycapSize)
+            rowLayouts.append(
+                RowLayout(
+                    frame: frame, textFrame: textFrame, labelFrame: labelFrame, iconFrame: nil, cut: cells[index].cut,
+                    lineMidY: midY, drawn: cells[index].drawn, parts: cells[index].parts))
         }
         let shown = frames.filter { !$0.isEmpty }
         return (top + (shown.map(\.maxY).max() ?? 0), (shown.map(\.maxX).max() ?? 0) + 2 * p)
@@ -80,8 +89,9 @@ extension CandidateView {
         }
         let list = OpenColumns.List(input: model.inputLine, header: model.header)
         let kept = openColumns.flatMap { $0.list == list ? $0.widths : nil } ?? []
-        let grid = OpenRowGrid(pages: model.lines.map { Array(sizes[$0.clamped(to: sizes.indices)]) }, keeping: kept,
-                               spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing, maxWidth: maxWidth)
+        let grid = OpenRowGrid(
+            pages: model.lines.map { Array(sizes[$0.clamped(to: sizes.indices)]) }, keeping: kept,
+            spacing: Metrics.cellSpacing, lineSpacing: Metrics.cellLineSpacing, maxWidth: maxWidth)
         openColumns = OpenColumns(list: list, widths: grid.columns)
         let lineCounts = grid.pages.map(OpenRowGrid.lineCount)
         let window = CandidateLayout.visiblePages(lines: lineCounts, current: model.line ?? 0, from: openWindow?.lowerBound ?? 0, limit: 5)

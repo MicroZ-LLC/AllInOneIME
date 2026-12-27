@@ -13,7 +13,8 @@ enum ContactBook {
     private static var book: (at: Date, contacts: [Contact])?
     private static var reading = false
     static let maxAge: TimeInterval = 60
-    static let authorizationTimeout: TimeInterval = ProcessInfo.processInfo.environment["ALLINONEIME_CONTACTS_AUTH_TIMEOUT"]
+    static let authorizationTimeout: TimeInterval =
+        ProcessInfo.processInfo.environment["ALLINONEIME_CONTACTS_AUTH_TIMEOUT"]
         .flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil } ?? 60
 
     static func load() async -> Lookup {
@@ -68,15 +69,19 @@ enum ContactBook {
             break
         }
         if !fresh, let book = lock.withLock({ book }), Date().timeIntervalSince(book.at) < maxAge { return .contacts(book.contacts) }
-        let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey, CNContactOrganizationNameKey,
-                    CNContactPhoneNumbersKey, CNContactEmailAddressesKey] as [CNKeyDescriptor]
+        let keys =
+            [
+                CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey, CNContactOrganizationNameKey,
+                CNContactPhoneNumbersKey, CNContactEmailAddressesKey,
+            ] as [CNKeyDescriptor]
         var contacts: [Contact] = []
         do {
             try CNContactStore().enumerateContacts(with: CNContactFetchRequest(keysToFetch: keys)) { card, _ in
                 let handles = card.phoneNumbers.map(\.value.stringValue) + card.emailAddresses.map { $0.value as String }
                 guard !handles.isEmpty else { return }
-                let name = Contact.displayName(given: card.givenName, family: card.familyName, nickname: card.nickname,
-                                               organization: card.organizationName)
+                let name = Contact.displayName(
+                    given: card.givenName, family: card.familyName, nickname: card.nickname,
+                    organization: card.organizationName)
                 contacts.append(Contact(name: name, otherNames: [card.nickname, card.organizationName], handles: handles))
             }
         } catch {

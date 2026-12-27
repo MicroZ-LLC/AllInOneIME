@@ -22,11 +22,15 @@ enum TranslateModeShared {
     static var chipToken = 0
 
     static func watchApps() {
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
-                                                          object: nil, queue: .main) { note in
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil, queue: .main
+        ) { note in
             guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  isOtherApp(pid: app.processIdentifier, id: app.bundleIdentifier,
-                             frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier) else { return }
+                isOtherApp(
+                    pid: app.processIdentifier, id: app.bundleIdentifier,
+                    frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+            else { return }
             let id = app.bundleIdentifier
             MainActor.assumeIsolated { AllInOneIMEInputController.otherAppActivated(id) }
         }
@@ -126,8 +130,11 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func translateModeFollow(_ config: Config) {
-        guard TranslateModeShared.state.follow(outputs: config.outputLanguages, inputs: config.inputLanguages,
-                                               chinese: config.typedChinese) else { return }
+        guard
+            TranslateModeShared.state.follow(
+                outputs: config.outputLanguages, inputs: config.inputLanguages,
+                chinese: config.typedChinese)
+        else { return }
         let session = TranslateModeShared.state.session
         let now = session.map { "into " + $0.target.code } ?? "off"
         log.notice("Translate as You Type: \(now, privacy: .public) (the target was removed, or is what Chinese is typed in now)")
@@ -141,11 +148,15 @@ extension AllInOneIMEInputController {
     @MainActor
     private func showOnNotice(_ session: TranslateMode.Session, allowed: Bool) {
         let typed = composer.inputLanguage, chinese = composer.chineseCharacters
-        let from = typed.matches(session.target, chinese: chinese)
+        let from =
+            typed.matches(session.target, chinese: chinese)
             ? composer.inputLanguages.first { !$0.matches(session.target, chinese: chinese) } : typed
-        let languages = (from.map { UIText.name(OutputLanguage($0, chinese: chinese)) + " → " } ?? "")
+        let languages =
+            (from.map { UIText.name(OutputLanguage($0, chinese: chinese)) + " → " } ?? "")
             + UIText.name(session.target, typing: chinese)
-        let why = !allowed ? tr(" · 这个 App 里关了 AI，照原样上屏", " · AI is off in this app, text goes in as typed")
+        let why =
+            !allowed
+            ? tr(" · 这个 App 里关了 AI，照原样上屏", " · AI is off in this app, text goes in as typed")
             : self.session.nothingLeavesDevice() ? tr(" · 系统安全输入开着，暂时照原样上屏", " · secure input is on, text goes in as typed for now") : ""
         let text = tr("边打边译 已开启：\(languages) · 再长按 Shift 关闭", "Translate as You Type on: \(languages) · hold Shift again to turn off")
         showNotice(text + why, client: nil, lasting: why.isEmpty ? TranslateModeShared.noticeLasting : nil)
@@ -158,7 +169,8 @@ extension AllInOneIMEInputController {
         }
         let config = services.loadSettings()
         guard config.hasLanguageToTranslateInto,
-              TranslateMode.target(last: TranslateModeShared.lastTarget, outputs: config.outputLanguages) != nil else {
+            TranslateMode.target(last: TranslateModeShared.lastTarget, outputs: config.outputLanguages) != nil
+        else {
             return noTargetText
         }
         return tr("继续按住 → 边打边译", "Keep holding → Translate as You Type")
@@ -172,7 +184,8 @@ extension AllInOneIMEInputController {
     @MainActor
     func translateChip() -> TranslateMode.Chip? {
         guard composer.translateMode != nil, Self.activeController === self,
-              !SecureInput.blocksComposing(clientOverride ?? client()) else { return nil }
+            !SecureInput.blocksComposing(clientOverride ?? client())
+        else { return nil }
         return composer.translateModeChip(choices: TranslateModeShared.listOpen ? services.loadSettings().outputLanguages : nil)
     }
 
@@ -184,15 +197,17 @@ extension AllInOneIMEInputController {
         guard let client, let chip = translateChip() else { return false }
         let model = PanelPresenter.chipModel(chip, notice: notice, language: UIText.language)
         let panel = CandidatePanel.shared
-        panel.take(by: self, CandidatePanel.Handlers(
-            select: { [weak self] index in
-                guard model.rows.indices.contains(index), let choice = model.rows[index].choice else { return }
-                self?.pickTranslateTarget(choice)
-            },
-            delete: nil,
-            scroll: { [weak self] steps in self?.received(.scroll(steps)) },
-            chip: { [weak self] part in self?.translateChipClicked(part) },
-            handoff: nil, caret: nil))
+        panel.take(
+            by: self,
+            CandidatePanel.Handlers(
+                select: { [weak self] index in
+                    guard model.rows.indices.contains(index), let choice = model.rows[index].choice else { return }
+                    self?.pickTranslateTarget(choice)
+                },
+                delete: nil,
+                scroll: { [weak self] steps in self?.received(.scroll(steps)) },
+                chip: { [weak self] part in self?.translateChipClicked(part) },
+                handoff: nil, caret: nil))
         show(model, anchoredIn: client, keepingUnchanged: true)
         return true
     }

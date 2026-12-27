@@ -35,13 +35,16 @@ public enum IdentityHandover {
         }
         @Sendable func attributes(_ entry: [String: Any]) -> APIKeys.ItemAttributes {
             let values = entry["attributes"] as? [String: Any] ?? [:]
-            return APIKeys.ItemAttributes(created: values["cdat"] as? Date, modified: values["mdat"] as? Date,
-                                          comment: values["icmt"] as? String, ending: values["ending"] as? String,
-                                          label: values["labl"] as? String,
-                                          saved: (values["saved"] as? Double).map { Date(timeIntervalSince1970: $0) })
+            return APIKeys.ItemAttributes(
+                created: values["cdat"] as? Date, modified: values["mdat"] as? Date,
+                comment: values["icmt"] as? String, ending: values["ending"] as? String,
+                label: values["labl"] as? String,
+                saved: (values["saved"] as? Double).map { Date(timeIntervalSince1970: $0) })
         }
-        @Sendable func write(_ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
-                             _ saved: Date?, adding: Bool) -> APIKeys.KeychainStatus {
+        @Sendable func write(
+            _ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
+            _ saved: Date?, adding: Bool
+        ) -> APIKeys.KeychainStatus {
             var all = entries()
             let found = index(all, account)
             if adding, found != nil { return .failed(APIKeys.Keychain.duplicateItem) }
@@ -52,8 +55,10 @@ public enum IdentityHandover {
             values["ending"] = ending
             values["mdat"] = now
             if let saved { values["saved"] = saved.timeIntervalSince1970 }
-            let entry: [String: Any] = ["service": service, "account": account, "synchronizable": false,
-                                        "data": Data(key.utf8), "attributes": values]
+            let entry: [String: Any] = [
+                "service": service, "account": account, "synchronizable": false,
+                "data": Data(key.utf8), "attributes": values,
+            ]
             if let found { all[found] = entry } else { all.append(entry) }
             return save(all)
         }

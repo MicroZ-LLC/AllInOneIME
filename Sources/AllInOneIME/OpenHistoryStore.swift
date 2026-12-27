@@ -6,7 +6,8 @@ enum OpenHistoryStore {
 
     static var history: OpenHistory = {
         guard let data = UserDefaults.standard.data(forKey: key),
-              let history = try? JSONDecoder().decode(OpenHistory.self, from: data) else { return OpenHistory() }
+            let history = try? JSONDecoder().decode(OpenHistory.self, from: data)
+        else { return OpenHistory() }
         return history
     }()
 

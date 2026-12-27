@@ -13,15 +13,18 @@ public enum FieldAnchor {
     }
 
     @MainActor
-    public static func place(in client: IMKTextInput, app: String?, selection: Range<Int>?, memory: inout PanelAnchor.Memory,
-                             lastByApp: inout [String: CGRect], screens: [CGRect], pointer: () -> CGPoint,
-                             accessibility: (_ page: Bool) -> PanelAnchor.Accessibility?) -> Placed {
+    public static func place(
+        in client: IMKTextInput, app: String?, selection: Range<Int>?, memory: inout PanelAnchor.Memory,
+        lastByApp: inout [String: CGRect], screens: [CGRect], pointer: () -> CGPoint,
+        accessibility: (_ page: Bool) -> PanelAnchor.Accessibility?
+    ) -> Placed {
         var told = Self.told(client, selection: selection)
         let caret = caretAnchor(client)
         let edges = caret == nil
         if !PanelAnchor.trusted(told, screens: screens, window: memory.window, page: memory.page, edges: edges),
-           let caret,
-           PanelAnchor.trusted(caret, screens: screens, window: memory.window, page: memory.page, edges: false) {
+            let caret,
+            PanelAnchor.trusted(caret, screens: screens, window: memory.window, page: memory.page, edges: false)
+        {
             told = caret
         }
         let needsPage = memory.page == nil
@@ -44,8 +47,10 @@ public enum FieldAnchor {
     }
 
     @MainActor
-    public static func reasked(in client: IMKTextInput, selection: Range<Int>?, memory: inout PanelAnchor.Memory,
-                               screens: [CGRect]) -> (rect: CGRect?, told: CGRect) {
+    public static func reasked(
+        in client: IMKTextInput, selection: Range<Int>?, memory: inout PanelAnchor.Memory,
+        screens: [CGRect]
+    ) -> (rect: CGRect?, told: CGRect) {
         let caret = caretAnchor(client)
         let told = caret ?? Self.told(client, selection: selection)
         return (memory.reasked(told, screens: screens, edges: caret == nil), told)
@@ -82,7 +87,8 @@ public enum FieldAnchor {
         let pointer = pointer()
         let rect = CGRect(x: pointer.x, y: pointer.y - 9, width: 1, height: 18)
         guard window.insetBy(dx: 8, dy: 8).contains(pointer), pointer.y < window.maxY - 120,
-              PanelAnchor.trusted(rect, screens: screens, window: window) else { return nil }
+            PanelAnchor.trusted(rect, screens: screens, window: window)
+        else { return nil }
         return rect
     }
 }

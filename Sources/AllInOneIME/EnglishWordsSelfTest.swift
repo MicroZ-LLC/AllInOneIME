@@ -30,16 +30,18 @@ extension SelfTest {
 
         type("bedrock", controller, client)
         toldNoPasswordField()
-        check(candidates().first == "Bedrock" && controller.composer.engineState.highlighted == 0,
-              "'bedrock' offers Bedrock first (\(candidates().prefix(4)))")
+        check(
+            candidates().first == "Bedrock" && controller.composer.engineState.highlighted == 0,
+            "'bedrock' offers Bedrock first (\(candidates().prefix(4)))")
         snapshot("english-words", in: snapshotDirectory)
         check(space(controller, client) && client.inserted.last == "Bedrock", "Space inserts Bedrock (\(client.inserted.last ?? "-"))")
         type("bedro", controller, client)
         check(candidates().dropFirst().first == "Bedrock", "'bedro' offers it second, after pinyin's first (\(candidates().prefix(3)))")
         _ = escape(controller, client)
         type("openrouter", controller, client)
-        check(candidates().first == "OpenRouter" && candidates().filter { $0.lowercased() == "openrouter" }.count == 1,
-              "rime-ice's own English word as before, once (\(candidates().prefix(3)))")
+        check(
+            candidates().first == "OpenRouter" && candidates().filter { $0.lowercased() == "openrouter" }.count == 1,
+            "rime-ice's own English word as before, once (\(candidates().prefix(3)))")
         _ = escape(controller, client)
 
         check(Config.defaultURL != Config.userURL, "words are learned into the self-test's own config")
@@ -81,8 +83,10 @@ extension SelfTest {
         controller.composer.setInputMode(.chinese)
         putInTwice("nihao")
         toldNoPasswordField()
-        check(!learned().contains("quuxify") && !learned().contains("nihao"),
-              "nothing learned during secure input, in an app with no AI, a terminal, a remote desktop or an SSH client, or of pinyin (\(learned()))")
+        check(
+            !learned().contains("quuxify") && !learned().contains("nihao"),
+            "nothing learned during secure input, in an app with no AI, a terminal, a remote desktop or an SSH client, or of pinyin (\(learned()))"
+        )
 
         controller.services.pointerUsedWithin = { _ in false }
         func typeInEnglish(_ text: String) -> Bool {
@@ -97,8 +101,9 @@ extension SelfTest {
         tapShift(controller, client)
         check(controller.composer.inputLanguage == .english, "a tap of Shift: English mode (\(controller.composer.inputLanguage))")
         let inserted = client.inserted.count
-        check(typeInEnglish("we zorblaxing it. ") && client.marked.isEmpty && client.inserted.count == inserted,
-              "in English mode each key goes straight to the app: nothing marked or put in (\(client.marked), \(client.inserted.suffix(2)))")
+        check(
+            typeInEnglish("we zorblaxing it. ") && client.marked.isEmpty && client.inserted.count == inserted,
+            "in English mode each key goes straight to the app: nothing marked or put in (\(client.marked), \(client.inserted.suffix(2)))")
         check(!learned().contains("zorblaxing"), "…a word typed once is only remembered (\(learned()))")
         _ = typeInEnglish("zorblaxing\rok ")
         check(learned().contains("zorblaxing"), "…typed twice it is learned (\(learned()))")
@@ -113,8 +118,9 @@ extension SelfTest {
         client.bundleIDOverride = nil
         controller.activateServer(client)
         controller.composer.setInputMode(.english)
-        check(!learned().contains { ["quuxifying", "wibbling", "wobbling"].contains($0.lowercased()) },
-              "…not one with a capital first, nor during secure input or in a terminal (\(learned()))")
+        check(
+            !learned().contains { ["quuxifying", "wibbling", "wobbling"].contains($0.lowercased()) },
+            "…not one with a capital first, nor during secure input or in a terminal (\(learned()))")
         tapShift(controller, client)
         check(controller.composer.inputLanguage == .chinese, "a tap of Shift: back to Chinese")
         type("zorblaxi", controller, client)
@@ -132,35 +138,42 @@ extension SelfTest {
         try? Config.default.write(to: url)
         func saved() -> Config? { try? Config.load(from: url) }
         let model = SettingsModel(configURL: url)
-        check(model.addEnglishWords("Bedrock, frobnicate").words == ["Bedrock", "frobnicate"]
+        check(
+            model.addEnglishWords("Bedrock, frobnicate").words == ["Bedrock", "frobnicate"]
                 && saved()?.englishWords == ["Bedrock", "frobnicate"] && saved()?.addedEnglishWords == ["Bedrock", "frobnicate"],
-              "Add saves the words at once, as added (\(saved()?.englishWords ?? []), \(saved()?.addedEnglishWords ?? []))")
-        check(model.addEnglishWords("BEDROCK") == EnglishWords.Added() && model.addEnglishWords("北京") == EnglishWords.Added(),
-              "a word there already, or not English, isn't added")
+            "Add saves the words at once, as added (\(saved()?.englishWords ?? []), \(saved()?.addedEnglishWords ?? []))")
+        check(
+            model.addEnglishWords("BEDROCK") == EnglishWords.Added() && model.addEnglishWords("北京") == EnglishWords.Added(),
+            "a word there already, or not English, isn't added")
         let key = "sk-ant-api03-abcdefghijklmnopqrstuvwx"
-        check(model.addEnglishWords(key) == EnglishWords.Added(refused: [key]) && saved()?.englishWords == ["Bedrock", "frobnicate"],
-              "a key is refused, and not saved")
+        check(
+            model.addEnglishWords(key) == EnglishWords.Added(refused: [key]) && saved()?.englishWords == ["Bedrock", "frobnicate"],
+            "a key is refused, and not saved")
         model.removeEnglishWord("FROBNICATE")
-        check(saved()?.englishWords == ["Bedrock"] && saved()?.addedEnglishWords == ["Bedrock"],
-              "✕ removes it (\(saved()?.englishWords ?? []), \(saved()?.addedEnglishWords ?? []))")
+        check(
+            saved()?.englishWords == ["Bedrock"] && saved()?.addedEnglishWords == ["Bedrock"],
+            "✕ removes it (\(saved()?.englishWords ?? []), \(saved()?.addedEnglishWords ?? []))")
         _ = try? EnglishWords.learn("quuxify", at: url)
-        check(model.addEnglishWords("Quuxify").words == ["Quuxify"] && saved()?.englishWords == ["Bedrock", "Quuxify"]
+        check(
+            model.addEnglishWords("Quuxify").words == ["Quuxify"] && saved()?.englishWords == ["Bedrock", "Quuxify"]
                 && saved()?.addedEnglishWords == ["Bedrock", "Quuxify"],
-              "Add makes a word learned the user's, as written (\(saved()?.englishWords ?? []), \(saved()?.addedEnglishWords ?? []))")
+            "Add makes a word learned the user's, as written (\(saved()?.englishWords ?? []), \(saved()?.addedEnglishWords ?? []))")
         model.config.learnsEnglishWords = false
         model.save()
         check(saved()?.learnsEnglishWords == false, "learning turned off is saved")
         let found = ["英文词", "english words"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
-        check(found.allSatisfy { $0 == .englishWords } && SettingsSpot.englishWords.chip == .language(.english),
-              "the search finds the English words, in the English chip (\(found))")
+        check(
+            found.allSatisfy { $0 == .englishWords } && SettingsSpot.englishWords.chip == .language(.english),
+            "the search finds the English words, in the English chip (\(found))")
         let chosen = UIText.choice
         defer { UIText.choice = chosen }
         let learning = ["zh", "en"].flatMap { language -> [SettingsSpot?] in
             UIText.choice = language
             return ["learn english", "学习 英文词"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         }
-        check(learning.allSatisfy { $0 == .learnEnglishWords } && SettingsSpot.learnEnglishWords.page == .privacy,
-              "…and learning them, in Privacy (\(learning))")
+        check(
+            learning.allSatisfy { $0 == .learnEnglishWords } && SettingsSpot.learnEnglishWords.page == .privacy,
+            "…and learning them, in Privacy (\(learning))")
 
         for (name, language) in [("settings-english-words", "zh"), ("settings-english-words-en", "en")] {
             UIText.choice = language
@@ -168,8 +181,12 @@ extension SelfTest {
             preview.config.setOrder([Language.chinese, .english])
             preview.config.englishWords = ["Bedrock", "frobnicate", "LangGraph", "Kiro", "OpenRouter Chat"]
             let image = snapshotDirectory.appendingPathComponent("\(name).png")
-            SettingsImage.render(preview, page: .inputAndKeys, inputTab: .language(.english), to: image) { seconds in _ = pump(timeout: seconds) { false } }
-            check(FileManager.default.fileExists(atPath: image.path), "Settings → More Settings → Input and keys → English, its words drawn (\(language))")
+            SettingsImage.render(preview, page: .inputAndKeys, inputTab: .language(.english), to: image) { seconds in
+                _ = pump(timeout: seconds) { false }
+            }
+            check(
+                FileManager.default.fileExists(atPath: image.path),
+                "Settings → More Settings → Input and keys → English, its words drawn (\(language))")
         }
     }
 }

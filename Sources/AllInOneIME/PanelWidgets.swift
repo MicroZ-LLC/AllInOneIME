@@ -106,7 +106,9 @@ struct FloatingPanelView: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
-            Button { panel.refresh() } label: {
+            Button {
+                panel.refresh()
+            } label: {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.panelQuiet)
                     .frame(width: 28, height: 28)
@@ -134,7 +136,9 @@ struct FloatingPanelView: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .widgetCard(scheme, radius: 14)
         }
-        ExtensionSourceNotice(sources: extensionSources) { panel.click { SettingsWindow.shared.show(page: .commands, spot: .extensionSources, activating: true) } }
+        ExtensionSourceNotice(sources: extensionSources) {
+            panel.click { SettingsWindow.shared.show(page: .commands, spot: .extensionSources, activating: true) }
+        }
     }
 
     @ViewBuilder
@@ -164,9 +168,12 @@ struct FloatingPanelView: View {
             let dark = scheme == .dark
             ZStack {
                 shape.strokeBorder(Color.black.opacity(dark ? 0.5 : 0.1), lineWidth: 0.5)
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.28 : 0.75), .white.opacity(dark ? 0.04 : 0.2)],
-                                                  startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                    .padding(0.5)
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(dark ? 0.28 : 0.75), .white.opacity(dark ? 0.04 : 0.2)],
+                        startPoint: .top, endPoint: .bottom), lineWidth: 1
+                )
+                .padding(0.5)
             }
         }
     }

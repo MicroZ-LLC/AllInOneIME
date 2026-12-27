@@ -15,7 +15,8 @@ extension AllInOneIMEInputController {
     @MainActor
     var selectionKeyMark: (text: String, range: NSRange)? {
         guard !composer.selectionPending, let selection = composer.selection, let range = selection.range,
-              (selection.text as NSString).length == range.count else { return nil }
+            (selection.text as NSString).length == range.count
+        else { return nil }
         return (selection.text, NSRange(location: range.lowerBound, length: range.count))
     }
 
@@ -26,7 +27,8 @@ extension AllInOneIMEInputController {
             return !draftInPanelBeforeKey && selected.length == 0 ? .space : nil
         }
         if !draftInPanelBeforeKey, composer.draftInPanel, let mark = selectionKeyMark, selected == mark.range,
-           target.attributedSubstring(from: mark.range)?.string == mark.text {
+            target.attributedSubstring(from: mark.range)?.string == mark.text
+        {
             return .selection(mark.range, mark.text)
         }
         return Self.selectsNothing(selected, in: target) ? .space : nil
@@ -36,7 +38,8 @@ extension AllInOneIMEInputController {
     static func selectsNothing(_ selected: NSRange, in target: IMKTextInput) -> Bool {
         guard selected.location != NSNotFound, selected.length != NSNotFound, selected.length > 0 else { return true }
         guard selected.length <= FieldReading.maxSelection,
-              let text = target.attributedSubstring(from: selected)?.string else { return false }
+            let text = target.attributedSubstring(from: selected)?.string
+        else { return false }
         return Composer.Selection.isNone(text)
     }
 
@@ -72,7 +75,9 @@ extension AllInOneIMEInputController {
         case .space?:
             markRow(" ", replacing: nil, in: client, for: what + " at the field's start", takenOut: true)
         case nil:
-            log.notice("\(what, privacy: .public) in a Chromium or Electron app: nothing marked (the field tells no caret, or doesn't read back what is there)")
+            log.notice(
+                "\(what, privacy: .public) in a Chromium or Electron app: nothing marked (the field tells no caret, or doesn't read back what is there)"
+            )
         }
         return mark
     }
@@ -91,7 +96,9 @@ extension AllInOneIMEInputController {
             markRow(text, replacing: nil, in: target, for: "a row put in by a key")
         } else {
             if marking {
-                log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
+                log.notice(
+                    "what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)"
+                )
             }
             insert(text, into: target)
         }
@@ -109,7 +116,8 @@ extension AllInOneIMEInputController {
         let app = target.bundleIdentifier()
         let untold = untoldSelection.command || (untoldSelection.pending && !composer.selectionPending)
         guard untold || writesCommandWithoutSelection, chromiumApp(app), !FieldInfo(app: app).tellsNoField,
-              !Self.isTerminal(target) else { return nil }
+            !Self.isTerminal(target)
+        else { return nil }
         let range = target.selectedRange()
         guard range.location != NSNotFound, range.length != NSNotFound else { return nil }
         guard range.length > 0 else { return !key && untoldSelection.markedAfter ? range : nil }
@@ -134,7 +142,9 @@ extension AllInOneIMEInputController {
 
     @MainActor
     func putInAfter(_ text: String, end: NSRange, marking: Bool, in target: IMKTextInput) -> Bool {
-        log.notice("inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))")
+        log.notice(
+            "inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))"
+        )
         guard marking else {
             insert(text, into: target, replacing: end)
             return false
@@ -151,8 +161,9 @@ extension AllInOneIMEInputController {
         selectionMarked = nil
         guard let target else { return false }
         guard let marked, marked.range == range,
-              target.selectedRange() == NSRange(location: NSMaxRange(range), length: 0),
-              target.attributedSubstring(from: range)?.string == marked.text else {
+            target.selectedRange() == NSRange(location: NSMaxRange(range), length: 0),
+            target.attributedSubstring(from: range)?.string == marked.text
+        else {
             if marking, text.isEmpty || !FieldInfo(app: target.bundleIdentifier()).tellsNoField {
                 return putInAfterKey(text, range: range, in: target)
             }
@@ -212,7 +223,9 @@ extension AllInOneIMEInputController {
         let read = there.flatMap { $0.isEmpty ? nil : $0 }
         let keeps = result != nil && read.map { ($0 as NSString).length == range.length } == true
         let replaced = keeps ? result.flatMap { Self.replacedSelection($0, range: range, in: target) } : nil
-        let what = result != nil ? "a key that puts a result in place of the selection, or after it"
+        let what =
+            result != nil
+            ? "a key that puts a result in place of the selection, or after it"
             : atCaret ? "a key that types a result out after the selection" : "a key that types a result out in place of the selection"
         markRow(read ?? " ", replacing: inPlace ? range : nil, in: target, for: what, takenOut: !keeps)
         afterReplace = []
@@ -242,7 +255,9 @@ extension AllInOneIMEInputController {
         let then = afterReplace ?? []
         (pendingReplace, afterReplace) = (nil, nil)
         guard inserted else {
-            if !then.isEmpty { log.notice("a result to type out in place of the selection: not typed (the selection stayed, or the field lost the focus)") }
+            if !then.isEmpty {
+                log.notice("a result to type out in place of the selection: not typed (the selection stayed, or the field lost the focus)")
+            }
             return
         }
         for step in then { step(self) }
@@ -269,8 +284,9 @@ extension AllInOneIMEInputController {
     @MainActor
     static func replacedSelection(_ text: String, range: NSRange, in target: IMKTextInput) -> Composer.Selection? {
         guard !text.isEmpty, range.length > 0, range.length <= FieldReading.maxSelection, let span = Self.range(range),
-              !FieldInfo(app: target.bundleIdentifier()).tellsNoField,
-              let there = target.attributedSubstring(from: range)?.string, !there.isEmpty else { return nil }
+            !FieldInfo(app: target.bundleIdentifier()).tellsNoField,
+            let there = target.attributedSubstring(from: range)?.string, !there.isEmpty
+        else { return nil }
         return Composer.Selection(text: there, range: span)
     }
 
@@ -297,8 +313,10 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    private func putInAfterWait(_ text: String, range: NSRange, selected: NSRange, in target: IMKTextInput, session: Int,
-                                wait: TimeInterval) async -> Bool {
+    private func putInAfterWait(
+        _ text: String, range: NSRange, selected: NSRange, in target: IMKTextInput, session: Int,
+        wait: TimeInterval
+    ) async -> Bool {
         if selected.length != 0, selected.length != NSNotFound {
             guard fieldSession == session, keysReach(target) else {
                 log.notice("a result in place of the selection: not put in (the field selects other text; its app isn't frontmost)")

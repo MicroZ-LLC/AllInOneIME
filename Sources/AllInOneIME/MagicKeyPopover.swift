@@ -44,12 +44,18 @@ struct MagicKeyPopover: View {
         }
         .lineLimit(1)
         .padding(.horizontal, 9).padding(.vertical, 6)
-        .background { Capsule().fill(Color.magicKey(MagicKeyPalette.border)).overlay { Capsule().inset(by: 1).fill(Color(nsColor: .windowBackgroundColor)) } }
+        .background {
+            Capsule().fill(Color.magicKey(MagicKeyPalette.border)).overlay {
+                Capsule().inset(by: 1).fill(Color(nsColor: .windowBackgroundColor))
+            }
+        }
         .fixedSize()
         .onTapGesture { dialog.recordRecommended() }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(MagicChord.spokenName(MagicChord.recommended, language: UIText.language) + ", " + MagicKeyPopoverText.recommended)
+        .accessibilityLabel(
+            MagicChord.spokenName(MagicChord.recommended, language: UIText.language) + ", " + MagicKeyPopoverText.recommended
+        )
         .accessibilityAction { dialog.recordRecommended() }
     }
 

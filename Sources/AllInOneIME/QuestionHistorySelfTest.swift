@@ -31,26 +31,34 @@ extension SelfTest {
         check(client.inserted.last == answer, "⇧⏎ inserts the answer")
         let kept = QuestionHistoryStore.history.entries
         let permissions = (try? FileManager.default.attributesOfItem(atPath: QuestionHistoryStore.url.path))?[.posixPermissions] as? Int
-        check(kept.count == 1 && kept.first?.question == "一加一等于几" && kept.first?.answer == answer && permissions == 0o600,
-              "the question and its answer are kept, in a file only the user reads (\(kept.map(\.question)), \(permissions.map { String($0, radix: 8) } ?? "-"))")
+        check(
+            kept.count == 1 && kept.first?.question == "一加一等于几" && kept.first?.answer == answer && permissions == 0o600,
+            "the question and its answer are kept, in a file only the user reads (\(kept.map(\.question)), \(permissions.map { String($0, radix: 8) } ?? "-"))"
+        )
 
         question()
         let list = controller.panelModel()
-        check(list.rows.map(\.text) == ["一加一等于几"] && list.rows.first?.label == "1" && list.footer.contains("数字"),
-              "@question with nothing after it lists the recent questions (\(list.rows.map(\.text)) | \(list.footer))")
+        check(
+            list.rows.map(\.text) == ["一加一等于几"] && list.rows.first?.label == "1" && list.footer.contains("数字"),
+            "@question with nothing after it lists the recent questions (\(list.rows.map(\.text)) | \(list.footer))")
         snapshot("question-recent", in: snapshotDirectory)
         type("1", controller, client)
         let saved = controller.panelModel()
-        check(controller.composer.showsSavedAnswer && controller.composer.phase == .choosing
-              && controller.composer.choices.last?.text == answer && saved.footer.contains("⌘R 重新问") && saved.detail?.hasSuffix("保存") == true,
-              "1 shows the saved answer at once, no request (\(saved.footer) | \(saved.detail ?? "-"))")
+        check(
+            controller.composer.showsSavedAnswer && controller.composer.phase == .choosing
+                && controller.composer.choices.last?.text == answer && saved.footer.contains("⌘R 重新问")
+                && saved.detail?.hasSuffix("保存") == true,
+            "1 shows the saved answer at once, no request (\(saved.footer) | \(saved.detail ?? "-"))")
         snapshot("question-saved", in: snapshotDirectory)
         _ = escape(controller, client)
-        check(controller.preedit == "question › " && controller.composer.questionMatches.count == 1, "Esc goes back to the list ('\(controller.preedit)')")
+        check(
+            controller.preedit == "question › " && controller.composer.questionMatches.count == 1,
+            "Esc goes back to the list ('\(controller.preedit)')")
         type("zaijian", controller, client)
         _ = space(controller, client)
-        check(controller.panelModel().rows.isEmpty && controller.preedit.count > "question › ".count,
-              "a question not asked before lists nothing ('\(controller.preedit)')")
+        check(
+            controller.panelModel().rows.isEmpty && controller.preedit.count > "question › ".count,
+            "a question not asked before lists nothing ('\(controller.preedit)')")
         controller.commitComposition(client)
         client.inserted.removeAll()
 
@@ -61,8 +69,9 @@ extension SelfTest {
         check(controller.composer.isLevelTwo && !controller.composer.showsSavedAnswer, "⌘R asks the question again")
         if finishConversion(controller, "@question asked again") {
             let again = QuestionHistoryStore.history.entries
-            check(again.count == 1 && again.first?.question == "一加一等于几" && again.first?.date != before,
-                  "the fresh answer takes the old one's place (\(again.count))")
+            check(
+                again.count == 1 && again.first?.question == "一加一等于几" && again.first?.date != before,
+                "the fresh answer takes the old one's place (\(again.count))")
         }
         controller.commitComposition(client)
 
@@ -78,8 +87,9 @@ extension SelfTest {
 
         QuestionHistoryStore.clear()
         question()
-        check(controller.panelModel().rows.isEmpty && !FileManager.default.fileExists(atPath: QuestionHistoryStore.url.path),
-              "cleared: no list, no file")
+        check(
+            controller.panelModel().rows.isEmpty && !FileManager.default.fileExists(atPath: QuestionHistoryStore.url.path),
+            "cleared: no list, no file")
         controller.commitComposition(client)
 
         QuestionHistoryStore.record(QuestionHistory.Entry(question: "一加一等于几", answer: "二", date: Date()))
@@ -93,8 +103,10 @@ extension SelfTest {
         func listed(_ entries: [(question: String, answer: String, ago: TimeInterval)], english: Bool, name: String) {
             QuestionHistoryStore.clear()
             for entry in entries.reversed() {
-                QuestionHistoryStore.record(QuestionHistory.Entry(question: entry.question, answer: entry.answer,
-                                                                  date: Date().addingTimeInterval(-entry.ago)))
+                QuestionHistoryStore.record(
+                    QuestionHistory.Entry(
+                        question: entry.question, answer: entry.answer,
+                        date: Date().addingTimeInterval(-entry.ago)))
             }
             settings.uiLanguage = english ? "en" : "zh"
             controller.applySettings()
@@ -104,12 +116,20 @@ extension SelfTest {
             try? Data(controller.preedit.utf8).write(to: snapshotDirectory.appendingPathComponent("\(name).marked.txt"))
             controller.commitComposition(client)
         }
-        listed([("东京现在几点", "东京现在是下午 3 点（UTC+9）。", 120), ("一公里等于多少英里", "约 0.62 英里。", 3600),
+        listed(
+            [
+                ("东京现在几点", "东京现在是下午 3 点（UTC+9）。", 120), ("一公里等于多少英里", "约 0.62 英里。", 3600),
                 ("怎么用 git 撤销上一次提交", "git reset --soft HEAD~1", 86400), ("光速是多少", "约 30 万公里每秒。", 2 * 86400),
-                ("三文鱼要煎多久", "中火每面 3–4 分钟。", 5 * 86400)], english: false, name: "question-recent-list")
-        listed([("what time is it in Tokyo", "It's 3 PM in Tokyo (UTC+9).", 120), ("how many miles in a kilometer", "About 0.62 miles.", 3600),
-                ("how do I undo the last git commit", "git reset --soft HEAD~1", 86400), ("speed of light", "About 300,000 km per second.", 2 * 86400),
-                ("how long to pan-fry salmon", "3–4 minutes a side over medium heat.", 5 * 86400)], english: true, name: "question-recent-list-en")
+                ("三文鱼要煎多久", "中火每面 3–4 分钟。", 5 * 86400),
+            ], english: false, name: "question-recent-list")
+        listed(
+            [
+                ("what time is it in Tokyo", "It's 3 PM in Tokyo (UTC+9).", 120),
+                ("how many miles in a kilometer", "About 0.62 miles.", 3600),
+                ("how do I undo the last git commit", "git reset --soft HEAD~1", 86400),
+                ("speed of light", "About 300,000 km per second.", 2 * 86400),
+                ("how long to pan-fry salmon", "3–4 minutes a side over medium heat.", 5 * 86400),
+            ], english: true, name: "question-recent-list-en")
         QuestionHistoryStore.clear()
     }
 }

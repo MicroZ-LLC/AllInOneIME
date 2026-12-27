@@ -78,42 +78,54 @@ extension SelfTest {
         fresh()
         magicKey(controller, field)
         let rows = controller.panelModel().rows, model = controller.panelModel()
-        check(controller.preedit == t && rows.count == Composer.oneAtRowsShown && model.highlighted == 0
-              && rows.enumerated().allSatisfy { !$0.element.text.hasPrefix(t) && $0.element.icon != nil && $0.element.label == String($0.offset + 1) } && model.hints.last?.key == tr("⌥+数字", "⌥+number"),
-              "\(t) alone lists the commands by name, \(Composer.oneAtRowsShown) shown, the first highlighted (\(rows.map(\.text)))")
+        check(
+            controller.preedit == t && rows.count == Composer.oneAtRowsShown && model.highlighted == 0
+                && rows.enumerated().allSatisfy {
+                    !$0.element.text.hasPrefix(t) && $0.element.icon != nil && $0.element.label == String($0.offset + 1)
+                } && model.hints.last?.key == tr("⌥+数字", "⌥+number"),
+            "\(t) alone lists the commands by name, \(Composer.oneAtRowsShown) shown, the first highlighted (\(rows.map(\.text)))")
         _ = escape(controller, field)
-        check(controller.preedit.isEmpty && field.inserted.isEmpty && controller.composer.draft.isEmpty, "…Esc gives the key up: nothing goes in")
+        check(
+            controller.preedit.isEmpty && field.inserted.isEmpty && controller.composer.draft.isEmpty,
+            "…Esc gives the key up: nothing goes in")
 
         fresh()
         magicKey(controller, field)
         type("n", controller, field)
         _ = enter(controller, field)
-        check(controller.composer.draft == t + "note " && controller.preedit == "note › " && field.inserted.isEmpty,
-              "\(t)n ⏎ picks @note (\(controller.preedit))")
+        check(
+            controller.composer.draft == t + "note " && controller.preedit == "note › " && field.inserted.isEmpty,
+            "\(t)n ⏎ picks @note (\(controller.preedit))")
         _ = escape(controller, field)
 
         fresh()
         magicKey(controller, field)
         type("rem", controller, field)
         tab()
-        check(controller.composer.draft == t + "reminder " && controller.preedit == "reminder › ", "\(t)rem Tab picks @reminder (\(controller.preedit))")
+        check(
+            controller.composer.draft == t + "reminder " && controller.preedit == "reminder › ",
+            "\(t)rem Tab picks @reminder (\(controller.preedit))")
         _ = escape(controller, field)
 
         fresh()
         magicKey(controller, field)
         type("note", controller, field)
         _ = space(controller, field)
-        check(controller.composer.draft == t + "note " && controller.preedit == "note › ", "\(t)note Space writes it, as always (\(controller.preedit))")
+        check(
+            controller.composer.draft == t + "note " && controller.preedit == "note › ",
+            "\(t)note Space writes it, as always (\(controller.preedit))")
         _ = escape(controller, field)
 
         fresh()
         magicKey(controller, field)
         type("z", controller, field)
-        check(controller.composer.draft == t && controller.composer.engineState.isComposing && field.inserted.isEmpty,
-              "\(t)z: z is pinyin after the \(t), nothing goes in yet")
+        check(
+            controller.composer.draft == t && controller.composer.engineState.isComposing && field.inserted.isEmpty,
+            "\(t)z: z is pinyin after the \(t), nothing goes in yet")
         _ = escape(controller, field)
-        check(field.inserted == [t + "z"] && controller.preedit.isEmpty && !controller.composer.isComposing,
-              "…Esc puts \(t)z in as typed (\(field.inserted))")
+        check(
+            field.inserted == [t + "z"] && controller.preedit.isEmpty && !controller.composer.isComposing,
+            "…Esc puts \(t)z in as typed (\(field.inserted))")
 
         fresh(english: true)
         magicKey(controller, field)
@@ -122,18 +134,22 @@ extension SelfTest {
         type("7", controller, field)
         let sum = controller.panelModel().rows.first?.text
         _ = enter(controller, field)
-        check(sum == "= 21" && field.inserted == ["21"] && controller.preedit.isEmpty, "\(t)3*7: = 21 first, ⏎ puts 21 in (\(sum ?? "-"), \(field.inserted))")
+        check(
+            sum == "= 21" && field.inserted == ["21"] && controller.preedit.isEmpty,
+            "\(t)3*7: = 21 first, ⏎ puts 21 in (\(sum ?? "-"), \(field.inserted))")
 
         fresh()
         magicKey(controller, field)
-        check(!space(controller, field) && field.inserted == [t] && controller.composer.draft.isEmpty,
-              "\(t) then Space is the \(t) itself (\(field.inserted))")
+        check(
+            !space(controller, field) && field.inserted == [t] && controller.composer.draft.isEmpty,
+            "\(t) then Space is the \(t) itself (\(field.inserted))")
 
         if t != "@" {
             fresh(english: true)
             let handled = press(controller, field, "@", code: 0x13, flags: .shift)
-            check(!handled && controller.composer.draft.isEmpty && controller.preedit.isEmpty && controller.panelModel().rows.isEmpty,
-                  "with \(t) the magic key, @ is text: no list")
+            check(
+                !handled && controller.composer.draft.isEmpty && controller.preedit.isEmpty && controller.panelModel().rows.isEmpty,
+                "with \(t) the magic key, @ is text: no list")
         }
     }
 
@@ -158,16 +174,18 @@ extension SelfTest {
             line.type(String(ch))
             composed = composed || controller.composer.isComposing || !controller.preedit.isEmpty
         }
-        check(line.shell == "ssh xyz\(t)123.1769" && !composed,
-              "in a terminal, ssh xyz\(t)123.1769 goes in as typed: no command list after xyz (\(line.shell))")
+        check(
+            line.shell == "ssh xyz\(t)123.1769" && !composed,
+            "in a terminal, ssh xyz\(t)123.1769 goes in as typed: no command list after xyz (\(line.shell))")
         line.press("\r", code: VirtualKey.returnKey)
         line.shell = ""
         for (arrow, code) in [("\u{F703}", VirtualKey.right), ("\u{F702}", VirtualKey.left)] {
             line.type(t)
             check(controller.composer.draft == t && controller.preedit == t, "a lone \(t) opens the list (\(controller.preedit))")
             line.press(arrow, code: code)
-            check(line.shell == t && controller.preedit.isEmpty && !controller.composer.isComposing && controller.panelModel().rows.isEmpty,
-                  "\(code == VirtualKey.right ? "→" : "←") on it in a terminal leaves the \(t) and ends the list (\(line.shell))")
+            check(
+                line.shell == t && controller.preedit.isEmpty && !controller.composer.isComposing && controller.panelModel().rows.isEmpty,
+                "\(code == VirtualKey.right ? "→" : "←") on it in a terminal leaves the \(t) and ends the list (\(line.shell))")
             line.type("123")
             check(line.shell == t + "123", "what's typed next follows it (\(line.shell))")
             line.press("\r", code: VirtualKey.returnKey)
@@ -186,8 +204,9 @@ extension SelfTest {
             line.press("\r", code: VirtualKey.returnKey)
             line.shell = ""
             line.type("echo @")
-            check(line.shell == "echo @" && controller.composer.draft.isEmpty && controller.preedit.isEmpty,
-                  "with \(t) the magic key, @ is text (\(line.shell))")
+            check(
+                line.shell == "echo @" && controller.composer.draft.isEmpty && controller.preedit.isEmpty,
+                "with \(t) the magic key, @ is text (\(line.shell))")
             line.press("\r", code: VirtualKey.returnKey)
             line.shell = ""
         }
@@ -197,27 +216,35 @@ extension SelfTest {
         controller.composer.setInputMode(.english)
         func typeIntoField(_ text: String) {
             for ch in text {
-                let handled = magicKeyCodes[String(ch)].map { press(controller, field, String(ch), code: $0, flags: .shift) }
+                let handled =
+                    magicKeyCodes[String(ch)].map { press(controller, field, String(ch), code: $0, flags: .shift) }
                     ?? press(controller, field, String(ch), code: keyCodes[ch] ?? 0)
                 if !handled { field.document += String(ch) }
             }
         }
         typeIntoField("bob\(t)example.com")
-        check(field.document == "bob\(t)example.com" && controller.preedit.isEmpty && !controller.composer.isComposing,
-              "in a text view an email address goes in as typed (\(field.document))")
+        check(
+            field.document == "bob\(t)example.com" && controller.preedit.isEmpty && !controller.composer.isComposing,
+            "in a text view an email address goes in as typed (\(field.document))")
         field.document = ""
         typeIntoField(t)
-        check(controller.composer.draft == t && controller.preedit == t, "in a field emptied by the app, \(t) opens the list (\(controller.preedit))")
-        check(!press(controller, field, "\u{F703}", code: VirtualKey.right) && field.inserted.last == t && controller.preedit.isEmpty
-              && !controller.composer.isComposing, "→ on a lone \(t) in a text view inserts it and the app moves the caret (\(field.inserted))")
+        check(
+            controller.composer.draft == t && controller.preedit == t,
+            "in a field emptied by the app, \(t) opens the list (\(controller.preedit))")
+        check(
+            !press(controller, field, "\u{F703}", code: VirtualKey.right) && field.inserted.last == t && controller.preedit.isEmpty
+                && !controller.composer.isComposing,
+            "→ on a lone \(t) in a text view inserts it and the app moves the caret (\(field.inserted))")
     }
 
     static func oneAtScenes(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, in directory: URL, english: Bool) {
         section("One @ for the site (\(english ? "English" : "Chinese"))", needs: .composing)
         let field = FakeTextClient()
         let (settingsBefore, clockBefore) = (settings, UIText.clock24)
-        let services = (instant: controller.services.instantResults, files: controller.services.searchFileNames,
-                        history: controller.services.loadOpenHistory, settings: controller.services.loadSettings)
+        let services = (
+            instant: controller.services.instantResults, files: controller.services.searchFileNames,
+            history: controller.services.loadOpenHistory, settings: controller.services.loadSettings
+        )
         controller.services.instantResults = { query, _ in
             services.instant(query, OpenHistory()).filter { $0.path.hasPrefix("/System/Applications/") }
         }
@@ -232,8 +259,10 @@ extension SelfTest {
         defer {
             controller.commitComposition(field)
             controller.activateServer(client)
-            (controller.services.instantResults, controller.services.searchFileNames, controller.services.loadOpenHistory,
-             controller.services.loadSettings) = (services.instant, services.files, services.history, services.settings)
+            (
+                controller.services.instantResults, controller.services.searchFileNames, controller.services.loadOpenHistory,
+                controller.services.loadSettings
+            ) = (services.instant, services.files, services.history, services.settings)
             (settings, UIText.clock24) = (settingsBefore, clockBefore)
             controller.applySettings()
             controller.composer.setInputMode(settings.defaultInput)
@@ -276,8 +305,12 @@ extension SelfTest {
             scene(prefix + "reminder", "call Bob tomorrow at 3pm") { if case .reminder = $0 { return true } else { return false } }
             scene(prefix + "question", "why is the sky blue?") { $0 == .write(.question) }
         } else {
-            scene(prefix + "app", "xtsz", pinyin: true) { if case let .open(app) = $0 { return app.path.hasSuffix(".app") } else { return false } }
-            scene(prefix + "reminder", "mingtianxiawusandiankaihui", pinyin: true) { if case .reminder = $0 { return true } else { return false } }
+            scene(prefix + "app", "xtsz", pinyin: true) {
+                if case let .open(app) = $0 { return app.path.hasSuffix(".app") } else { return false }
+            }
+            scene(prefix + "reminder", "mingtianxiawusandiankaihui", pinyin: true) {
+                if case .reminder = $0 { return true } else { return false }
+            }
             scene(prefix + "question", "weishenmetiankongshilansede", pinyin: true) { $0 == .write(.question) }
         }
     }

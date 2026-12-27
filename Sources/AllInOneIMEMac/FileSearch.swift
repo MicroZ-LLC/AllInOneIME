@@ -4,8 +4,10 @@ import Foundation
 public enum FileSearch {
     static let timeLimit = 3.0
 
-    public static func run(_ query: String, history: OpenHistory, limit: Int = Composer.liveRowLimit,
-                           found: (@Sendable ([SearchResult]) -> Void)? = nil) async -> [SearchResult] {
+    public static func run(
+        _ query: String, history: OpenHistory, limit: Int = Composer.liveRowLimit,
+        found: (@Sendable ([SearchResult]) -> Void)? = nil
+    ) async -> [SearchResult] {
         ExternalDisks.shared.search()
         if let web = SearchResult.web(query) {
             if query.contains("://") { return [web] }
@@ -20,13 +22,17 @@ public enum FileSearch {
         return await files(query, history: history, limit: limit, found: nil, content: false)
     }
 
-    private static func files(_ query: String, history: OpenHistory, limit: Int,
-                              found: (@Sendable ([SearchResult]) -> Void)?, content: Bool = true) async -> [SearchResult] {
+    private static func files(
+        _ query: String, history: OpenHistory, limit: Int,
+        found: (@Sendable ([SearchResult]) -> Void)?, content: Bool = true
+    ) async -> [SearchResult] {
         let spotlight = Spotlight(until: .now() + timeLimit)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
-                    let results = InstantFiles.isPath(query) ? InstantFiles.shared.list(query, limit: limit)
+                    let results =
+                        InstantFiles.isPath(query)
+                        ? InstantFiles.shared.list(query, limit: limit)
                         : search(query, limit: limit, history: history, with: spotlight, found: found, content: content)
                     continuation.resume(returning: spotlight.isCancelled ? [] : results)
                 }
@@ -69,20 +75,25 @@ public enum FileSearch {
         }
         return first.map { entry in
             let path = path(entry.name)
-            return SearchResult(name: asked(path) ? FileManager.default.displayName(atPath: path) : entry.name, path: path,
-                                isFolder: entry.isFolder,
-                                reveals: !entry.isFolder && FileOpenPolicy.action(for: URL(fileURLWithPath: path), readsMetadata: asked(path)) == .reveal)
+            return SearchResult(
+                name: asked(path) ? FileManager.default.displayName(atPath: path) : entry.name, path: path,
+                isFolder: entry.isFolder,
+                reveals: !entry.isFolder && FileOpenPolicy.action(for: URL(fileURLWithPath: path), readsMetadata: asked(path)) == .reveal)
         }
     }
 
-    static func search(_ query: String, limit: Int, history: OpenHistory, with spotlight: Spotlight,
-                       found: (@Sendable ([SearchResult]) -> Void)? = nil, content: Bool = true,
-                       disks: ExternalDisks = .shared) -> [SearchResult] {
+    static func search(
+        _ query: String, limit: Int, history: OpenHistory, with spotlight: Spotlight,
+        found: (@Sendable ([SearchResult]) -> Void)? = nil, content: Bool = true,
+        disks: ExternalDisks = .shared
+    ) -> [SearchResult] {
         let index = AppIndex.shared.apps()
         let keywords = FileSearchRanking.keywords(in: query)
         let entries = index.map { FileSearchRanking.Found(path: $0.path, names: $0.names, isPlace: $0.isPlace) }
         let places = FileSearchRanking.scopingPlaces(entries)
-        let matching = entries.indices.filter { FileSearchRanking.matches(entries[$0].path, names: entries[$0].names, keywords: keywords, places: places) }
+        let matching = entries.indices.filter {
+            FileSearchRanking.matches(entries[$0].path, names: entries[$0].names, keywords: keywords, places: places)
+        }
         var apps = entries
         for (index, found) in zip(matching, SpotlightDates.shared.dated(matching.map { entries[$0] })) { apps[index] = found }
         let byPath = Dictionary(index.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
@@ -96,7 +107,8 @@ public enum FileSearch {
             byName: byName(limit: limit, keywords: keywords, places: places, opened: opened, external: external, with: spotlight),
             byContent: { predicate in
                 guard content, spotlight.hasTimeLeft,
-                      let output = spotlight.mdfind(["-onlyin", home] + FileSearchRanking.attributes + [predicate]) else { return [] }
+                    let output = spotlight.mdfind(["-onlyin", home] + FileSearchRanking.attributes + [predicate])
+                else { return [] }
                 return FileSearchRanking.parse(output)
             },
             namesFound: found.map { found in
@@ -106,23 +118,32 @@ public enum FileSearch {
         return rows(listed)
     }
 
-    static func byName(limit: Int, keywords: [String], places: [FileSearchRanking.Found],
-                       opened: [FileSearchRanking.Found], external: Bool = true, with spotlight: Spotlight) -> ([String]) -> [FileSearchRanking.Found] {
+    static func byName(
+        limit: Int, keywords: [String], places: [FileSearchRanking.Found],
+        opened: [FileSearchRanking.Found], external: Bool = true, with spotlight: Spotlight
+    ) -> ([String]) -> [FileSearchRanking.Found] {
         { searched in
-            let found = spotlight.names(each: searched, in: scopes(external: external), recentFirst: recentDays, enough: { found in
-                fillsRows(found, limit: limit, keywords: keywords, places: places)
-            }) ?? []
+            let found =
+                spotlight.names(
+                    each: searched, in: scopes(external: external), recentFirst: recentDays,
+                    enough: { found in
+                        fillsRows(found, limit: limit, keywords: keywords, places: places)
+                    }) ?? []
             return found.flatMap { $0 } + opened
         }
     }
 
     public static let recentDays = [1, 30]
 
-    static func fillsRows(_ found: [FileSearchRanking.Found], limit: Int, keywords: [String],
-                          places: [FileSearchRanking.Found]) -> Bool {
+    static func fillsRows(
+        _ found: [FileSearchRanking.Found], limit: Int, keywords: [String],
+        places: [FileSearchRanking.Found]
+    ) -> Bool {
         var rows = Set<String>()
-        for file in found where !rows.contains(file.path) && isCandidate(file.path) && !FileSearchRanking.isNoise(file.path)
-            && FileSearchRanking.matches(file.path, keywords: keywords, places: places) {
+        for file in found
+        where !rows.contains(file.path) && isCandidate(file.path) && !FileSearchRanking.isNoise(file.path)
+            && FileSearchRanking.matches(file.path, keywords: keywords, places: places)
+        {
             rows.insert(file.path)
             if rows.count >= limit { return true }
         }
@@ -138,8 +159,10 @@ public enum FileSearch {
         return [home, "/Applications", "/System/Applications"] + volumes
     }
 
-    static func openedFiles(_ history: OpenHistory, keywords: [String], places: [FileSearchRanking.Found],
-                            apps: [String: AppIndex.App], mounts: Mounts = Mounts(), external: Bool = true) -> [FileSearchRanking.Found] {
+    static func openedFiles(
+        _ history: OpenHistory, keywords: [String], places: [FileSearchRanking.Found],
+        apps: [String: AppIndex.App], mounts: Mounts = Mounts(), external: Bool = true
+    ) -> [FileSearchRanking.Found] {
         history.entries.map(\.path).filter { path in
             apps[path] == nil && FileSearchRanking.matches(path, keywords: keywords, places: places)
                 && isThere(path, mounts: mounts, external: external)
@@ -150,14 +173,17 @@ public enum FileSearch {
         (external || mounts.isOnInternalDisk(path)) && mounts.isLocal(path) && FileManager.default.fileExists(atPath: path)
     }
 
-    static func result(for found: String, matchedContent: Bool = false, app: AppIndex.App? = nil,
-                       index: [AppIndex.App] = AppIndex.shared.apps()) -> SearchResult {
+    static func result(
+        for found: String, matchedContent: Bool = false, app: AppIndex.App? = nil,
+        index: [AppIndex.App] = AppIndex.shared.apps()
+    ) -> SearchResult {
         let (path, bundleID) = app?.isPlace == true ? (found, nil) : AppCopies.row(for: found, bundleID: app?.bundleID, index: index)
         let folder = isFolder(path)
-        var result = SearchResult(name: FileManager.default.displayName(atPath: path), path: path,
-                                  isFolder: folder && !path.lowercased().hasSuffix(".app"), matchedContent: matchedContent,
-                                  chineseName: app?.chinese,
-                                  reveals: !folder && FileOpenPolicy.action(for: URL(fileURLWithPath: path)) == .reveal)
+        var result = SearchResult(
+            name: FileManager.default.displayName(atPath: path), path: path,
+            isFolder: folder && !path.lowercased().hasSuffix(".app"), matchedContent: matchedContent,
+            chineseName: app?.chinese,
+            reveals: !folder && FileOpenPolicy.action(for: URL(fileURLWithPath: path)) == .reveal)
         result.bundleID = bundleID
         return result
     }
@@ -168,8 +194,10 @@ public enum FileSearch {
     }
 
     public static func isCandidate(_ path: String) -> Bool {
-        guard path.hasPrefix(homePrefix) || path.hasPrefix("/Applications/") || path.hasPrefix("/System/Applications/")
-            || path.hasPrefix("/Volumes/") else { return false }
+        guard
+            path.hasPrefix(homePrefix) || path.hasPrefix("/Applications/") || path.hasPrefix("/System/Applications/")
+                || path.hasPrefix("/Volumes/")
+        else { return false }
         return !skipped.contains { path.range(of: $0, options: .literal) != nil }
             && path.range(of: ".app/", options: .caseInsensitive) == nil
     }

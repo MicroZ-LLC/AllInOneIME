@@ -16,21 +16,27 @@ public enum AppCopies {
         return nil
     }
 
-    public static func row(for path: String, bundleID known: String? = nil, index: [AppIndex.App] = AppIndex.shared.apps(),
-                           running: Bundle = .main) -> (path: String, bundleID: String?) {
+    public static func row(
+        for path: String, bundleID known: String? = nil, index: [AppIndex.App] = AppIndex.shared.apps(),
+        running: Bundle = .main
+    ) -> (path: String, bundleID: String?) {
         guard let id = known ?? bundleID(at: path) else { return (path, nil) }
         if id == Updater.bundleID, running.bundleIdentifier == id { return (running.bundlePath, id) }
         let own = isOwn(id), name = (path as NSString).lastPathComponent
         if !own, index.contains(where: { $0.path == path }) { return (path, id) }
         if let installed = index.first(where: { app in
             !app.isPlace && app.bundleID == id && (own || (app.path as NSString).lastPathComponent == name)
-        }) { return (installed.path, id) }
+        }) {
+            return (installed.path, id)
+        }
         let key = own ? id : id + "/" + name
-        return (seen.withLock { seen in
-            if let first = seen[key], first == path || FileManager.default.fileExists(atPath: first) { return first }
-            seen[key] = path
-            return path
-        }, id)
+        return (
+            seen.withLock { seen in
+                if let first = seen[key], first == path || FileManager.default.fileExists(atPath: first) { return first }
+                seen[key] = path
+                return path
+            }, id
+        )
     }
 
     public static func unique(_ rows: [SearchResult]) -> [SearchResult] {

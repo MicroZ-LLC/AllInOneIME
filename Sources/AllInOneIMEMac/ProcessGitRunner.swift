@@ -7,8 +7,10 @@ public struct ProcessGitRunner: GitRunning {
     public var timeout: TimeInterval
     public var developerFolders: [String]
 
-    public init(executable: URL = URL(fileURLWithPath: "/usr/bin/git"), environment: [String: String],
-                timeout: TimeInterval = ExtensionSources.timeout, developerFolders: [String] = DeveloperTools.folders) {
+    public init(
+        executable: URL = URL(fileURLWithPath: "/usr/bin/git"), environment: [String: String],
+        timeout: TimeInterval = ExtensionSources.timeout, developerFolders: [String] = DeveloperTools.folders
+    ) {
         self.executable = executable
         self.environment = environment
         self.timeout = timeout
@@ -26,16 +28,20 @@ public struct ProcessGitRunner: GitRunning {
         let (executable, environment, timeout) = (self.executable, self.environment, self.timeout)
         return try await withCheckedThrowingContinuation { continuation in
             Self.onThreadOfItsOwn {
-                continuation.resume(with: Result {
-                    try Self.runNow(executable, arguments, directory: directory ?? CorePaths.home,
-                                    environment: environment, timeout: timeout)
-                })
+                continuation.resume(
+                    with: Result {
+                        try Self.runNow(
+                            executable, arguments, directory: directory ?? CorePaths.home,
+                            environment: environment, timeout: timeout)
+                    })
             }
         }
     }
 
-    static func runNow(_ executable: URL, _ arguments: [String], directory: URL, environment: [String: String],
-                       timeout: TimeInterval, captured: Captured = Captured()) throws -> GitResult {
+    static func runNow(
+        _ executable: URL, _ arguments: [String], directory: URL, environment: [String: String],
+        timeout: TimeInterval, captured: Captured = Captured()
+    ) throws -> GitResult {
         let out = Pipe(), err = Pipe()
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
@@ -46,7 +52,8 @@ public struct ProcessGitRunner: GitRunning {
         var none = sigset_t()
         sigemptyset(&none)
         posix_spawnattr_setsigmask(&attributes, &none)
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT))
+        posix_spawnattr_setflags(
+            &attributes, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT))
         var files: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&files)
         defer { posix_spawn_file_actions_destroy(&files) }

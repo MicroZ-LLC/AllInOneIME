@@ -26,7 +26,8 @@ public enum TextPreviewLayout {
         let string = String(text[..<end]) as NSString
         let lines = laidOut(NSAttributedString(string: string as String, attributes: attributes), width: width) { layout, _ in
             var lines: [(end: Int, bottom: CGFloat, width: CGFloat)] = []
-            layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) { rect, used, _, glyphs, stop in
+            layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) {
+                rect, used, _, glyphs, stop in
                 let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
                 lines.append((characters.upperBound, rect.maxY, used.width))
                 if lines.count > maxLines { stop.pointee = true }
@@ -38,21 +39,24 @@ public enum TextPreviewLayout {
         let height = ceil(lines[count - 1].bottom)
         var widest = lines.prefix(count).map(\.width).max() ?? 0
         if lines.count <= maxLines, end == text.endIndex, lines[count - 1].end == string.length {
-            return Fitted(text: text, lines: count, cut: false, hiddenLines: 0, ellipsis: false, size: CGSize(width: ceil(widest), height: height))
+            return Fitted(
+                text: text, lines: count, cut: false, hiddenLines: 0, ellipsis: false, size: CGSize(width: ceil(widest), height: height))
         }
         var shown = string.substring(to: lines[count - 1].end)
         if shown.last?.isNewline == true { shown.removeLast() }
         let ellipsis = text.utf8.dropFirst(shown.utf8.count).first != UInt8(ascii: "\n")
         if ellipsis {
             let start = count > 1 ? lines[count - 2].end : 0
-            let last = shortened(string.substring(with: NSRange(location: start, length: lines[count - 1].end - start)), width: width,
-                                 attributes: attributes)
+            let last = shortened(
+                string.substring(with: NSRange(location: start, length: lines[count - 1].end - start)), width: width,
+                attributes: attributes)
             shown = string.substring(to: start) + last.text
             widest = max(lines.prefix(count - 1).map(\.width).max() ?? 0, last.width)
         }
         let hidden = text.utf8.dropFirst(shown.utf8.count).reduce(0) { $1 == UInt8(ascii: "\n") ? $0 + 1 : $0 }
-        return Fitted(text: shown, lines: count, cut: true, hiddenLines: hidden, ellipsis: ellipsis,
-                      size: CGSize(width: min(ceil(widest), width), height: height))
+        return Fitted(
+            text: shown, lines: count, cut: true, hiddenLines: hidden, ellipsis: ellipsis,
+            size: CGSize(width: min(ceil(widest), width), height: height))
     }
 
     public static func attributes(_ font: NSFont, color: NSColor? = nil) -> [NSAttributedString.Key: Any] {

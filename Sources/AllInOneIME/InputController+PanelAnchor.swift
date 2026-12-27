@@ -8,7 +8,9 @@ extension AllInOneIMEInputController {
     @MainActor static var anchorReaders = AnchorReaders()
 
     @MainActor @discardableResult
-    func show(_ model: PanelModel, anchoredIn client: IMKTextInput, keepingUnchanged: Bool = false, while wanted: () -> Bool = { true }) -> Bool {
+    func show(_ model: PanelModel, anchoredIn client: IMKTextInput, keepingUnchanged: Bool = false, while wanted: () -> Bool = { true })
+        -> Bool
+    {
         let panel = CandidatePanel.shared
         let (placed, showing, shown, owner) = (placements, panel.isShowing, panel.view.model, panel.owner)
         let rect = anchor(client)
@@ -30,13 +32,15 @@ extension AllInOneIMEInputController {
                 guard let (found, told) = self.reasked(client, token: token) else { return }
                 guard let rect = found else {
                     if index == PanelAnchor.reaskDelays.count - 1 {
-                        log.debug("panel anchor: still not trusted \(Int(delay * 1000)) ms later, told \(Self.describe(told), privacy: .public)")
+                        log.debug(
+                            "panel anchor: still not trusted \(Int(delay * 1000)) ms later, told \(Self.describe(told), privacy: .public)")
                     }
                     return
                 }
                 self.anchorToken += 1
                 self.anchorSaid = nil
-                log.notice("panel anchor: trusted \(Int(delay * 1000)) ms later, \(Self.describe(rect), privacy: .public); the panel moved there")
+                log.notice(
+                    "panel anchor: trusted \(Int(delay * 1000)) ms later, \(Self.describe(rect), privacy: .public); the panel moved there")
                 let model = panel.view.model
                 if !panel.shows(model, anchor: rect) { panel.show(model, anchor: rect) }
                 self.hideGhostBehindRows()
@@ -48,8 +52,9 @@ extension AllInOneIMEInputController {
     func reasked(_ client: IMKTextInput, token: Int) -> (rect: CGRect?, told: CGRect)? {
         guard token == anchorToken else { return nil }
         var memory = panelAnchor
-        let found = FieldAnchor.reasked(in: client, selection: composer.selection?.range, memory: &memory,
-                                        screens: NSScreen.screens.map(\.frame))
+        let found = FieldAnchor.reasked(
+            in: client, selection: composer.selection?.range, memory: &memory,
+            screens: NSScreen.screens.map(\.frame))
         guard token == anchorToken else { return nil }
         panelAnchor = memory
         return found
@@ -75,7 +80,8 @@ extension AllInOneIMEInputController {
             return anchorReads.caret
         }
         if anchorReads.reading != field, clientOverride == nil, !session.secureInputActive(), let app,
-           Self.anchorReaders.trusted(), let pid = Self.anchorReaders.process(app) {
+            Self.anchorReaders.trusted(), let pid = Self.anchorReaders.process(app)
+        {
             anchorReads.reading = field
             let (box, held, top, readCaret) = (WeakBox(self), MainThreadBox(client), FocusedField.screenTop, Self.anchorReaders.caret)
             DispatchQueue.global(qos: .userInitiated).async {

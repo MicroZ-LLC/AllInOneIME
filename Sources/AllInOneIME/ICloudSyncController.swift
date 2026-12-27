@@ -76,9 +76,10 @@ final class ICloudSyncController: ObservableObject {
     static let rimeIdle: TimeInterval = 30
 
     nonisolated static var liveEnvironment: ICloudSync.Environment {
-        ICloudSync.Environment(keySource: { APIKeys.source($0) }, savedHost: { APIKeys.savedHost($0) },
-                               awsProfiles: { AWSSharedConfig.profileNames() },
-                               offeredProviders: Provider.offered, interfaceLanguages: InterfaceLanguage.shipped())
+        ICloudSync.Environment(
+            keySource: { APIKeys.source($0) }, savedHost: { APIKeys.savedHost($0) },
+            awsProfiles: { AWSSharedConfig.profileNames() },
+            offeredProviders: Provider.offered, interfaceLanguages: InterfaceLanguage.shipped())
     }
 
     private var config: Config {
@@ -140,7 +141,9 @@ final class ICloudSyncController: ObservableObject {
         var engine = self.engine
         engine.writeConfig = { (config: Config, old: Config, keys: Set<String>, url: URL) throws -> Set<String> in
             let written = try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
-            if !written.isEmpty { DispatchQueue.main.async { NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil) } }
+            if !written.isEmpty {
+                DispatchQueue.main.async { NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil) }
+            }
             return written
         }
         keySyncOnQueue(askedAtOnce: true)
@@ -158,8 +161,10 @@ final class ICloudSyncController: ObservableObject {
         }
     }
 
-    private func finish(_ report: ICloudSyncEngine.Report, state: ICloudSync.State, settings on: ICloudSyncSettings,
-                        available: Bool, exists: Bool) {
+    private func finish(
+        _ report: ICloudSyncEngine.Report, state: ICloudSync.State, settings on: ICloudSyncSettings,
+        available: Bool, exists: Bool
+    ) {
         running = false
         driveAvailable = available
         folderExists = exists
@@ -184,7 +189,9 @@ final class ICloudSyncController: ObservableObject {
             log.notice("iCloud sync: \(key, privacy: .public) from iCloud not applied: \(problem.rawValue, privacy: .public)")
         }
         if !report.replacedCommands.isEmpty {
-            log.notice("iCloud sync: custom commands merged; iCloud's of the same name kept over this Mac's: \(report.replacedCommands.joined(separator: ", "), privacy: .public)")
+            log.notice(
+                "iCloud sync: custom commands merged; iCloud's of the same name kept over this Mac's: \(report.replacedCommands.joined(separator: ", "), privacy: .public)"
+            )
         }
         if !report.unconfirmedCommands.isEmpty {
             log.notice("iCloud sync: \(report.unconfirmedCommands.count) suggestions command(s) from another Mac to allow in Settings")
@@ -207,7 +214,9 @@ final class ICloudSyncController: ObservableObject {
         if let aside = report.questionsSetAside {
             log.error("iCloud sync: the recent questions on this Mac couldn't be read; set aside as \(aside, privacy: .public)")
         }
-        if let error = report.questionsError { log.error("iCloud sync: recent questions not set aside, tried again next time: \(error, privacy: .private)") }
+        if let error = report.questionsError {
+            log.error("iCloud sync: recent questions not set aside, tried again next time: \(error, privacy: .private)")
+        }
         if !report.applied.isEmpty || !report.uploaded.isEmpty {
             log.notice("iCloud sync: \(report.applied.count) in, \(report.uploaded.count) out")
         }
@@ -237,7 +246,9 @@ final class ICloudSyncController: ObservableObject {
                     self.rimeSyncDirSet = true
                     guard asked == 0, !self.composing(), !timed || self.secondsSinceKey() >= Self.rimeIdle else {
                         self.rimeWanted = true
-                        if asked > 0 { log.notice("iCloud sync: learned words wait for \(asked, privacy: .public) file(s) to come from iCloud") }
+                        if asked > 0 {
+                            log.notice("iCloud sync: learned words wait for \(asked, privacy: .public) file(s) to come from iCloud")
+                        }
                         return
                     }
                     self.syncRimeNow()
@@ -319,7 +330,8 @@ final class ICloudSyncController: ObservableObject {
         markForgottenNow()
         engine.forgetQuestionsSeen { error in
             guard let error = error.map({ $0 as NSError }) else { return }
-            log.error("iCloud sync: the mark of the recent questions' deletion wasn't written (\(error.domain, privacy: .public) \(error.code))")
+            log.error(
+                "iCloud sync: the mark of the recent questions' deletion wasn't written (\(error.domain, privacy: .public) \(error.code))")
             DispatchQueue.main.async { MainActor.assumeIsolated { ICloudSyncController.shared.changed() } }
         }
     }
@@ -348,7 +360,9 @@ final class ICloudSyncController: ObservableObject {
         facts.available = engine.folder.isAvailable
         let state = ICloudSync.State.load(from: engine.stateURL)
         facts.lastSync = state.lastSync
-        if case let .failed(message) = status { facts.lastError = message } else if let questionsError {
+        if case let .failed(message) = status {
+            facts.lastError = message
+        } else if let questionsError {
             facts.lastError = tr("最近的问题没能同步：\(questionsError)", "Recent questions didn't sync: \(questionsError)")
         }
         facts.waiting = status == .waiting
@@ -401,18 +415,22 @@ final class ICloudSyncController: ObservableObject {
         let listed = names.map { prefix + $0 }.joined(separator: tr("、", ", "))
         let page = SettingsPage.commands.title
         return names.count == 1
-            ? tr("来自另一台 Mac 的建议命令 \(listed)：在设置 →「\(page)」里允许之前，它在这台 Mac 上什么都不运行",
-                 "\(listed), a suggestions command from another Mac, runs nothing on this Mac until you allow it in Settings → \(page)")
-            : tr("来自另一台 Mac 的建议命令 \(listed)：在设置 →「\(page)」里允许之前，它们在这台 Mac 上什么都不运行",
-                 "\(listed), suggestions commands from another Mac, run nothing on this Mac until you allow them in Settings → \(page)")
+            ? tr(
+                "来自另一台 Mac 的建议命令 \(listed)：在设置 →「\(page)」里允许之前，它在这台 Mac 上什么都不运行",
+                "\(listed), a suggestions command from another Mac, runs nothing on this Mac until you allow it in Settings → \(page)")
+            : tr(
+                "来自另一台 Mac 的建议命令 \(listed)：在设置 →「\(page)」里允许之前，它们在这台 Mac 上什么都不运行",
+                "\(listed), suggestions commands from another Mac, run nothing on this Mac until you allow them in Settings → \(page)")
     }
 
     static func applyLive(_ report: ICloudSyncEngine.Report) {
         let config = LiveConfig.current
         NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
         if report.configKeys.contains("menuBarIcon") { MenuBarIcon.shared.apply(config.menuBarIcon) }
-        if report.configKeys.contains("fuzzyPinyin") || report.configKeys.contains("chineseCharacters") || report.configKeys.contains("pinyinScheme")
-            || report.configKeys.contains("shapeCode"), let valid = LiveConfig.currentIfValid {
+        if report.configKeys.contains("fuzzyPinyin") || report.configKeys.contains("chineseCharacters")
+            || report.configKeys.contains("pinyinScheme")
+            || report.configKeys.contains("shapeCode"), let valid = LiveConfig.currentIfValid
+        {
             RimeFuzzy.apply(valid.fuzzyPinyin, characters: valid.typedChinese, scheme: valid.typedPinyin, shapeCode: valid.typedShapeCode)
         }
         if report.configKeys.contains("uiLanguage") {

@@ -43,7 +43,9 @@ struct StageMainButton: View {
     let subject: String
     let action: () -> Void
 
-    init(_ title: String, of subject: String, action: @escaping () -> Void) { (self.title, self.subject, self.action) = (title, subject, action) }
+    init(_ title: String, of subject: String, action: @escaping () -> Void) {
+        (self.title, self.subject, self.action) = (title, subject, action)
+    }
 
     var body: some View {
         Button(action: action) { Text(title).padding(.horizontal, 6) }

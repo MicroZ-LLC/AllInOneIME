@@ -10,15 +10,21 @@ struct KeyRecorder: View {
     @State private var monitor: Any?
 
     var body: some View {
-        Button { recording ? stop() : start() } label: {
+        Button {
+            recording ? stop() : start()
+        } label: {
             Text(recording ? (refused ? tr("要带 ⌃、⌥ 或 ⌘", "Add ⌃, ⌥ or ⌘") : tr("按下新的键", "Type the key")) : UIText.pickerName(key))
                 .foregroundStyle(recording ? Color.accentColor : .primary)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(recording ? Color.accentColor.opacity(0.12) : .clear))
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(recording ? Color.accentColor : .clear, lineWidth: 1))
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(recording ? Color.accentColor.opacity(0.12) : .clear)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(recording ? Color.accentColor : .clear, lineWidth: 1)
+                )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -39,7 +45,13 @@ struct KeyRecorder: View {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
             if event.type == .flagsChanged {
                 let flags = event.modifierFlags.intersection([.shift, .control, .option, .command])
-                if flags == .option { optionDown = true } else if flags.isEmpty, optionDown { finish(.optionTap) } else { optionDown = false }
+                if flags == .option {
+                    optionDown = true
+                } else if flags.isEmpty, optionDown {
+                    finish(.optionTap)
+                } else {
+                    optionDown = false
+                }
                 return event
             }
             optionDown = false
@@ -48,8 +60,10 @@ struct KeyRecorder: View {
                 return nil
             }
             let modifiers = AllInOneIMEInputController.modifiers(event.modifierFlags)
-            if let recorded = ActionKey.recorded(keyCode: event.keyCode, usage: MacKeyboard.usage(event.keyCode), modifiers: modifiers,
-                                                 name: Self.name(event)) {
+            if let recorded = ActionKey.recorded(
+                keyCode: event.keyCode, usage: MacKeyboard.usage(event.keyCode), modifiers: modifiers,
+                name: Self.name(event))
+            {
                 finish(recorded)
             } else {
                 refused = true

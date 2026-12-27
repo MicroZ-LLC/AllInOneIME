@@ -44,9 +44,10 @@ enum PanelContrastShowcase {
             exit(1)
         }
         let workspace = NSWorkspace.shared
-        print("macOS \(ProcessInfo.processInfo.operatingSystemVersionString), Increase Contrast "
-              + "\(workspace.accessibilityDisplayShouldIncreaseContrast), Reduce Transparency "
-              + "\(workspace.accessibilityDisplayShouldReduceTransparency), accent \(NSColor.controlAccentColor)")
+        print(
+            "macOS \(ProcessInfo.processInfo.operatingSystemVersionString), Increase Contrast "
+                + "\(workspace.accessibilityDisplayShouldIncreaseContrast), Reduce Transparency "
+                + "\(workspace.accessibilityDisplayShouldReduceTransparency), accent \(NSColor.controlAccentColor)")
     }
 
     private static func measured(_ shot: Shot, _ model: PanelModel, over backdrop: NSWindow, output: URL) -> [String] {
@@ -61,7 +62,8 @@ enum PanelContrastShowcase {
         panel.hide()
         // swiftlint:disable:next main_actor_blocking_call - the main thread of the contrast tool, which draws nothing meanwhile
         guard let data = try? Data(contentsOf: url), let image = NSBitmapImageRep(data: data)?.cgImage,
-              let screen = NSScreen.screens.first?.colorSpace?.cgColorSpace, let pixels = PanelPixels(image, on: screen) else { return ["\(shot.name),no picture,0"] }
+            let screen = NSScreen.screens.first?.colorSpace?.cgColorSpace, let pixels = PanelPixels(image, on: screen)
+        else { return ["\(shot.name),no picture,0"] }
         let scale = CGFloat(image.width) / area.width
         return areas.compactMap { area in
             pixels.contrast(in: area.frame.offsetBy(dx: origin.x, dy: origin.y), scale: scale).map {
@@ -72,9 +74,11 @@ enum PanelContrastShowcase {
 
     private static func hover(row: Int, in panel: CandidatePanel) {
         guard let frame = panel.view.rowFrame(row),
-              let event = NSEvent.mouseEvent(with: .mouseMoved, location: panel.view.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil),
-                                             modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil,
-                                             eventNumber: 0, clickCount: 0, pressure: 0) else { return }
+            let event = NSEvent.mouseEvent(
+                with: .mouseMoved, location: panel.view.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil),
+                modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 0, pressure: 0)
+        else { return }
         panel.view.mouseMoved(with: event)
     }
 
@@ -95,8 +99,9 @@ enum PanelContrastShowcase {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow], CGWindowID(backdrop.windowNumber)) as? [[String: Any]] ?? []
         return windows.contains { window in
             guard (window[kCGWindowOwnerPID as String] as? Int32) != getpid(), (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
+                let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary)
+            else { return false }
             return frame.intersects(shown) && !frame.contains(shown)
         }
     }
@@ -112,7 +117,8 @@ enum PanelContrastShowcase {
     }
 
     private static func report(_ lines: [String], output: URL) {
-        try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("contrast.csv"), atomically: true, encoding: .utf8)
+        try? (lines.joined(separator: "\n") + "\n").write(
+            to: output.appendingPathComponent("contrast.csv"), atomically: true, encoding: .utf8)
         var lowest: [String: Double] = [:]
         for line in lines.dropFirst() {
             let fields = line.split(separator: ",").map(String.init)
@@ -132,8 +138,11 @@ enum PanelContrastModels {
     static var all: [(name: String, model: PanelModel)] { [("list", list), ("rows", rows), ("chat", chat)] }
 
     static var list: PanelModel {
-        let texts = ["the original sentence", "first suggestion", "see you at 3 pm then", "third suggestion", "fourth suggestion", "fifth suggestion",
-                     "see you at 4 pm then", "hovered suggestion"]
+        let texts = [
+            "the original sentence", "first suggestion", "see you at 3 pm then", "third suggestion", "fourth suggestion",
+            "fifth suggestion",
+            "see you at 4 pm then", "hovered suggestion",
+        ]
         var rows = texts.enumerated().map { index, text in
             PanelModel.Row(label: "\(index)", text: text, comment: "a short comment", kind: index == 0 ? .original : .candidate)
         }
@@ -142,8 +151,9 @@ enum PanelContrastModels {
         for (index, tag) in [(3, "tag"), (4, "POLISH"), (5, "CONCISE"), (6, "FORMAL")] {
             rows[index].tag = PanelModel.Row.Tag(text: tag, tint: tag)
         }
-        return PanelModel(rows: rows, highlighted: 1, header: ["Header line"], detail: "page 1",
-                          hints: [PanelModel.Hint("⏎", "insert"), PanelModel.Hint("esc", "close")], note: "A footer note")
+        return PanelModel(
+            rows: rows, highlighted: 1, header: ["Header line"], detail: "page 1",
+            hints: [PanelModel.Hint("⏎", "insert"), PanelModel.Hint("esc", "close")], note: "A footer note")
     }
 
     static var rows: PanelModel {
@@ -162,12 +172,15 @@ enum PanelContrastModels {
 
     static var chat: PanelModel {
         let rows = [
-            PanelModel.Row(label: "", text: "the first question", kind: .original, pickable: false,
-                           chatLine: .question(badge: "You", prefix: "", round: "Round 1")),
-            PanelModel.Row(label: "", text: "the first answer", kind: .translation, pickable: false,
-                           chatLine: .answer(badge: "AI", prefix: "")),
-            PanelModel.Row(label: "1", text: "a second version", comment: "a short comment", kind: .translation, choice: 0,
-                           chatLine: .version),
+            PanelModel.Row(
+                label: "", text: "the first question", kind: .original, pickable: false,
+                chatLine: .question(badge: "You", prefix: "", round: "Round 1")),
+            PanelModel.Row(
+                label: "", text: "the first answer", kind: .translation, pickable: false,
+                chatLine: .answer(badge: "AI", prefix: "")),
+            PanelModel.Row(
+                label: "1", text: "a second version", comment: "a short comment", kind: .translation, choice: 0,
+                chatLine: .version),
             PanelModel.Row(label: "2", text: "another version", kind: .translation, choice: 1, chatLine: .version),
         ]
         var model = PanelModel(rows: rows, highlighted: 3, hints: [PanelModel.Hint("⏎", "insert")])

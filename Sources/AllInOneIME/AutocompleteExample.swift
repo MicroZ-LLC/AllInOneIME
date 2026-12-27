@@ -9,8 +9,9 @@ struct AutocompleteExampleText: Equatable {
     var line: String
 
     static var current: AutocompleteExampleText {
-        AutocompleteExampleText(typed: tr("这周五晚上我们", "Can we push the deadline to"), suggestion: tr("一起去吃火锅吧？", " next Wednesday?"),
-                                line: tr("停一下，按 Tab 接受灰字", "Pause, then press Tab to take it"))
+        AutocompleteExampleText(
+            typed: tr("这周五晚上我们", "Can we push the deadline to"), suggestion: tr("一起去吃火锅吧？", " next Wednesday?"),
+            line: tr("停一下，按 Tab 接受灰字", "Pause, then press Tab to take it"))
     }
 
     var timeline: AutocompleteExampleTimeline { AutocompleteExampleTimeline(letters: typed.count) }
@@ -33,7 +34,9 @@ struct AutocompleteExampleTitle: View {
     }
 
     private var icon: some View {
-        Button { hover.show() } label: {
+        Button {
+            hover.show()
+        } label: {
             Image(systemName: "info.circle").foregroundStyle(.secondary).padding(Self.reach).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

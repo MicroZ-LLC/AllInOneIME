@@ -56,10 +56,13 @@ public final class Spotlight: @unchecked Sendable {
             return isCancelled ? nil : found
         }
         let named = "kMDItemDisplayName == \"\(FileSearchRanking.escaped(keyword))*\"cdw"
-        let predicate = days.map { days in
-            ["kMDItemLastUsedDate >= $time.today(-\(days))", "kMDItemContentModificationDate >= $time.today(-\(days))",
-             "kMDItemContentType == \"com.apple.application-bundle\""].joined(separator: " || ")
-        }.map { "(\(named)) && (\($0))" } ?? named
+        let predicate =
+            days.map { days in
+                [
+                    "kMDItemLastUsedDate >= $time.today(-\(days))", "kMDItemContentModificationDate >= $time.today(-\(days))",
+                    "kMDItemContentType == \"com.apple.application-bundle\"",
+                ].joined(separator: " || ")
+            }.map { "(\(named)) && (\($0))" } ?? named
         guard let made = MDQueryCreate(kCFAllocatorDefault, predicate as CFString, Query.dates as CFArray, nil) else { return [] }
         MDQuerySetSearchScope(made, scopes as CFArray, 0)
         let query = Query(made)
@@ -74,8 +77,10 @@ public final class Spotlight: @unchecked Sendable {
         return isCancelled ? nil : found
     }
 
-    public func names(each keywords: [String], in scopes: [String], recentFirst days: [Int] = [],
-                      enough: @Sendable ([FileSearchRanking.Found]) -> Bool = { _ in true }) -> [[FileSearchRanking.Found]]? {
+    public func names(
+        each keywords: [String], in scopes: [String], recentFirst days: [Int] = [],
+        enough: @Sendable ([FileSearchRanking.Found]) -> Bool = { _ in true }
+    ) -> [[FileSearchRanking.Found]]? {
         let outputs = Locked(initialState: [[FileSearchRanking.Found]](repeating: [], count: keywords.count))
         DispatchQueue.concurrentPerform(iterations: keywords.count) { index in
             var found: [FileSearchRanking.Found] = []
@@ -124,11 +129,13 @@ public final class Spotlight: @unchecked Sendable {
             queue.async { [self] in
                 guard !state.withLock({ $0.over }) else { return }
                 for name in [kMDQueryProgressNotification, kMDQueryDidFinishNotification] {
-                    CFNotificationCenterAddObserver(center, observer, { _, observer, name, _, _ in
-                        guard let observer else { return }
-                        let done = (name?.rawValue as String?) == (kMDQueryDidFinishNotification as String)
-                        Unmanaged<Query>.fromOpaque(observer).takeUnretainedValue().gather(done: done)
-                    }, name, object, .deliverImmediately)
+                    CFNotificationCenterAddObserver(
+                        center, observer,
+                        { _, observer, name, _, _ in
+                            guard let observer else { return }
+                            let done = (name?.rawValue as String?) == (kMDQueryDidFinishNotification as String)
+                            Unmanaged<Query>.fromOpaque(observer).takeUnretainedValue().gather(done: done)
+                        }, name, object, .deliverImmediately)
                 }
                 if !MDQueryExecute(query, 0) { ended.signal() }
             }
@@ -166,7 +173,7 @@ public final class Spotlight: @unchecked Sendable {
             let (lastUsed, modified) = (Self.dates[0], Self.dates[1])
             let found = Self.results(read..<max(read, count), isOver: { state.withLock { $0.over } }) { index in
                 guard let item = MDQueryGetResultAtIndex(query, index),
-                      let path = MDItemCopyAttribute(Unmanaged<MDItem>.fromOpaque(item).takeUnretainedValue(), kMDItemPath) as? String
+                    let path = MDItemCopyAttribute(Unmanaged<MDItem>.fromOpaque(item).takeUnretainedValue(), kMDItemPath) as? String
                 else { return nil }
                 return FileSearchRanking.Found(path: path, lastUsed: date(lastUsed, index), modified: date(modified, index))
             }
@@ -179,8 +186,10 @@ public final class Spotlight: @unchecked Sendable {
             if done { ended.signal() }
         }
 
-        static func results(_ indices: Range<CFIndex>, isOver: () -> Bool,
-                            result: (CFIndex) -> FileSearchRanking.Found?) -> [FileSearchRanking.Found]? {
+        static func results(
+            _ indices: Range<CFIndex>, isOver: () -> Bool,
+            result: (CFIndex) -> FileSearchRanking.Found?
+        ) -> [FileSearchRanking.Found]? {
             var found: [FileSearchRanking.Found] = []
             for index in indices {
                 if isOver() { return nil }

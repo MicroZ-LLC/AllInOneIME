@@ -44,8 +44,9 @@ final class SettingsReportDraft: ObservableObject {
         guard !holdsUnsentReport else { return }
         cancel()
         let now = ProcessInfo.processInfo.systemUptime
-        let context = IssueDraft.Context(trace: ReportTraceRecorder.shared.trace.lines(at: now), frontApp: app,
-                                         problems: RecentProblems.shared.withLock { $0.lines(now: Date()) })
+        let context = IssueDraft.Context(
+            trace: ReportTraceRecorder.shared.trace.lines(at: now), frontApp: app,
+            problems: RecentProblems.shared.withLock { $0.lines(now: Date()) })
         report = IssueDraft.template(sentence: "", context: context, diagnostics: IssueReporting.current(config: config))
     }
 
@@ -66,11 +67,12 @@ final class SettingsReportDraft: ObservableObject {
             let outcome = await ReportDelivery.outcome(of: message, with: deliver)
             guard !Task.isCancelled else { return }
             log.notice("@reportissue (Settings): \(String(describing: outcome), privacy: .public)")
-            self?.delivery = switch outcome {
-            case .sent: .sent
-            case .notSent: .failed
-            case .tooManyToday: .tooManyToday
-            }
+            self?.delivery =
+                switch outcome {
+                case .sent: .sent
+                case .notSent: .failed
+                case .tooManyToday: .tooManyToday
+                }
         }
     }
 
@@ -118,14 +120,19 @@ struct ReportIssueSheet: View {
             if draft.delivery == .sent {
                 sent
             } else {
-                TextField(tr("哪里不对？写一两句，什么语言都行（可不填）", "What went wrong? A sentence or two, in any language (optional)"),
-                          text: $draft.words, axis: .vertical)
-                    .lineLimit(2...5)
-                    .disabled(draft.isLeaving)
+                TextField(
+                    tr("哪里不对？写一两句，什么语言都行（可不填）", "What went wrong? A sentence or two, in any language (optional)"),
+                    text: $draft.words, axis: .vertical
+                )
+                .lineLimit(2...5)
+                .disabled(draft.isLeaving)
                 ScrollView { content.frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 240)
                 Divider()
-                Text(tr("按「发送」只发给我们，不公开，不带截图。在那之前什么都不会发出去。",
-                        "Send sends this only to us, not in public, with no screenshot. Nothing is sent before that.")).font(.callout)
+                Text(
+                    tr(
+                        "按「发送」只发给我们，不公开，不带截图。在那之前什么都不会发出去。",
+                        "Send sends this only to us, not in public, with no screenshot. Nothing is sent before that.")
+                ).font(.callout)
                 if let problem {
                     Text(problem).font(.callout).foregroundStyle(.red)
                 }
@@ -142,14 +149,17 @@ struct ReportIssueSheet: View {
         }
         switch draft.delivery {
         case .failed:
-            return tr("没有发出去。检查网络后再试，或复制报告用别的方式发给我们。",
-                      "It wasn't sent. Check the network and try again, or copy the report and send it another way.")
+            return tr(
+                "没有发出去。检查网络后再试，或复制报告用别的方式发给我们。",
+                "It wasn't sent. Check the network and try again, or copy the report and send it another way.")
         case .tooManyToday:
-            return tr("没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
-                      "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way.")
+            return tr(
+                "没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
+                "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way.")
         case .notOpened:
-            return tr("没有打开 GitHub 页面。再试一次，或复制报告用别的方式发给我们。",
-                      "The GitHub page didn't open. Try again, or copy the report and send it another way.")
+            return tr(
+                "没有打开 GitHub 页面。再试一次，或复制报告用别的方式发给我们。",
+                "The GitHub page didn't open. Try again, or copy the report and send it another way.")
         default:
             return nil
         }
@@ -176,8 +186,10 @@ struct ReportIssueSheet: View {
         HStack {
             Button(tr("在 GitHub 上公开提交…", "Post It Publicly on GitHub…")) { draft.open() }
                 .disabled(!draft.canSend)
-                .help(tr("要有 GitHub 账号。截图会复制到剪贴板，在 GitHub 页面上按 ⌘V 贴上。",
-                         "Needs a GitHub account. A screenshot goes on the clipboard: press ⌘V on the GitHub page."))
+                .help(
+                    tr(
+                        "要有 GitHub 账号。截图会复制到剪贴板，在 GitHub 页面上按 ⌘V 贴上。",
+                        "Needs a GitHub account. A screenshot goes on the clipboard: press ⌘V on the GitHub page."))
             if draft.hasFailed {
                 Button(tr("复制报告", "Copy the Report")) { draft.copy() }
             }

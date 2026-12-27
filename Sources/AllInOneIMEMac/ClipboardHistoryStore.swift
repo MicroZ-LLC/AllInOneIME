@@ -78,9 +78,11 @@ public final class ClipboardHistoryStore: @unchecked Sendable {
     private let moveFile: (URL, URL) throws -> Void
     private let readFile: @Sendable (URL) -> Data?
 
-    public init(url: URL = ClipboardHistoryStore.defaultURL,
-                moveFile: @escaping (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) },
-                readFile: @escaping @Sendable (URL) -> Data? = { try? Data(contentsOf: $0) }) {
+    public init(
+        url: URL = ClipboardHistoryStore.defaultURL,
+        moveFile: @escaping (URL, URL) throws -> Void = { try FileManager.default.moveItem(at: $0, to: $1) },
+        readFile: @escaping @Sendable (URL) -> Data? = { try? Data(contentsOf: $0) }
+    ) {
         self.url = url
         self.moveFile = moveFile
         self.readFile = readFile
@@ -96,8 +98,9 @@ public final class ClipboardHistoryStore: @unchecked Sendable {
         let items: [ClipboardHistoryItem] = read.compactMap { item in
             guard let image = item.image else { return ClipboardHistoryItem(text: item.text, copiedAt: item.copiedAt) }
             guard FileManager.default.fileExists(atPath: imageURL(image.id).path) else { return nil }
-            return ClipboardHistoryItem(image: kept(image.id, width: image.width, height: image.height, bytes: image.bytes),
-                                        copiedAt: item.copiedAt)
+            return ClipboardHistoryItem(
+                image: kept(image.id, width: image.width, height: image.height, bytes: image.bytes),
+                copiedAt: item.copiedAt)
         }
         unarchived = !clean
         if !clean, archive() { save(items) }
@@ -235,8 +238,9 @@ public final class ClipboardHistoryStore: @unchecked Sendable {
         defer { folderLock.unlock() }
         preparing.insert(id)
         do {
-            try FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
+            try FileManager.default.createDirectory(
+                at: imagesURL, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
             excludeFromBackup(imagesURL)
             let file = imageURL(id)
             if !FileManager.default.fileExists(atPath: file.path) { try Platform.current.files.writePrivate(png, to: file) }
@@ -333,14 +337,17 @@ public final class ClipboardHistoryStore: @unchecked Sendable {
 
     private func kept(_ id: String, width: Int, height: Int, bytes: Int) -> ClipboardHistoryImage {
         let thumbnail = thumbnailURL(id)
-        return ClipboardHistoryImage(id: id, width: width, height: height, bytes: bytes,
-                                     thumbnail: FileManager.default.fileExists(atPath: thumbnail.path) ? thumbnail.path : nil)
+        return ClipboardHistoryImage(
+            id: id, width: width, height: height, bytes: bytes,
+            thumbnail: FileManager.default.fileExists(atPath: thumbnail.path) ? thumbnail.path : nil)
     }
 
     static func thumbnail(_ png: Data) -> Data? {
         guard let source = CGImageSourceCreateWithData(png as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                                        kCGImageSourceThumbnailMaxPixelSize: thumbnailSide]
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: thumbnailSide,
+        ]
         guard let small = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return NSBitmapImageRep(cgImage: small).representation(using: .png, properties: [:])
     }
@@ -380,10 +387,13 @@ public final class ClipboardHistoryStore: @unchecked Sendable {
         guard archive() else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        let file = File(items: items.map { item in
-            File.Item(text: item.text, image: item.image.map { File.Item.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
-                      copiedAt: item.copiedAt)
-        })
+        let file = File(
+            items: items.map { item in
+                File.Item(
+                    text: item.text,
+                    image: item.image.map { File.Item.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
+                    copiedAt: item.copiedAt)
+            })
         guard let data = try? encoder.encode(file) else { return }
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -52,7 +52,7 @@ extension SessionServices {
         services.needsTheUser = { error in
             switch error {
             case NotesBridge.NotesError.notPermitted, RemindersBridge.RemindersError.notPermitted,
-                 RemindersBridge.RemindersError.noAccount:
+                RemindersBridge.RemindersError.noAccount:
                 return true
             case let error as NoteError:
                 return error.needsTheUser
@@ -95,7 +95,9 @@ extension SessionServices {
         services.frontContext = { app in MainActor.assumeIsolated { FrontContextReader.reader(for: app) } }
         services.recentMessages = { RecentMessagesReader.reader(for: $0) }
         services.wakesTree = { app in
-            app.map { FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0) } ?? false
+            app.map {
+                FrontContextReader.wakesTree($0) || AllInOneIMEInputController.chromiumApps.isWebViewHost($0) || ChatAppReaders.wakes($0)
+            } ?? false
         }
         services.systemAnswersSums = { app in
             guard #available(macOS 15, *), let app else { return false }

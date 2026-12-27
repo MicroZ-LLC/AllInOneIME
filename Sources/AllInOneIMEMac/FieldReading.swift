@@ -14,10 +14,12 @@ public struct FieldReading {
     public var selectionMayBeUntold: ((IMKTextInput?, _ chromium: Bool) -> Bool)?
     public var chromiumApp: (String?) -> Bool
 
-    public init(isTerminal: @escaping (String?) -> Bool, secureInputActive: @escaping () -> Bool,
-                blocksComposing: @escaping (IMKTextInput?) -> Bool = { _ in false }, passwordField: @escaping () -> Bool? = { false },
-                selectionMayBeUntold: ((IMKTextInput?, _ chromium: Bool) -> Bool)? = nil,
-                chromiumApp: @escaping (String?) -> Bool = { _ in false }) {
+    public init(
+        isTerminal: @escaping (String?) -> Bool, secureInputActive: @escaping () -> Bool,
+        blocksComposing: @escaping (IMKTextInput?) -> Bool = { _ in false }, passwordField: @escaping () -> Bool? = { false },
+        selectionMayBeUntold: ((IMKTextInput?, _ chromium: Bool) -> Bool)? = nil,
+        chromiumApp: @escaping (String?) -> Bool = { _ in false }
+    ) {
         self.isTerminal = isTerminal
         self.secureInputActive = secureInputActive
         self.blocksComposing = blocksComposing
@@ -54,9 +56,10 @@ public struct FieldReading {
         }
         if parts.contains(.beforeCaret) { context.beforeCaret = Self.beforeCaret(in: target) }
         if parts.contains(.text), context.field?.secure != true {
-            context.text = FieldTextReading.read(from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter,
-                                                 purpose: "a key (@reply, a snippet's indentation)",
-                                                 secureInputActive: secureInputActive, isTerminal: isTerminal)
+            context.text = FieldTextReading.read(
+                from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter,
+                purpose: "a key (@reply, a snippet's indentation)",
+                secureInputActive: secureInputActive, isTerminal: isTerminal)
         }
         context.read.formUnion(parts)
     }
@@ -72,11 +75,14 @@ public struct FieldReading {
         }
         if !context.secure, context.field?.secure != true {
             context.selectedRange = target.flatMap { Self.range($0.selectedRange()) }
-            context.text = id < 0
-                ? FieldTextReading.read(from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter,
-                                        purpose: "Code's words", secureInputActive: secureInputActive, isTerminal: isTerminal)
-                : FieldTextReading.read(from: target, before: Autocomplete.beforeLimit, after: Autocomplete.afterLimit,
-                                        purpose: "autocomplete", secureInputActive: secureInputActive, isTerminal: isTerminal)
+            context.text =
+                id < 0
+                ? FieldTextReading.read(
+                    from: target, before: ReplyContext.Limits.fieldBefore, after: ReplyContext.Limits.fieldAfter,
+                    purpose: "Code's words", secureInputActive: secureInputActive, isTerminal: isTerminal)
+                : FieldTextReading.read(
+                    from: target, before: Autocomplete.beforeLimit, after: Autocomplete.afterLimit,
+                    purpose: "autocomplete", secureInputActive: secureInputActive, isTerminal: isTerminal)
             context.read.formUnion([.selectedRange, .text])
         }
         return context
@@ -89,7 +95,8 @@ public struct FieldReading {
 
     nonisolated public static func range(_ range: NSRange) -> Range<Int>? {
         guard range.location != NSNotFound, range.length != NSNotFound, range.location >= 0, range.length >= 0,
-              range.length <= Int.max - range.location else { return nil }
+            range.length <= Int.max - range.location
+        else { return nil }
         return range.location..<range.location + range.length
     }
 
@@ -140,14 +147,20 @@ public struct FieldReading {
 
 extension FieldTextReading {
     @MainActor
-    public static func read(from target: IMKTextInput?, before beforeLimit: Int, after afterLimit: Int, purpose: String,
-                            secureInputActive: () -> Bool, isTerminal: (String?) -> Bool) -> FieldText? {
+    public static func read(
+        from target: IMKTextInput?, before beforeLimit: Int, after afterLimit: Int, purpose: String,
+        secureInputActive: () -> Bool, isTerminal: (String?) -> Bool
+    ) -> FieldText? {
         guard !secureInputActive(), let target, !isTerminal(target.bundleIdentifier()) else { return nil }
         let signals = Signals(length: target.length(), selected: target.selectedRange(), marked: target.markedRange())
-        guard let text = read(signals, before: beforeLimit, after: afterLimit,
-                              substring: { target.attributedSubstring(from: $0)?.string }) else {
+        guard
+            let text = read(
+                signals, before: beforeLimit, after: afterLimit,
+                substring: { target.attributedSubstring(from: $0)?.string })
+        else {
             let caret = signals.selected.location == NSNotFound ? "none" : String(signals.selected.location)
-            fieldLog.notice("field text can't be read for \(purpose, privacy: .public) (length \(signals.length), caret \(caret, privacy: .public))")
+            fieldLog.notice(
+                "field text can't be read for \(purpose, privacy: .public) (length \(signals.length), caret \(caret, privacy: .public))")
             return nil
         }
         fieldLog.notice("field text read for \(purpose, privacy: .public) (\(text.before.count) + \(text.after.count) characters)")

@@ -16,9 +16,11 @@ enum EnabledInputSources {
     private static func typed(_ source: TISInputSource) -> EnabledInputSource? {
         let kinds = [kTISTypeKeyboardInputMode, kTISTypeKeyboardInputMethodWithoutModes].map { $0 as String }
         guard let kind = InputSourceRegistrar.string(source, kTISPropertyInputSourceType), kinds.contains(kind),
-              let id = InputSourceRegistrar.string(source, kTISPropertyInputSourceID) else { return nil }
-        return EnabledInputSource(id: id, mode: InputSourceRegistrar.string(source, kTISPropertyInputModeID),
-                                  languages: languages(source))
+            let id = InputSourceRegistrar.string(source, kTISPropertyInputSourceID)
+        else { return nil }
+        return EnabledInputSource(
+            id: id, mode: InputSourceRegistrar.string(source, kTISPropertyInputModeID),
+            languages: languages(source))
     }
 
     private static func languages(_ source: TISInputSource) -> [String] {

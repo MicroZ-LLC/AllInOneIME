@@ -4,7 +4,8 @@ import AppKit
 
 extension CandidateView {
     static func inputLine(_ input: PanelModel.Input, drawsCaret: Bool = true) -> NSAttributedString {
-        let text = input.line, line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.input, .foregroundColor: NSColor.labelColor])
+        let text = input.line,
+            line = NSMutableAttributedString(string: text, attributes: [.font: Fonts.input, .foregroundColor: NSColor.labelColor])
         guard let caret = input.caretRange else { return line }
         var room = Metrics.caretRoom
         if caret.location > 0 {
@@ -12,7 +13,8 @@ extension CandidateView {
             line.addAttribute(.kern, value: lead, range: (text as NSString).rangeOfComposedCharacterSequence(at: caret.location - 1))
             room -= lead
         }
-        line.addAttributes([.foregroundColor: drawsCaret ? caretInk : .clear, .kern: room - width(PanelModel.Input.caretMark, Fonts.input)], range: caret)
+        line.addAttributes(
+            [.foregroundColor: drawsCaret ? caretInk : .clear, .kern: room - width(PanelModel.Input.caretMark, Fonts.input)], range: caret)
         return line
     }
 
@@ -53,8 +55,9 @@ extension CandidateView {
     func placeLight() {
         guard showsLight, let light = lightView else { return }
         guard let caret = caretFrame, let area = lightArea else { return lightShown(false) }
-        let place = PanelLightView.Place(caret: caret.offsetBy(dx: -area.minX, dy: -area.minY), reach: lightReach,
-                                         ground: isDark ? .dark : .light, ruled: chatLook == nil)
+        let place = PanelLightView.Place(
+            caret: caret.offsetBy(dx: -area.minX, dy: -area.minY), reach: lightReach,
+            ground: isDark ? .dark : .light, ruled: chatLook == nil)
         light.show(place, in: area, typed: model.inputLine ?? "", moves: !Self.reducesMotion)
     }
 
@@ -65,8 +68,9 @@ extension CandidateView {
     private var lightArea: NSRect? {
         guard let inputFrame else { return nil }
         guard chatLook == nil else {
-            return NSRect(x: Metrics.padding, y: inputFrame.minY - Metrics.chatFieldInsetY, width: contentSize.width - 2 * Metrics.padding,
-                          height: inputFrame.height + 2 * Metrics.chatFieldInsetY)
+            return NSRect(
+                x: Metrics.padding, y: inputFrame.minY - Metrics.chatFieldInsetY, width: contentSize.width - 2 * Metrics.padding,
+                height: inputFrame.height + 2 * Metrics.chatFieldInsetY)
         }
         let top = inputFrame.minY - Metrics.inputInsetY
         return NSRect(x: 0, y: top, width: contentSize.width, height: (topRuleY ?? inputFrame.maxY + Metrics.inputInsetY) - top)
@@ -79,8 +83,9 @@ extension CandidateView {
             let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil), start = layout.location(forGlyphAt: glyph)
             let middle = fragment.minY + start.y - Fonts.input.capHeight / 2
             let lead = mark.location > 0 ? 0 : (Metrics.caretRoom - Metrics.caretWidth) / 2
-            return NSRect(x: inputFrame.minX + fragment.minX + start.x + lead, y: inputFrame.minY + middle - Metrics.caretHeight / 2,
-                          width: Metrics.caretWidth, height: Metrics.caretHeight)
+            return NSRect(
+                x: inputFrame.minX + fragment.minX + start.x + lead, y: inputFrame.minY + middle - Metrics.caretHeight / 2,
+                width: Metrics.caretWidth, height: Metrics.caretHeight)
         }
     }
 

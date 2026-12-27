@@ -38,7 +38,8 @@ public struct PluginShelfGrid: Equatable, Sendable {
     private func inRow(of id: String, step: Int) -> String {
         let rows = rows
         guard let row = rows.firstIndex(where: { $0.contains(id) }), let column = rows[row].firstIndex(of: id),
-              rows.indices.contains(row + step) else { return id }
+            rows.indices.contains(row + step)
+        else { return id }
         let next = rows[row + step]
         return next[min(column, next.count - 1)]
     }

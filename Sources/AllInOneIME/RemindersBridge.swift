@@ -140,8 +140,9 @@ enum RemindersBridge {
 
     private static func reminder(from item: EKReminder, now: Date) -> Reminder {
         let read = ReminderDraft(stored: item.title ?? "", due: item.dueDateComponents)
-        return Reminder(id: item.calendarItemIdentifier, title: read.title, due: read.due, hasTime: read.hasTime,
-                        overdue: read.isPast(now: now))
+        return Reminder(
+            id: item.calendarItemIdentifier, title: read.title, due: read.due, hasTime: read.hasTime,
+            overdue: read.isPast(now: now))
     }
 }
 
@@ -149,8 +150,9 @@ extension RemindersBridge.RemindersError: InterfaceDescribedError {
     var interfaceDescription: String? {
         switch self {
         case .notPermitted:
-            return tr("没有权限使用「提醒事项」：在 系统设置 → 隐私与安全性 → 提醒事项 里允许 AllInOneIME",
-                      "Not allowed to use Reminders: allow AllInOneIME in System Settings → Privacy & Security → Reminders")
+            return tr(
+                "没有权限使用「提醒事项」：在 系统设置 → 隐私与安全性 → 提醒事项 里允许 AllInOneIME",
+                "Not allowed to use Reminders: allow AllInOneIME in System Settings → Privacy & Security → Reminders")
         case .noAccount:
             return tr("没有能放提醒事项的账户：先打开「提醒事项」App 看看", "No account for reminders: open the Reminders app to set one up")
         case .notFound: return tr("这条提醒事项已经不在了", "That reminder is gone")

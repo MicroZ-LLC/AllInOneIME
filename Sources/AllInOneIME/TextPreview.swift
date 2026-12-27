@@ -9,7 +9,8 @@ extension ImagePreview {
         let rows = view.model.rows
         guard rows.indices.contains(index), let full = rows[index].fullText else { return nil }
         let truncated = view.rowLayouts.indices.contains(index) && view.rowLayouts[index].cut != nil
-        let applies = rows[index].previewsOriginal
+        let applies =
+            rows[index].previewsOriginal
             || ClipboardTextPreview.applies(fullText: full, rowText: rows[index].text, truncated: truncated)
         return applies ? full : nil
     }
@@ -30,8 +31,9 @@ extension ImagePreview {
         let appearing = shown == nil && textShown == nil
         (shown, textShown) = (nil, (index, frame))
         view.show(text: text)
-        tell("row \(index + 1) of \(count): text, \(text.fitted.lines) lines drawn\(text.fitted.cut ? ", cut" : ""), on the panel's "
-             + "\(frame.minX >= panel.frame.maxX ? "right" : "left") at \(Int(frame.width)) × \(Int(frame.height)) pt")
+        tell(
+            "row \(index + 1) of \(count): text, \(text.fitted.lines) lines drawn\(text.fitted.cut ? ", cut" : ""), on the panel's "
+                + "\(frame.minX >= panel.frame.maxX ? "right" : "left") at \(Int(frame.width)) × \(Int(frame.height)) pt")
         place(frame, beside: panel, appearing: appearing)
     }
 
@@ -57,7 +59,8 @@ struct TextShown: Equatable {
         fitted = TextPreviewLayout.fit(body, width: textWidth, font: ImagePreviewView.textFont)
         footer = ClipboardTextPreview.footer(lines: lines, hidden: fitted.hiddenLines, characters: characters, cut: fitted.cut)
         let under = ImagePreviewView.footerText(footer)
-            .boundingRect(with: NSSize(width: textWidth, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading])
+            .boundingRect(
+                with: NSSize(width: textWidth, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading])
         ruleY = inset.height + fitted.size.height + gap
         let hug = min(max(fitted.size.width, ceil(under.width)), textWidth) + 2 * inset.width
         size = CGSize(width: min(max(hug, TextPreviewLayout.minWidth), width), height: ruleY + gap + ceil(under.height) + inset.height)
@@ -66,8 +69,9 @@ struct TextShown: Equatable {
 
 extension ImagePreviewView {
     static let textFont = NSFont.systemFont(ofSize: 13)
-    static let textInset = NSSize(width: CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetX,
-                                  height: CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY)
+    static let textInset = NSSize(
+        width: CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetX,
+        height: CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY)
 
     static func footerText(_ footer: String) -> NSAttributedString {
         let color: NSColor = CandidateView.increasesContrast ? .labelColor : CandidateView.quietNow
@@ -76,14 +80,16 @@ extension ImagePreviewView {
 
     func drawText(_ text: TextShown) {
         let inset = Self.textInset
-        let shown = NSAttributedString(string: text.fitted.text + (text.fitted.ellipsis ? "…" : ""),
-                                       attributes: TextPreviewLayout.attributes(Self.textFont, color: .labelColor))
+        let shown = NSAttributedString(
+            string: text.fitted.text + (text.fitted.ellipsis ? "…" : ""),
+            attributes: TextPreviewLayout.attributes(Self.textFont, color: .labelColor))
         TextPreviewLayout.laidOut(shown, width: text.textWidth) { layout, container in
             layout.drawGlyphs(forGlyphRange: layout.glyphRange(for: container), at: NSPoint(x: inset.width, y: inset.height))
         }
         CandidateView.hairline(y: text.ruleY, from: inset.width, to: bounds.width - inset.width)
         let top = text.ruleY + CandidateView.Metrics.footerGap
-        Self.footerText(text.footer).draw(with: NSRect(x: inset.width, y: top, width: text.textWidth, height: max(bounds.height - top, 0)),
-                                          options: [.usesLineFragmentOrigin, .usesFontLeading])
+        Self.footerText(text.footer).draw(
+            with: NSRect(x: inset.width, y: top, width: text.textWidth, height: max(bounds.height - top, 0)),
+            options: [.usesLineFragmentOrigin, .usesFontLeading])
     }
 }

@@ -106,7 +106,8 @@ final class AssistantModel: ObservableObject {
     private func show(answer: String, env: AIConfig.Environment, droppedKey: (dropped: Bool, provider: Provider?)) {
         let proposal = try? AIConfig.parse(answer)
         let config = config()
-        let outcome = proposal.map { AIConfig.preview($0, config: config, environment: env, droppedKey: droppedKey) }
+        let outcome =
+            proposal.map { AIConfig.preview($0, config: config, environment: env, droppedKey: droppedKey) }
             ?? .failure(.notUnderstood)
         switch outcome {
         case let .success(preview):
@@ -127,7 +128,9 @@ final class AssistantModel: ObservableObject {
     static func line(_ row: AIConfig.Row, language: String) -> String {
         guard case let .needsKey(provider) = row.status, provider != .bedrock else { return row.text(language: language) }
         let t = InterfaceWords(language: language)
-        let text = provider == .hosted ? t.tr("点「应用」后在「AI」里登录", "Apply opens AI to sign in")
+        let text =
+            provider == .hosted
+            ? t.tr("点「应用」后在「AI」里登录", "Apply opens AI to sign in")
             : t.tr("点「应用」后在「AI」里填（不会发给 AI）", "Apply opens AI to add it (never sent to the AI)")
         return row.label + t.tr("：", ": ") + text
     }
@@ -177,7 +180,8 @@ final class AssistantModel: ObservableObject {
         for action in preview.actions { DoctorSession.perform(action) }
         if preview.actions.contains(.resaveConfig) { NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil) }
         appliedWritesSettings = !edits.isEmpty
-        applied = edits.isEmpty
+        applied =
+            edits.isEmpty
             ? tr("已完成：", "Done: ") + preview.rows.filter { $0.action != nil }.map(\.label).joined(separator: tr("；", "; "))
             : Self.changed(edits.count) + Self.autocompleteOn(edits)
         if edits.isEmpty, preview.actions.isEmpty { applied = nil }
@@ -306,7 +310,8 @@ final class AssistantModel: ObservableObject {
             let language = UIText.language
             var facts = await DoctorSession.probe { [weak self] partial in
                 guard let self, !Task.isCancelled, self.probes == run else { return }
-                self.findings = Doctor.findings(self.withTested(partial), language: language, keeping: self.findings).askingOnceToSignIn(partial.config)
+                self.findings = Doctor.findings(self.withTested(partial), language: language, keeping: self.findings).askingOnceToSignIn(
+                    partial.config)
             }
             guard let self, !Task.isCancelled else { return }
             facts = self.withTested(facts)
@@ -320,7 +325,8 @@ final class AssistantModel: ObservableObject {
                 }
                 guard !Task.isCancelled else { return }
                 let seconds = Int(DoctorSession.connectionTimeout)
-                facts.connection = outcome.map { $0.ok ? .ok($0.line) : .failed($0.line) }
+                facts.connection =
+                    outcome.map { $0.ok ? .ok($0.line) : .failed($0.line) }
                     ?? .failed(tr("\(seconds) 秒内没有回应", "no answer within \(seconds) s"))
                 if let config = facts.config { self.tested = (config, facts.keySaved, facts.connection) }
             }
@@ -339,7 +345,9 @@ final class AssistantModel: ObservableObject {
                 }
             }
             let (problems, warnings) = (findings.filter { $0.status == .problem }.count, findings.filter { $0.status == .warning }.count)
-            log.notice("assistant: checks done (\(connection ? "with" : "without", privacy: .public) the connection): problems=\(problems) warnings=\(warnings)")
+            log.notice(
+                "assistant: checks done (\(connection ? "with" : "without", privacy: .public) the connection): problems=\(problems) warnings=\(warnings)"
+            )
             (self.checking, self.checkingConnection) = (false, false)
             if self.pendingReprobe {
                 self.pendingReprobe = false
@@ -417,7 +425,9 @@ final class AssistantModel: ObservableObject {
         checkTask?.cancel()
         connectionTask?.cancel()
         (request, preview, lines, message, applied, appliedWritesSettings, undone, connection) = ("", nil, [], nil, nil, false, nil, nil)
-        (findings, checking, question, questionNote, explanation, recommended, copied, showsFine) = ([], false, "", nil, nil, [], nil, false)
+        (findings, checking, question, questionNote, explanation, recommended, copied, showsFine) = (
+            [], false, "", nil, nil, [], nil, false
+        )
         (probes, connectionTests, lastProbe, tested, checkingConnection, pendingReprobe) = (0, 0, nil, nil, false, false)
     }
 }
@@ -490,7 +500,9 @@ struct ChangeCard: View {
                     }
                 }
             } header: {
-                SectionTitle(tr("用一句话改设置", "Change settings in a sentence"), icon: CandidateView.Icon(symbol: "wand.and.stars", color: .systemPurple))
+                SectionTitle(
+                    tr("用一句话改设置", "Change settings in a sentence"), icon: CandidateView.Icon(symbol: "wand.and.stars", color: .systemPurple)
+                )
             }
         }
     }
@@ -573,9 +585,12 @@ struct TroubleshootSummary: View {
     var body: some View {
         let issues = assistant.issues.map(\.element)
         if let worst = issues.map(\.status).min() {
-            Label(issues.count == 1 ? tr("有 1 项要看一下", "1 thing to look at") : tr("有 \(issues.count) 项要看一下", "\(issues.count) things to look at"),
-                  systemImage: TroubleshootSheet.symbol(worst))
-                .labelStyle(StatusLabelStyle(color: TroubleshootSheet.color(worst))).font(.callout)
+            Label(
+                issues.count == 1
+                    ? tr("有 1 项要看一下", "1 thing to look at") : tr("有 \(issues.count) 项要看一下", "\(issues.count) things to look at"),
+                systemImage: TroubleshootSheet.symbol(worst)
+            )
+            .labelStyle(StatusLabelStyle(color: TroubleshootSheet.color(worst))).font(.callout)
         } else if assistant.allFine {
             Label(tr("一切正常", "Everything looks good"), systemImage: TroubleshootSheet.symbol(.ok))
                 .labelStyle(StatusLabelStyle(color: .green)).font(.callout)

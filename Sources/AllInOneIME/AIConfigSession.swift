@@ -26,10 +26,11 @@ enum AIConfigSession {
     static var keySource: @Sendable (Provider) -> APIKeys.Source = { APIKeys.source($0) }
 
     nonisolated static func providersWithKey(_ lookup: @Sendable (Provider) -> APIKeys.Source, config: Config) -> Set<Provider> {
-        Set(Provider.allCases.filter { provider in
-            provider != .bedrock && provider != .apple
-                && lookup(provider).sent(by: provider, in: config) != .none
-        })
+        Set(
+            Provider.allCases.filter { provider in
+                provider != .bedrock && provider != .apple
+                    && lookup(provider).sent(by: provider, in: config) != .none
+            })
     }
 
     private static var prewarmed: Date?
@@ -79,12 +80,16 @@ enum AIConfigSession {
         var apps: [AIConfig.AppCatalog.App] = []
         var seen = Set<String>()
         let fm = FileManager.default
-        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
-                       fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path]
+        let folders = [
+            "/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
+            fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path,
+        ]
         for folder in folders {
             for name in (try? fm.contentsOfDirectory(atPath: folder)) ?? [] where name.hasSuffix(".app") {
                 let url = URL(fileURLWithPath: folder).appendingPathComponent(name)
-                guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier, seen.insert(id.lowercased()).inserted else { continue }
+                guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier, seen.insert(id.lowercased()).inserted else {
+                    continue
+                }
                 apps.append(AIConfig.AppCatalog.App(bundleID: id, names: names(of: bundle, at: url, language: language)))
             }
         }
@@ -103,9 +108,12 @@ enum AIConfigSession {
         let chinese = localizedNames(at: url, in: ["zh-Hans", "zh_CN", "zh-CN", "zh_Hans", "zh"])
         names += chinese
         let traditional = ["zh-Hant", "zh_TW", "zh-TW", "zh_HK", "zh-HK"]
-        let interface = InterfaceLanguage.isSimplifiedChinese(language) ? chinese
-            : InterfaceLanguage.isChinese(language) ? localizedNames(at: url, in: traditional) + chinese
-            : language == "en" ? [] : localizedNames(at: url, in: [language, language.replacingOccurrences(of: "-", with: "_")])
+        let interface =
+            InterfaceLanguage.isSimplifiedChinese(language)
+            ? chinese
+            : InterfaceLanguage.isChinese(language)
+                ? localizedNames(at: url, in: traditional) + chinese
+                : language == "en" ? [] : localizedNames(at: url, in: [language, language.replacingOccurrences(of: "-", with: "_")])
         if let shown = interface.first { names.insert(shown, at: 0) }
         var seen = Set<String>()
         return names.map { $0.hasSuffix(".app") ? String($0.dropLast(4)) : $0 }.filter { !$0.isEmpty && seen.insert($0).inserted }
@@ -122,8 +130,10 @@ enum AIConfigSession {
     static func tools(_ env: AIConfig.Environment) -> AIConfigService.Tools {
         let apps = env.apps
         let packs = Language.allCases.map { language in
-            "\(language.rawValue) (\(language.englishName)): " + (LanguagePack.for(language) == nil ? "built in"
-                : env.packInstalled(language) ? "installed" : "not installed")
+            "\(language.rawValue) (\(language.englishName)): "
+                + (LanguagePack.for(language) == nil
+                    ? "built in"
+                    : env.packInstalled(language) ? "installed" : "not installed")
         }.joined(separator: "\n")
         return AIConfigService.Tools(
             findApps: { query in
@@ -132,7 +142,8 @@ enum AIConfigSession {
             },
             awsProfiles: {
                 let profiles = AIConfig.awsProfiles()
-                return profiles.isEmpty ? "No AWS profiles in ~/.aws."
+                return profiles.isEmpty
+                    ? "No AWS profiles in ~/.aws."
                     : profiles.map { "\($0.name) (region \($0.region ?? "-"))" }.joined(separator: "\n")
             },
             languagePacks: { packs })
@@ -155,4 +166,3 @@ enum AIConfigSession {
 extension Provider {
     var needsKey: Bool { self == .anthropic || self == .gemini || self == .openai }
 }
-

@@ -50,9 +50,10 @@ public enum ConversationComposerRules {
     }
 
     private static func overlays(role: String, subrole: String?) -> Bool {
-        webAreaOverlayRoles.contains(role) || [role, subrole ?? ""].contains { name in
-            marksDialog(name) || overlayWords.contains(where: name.contains)
-        }
+        webAreaOverlayRoles.contains(role)
+            || [role, subrole ?? ""].contains { name in
+                marksDialog(name) || overlayWords.contains(where: name.contains)
+            }
     }
 
     static func marksUnrelated(_ name: String) -> Bool { unrelatedWords.contains(where: name.contains) }

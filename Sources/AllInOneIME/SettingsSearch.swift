@@ -5,7 +5,7 @@ extension SettingsSpot {
     var page: SettingsPage {
         switch self {
         case .inputLanguages, .pinyinScheme, .chineseCharacters, .switchKey, .candidateLayout,
-             .magicKey, .outputLanguages, .clipboardHistory, .autocomplete:
+            .magicKey, .outputLanguages, .clipboardHistory, .autocomplete:
             return .common
         case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements, .englishWords, .codingLanguage, .actionKey:
             return .inputAndKeys
@@ -15,7 +15,7 @@ extension SettingsSpot {
         case .menuBarIcon, .interfaceLanguage, .iCloudSync, .keyHints: return .interface
         case .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
         case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection,
-             .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
+            .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
             return .ai
         case .customCommands, .agent, .notes, .plugins, .scriptExtensions, .extensionSources:
             return .commands
@@ -106,13 +106,17 @@ extension SettingsSpot {
         switch self {
         case .pinyinScheme: return UIText.pinyinSchemeHelp
         case .chineseCharacters: return UIText.chineseCharactersHelp
-        case .fuzzyPinyin: return tr("分不清的音两种拼法都能打出来，比如 zh 和 z：打 zi 也有「之」", "Sounds you don't tell apart typed either way, e.g. zh and z: zi also offers 之")
+        case .fuzzyPinyin:
+            return tr(
+                "分不清的音两种拼法都能打出来，比如 zh 和 z：打 zi 也有「之」", "Sounds you don't tell apart typed either way, e.g. zh and z: zi also offers 之")
         case .personalDictionaries: return tr("UTF-8 Rime .dict.yaml，最多 32 MiB", "UTF-8 Rime .dict.yaml, up to 32 MiB")
         case .textReplacements: return TextReplacementsSection.note
-        case .autocomplete: return tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
+        case .autocomplete:
+            return tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
         case .suggestions:
-            return tr("插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
-                      "Plugins' completions and Code's keywords and snippets, a few rows under the caret; Tab inserts.")
+            return tr(
+                "插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
+                "Plugins' completions and Code's keywords and snippets, a few rows under the caret; Tab inserts.")
         case .suggestionsInsert: return SuggestionsInsert.help
         case .appInserts:
             return tr("这里的 App 用它自己的选择；选「关闭」，那个 App 里就不显示建议。", "An app here inserts its own choice; with Off it shows no suggestions.")
@@ -124,20 +128,26 @@ extension SettingsSpot {
         case .provider:
             return UIText.triggered(tr("选 @ 命令用的 AI", "Pick the AI your @ commands use"))
         case .hideSensitive:
-            return tr("邮箱、电话、卡号、密钥这些先换成 [EMAIL_1] 这样的占位符再发给 AI，结果里再换回真实内容。",
-                      "Emails, numbers and keys are replaced with placeholders such as [EMAIL_1] before the AI sees the text, and put back in the results.")
+            return tr(
+                "邮箱、电话、卡号、密钥这些先换成 [EMAIL_1] 这样的占位符再发给 AI，结果里再换回真实内容。",
+                "Emails, numbers and keys are replaced with placeholders such as [EMAIL_1] before the AI sees the text, and put back in the results."
+            )
         case .wordsToHide: return tr("也要隐藏的名字、代号等词，不分大小写。", "Names, codenames and other words to hide as well, in any case.")
         case .appsWithoutAI:
-            return UIText.triggered(tr("@improve、@translate、@question、@agent 等不会发给 AI，打字和别的命令照常。",
-                                       "@improve, @translate, @question, @agent and the like send nothing to the AI; typing and the other commands work."))
+            return UIText.triggered(
+                tr(
+                    "@improve、@translate、@question、@agent 等不会发给 AI，打字和别的命令照常。",
+                    "@improve, @translate, @question, @agent and the like send nothing to the AI; typing and the other commands work."))
         case .pageContext: return Self.pageContextNote
         case .learnEnglishWords: return Self.learnEnglishWordsNote
         case .learned:
-            return tr("从你的用法里学到的，比如 App 用哪种输入开始、你选过的建议行，只存在这台 Mac 上。",
-                      "What was learned from how you type, such as the input an app starts in or the rows you picked, kept on this Mac only.")
+            return tr(
+                "从你的用法里学到的，比如 App 用哪种输入开始、你选过的建议行，只存在这台 Mac 上。",
+                "What was learned from how you type, such as the input an app starts in or the rows you picked, kept on this Mac only.")
         case .installID:
-            return tr("一个本机随机生成的编号，只用于统计安装数，不含其他信息。",
-                      "A random number made on this Mac, so we can count installs. Nothing else is sent.")
+            return tr(
+                "一个本机随机生成的编号，只用于统计安装数，不含其他信息。",
+                "A random number made on this Mac, so we can count installs. Nothing else is sent.")
         case .typeOut: return Self.typeOutNote
         case .keyHints: return UIText.keyHintsHelp()
         case .useSelection: return Self.useSelectionNote
@@ -176,9 +186,11 @@ extension SettingsSpot {
         case .removedCandidates: return "removed candidates delete remove right-click ⌃⌦ control delete restore 删掉 删除 候选词 右键 恢复 不再出现"
         case .textReplacements: return "text replacements macos show shortcut phrase keyboard system settings 文本替换 显示 缩写 短语 全文 键盘 系统设置"
         case .englishWords: return "english words dictionary bedrock 英文词 词典"
-        case .codingLanguage: return "code coding languages programming packs python java go typescript javascript c++ keywords snippets 代码 编程语言 语言包 关键字 代码片段"
+        case .codingLanguage:
+            return "code coding languages programming packs python java go typescript javascript c++ keywords snippets 代码 编程语言 语言包 关键字 代码片段"
         case .outputLanguages: return "@translate ai commands translate languages 翻译 语言 AI 命令"
-        case .aiCommands: return "AI 命令 ai commands @improve @translate improve translate prompt preset polish rewrite style 润色 翻译 改写 风格 提示词 预设"
+        case .aiCommands:
+            return "AI 命令 ai commands @improve @translate improve translate prompt preset polish rewrite style 润色 翻译 改写 风格 提示词 预设"
         case .improveTranslates: return "improve translate restore default 润色 翻译 恢复默认"
         case .jargonList: return "jargon terms team 黑话 术语 团队"
         case .autocomplete: return "autocomplete continue ghost gray tab cloud sign in 续写 灰字 云 登录"
@@ -191,30 +203,41 @@ extension SettingsSpot {
         case .menuBarIcon: return "menu bar panel 菜单栏 面板"
         case .interfaceLanguage: return "interface language 界面语言 english chinese"
         case .iCloudSync: return "icloud drive sync macs learned words hidden words sync now remove 同步 云盘 多台 学到的词 隐藏的词 立即同步 移除"
-        case .previousAppSettings: return "per-app app profiles starts in translate as you type autocomplete type out rewrite styles 按 App 开始 边打边译 续写 逐字上屏 改写 移除"
-        case .provider: return "ai provider change claude code codex antigravity agy google kiro cli subscription session sign in login @question api key anthropic claude api openai compatible deepseek ollama gemini api amazon bedrock aws allinoneime cloud apple intelligence on-device local 更换 订阅 会话 登录 提问 服务 本机 苹果 云"
+        case .previousAppSettings:
+            return "per-app app profiles starts in translate as you type autocomplete type out rewrite styles 按 App 开始 边打边译 续写 逐字上屏 改写 移除"
+        case .provider:
+            return
+                "ai provider change claude code codex antigravity agy google kiro cli subscription session sign in login @question api key anthropic claude api openai compatible deepseek ollama gemini api amazon bedrock aws allinoneime cloud apple intelligence on-device local 更换 订阅 会话 登录 提问 服务 本机 苹果 云"
         case .model: return "model id 模型"
         case .apiKey: return "api key keychain 密钥 钥匙串"
         case .awsProfile: return "aws profile region sso role assume credential_process sts mfa 区域 角色 登录"
         case .baseURL: return "base url more compatible services 更多 地址 常用服务"
         case .testConnection: return "test connection 测试连接"
-        case .hideSensitive: return "privacy hide sensitive information redact placeholder email phone card key token ip address 隐私 隐藏 敏感信息 脱敏 占位符 邮箱 电话 卡号 地址"
+        case .hideSensitive:
+            return
+                "privacy hide sensitive information redact placeholder email phone card key token ip address 隐私 隐藏 敏感信息 脱敏 占位符 邮箱 电话 卡号 地址"
         case .wordsToHide: return "words codename names hide 词 代号 名字"
         case .appsWithoutAI: return "no ai apps off 不用 AI 关掉"
         case .pageContext:
-            return Features.frontContext ? "@agent @reply chrome page context window front this above accessibility your name names profile signed 网页 窗口 这个 上面 辅助功能 你的名字 名字 署名"
+            return Features.frontContext
+                ? "@agent @reply chrome page context window front this above accessibility your name names profile signed 网页 窗口 这个 上面 辅助功能 你的名字 名字 署名"
                 : "@agent @reply chrome page context accessibility 网页 辅助功能"
         case .rememberQuestions: return "@question ai commands recent questions history forget 最近的问题 提问 记录 历史 忘掉 AI 命令"
         case .learnEnglishWords: return "learn english words 学习 英文词"
         case .installID: return "install id anonymous count installs statistics update check user agent 安装 编号 匿名 统计 安装数 检查更新"
-        case .learned: return "learned forget starts in starting input autocomplete stopped typos picked rows suggestions temperature models 学到的内容 忘掉 开始 输入 续写 停下 打错 选过的行 建议 模型"
+        case .learned:
+            return
+                "learned forget starts in starting input autocomplete stopped typos picked rows suggestions temperature models 学到的内容 忘掉 开始 输入 续写 停下 打错 选过的行 建议 模型"
         case .customCommands: return "custom commands prompt program terminal link snippet 自定义 命令 程序 终端 网页"
-        case .agent: return "@agent coding agent claude code gemini cli kiro custom command terminal installed background notify tasks @tasks claude tasks 编程 交给 终端 已安装 后台 通知 任务"
+        case .agent:
+            return
+                "@agent coding agent claude code gemini cli kiro custom command terminal installed background notify tasks @tasks claude tasks 编程 交给 终端 已安装 后台 通知 任务"
         case .questionContinueIn: return "@question ai commands continue conversation claude code chatgpt gemini copy 接着聊 对话 追问 复制 AI 命令"
         case .notes: return "@note note notes save to notion obsidian folder markdown vault token integration 笔记 备忘录 存到 文件夹 令牌 集成"
         case .plugins: return "plugins library stock xe completions preferences password 插件 插件库 补全 偏好 密码"
         case .scriptExtensions: return "raycast script commands scripts extensions bundles preferences folder spotlight 脚本 扩展 扩展包 偏好 文件夹 聚焦"
-        case .extensionSources: return "extension sources git repository link clone update pin ssh trust its updates suggestions 扩展来源 仓库 链接 克隆 更新 固定 信任 建议"
+        case .extensionSources:
+            return "extension sources git repository link clone update pin ssh trust its updates suggestions 扩展来源 仓库 链接 克隆 更新 固定 信任 建议"
         case .typeOut: return "type out typing speed typos mistakes 打字速度 打错"
         case .candidateLayout: return "candidate layout horizontal vertical 候选 排列 横排 竖排"
         case .keyHints: return "key hints shortcuts footer keys bottom hide smaller 按键 提示 快捷键 底部 隐藏 候选框"
@@ -299,37 +322,48 @@ extension SettingsSpot {
     }
 
     static var iCloudNote: String {
-        tr("设置、自定义命令和学到的词在你所有的 Mac 上都一样，只经过你自己的 iCloud。",
-           "Your settings, custom commands and learned words, the same on all your Macs, through your own iCloud only.")
+        tr(
+            "设置、自定义命令和学到的词在你所有的 Mac 上都一样，只经过你自己的 iCloud。",
+            "Your settings, custom commands and learned words, the same on all your Macs, through your own iCloud only.")
     }
 
     static var previousNote: String {
-        tr("在以前的版本里按 App 设的，仍然生效；「移除」清掉那个 App 的这些设置。",
-           "Set for an app in an earlier version and still used; Remove clears them for that app.")
+        tr(
+            "在以前的版本里按 App 设的，仍然生效；「移除」清掉那个 App 的这些设置。",
+            "Set for an app in an earlier version and still used; Remove clears them for that app.")
     }
 
     static var pageContextNote: String {
         guard Features.frontContext else {
-            return UIText.triggered(tr("网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
-                                       "The address and what's on screen go along, never a password field; needs Accessibility."))
+            return UIText.triggered(
+                tr(
+                    "网址和屏幕上看得到的内容也一起带上，不读密码框；需要「辅助功能」权限。",
+                    "The address and what's on screen go along, never a password field; needs Accessibility."))
         }
-        return UIText.triggered(tr("打 @ 以后，这台 Mac 会读你打字的那个窗口里看得到的文字（不读密码框，不截屏）。只有带上它的请求才把它发出去；@agent 和 @reply 也带上 Chrome 的网页。需要「辅助功能」权限。",
-                                   "After @, this Mac reads the text you can see in the window you type in (never a password field, no screen capture). It leaves the Mac only with a request that takes it; @agent and @reply also take the Chrome page. Needs Accessibility."))
+        return UIText.triggered(
+            tr(
+                "打 @ 以后，这台 Mac 会读你打字的那个窗口里看得到的文字（不读密码框，不截屏）。只有带上它的请求才把它发出去；@agent 和 @reply 也带上 Chrome 的网页。需要「辅助功能」权限。",
+                "After @, this Mac reads the text you can see in the window you type in (never a password field, no screen capture). It leaves the Mac only with a request that takes it; @agent and @reply also take the Chrome page. Needs Accessibility."
+            ))
     }
 
     static var learnEnglishWordsNote: String {
-        tr("同一个英文词打两次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
-           "An English word you type twice comes up among pinyin's candidates; it needs Accessibility, to skip password fields.")
+        tr(
+            "同一个英文词打两次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
+            "An English word you type twice comes up among pinyin's candidates; it needs Accessibility, to skip password fields.")
     }
 
     static var typeOutNote: String {
-        tr("命令的结果像人打字一样一个字一个字打进去；按 Esc 停下，按别的键把剩下的一次打完。",
-           "A command's result is typed in character by character, like a person typing; Esc stops it, any other key types the rest at once.")
+        tr(
+            "命令的结果像人打字一样一个字一个字打进去；按 Esc 停下，按别的键把剩下的一次打完。",
+            "A command's result is typed in character by character, like a person typing; Esc stops it, any other key types the rest at once."
+        )
     }
 
     static var useSelectionNote: String {
-        tr("选中文字后打的命令处理选中的文字；结果放不回去的 App 会被记住。",
-           "Commands typed with text selected work on it; an app that can't take the result back is learned.")
+        tr(
+            "选中文字后打的命令处理选中的文字；结果放不回去的 App 会被记住。",
+            "Commands typed with text selected work on it; an app that can't take the result back is learned.")
     }
 }
 

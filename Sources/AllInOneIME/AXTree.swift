@@ -8,7 +8,9 @@ struct AXTree: AccessibilityTree {
 
     var timeUp: Bool { stopped() || ProcessInfo.processInfo.systemUptime >= deadline }
 
-    func string(_ element: AXUIElement, _ name: String) -> String? { stopped() ? nil : ConversationReader.string(element, name, by: deadline) }
+    func string(_ element: AXUIElement, _ name: String) -> String? {
+        stopped() ? nil : ConversationReader.string(element, name, by: deadline)
+    }
 
     func answer(_ element: AXUIElement, _ name: String) -> AccessibilityAnswer<String?> {
         ask(element, name).map { value in
@@ -49,7 +51,9 @@ struct AXTree: AccessibilityTree {
         return strings
     }
 
-    func parent(of element: AXUIElement) -> AXUIElement? { stopped() ? nil : ConversationReader.element(element, kAXParentAttribute, by: deadline) }
+    func parent(of element: AXUIElement) -> AXUIElement? {
+        stopped() ? nil : ConversationReader.element(element, kAXParentAttribute, by: deadline)
+    }
 
     func children(of element: AXUIElement) -> [AXUIElement] { stopped() ? [] : ConversationReader.children(element, by: deadline) }
 
@@ -58,10 +62,14 @@ struct AXTree: AccessibilityTree {
     func visibleText(of element: AXUIElement) -> String? {
         var range: CFTypeRef?
         guard !stopped(), AXUIElementCopyAttributeValue(element, kAXVisibleCharacterRangeAttribute as CFString, &range) == .success,
-              let range, CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
+            let range, CFGetTypeID(range) == AXValueGetTypeID()
+        else { return nil }
         var text: CFTypeRef?
-        guard !stopped(), AXUIElementCopyParameterizedAttributeValue(element, kAXStringForRangeParameterizedAttribute as CFString, range,
-                                                         &text) == .success else { return nil }
+        guard !stopped(),
+            AXUIElementCopyParameterizedAttributeValue(
+                element, kAXStringForRangeParameterizedAttribute as CFString, range,
+                &text) == .success
+        else { return nil }
         return text as? String
     }
 

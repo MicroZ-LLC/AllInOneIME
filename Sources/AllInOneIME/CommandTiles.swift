@@ -33,8 +33,10 @@ struct CommandTiles: View {
     private static let headingHeight: CGFloat = 28, spacing: CGFloat = 8
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing, alignment: .top)],
-                  alignment: .leading, spacing: Self.spacing, pinnedViews: .sectionHeaders) {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing, alignment: .top)],
+            alignment: .leading, spacing: Self.spacing, pinnedViews: .sectionHeaders
+        ) {
             ForEach(shelf.sections, id: \.heading) { section in part(section) }
         }
     }
@@ -47,7 +49,9 @@ struct CommandTiles: View {
     private func part(_ section: CommandShelf.Section) -> some View {
         Section {
             ForEach(section.tiles) { tile in
-                view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id)) }
+                view(of: tile).background {
+                    Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id))
+                }
             }
         } header: {
             Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
@@ -58,7 +62,9 @@ struct CommandTiles: View {
 
     private func view(of tile: CommandShelf.Tile) -> some View {
         let (isChosen, look) = (tile == chosen, look(tile))
-        return Button { choose(tile) } label: {
+        return Button {
+            choose(tile)
+        } label: {
             VStack(spacing: compact ? 4 : 6) {
                 LightTile(look.icon, size: tileSize).opacity(look.faded ? 0.5 : 1)
                     .overlay(alignment: .topTrailing) { TileBadge(badge: look.badge) }
@@ -79,8 +85,10 @@ struct CommandTiles: View {
         .focusable(false)
         .help([look.title, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
         .id(tile.id)
-        .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
-            .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
+        .accessibilityLabel(
+            [look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
+                .joined(separator: tr("，", ", ", key: "pluginLibrary.comma"))
+        )
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

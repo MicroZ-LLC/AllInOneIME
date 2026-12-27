@@ -15,8 +15,9 @@ enum ClaudeSessionMac {
     static var managers: [SessionAgent: ClaudeSessionManager] { [.claude: manager, .codex: codex, .antigravity: antigravity, .kiro: kiro] }
 
     private static func session(_ backend: any SessionBackend) -> ClaudeSessionManager {
-        ClaudeSessionManager(backend: backend, launcher: launcher(backend, executable: { program(backend.agent) }),
-                             mcp: { mcp(backend.agent) })
+        ClaudeSessionManager(
+            backend: backend, launcher: launcher(backend, executable: { program(backend.agent) }),
+            mcp: { mcp(backend.agent) })
     }
 
     static func mcp(_ agent: SessionAgent) -> SessionMCP {
@@ -26,10 +27,12 @@ enum ClaudeSessionMac {
         return SessionMCP.of(agent, checked: checked, found: MCPServers.found(agent, environment: environment(agent)))
     }
 
-    private static func launcher(_ backend: any SessionBackend, executable: @escaping @Sendable () -> URL?) -> ProcessClaudeSessionLauncher {
+    private static func launcher(_ backend: any SessionBackend, executable: @escaping @Sendable () -> URL?) -> ProcessClaudeSessionLauncher
+    {
         let (agent, extra) = (backend.agent, backend.environment)
-        return ProcessClaudeSessionLauncher(executable: executable,
-                                            environment: { environment(agent).merging(extra) { $1 } })
+        return ProcessClaudeSessionLauncher(
+            executable: executable,
+            environment: { environment(agent).merging(extra) { $1 } })
     }
 
     static func environment(_ agent: SessionAgent) -> [String: String] {
@@ -43,7 +46,8 @@ enum ClaudeSessionMac {
     }
 
     static func program(_ agent: SessionAgent) -> URL? {
-        agent == .claude ? claudeURL
+        agent == .claude
+            ? claudeURL
             : CommandRunner.resolve(agent.program, path: ShellEnvironment.path) ?? desktopBundled(agent)
     }
 
@@ -94,7 +98,9 @@ enum ClaudeSessionMac {
         DispatchQueue.global(qos: .utility).async {
             do {
                 if try Config.migrateGeminiCLISession(antigravityInstalled: { program(.antigravity) != nil }) {
-                    log.notice("Gemini CLI's session chosen: moved to \((try? Config.load())?.questionBackend?.rawValue ?? "the provider", privacy: .public)")
+                    log.notice(
+                        "Gemini CLI's session chosen: moved to \((try? Config.load())?.questionBackend?.rawValue ?? "the provider", privacy: .public)"
+                    )
                 }
             } catch {
                 log.error("Gemini CLI's session choice not moved: \(String(describing: error), privacy: .public)")
@@ -104,8 +110,10 @@ enum ClaudeSessionMac {
 
     static func manager(_ agent: SessionAgent) -> ClaudeSessionManager { managers[agent] ?? manager }
 
-    static func checkAvailability(_ agents: [SessionAgent], force: Bool = false,
-                                  done: (@MainActor @Sendable () -> Void)? = nil) {
+    static func checkAvailability(
+        _ agents: [SessionAgent], force: Bool = false,
+        done: (@MainActor @Sendable () -> Void)? = nil
+    ) {
         let sessions = agents.compactMap { agent in managers[agent].map { (agent, $0) } }
         Task.detached {
             await withTaskGroup(of: Void.self) { group in

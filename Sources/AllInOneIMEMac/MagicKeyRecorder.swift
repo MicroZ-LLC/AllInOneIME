@@ -30,7 +30,9 @@ public struct MagicKeyRecorder: Equatable, Sendable {
     }
 
     @discardableResult
-    public mutating func keyDown(keyCode: UInt16, usage: UInt16, modifiers: Modifiers, typed: String, characters: String, isRepeat: Bool) -> Bool {
+    public mutating func keyDown(keyCode: UInt16, usage: UInt16, modifiers: Modifiers, typed: String, characters: String, isRepeat: Bool)
+        -> Bool
+    {
         guard state == .recording else { return false }
         if isRepeat { return true }
         if modifiers.intersection([.command, .control]).isEmpty {
@@ -67,8 +69,9 @@ public struct MagicKeyRecorder: Equatable, Sendable {
     }
 
     private static func isText(_ typed: String) -> Bool {
-        !typed.isEmpty && typed.unicodeScalars.allSatisfy { scalar in
-            !scalar.properties.isWhitespace && scalar.value > 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value)
-        }
+        !typed.isEmpty
+            && typed.unicodeScalars.allSatisfy { scalar in
+                !scalar.properties.isWhitespace && scalar.value > 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value)
+            }
     }
 }

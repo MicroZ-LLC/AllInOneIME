@@ -14,10 +14,12 @@ extension SelfTest {
             probeSyncedItem()
         } else {
             print("  this build has no keychain entitlement (no provisioning profile): the iCloud Keychain items aren't tried")
-            check(KeySync.system == nil && Platform.mac.secrets.kind == .legacy,
-                  "not entitled: keys stay in the login keychain (store \(Platform.mac.secrets.kind))")
-            check(!row.enabled && row.note == tr("这个版本不能同步密钥（没有描述文件）", "This build can't sync keys (no provisioning profile)"),
-                  "the \"API keys and passwords\" row is off and greyed, saying why (\(row.note))")
+            check(
+                KeySync.system == nil && Platform.mac.secrets.kind == .legacy,
+                "not entitled: keys stay in the login keychain (store \(Platform.mac.secrets.kind))")
+            check(
+                !row.enabled && row.note == tr("这个版本不能同步密钥（没有描述文件）", "This build can't sync keys (no provisioning profile)"),
+                "the \"API keys and passwords\" row is off and greyed, saying why (\(row.note))")
         }
         testKeySyncMoves()
     }
@@ -28,29 +30,38 @@ extension SelfTest {
         _ = APIKeys.Keychain.deleteEitherSync(service: service, account: account, group: group)
         let key = "selftest-" + UUID().uuidString
         let saved = Date(timeIntervalSince1970: 1_790_000_000.5)
-        check(store.write(account, key, "AllInOneIME: self-test", "selftest.example", APIKeys.ending(of: key), saved) == .ok,
-              "a synced item added under \"\(service)\"")
+        check(
+            store.write(account, key, "AllInOneIME: self-test", "selftest.example", APIKeys.ending(of: key), saved) == .ok,
+            "a synced item added under \"\(service)\"")
         let stored = APIKeys.Keychain.storedAttributes(service: service, account: account, group: group, eitherSync: true)
         let sync = (stored?[kSecAttrSynchronizable as String] as? NSNumber)?.boolValue
         let accessGroup = stored?[kSecAttrAccessGroup as String] as? String
         let accessible = stored?[kSecAttrAccessible as String] as? String
         let wanted = kSecAttrAccessibleAfterFirstUnlock as String
-        check(sync == true && accessGroup == group && accessible == wanted,
-              "the synced item: sync=\(sync.map { $0 ? 1 : 0 } ?? -1), agrp=\(accessGroup ?? "none"), pdmn=\(accessible ?? "none") (\(wanted))")
-        check(store.read(account) == key && store.attributes(account)?.comment == "selftest.example"
-              && abs((store.attributes(account)?.saved ?? .distantPast).timeIntervalSince(saved)) < 0.001,
-              "the synced item reads back, with its comment and its save time")
-        check(APIKeys.Keychain.storedAttributes(service: service, account: account, group: group, eitherSync: false) == nil,
-              "a query without kSecAttrSynchronizable doesn't find the synced item")
+        check(
+            sync == true && accessGroup == group && accessible == wanted,
+            "the synced item: sync=\(sync.map { $0 ? 1 : 0 } ?? -1), agrp=\(accessGroup ?? "none"), pdmn=\(accessible ?? "none") (\(wanted))"
+        )
+        check(
+            store.read(account) == key && store.attributes(account)?.comment == "selftest.example"
+                && abs((store.attributes(account)?.saved ?? .distantPast).timeIntervalSince(saved)) < 0.001,
+            "the synced item reads back, with its comment and its save time")
+        check(
+            APIKeys.Keychain.storedAttributes(service: service, account: account, group: group, eitherSync: false) == nil,
+            "a query without kSecAttrSynchronizable doesn't find the synced item")
         for asking in [true, false] {
             let login = APIKeys.Keychain.legacyKeychain(service: service, asking: asking)
             let unseen = login.attributes(account) == nil && login.read(account) == nil && !login.accounts().contains(account)
             let kept = login.delete(account) == .notFound && store.read(account) == key
-            check(unseen && kept, "the login keychain's queries (\(asking ? "asking" : "silent")) don't see the synced item (\(unseen)) or delete it (\(kept))")
+            check(
+                unseen && kept,
+                "the login keychain's queries (\(asking ? "asking" : "silent")) don't see the synced item (\(unseen)) or delete it (\(kept))"
+            )
         }
-        check(APIKeys.Keychain.deleteEitherSync(service: service, account: account, group: group) == .ok
-              && APIKeys.Keychain.storedAttributes(service: service, account: account, group: group, eitherSync: true) == nil,
-              "the synced item deleted with kSecAttrSynchronizableAny: gone")
+        check(
+            APIKeys.Keychain.deleteEitherSync(service: service, account: account, group: group) == .ok
+                && APIKeys.Keychain.storedAttributes(service: service, account: account, group: group, eitherSync: true) == nil,
+            "the synced item deleted with kSecAttrSynchronizableAny: gone")
     }
 
     private static func testKeySyncMoves() {
@@ -72,7 +83,8 @@ extension SelfTest {
         login.write = { account, key, label, comment, ending, saved in
             let marker = (try? Data(contentsOf: markerURL)).map { String(decoding: $0, as: UTF8.self) }
             markerAtLoginWrites.withLock { $0.append(marker) }
-            return loginFails.withLock { $0.contains(account) } ? .failed(-25308)
+            return loginFails.withLock { $0.contains(account) }
+                ? .failed(-25308)
                 : loginItems.write(account, key, label, comment, ending, saved)
         }
         let replacedFails = Locked<Bool>(initialState: false)
@@ -119,43 +131,53 @@ extension SelfTest {
         _ = login.write("gemini", gemini, "AllInOneIME: Gemini API", "", APIKeys.ending(of: gemini), nil)
         edit { $0 = ICloudSyncSettings() }
         sync.applyKeySync()
-        check(!stores.syncing && login.read("openai") == openAI && login.read("gemini") == gemini
-              && syncedItems.accounts().isEmpty && replacedItems.accounts().isEmpty && sync.keysSynced == nil
-              && stores.store.read("gemini") == gemini,
-              "key sync off: the keys stay in the login keychain, nothing moved")
+        check(
+            !stores.syncing && login.read("openai") == openAI && login.read("gemini") == gemini
+                && syncedItems.accounts().isEmpty && replacedItems.accounts().isEmpty && sync.keysSynced == nil
+                && stores.store.read("gemini") == gemini,
+            "key sync off: the keys stay in the login keychain, nothing moved")
 
         edit { $0.enabled = true }
         sync.applyKeySync()
-        check((try? Config.load(from: configURL))?.iCloudSync.keys == false && !stores.syncing && sync.keysSynced == nil
-              && login.read("openai") == openAI && login.read("gemini") == gemini && syncedItems.accounts().isEmpty
-              && replacedItems.accounts().isEmpty && stores.store.read("openai") == openAI,
-              "iCloud sync turned on with its keys row left off (the default): no key moved, nothing marked")
+        check(
+            (try? Config.load(from: configURL))?.iCloudSync.keys == false && !stores.syncing && sync.keysSynced == nil
+                && login.read("openai") == openAI && login.read("gemini") == gemini && syncedItems.accounts().isEmpty
+                && replacedItems.accounts().isEmpty && stores.store.read("openai") == openAI,
+            "iCloud sync turned on with its keys row left off (the default): no key moved, nothing marked")
 
         edit { $0.keys = true }
         sync.applyKeySync()
-        check(stores.syncing && synced.read("openai") == openAI && synced.read("gemini") == gemini
-              && login.attributes("openai") == nil && login.attributes("gemini") == nil
-              && synced.attributes("openai")?.comment == "api.openai.com"
-              && synced.attributes("gemini")?.label == "AllInOneIME: Gemini API",
-              "\"API keys and passwords\" turned on: the login keychain's keys moved into iCloud Keychain, with their hosts and labels")
-        check(replacedItems.read("openai") == openAI && replacedItems.attributes("gemini")?.label == "AllInOneIME: Gemini API (replaced)",
-              "each key that went into iCloud Keychain also kept as a replaced copy, named so (\(replacedItems.attributes("gemini")?.label ?? "none"))")
-        check(login.read("hosted") == hosted && synced.attributes("hosted") == nil,
-              "the AllInOneIME Cloud sign-in stays in the login keychain")
-        check(sync.keysSynced == .done && stores.store.read("openai") == openAI,
-              "keys are read from iCloud Keychain, and that's remembered")
+        check(
+            stores.syncing && synced.read("openai") == openAI && synced.read("gemini") == gemini
+                && login.attributes("openai") == nil && login.attributes("gemini") == nil
+                && synced.attributes("openai")?.comment == "api.openai.com"
+                && synced.attributes("gemini")?.label == "AllInOneIME: Gemini API",
+            "\"API keys and passwords\" turned on: the login keychain's keys moved into iCloud Keychain, with their hosts and labels")
+        check(
+            replacedItems.read("openai") == openAI && replacedItems.attributes("gemini")?.label == "AllInOneIME: Gemini API (replaced)",
+            "each key that went into iCloud Keychain also kept as a replaced copy, named so (\(replacedItems.attributes("gemini")?.label ?? "none"))"
+        )
+        check(
+            login.read("hosted") == hosted && synced.attributes("hosted") == nil,
+            "the AllInOneIME Cloud sign-in stays in the login keychain")
+        check(
+            sync.keysSynced == .done && stores.store.read("openai") == openAI,
+            "keys are read from iCloud Keychain, and that's remembered")
 
         edit { $0.keys = false }
         unreadable.withLock { $0 = ["gemini"] }
         sync.applyKeySync()
-        check(!stores.syncing && login.read("openai") == openAI && login.attributes("gemini") == nil
-              && fm.fileExists(atPath: sync.keysSyncedURL.path),
-              "turned off with a synced key unreadable: the others copied back, and it isn't marked done (tried again)")
+        check(
+            !stores.syncing && login.read("openai") == openAI && login.attributes("gemini") == nil
+                && fm.fileExists(atPath: sync.keysSyncedURL.path),
+            "turned off with a synced key unreadable: the others copied back, and it isn't marked done (tried again)")
         unreadable.withLock { $0 = [] }
         sync.applyKeySync()
-        check(!stores.syncing && login.read("openai") == openAI && login.read("gemini") == gemini
-              && synced.read("openai") == openAI && synced.read("gemini") == gemini && !fm.fileExists(atPath: sync.keysSyncedURL.path),
-              "\"API keys and passwords\" turned off: the synced keys copied back into the login keychain and left in iCloud Keychain for the others")
+        check(
+            !stores.syncing && login.read("openai") == openAI && login.read("gemini") == gemini
+                && synced.read("openai") == openAI && synced.read("gemini") == gemini && !fm.fileExists(atPath: sync.keysSyncedURL.path),
+            "\"API keys and passwords\" turned off: the synced keys copied back into the login keychain and left in iCloud Keychain for the others"
+        )
 
         let anthropic = "sk-selftest-anthropic-0004"
         _ = login.write("anthropic", anthropic, "AllInOneIME: Claude API", "", APIKeys.ending(of: anthropic), Date())
@@ -166,32 +188,38 @@ extension SelfTest {
         edit { $0.keys = true }
         sync.applyKeySync()
         let firstWrite = markerAtWrites.withLock { $0.first ?? nil }
-        check(firstWrite == "moving" && sync.keysSynced == .moving && stores.syncing,
-              "turned on: the marker says moving before the first key moves (\(firstWrite ?? "none")), and after a copy that didn't read back (\(sync.keysSynced.map(\.text) ?? "none"))")
-        check(syncedItems.read("openai") == openAI && login.attributes("openai") == nil && login.read("gemini") == gemini,
-              "the keys that moved are in iCloud Keychain alone; the one whose copy was garbled stays in the login keychain")
+        check(
+            firstWrite == "moving" && sync.keysSynced == .moving && stores.syncing,
+            "turned on: the marker says moving before the first key moves (\(firstWrite ?? "none")), and after a copy that didn't read back (\(sync.keysSynced.map(\.text) ?? "none"))"
+        )
+        check(
+            syncedItems.read("openai") == openAI && login.attributes("openai") == nil && login.read("gemini") == gemini,
+            "the keys that moved are in iCloud Keychain alone; the one whose copy was garbled stays in the login keychain")
 
         edit { $0.keys = false }
         sync.applyKeySync()
-        check(!stores.syncing && sync.keysSynced == nil && stores.store.read("openai") == openAI
-              && stores.store.read("anthropic") == anthropic && stores.store.read("gemini") == gemini,
-              "turned off after a turn on that stopped halfway: every key that moved is in the login keychain again, and the marker is gone")
+        check(
+            !stores.syncing && sync.keysSynced == nil && stores.store.read("openai") == openAI
+                && stores.store.read("anthropic") == anthropic && stores.store.read("gemini") == gemini,
+            "turned off after a turn on that stopped halfway: every key that moved is in the login keychain again, and the marker is gone")
 
         garbled.withLock { $0 = [] }
         markerAtWrites.withLock { $0 = [] }
         edit { $0.keys = true }
         sync.applyKeySync()
         let onAgain = markerAtWrites.withLock { $0.first ?? nil }
-        check(onAgain == "moving" && sync.keysSynced == .done && syncedItems.read("gemini") == gemini && login.attributes("gemini") == nil,
-              "turned on again: moving (\(onAgain ?? "none")), then done once every key moved")
+        check(
+            onAgain == "moving" && sync.keysSynced == .done && syncedItems.read("gemini") == gemini && login.attributes("gemini") == nil,
+            "turned on again: moving (\(onAgain ?? "none")), then done once every key moved")
 
         let since = "sk-selftest-since-0006"
         _ = login.write("mistral", since, "AllInOneIME: test", "", APIKeys.ending(of: since), Date())
         sync.applyKeySync()
         check(login.read("mistral") == since && syncedItems.attributes("mistral") == nil, "key sync on and done: a run moves nothing")
         sync.applyKeySync(atLaunch: true)
-        check(sync.keysSynced == .done && syncedItems.read("mistral") == since && login.attributes("mistral") == nil,
-              "at launch with key sync on: the login keychain's keys move into iCloud Keychain, as turning it on does")
+        check(
+            sync.keysSynced == .done && syncedItems.read("mistral") == since && login.attributes("mistral") == nil,
+            "at launch with key sync on: the login keychain's keys move into iCloud Keychain, as turning it on does")
 
         try? Data("moving".utf8).write(to: markerURL)
         let late = "sk-selftest-late-0005"
@@ -199,33 +227,38 @@ extension SelfTest {
         stores.start(syncing: true)
         replacedFails.withLock { $0 = true }
         sync.applyKeySync()
-        check(sync.keysSynced == .moving && login.read("perplexity") == late && syncedItems.attributes("perplexity") == nil,
-              "a replaced copy that can't be kept: the key stays in the login keychain, and the marker says moving")
+        check(
+            sync.keysSynced == .moving && login.read("perplexity") == late && syncedItems.attributes("perplexity") == nil,
+            "a replaced copy that can't be kept: the key stays in the login keychain, and the marker says moving")
         replacedFails.withLock { $0 = false }
         sync.applyKeySync()
-        check(sync.keysSynced == .done && syncedItems.read("perplexity") == late && login.attributes("perplexity") == nil,
-              "a marker left moving with key sync on: the turn on is tried again, then done")
+        check(
+            sync.keysSynced == .done && syncedItems.read("perplexity") == late && login.attributes("perplexity") == nil,
+            "a marker left moving with key sync on: the turn on is tried again, then done")
         let goodConfig = try? Data(contentsOf: configURL)
         try? Data("{ \"iCloudSync\": ".utf8).write(to: configURL)
         sync.applyKeySync()
-        check(stores.syncing && sync.keysSynced == .done && login.attributes("openai") == nil && syncedItems.read("openai") == openAI,
-              "a config that can't be read: key sync left as it was, nothing copied back")
+        check(
+            stores.syncing && sync.keysSynced == .done && login.attributes("openai") == nil && syncedItems.read("openai") == openAI,
+            "a config that can't be read: key sync left as it was, nothing copied back")
         if let goodConfig { try? goodConfig.write(to: configURL) }
 
         unreadable.withLock { $0 = ["mistral", "perplexity"] }
         edit { $0.keys = false }
         sync.applyKeySync()
-        check(!stores.syncing && sync.keysSynced == .copyingBack(["mistral", "perplexity"]) && login.read("openai") == openAI,
-              "a copy-back that left two keys: the marker lists them (\(sync.keysSynced.map(\.text) ?? "none"))")
+        check(
+            !stores.syncing && sync.keysSynced == .copyingBack(["mistral", "perplexity"]) && login.read("openai") == openAI,
+            "a copy-back that left two keys: the marker lists them (\(sync.keysSynced.map(\.text) ?? "none"))")
         _ = stores.store.delete("mistral")
         check(sync.keysSynced == .copyingBack(["perplexity"]), "Remove… with key sync off takes the account off the list")
         let changed = "sk-selftest-changed-0007"
         _ = syncedItems.write("openai", changed, "AllInOneIME: OpenAI-compatible API", "", APIKeys.ending(of: changed), Date())
         unreadable.withLock { $0 = [] }
         sync.applyKeySync()
-        check(sync.keysSynced == nil && login.read("perplexity") == late && login.attributes("mistral") == nil
-              && login.read("openai") == openAI,
-              "the retry copies back the account left alone: the removed key doesn't come back, nor another Mac's change")
+        check(
+            sync.keysSynced == nil && login.read("perplexity") == late && login.attributes("mistral") == nil
+                && login.read("openai") == openAI,
+            "the retry copies back the account left alone: the removed key doesn't come back, nor another Mac's change")
 
         edit { $0.keys = true }
         sync.applyKeySync()
@@ -237,21 +270,25 @@ extension SelfTest {
         edit { $0.keys = false }
         sync.applyKeySync()
         let atFirstCopy = markerAtLoginWrites.withLock { $0.first ?? nil }.map(KeySync.Marker.init(text:))
-        check(atFirstCopy == .copyingBack(all) && all.count == 5,
-              "the copy-back lists every synced account but hosted before it copies a key back (\(atFirstCopy.map(\.text) ?? "none"))")
-        check(!stores.syncing && sync.keysSynced == .copyingBack(all) && login.read("anthropic") == anthropic
-              && login.attributes("gemini") == nil,
-              "a copy-back that throws midway keeps its list (\(sync.keysSynced.map(\.text) ?? "none"))")
+        check(
+            atFirstCopy == .copyingBack(all) && all.count == 5,
+            "the copy-back lists every synced account but hosted before it copies a key back (\(atFirstCopy.map(\.text) ?? "none"))")
+        check(
+            !stores.syncing && sync.keysSynced == .copyingBack(all) && login.read("anthropic") == anthropic
+                && login.attributes("gemini") == nil,
+            "a copy-back that throws midway keeps its list (\(sync.keysSynced.map(\.text) ?? "none"))")
         _ = stores.store.delete("anthropic")
         let mine = "sk-selftest-saved-here-0008"
         _ = stores.store.write("openai", mine, "AllInOneIME: OpenAI-compatible API", "", APIKeys.ending(of: mine), Date())
-        check(sync.keysSynced == .copyingBack(all.filter { $0 != "anthropic" && $0 != "openai" }) && login.read("openai") == mine,
-              "Remove… and a save with key sync off take their accounts off the list (\(sync.keysSynced.map(\.text) ?? "none"))")
+        check(
+            sync.keysSynced == .copyingBack(all.filter { $0 != "anthropic" && $0 != "openai" }) && login.read("openai") == mine,
+            "Remove… and a save with key sync off take their accounts off the list (\(sync.keysSynced.map(\.text) ?? "none"))")
         loginFails.withLock { $0 = [] }
         sync.applyKeySync()
-        check(sync.keysSynced == nil && login.attributes("anthropic") == nil && login.read("openai") == mine
-              && login.read("gemini") == gemini && login.read("hosted") == hosted && stores.store.read("anthropic") == nil,
-              "the retry copies back the rest alone: the key removed here doesn't come back, the one saved here stays")
+        check(
+            sync.keysSynced == nil && login.attributes("anthropic") == nil && login.read("openai") == mine
+                && login.read("gemini") == gemini && login.read("hosted") == hosted && stores.store.read("anthropic") == nil,
+            "the retry copies back the rest alone: the key removed here doesn't come back, the one saved here stays")
         _ = stores.store.write("mistral", since, "AllInOneIME: test", "", APIKeys.ending(of: since), Date())
         check(sync.keysSynced == nil, "a save with no copy-back left marks nothing")
 
@@ -262,12 +299,14 @@ extension SelfTest {
         markerAtLoginWrites.withLock { $0 = [] }
         edit { $0.keys = false }
         sync.applyKeySync()
-        check(sync.keysSynced == .done && markerAtLoginWrites.withLock { $0.isEmpty } && login.attributes("openai") == nil,
-              "iCloud Keychain's keys can't be listed: no copy-back, the marker as it was (\(sync.keysSynced.map(\.text) ?? "none"))")
+        check(
+            sync.keysSynced == .done && markerAtLoginWrites.withLock { $0.isEmpty } && login.attributes("openai") == nil,
+            "iCloud Keychain's keys can't be listed: no copy-back, the marker as it was (\(sync.keysSynced.map(\.text) ?? "none"))")
         unlisted.withLock { $0 = false }
         sync.applyKeySync()
-        check(sync.keysSynced == nil && !stores.syncing && login.read("openai") == mine && login.read("gemini") == gemini,
-              "listed again: copied back, and the marker gone")
+        check(
+            sync.keysSynced == nil && !stores.syncing && login.read("openai") == mine && login.read("gemini") == gemini,
+            "listed again: copied back, and the marker gone")
 
         try? Data().write(to: markerURL)
         check(sync.keysSynced == .done, "an empty marker (an earlier build's) counts as done")

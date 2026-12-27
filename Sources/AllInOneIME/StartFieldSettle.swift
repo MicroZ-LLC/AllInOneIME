@@ -44,8 +44,10 @@ final class StartFieldSettle {
 
     static func cancel() { current?.stop() }
 
-    static func settled(start: String, now: String, draftOpen: Bool, sinceChange: TimeInterval, sinceEscape: TimeInterval?,
-                        sinceDraftEnded: TimeInterval?, elapsed: TimeInterval) -> Bool {
+    static func settled(
+        start: String, now: String, draftOpen: Bool, sinceChange: TimeInterval, sinceEscape: TimeInterval?,
+        sinceDraftEnded: TimeInterval?, elapsed: TimeInterval
+    ) -> Bool {
         if elapsed >= limit { return true }
         guard !draftOpen else { return false }
         let signs = [sinceEscape, sinceDraftEnded, now != start ? sinceChange : nil].compactMap { $0 }
@@ -72,9 +74,12 @@ final class StartFieldSettle {
         } else if draftSeen, draftEndedAt == nil {
             draftEndedAt = now
         }
-        guard Self.settled(start: start, now: text, draftOpen: open, sinceChange: now - changed,
-                           sinceEscape: escapeAt.map { now - $0 }, sinceDraftEnded: draftEndedAt.map { now - $0 },
-                           elapsed: now - began) else {
+        guard
+            Self.settled(
+                start: start, now: text, draftOpen: open, sinceChange: now - changed,
+                sinceEscape: escapeAt.map { now - $0 }, sinceDraftEnded: draftEndedAt.map { now - $0 },
+                elapsed: now - began)
+        else {
             lookLater()
             return
         }

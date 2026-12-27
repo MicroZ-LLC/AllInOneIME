@@ -12,9 +12,10 @@ struct PanelLightPictures: @unchecked Sendable {
     static func make(on ground: PanelLight.Ground) -> PanelLightPictures? {
         var random = LightRandom(seed: 80)
         guard let beam = beam(on: ground, random: &random),
-              let fine = specks(7600, falloff: 3.2, on: ground, random: &random),
-              let coarse = specks(2600, falloff: 2.4, on: ground, random: &random),
-              let mote = mote(on: ground) else { return nil }
+            let fine = specks(7600, falloff: 3.2, on: ground, random: &random),
+            let coarse = specks(2600, falloff: 2.4, on: ground, random: &random),
+            let mote = mote(on: ground)
+        else { return nil }
         return PanelLightPictures(beam: beam, specks: [fine, coarse], mote: mote)
     }
 
@@ -50,7 +51,8 @@ struct PanelLightPictures: @unchecked Sendable {
     }
 
     private static func blend(_ a: PanelLight.RGB, _ b: PanelLight.RGB, _ share: Double) -> PanelLight.RGB {
-        PanelLight.RGB(red: a.red + (b.red - a.red) * share, green: a.green + (b.green - a.green) * share, blue: a.blue + (b.blue - a.blue) * share)
+        PanelLight.RGB(
+            red: a.red + (b.red - a.red) * share, green: a.green + (b.green - a.green) * share, blue: a.blue + (b.blue - a.blue) * share)
     }
 
     private static func picture(_ columns: Int, _ rows: Int, _ color: (Int, Int) -> (PanelLight.RGB, Double)) -> CGImage? {
@@ -65,8 +67,9 @@ struct PanelLightPictures: @unchecked Sendable {
             }
         }
         guard let space = CGColorSpace(name: CGColorSpace.sRGB), let data = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
-        return CGImage(width: columns, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: columns * 4, space: space,
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil,
-                       shouldInterpolate: true, intent: .defaultIntent)
+        return CGImage(
+            width: columns, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: columns * 4, space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil,
+            shouldInterpolate: true, intent: .defaultIntent)
     }
 }

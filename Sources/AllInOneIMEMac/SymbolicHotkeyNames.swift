@@ -10,17 +10,18 @@ extension SymbolicHotkeys {
         var ascii = 65535
     }
 
-    static let standards: [Standard] = [
-        Standard(id: 7, keyCode: 120, modifiers: .control), Standard(id: 8, keyCode: 99, modifiers: .control),
-        Standard(id: 9, keyCode: 118, modifiers: .control), Standard(id: 10, keyCode: 96, modifiers: .control),
-        Standard(id: 11, keyCode: 97, modifiers: .control), Standard(id: 12, keyCode: 122, modifiers: .control),
-        Standard(id: 13, keyCode: 98, modifiers: .control), Standard(id: 27, keyCode: 50, modifiers: .command, ascii: 96),
-        Standard(id: 57, keyCode: 100, modifiers: .control), Standard(id: 59, keyCode: 96, modifiers: .command),
-        Standard(id: 60, keyCode: 49, modifiers: .control, ascii: 32),
-        Standard(id: 61, keyCode: 49, modifiers: [.control, .option], ascii: 32),
-        Standard(id: 64, keyCode: 49, modifiers: .command, ascii: 32),
-        Standard(id: 65, keyCode: 49, modifiers: [.option, .command], enabled: false, ascii: 32),
-    ] + desktops
+    static let standards: [Standard] =
+        [
+            Standard(id: 7, keyCode: 120, modifiers: .control), Standard(id: 8, keyCode: 99, modifiers: .control),
+            Standard(id: 9, keyCode: 118, modifiers: .control), Standard(id: 10, keyCode: 96, modifiers: .control),
+            Standard(id: 11, keyCode: 97, modifiers: .control), Standard(id: 12, keyCode: 122, modifiers: .control),
+            Standard(id: 13, keyCode: 98, modifiers: .control), Standard(id: 27, keyCode: 50, modifiers: .command, ascii: 96),
+            Standard(id: 57, keyCode: 100, modifiers: .control), Standard(id: 59, keyCode: 96, modifiers: .command),
+            Standard(id: 60, keyCode: 49, modifiers: .control, ascii: 32),
+            Standard(id: 61, keyCode: 49, modifiers: [.control, .option], ascii: 32),
+            Standard(id: 64, keyCode: 49, modifiers: .command, ascii: 32),
+            Standard(id: 65, keyCode: 49, modifiers: [.option, .command], enabled: false, ascii: 32),
+        ] + desktops
 
     private static let desktopKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 

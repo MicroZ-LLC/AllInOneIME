@@ -55,8 +55,10 @@ public enum ExceptionLog {
         let report = state.withLock { state -> (@Sendable (RaisedException) -> Void)? in
             uncaught || fatal || state.budget.allows(name: name, reason: reason, onMain: onMain) ? state.report : nil
         }
-        report?(RaisedException(name: name, reason: String(reason.prefix(reasonLimit)), thread: threadName(),
-                                onMain: onMain, stack: stack(), uncaught: uncaught))
+        report?(
+            RaisedException(
+                name: name, reason: String(reason.prefix(reasonLimit)), thread: threadName(),
+                onMain: onMain, stack: stack(), uncaught: uncaught))
         if fatal { abort() }
     }
 

@@ -17,9 +17,12 @@ struct PanelPixels {
         (width, height) = (image.width, image.height)
         var drawn = [UInt8](repeating: 0, count: width * height * 4)
         let made = drawn.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-                                          bytesPerRow: image.width * 4, space: space,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                    bytesPerRow: image.width * 4, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
             return true
         }
@@ -52,8 +55,9 @@ struct PanelPixels {
 
     private static func average(_ colors: [MagicKeyPalette.RGB]) -> MagicKeyPalette.RGB {
         let count = Double(colors.count)
-        return MagicKeyPalette.RGB(red: colors.map(\.red).reduce(0, +) / count, green: colors.map(\.green).reduce(0, +) / count,
-                                   blue: colors.map(\.blue).reduce(0, +) / count)
+        return MagicKeyPalette.RGB(
+            red: colors.map(\.red).reduce(0, +) / count, green: colors.map(\.green).reduce(0, +) / count,
+            blue: colors.map(\.blue).reduce(0, +) / count)
     }
 }
 
@@ -92,14 +96,18 @@ extension CandidateView {
             return drawn.attributedSubstring(from: NSRange(location: 0, length: units)).size().width
         }
         let before = width(marked.lowerBound)
-        return NSRect(x: parts.primary.minX + parts.scale * before, y: parts.primary.minY,
-                      width: parts.scale * (width(marked.upperBound) - before), height: parts.primary.height)
+        return NSRect(
+            x: parts.primary.minX + parts.scale * before, y: parts.primary.minY,
+            width: parts.scale * (width(marked.upperBound) - before), height: parts.primary.height)
     }
 
     private var headerContrastAreas: [PanelContrastArea] {
         guard let headerFrame, let header = headerString() else { return [] }
         let width = min(ceil(header.size().width), headerFrame.width)
-        return [PanelContrastArea(name: "header", frame: NSRect(x: headerFrame.minX - 1, y: headerFrame.minY, width: width + 2, height: headerFrame.height))]
+        return [
+            PanelContrastArea(
+                name: "header", frame: NSRect(x: headerFrame.minX - 1, y: headerFrame.minY, width: width + 2, height: headerFrame.height))
+        ]
     }
 
     private var footerContrastAreas: [PanelContrastArea] {
@@ -123,7 +131,10 @@ extension CandidateView {
         }
         for hint in hints {
             let key = hint.key.isEmpty ? 0 : Self.smallKeycapWidth(hint.key)
-            if key > 0 { areas.append(PanelContrastArea(name: "keycap", frame: NSRect(x: x, y: top, width: key, height: height).insetBy(dx: 3, dy: 2))) }
+            if key > 0 {
+                areas.append(
+                    PanelContrastArea(name: "keycap", frame: NSRect(x: x, y: top, width: key, height: height).insetBy(dx: 3, dy: 2)))
+            }
             add("hint", x: x + key + 4, width: Self.hintWidth(hint) - key - 3)
             x += Self.hintWidth(hint) + Metrics.hintGap
         }

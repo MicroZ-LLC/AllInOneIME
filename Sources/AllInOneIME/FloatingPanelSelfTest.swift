@@ -38,37 +38,45 @@ extension SelfTest {
         }
 
         panel.recordSavedNotes()
-        check(!panel.droppedDown && panel.isIdle && Config.default.menuBarIcon,
-              "closed: no window, no timers, no observers but the record of saved notes; the menu bar icon is on by default")
+        check(
+            !panel.droppedDown && panel.isIdle && Config.default.menuBarIcon,
+            "closed: no window, no timers, no observers but the record of saved notes; the menu bar icon is on by default")
 
         let wasActive = NSApp.isActive
         panel.toggleDropDown(below: anchor)
         check(panel.droppedDown && panel.window?.isVisible == true, "the menu bar icon's click drops it down")
         check(pump(timeout: 3) { loaded() }, "it reads the stand-ins")
         if let window = panel.window {
-            check(window.styleMask.contains(.nonactivatingPanel) && window.becomesKeyOnlyIfNeeded
-                  && !window.canBecomeMain && !window.isKeyWindow && NSApp.isActive == wasActive,
-                  "non-activating: not key until its search field is clicked, never main, the app being typed in keeps the focus")
-            check(window.level == .floating && window.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary])
-                  && !window.hidesOnDeactivate && !window.isMovableByWindowBackground,
-                  "on every Space and over full-screen apps; it hangs from the icon (not moved by dragging)")
+            check(
+                window.styleMask.contains(.nonactivatingPanel) && window.becomesKeyOnlyIfNeeded
+                    && !window.canBecomeMain && !window.isKeyWindow && NSApp.isActive == wasActive,
+                "non-activating: not key until its search field is clicked, never main, the app being typed in keeps the focus")
+            check(
+                window.level == .floating && window.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary])
+                    && !window.hidesOnDeactivate && !window.isMovableByWindowBackground,
+                "on every Space and over full-screen apps; it hangs from the icon (not moved by dragging)")
             _ = pump(timeout: 0.5) { window.frame.height == panel.height && panel.listHeight > 0 }
-            check(abs(window.frame.maxX - anchor.maxX) < 1 && abs(window.frame.maxY - (anchor.minY - 4)) < 1
-                  && window.frame.width == FloatingPanel.width && window.frame.height == panel.height && panel.height <= FloatingPanel.maxHeight,
-                  "right under the icon, right edges lined up, \(Int(window.frame.width)) × \(Int(window.frame.height)) pt")
+            check(
+                abs(window.frame.maxX - anchor.maxX) < 1 && abs(window.frame.maxY - (anchor.minY - 4)) < 1
+                    && window.frame.width == FloatingPanel.width && window.frame.height == panel.height
+                    && panel.height <= FloatingPanel.maxHeight,
+                "right under the icon, right edges lined up, \(Int(window.frame.width)) × \(Int(window.frame.height)) pt")
         }
         check(panel.notes.map(\.title) == ["周会要点", "买牛奶和鸡蛋"], "notes from the store, newest first: \(panel.notes.map(\.title))")
         if case let .list(items) = panel.reminders, items.count == 2 {
             let due = items.map { panel.due($0) ?? "" }
-            check(items.map(\.title) == ["交房租", "给张三打电话"] && due[0].hasPrefix("10月15日") && due[1].hasPrefix("明天")
-                  && items[0].overdue, "reminders, due first, the overdue one red: \(zip(items.map(\.title), due).map { "\($0) · \($1)" })")
+            check(
+                items.map(\.title) == ["交房租", "给张三打电话"] && due[0].hasPrefix("10月15日") && due[1].hasPrefix("明天")
+                    && items[0].overdue,
+                "reminders, due first, the overdue one red: \(zip(items.map(\.title), due).map { "\($0) · \($1)" })")
         } else {
             check(false, "reminders: \(panel.reminders)")
         }
         let rows = taskRows()
-        check(rows.map(\.title) == ["重构登录模块", "写单元测试"] && rows.map(\.progress) == [.working, .done]
-              && rows.map { $0.reply ?? "" } == ["正在拆分 LoginService，已改完 3 个文件", "写好了 12 个单元测试，全部通过"],
-              "Claude tasks, newest first, with their last replies")
+        check(
+            rows.map(\.title) == ["重构登录模块", "写单元测试"] && rows.map(\.progress) == [.working, .done]
+                && rows.map { $0.reply ?? "" } == ["正在拆分 LoginService，已改完 3 个文件", "写好了 12 个单元测试，全部通过"],
+            "Claude tasks, newest first, with their last replies")
         check(panel.counts == "2 个提醒 · 1 个任务进行中", "header: \(panel.counts)")
 
         func render(_ name: String) {
@@ -94,39 +102,49 @@ extension SelfTest {
         UIText.choice = "en"
         stand.sample(chinese: false)
         panel.refresh()
-        check(pump(timeout: 3) { loaded() && taskRows().first?.title == "Refactor the login module" && panel.notes.first?.title == "Weekly meeting notes" }
-              && panel.language == "en", "the English interface, at once")
-        check(panel.counts == "2 reminders · 1 task running" && FloatingPanel.completeLabel("Pay the rent") == "Complete \u{201C}Pay the rent\u{201D}",
-              "English header and VoiceOver labels: \(panel.counts)")
+        check(
+            pump(timeout: 3) {
+                loaded() && taskRows().first?.title == "Refactor the login module" && panel.notes.first?.title == "Weekly meeting notes"
+            }
+                && panel.language == "en", "the English interface, at once")
+        check(
+            panel.counts == "2 reminders · 1 task running"
+                && FloatingPanel.completeLabel("Pay the rent") == "Complete \u{201C}Pay the rent\u{201D}",
+            "English header and VoiceOver labels: \(panel.counts)")
         render("14-dashboard-en")
         UIText.choice = "zh"
         stand.sample(chinese: true)
         panel.refresh()
         _ = pump(timeout: 3) { loaded() && taskRows().first?.title == "重构登录模块" && panel.notes.first?.title == "周会要点" }
-        check(panel.language == "zh-Hans" && FloatingPanel.completeLabel("交房租") == "完成「交房租」", "back to Chinese; the checkbox says 「完成「交房租」」")
+        check(
+            panel.language == "zh-Hans" && FloatingPanel.completeLabel("交房租") == "完成「交房租」", "back to Chinese; the checkbox says 「完成「交房租」」")
 
         if case let .list(items) = panel.reminders, let rent = items.first {
             panel.complete(rent)
             check(panel.completing.contains(rent.id), "the box is checked at once")
-            check(pump(timeout: 2) { reminderIDs() == ["call"] } && stand.completed == ["rent"] && panel.completing.isEmpty,
-                  "the checkbox completes it, then it's gone from the list (\(reminderIDs()))")
+            check(
+                pump(timeout: 2) { reminderIDs() == ["call"] } && stand.completed == ["rent"] && panel.completing.isEmpty,
+                "the checkbox completes it, then it's gone from the list (\(reminderIDs()))")
         }
         if let note = panel.notes.first { panel.open(note) }
         panel.openReminders()
         if let row = taskRows().first { panel.open(row) }
-        check(pump(timeout: 1) { !stand.shownNotes.isEmpty } && stand.shownNotes == ["x-coredata://sample/p1"]
-              && stand.openedReminders == 1 && stand.openedAgents == ["a1b2c3d4"],
-              "a note opens in Notes, a reminder's title opens Reminders, a task opens in Terminal")
+        check(
+            pump(timeout: 1) { !stand.shownNotes.isEmpty } && stand.shownNotes == ["x-coredata://sample/p1"]
+                && stand.openedReminders == 1 && stand.openedAgents == ["a1b2c3d4"],
+            "a note opens in Notes, a reminder's title opens Reminders, a task opens in Terminal")
 
         post(.allInOneIMENoteSaved, ["id": "x-coredata://sample/p3", "title": String(repeating: "长", count: 100)])
         _ = pump(timeout: 0.3) { false }
-        check(panel.notes.first?.id == "x-coredata://sample/p3" && panel.notes.first?.title.count == 80
-              && SavedNotesStore.load(stand.defaults).notes.count == 3, "a note saved with @note goes first, its title cut to 80")
+        check(
+            panel.notes.first?.id == "x-coredata://sample/p3" && panel.notes.first?.title.count == 80
+                && SavedNotesStore.load(stand.defaults).notes.count == 3, "a note saved with @note goes first, its title cut to 80")
         var reads = stand.reminderReads
         stand.reminders.append(RemindersBridge.Reminder(id: "milk", title: "买牛奶", due: nil, hasTime: false, overdue: false))
         post(.allInOneIMEReminderAdded, ["id": "milk"])
-        check(pump(timeout: 2) { reminderIDs() == ["call", "milk"] } && stand.reminderReads == reads + 1,
-              "@reminder's notice reads them again")
+        check(
+            pump(timeout: 2) { reminderIDs() == ["call", "milk"] } && stand.reminderReads == reads + 1,
+            "@reminder's notice reads them again")
         reads = stand.reminderReads
         for _ in 0..<3 { post(.EKEventStoreChanged) }
         _ = pump(timeout: 1.2) { false }
@@ -135,8 +153,9 @@ extension SelfTest {
         var polled = stand.sessions ?? []
         polled[0].state = "done"
         post(.allInOneIMEAgentsPolled, ["sessions": polled])
-        check(pump(timeout: 2) { taskRows().allSatisfy { $0.progress == .done } } && stand.agentLooks == looks
-              && panel.counts == "2 个提醒", "AgentMonitor's look shows up without asking Claude Code again (\(panel.counts))")
+        check(
+            pump(timeout: 2) { taskRows().allSatisfy { $0.progress == .done } } && stand.agentLooks == looks
+                && panel.counts == "2 个提醒", "AgentMonitor's look shows up without asking Claude Code again (\(panel.counts))")
 
         panel.closeDropDown()
         (panel.agentInterval, panel.reminderInterval) = (0.3, 0.3)
@@ -145,13 +164,15 @@ extension SelfTest {
         var transcripts = stand.transcriptReads
         looks = stand.agentLooks
         _ = pump(timeout: 1.1) { false }
-        check(stand.agentLooks >= looks + 2 && stand.transcriptReads == transcripts,
-              "expanded, a task running: it asks Claude Code itself (\(stand.agentLooks - looks) looks in 1.1 s), "
-              + "and doesn't read the transcripts again while they don't change")
+        check(
+            stand.agentLooks >= looks + 2 && stand.transcriptReads == transcripts,
+            "expanded, a task running: it asks Claude Code itself (\(stand.agentLooks - looks) looks in 1.1 s), "
+                + "and doesn't read the transcripts again while they don't change")
         transcripts = stand.transcriptReads
         stand.replies["a1b2c3d4-zh"] = "已改完 5 个文件"
-        check(pump(timeout: 2) { taskRows().first?.reply == "已改完 5 个文件" } && stand.transcriptReads == transcripts + 1,
-              "…the one that changed is read again (\(stand.transcriptReads - transcripts))")
+        check(
+            pump(timeout: 2) { taskRows().first?.reply == "已改完 5 个文件" } && stand.transcriptReads == transcripts + 1,
+            "…the one that changed is read again (\(stand.transcriptReads - transcripts))")
         var sessions = stand.sessions ?? []
         sessions[0].state = "done"
         stand.sessions = sessions
@@ -159,13 +180,15 @@ extension SelfTest {
         _ = pump(timeout: 1) { taskRows().allSatisfy { $0.progress == .done } }
         looks = stand.agentLooks
         _ = pump(timeout: 1.1) { false }
-        check(taskRows().allSatisfy { $0.progress == .done } && stand.agentLooks == looks,
-              "every task done: it doesn't ask Claude Code by itself (\(stand.agentLooks - looks) looks in 1.1 s)")
+        check(
+            taskRows().allSatisfy { $0.progress == .done } && stand.agentLooks == looks,
+            "every task done: it doesn't ask Claude Code by itself (\(stand.agentLooks - looks) looks in 1.1 s)")
         sessions[0].state = "working"
         stand.sessions = sessions
         post(.allInOneIMEAgentStarted, ["id": "a1b2c3d4"])
-        check(pump(timeout: 1) { stand.agentLooks > looks && taskRows().first?.progress == .working },
-              "@agent starts a task: it looks at once")
+        check(
+            pump(timeout: 1) { stand.agentLooks > looks && taskRows().first?.progress == .working },
+            "@agent starts a task: it looks at once")
         looks = stand.agentLooks
         _ = pump(timeout: 1.1) { false }
         check(stand.agentLooks >= looks + 2, "…and by itself again while that runs (\(stand.agentLooks - looks) looks in 1.1 s)")
@@ -187,20 +210,25 @@ extension SelfTest {
         _ = pump(timeout: 0.3) { false }
         check(stand.noteLists == lists, "Notes isn't asked while it isn't running")
         stand.notesRunning = true
-        let listed = [NotesBridge.Note(id: "x-coredata://sample/p1", title: "周会要点（改）", modified: stand.now),
-                      NotesBridge.Note(id: "x-coredata://sample/p3", title: "长", modified: stand.now)]
+        let listed = [
+            NotesBridge.Note(id: "x-coredata://sample/p1", title: "周会要点（改）", modified: stand.now),
+            NotesBridge.Note(id: "x-coredata://sample/p3", title: "长", modified: stand.now),
+        ]
         stand.listedNotes = .folder(listed)
         lists = stand.noteLists
         panel.refresh()
-        check(pump(timeout: 2) { panel.notes.count == 2 } && stand.noteLists > lists
-              && panel.notes.map(\.title) == ["长", "周会要点（改）"], "Notes running: titles follow it, a deleted note goes (\(panel.notes.map(\.title)))")
+        check(
+            pump(timeout: 2) { panel.notes.count == 2 } && stand.noteLists > lists
+                && panel.notes.map(\.title) == ["长", "周会要点（改）"],
+            "Notes running: titles follow it, a deleted note goes (\(panel.notes.map(\.title)))")
         stand.listedNotes = NotesListing(recent: nil)
         lists = stand.noteLists
         panel.refresh()
         _ = pump(timeout: 0.3) { false }
-        check(stand.listedNotes == .noFolder && stand.noteLists > lists && panel.notes.count == 2
-              && SavedNotesStore.load(stand.defaults).notes.count == 2,
-              "no AllInOneIME folder in Notes' default account: no note is dropped")
+        check(
+            stand.listedNotes == .noFolder && stand.noteLists > lists && panel.notes.count == 2
+                && SavedNotesStore.load(stand.defaults).notes.count == 2,
+            "no AllInOneIME folder in Notes' default account: no note is dropped")
         stand.listedNotes = .notAllowed
         panel.refresh()
         _ = pump(timeout: 0.3) { false }
@@ -215,8 +243,9 @@ extension SelfTest {
         lists = stand.noteLists
         stand.holdShow = false
         _ = pump(timeout: 0.3) { false }
-        check(panel.isIdle && panel.message == nil && stand.noteLists == lists,
-              "closed while Notes opens a note: no message, no timer, Notes isn't asked (\(stand.noteLists - lists))")
+        check(
+            panel.isIdle && panel.message == nil && stand.noteLists == lists,
+            "closed while Notes opens a note: no message, no timer, Notes isn't asked (\(stand.noteLists - lists))")
         panel.toggleDropDown(below: anchor)
         check(pump(timeout: 1) { stand.noteLists > lists }, "dropped down again: Notes is asked for the titles at once")
         stand.holdList = false
@@ -230,29 +259,33 @@ extension SelfTest {
         stand.access = .notDetermined
         reads = stand.reminderReads
         panel.refresh()
-        check(pump(timeout: 2) { panel.reminders == .notDetermined } && stand.reminderReads == reads,
-              "not decided yet: 「允许读取提醒事项」, nothing read")
+        check(
+            pump(timeout: 2) { panel.reminders == .notDetermined } && stand.reminderReads == reads,
+            "not decided yet: 「允许读取提醒事项」, nothing read")
         render("14d-dashboard-ask")
         panel.requestReminderAccess()
         check(pump(timeout: 2) { !reminderIDs().isEmpty } && stand.access == .allowed, "the button asks, then they are listed")
         stand.access = .denied
         stand.sessions = nil
         panel.refresh()
-        check(pump(timeout: 2) { panel.reminders == .denied && panel.tasks == .notInstalled },
-              "denied: a line and a button; Claude Code not installed: the section says so")
+        check(
+            pump(timeout: 2) { panel.reminders == .denied && panel.tasks == .notInstalled },
+            "denied: a line and a button; Claude Code not installed: the section says so")
         render("14e-dashboard-denied")
         panel.openReminderSettings()
-        check(stand.openedSettings == 1 && ReminderAccess.settingsURL.absoluteString.hasSuffix("Privacy_Reminders"),
-              "the button opens System Settings → Privacy & Security → Reminders")
+        check(
+            stand.openedSettings == 1 && ReminderAccess.settingsURL.absoluteString.hasSuffix("Privacy_Reminders"),
+            "the button opens System Settings → Privacy & Security → Reminders")
         stand.access = .allowed
 
         stand.notesRunning = true
         stand.listedNotes = NotesListing(recent: [])
         lists = stand.noteLists
         panel.refresh()
-        check(pump(timeout: 2) { panel.notes.isEmpty } && stand.listedNotes == .folder([]) && stand.noteLists > lists
-              && SavedNotesStore.load(stand.defaults).notes.isEmpty,
-              "the folder there but empty: the saved notes it no longer has are dropped")
+        check(
+            pump(timeout: 2) { panel.notes.isEmpty } && stand.listedNotes == .folder([]) && stand.noteLists > lists
+                && SavedNotesStore.load(stand.defaults).notes.isEmpty,
+            "the folder there but empty: the saved notes it no longer has are dropped")
         stand.notesRunning = false
 
         stand.sample(chinese: true)
@@ -266,11 +299,12 @@ extension SelfTest {
         if let firstTask { panel.dismiss(.task(firstTask)) }
         panel.refresh()
         _ = pump(timeout: 1) { false }
-        check(firstReminder != nil && firstTask != nil && !panel.notes.contains { $0.id == "x-coredata://sample/p5" }
-              && !reminderIDs().contains(firstReminder ?? "") && !taskRows().contains { $0.id == firstTask }
-              && stand.reminders.contains { $0.id == firstReminder }
-              && panel.swipedRow == nil,
-              "a row swiped away stays away after a refresh, and is left as it is in Reminders and Claude Code")
+        check(
+            firstReminder != nil && firstTask != nil && !panel.notes.contains { $0.id == "x-coredata://sample/p5" }
+                && !reminderIDs().contains(firstReminder ?? "") && !taskRows().contains { $0.id == firstTask }
+                && stand.reminders.contains { $0.id == firstReminder }
+                && panel.swipedRow == nil,
+            "a row swiped away stays away after a refresh, and is left as it is in Reminders and Claude Code")
         stand.defaults.removeValue(forKey: FloatingPanel.dismissedRemindersKey)
         stand.defaults.removeValue(forKey: FloatingPanel.dismissedTasksKey)
 
@@ -279,12 +313,17 @@ extension SelfTest {
         stand.defaults.removeValue(forKey: SavedNotesStore.key)
         stand.commandTrigger = "~"
         panel.refresh()
-        check(pump(timeout: 2) { panel.tasks == .list([]) && panel.reminders == .list([]) } && panel.notes.isEmpty
-              && panel.counts.isEmpty, "nothing yet: the three empty lines, no counts")
+        check(
+            pump(timeout: 2) { panel.tasks == .list([]) && panel.reminders == .list([]) } && panel.notes.isEmpty
+                && panel.counts.isEmpty, "nothing yet: the three empty lines, no counts")
         let empty = [FloatingPanel.EmptyList.notes, .reminders, .tasks].map { FloatingPanel.emptyLine($0, trigger: panel.commandTrigger) }
-        check(panel.commandTrigger == "~" && empty == ["用 ~note 存的笔记会显示在这里", "用 ~reminder 加的提醒会显示在这里",
-                                                       "用 ~agent 交给 Claude Code 后台的任务会显示在这里"],
-              "the empty lines name the commands with the settings' trigger: \(empty)")
+        check(
+            panel.commandTrigger == "~"
+                && empty == [
+                    "用 ~note 存的笔记会显示在这里", "用 ~reminder 加的提醒会显示在这里",
+                    "用 ~agent 交给 Claude Code 后台的任务会显示在这里",
+                ],
+            "the empty lines name the commands with the settings' trigger: \(empty)")
         render("14c-dashboard-empty")
         stand.commandTrigger = "@"
 
@@ -300,12 +339,14 @@ extension SelfTest {
         let model = SettingsModel(configURL: url)
         model.applyMenuBarIcon = { applied.append($0) }
         model.setMenuBarIcon(false)
-        check(applied == [false] && (try? Config.load(from: url))?.menuBarIcon == false, "the settings switch removes the icon and saves it")
+        check(
+            applied == [false] && (try? Config.load(from: url))?.menuBarIcon == false, "the settings switch removes the icon and saves it")
         model.setMenuBarIcon(true)
         let preview = SettingsModel(configURL: url, persists: false)
         preview.applyMenuBarIcon = { applied.append($0) }
         preview.setMenuBarIcon(false)
-        check(applied == [false, true] && (try? Config.load(from: url))?.menuBarIcon == true, "…and shows it again; a preview does neither")
+        check(
+            applied == [false, true] && (try? Config.load(from: url))?.menuBarIcon == true, "…and shows it again; a preview does neither")
 
         var fuzzyApplied: [[String]] = []
         model.applyRimePatch = { ids, _, _, _ in
@@ -313,11 +354,14 @@ extension SelfTest {
             return ids.contains("n-l") ? .userFile : .written
         }
         model.setFuzzyPinyin(SettingsModel.fuzzyDefaults)
-        check(fuzzyApplied == [SettingsModel.fuzzyDefaults] && !model.fuzzyBlocked
-              && (try? Config.load(from: url))?.fuzzyPinyin == SettingsModel.fuzzyDefaults, "turning fuzzy pinyin on saves and applies the usual pairs")
+        check(
+            fuzzyApplied == [SettingsModel.fuzzyDefaults] && !model.fuzzyBlocked
+                && (try? Config.load(from: url))?.fuzzyPinyin == SettingsModel.fuzzyDefaults,
+            "turning fuzzy pinyin on saves and applies the usual pairs")
         model.setFuzzy("n-l", on: true)
-        check(model.config.fuzzyPinyin == ["z-zh", "c-ch", "s-sh", "n-l", "en-eng", "in-ing"] && model.fuzzyBlocked,
-              "a pair added in the catalog's order; the user's own rime_ice.custom.yaml is reported")
+        check(
+            model.config.fuzzyPinyin == ["z-zh", "c-ch", "s-sh", "n-l", "en-eng", "in-ing"] && model.fuzzyBlocked,
+            "a pair added in the catalog's order; the user's own rime_ice.custom.yaml is reported")
         model.setFuzzyPinyin([])
         check(fuzzyApplied.last == [] && (try? Config.load(from: url))?.fuzzyPinyin == [], "…and off again")
 
@@ -326,9 +370,10 @@ extension SelfTest {
         post(.allInOneIMEReminderAdded, ["id": "x"])
         _ = pump(timeout: 0.7) { false }
         let recorded = SavedNotesStore.load(stand.defaults).notes
-        check(recorded.count == kept + 1 && recorded.first?.id == "x-coredata://sample/p4" && panel.isIdle
-              && panel.notes.isEmpty && stand.reminderReads == readsBefore,
-              "closed: a note saved with @note is recorded all the same (nothing else runs); @reminder goes unheard, nothing is read")
+        check(
+            recorded.count == kept + 1 && recorded.first?.id == "x-coredata://sample/p4" && panel.isIdle
+                && panel.notes.isEmpty && stand.reminderReads == readsBefore,
+            "closed: a note saved with @note is recorded all the same (nothing else runs); @reminder goes unheard, nothing is read")
         panel.toggleDropDown(below: anchor)
         check(panel.notes.first?.id == "x-coredata://sample/p4", "dropped down, it lists the note saved while it was closed")
         panel.toggleDropDown(below: anchor)

@@ -36,8 +36,9 @@ extension UpdateController {
 
     private func installQuietly(_ staged: UpdateStaging.Staged, _ manifest: UpdateManifest) throws {
         do {
-            try UpdateStaging.launchHelper(staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
-                                           locations: locations, waitPID: getpid(), reopenSettings: false)
+            try UpdateStaging.launchHelper(
+                staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
+                locations: locations, waitPID: getpid(), reopenSettings: false)
         } catch {
             log.error("automatic update failed: \(String(describing: error), privacy: .public)")
             throw error
@@ -105,10 +106,12 @@ extension UpdateController {
         let uptime = ProcessInfo.processInfo.systemUptime
         activity.look(uptime: uptime, asleep: Self.timeAsleep())
         var quiet = UpdateQuiet(lastKey: max(activity.last, lastKey ?? activity.last, uptime - secondsSinceAnyKey()))
-        quiet.composing = composer?.isComposing == true || controller?.hasMarkedText == true
+        quiet.composing =
+            composer?.isComposing == true || controller?.hasMarkedText == true
             || controller?.typingTask != nil || controller?.pendingReplace != nil || TranslateModeShared.state.isOn
         quiet.draft = DraftKeeper.shared.owner != nil || SettingsReportDraft.shared.report != nil
-        quiet.panelOpen = CandidatePanel.shared.isShowing || FloatingPanel.shared.isShowing || NSApp.isHidden
+        quiet.panelOpen =
+            CandidatePanel.shared.isShowing || FloatingPanel.shared.isShowing || NSApp.isHidden
             || NSApp.windows.contains { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.titled) }
             || RunLoop.main.currentMode == .eventTracking || RunLoop.main.currentMode == .modalPanel
         if case .translating = composer?.phase { quiet.answering = true }

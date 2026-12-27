@@ -20,16 +20,20 @@ public final class AppIndex: @unchecked Sendable {
     }
 
     public static func spellings(_ name: String) -> [String] {
-        guard name.containsHan, let latin = name.applyingTransform(.mandarinToLatin, reverse: false)?
-            .applyingTransform(.stripDiacritics, reverse: false)?.lowercased() else { return [] }
+        guard name.containsHan,
+            let latin = name.applyingTransform(.mandarinToLatin, reverse: false)?
+                .applyingTransform(.stripDiacritics, reverse: false)?.lowercased()
+        else { return [] }
         let syllables = latin.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
         guard !syllables.isEmpty else { return [] }
         let whole = syllables.joined(), initials = String(syllables.compactMap(\.first))
         return whole == initials ? [whole] : [whole, initials]
     }
 
-    public static let standardFolders = ["/Applications", "/Applications/Utilities", "/System/Applications",
-                                         "/System/Applications/Utilities", "~/Applications"]
+    public static let standardFolders = [
+        "/Applications", "/Applications/Utilities", "/System/Applications",
+        "/System/Applications/Utilities", "~/Applications",
+    ]
     public static let standardApps = ["/System/Library/CoreServices/Finder.app"]
 
     public static let shared = AppIndex()
@@ -45,10 +49,12 @@ public final class AppIndex: @unchecked Sendable {
     private let disks: ExternalDisks
     private let mounts: @Sendable () -> Mounts
 
-    public init(folders: [String] = standardFolders, apps: [String] = standardApps, home: String? = NSHomeDirectory(),
-                finderNames: @escaping @Sendable (_ language: String) -> [String: String] = AppIndex.systemFinderNames,
-                recheckInterval: TimeInterval = 30, disks: ExternalDisks = .shared,
-                mounts: @escaping @Sendable () -> Mounts = { Mounts() }) {
+    public init(
+        folders: [String] = standardFolders, apps: [String] = standardApps, home: String? = NSHomeDirectory(),
+        finderNames: @escaping @Sendable (_ language: String) -> [String: String] = AppIndex.systemFinderNames,
+        recheckInterval: TimeInterval = 30, disks: ExternalDisks = .shared,
+        mounts: @escaping @Sendable () -> Mounts = { Mounts() }
+    ) {
         self.disks = disks
         self.mounts = mounts
         self.folders = folders.map { ($0 as NSString).expandingTildeInPath }
@@ -105,7 +111,8 @@ public final class AppIndex: @unchecked Sendable {
         var contents = path + "/Contents", resources = contents + "/Resources"
         let wrapped = path + "/WrappedBundle"
         if !FileManager.default.fileExists(atPath: contents + "/Info.plist"),
-           FileManager.default.fileExists(atPath: wrapped + "/Info.plist") {
+            FileManager.default.fileExists(atPath: wrapped + "/Info.plist")
+        {
             contents = wrapped
             resources = wrapped
         }
@@ -139,14 +146,17 @@ public final class AppIndex: @unchecked Sendable {
             let chinese = simplified[place.key] ?? fallbackNames[place.key]
             let localized = [english[place.key] ?? place.key, chinese] + traditional.map { $0[place.key] }
             var seen = Set<String>()
-            let names = ([(place.path as NSString).lastPathComponent, FileManager.default.displayName(atPath: place.path)]
-                         + localized.compactMap { $0 }).filter { !$0.isEmpty && seen.insert(folded($0)).inserted }
+            let names =
+                ([(place.path as NSString).lastPathComponent, FileManager.default.displayName(atPath: place.path)]
+                + localized.compactMap { $0 }).filter { !$0.isEmpty && seen.insert(folded($0)).inserted }
             return App(path: place.path, chinese: place.key == "Home" ? nil : chinese, names: names, isPlace: true)
         }
     }
 
-    static let fallbackNames = ["Home": "个人", "Desktop": "桌面", "Documents": "文稿", "Downloads": "下载", "Pictures": "图片",
-                                "Movies": "影片", "Music": "音乐", "Public": "公共", "Applications": "应用程序"]
+    static let fallbackNames = [
+        "Home": "个人", "Desktop": "桌面", "Documents": "文稿", "Downloads": "下载", "Pictures": "图片",
+        "Movies": "影片", "Music": "音乐", "Public": "公共", "Applications": "应用程序",
+    ]
 
     public static func systemFinderNames(_ language: String) -> [String: String] {
         let folders = "/System/Library/CoreServices/SystemFolderLocalizations/\(language).lproj/SystemFolderLocalizations.strings"
@@ -168,7 +178,7 @@ public final class AppIndex: @unchecked Sendable {
 
     static func dictionary(at path: String) -> [String: Any] {
         guard let data = FileManager.default.contents(atPath: path),
-              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return [:] }
         return plist
     }

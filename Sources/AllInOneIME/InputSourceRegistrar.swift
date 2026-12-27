@@ -77,8 +77,9 @@ enum InputSourceRegistrar {
     static var bundleID: String { Bundle.main.bundleIdentifier ?? sourceID }
 
     static func userList() -> [[String: Any]]? {
-        CFPreferencesCopyValue(InputSourceList.key as CFString, InputSourceList.domain as CFString,
-                               kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [[String: Any]]
+        CFPreferencesCopyValue(
+            InputSourceList.key as CFString, InputSourceList.domain as CFString,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [[String: Any]]
     }
 
     static var isInUserList: Bool {
@@ -90,8 +91,9 @@ enum InputSourceRegistrar {
     static func updateUserList(_ change: ([[String: Any]]?) -> [[String: Any]]?) -> ListUpdate {
         guard let updated = change(userList()) else { return .unchanged }
         let domain = InputSourceList.domain as CFString
-        CFPreferencesSetValue(InputSourceList.key as CFString, updated as CFArray, domain,
-                              kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        CFPreferencesSetValue(
+            InputSourceList.key as CFString, updated as CFArray, domain,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         guard CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) else { return .failed }
         DistributedNotificationCenter.default().postNotificationName(
             Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String),

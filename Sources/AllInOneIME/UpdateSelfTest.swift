@@ -20,22 +20,28 @@ extension SelfTest {
         check(titles.last == tr("检查更新…", "Check for Updates…"), "the input menu ends with Check for Updates… (\(titles.suffix(2)))")
         updates.state = .available(sample)
         let offered = controller.menu()?.items.last?.title
-        check(offered == tr("更新到 9.9.0…", "Update to 9.9.0…") && updates.available == sample,
-              "…and offers the update once one is known (\(offered ?? "none"))")
+        check(
+            offered == tr("更新到 9.9.0…", "Update to 9.9.0…") && updates.available == sample,
+            "…and offers the update once one is known (\(offered ?? "none"))")
         updates.state = .needsNewerSystem(sample)
-        check(updates.available == nil && controller.menu()?.items.last?.title == tr("检查更新…", "Check for Updates…"),
-              "an update for a newer macOS isn't offered")
+        check(
+            updates.available == nil && controller.menu()?.items.last?.title == tr("检查更新…", "Check for Updates…"),
+            "an update for a newer macOS isn't offered")
         UIText.choice = "en"
         check(UpdateText.available("9.9.0") == "AllInOneIME 9.9.0 is available", "the panel's notice")
         let refused = UpdateText.describe(UpdateError.invalidApp("AllInOneIME.app doesn't start"))
-        check(refused.components(separatedBy: "nothing was changed").count == 2, "a refused update says nothing was changed once (\(refused))")
+        check(
+            refused.components(separatedBy: "nothing was changed").count == 2, "a refused update says nothing was changed once (\(refused))"
+        )
         UIText.choice = "zh"
-        check(UpdateText.available("9.9.0") == "AllInOneIME 9.9.0 可以更新了"
-              && UpdateText.describe(UpdateError.hashMismatch).hasPrefix("下载的文件"), "…in Chinese too")
+        check(
+            UpdateText.available("9.9.0") == "AllInOneIME 9.9.0 可以更新了"
+                && UpdateText.describe(UpdateError.hashMismatch).hasPrefix("下载的文件"), "…in Chinese too")
         UIText.choice = "en"
         let notice = UpdateNotice.available(sample)
-        check(notice.title == "AllInOneIME 9.9.0 is available" && notice.body == "Updates from inside the app, with one click.",
-              "a new version's notification says which and what's new (\(notice.title) | \(notice.body))")
+        check(
+            notice.title == "AllInOneIME 9.9.0 is available" && notice.body == "Updates from inside the app, with one click.",
+            "a new version's notification says which and what's new (\(notice.title) | \(notice.body))")
 
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         let states: [(String, UpdateController.State, UpdateResult?)] = [

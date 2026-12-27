@@ -8,8 +8,9 @@ extension NotesFormat {
         let (ids, names, dates) = (items(columns[0]), items(columns[1]), items(columns[2]))
         let all = ids.indices.compactMap { i -> Entry? in
             guard let id = ids[i].stringValue, !id.isEmpty else { return nil }
-            return Entry(id: id, title: i < names.count ? names[i].stringValue ?? "" : "",
-                         modified: i < dates.count ? dates[i].dateValue ?? .distantPast : .distantPast)
+            return Entry(
+                id: id, title: i < names.count ? names[i].stringValue ?? "" : "",
+                modified: i < dates.count ? dates[i].dateValue ?? .distantPast : .distantPast)
         }
         return Array(all.sorted { $0.modified > $1.modified }.prefix(max(limit, 0)))
     }

@@ -7,8 +7,11 @@ final class RecentInput: Sendable {
 
         fileprivate var types: [CGEventType] {
             switch self {
-            case .button: [.leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged,
-                           .otherMouseDown, .otherMouseUp, .otherMouseDragged]
+            case .button:
+                [
+                    .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+                    .otherMouseDown, .otherMouseUp, .otherMouseDragged,
+                ]
             case .press: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
             case .wheel: [.scrollWheel]
             case .key: [.keyDown]
@@ -34,10 +37,14 @@ final class RecentInput: Sendable {
     private let watchPointer: @Sendable (Bool) -> Void
     private let record = OSAllocatedUnfairLock(uncheckedState: Record())
 
-    init(uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-         sinceLast: @escaping @Sendable (CGEventType) -> TimeInterval = { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) },
-         pointer: @escaping @Sendable () -> CGPoint = { NSEvent.mouseLocation },
-         watchPointer: @escaping @Sendable (Bool) -> Void) {
+    init(
+        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        sinceLast: @escaping @Sendable (CGEventType) -> TimeInterval = {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0)
+        },
+        pointer: @escaping @Sendable () -> CGPoint = { NSEvent.mouseLocation },
+        watchPointer: @escaping @Sendable (Bool) -> Void
+    ) {
         (self.uptime, self.sinceLast, self.pointer, self.watchPointer) = (uptime, sinceLast, pointer, watchPointer)
     }
 
@@ -75,7 +82,9 @@ final class RecentInput: Sendable {
             return stopped
         }
         guard let turned else { return }
-        Self.log.notice("macOS's times of the last key and click \(turned ? "stand still: the program keeps its own" : "are right again", privacy: .public)")
+        Self.log.notice(
+            "macOS's times of the last key and click \(turned ? "stand still: the program keeps its own" : "are right again", privacy: .public)"
+        )
         watchPointer(turned)
     }
 
@@ -111,7 +120,9 @@ private enum PointerWatch {
         }
         let made: [Any?] = [
             NSEvent.addGlobalMonitorForEvents(matching: events, handler: note),
-            NSEvent.addLocalMonitorForEvents(matching: events) { note($0); return $0 },
+            NSEvent.addLocalMonitorForEvents(matching: events) {
+                note($0); return $0
+            },
         ]
         monitors = made.compactMap(\.self)
     }

@@ -109,7 +109,9 @@ extension CandidateView {
         }
         if press.dragging {
             let row = model.rows.indices.contains(press.row) ? model.rows[press.row] : nil
-            let selected = press.range.flatMap { range in row?.copiedText(range).map { ChatTextSelection(row: press.row, range: range, text: $0) } }
+            let selected = press.range.flatMap { range in
+                row?.copiedText(range).map { ChatTextSelection(row: press.row, range: range, text: $0) }
+            }
             return pointer.textSelected(selected)
         }
         if model.chat?.selection != nil { pointer.textSelected(nil) }

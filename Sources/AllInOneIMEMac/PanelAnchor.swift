@@ -44,9 +44,14 @@ public enum PanelAnchor {
 
     public static func trusted(_ rect: CGRect, screens: [CGRect], window: CGRect? = nil, page: CGRect? = nil, edges: Bool = true) -> Bool {
         guard rect.minX.isFinite, rect.minY.isFinite, rect.width.isFinite, rect.height.isFinite,
-              rect.height > 1, rect.origin != .zero else { return false }
+            rect.height > 1, rect.origin != .zero
+        else { return false }
         if !screens.isEmpty, !screens.contains(where: { $0.intersects(rect.insetBy(dx: -2, dy: -2)) }) { return false }
-        if edges, screens.contains(where: { abs(rect.minX - $0.minX) <= 2 && $0.insetBy(dx: -2, dy: -2).contains(CGPoint(x: rect.minX, y: rect.midY)) }) {
+        if edges,
+            screens.contains(where: {
+                abs(rect.minX - $0.minX) <= 2 && $0.insetBy(dx: -2, dy: -2).contains(CGPoint(x: rect.minX, y: rect.midY))
+            })
+        {
             return false
         }
         if edges, let window, atLeftEdgeNearTop(rect, of: window) { return false }
@@ -114,8 +119,10 @@ public enum PanelAnchor {
         }
 
         @discardableResult
-        public mutating func place(_ told: CGRect, screens: [CGRect], edges: Bool = true,
-                                   accessibility: () -> Accessibility?) -> Placement {
+        public mutating func place(
+            _ told: CGRect, screens: [CGRect], edges: Bool = true,
+            accessibility: () -> Accessibility?
+        ) -> Placement {
             if trusted(told, screens: screens, window: window, page: page, edges: edges) {
                 last = told
                 return Placement(rect: told, source: .field)
@@ -125,7 +132,8 @@ public enum PanelAnchor {
                 page = read.page ?? page
                 accessibilityGivenUp = read.timedOut || read.caret == nil
                 if let caret = read.caret, let window, trusted(caret, screens: screens, window: window, page: page),
-                   window.insetBy(dx: -2, dy: -2).contains(CGPoint(x: caret.midX, y: caret.midY)) {
+                    window.insetBy(dx: -2, dy: -2).contains(CGPoint(x: caret.midX, y: caret.midY))
+                {
                     return Placement(rect: caret, source: .accessibility)
                 }
             }

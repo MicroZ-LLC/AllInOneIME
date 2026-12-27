@@ -17,8 +17,10 @@ final class PersonalDictionariesModel: ObservableObject {
     private let schemaURL: @MainActor () -> URL?
     private var revision = 0
 
-    init(userDirectory: URL = RimeDirectories.user,
-         schema: @escaping @MainActor () -> URL? = { RimeDirectories.shared?.appendingPathComponent("rime_ice.schema.yaml") }) {
+    init(
+        userDirectory: URL = RimeDirectories.user,
+        schema: @escaping @MainActor () -> URL? = { RimeDirectories.shared?.appendingPathComponent("rime_ice.schema.yaml") }
+    ) {
         self.userDirectory = userDirectory
         schemaURL = schema
     }
@@ -45,8 +47,10 @@ final class PersonalDictionariesModel: ObservableObject {
         panel.allowedContentTypes = [UTType(filenameExtension: "yaml") ?? .data]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = tr("选择一个直接包含词条和拼音编码的 UTF-8 Rime .dict.yaml 文件；再次导入相同 name 会更新已存的副本。",
-                           "Choose a UTF-8 Rime .dict.yaml containing its own entries and pinyin codes. Import the same name again to update its saved copy.")
+        panel.message = tr(
+            "选择一个直接包含词条和拼音编码的 UTF-8 Rime .dict.yaml 文件；再次导入相同 name 会更新已存的副本。",
+            "Choose a UTF-8 Rime .dict.yaml containing its own entries and pinyin codes. Import the same name again to update its saved copy."
+        )
         guard panel.runModal() == .OK, let source = panel.url else { return }
         Task { await importDictionary(from: source, fuzzyPinyin: fuzzyPinyin) }
     }
@@ -56,7 +60,8 @@ final class PersonalDictionariesModel: ObservableObject {
         let store = dictionaryStore(), characters = LiveConfig.current.typedChinese, scheme = LiveConfig.current.typedPinyin
         let shapeCode = LiveConfig.current.typedShapeCode
         await change(store: store) {
-            _ = try store.importDictionary(from: source, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme, shapeCode: shapeCode)
+            _ = try store.importDictionary(
+                from: source, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme, shapeCode: shapeCode)
             return try store.list()
         }
     }
@@ -72,8 +77,9 @@ final class PersonalDictionariesModel: ObservableObject {
     }
 
     private func dictionaryStore() -> PersonalDictionaryStore {
-        PersonalDictionaryStore(userDirectory: userDirectory,
-                                schema: schemaURL() ?? userDirectory.appendingPathComponent("rime_ice.schema.yaml"))
+        PersonalDictionaryStore(
+            userDirectory: userDirectory,
+            schema: schemaURL() ?? userDirectory.appendingPathComponent("rime_ice.schema.yaml"))
     }
 
     private func change(store: PersonalDictionaryStore, _ operation: @escaping @Sendable () throws -> [PersonalDictionary]) async {
@@ -106,23 +112,27 @@ final class PersonalDictionariesModel: ObservableObject {
             }
         }
         status = tr("正在重新部署词库…", "Redeploying dictionaries…")
-        if RimeService.shared.isStarted { RimeService.shared.redeploy(invalidateGeneratedSchema: true) }
-        else { RimeStartup.start() }
+        if RimeService.shared.isStarted { RimeService.shared.redeploy(invalidateGeneratedSchema: true) } else { RimeStartup.start() }
         let deadline = Date().addingTimeInterval(120)
         while !RimeService.shared.isReady, Date() < deadline {
             try? await Task.sleep(for: .milliseconds(200))
         }
         if !RimeService.shared.isReady {
-            error = tr("词库副本已保存在这台 Mac 上，部署仍在等待或进行。稍后可从输入法菜单选择「重新部署词库」。",
-                       "The dictionary copy is saved on this Mac; deployment is still pending or running. You can choose Redeploy Dictionaries from the input menu later.")
+            error = tr(
+                "词库副本已保存在这台 Mac 上，部署仍在等待或进行。稍后可从输入法菜单选择「重新部署词库」。",
+                "The dictionary copy is saved on this Mac; deployment is still pending or running. You can choose Redeploy Dictionaries from the input menu later."
+            )
             status = nil
         } else if RimeService.shared.deploymentStatus == .failed {
-            error = tr("词库副本已保存在这台 Mac 上，但 Rime 部署失败。请查看 Rime 日志，处理后从输入法菜单选择「重新部署词库」。",
-                       "The dictionary copy is saved on this Mac, but Rime deployment failed. Check the Rime logs, then choose Redeploy Dictionaries from the input menu.")
+            error = tr(
+                "词库副本已保存在这台 Mac 上，但 Rime 部署失败。请查看 Rime 日志，处理后从输入法菜单选择「重新部署词库」。",
+                "The dictionary copy is saved on this Mac, but Rime deployment failed. Check the Rime logs, then choose Redeploy Dictionaries from the input menu."
+            )
             if let detail = RimeService.shared.deploymentError { error! += "\n" + detail }
             status = nil
         } else {
-            status = RimeService.shared.deploymentStatus == .succeeded
+            status =
+                RimeService.shared.deploymentStatus == .succeeded
                 ? tr("词库已重新部署，可以使用了。", "Dictionaries redeployed and ready to use.")
                 : tr("词库副本已保存在这台 Mac 上。", "Dictionary copies saved on this Mac.")
         }
@@ -163,17 +173,26 @@ struct PersonalDictionariesSection: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(dictionary.name)
-                        Text(tr("\(dictionary.fileName) · \(dictionary.entryCount) 条", "\(dictionary.fileName) · \(dictionary.entryCount) entries"))
-                            .font(.callout).foregroundStyle(.secondary)
+                        Text(
+                            tr(
+                                "\(dictionary.fileName) · \(dictionary.entryCount) 条",
+                                "\(dictionary.fileName) · \(dictionary.entryCount) entries")
+                        )
+                        .font(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
             if !dictionaries.kept.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("词库文件夹里还有 \(dictionaries.kept.count) 个副本没列出：它们的清单丢了，也看不出是哪个词库。没有删掉，也不会用；需要的话请重新导入原文件，再从文件夹里删掉这些副本。",
-                            "\(dictionaries.kept.count) more copies in the dictionaries folder aren't listed: their list was lost, and they don't say which dictionary they are. They're kept as they are, and not used; to use one, import its source file again, then delete these copies from the folder."))
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Text(dictionaries.kept.joined(separator: "\n")).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(
+                        tr(
+                            "词库文件夹里还有 \(dictionaries.kept.count) 个副本没列出：它们的清单丢了，也看不出是哪个词库。没有删掉，也不会用；需要的话请重新导入原文件，再从文件夹里删掉这些副本。",
+                            "\(dictionaries.kept.count) more copies in the dictionaries folder aren't listed: their list was lost, and they don't say which dictionary they are. They're kept as they are, and not used; to use one, import its source file again, then delete these copies from the folder."
+                        )
+                    )
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(dictionaries.kept.joined(separator: "\n")).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(
+                        .enabled)
                     Button(tr("打开 Rime 用户目录", "Open Rime User Folder")) {
                         NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user.appendingPathComponent("allinoneime_personal"))
                     }
@@ -196,11 +215,17 @@ struct PersonalDictionariesSection: View {
             SectionTitle(tr("个人词库", "Personal Dictionaries"), icon: CandidateView.Icon(symbol: "character.book.closed", color: .systemTeal))
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(tr("副本只留在这台 Mac 上，不同步也不发给 AI；移除词库后，学到的词保留。",
+                Text(
+                    tr(
+                        "副本只留在这台 Mac 上，不同步也不发给 AI；移除词库后，学到的词保留。",
                         "Copies stay on this Mac, never synced or sent to the AI; removing one keeps the words learned."))
-                Text(tr("从词库里选过的词和别的词一样学进拼音，随学到的词同步。",
+                Text(
+                    tr(
+                        "从词库里选过的词和别的词一样学进拼音，随学到的词同步。",
                         "A word you pick from one is learned like any other, and syncs with the learned words."))
-                Text(tr("每次改动都会重新编译拼音词库，中文输入暂停一分钟左右。",
+                Text(
+                    tr(
+                        "每次改动都会重新编译拼音词库，中文输入暂停一分钟左右。",
                         "Each change compiles pinyin's dictionary again, pausing Chinese input for a minute or so."))
             }
             .font(.caption).foregroundStyle(.secondary)

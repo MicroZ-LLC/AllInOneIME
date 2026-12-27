@@ -34,9 +34,11 @@ public enum FileOpenPolicy {
         NSWorkspace.shared.urlForApplication(toOpen: url).flatMap { Bundle(url: $0)?.bundleIdentifier }
     }
 
-    public static func action(for url: URL, readsMetadata: Bool = true,
-                              volumeHonoursExecuteBit: (URL) -> Bool = FileOpenPolicy.honoursExecuteBit,
-                              openingAppID: (URL) -> String? = FileOpenPolicy.openingAppID) -> Action {
+    public static func action(
+        for url: URL, readsMetadata: Bool = true,
+        volumeHonoursExecuteBit: (URL) -> Bool = FileOpenPolicy.honoursExecuteBit,
+        openingAppID: (URL) -> String? = FileOpenPolicy.openingAppID
+    ) -> Action {
         guard readsMetadata else { return runExtensions.contains(url.pathExtension.lowercased()) ? .reveal : .open }
         let linked = url.resolvingSymlinksInPath()
         let alias = (try? linked.resourceValues(forKeys: [.isAliasFileKey]))?.isAliasFile == true
@@ -79,7 +81,11 @@ public enum FileOpenPolicy {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     if own, let opensOwnApp { return opensOwnApp() }
-                    if action == .reveal { NSWorkspace.shared.activateFileViewerSelecting([url]) } else { NSWorkspace.shared.openWithoutWaiting(url) }
+                    if action == .reveal {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    } else {
+                        NSWorkspace.shared.openWithoutWaiting(url)
+                    }
                 }
             }
         }

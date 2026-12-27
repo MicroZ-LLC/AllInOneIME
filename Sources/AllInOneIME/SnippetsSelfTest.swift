@@ -10,8 +10,9 @@ final class TextViewClient: NSObject, IMKTextInput {
 
     @MainActor
     override init() {
-        window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 400, height: 200), styleMask: [.titled],
-                          backing: .buffered, defer: false)
+        window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 400, height: 200), styleMask: [.titled],
+            backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
         textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
@@ -38,7 +39,10 @@ final class TextViewClient: NSObject, IMKTextInput {
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
         let marked: Any = string ?? ""
         if dropsEmptyMarkedText, replacementRange.location != NSNotFound,
-           ((marked as? NSAttributedString)?.string ?? marked as? String ?? "").isEmpty { return }
+            ((marked as? NSAttributedString)?.string ?? marked as? String ?? "").isEmpty
+        {
+            return
+        }
         MainActor.assumeIsolated { textView.setMarkedText(marked, selectedRange: selectionRange, replacementRange: replacementRange) }
     }
 
@@ -52,8 +56,10 @@ final class TextViewClient: NSObject, IMKTextInput {
         return text.map { NSAttributedString(string: $0) }
     }
     func length() -> Int { MainActor.assumeIsolated { (textView.string as NSString).length } }
-    func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
-                        inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int { NSNotFound }
+    func characterIndex(
+        for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
+        inMarkedRange: UnsafeMutablePointer<ObjCBool>!
+    ) -> Int { NSNotFound }
     func attributes(forCharacterIndex index: Int, lineHeightRectangle lineRect: UnsafeMutablePointer<NSRect>!) -> [AnyHashable: Any]! {
         lineRect?.pointee = NSRect(x: 420, y: 560, width: 1, height: 18)
         return [:]
@@ -67,7 +73,9 @@ final class TextViewClient: NSObject, IMKTextInput {
     func supportsProperty(_ property: TSMDocumentPropertyTag) -> Bool { false }
     func uniqueClientIdentifierString() -> String! { "allinoneime-selftest-textview" }
     func string(from range: NSRange, actualRange: NSRangePointer!) -> String! { nil }
-    func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect { NSRect(x: 420, y: 560, width: 1, height: 18) }
+    func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect {
+        NSRect(x: 420, y: 560, width: 1, height: 18)
+    }
 }
 
 extension SelfTest {
@@ -86,8 +94,11 @@ extension SelfTest {
         func snippet(_ name: String, _ text: String) -> CustomCommand {
             CustomCommand(name: name, type: .snippet, text: text)
         }
-        settings.customCommands = before + [snippet("selftestthx", "Hi {cursor}, thanks 😀"),
-                                            snippet("selftestaddr", "1 Main Street\nSpringfield{cursor}\nUSA")]
+        settings.customCommands =
+            before + [
+                snippet("selftestthx", "Hi {cursor}, thanks 😀"),
+                snippet("selftestaddr", "1 Main Street\nSpringfield{cursor}\nUSA"),
+            ]
         controller.applySettings()
         controller.activateServer(client)
         check(pump(timeout: 10) { controller.composer.commands.contains { $0.name == "selftestaddr" } }, "the snippets are offered")
@@ -106,34 +117,40 @@ extension SelfTest {
             view.textView.string = "Re: "
             view.textView.setSelectedRange(NSRange(location: 4, length: 0))
             insert("selftestthx", into: view)
-            check(view.text == "Re: Hi , thanks 😀" && view.caret == NSRange(location: drops ? 18 : 7, length: 0)
-                  && !view.textView.hasMarkedText() && !controller.composer.isComposing,
-                  "@selftestthx ⏎ in an NSTextView\(drops ? " that gets no empty marked text" : "") inserts the text, the caret "
-                  + (drops ? "left at the end" : "at {cursor}") + " (\(view.text.debugDescription), caret \(view.caret.location))")
+            check(
+                view.text == "Re: Hi , thanks 😀" && view.caret == NSRange(location: drops ? 18 : 7, length: 0)
+                    && !view.textView.hasMarkedText() && !controller.composer.isComposing,
+                "@selftestthx ⏎ in an NSTextView\(drops ? " that gets no empty marked text" : "") inserts the text, the caret "
+                    + (drops ? "left at the end" : "at {cursor}") + " (\(view.text.debugDescription), caret \(view.caret.location))")
             view.close()
         }
 
         let blind = FakeTextClient()
         blind.knowsRanges = false
         insert("selftestthx", into: blind)
-        check(blind.inserted == ["Hi , thanks 😀"] && blind.replacements == 0,
-              "in a field without a caret it goes in and the caret isn't moved (\(blind.inserted))")
+        check(
+            blind.inserted == ["Hi , thanks 😀"] && blind.replacements == 0,
+            "in a field without a caret it goes in and the caret isn't moved (\(blind.inserted))")
 
         let other = FakeTextClient()
         other.ignoresRanges = true
         insert("selftestthx", into: other)
-        check(other.document == "Hi , thanks 😀" && other.marked.isEmpty && other.replacements == 0,
-              "…nor in one that ignores ranges, and its text stays as it is (\(other.document.debugDescription))")
+        check(
+            other.document == "Hi , thanks 😀" && other.marked.isEmpty && other.replacements == 0,
+            "…nor in one that ignores ranges, and its text stays as it is (\(other.document.debugDescription))")
 
         var pasted: [String] = []
         controller.canPasteInTerminal = { true }
-        controller.pasteInTerminal = { pasted.append($0); return true }
+        controller.pasteInTerminal = {
+            pasted.append($0); return true
+        }
         let terminal = FakeTextClient()
         terminal.bundleIDOverride = "com.apple.Terminal"
         insert("selftestaddr", into: terminal)
         _ = pump(timeout: 1) { !pasted.isEmpty }
-        check(pasted == ["1 Main Street\nSpringfield\nUSA"] && terminal.inserted.isEmpty && terminal.replacements == 0,
-              "a snippet of several lines goes into a terminal as a paste, the caret left alone (\(pasted.map(\.debugDescription)))")
+        check(
+            pasted == ["1 Main Street\nSpringfield\nUSA"] && terminal.inserted.isEmpty && terminal.replacements == 0,
+            "a snippet of several lines goes into a terminal as a paste, the caret left alone (\(pasted.map(\.debugDescription)))")
     }
 
     static func testSnippetEditorAndReview(snapshotDirectory: URL) {
@@ -146,11 +163,15 @@ extension SelfTest {
             return formatter.string(from: now)
         }()
         let preview = CommandEditor.preview("Dear {name?},\n{cursor}\n{date} {{x}}", now: now)
-        check(preview == "Dear ‹name›,\n▏\n\(today) {x}", "the editor's preview fills the blanks with samples, ▏ at {cursor} (\(preview.debugDescription))")
+        check(
+            preview == "Dear ‹name›,\n▏\n\(today) {x}",
+            "the editor's preview fills the blanks with samples, ▏ at {cursor} (\(preview.debugDescription))")
 
         var saved: CustomCommand?
         let start = CustomCommand(name: "selftestsig", type: .snippet, summary: "Signature", text: "Best,\n{cursor}")
-        let editor = CommandEditor(edit: CommandEdit(index: nil, command: start), others: []) { saved = $0; return true }
+        let editor = CommandEditor(edit: CommandEdit(index: nil, command: start), others: []) {
+            saved = $0; return true
+        }
         let window = NSWindow(contentViewController: NSHostingController(rootView: editor))
         window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
         window.alphaValue = 0
@@ -159,13 +180,20 @@ extension SelfTest {
         func pressReturn() {
             window.makeFirstResponder(nil)
             for type in [NSEvent.EventType.keyDown, .keyUp] {
-                if let key = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                              windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
-                                              isARepeat: false, keyCode: VirtualKey.returnKey) { window.sendEvent(key) }
+                if let key = NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                    isARepeat: false, keyCode: VirtualKey.returnKey)
+                {
+                    window.sendEvent(key)
+                }
             }
-            if saved == nil, let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                         windowNumber: window.windowNumber, context: nil, characters: "\r",
-                                                         charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: VirtualKey.returnKey) {
+            if saved == nil,
+                let key = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: "\r",
+                    charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: VirtualKey.returnKey)
+            {
                 _ = window.performKeyEquivalent(with: key)
             }
             _ = pump(timeout: 0.5) { saved != nil }
@@ -177,9 +205,12 @@ extension SelfTest {
             (view as? NSTextView).map { [$0] } ?? view.subviews.flatMap(textViews)
         }
         let textView = window.contentView.flatMap { textViews(in: $0).first { $0.string == "Best,\n{cursor}" } }
-        check(textView.map { !$0.isAutomaticQuoteSubstitutionEnabled && !$0.isAutomaticDashSubstitutionEnabled
-                             && !$0.isAutomaticTextReplacementEnabled && !$0.isRichText } == true,
-              "the snippet's text is typed as it is: no smart quotes, dashes or replacements (\(textView == nil ? "no text view" : "set"))")
+        check(
+            textView.map {
+                !$0.isAutomaticQuoteSubstitutionEnabled && !$0.isAutomaticDashSubstitutionEnabled
+                    && !$0.isAutomaticTextReplacementEnabled && !$0.isRichText
+            } == true,
+            "the snippet's text is typed as it is: no smart quotes, dashes or replacements (\(textView == nil ? "no text view" : "set"))")
         if let textView {
             let target = PlainTextEditor.Inserter()
             target.textView = textView
@@ -189,35 +220,46 @@ extension SelfTest {
             _ = pump(timeout: 0.2) { false }
             saved = nil
             pressReturn()
-            check(textView.string == "Best,\n{date} \"a\" -- b{cursor}" && saved?.text == textView.string,
-                  "a placeholder goes in at the caret, and the text is saved as typed (\(textView.string.debugDescription), "
-                  + "saved \(saved?.text.debugDescription ?? "nothing"))")
+            check(
+                textView.string == "Best,\n{date} \"a\" -- b{cursor}" && saved?.text == textView.string,
+                "a placeholder goes in at the caret, and the text is saved as typed (\(textView.string.debugDescription), "
+                    + "saved \(saved?.text.debugDescription ?? "nothing"))")
         }
         window.close()
         let image = snapshotDirectory.appendingPathComponent("command-editor-snippet.png")
-        renderOffscreen(CommandEditor(edit: CommandEdit(index: nil, command: start), others: []) { _ in true }, size: NSSize(width: 520, height: 520),
-                        to: image)
+        renderOffscreen(
+            CommandEditor(edit: CommandEdit(index: nil, command: start), others: []) { _ in true }, size: NSSize(width: 520, height: 520),
+            to: image)
         check(FileManager.default.fileExists(atPath: image.path), "the editor with a snippet renders (\(image.lastPathComponent))")
 
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("selftest-snippets-\(UUID().uuidString)", isDirectory: true)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "selftest-snippets-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? Data(#"""
+        try? Data(
+            #"""
             {"schemaVersion": 1, "name": "selftestteam", "title": "Team texts",
              "snippets": [{"name": "selftestoffice", "text": "1 Main Street\nSpringfield", "summary": "Office address"},
                           {"name": "selftestwifi", "text": "guest / hunter2"}]}
-            """#.utf8).write(to: folder.appendingPathComponent(ExtensionBundle.manifestName))
+            """#.utf8
+        ).write(to: folder.appendingPathComponent(ExtensionBundle.manifestName))
         var config = Config.default
         config.extensionFolders = []
         config.findRaycastScripts = false
-        let review = ExtensionSourceReview.make(bundleFolder: folder, path: "", url: "file:///selftest", commit: nil, commitDate: nil, config: config)
-        check(review.bundle?.name == "selftestteam" && review.problem == nil && review.commands.isEmpty
-              && review.snippets.map(\.name) == ["selftestoffice", "selftestwifi"] && review.snippets.first?.text == "Office address"
-              && review.programs.isEmpty, "the review of a bundle with only snippets lists them (\(review.snippets.map(\.name)))")
-        check(review.summary.contains { $0.hasPrefix("snippet:     @selftestwifi — guest / hunter2") },
-              "…and so does the command line's (\(review.summary.filter { $0.hasPrefix("snippet") }))")
+        let review = ExtensionSourceReview.make(
+            bundleFolder: folder, path: "", url: "file:///selftest", commit: nil, commitDate: nil, config: config)
+        check(
+            review.bundle?.name == "selftestteam" && review.problem == nil && review.commands.isEmpty
+                && review.snippets.map(\.name) == ["selftestoffice", "selftestwifi"] && review.snippets.first?.text == "Office address"
+                && review.programs.isEmpty, "the review of a bundle with only snippets lists them (\(review.snippets.map(\.name)))")
+        check(
+            review.summary.contains { $0.hasPrefix("snippet:     @selftestwifi — guest / hunter2") },
+            "…and so does the command line's (\(review.summary.filter { $0.hasPrefix("snippet") }))")
         let reviewImage = snapshotDirectory.appendingPathComponent("extension-source-review-snippets.png")
-        renderOffscreen(ExtensionSourceReviewView(review: review).frame(width: 600, height: 500), size: NSSize(width: 600, height: 500), to: reviewImage)
-        check(FileManager.default.fileExists(atPath: reviewImage.path), "the review with snippets renders (\(reviewImage.lastPathComponent))")
+        renderOffscreen(
+            ExtensionSourceReviewView(review: review).frame(width: 600, height: 500), size: NSSize(width: 600, height: 500), to: reviewImage
+        )
+        check(
+            FileManager.default.fileExists(atPath: reviewImage.path), "the review with snippets renders (\(reviewImage.lastPathComponent))")
     }
 }

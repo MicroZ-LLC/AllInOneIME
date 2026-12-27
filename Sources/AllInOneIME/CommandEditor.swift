@@ -45,9 +45,11 @@ struct CommandEditor: View {
     @State private var trial: CommandEditorTrial
     @State private var confirmingAI = false
 
-    init(edit: CommandEdit, others: [CustomCommand], plugins: [String] = [], unread: [String] = [], config: Config = .default,
-         sample: String = "", trial: CommandEditorTrial.Outcome? = nil,
-         refreshNow: @escaping (String) -> Void = { _ in }, onSave: @escaping (CustomCommand) -> Bool) {
+    init(
+        edit: CommandEdit, others: [CustomCommand], plugins: [String] = [], unread: [String] = [], config: Config = .default,
+        sample: String = "", trial: CommandEditorTrial.Outcome? = nil,
+        refreshNow: @escaping (String) -> Void = { _ in }, onSave: @escaping (CustomCommand) -> Bool
+    ) {
         original = edit
         self.others = others
         self.plugins = plugins
@@ -99,7 +101,8 @@ struct CommandEditor: View {
             c.text = text
         case .suggestions:
             guard let argv = CustomCommand.arguments(fromCommandLine: commandLine),
-                  case let .some(parsed) = SuggestionSourceForm.parse(insert) else { return nil }
+                case let .some(parsed) = SuggestionSourceForm.parse(insert)
+            else { return nil }
             c.argv = argv
             c.prefix = prefix.trimmingCharacters(in: .whitespaces)
             (c.query, c.queryMinChars) = query ? (true, queryMinChars) : (nil, nil)
@@ -119,7 +122,8 @@ struct CommandEditor: View {
         }
         guard let draft else { return Self.describe(.unbalancedQuote) }
         if let takenOnSave, draft.name == takenOnSave { return Self.describe(.nameTaken) }
-        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.triggerWhileOn, absent: config.absentAddons).map(Self.describe)
+        return draft.problem(among: others, plugins: plugins, unread: unread, trigger: config.triggerWhileOn, absent: config.absentAddons)
+            .map(Self.describe)
     }
 
     var body: some View {
@@ -144,10 +148,13 @@ struct CommandEditor: View {
                         LabeledContent(tr("做什么", "What it does")) { typePicker.pickerStyle(.menu).fixedSize() }
                     }
                     .onChange(of: type) { latin = CustomCommand.typesLatinByDefault(type) }
-                    TextField(tr("说明", "Description"), text: $summary,
-                              prompt: Text(tr("命令列表里显示，可以不填", "Shown in the command list (optional)")))
+                    TextField(
+                        tr("说明", "Description"), text: $summary,
+                        prompt: Text(tr("命令列表里显示，可以不填", "Shown in the command list (optional)")))
                     LabeledContent(tr("图标", "Icon")) {
-                        Button { pickingIcon = true } label: {
+                        Button {
+                            pickingIcon = true
+                        } label: {
                             HStack(spacing: 6) {
                                 LightTile(IconToken.custom(appearance), size: 20)
                                 if icon.map(IconToken.isEmoji) != true {
@@ -170,16 +177,24 @@ struct CommandEditor: View {
                         TextEditor(text: $prompt)
                             .font(.body)
                             .frame(minHeight: 90)
-                        Text(tr("告诉 AI 怎么处理命令后面写的内容，比如「把用户的话写成一条礼貌简短的回复」。回答出现在候选里，⏎ 上屏。",
-                                "Tell the AI what to do with the text after the command, e.g. \"Write a short, polite reply to the user's message.\" The answer appears in the candidates; ⏎ inserts it."))
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text(
+                            tr(
+                                "告诉 AI 怎么处理命令后面写的内容，比如「把用户的话写成一条礼貌简短的回复」。回答出现在候选里，⏎ 上屏。",
+                                "Tell the AI what to do with the text after the command, e.g. \"Write a short, polite reply to the user's message.\" The answer appears in the candidates; ⏎ inserts it."
+                            )
+                        )
+                        .font(.caption).foregroundStyle(.secondary)
                     case .snippet:
                         PlainTextEditor(text: $text, inserter: placeholderTarget, label: tr("插入文字", "Insert text"))
                             .frame(minHeight: 90)
                         HStack(alignment: .firstTextBaseline) {
-                            Text(tr("命令后面写的内容换掉 {input}；{名字?} 是要填的空，用逗号分开依次填；{{ 写出 {",
-                                    "The text after the command replaces {input}; {label?} is a blank, filled in order, separated by commas; write {{ for {"))
-                                .font(.caption).foregroundStyle(.secondary)
+                            Text(
+                                tr(
+                                    "命令后面写的内容换掉 {input}；{名字?} 是要填的空，用逗号分开依次填；{{ 写出 {",
+                                    "The text after the command replaces {input}; {label?} is a blank, filled in order, separated by commas; write {{ for {"
+                                )
+                            )
+                            .font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             Menu(tr("插入占位符", "Insert Placeholder")) {
                                 ForEach(Self.placeholders, id: \.self) { placeholder in
@@ -198,30 +213,43 @@ struct CommandEditor: View {
                     case .link:
                         TextField(tr("网址", "Address"), text: $url, prompt: Text("https://www.google.com/search?q={input}"))
                             .font(.body.monospaced())
-                        Text(tr("{input} 换成命令后面写的内容（自动编码），放在 ? 后面。按执行键在浏览器打开，不上屏。只能用 https://。",
-                                "{input} becomes the text after the command (encoded), after the ?. The action key opens it in the browser; nothing is inserted. https:// only."))
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text(
+                            tr(
+                                "{input} 换成命令后面写的内容（自动编码），放在 ? 后面。按执行键在浏览器打开，不上屏。只能用 https://。",
+                                "{input} becomes the text after the command (encoded), after the ?. The action key opens it in the browser; nothing is inserted. https:// only."
+                            )
+                        )
+                        .font(.caption).foregroundStyle(.secondary)
                     case .suggestions:
-                        SuggestionSourceForm(prefix: $prefix, commandLine: $commandLine, query: $query, queryMinChars: $queryMinChars,
-                                             refresh: $refresh, timeout: $timeout, insert: $insert, missingProgram: missingProgram)
+                        SuggestionSourceForm(
+                            prefix: $prefix, commandLine: $commandLine, query: $query, queryMinChars: $queryMinChars,
+                            refresh: $refresh, timeout: $timeout, insert: $insert, missingProgram: missingProgram)
                     case .run, .terminal:
                         TextField(tr("命令", "Command"), text: $commandLine, prompt: Text("python3 -c {input}"))
                             .font(.body.monospaced())
-                        Text(tr("{input} 换成命令后面写的内容，始终是一个参数，不经过 shell（要 shell 就写 zsh -c {input}）。参数里有空格时用引号。",
-                                "{input} becomes the text after the command, always as one argument, never through a shell (for one, write zsh -c {input}). Quote arguments with spaces."))
-                            .font(.caption).foregroundStyle(.secondary)
+                        Text(
+                            tr(
+                                "{input} 换成命令后面写的内容，始终是一个参数，不经过 shell（要 shell 就写 zsh -c {input}）。参数里有空格时用引号。",
+                                "{input} becomes the text after the command, always as one argument, never through a shell (for one, write zsh -c {input}). Quote arguments with spaces."
+                            )
+                        )
+                        .font(.caption).foregroundStyle(.secondary)
                         if type == .run {
-                            Toggle(tr("把内容作为标准输入（命令里不用写 {input}）", "Send the text to standard input (no {input} needed)"),
-                                   isOn: $useStdin)
+                            Toggle(
+                                tr("把内容作为标准输入（命令里不用写 {input}）", "Send the text to standard input (no {input} needed)"),
+                                isOn: $useStdin)
                             Stepper(value: $timeout, in: 1...120, step: 1) {
                                 Text(tr("最多运行 \(Int(timeout)) 秒", "Stop after \(Int(timeout)) s"))
                             }
                         }
                         if let missingProgram {
-                            Label(tr("这台 Mac 上找不到 \(missingProgram)：装好之前，这个命令不会出现在列表里。",
-                                     "\(missingProgram) isn't on this Mac: until it is, the command won't show up in the list."),
-                                  systemImage: "exclamationmark.triangle")
-                                .font(.caption).foregroundStyle(.orange)
+                            Label(
+                                tr(
+                                    "这台 Mac 上找不到 \(missingProgram)：装好之前，这个命令不会出现在列表里。",
+                                    "\(missingProgram) isn't on this Mac: until it is, the command won't show up in the list."),
+                                systemImage: "exclamationmark.triangle"
+                            )
+                            .font(.caption).foregroundStyle(.orange)
                         }
                     }
                     if type != .snippet, type != .suggestions {
@@ -235,9 +263,13 @@ struct CommandEditor: View {
                     }
                 }
                 if type == .run || type == .terminal {
-                    Text(tr("「运行程序」和「在终端运行」会在你的 Mac 上执行命令：只加你自己写的、信得过的。它们只在你按执行键时运行，密码框里不运行。",
-                            "Programs run on your Mac: add only commands you wrote and trust. They run only when you press the action key, never in password fields."))
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(
+                        tr(
+                            "「运行程序」和「在终端运行」会在你的 Mac 上执行命令：只加你自己写的、信得过的。它们只在你按执行键时运行，密码框里不运行。",
+                            "Programs run on your Mac: add only commands you wrote and trust. They run only when you press the action key, never in password fields."
+                        )
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                 } else if type == .suggestions {
                     Text(UIText.suggestionsProgramRuns(on: .mac)).font(.caption).foregroundStyle(.secondary)
                 }
@@ -281,8 +313,9 @@ struct CommandEditor: View {
     private var testRunSection: some View {
         Section {
             HStack {
-                TextField(tr("样例输入", "Sample input"), text: $trial.sample,
-                          prompt: Text(tr("命令后面写的内容，或者选中的文字", "The text after the command, or the selection")))
+                TextField(
+                    tr("样例输入", "Sample input"), text: $trial.sample,
+                    prompt: Text(tr("命令后面写的内容，或者选中的文字", "The text after the command, or the selection")))
                 if trial.outcome == .running {
                     ProgressView().controlSize(.small)
                     Button(tr("取消", "Cancel")) { trial.stop() }
@@ -306,10 +339,14 @@ struct CommandEditor: View {
                 EmptyView()
             }
         } footer: {
-            Text(tr("用样例运行一次，和按执行键一样（同样的时限；terminal 命令在后台运行，10 秒后停下），结果只显示在这里：不上屏，也不打开。",
-                    "Runs it once on the sample, as the action key would (with the same time limit; a terminal command runs in the background and stops after 10 seconds), and shows what it gives here: nothing is inserted or opened."))
-                .font(.caption).foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            Text(
+                tr(
+                    "用样例运行一次，和按执行键一样（同样的时限；terminal 命令在后台运行，10 秒后停下），结果只显示在这里：不上屏，也不打开。",
+                    "Runs it once on the sample, as the action key would (with the same time limit; a terminal command runs in the background and stops after 10 seconds), and shows what it gives here: nothing is inserted or opened."
+                )
+            )
+            .font(.caption).foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -362,8 +399,9 @@ struct CommandEditor: View {
 
     static func preview(_ text: String, now: Date = Date()) -> String {
         let template = SnippetTemplate.parse(text)
-        let values = SnippetValues(input: "‹input›", fields: template.fieldLabels.map { "‹\($0)›" }, clipboard: "‹clipboard›",
-                                   selection: "‹selection›", now: now, timeZone: .current, locale: Locale(identifier: UIText.language))
+        let values = SnippetValues(
+            input: "‹input›", fields: template.fieldLabels.map { "‹\($0)›" }, clipboard: "‹clipboard›",
+            selection: "‹selection›", now: now, timeZone: .current, locale: Locale(identifier: UIText.language))
         let rendered = template.render(values)
         guard let back = rendered.caretBack else { return rendered.text }
         let units = Array(rendered.text.utf16)
@@ -372,7 +410,9 @@ struct CommandEditor: View {
     }
 
     private func checkProgram() async {
-        guard type == .run || type == .terminal || type == .suggestions, let program = CustomCommand.arguments(fromCommandLine: commandLine)?.first, !program.isEmpty else {
+        guard type == .run || type == .terminal || type == .suggestions,
+            let program = CustomCommand.arguments(fromCommandLine: commandLine)?.first, !program.isEmpty
+        else {
             missingProgram = nil
             return
         }
@@ -483,9 +523,11 @@ struct CommandIconPicker: View {
                             icon = name
                             done()
                         } label: {
-                            LightTile(tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22)
-                                .frame(width: 30, height: 30)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(icon == name ? Color.accentColor.opacity(0.25) : .clear))
+                            LightTile(
+                                tile(.symbol(name, fallback: IconToken.custom(CustomCommand(name: "", type: type)).fallback)), size: 22
+                            )
+                            .frame(width: 30, height: 30)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(icon == name ? Color.accentColor.opacity(0.25) : .clear))
                         }
                         .buttonStyle(.plain)
                         .help(name)
@@ -538,19 +580,27 @@ struct CommandColorPicker: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button { color = nil } label: {
+            Button {
+                color = nil
+            } label: {
                 Text(tr("默认", "Default"))
                     .font(.caption)
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .overlay(Capsule().strokeBorder(color == nil ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: color == nil ? 2 : 1))
+                    .overlay(
+                        Capsule().strokeBorder(
+                            color == nil ? Color.accentColor : Color.secondary.opacity(0.4), lineWidth: color == nil ? 2 : 1))
             }
             .buttonStyle(.plain)
             .help(tr("默认", "Default"))
             ForEach(names, id: \.self) { name in
-                Button { color = name } label: { swatch(name) }
-                    .buttonStyle(.plain)
-                    .help(IconToken.Color.named(name).map(UIText.name) ?? name)
-                    .accessibilityLabel(IconToken.Color.named(name).map(UIText.name) ?? name)
+                Button {
+                    color = name
+                } label: {
+                    swatch(name)
+                }
+                .buttonStyle(.plain)
+                .help(IconToken.Color.named(name).map(UIText.name) ?? name)
+                .accessibilityLabel(IconToken.Color.named(name).map(UIText.name) ?? name)
             }
         }
     }

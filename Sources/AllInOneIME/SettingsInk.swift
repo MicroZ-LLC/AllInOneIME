@@ -13,10 +13,11 @@ extension Color {
     static let doneText = ink("DoneText", light: (0.05, 0.43, 0.18), dark: (0.505, 0.788, 0.584))
 
     private static func ink(_ name: String, light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
-        Color(nsColor: NSColor(name: "AllInOneIME" + name) { appearance in
-            let (red, green, blue) = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
-        })
+        Color(
+            nsColor: NSColor(name: "AllInOneIME" + name) { appearance in
+                let (red, green, blue) = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+                return NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+            })
     }
 }
 

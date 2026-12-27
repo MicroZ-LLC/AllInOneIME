@@ -20,12 +20,15 @@ extension AllInOneIMEInputController {
 
     private static func logKeyCopy(_ key: KeyEchoes.Key, of first: KeyEchoes.Key, late: Double) {
         guard key != first else {
-            log.debug("a keyDown came twice; the copy was dropped (\(late, format: .fixed(precision: 1), privacy: .public) ms after its time)")
+            log.debug(
+                "a keyDown came twice; the copy was dropped (\(late, format: .fixed(precision: 1), privacy: .public) ms after its time)")
             return
         }
         let apart = (key.timestamp - first.timestamp) * 1000
-        let characters = key.characters == first.characters ? "the same" : "other", isRepeat = key.isRepeat == first.isRepeat ? "the same" : "other"
-        log.debug("""
+        let characters = key.characters == first.characters ? "the same" : "other",
+            isRepeat = key.isRepeat == first.isRepeat ? "the same" : "other"
+        log.debug(
+            """
             a keyDown came twice: the key tap's, handed over by the app; the copy was dropped (\(late, format: .fixed(precision: 1), privacy: .public) \
             ms after its time; flags \(first.modifiers, format: .hex(includePrefix: true), privacy: .public) at the tap, \
             \(key.modifiers, format: .hex(includePrefix: true), privacy: .public) handed over; times \

@@ -10,7 +10,9 @@ struct MagicKeyRecorderField: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
 
     var body: some View {
-        Button { dialog.startRecording() } label: {
+        Button {
+            dialog.startRecording()
+        } label: {
             content
                 .padding(.horizontal, 10)
                 .frame(height: MagicKeyLayout.recorderHeight)
@@ -18,8 +20,10 @@ struct MagicKeyRecorderField: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tr("魔法键", "Magic key"))
-        .accessibilityValue(dialog.shownChord.map { MagicChord.spokenName($0, language: UIText.language) }
-                            ?? MagicKeyNames.spoken(settings.config.commandTrigger))
+        .accessibilityValue(
+            dialog.shownChord.map { MagicChord.spokenName($0, language: UIText.language) }
+                ?? MagicKeyNames.spoken(settings.config.commandTrigger)
+        )
         .accessibilityHint(MagicKeyPopoverText.fieldHint)
         .help(MagicKeyPopoverText.fieldHint)
         .fixedSize(horizontal: true, vertical: false)

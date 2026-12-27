@@ -12,8 +12,10 @@ public enum WeekStatsMenuBar {
         public var unit: String
         public var days: [Int]
 
-        public init(title: String, percent: String?, trend: WeekStatsText.Trend?, destination: SettingsPlace, spoken: String,
-                    count: String, unit: String, days: [Int]) {
+        public init(
+            title: String, percent: String?, trend: WeekStatsText.Trend?, destination: SettingsPlace, spoken: String,
+            count: String, unit: String, days: [Int]
+        ) {
             (self.title, self.percent, self.trend, self.destination, self.spoken) = (title, percent, trend, destination, spoken)
             (self.count, self.unit, self.days) = (count, unit, days)
         }
@@ -22,9 +24,10 @@ public enum WeekStatsMenuBar {
     public static func row(stats: WeekStats, language: String) -> Row? {
         guard stats.hasCommands else { return nil }
         let text = WeekStatsText(stats.snapshot(for: .current), language: language)
-        return Row(title: text.menuBarTitle, percent: text.comparisonPercent, trend: text.trend, destination: .weekStats,
-                   spoken: [text.menuBarTitle, text.atStatsComparison].compactMap { $0 }.joined(separator: ", "),
-                   count: text.count, unit: text.countUnit, days: text.week.days.filter { !$0.isFuture }.map(\.commandCount))
+        return Row(
+            title: text.menuBarTitle, percent: text.comparisonPercent, trend: text.trend, destination: .weekStats,
+            spoken: [text.menuBarTitle, text.atStatsComparison].compactMap { $0 }.joined(separator: ", "),
+            count: text.count, unit: text.countUnit, days: text.week.days.filter { !$0.isFuture }.map(\.commandCount))
     }
 }
 

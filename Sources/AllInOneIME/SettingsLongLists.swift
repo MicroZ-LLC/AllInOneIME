@@ -52,7 +52,9 @@ struct OwnCommandStage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: compact ? 6 : 8) {
                     if let summary = command.summary, summary != title { StageSummary(summary) }
-                    StillExample(name: command.type == .suggestions ? command.prefix ?? "" : name, sample: CommandExample.of(command), lines: compact ? 2 : 3)
+                    StillExample(
+                        name: command.type == .suggestions ? command.prefix ?? "" : name, sample: CommandExample.of(command),
+                        lines: compact ? 2 : 3)
                     warnings
                 }
                 .padding(.bottom, 12).padding(.trailing, 10)
@@ -72,7 +74,8 @@ struct OwnCommandStage: View {
             Label(UIText.fromAnotherMac(command), systemImage: "desktopcomputer").font(.subheadline).foregroundStyle(Color.warningText)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .firstTextBaseline) {
-                Text(UIText.runsNothingUntilAllowed()).font(.subheadline).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
+                Text(UIText.runsNothingUntilAllowed()).font(.subheadline).foregroundStyle(Color.quietText).fixedSize(
+                    horizontal: false, vertical: true)
                 Spacer()
                 Button(tr("允许", "Allow")) { model.allowCommand(command) }
             }

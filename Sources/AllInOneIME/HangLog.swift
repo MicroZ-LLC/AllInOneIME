@@ -7,8 +7,9 @@ enum HangLog {
         let launch = Date()
         DispatchQueue.global(qos: .utility).async { recordLastCrash(since: launch) }
         return MainActor.assumeIsolated {
-            MainThreadWatchdog(watch: .standard, every: 0.125, report: { line in log.error("\(line, privacy: .public)") },
-                               stalled: { frames in RecentProblems.shared.withLock { $0.record(.hang, stack: frames, at: Date()) } })
+            MainThreadWatchdog(
+                watch: .standard, every: 0.125, report: { line in log.error("\(line, privacy: .public)") },
+                stalled: { frames in RecentProblems.shared.withLock { $0.record(.hang, stack: frames, at: Date()) } })
         }
     }
 
@@ -34,7 +35,8 @@ enum HangLog {
     private static func tell(_ raised: RaisedException) {
         RecentProblems.shared.withLock { $0.record(.exception, name: raised.name, stack: raised.stack, at: Date()) }
         let place = raised.onMain ? "the main thread" : "thread \(raised.thread)"
-        log.error("""
+        log.error(
+            """
             \(raised.uncaught ? "uncaught " : "", privacy: .public)exception \(raised.name, privacy: .public) \
             raised on \(place, privacy: .public): \(raised.reason, privacy: .private)
             """)

@@ -51,8 +51,9 @@ public struct AutocompleteExampleTimeline: Equatable, Sendable {
             return AutocompleteExampleMoment(typedLetters: letters, caretShown: Self.caretShown(time - taken), taken: true)
         }
         let reading = suggestionStarts..<pressStarts
-        return AutocompleteExampleMoment(typedLetters: letters, caretShown: !reading.contains(time) || Self.caretShown(time - suggestionStarts),
-                                         suggestionOpacity: min(max((time - suggestionStarts) / Self.fadeIn, 0), 1), keyPressed: time >= pressStarts)
+        return AutocompleteExampleMoment(
+            typedLetters: letters, caretShown: !reading.contains(time) || Self.caretShown(time - suggestionStarts),
+            suggestionOpacity: min(max((time - suggestionStarts) / Self.fadeIn, 0), 1), keyPressed: time >= pressStarts)
     }
 
     private static func caretShown(_ idle: TimeInterval) -> Bool { Int(idle / blink).isMultiple(of: 2) }

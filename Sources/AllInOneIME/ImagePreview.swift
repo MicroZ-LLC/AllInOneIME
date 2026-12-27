@@ -38,8 +38,10 @@ final class ImagePreview {
     func update() {
         guard let panel, panel.isShowing else { return hide() }
         let model = panel.view.model
-        guard shown != nil || textShown != nil
-              || model.rows.indices.contains(where: { Self.thumbnail(of: model, $0) != nil || model.rows[$0].fullText != nil }) else { return }
+        guard
+            shown != nil || textShown != nil
+                || model.rows.indices.contains(where: { Self.thumbnail(of: model, $0) != nil || model.rows[$0].fullText != nil })
+        else { return }
         guard !updating else { return }
         updating = true
         DispatchQueue.main.async { [weak self] in
@@ -63,16 +65,22 @@ final class ImagePreview {
             return texts[index] != nil
         }
         if let index, let text = texts[index] { return applyText(text, row: index, panel: panel, screen: screen) }
-        let state = ImagePreviewLayout.Panel(frame: panel.frame, hovered: index, chosen: nil, visible: screen.visibleFrame,
-                                             scale: screen.backingScaleFactor)
+        let state = ImagePreviewLayout.Panel(
+            frame: panel.frame, hovered: index, chosen: nil, visible: screen.visibleFrame,
+            scale: screen.backingScaleFactor)
         var files: [Int: (file: URL, thumbnail: String)] = [:]
         let next = ImagePreviewLayout.shown(state, inset: CandidateView.Metrics.padding) { index in
-            guard let path = Self.thumbnail(of: model, index), let kept = keptImage(path), let row = rowFrame(index, in: panel) else { return nil }
+            guard let path = Self.thumbnail(of: model, index), let kept = keptImage(path), let row = rowFrame(index, in: panel) else {
+                return nil
+            }
             files[index] = (kept.file, path)
             return ImagePreviewLayout.ImageRow(pixels: CGSize(width: kept.image.width, height: kept.image.height), top: row.maxY)
         }
         guard let next, let found = files[next.row] else {
-            tell(index.map { "row \($0 + 1) of \(model.rows.count): \(files[$0] == nil ? "no kept image found" : "no room beside the panel")" })
+            tell(
+                index.map {
+                    "row \($0 + 1) of \(model.rows.count): \(files[$0] == nil ? "no kept image found" : "no room beside the panel")"
+                })
             return hide()
         }
         let (file, thumbnail) = found
@@ -80,8 +88,10 @@ final class ImagePreview {
         (shown, textShown) = ((next, file), nil)
         let side = max(next.imageSize.width, next.imageSize.height) * screen.backingScaleFactor
         let key = ImagePreviewImages.Key(file: file, pixels: Int(side.rounded(.up)))
-        tell("row \(next.row + 1) of \(model.rows.count): kept image found, on the panel's "
-             + "\(next.frame.minX >= panel.frame.maxX ? "right" : "left") at \(Int(next.imageSize.width)) × \(Int(next.imageSize.height)) pt")
+        tell(
+            "row \(next.row + 1) of \(model.rows.count): kept image found, on the panel's "
+                + "\(next.frame.minX >= panel.frame.maxX ? "right" : "left") at \(Int(next.imageSize.width)) × \(Int(next.imageSize.height)) pt"
+        )
         if view.decoded != key {
             let asked = CACurrentMediaTime()
             let decoded: @MainActor @Sendable (CGImage) -> Void = { [weak self] image in
@@ -172,9 +182,12 @@ final class ImagePreview {
         let parts = [(panel.view as NSView, panel.frame), (view as NSView, shownFrame)].compactMap { part, frame in
             Self.render(part, appearance: NSAppearance(named: name)).map { ($0, frame.offsetBy(dx: -area.minX, dy: -area.minY)) }
         }
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(area.width * scale), pixelsHigh: Int(area.height * scale),
-                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        guard
+            let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(area.width * scale), pixelsHigh: Int(area.height * scale),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
         rep.size = area.size
         guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
         NSGraphicsContext.saveGraphicsState()
@@ -219,8 +232,9 @@ final class ImagePreviewWindow: NSPanel {
     let preview = ImagePreviewView()
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 200, height: 120), styleMask: [.borderless, .nonactivatingPanel],
-                   backing: .buffered, defer: true)
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 120), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
@@ -277,7 +291,8 @@ final class ImagePreviewView: NSView {
         CandidateView.fillGround(shape, solid: drawsBackground, dark: dark)
         if let image {
             let frame = bounds.insetBy(dx: CandidateView.Metrics.padding, dy: CandidateView.Metrics.padding)
-            let corners = NSBezierPath(roundedRect: frame, xRadius: CandidateView.Metrics.rowRadius, yRadius: CandidateView.Metrics.rowRadius)
+            let corners = NSBezierPath(
+                roundedRect: frame, xRadius: CandidateView.Metrics.rowRadius, yRadius: CandidateView.Metrics.rowRadius)
             NSGraphicsContext.saveGraphicsState()
             corners.addClip()
             NSGraphicsContext.current?.imageInterpolation = .high

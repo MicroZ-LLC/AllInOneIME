@@ -23,7 +23,8 @@ extension AllInOneIMEInputController {
         let selected = client.selectedRange()
         var rects = CaretRects(caret: caretRect(client, selected: selected))
         if selected.location != NSNotFound, selected.location > 0 {
-            rects.previous = onScreen(client.firstRect(forCharacterRange: NSRange(location: selected.location - 1, length: 1), actualRange: nil))
+            rects.previous = onScreen(
+                client.firstRect(forCharacterRange: NSRange(location: selected.location - 1, length: 1), actualRange: nil))
         }
         var line = NSRect.zero
         let attributes = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &line) ?? [:]
@@ -41,7 +42,8 @@ extension AllInOneIMEInputController {
 
     static func onScreen(_ rect: NSRect) -> NSRect? {
         guard rect.height > 1, rect.origin != .zero,
-              NSScreen.screens.contains(where: { $0.frame.intersects(rect.insetBy(dx: -2, dy: -2)) }) else { return nil }
+            NSScreen.screens.contains(where: { $0.frame.intersects(rect.insetBy(dx: -2, dy: -2)) })
+        else { return nil }
         return rect
     }
 

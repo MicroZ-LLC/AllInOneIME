@@ -40,7 +40,9 @@ public enum MagicKeyPalette {
 
     public static func border(dark: Bool) -> RGB { RGB(hex: dark ? 0x8C8C8C : 0x7A7A7A) }
 
-    public static func keyFaces(dark: Bool) -> [RGB] { dark ? [RGB(hex: 0x28282B), RGB(hex: 0x1F1F22)] : [RGB(hex: 0xFFFFFF), RGB(hex: 0xF4F4F5)] }
+    public static func keyFaces(dark: Bool) -> [RGB] {
+        dark ? [RGB(hex: 0x28282B), RGB(hex: 0x1F1F22)] : [RGB(hex: 0xFFFFFF), RGB(hex: 0xF4F4F5)]
+    }
 
     public static func legible(_ color: RGB, on backgrounds: [RGB], minimum: Double, dark: Bool) -> RGB {
         func passes(_ candidate: RGB) -> Bool { backgrounds.allSatisfy { contrast(candidate, $0) >= minimum } }
@@ -49,7 +51,8 @@ public enum MagicKeyPalette {
         var result = color
         for step in 1...20 {
             let t = Double(step) * 0.05
-            result = RGB(red: color.red * (1 - t) + target * t, green: color.green * (1 - t) + target * t, blue: color.blue * (1 - t) + target * t)
+            result = RGB(
+                red: color.red * (1 - t) + target * t, green: color.green * (1 - t) + target * t, blue: color.blue * (1 - t) + target * t)
             if passes(result) { return result }
         }
         return result

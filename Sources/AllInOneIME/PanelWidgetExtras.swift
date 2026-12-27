@@ -8,7 +8,9 @@ struct WeekWidget: View {
     let row: WeekStatsMenuBar.Row
 
     var body: some View {
-        Button { panel.click { panel.sources.openWeekStats() } } label: {
+        Button {
+            panel.click { panel.sources.openWeekStats() }
+        } label: {
             WidgetCard(title: WeekStatsText.sidebarTitle(language: UIText.language), icon: CommandIcons.icon(for: .stats)) {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.panelQuiet)
             } content: {
@@ -75,7 +77,8 @@ struct AutocompleteWidget: View {
                 Text(panel.autocompleteDestination).font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
                     .fixedSize(horizontal: false, vertical: true)
                 if panel.autocompleteReason == nil, let summary = panel.autocompleteSummary {
-                    Text(summary).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text(summary).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(2).fixedSize(
+                        horizontal: false, vertical: true)
                 }
             }
         }
@@ -119,8 +122,9 @@ struct Sparkline: View {
         let bottom = low - (span - (high - low)) / 2
         let inset: CGFloat = 3
         return values.enumerated().map { index, value in
-            CGPoint(x: inset + (size.width - 2 * inset) * CGFloat(index) / CGFloat(values.count - 1),
-                    y: inset + (size.height - 2 * inset) * CGFloat(1 - (value - bottom) / span))
+            CGPoint(
+                x: inset + (size.width - 2 * inset) * CGFloat(index) / CGFloat(values.count - 1),
+                y: inset + (size.height - 2 * inset) * CGFloat(1 - (value - bottom) / span))
         }
     }
 }

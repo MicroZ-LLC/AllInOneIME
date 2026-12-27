@@ -43,8 +43,9 @@ extension SelfTest {
         try? config.write(to: url)
         let model = SettingsModel(configURL: url)
         model.removeContinueIn(.atAgent)
-        check(model.missingContinueChoices.first == .atAgent,
-              "taken out, @agent's agent is offered to add again (\(model.missingContinueChoices.map(\.rawValue)))")
+        check(
+            model.missingContinueChoices.first == .atAgent,
+            "taken out, @agent's agent is offered to add again (\(model.missingContinueChoices.map(\.rawValue)))")
     }
 
     static func testQuestionChat(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
@@ -56,12 +57,16 @@ extension SelfTest {
         ]
         let model = CannedChatModel(answers: answers)
         var started: [String] = [], opened: [String] = [], copied: [String] = [], agentArguments: [[String]] = []
-        let saved = (converter: controller.services.converter, settings: settings, open: controller.openItem, copy: controller.copyText,
-                     agent: controller.services.continueInAgent, installed: controller.services.agentInstalled)
+        let saved = (
+            converter: controller.services.converter, settings: settings, open: controller.openItem, copy: controller.copyText,
+            agent: controller.services.continueInAgent, installed: controller.services.agentInstalled
+        )
         defer {
             controller.commitComposition(client)
-            (controller.services.converter, settings, controller.openItem, controller.copyText, controller.services.continueInAgent, controller.services.agentInstalled)
-                = (saved.converter, saved.settings, saved.open, saved.copy, saved.agent, saved.installed)
+            (
+                controller.services.converter, settings, controller.openItem, controller.copyText, controller.services.continueInAgent,
+                controller.services.agentInstalled
+            ) = (saved.converter, saved.settings, saved.open, saved.copy, saved.agent, saved.installed)
             controller.applySettings()
             controller.composer.setInputMode(settings.defaultInput)
         }
@@ -71,7 +76,9 @@ extension SelfTest {
         controller.services.converter = Converter(loadConfig: { fixed }, appleModel: model)
         controller.openItem = { opened.append($0) }
         controller.copyText = { copied.append($0) }
-        controller.services.continueInAgent = { agentArguments.append($0); started.append($1) }
+        controller.services.continueInAgent = {
+            agentArguments.append($0); started.append($1)
+        }
         controller.services.agentInstalled = { kind, custom in kind == .claude || kind == .gemini || (kind == .custom && !custom.isEmpty) }
         controller.applySettings()
         controller.composer.setInputMode(.english)
@@ -98,16 +105,20 @@ extension SelfTest {
         checkChatRows(panel, round: 1, answer: answers["what is rust"] ?? "")
 
         type("who made", controller, client)
-        check(controller.panelModel().inputText == "who made▏" && controller.composer.phase == .choosing,
-              "typing goes into the next question (\(controller.panelModel().inputText ?? "-"))")
+        check(
+            controller.panelModel().inputText == "who made▏" && controller.composer.phase == .choosing,
+            "typing goes into the next question (\(controller.panelModel().inputText ?? "-"))")
         type(" it", controller, client)
         _ = enter(controller, client)
         check(controller.composer.isQuestionChat && controller.composer.chatRound == 2, "⏎ asks it as round 2")
         guard finishConversion(controller, "@question, round 2") else { return }
         if let request = model.requests.last {
-            check(request.examples.map(\.prompt) == ["what is rust"] && request.examples.map(\.response) == [answers["what is rust"]!]
-                  && request.prompt == "who made it" && request.instructions == Prompt.commandRequest(.question, input: "", config: fixed).system.map(\.text).joined(separator: "\n\n"),
-                  "round 2 is sent as turns: the first question and answer, then the new question, plainly")
+            check(
+                request.examples.map(\.prompt) == ["what is rust"] && request.examples.map(\.response) == [answers["what is rust"]!]
+                    && request.prompt == "who made it"
+                    && request.instructions
+                        == Prompt.commandRequest(.question, input: "", config: fixed).system.map(\.text).joined(separator: "\n\n"),
+                "round 2 is sent as turns: the first question and answer, then the new question, plainly")
         }
         checkChatRows(controller.panelModel(), round: 2, answer: "")
         readmeSnapshot("question-chat", controller, client, in: snapshotDirectory)
@@ -127,42 +138,52 @@ extension SelfTest {
         check(!controller.composer.showsHandoff && controller.composer.chatRound == 2, "⌫ hides it again")
 
         guard followUp("why is it safe") else { return }
-        check(!controller.composer.showsHandoff && controller.panelModel().chat?.title == "Apple Intelligence · 第 3 轮"
-              && controller.panelModel().inputText == "▏", "after round 3 the conversation goes on, no hand-off offered")
+        check(
+            !controller.composer.showsHandoff && controller.panelModel().chat?.title == "Apple Intelligence · 第 3 轮"
+                && controller.panelModel().inputText == "▏", "after round 3 the conversation goes on, no hand-off offered")
         _ = command("\r", code: VirtualKey.returnKey)
         panel = controller.panelModel()
         let choices = controller.composer.handoffChoices
-        check(controller.composer.showsHandoff && (panel.inputText ?? "").hasPrefix("在 Claude 或别的 AI 里接着聊\n1 Claude Code")
-              && panel.footer.hasPrefix("⌥+数字 接着聊"),
-              "⌘⏎: where to go on (\(panel.inputText?.replacingOccurrences(of: "\n", with: " / ") ?? "-") | \(panel.footer))")
-        check(choices == [.claudeCode, .geminiCLI, .claudeWeb, .chatgpt, .copy] && panel.handoff?.choices.map(\.name).prefix(2) == ["Claude Code", "Gemini CLI"]
-              && panel.handoff?.choices.map(\.shortcut) == choices.indices.map { String($0 + 1) },
-              "the agent @agent hands to first, then the other agents installed, then the web and Copy (\(choices.map(\.rawValue)))")
+        check(
+            controller.composer.showsHandoff && (panel.inputText ?? "").hasPrefix("在 Claude 或别的 AI 里接着聊\n1 Claude Code")
+                && panel.footer.hasPrefix("⌥+数字 接着聊"),
+            "⌘⏎: where to go on (\(panel.inputText?.replacingOccurrences(of: "\n", with: " / ") ?? "-") | \(panel.footer))")
+        check(
+            choices == [.claudeCode, .geminiCLI, .claudeWeb, .chatgpt, .copy]
+                && panel.handoff?.choices.map(\.name).prefix(2) == ["Claude Code", "Gemini CLI"]
+                && panel.handoff?.choices.map(\.shortcut) == choices.indices.map { String($0 + 1) },
+            "the agent @agent hands to first, then the other agents installed, then the web and Copy (\(choices.map(\.rawValue)))")
         _ = pump(timeout: 3) { controller.panelModel().detail == nil }
         readmeSnapshot("question-chat-handoff", controller, client, in: snapshotDirectory)
         let kept = QuestionHistoryStore.history.entries.first
-        check(kept?.thread.map(\.question) == ["what is rust", "who made it", "why is it safe"] && kept?.question == "what is rust",
-              "the whole thread is kept under its first question (\(kept?.thread.count ?? 0) rounds)")
+        check(
+            kept?.thread.map(\.question) == ["what is rust", "who made it", "why is it safe"] && kept?.question == "what is rust",
+            "the whole thread is kept under its first question (\(kept?.thread.count ?? 0) rounds)")
 
         if let copy = choices.firstIndex(of: .copy) {
             let inserted = client.inserted.count
             _ = press(controller, client, "", code: keyCodes[Character(String(copy + 1))] ?? 0, flags: .option)
-            check(copied.last?.hasPrefix("**Q:** what is rust\n\n**A:** Rust is") == true && copied.last?.contains("**Q:** why is it safe") == true
-                  && !controller.composer.isComposing && client.inserted.count == inserted,
-                  "⌥\(copy + 1) copies the conversation in Markdown, nothing inserted")
+            check(
+                copied.last?.hasPrefix("**Q:** what is rust\n\n**A:** Rust is") == true
+                    && copied.last?.contains("**Q:** why is it safe") == true
+                    && !controller.composer.isComposing && client.inserted.count == inserted,
+                "⌥\(copy + 1) copies the conversation in Markdown, nothing inserted")
         }
 
         _ = press(controller, client, "@", code: 0x13, flags: .shift)
         type("question", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
         type("1", controller, client)
-        check(controller.composer.showsSavedAnswer && controller.composer.chatRounds.count == 3 && !controller.composer.showsHandoff,
-              "the saved thread shows its 3 rounds, to go on with")
+        check(
+            controller.composer.showsSavedAnswer && controller.composer.chatRounds.count == 3 && !controller.composer.showsHandoff,
+            "the saved thread shows its 3 rounds, to go on with")
         _ = command("\r", code: VirtualKey.returnKey)
         type("go deeper", controller, client)
         _ = press(controller, client, "¡", code: 0x12, flags: .option)
-        check(started.count == 1 && started[0].hasPrefix("**Q:** what is rust") && started[0].hasSuffix("Let's continue this discussion.\n\ngo deeper"),
-              "⌥1 hands it to Claude Code with the follow-up as its first message (nothing started here)")
+        check(
+            started.count == 1 && started[0].hasPrefix("**Q:** what is rust")
+                && started[0].hasSuffix("Let's continue this discussion.\n\ngo deeper"),
+            "⌥1 hands it to Claude Code with the follow-up as its first message (nothing started here)")
         check(agentArguments == [["claude", "--"]], "…started as @agent starts it, `claude -- <conversation>` (\(agentArguments))")
         (settings.agent, settings.agentCommand) = (.custom, ["/bin/echo", "--"])
         controller.applySettings()
@@ -177,18 +198,21 @@ extension SelfTest {
         recall()
         let six = controller.panelModel()
         _ = press(controller, client, "£", code: 0x14, flags: .option)
-        check(controller.composer.handoffChoices.count == 6 && six.handoff?.choices.map(\.name).prefix(2) == ["echo", "Claude Code"]
-              && six.handoff?.choices.last?.name == "复制" && six.footer.hasPrefix("⌥+数字 接着聊") && agentArguments.last == ["gemini", "-i"],
-              "another agent picked: ⌥1 is it, the others after it, ⌥3 starts Gemini CLI as `gemini -i` "
-              + "(\(six.inputText?.replacingOccurrences(of: "\n", with: " / ") ?? "-") | \(six.footer) | \(agentArguments.last ?? []))")
+        check(
+            controller.composer.handoffChoices.count == 6 && six.handoff?.choices.map(\.name).prefix(2) == ["echo", "Claude Code"]
+                && six.handoff?.choices.last?.name == "复制" && six.footer.hasPrefix("⌥+数字 接着聊") && agentArguments.last == ["gemini", "-i"],
+            "another agent picked: ⌥1 is it, the others after it, ⌥3 starts Gemini CLI as `gemini -i` "
+                + "(\(six.inputText?.replacingOccurrences(of: "\n", with: " / ") ?? "-") | \(six.footer) | \(agentArguments.last ?? []))")
         recall()
         _ = press(controller, client, "¡", code: 0x12, flags: .option)
-        check(agentArguments.last == ["/bin/echo", "--"] && started.last?.hasSuffix("Let's continue this discussion.") == true,
-              "…and ⌥1 gives the custom agent the conversation as its last argument (\(agentArguments.last ?? []))")
+        check(
+            agentArguments.last == ["/bin/echo", "--"] && started.last?.hasSuffix("Let's continue this discussion.") == true,
+            "…and ⌥1 gives the custom agent the conversation as its last argument (\(agentArguments.last ?? []))")
         settings.questionContinueIn = [.chatgpt, .atAgent, .copy]
         controller.applySettings()
-        check(controller.composer.handoffChoices == [.chatgpt, .customAgent, .copy],
-              "a list with @agent's agent offers the agent picked in its place (\(controller.composer.handoffChoices.map(\.rawValue)))")
+        check(
+            controller.composer.handoffChoices == [.chatgpt, .customAgent, .copy],
+            "a list with @agent's agent offers the agent picked in its place (\(controller.composer.handoffChoices.map(\.rawValue)))")
         settings.questionContinueIn = nil
         (settings.agent, settings.agentCommand) = (.claude, [])
         controller.applySettings()
@@ -201,11 +225,14 @@ extension SelfTest {
         check(controller.composer.isQuestionChat && controller.composer.chatRound == 1, "⌫ with nothing typed goes back a round")
         let before = client.inserted.count
         _ = enter(controller, client)
-        check(client.inserted.count == before && controller.composer.isQuestionChat && controller.composer.chatRound == 1,
-              "⏎ with nothing typed inserts nothing, the conversation stays")
+        check(
+            client.inserted.count == before && controller.composer.isQuestionChat && controller.composer.chatRound == 1,
+            "⏎ with nothing typed inserts nothing, the conversation stays")
         type("half typed", controller, client)
         _ = shiftEnter(controller, client)
-        check(client.inserted.last == answers["what is rust"] && !controller.composer.isComposing, "⇧⏎ inserts the latest answer, the half-typed question dropped")
+        check(
+            client.inserted.last == answers["what is rust"] && !controller.composer.isComposing,
+            "⇧⏎ inserts the latest answer, the half-typed question dropped")
 
         let long = String(repeating: "This answer goes on and on to fill the model's small context. ", count: 30)
         let small = CannedChatModel(contextSize: 1800, answers: ["one": long, "two": long, "three": long])
@@ -215,8 +242,9 @@ extension SelfTest {
         guard finishConversion(controller, "a long answer, round 1") else { return }
         guard followUp("two"), followUp("three") else { return }
         _ = pump(timeout: 8) { (controller.panelModel().detail ?? "").contains("前面几轮已缩短") }
-        check(controller.lastShortened && (controller.panelModel().detail ?? "").contains("前面几轮已缩短"),
-              "earlier rounds shortened to fit, said in the footer (\(controller.panelModel().detail ?? "-"))")
+        check(
+            controller.lastShortened && (controller.panelModel().detail ?? "").contains("前面几轮已缩短"),
+            "earlier rounds shortened to fit, said in the footer (\(controller.panelModel().detail ?? "-"))")
         CandidatePanel.shared.show(controller.panelModel(), anchor: client.caretRect)
         let height = CandidatePanel.shared.frame.height
         let half = floor((CandidatePanel.screen(for: client.caretRect)?.visibleFrame.height ?? 900) / 2)
@@ -234,8 +262,12 @@ extension SelfTest {
             panel.show(streaming, anchor: anchor)
         }
         func wheel(_ points: Int32) {
-            guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: points, wheel2: 0,
-                                      wheel3: 0).flatMap(NSEvent.init(cgEvent:)) else { return }
+            guard
+                let event = CGEvent(
+                    scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: points, wheel2: 0,
+                    wheel3: 0
+                ).flatMap(NSEvent.init(cgEvent:))
+            else { return }
             panel.view.scrollWheel(with: event)
         }
         defer { panel.hide() }
@@ -245,13 +277,15 @@ extension SelfTest {
         wheel(120)
         let up = panel.view.rowsShift
         comeIn(more)
-        check(end > 0 && up < end && panel.view.rowsShift == up,
-              "scrolled up, the conversation stays put while the answer comes in (\(Int(end)) → \(Int(up)) → \(Int(panel.view.rowsShift)))")
+        check(
+            end > 0 && up < end && panel.view.rowsShift == up,
+            "scrolled up, the conversation stays put while the answer comes in (\(Int(end)) → \(Int(up)) → \(Int(panel.view.rowsShift)))")
         wheel(-100_000)
         let bottom = panel.view.rowsShift
         comeIn(more)
-        check(bottom > end && panel.view.rowsShift > bottom,
-              "at the bottom, it follows the answer's end (\(Int(bottom)) → \(Int(panel.view.rowsShift)))")
+        check(
+            bottom > end && panel.view.rowsShift > bottom,
+            "at the bottom, it follows the answer's end (\(Int(bottom)) → \(Int(panel.view.rowsShift)))")
     }
 
     static func checkChatRows(_ panel: PanelModel, round: Int, answer: String) {
@@ -259,27 +293,31 @@ extension SelfTest {
             [.question(badge: "你", prefix: "问：", round: round), .answer(badge: "AI", prefix: "答：")]
         }
         guard round == 2 else {
-            check(panel.transcript && panel.rows.map(\.said) == ["what is rust", answer] && panel.rows.map(\.chatLine) == pair(nil)
-                  && panel.highlighted == nil && panel.chat?.title == "Apple Intelligence" && panel.chat?.inserts == 1,
-                  "round 1: 你 and the question, AI and its answer, no row highlighted (the next question's line is), ⇧⏎'s mark "
-                  + "on the answer (\(panel.rows.map(\.text)) | \(panel.chat?.title ?? "-"))")
-            check(panel.inputText == "▏" && panel.chat?.placeholder == "接着问…" && panel.footer == "⏎ 追问 · ⇧⏎ 上屏 · 1 选 · Esc 关闭",
-                  "the next question's line, 接着问… while empty; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
+            check(
+                panel.transcript && panel.rows.map(\.said) == ["what is rust", answer] && panel.rows.map(\.chatLine) == pair(nil)
+                    && panel.highlighted == nil && panel.chat?.title == "Apple Intelligence" && panel.chat?.inserts == 1,
+                "round 1: 你 and the question, AI and its answer, no row highlighted (the next question's line is), ⇧⏎'s mark "
+                    + "on the answer (\(panel.rows.map(\.text)) | \(panel.chat?.title ?? "-"))")
+            check(
+                panel.inputText == "▏" && panel.chat?.placeholder == "接着问…" && panel.footer == "⏎ 追问 · ⇧⏎ 上屏 · 1 选 · Esc 关闭",
+                "the next question's line, 接着问… while empty; the footer's keys (\(panel.inputText ?? "-") | \(panel.footer))")
             return
         }
-        check(panel.rows.map(\.chatLine) == pair("第 1 轮") + pair("第 2 轮") && panel.rows.count == 4
-              && panel.rows[0].kind == .original && panel.rows[1].kind == .original && panel.rows[3].kind == .translation
-              && panel.highlighted == nil && panel.rows[0].pickable == false && panel.chat?.current == 2 && panel.chat?.inserts == 3
-              && panel.chat?.earlier == "↑ 第 1 轮" && panel.chat?.title == "Apple Intelligence · 第 2 轮",
-              "round 2: the whole conversation, each round's name, the earlier one dimmed, no row highlighted; questions aren't picked")
+        check(
+            panel.rows.map(\.chatLine) == pair("第 1 轮") + pair("第 2 轮") && panel.rows.count == 4
+                && panel.rows[0].kind == .original && panel.rows[1].kind == .original && panel.rows[3].kind == .translation
+                && panel.highlighted == nil && panel.rows[0].pickable == false && panel.chat?.current == 2 && panel.chat?.inserts == 3
+                && panel.chat?.earlier == "↑ 第 1 轮" && panel.chat?.title == "Apple Intelligence · 第 2 轮",
+            "round 2: the whole conversation, each round's name, the earlier one dimmed, no row highlighted; questions aren't picked")
     }
 
     static func testChatHighlightInView(_ model: PanelModel, anchor: NSRect) {
         let panel = CandidatePanel.shared
         panel.show(model, anchor: anchor)
         let view = panel.view, clip = view.rowsClip ?? view.bounds
-        check(view.rowFrame(2).map { $0.midY >= clip.minY && $0.midY <= clip.maxY } == true,
-              "round 1's answer highlighted is scrolled into view (shift \(Int(view.rowsShift)))")
+        check(
+            view.rowFrame(2).map { $0.midY >= clip.minY && $0.midY <= clip.maxY } == true,
+            "round 1's answer highlighted is scrolled into view (shift \(Int(view.rowsShift)))")
     }
 
     static func testChatSizedToItsRound(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
@@ -291,8 +329,9 @@ extension SelfTest {
         let current = model.chat.flatMap { view.rowFrame($0.current) }
         let peek = CandidateView.ChatMetrics.fadeHeight
         let below = current.map { $0.minY - (view.rowsClip?.minY ?? -100) } ?? -100
-        check(view.rowsShift > 0 && below > -0.5 && below < peek + 0.5,
-              "the panel is sized to round 2, round 1 above it out of view (shift \(Int(view.rowsShift)), "
-              + "round 2 at \(Int(current?.minY ?? -1)), rows from \(Int(view.rowsClip?.minY ?? -1)))")
+        check(
+            view.rowsShift > 0 && below > -0.5 && below < peek + 0.5,
+            "the panel is sized to round 2, round 1 above it out of view (shift \(Int(view.rowsShift)), "
+                + "round 2 at \(Int(current?.minY ?? -1)), rows from \(Int(view.rowsClip?.minY ?? -1)))")
     }
 }

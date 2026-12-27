@@ -56,9 +56,11 @@ public final class MainThreadWatchdog: Sendable {
     private let stack: MainThreadStack
 
     @MainActor
-    public init(watch: StallWatch, every interval: TimeInterval = 1,
-                clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                report: @escaping @Sendable (String) -> Void, stalled: @escaping @Sendable ([String]) -> Void = { _ in }) {
+    public init(
+        watch: StallWatch, every interval: TimeInterval = 1,
+        clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        report: @escaping @Sendable (String) -> Void, stalled: @escaping @Sendable ([String]) -> Void = { _ in }
+    ) {
         self.watch = OSAllocatedUnfairLock(initialState: watch)
         timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.allinoneime.inputmethod.main-watchdog", qos: .utility))
         (self.clock, self.report, self.stalled, stack) = (clock, report, stalled, MainThreadStack())
@@ -69,12 +71,15 @@ public final class MainThreadWatchdog: Sendable {
     }
 
     @MainActor
-    public convenience init(limit: TimeInterval = 2, again: [TimeInterval] = [], brief: TimeInterval? = nil,
-                            every interval: TimeInterval = 1,
-                            clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                            report: @escaping @Sendable (String) -> Void, stalled: @escaping @Sendable ([String]) -> Void = { _ in }) {
-        self.init(watch: StallWatch(limit: limit, again: again, brief: brief), every: interval, clock: clock, report: report,
-                  stalled: stalled)
+    public convenience init(
+        limit: TimeInterval = 2, again: [TimeInterval] = [], brief: TimeInterval? = nil,
+        every interval: TimeInterval = 1,
+        clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        report: @escaping @Sendable (String) -> Void, stalled: @escaping @Sendable ([String]) -> Void = { _ in }
+    ) {
+        self.init(
+            watch: StallWatch(limit: limit, again: again, brief: brief), every: interval, clock: clock, report: report,
+            stalled: stalled)
     }
 
     deinit { timer.cancel() }

@@ -37,9 +37,12 @@ final class PanelContrastBackdrop: NSView {
         let colors: [NSColor] = [.systemPink, .systemGreen, .systemYellow, .systemTeal, .white]
         for line in 0..<30 {
             let code = "    let value\(line) = makeSomething(named: \"sample\", count: \(line * 7)) // \(line)"
-            code.draw(at: NSPoint(x: 8, y: CGFloat(line) * 15),
-                      withAttributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular),
-                                       .foregroundColor: colors[line % colors.count]])
+            code.draw(
+                at: NSPoint(x: 8, y: CGFloat(line) * 15),
+                withAttributes: [
+                    .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .regular),
+                    .foregroundColor: colors[line % colors.count],
+                ])
         }
     }
 
@@ -48,8 +51,10 @@ final class PanelContrastBackdrop: NSView {
         for index in 0..<4000 {
             let shade = CGFloat((index * 37) % 100) / 100
             NSColor(white: shade, alpha: 0.5).setFill()
-            NSRect(x: CGFloat((index * 131) % Int(bounds.width)), y: CGFloat((index * 71) % Int(bounds.height)),
-                   width: 6, height: 6).fill()
+            NSRect(
+                x: CGFloat((index * 131) % Int(bounds.width)), y: CGFloat((index * 71) % Int(bounds.height)),
+                width: 6, height: 6
+            ).fill()
         }
     }
 }

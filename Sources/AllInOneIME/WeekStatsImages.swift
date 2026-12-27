@@ -36,17 +36,21 @@ enum WeekStatsImages {
 
     private static func settings(_ name: String, _ output: URL, _ appearance: NSAppearance.Name) {
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
-        SettingsImage.render(model, page: .week, to: output.appendingPathComponent(name + ".png"), appearance: appearance,
-                             settle: settle)
+        SettingsImage.render(
+            model, page: .week, to: output.appendingPathComponent(name + ".png"), appearance: appearance,
+            settle: settle)
     }
 
-    private static func share(_ name: String, _ store: WeekStatsStore, _ output: URL, _ appearance: NSAppearance.Name,
-                              hideNames: Bool = true) {
+    private static func share(
+        _ name: String, _ store: WeekStatsStore, _ output: URL, _ appearance: NSAppearance.Name,
+        hideNames: Bool = true
+    ) {
         let url = output.appendingPathComponent(name + ".png")
         do {
-            let png = try WeekStatsShareImage.render(week: store.stats.snapshot(for: .current), language: UIText.language,
-                                                     hideOwnCommandNames: hideNames, appearance: appearance == .darkAqua ? .dark : .light,
-                                                     icon: WeekStatsSamples.icon)
+            let png = try WeekStatsShareImage.render(
+                week: store.stats.snapshot(for: .current), language: UIText.language,
+                hideOwnCommandNames: hideNames, appearance: appearance == .darkAqua ? .dark : .light,
+                icon: WeekStatsSamples.icon)
             try png.write(to: url)
             print("  \(url.path)")
         } catch {
@@ -54,8 +58,10 @@ enum WeekStatsImages {
         }
     }
 
-    private static func menuBar(_ name: String, _ store: WeekStatsStore, _ output: URL, _ appearance: NSAppearance.Name,
-                                chinese: Bool) {
+    private static func menuBar(
+        _ name: String, _ store: WeekStatsStore, _ output: URL, _ appearance: NSAppearance.Name,
+        chinese: Bool
+    ) {
         let stand = PanelStandIns()
         stand.sample(chinese: chinese)
         var sources = stand.sources
@@ -95,8 +101,9 @@ enum WeekStatsImages {
         composer.commands = Command.catalog([])
         composer.setInputMode(.english)
         for character in "@stats" { _ = composer.handleKeyDown(KeyEvent(keyCode: 0, characters: String(character))) }
-        let presenter = PanelPresenter(config: .default, language: UIText.language,
-                                       weekStats: { store.stats.snapshot(for: .current) })
+        let presenter = PanelPresenter(
+            config: .default, language: UIText.language,
+            weekStats: { store.stats.snapshot(for: .current) })
         CandidatePanel.shared.appearance = NSAppearance(named: appearance)
         let model = presenter.model(for: composer)
         CandidatePanel.shared.show(model, anchor: NSRect(x: 240, y: 640, width: 2, height: 20))
@@ -133,8 +140,10 @@ enum WeekStatsSamples {
         let store = WeekStatsStore(applicationSupportDirectory: folder, now: { clock.now }, calendar: calendar)
         let stats = store.stats
         stats.clearHistory()
-        let apps = ["com.apple.mail", "com.apple.notes", "com.tinyspeck.slackmacgap", "com.tencent.xinwechat",
-                    "com.apple.safari", "com.microsoft.vscode", "com.apple.terminal", "notion.id"]
+        let apps = [
+            "com.apple.mail", "com.apple.notes", "com.tinyspeck.slackmacgap", "com.tencent.xinwechat",
+            "com.apple.safari", "com.microsoft.vscode", "com.apple.terminal", "notion.id",
+        ]
         var app = 0
         func run(_ id: String, _ source: WeekStats.CommandSource, ai: Bool, times: Int, on day: Int, in fixed: Int? = nil) {
             clock.now = calendar.date(byAdding: .day, value: day - 4, to: friday) ?? friday

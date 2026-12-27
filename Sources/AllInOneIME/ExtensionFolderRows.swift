@@ -13,8 +13,9 @@ extension SettingsModel {
         }
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         changePassword(of: bundle) {
-            await KeychainPassword.save(value, account: ExtensionBundle.Preference.keychainAccount(bundle: bundle.name, name: preference.name),
-                                        label: "AllInOneIME: \(bundle.title) – \(preference.title)")
+            await KeychainPassword.save(
+                value, account: ExtensionBundle.Preference.keychainAccount(bundle: bundle.name, name: preference.name),
+                label: "AllInOneIME: \(bundle.title) – \(preference.title)")
         }
     }
 
@@ -53,17 +54,21 @@ struct ExtensionFolderRows: View {
     }
 
     var body: some View {
-        let shown = Shown(folders: model.extensionFolders, files: model.extensionIndex.commands.map(\.file),
-                          bundles: model.extensionIndex.bundles.map(\.folder))
+        let shown = Shown(
+            folders: model.extensionFolders, files: model.extensionIndex.commands.map(\.file),
+            bundles: model.extensionIndex.bundles.map(\.folder))
         Group {
             ForEach(folded.bringing, id: \.path) { folder in folderRow(folder) }
             if !folded.others.isEmpty {
                 DisclosureGroup(isExpanded: $showsOthers) {
                     ForEach(folded.others, id: \.path) { folder in folderRow(folder) }
                 } label: {
-                    Label(folded.others.count == 1 ? tr("另外 1 个文件夹没有新命令", "1 more folder with no new commands")
-                              : tr("另外 \(folded.others.count) 个文件夹没有新命令", "\(folded.others.count) more folders with no new commands"),
-                          systemImage: "folder").foregroundStyle(Color.quietText)
+                    Label(
+                        folded.others.count == 1
+                            ? tr("另外 1 个文件夹没有新命令", "1 more folder with no new commands")
+                            : tr("另外 \(folded.others.count) 个文件夹没有新命令", "\(folded.others.count) more folders with no new commands"),
+                        systemImage: "folder"
+                    ).foregroundStyle(Color.quietText)
                 }
                 .disclosureGroupStyle(RowDisclosureStyle())
             }
@@ -77,7 +82,11 @@ struct ExtensionFolderRows: View {
         var folded = Folded()
         for folder in shown.folders {
             let root = folder.url.resolvingSymlinksInPath().path + "/"
-            if !folder.hidden, files.contains(where: { $0.hasPrefix(root) }) { folded.bringing.append(folder) } else { folded.others.append(folder) }
+            if !folder.hidden, files.contains(where: { $0.hasPrefix(root) }) {
+                folded.bringing.append(folder)
+            } else {
+                folded.others.append(folder)
+            }
         }
         return folded
     }

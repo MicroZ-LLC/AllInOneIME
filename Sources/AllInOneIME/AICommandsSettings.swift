@@ -39,10 +39,14 @@ struct AICommandsList: View {
         Button(tr("＋ 新的 AI 命令", "＋ New AI Command")) { edit(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
             .buttonStyle(.link)
             .onAppear {
-                if open == nil, let id = model.route.aiCommand ?? Self.openedForImage, let row = rows.first(where: { $0.id == id }) { edit(row) }
+                if open == nil, let id = model.route.aiCommand ?? Self.openedForImage, let row = rows.first(where: { $0.id == id }) {
+                    edit(row)
+                }
             }
-            .confirmationDialog(tr("移除这个命令？", "Remove this command?"),
-                                isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {
+            .confirmationDialog(
+                tr("移除这个命令？", "Remove this command?"),
+                isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })
+            ) {
                 Button(tr("移除", "Remove"), role: .destructive) {
                     if let command = toDelete { model.deleteCommand(named: command.name, shown: command) }
                     (toDelete, open) = (nil, nil)

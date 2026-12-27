@@ -29,8 +29,10 @@ enum PanelShowcase {
             let height = NSScreen.screens[0].frame.height
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            task.arguments = ["-x", "-R", "\(Int(backdrop.minX)),\(Int(height - backdrop.maxY)),\(Int(backdrop.width)),\(Int(backdrop.height))",
-                              output.appendingPathComponent(name).path]
+            task.arguments = [
+                "-x", "-R", "\(Int(backdrop.minX)),\(Int(height - backdrop.maxY)),\(Int(backdrop.width)),\(Int(backdrop.height))",
+                output.appendingPathComponent(name).path,
+            ]
             try? task.run()
             task.waitUntilExit()
             print("  \(output.appendingPathComponent(name).path)")
@@ -52,9 +54,11 @@ enum PanelShowcase {
                 let rows = (chinese ? ["我们", "我门", "握们", "沃们", "卧"] : ["we", "well", "were", "went", "west"]).enumerated().map {
                     PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
                 }
-                CandidatePanel.shared.show(PanelModel(rows: rows, highlighted: 1, footer: footer,
-                                                      detail: chinese ? "第 1 页" : "page 1", horizontal: true),
-                                           anchor: line)
+                CandidatePanel.shared.show(
+                    PanelModel(
+                        rows: rows, highlighted: 1, footer: footer,
+                        detail: chinese ? "第 1 页" : "page 1", horizontal: true),
+                    anchor: line)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
@@ -75,8 +79,10 @@ enum PanelShowcase {
         SettingsModel.looksUpKeys = false
         let menus: [(page: SettingsPage, item: String, file: String, setUp: (SettingsModel) -> Void)] = [
             (.interface, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
-            (.notes, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
-             { $0.config.notes = NoteSettings(destination: .folder, folder: "~/Vault/Inbox") }),
+            (
+                .notes, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
+                { $0.config.notes = NoteSettings(destination: .folder, folder: "~/Vault/Inbox") }
+            ),
         ]
         func capture(_ index: Int) {
             guard index < menus.count else {
@@ -107,14 +113,16 @@ enum PanelShowcase {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                 MainActor.assumeIsolated {
                     guard let view = window.contentView,
-                          let button = popUps(in: view).first(where: { $0.title == menu.item }) else {
+                        let button = popUps(in: view).first(where: { $0.title == menu.item })
+                    else {
                         print("  no menu with \(menu.item) found")
                         window.close()
                         plain.close()
                         return capture(index + 1)
                     }
-                    button.scrollToVisible(button.bounds.insetBy(dx: 0, dy: -60).offsetBy(dx: 0, dy: button.isFlipped ? 340 : -340)
-                        .union(button.bounds))
+                    button.scrollToVisible(
+                        button.bounds.insetBy(dx: 0, dy: -60).offsetBy(dx: 0, dy: button.isFlipped ? 340 : -340)
+                            .union(button.bounds))
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                         MainActor.assumeIsolated {
                             let height = NSScreen.screens[0].frame.height
@@ -124,7 +132,9 @@ enum PanelShowcase {
                                 Thread.sleep(forTimeInterval: 1.0)
                                 let task = Process()
                                 task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-                                task.arguments = ["-x", "-R", "\(Int(shot.minX)),\(Int(height - shot.maxY)),\(Int(shot.width)),\(Int(shot.height))", path]
+                                task.arguments = [
+                                    "-x", "-R", "\(Int(shot.minX)),\(Int(height - shot.maxY)),\(Int(shot.width)),\(Int(shot.height))", path,
+                                ]
                                 try? task.run()
                                 task.waitUntilExit()
                                 print("  \(path)")
@@ -146,9 +156,12 @@ enum PanelShowcase {
         let chinese: Bool
         var body: some View {
             ZStack {
-                LinearGradient(colors: [Color(red: 0.98, green: 0.6, blue: 0.3), Color(red: 0.92, green: 0.3, blue: 0.45),
-                                        Color(red: 0.6, green: 0.3, blue: 0.9), Color(red: 0.25, green: 0.55, blue: 0.95)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.98, green: 0.6, blue: 0.3), Color(red: 0.92, green: 0.3, blue: 0.45),
+                        Color(red: 0.6, green: 0.3, blue: 0.9), Color(red: 0.25, green: 0.55, blue: 0.95),
+                    ],
+                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 VStack(alignment: .leading, spacing: 14) {
                     Text(chinese ? "第四季度计划" : "Q4 Planning").font(.system(size: 44, weight: .heavy))
                     Text("• " + (chinese ? "上线新手引导" : "Ship the onboarding flow")).font(.system(size: 24, weight: .semibold))
@@ -171,7 +184,8 @@ enum SettingsPageImages {
         if options.contains("magickey-images") { MagicKeyImages.run(output: output, chinese: chinese, dark: dark, language: value("lang")) }
         if options.contains("sidebar-images") { SettingsSidebarImages.run(output: output, chinese: chinese, dark: dark) }
         if let step = value("start").flatMap(Int.init) { StartImages.run(output: output, step: step, chinese: chinese, dark: dark) }
-        run(output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
+        run(
+            output: output, chinese: chinese, dark: dark, extensions: value("extensions"), update: value("update"),
             agent: value("agent"), doctor: value("doctor"), lists: options,
             width: value("width").flatMap(Double.init).map { CGFloat($0) } ?? 880)
     }
@@ -181,8 +195,10 @@ enum SettingsPageImages {
         WeekStatsShared.use(WeekStatsSamples.store(in: folder.appendingPathComponent("week-stats")), icons: WeekStatsSamples.icon)
     }
 
-    static func run(output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
-                    agent: String? = nil, doctor: String? = nil, lists: [String] = [], width: CGFloat = 880) -> Never {
+    static func run(
+        output: URL, chinese: Bool, dark: Bool, extensions: String? = nil, update: String? = nil,
+        agent: String? = nil, doctor: String? = nil, lists: [String] = [], width: CGFloat = 880
+    ) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -238,11 +254,15 @@ enum SettingsPageImages {
         let fine = SelfTest.sampleAssistant(rig, fine: true)
         fine.dismissPreview()
         model.sessionAvailability = [.claude: .ready, .codex: .ready, .antigravity: .signedOut, .kiro: .ready]
-        func render(_ page: SettingsPage, _ name: String, assistant: AssistantModel = fine, query: String = "",
-                    troubleshoot: Bool = false) {
-            SettingsImage.render(model, page: page, assistant: assistant, query: query, troubleshoot: troubleshoot,
-                                 to: output.appendingPathComponent("settings-\(name).png"),
-                                 appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+        func render(
+            _ page: SettingsPage, _ name: String, assistant: AssistantModel = fine, query: String = "",
+            troubleshoot: Bool = false
+        ) {
+            SettingsImage.render(
+                model, page: page, assistant: assistant, query: query, troubleshoot: troubleshoot,
+                to: output.appendingPathComponent("settings-\(name).png"),
+                appearance: dark ? .darkAqua : .aqua, width: width
+            ) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         useLongLists(lists, in: model)
         SettingsList.writeOrExit(to: output.appendingPathComponent("settings.json"))
@@ -257,7 +277,9 @@ enum SettingsPageImages {
         model.config.clipboardHistoryLimit = 50
         model.config.iCloudSync.learnedWords = false
         model.config.notifiesUpdates = false
-        for (page, name) in [(SettingsPage.common, "restore-default-common"), (.interface, "restore-default-interface")] { render(page, name) }
+        for (page, name) in [(SettingsPage.common, "restore-default-common"), (.interface, "restore-default-interface")] {
+            render(page, name)
+        }
         render(.about, "restore-default-about")
         model.config.useSelection = false
         render(.advanced, "restore-default-advanced")
@@ -285,34 +307,45 @@ enum SettingsPageImages {
         render(.ai, "problem", assistant: troubled)
         render(.about, "troubleshoot", assistant: troubled, troubleshoot: true)
         rig.restore()
-        SettingsImage.render(model, page: .privacy, assistant: fine, learned: true, to: output.appendingPathComponent("settings-learned.png"),
-                             appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+        SettingsImage.render(
+            model, page: .privacy, assistant: fine, learned: true, to: output.appendingPathComponent("settings-learned.png"),
+            appearance: dark ? .darkAqua : .aqua
+        ) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         model.forgetAllLearned()
-        SettingsImage.render(model, page: .privacy, assistant: fine, learned: true,
-                             to: output.appendingPathComponent("settings-learned-empty.png"),
-                             appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+        SettingsImage.render(
+            model, page: .privacy, assistant: fine, learned: true,
+            to: output.appendingPathComponent("settings-learned-empty.png"),
+            appearance: dark ? .darkAqua : .aqua
+        ) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         try? FileManager.default.removeItem(at: learnedSamples)
         try? FileManager.default.removeItem(at: samples)
         let (provider, cli) = (model.config.provider, model.config.questionBackend)
         model.showKeys([.openai: .keychain, .anthropic: .none, .gemini: .none], endings: [.openai: "a1b2"])
-        for (shown, sheet, name) in [(Provider.openai, nil, "key-saved"), (.gemini, nil, "key-missing"), (.bedrock, Provider.gemini, "key-sheet")] {
+        for (shown, sheet, name) in [
+            (Provider.openai, nil, "key-saved"), (.gemini, nil, "key-missing"), (.bedrock, Provider.gemini, "key-sheet"),
+        ] {
             model.config.ai = .provider(shown)
-            SettingsImage.render(model, page: .ai, keySheet: sheet, to: output.appendingPathComponent("settings-provider-\(name).png"),
-                                 appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+            SettingsImage.render(
+                model, page: .ai, keySheet: sheet, to: output.appendingPathComponent("settings-provider-\(name).png"),
+                appearance: dark ? .darkAqua : .aqua
+            ) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         (model.config.provider, model.config.questionBackend) = (provider, cli)
         AWSProfileSamples.render(model, to: output, appearance: dark ? .darkAqua : .aqua)
         for input in model.config.inputs {
-            SettingsImage.render(model, page: .inputAndKeys, inputTab: input,
-                                 to: output.appendingPathComponent("settings-input-\(input.rawValue).png"),
-                                 appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+            SettingsImage.render(
+                model, page: .inputAndKeys, inputTab: input,
+                to: output.appendingPathComponent("settings-input-\(input.rawValue).png"),
+                appearance: dark ? .darkAqua : .aqua
+            ) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         renderCommandEditor(to: output, chinese: chinese, appearance: dark ? .darkAqua : .aqua)
         exit(0)
     }
 
     private static func useAgent(_ agent: String, in model: SettingsModel) {
-        let (kind, command) = agent.firstIndex(of: ":").map { (String(agent[..<$0]), String(agent[agent.index(after: $0)...])) }
+        let (kind, command) =
+            agent.firstIndex(of: ":").map { (String(agent[..<$0]), String(agent[agent.index(after: $0)...])) }
             ?? (agent, "")
         model.config.agent = AgentKind(rawValue: kind) ?? .claude
         model.config.agentCommand = CustomCommand.arguments(fromCommandLine: command) ?? []
@@ -340,26 +373,38 @@ enum SettingsPageImages {
     }
 
     static func renderCommandEditor(to output: URL, chinese: Bool, appearance: NSAppearance.Name) {
-        let shout = CustomCommand(name: "shout", type: .run, summary: chinese ? "转成大写" : "Uppercase", argv: ["tr", "a-z", "A-Z"],
-                                  stdin: CustomCommand.placeholder + "\n", icon: "bolt", color: "purple")
-        render(CommandEditor(edit: CommandEdit(index: 0, command: shout), others: [], sample: "hello, world",
-                             trial: .passed("HELLO, WORLD")) { _ in true },
-               size: NSSize(width: 560, height: 600), to: output.appendingPathComponent("settings-command-editor.png"), appearance: appearance)
-        let polite = CustomCommand(name: "polite", type: .prompt, summary: chinese ? "礼貌回复" : "Polite reply",
-                                   prompt: "Write a short, polite reply to the user's message.", icon: "🙏", color: "teal")
+        let shout = CustomCommand(
+            name: "shout", type: .run, summary: chinese ? "转成大写" : "Uppercase", argv: ["tr", "a-z", "A-Z"],
+            stdin: CustomCommand.placeholder + "\n", icon: "bolt", color: "purple")
+        render(
+            CommandEditor(
+                edit: CommandEdit(index: 0, command: shout), others: [], sample: "hello, world",
+                trial: .passed("HELLO, WORLD")
+            ) { _ in true },
+            size: NSSize(width: 560, height: 600), to: output.appendingPathComponent("settings-command-editor.png"), appearance: appearance)
+        let polite = CustomCommand(
+            name: "polite", type: .prompt, summary: chinese ? "礼貌回复" : "Polite reply",
+            prompt: "Write a short, polite reply to the user's message.", icon: "🙏", color: "teal")
         var config = Config.default
         config.provider = .anthropic
-        render(CommandEditor(edit: CommandEdit(index: 0, command: polite), others: [], config: config, sample: "Can we move the call?",
-                             trial: .failed(UIText.describe(ProviderError.missingKey(.anthropic)))) { _ in true },
-               size: NSSize(width: 560, height: 600), to: output.appendingPathComponent("settings-command-editor-ai.png"), appearance: appearance)
-        render(CommandIconPicker(icon: .constant("bolt"), type: .run, color: "purple"),
-               size: NSSize(width: 330, height: 300), to: output.appendingPathComponent("settings-command-icon-picker.png"), appearance: appearance)
+        render(
+            CommandEditor(
+                edit: CommandEdit(index: 0, command: polite), others: [], config: config, sample: "Can we move the call?",
+                trial: .failed(UIText.describe(ProviderError.missingKey(.anthropic)))
+            ) { _ in true },
+            size: NSSize(width: 560, height: 600), to: output.appendingPathComponent("settings-command-editor-ai.png"),
+            appearance: appearance)
+        render(
+            CommandIconPicker(icon: .constant("bolt"), type: .run, color: "purple"),
+            size: NSSize(width: 330, height: 300), to: output.appendingPathComponent("settings-command-icon-picker.png"),
+            appearance: appearance)
     }
 
     static func render<V: View>(_ view: V, size: NSSize, to url: URL, appearance: NSAppearance.Name) {
         let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
-                              styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
+            styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: appearance)
         window.alphaValue = 0
         window.contentView = host

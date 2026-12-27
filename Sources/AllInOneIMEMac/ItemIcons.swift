@@ -24,8 +24,10 @@ public final class ItemIcons: @unchecked Sendable {
         set { lock.withLock { loaded = newValue } }
     }
 
-    public init(limit: Int = 512, loader: @escaping @Sendable (String) -> NSImage? = { ItemIcons.finderIcon($0) },
-                tells: DispatchQueue = .main) {
+    public init(
+        limit: Int = 512, loader: @escaping @Sendable (String) -> NSImage? = { ItemIcons.finderIcon($0) },
+        tells: DispatchQueue = .main
+    ) {
         self.limit = max(limit, 1)
         self.loader = loader
         self.tells = tells
@@ -96,8 +98,10 @@ public final class ItemIcons: @unchecked Sendable {
         let icon = NSWorkspace.shared.icon(forFile: path)
         let pixels = Int((size * CGFloat(RowMagnification.peak) * scale).rounded(.up))
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            let context = CGContext(
+                data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
         icon.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels), from: .zero, operation: .copy, fraction: 1)

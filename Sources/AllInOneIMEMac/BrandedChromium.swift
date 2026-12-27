@@ -130,8 +130,9 @@ extension BrandedChromium {
     static func isBranded(bundle: URL, frameworks names: [String]) -> Bool? {
         let directory = bundle.appendingPathComponent("Contents/Frameworks", isDirectory: true)
         let answers = names.lazy.filter { mayBeBranded([$0]) }.map { name in
-            hasHelper("\(name.dropLast(suffix.count)) Helper.app",
-                      versions: directory.appendingPathComponent(name).appendingPathComponent("Versions", isDirectory: true))
+            hasHelper(
+                "\(name.dropLast(suffix.count)) Helper.app",
+                versions: directory.appendingPathComponent(name).appendingPathComponent("Versions", isDirectory: true))
         }
         return either(answers)
     }
@@ -143,13 +144,14 @@ extension BrandedChromium {
         case .folder, .other: break
         }
         guard let entries = try? FileManager.default.contentsOfDirectory(atPath: versions.path) else { return nil }
-        return either(entries.lazy.filter(ChromiumApps.isChromiumVersion).map { entry in
-            switch look(versions.appendingPathComponent("\(entry)/Helpers/\(helper)").path) {
-            case .folder, .other: return true
-            case .nothing: return false
-            case .unknown: return nil
-            }
-        })
+        return either(
+            entries.lazy.filter(ChromiumApps.isChromiumVersion).map { entry in
+                switch look(versions.appendingPathComponent("\(entry)/Helpers/\(helper)").path) {
+                case .folder, .other: return true
+                case .nothing: return false
+                case .unknown: return nil
+                }
+            })
     }
 
     private static func either(_ answers: some Sequence<Bool?>) -> Bool? {

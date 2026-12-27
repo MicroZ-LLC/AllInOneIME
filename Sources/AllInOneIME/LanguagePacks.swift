@@ -39,8 +39,10 @@ final class LanguagePackManager: ObservableObject {
     private var hangulCache: (record: LanguagePackRecord, tables: HangulTables)?
     private var hindiCache: (record: LanguagePackRecord, tables: HindiTables)?
 
-    private func tables<T>(_ pack: LanguagePack, cache: inout (record: LanguagePackRecord, tables: T)?,
-                           load: (URL) throws -> T) -> T? {
+    private func tables<T>(
+        _ pack: LanguagePack, cache: inout (record: LanguagePackRecord, tables: T)?,
+        load: (URL) throws -> T
+    ) -> T? {
         guard case let .installed(record) = state(pack) else { return nil }
         if let cache, cache.record == record { return cache.tables }
         do {
@@ -58,7 +60,9 @@ final class LanguagePackManager: ObservableObject {
 
     func sizeText(_ pack: LanguagePack) -> String {
         guard case let .installed(record) = state(pack) else { return "…" }
-        if let size = sizes[pack.id], size.record == record { return ByteCountFormatter.string(fromByteCount: size.bytes, countStyle: .file) }
+        if let size = sizes[pack.id], size.record == record {
+            return ByteCountFormatter.string(fromByteCount: size.bytes, countStyle: .file)
+        }
         guard measuring[pack.id] == nil else { return "…" }
         let (store, token) = (store, UUID())
         measuring[pack.id] = token
@@ -88,7 +92,8 @@ final class LanguagePackManager: ObservableObject {
     static func failedTitle(_ pack: LanguagePack, installed: Bool) -> String {
         let name = pack.name.text(chinese: true)
         if installed, isOff(pack) { return tr("\(name)语言包已暂时停用", "The \(pack.name.en) language pack is off for now") }
-        return installed ? tr("\(name)语言包没有更新成功", "The \(pack.name.en) language pack wasn't updated")
+        return installed
+            ? tr("\(name)语言包没有更新成功", "The \(pack.name.en) language pack wasn't updated")
             : tr("\(name)语言包没有下载成功", "The \(pack.name.en) language pack didn't download")
     }
 
@@ -167,17 +172,20 @@ final class LanguagePackManager: ObservableObject {
         guard earlier?.isCancelled != false else { return }
         let (turn, takesBackARemoval) = (UUID(), states[pack.id] == .notInstalled && store.installed(pack) != nil)
         states[pack.id] = .downloading(nil)
-        downloads[pack.id] = (turn, Task { [weak self] in
-            await earlier?.value
-            await self?.silentUpdateStopped(pack)
-            guard let self else { return }
-            do {
-                let record = try await installed(pack, orKept: takesBackARemoval)
-                if ended(pack, turn, .success(record)) { done?() }
-            } catch {
-                ended(pack, turn, .failure(error))
+        downloads[pack.id] = (
+            turn,
+            Task { [weak self] in
+                await earlier?.value
+                await self?.silentUpdateStopped(pack)
+                guard let self else { return }
+                do {
+                    let record = try await installed(pack, orKept: takesBackARemoval)
+                    if ended(pack, turn, .success(record)) { done?() }
+                } catch {
+                    ended(pack, turn, .failure(error))
+                }
             }
-        })
+        )
     }
 
     private func installed(_ pack: LanguagePack, orKept kept: Bool) async throws -> LanguagePackRecord {
@@ -268,7 +276,8 @@ final class LanguagePackManager: ObservableObject {
             reload: { await LanguagePackManager.shared.reload(pack) },
             freeBytes: { folder in
                 let room = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
-                return [room?.volumeAvailableCapacityForImportantUsage, room?.volumeAvailableCapacity.map(Int64.init)].compactMap { $0 }.max()
+                return [room?.volumeAvailableCapacityForImportantUsage, room?.volumeAvailableCapacity.map(Int64.init)].compactMap { $0 }
+                    .max()
             })
     }
 
@@ -413,7 +422,8 @@ enum RimeStartup {
             do {
                 try RimeService.shared.start(
                     sharedDataDir: shared, userDataDir: RimeDirectories.user, logDir: RimeDirectories.logs,
-                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || packChanged || start == .rebuilding, openCCDir: RimeDirectories.openCC)
+                    fullCheck: fuzzy == .written || fuzzy == .removed || listed || packChanged || start == .rebuilding,
+                    openCCDir: RimeDirectories.openCC)
                 RimeReadinessLogger.shared.start()
             } catch {
                 log.fault("could not start Rime: \(String(describing: error), privacy: .public)")

@@ -10,7 +10,8 @@ enum ConversationReader {
     static func read(app: String?, parts: ConversationRead.Parts) -> ConversationRead {
         var read = ConversationRead()
         guard let app, !FrontContextReader.isOwn(app), AXIsProcessTrusted(), !SecureInput.isOn,
-              let pid = FocusedField.process(of: app), !FocusedField.isOwn(pid) else { return read }
+            let pid = FocusedField.process(of: app), !FocusedField.isOwn(pid)
+        else { return read }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         PageContextReader.boundCalls()
         let application = AXUIElementCreateApplication(pid)
@@ -55,7 +56,8 @@ enum ConversationReader {
         guard bound(element, by: deadline, perCall: 0.05) else { return false }
         var range: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &range) == .success,
-              let range else { return false }
+            let range
+        else { return false }
         return CFGetTypeID(range) == AXValueGetTypeID()
     }
 
@@ -71,9 +73,11 @@ extension AllInOneIMEInputController {
         guard passwordField == nil, !services.secureInputActive() else { return }
         let target = client ?? clientOverride ?? self.client()
         let app = target?.bundleIdentifier()
-        let before = parts.contains(.text)
-            ? FieldTextReading.read(from: target, before: AutoLanguage.scanned, after: 0, purpose: "auto language",
-                                secureInputActive: services.secureInputActive, isTerminal: Self.isTerminal(app:))?.before
+        let before =
+            parts.contains(.text)
+            ? FieldTextReading.read(
+                from: target, before: AutoLanguage.scanned, after: 0, purpose: "auto language",
+                secureInputActive: services.secureInputActive, isTerminal: Self.isTerminal(app:))?.before
             : nil
         let box = WeakBox(self)
         DispatchQueue.global(qos: .userInitiated).async {

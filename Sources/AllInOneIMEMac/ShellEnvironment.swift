@@ -27,10 +27,11 @@ public enum ShellEnvironment {
     }
 
     public static let login: [String: String] = {
-        let values = loginValues(["PATH"] + Provider.allCases.flatMap(\.keyVariables)
-                                 + ["SSH_AUTH_SOCK", "GIT_SSH_COMMAND"]
-                                 + AWSEnvironment.variables + SessionAgent.environmentVariables,
-                                 timeout: loginReadTimeout)
+        let values = loginValues(
+            ["PATH"] + Provider.allCases.flatMap(\.keyVariables)
+                + ["SSH_AUTH_SOCK", "GIT_SSH_COMMAND"]
+                + AWSEnvironment.variables + SessionAgent.environmentVariables,
+            timeout: loginReadTimeout)
         readiness.markReady()
         return values
     }()
@@ -47,8 +48,11 @@ public enum ShellEnvironment {
         let shell = ProcessInfo.processInfo.environment["SHELL"].flatMap { $0.isEmpty ? nil : $0 } ?? "/bin/zsh"
         let marker = "__AllInOneIME_\(UUID().uuidString)__"
         let script = printScript(names: names, marker: marker)
-        guard let gathered = try? ProcessOutput.gather(URL(fileURLWithPath: shell), ["-ilc", script], directory: CorePaths.home,
-                                                       timeout: timeout, processes: FoundationProcessLauncher()) else { return [:] }
+        guard
+            let gathered = try? ProcessOutput.gather(
+                URL(fileURLWithPath: shell), ["-ilc", script], directory: CorePaths.home,
+                timeout: timeout, processes: FoundationProcessLauncher())
+        else { return [:] }
         var values: [String: String] = [:]
         let output = String(decoding: gathered.result.output, as: UTF8.self)
         for part in output.components(separatedBy: marker).dropFirst().dropLast() {

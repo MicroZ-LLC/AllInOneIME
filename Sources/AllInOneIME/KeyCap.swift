@@ -97,15 +97,20 @@ struct KeyCap: View, Animatable {
         ZStack {
             shape.fill(LinearGradient(colors: faceColors, startPoint: .top, endPoint: .bottom))
             if dark {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0)], startPoint: .top,
-                                                  endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 0.75)
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.12), .white.opacity(0)], startPoint: .top,
+                        endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 0.75)
             }
             KeyLegends(symbol: symbol, keySize: size, width: keyWidth, alone: alone, ink: ink, accent: mark, weight: weight)
                 .opacity(dimmed ? 0.35 : 1)
                 .id(symbol)
-                .transition(reduceMotion ? .opacity
-                                         : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
-                                                       removal: .offset(y: size * 0.4).combined(with: .opacity)))
+                .transition(
+                    reduceMotion
+                        ? .opacity
+                        : .asymmetric(
+                            insertion: .offset(y: -size * 0.4).combined(with: .opacity),
+                            removal: .offset(y: size * 0.4).combined(with: .opacity)))
         }
         .frame(width: keyWidth, height: size)
         .clipShape(shape)
@@ -121,13 +126,15 @@ struct KeyCap: View, Animatable {
     }
 
     private var sideColor: Color {
-        dark ? Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x16 / 255)
-             : Color(red: 0xB9 / 255, green: 0xBB / 255, blue: 0xC0 / 255)
+        dark
+            ? Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x16 / 255)
+            : Color(red: 0xB9 / 255, green: 0xBB / 255, blue: 0xC0 / 255)
     }
 
     private var ink: Color {
-        dark ? Color(red: 0xE8 / 255, green: 0xE8 / 255, blue: 0xEA / 255)
-             : Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
+        dark
+            ? Color(red: 0xE8 / 255, green: 0xE8 / 255, blue: 0xEA / 255)
+            : Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
     }
 }
 
@@ -142,11 +149,13 @@ private struct KeyLegends: View {
 
     var body: some View {
         if symbol.count > 1 {
-            KeyLegend.outline(symbol, size: KeyCap.wordLegendPointSize(symbol, keySize: keySize, width: width),
-                              weight: KeyCap.wordLegendWeight, onLine: false)
-                .offsetBy(dx: width / 2, dy: keySize / 2)
-                .fill(ink)
-                .frame(width: width, height: keySize)
+            KeyLegend.outline(
+                symbol, size: KeyCap.wordLegendPointSize(symbol, keySize: keySize, width: width),
+                weight: KeyCap.wordLegendWeight, onLine: false
+            )
+            .offsetBy(dx: width / 2, dy: keySize / 2)
+            .fill(ink)
+            .frame(width: width, height: keySize)
         } else {
             outlined
         }
@@ -164,9 +173,11 @@ private struct KeyLegends: View {
                 legend(lower, size: printed.lower * MagicKeyNames.scale(lower), y: keySize * 0.71)
                     .opacity(0.75 * (1 - 0.4 * wiped))
                     .mask {
-                        Rectangle().fill(LinearGradient(colors: [.clear, .black],
-                                                        startPoint: UnitPoint(x: wiped * 1.3 - 0.3, y: 0.5),
-                                                        endPoint: UnitPoint(x: wiped * 1.3, y: 0.5)))
+                        Rectangle().fill(
+                            LinearGradient(
+                                colors: [.clear, .black],
+                                startPoint: UnitPoint(x: wiped * 1.3 - 0.3, y: 0.5),
+                                endPoint: UnitPoint(x: wiped * 1.3, y: 0.5)))
                     }
             }
             legend(upper, size: from.size + (to.size - from.size) * moved, y: from.y + (to.y - from.y) * moved)
@@ -251,13 +262,17 @@ private struct KeyboardFrame: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let dark = scheme == .dark
         let hairline = KeyCap.hairline(displayScale: displayScale)
-        let colors = dark ? [Self.gray(0x55, blue: 0x5A), Self.gray(0x48, blue: 0x4C)]
-                          : [Self.gray(0xDC, blue: 0xDA), Self.gray(0xD8, blue: 0xD6)]
+        let colors =
+            dark
+            ? [Self.gray(0x55, blue: 0x5A), Self.gray(0x48, blue: 0x4C)]
+            : [Self.gray(0xDC, blue: 0xDA), Self.gray(0xD8, blue: 0xD6)]
         shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
             .overlay {
                 shape.inset(by: hairline)
-                    .strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.2 : 0.95), .white.opacity(0)],
-                                                 startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: hairline)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(dark ? 0.2 : 0.95), .white.opacity(0)],
+                            startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: hairline)
             }
             .overlay {
                 shape.strokeBorder(dark ? Color.black.opacity(0.3) : Self.gray(0xC4, blue: 0xC2), lineWidth: hairline)

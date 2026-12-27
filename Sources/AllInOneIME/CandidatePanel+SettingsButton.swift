@@ -22,8 +22,9 @@ extension CandidateView {
         guard showsSettingsButton else { return nil }
         let side = SettingsButtonMetrics.iconSide
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
-        return NSRect(x: contentSize.width - Metrics.padding - Metrics.rowInsetX - side, y: (midY - side / 2).rounded(),
-                      width: side, height: side)
+        return NSRect(
+            x: contentSize.width - Metrics.padding - Metrics.rowInsetX - side, y: (midY - side / 2).rounded(),
+            width: side, height: side)
     }
 
     var settingsFrame: NSRect? {
@@ -50,12 +51,14 @@ extension CandidateView {
             NSBezierPath(roundedRect: frame.insetBy(dx: 1, dy: 1), xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()
         }
         guard let ink = palette.footerColor.usingColorSpace(.sRGB),
-              let image = Self.symbol("gearshape", pointSize: 13, color: ink.withAlphaComponent(1), dark: dark) else { return }
+            let image = Self.symbol("gearshape", pointSize: 13, color: ink.withAlphaComponent(1), dark: dark)
+        else { return }
         let size = image.size
         let scale = min(icon.width / size.width, icon.height / size.height)
         let fitted = NSSize(width: size.width * scale, height: size.height * scale)
-        image.draw(in: NSRect(x: icon.midX - fitted.width / 2, y: icon.midY - fitted.height / 2, width: fitted.width, height: fitted.height),
-                   from: .zero, operation: .sourceOver, fraction: ink.alphaComponent, respectFlipped: true, hints: nil)
+        image.draw(
+            in: NSRect(x: icon.midX - fitted.width / 2, y: icon.midY - fitted.height / 2, width: fitted.width, height: fitted.height),
+            from: .zero, operation: .sourceOver, fraction: ink.alphaComponent, respectFlipped: true, hints: nil)
     }
 
     func updateSettingsToolTip() {

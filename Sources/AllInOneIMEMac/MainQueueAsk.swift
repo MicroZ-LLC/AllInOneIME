@@ -2,8 +2,10 @@ import Foundation
 import os
 
 public enum MainQueueAsk {
-    public static func ask<T: Sendable>(within limit: TimeInterval, late: @escaping @Sendable @MainActor () -> Void = {},
-                                        _ work: @escaping @Sendable @MainActor () -> T) -> T? {
+    public static func ask<T: Sendable>(
+        within limit: TimeInterval, late: @escaping @Sendable @MainActor () -> Void = {},
+        _ work: @escaping @Sendable @MainActor () -> T
+    ) -> T? {
         if Thread.isMainThread { return MainActor.assumeIsolated { work() } }
         let deadline = DispatchTime.now() + limit
         let answer = OSAllocatedUnfairLock<T?>(initialState: nil)

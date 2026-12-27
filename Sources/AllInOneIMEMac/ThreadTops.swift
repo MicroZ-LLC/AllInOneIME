@@ -19,8 +19,9 @@ public enum ThreadTops {
         let ports = (0..<Int(count)).map { list[$0] }
         defer {
             for port in ports { mach_port_deallocate(mach_task_self_, port) }
-            vm_deallocate(mach_task_self_, vm_address_t(UInt(bitPattern: list)),
-                          vm_size_t(Int(count) * MemoryLayout<thread_act_t>.stride))
+            vm_deallocate(
+                mach_task_self_, vm_address_t(UInt(bitPattern: list)),
+                vm_size_t(Int(count) * MemoryLayout<thread_act_t>.stride))
         }
         var own: UInt64 = 0
         pthread_threadid_np(nil, &own)
@@ -30,8 +31,9 @@ public enum ThreadTops {
             let addresses = MainThreadStack.addresses(of: port, limit: frames) { fp in
                 fp...(UInt.max - fp > stackSpan ? fp + stackSpan : UInt.max)
             }
-            return ThreadTop(name: info.name.isEmpty ? "thread \(info.id)" : info.name, id: info.id, isMain: info.id == mainID,
-                             running: info.running, frames: addresses)
+            return ThreadTop(
+                name: info.name.isEmpty ? "thread \(info.id)" : info.name, id: info.id, isMain: info.id == mainID,
+                running: info.running, frames: addresses)
         }
     }
 
@@ -45,7 +47,8 @@ public enum ThreadTops {
         var identifier = thread_identifier_info_data_t()
         var extended = thread_extended_info_data_t()
         guard threadInfo(port, THREAD_IDENTIFIER_INFO, into: &identifier),
-              threadInfo(port, THREAD_EXTENDED_INFO, into: &extended) else { return nil }
+            threadInfo(port, THREAD_EXTENDED_INFO, into: &extended)
+        else { return nil }
         let name = withUnsafeBytes(of: extended.pth_name) { bytes in
             String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
         }

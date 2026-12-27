@@ -48,7 +48,8 @@ extension AllInOneIMEInputController {
 
     private static func logCopy(_ event: NSEvent, now: TimeInterval, kind: String) {
         let late = (now - event.timestamp) * 1000
-        log.debug("""
+        log.debug(
+            """
             modifier copy dropped\(kind, privacy: .public): key \(event.keyCode, privacy: .public), flags \
             \(event.modifierFlags.rawValue, format: .hex(includePrefix: true), privacy: .public), \
             \(late, format: .fixed(precision: 1), privacy: .public) ms after its time

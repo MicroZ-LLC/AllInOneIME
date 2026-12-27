@@ -17,14 +17,17 @@ public enum WeekStatsShareImage {
         case pasteboard
     }
 
-    public static func render(week: WeekStats.Snapshot, language: String, hideOwnCommandNames: Bool, appearance: Appearance,
-                              icon: @escaping (WeekStats.Snapshot.CommandCount) -> IconToken = WeekStatsCard.builtInIcon) throws -> Data {
+    public static func render(
+        week: WeekStats.Snapshot, language: String, hideOwnCommandNames: Bool, appearance: Appearance,
+        icon: @escaping (WeekStats.Snapshot.CommandCount) -> IconToken = WeekStatsCard.builtInIcon
+    ) throws -> Data {
         let card = WeekStatsCard(week: week, language: language, style: .share, hideOwnCommandNames: hideOwnCommandNames, icon: icon)
         let size = WeekStatsCard.shareSize
         let scale: CGFloat = 2
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let cg = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8,
-                                 bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            let cg = CGContext(
+                data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8,
+                bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { throw Failure.drawing }
         cg.translateBy(x: 0, y: size.height * scale)
         cg.scaleBy(x: scale, y: -scale)
@@ -43,11 +46,14 @@ public enum WeekStatsShareImage {
         return png
     }
 
-    public static func copy(week: WeekStats.Snapshot, language: String, hideOwnCommandNames: Bool, appearance: Appearance,
-                            icon: @escaping (WeekStats.Snapshot.CommandCount) -> IconToken = WeekStatsCard.builtInIcon,
-                            to pasteboard: NSPasteboard = .general) throws {
-        let png = try render(week: week, language: language, hideOwnCommandNames: hideOwnCommandNames, appearance: appearance,
-                             icon: icon)
+    public static func copy(
+        week: WeekStats.Snapshot, language: String, hideOwnCommandNames: Bool, appearance: Appearance,
+        icon: @escaping (WeekStats.Snapshot.CommandCount) -> IconToken = WeekStatsCard.builtInIcon,
+        to pasteboard: NSPasteboard = .general
+    ) throws {
+        let png = try render(
+            week: week, language: language, hideOwnCommandNames: hideOwnCommandNames, appearance: appearance,
+            icon: icon)
         guard put(png, on: pasteboard) else { throw Failure.pasteboard }
     }
 

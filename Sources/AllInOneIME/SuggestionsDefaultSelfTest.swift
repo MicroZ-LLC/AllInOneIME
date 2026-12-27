@@ -27,7 +27,9 @@ extension SelfTest {
             if executable { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
         }
         func notes(_ name: String, in folder: URL) {
-            write(folder.appendingPathComponent("extension.json"), #"""
+            write(
+                folder.appendingPathComponent("extension.json"),
+                #"""
                 {"schemaVersion": 1, "name": "\#(name)", "title": "Notes",
                  "commands": [{"script": "notes.sh", "name": "\#(name)", "title": "Notes",
                                "completion": {"prefix": "NB-", "list": true, "refresh": "1h"}}]}
@@ -35,7 +37,9 @@ extension SelfTest {
             write(folder.appendingPathComponent("notes.sh"), "#!/bin/sh\necho '{\"items\": []}'\n", executable: true)
         }
 
-        func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
+        func appKitSwitches(_ view: NSView) -> [NSSwitch] {
+            ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches)
+        }
         func switches<V: View>(_ view: V) -> [NSControl.StateValue?] {
             let window = NSWindow(contentViewController: NSHostingController(rootView: Form { view }.formStyle(.grouped)))
             window.setContentSize(NSSize(width: 640, height: 300))
@@ -55,8 +59,10 @@ extension SelfTest {
         func offered(_ name: String, plugins: [InstalledPlugin] = []) -> Bool {
             guard let config = saved() else { return false }
             let index = LiveExtensions.load(config)
-            return Command.catalog(config.customCommands, plugins: plugins, scripts: index.enabled(config.disabledExtensions),
-                                   hidden: config.hiddenFromCommandList, absent: config.absentAddons).contains { $0.name == name }
+            return Command.catalog(
+                config.customCommands, plugins: plugins, scripts: index.enabled(config.disabledExtensions),
+                hidden: config.hiddenFromCommandList, absent: config.absentAddons
+            ).contains { $0.name == name }
         }
 
         let own = dir.appendingPathComponent("extensions", isDirectory: true)
@@ -70,16 +76,19 @@ extension SelfTest {
         var model = SettingsModel(configURL: configURL)
         model.refreshExtensions()
         guard let command = model.extensionIndex.commands.first(where: { $0.name == "selftestownnotes" }),
-              case let .success(declared)? = command.completion else {
+            case let .success(declared)? = command.completion
+        else {
             check(false, "the extension of your own with its suggestions loads (\(model.extensionIndex.commands.map(\.name)))")
             return
         }
         func row() -> NSControl.StateValue? { shown(ScriptCompletionView(model: model, command: command)) }
-        check(row() == .on && saved()?.completionSources.isEmpty == true && saved()?.completionSourcesOff.isEmpty == true,
-              "an extension of your own: its suggestions' switch on as it loads, nothing approved")
+        check(
+            row() == .on && saved()?.completionSources.isEmpty == true && saved()?.completionSourcesOff.isEmpty == true,
+            "an extension of your own: its suggestions' switch on as it loads, nothing approved")
         let image = snapshotDirectory.appendingPathComponent("settings-extension-completion-on.png")
-        renderOffscreen(Form { ScriptCompletionView(model: model, command: command) }.formStyle(.grouped), size: NSSize(width: 640, height: 160),
-                        to: image)
+        renderOffscreen(
+            Form { ScriptCompletionView(model: model, command: command) }.formStyle(.grouped), size: NSSize(width: 640, height: 160),
+            to: image)
         check(fm.fileExists(atPath: image.path), "…drawn (\(image.lastPathComponent))")
         model.setCompletionSource(declared, of: command, enabled: false)
         let key = CompletionSourceKey(extension: command)
@@ -92,20 +101,28 @@ extension SelfTest {
         model.setCompletionSource(declared, of: command, enabled: true)
         check(saved()?.completionSourcesOff.isEmpty == true && row() == .on, "turned on again: off the list, its switch on")
         func listedRow() -> NSControl.StateValue? { shown(CommandListSwitch(model: model, id: command.id, name: command.name)) }
-        check(listedRow() == .on && offered("selftestownnotes") && saved()?.hiddenFromCommandList.isEmpty == true,
-              "Show in the @ list: on by default, the command in the list")
+        check(
+            listedRow() == .on && offered("selftestownnotes") && saved()?.hiddenFromCommandList.isEmpty == true,
+            "Show in the @ list: on by default, the command in the list")
         model.setShownInCommandList(command.id, false)
-        check(saved()?.hiddenFromCommandList == [command.id] && listedRow() == .off && row() == .on && !offered("selftestownnotes")
-              && saved()?.completionSourcesOff.isEmpty == true,
-              "…off: saved (hiddenFromCommandList), out of the @ list, its suggestions' switch still on (\(saved()?.hiddenFromCommandList ?? []))")
+        check(
+            saved()?.hiddenFromCommandList == [command.id] && listedRow() == .off && row() == .on && !offered("selftestownnotes")
+                && saved()?.completionSourcesOff.isEmpty == true,
+            "…off: saved (hiddenFromCommandList), out of the @ list, its suggestions' switch still on (\(saved()?.hiddenFromCommandList ?? []))"
+        )
         model.setShownInCommandList(command.id, true)
-        check(saved()?.hiddenFromCommandList.isEmpty == true && listedRow() == .on && offered("selftestownnotes"), "…on again: back in the list")
+        check(
+            saved()?.hiddenFromCommandList.isEmpty == true && listedRow() == .on && offered("selftestownnotes"),
+            "…on again: back in the list")
 
         let source = ExtensionSource(url: "https://git.example.com/team/notes.git", path: "ext")
         notes("selftestsourcenotes", in: ExtensionSources.bundleFolder(for: source, root: sources.root))
         write(ExtensionSources.cloneFolder(for: source.url, root: sources.root).appendingPathComponent("README.md"), "Notes.\n")
-        let statuses = [source.url: ExtensionSourceStatus(url: source.url, trusted: true, branch: "main",
-                                                          commit: "4f2a9c1e0b7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f")]
+        let statuses = [
+            source.url: ExtensionSourceStatus(
+                url: source.url, trusted: true, branch: "main",
+                commit: "4f2a9c1e0b7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f")
+        ]
         try? ExtensionSourceStatus.save(statuses, to: sources.statusFile)
         sources.show(statuses)
         ExtensionSources.enable(source, in: &model.config, root: sources.root)
@@ -116,19 +133,22 @@ extension SelfTest {
             check(false, "the source's command with its suggestions loads (\(model.extensionIndex.commands.map(\.name)))")
             return
         }
-        check(shown(ScriptCompletionView(model: model, command: added)) == .off, "a source's, before it is added: off (nothing approved it)")
+        check(
+            shown(ScriptCompletionView(model: model, command: added)) == .off, "a source's, before it is added: off (nothing approved it)")
         model.approveAddedSource(source, root: sources.root)
         _ = pump(timeout: 15) { model.extensionWork == 0 }
         let pinned = ExtensionDigest.of(added, root: sources.root)
-        check(pinned != nil && saved()?.completionSources.first(where: { $0.source == added.id })?.scriptSHA256 == pinned
-              && shown(ScriptCompletionView(model: model, command: added)) == .on,
-              "added in Settings: its suggestions on, pinned to its repository as it is then")
+        check(
+            pinned != nil && saved()?.completionSources.first(where: { $0.source == added.id })?.scriptSHA256 == pinned
+                && shown(ScriptCompletionView(model: model, command: added)) == .on,
+            "added in Settings: its suggestions on, pinned to its repository as it is then")
 
         let bare = dir.appendingPathComponent("remote.git"), work = dir.appendingPathComponent("work")
         func git(_ arguments: [String], in folder: URL = work) -> Bool {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            process.arguments = ["-c", "user.name=Self Test", "-c", "user.email=selftest@example.com", "-c", "commit.gpgsign=false"] + arguments
+            process.arguments =
+                ["-c", "user.name=Self Test", "-c", "user.email=selftest@example.com", "-c", "commit.gpgsign=false"] + arguments
             process.currentDirectoryURL = folder
             var env = ProcessInfo.processInfo.environment
             env["GIT_CONFIG_GLOBAL"] = "/dev/null"
@@ -142,16 +162,21 @@ extension SelfTest {
         notes("selftestclinotes", in: work.appendingPathComponent("ext", isDirectory: true))
         try? fm.createDirectory(at: work, withIntermediateDirectories: true)
         if git(["init", "-q", "--bare", "-b", "main", bare.path], in: dir), git(["init", "-q", "-b", "main", work.path], in: dir),
-           git(["remote", "add", "origin", bare.path]), git(["add", "-A"]), git(["commit", "-q", "-m", "First"]), git(["push", "-q", "origin", "main"]) {
+            git(["remote", "add", "origin", bare.path]), git(["add", "-A"]), git(["commit", "-q", "-m", "First"]),
+            git(["push", "-q", "origin", "main"])
+        {
             let cliConfig = dir.appendingPathComponent("cli-config.json"), cliRoot = dir.appendingPathComponent("CLI", isDirectory: true)
             try? fresh.write(to: cliConfig)
             let url = "file://" + bare.path
             let run = runSelf(["--add-source", url, "--config", cliConfig.path, "--sources-dir", cliRoot.path])
             let written = try? Config.load(from: cliConfig)
             let cli = written?.extensionSources.first.map { ExtensionSources.extensions(of: $0, root: cliRoot) }?.first
-            check(run.status == 0 && run.output.contains("suggestions: on for selftestclinotes") && cli != nil
-                  && written?.completionSources.first(where: { $0.source == cli?.id })?.scriptSHA256 == cli.flatMap { ExtensionDigest.of($0, root: cliRoot) },
-                  "--add-source: its suggestions on, pinned to its repository (\(run.status): \(run.output.split(separator: "\n").suffix(2)))")
+            check(
+                run.status == 0 && run.output.contains("suggestions: on for selftestclinotes") && cli != nil
+                    && written?.completionSources.first(where: { $0.source == cli?.id })?.scriptSHA256
+                        == cli.flatMap { ExtensionDigest.of($0, root: cliRoot) },
+                "--add-source: its suggestions on, pinned to its repository (\(run.status): \(run.output.split(separator: "\n").suffix(2)))"
+            )
         } else {
             check(false, "made a local bare repository (git with the command line tools)")
         }
@@ -159,7 +184,9 @@ extension SelfTest {
         let plugins = dir.appendingPathComponent("plugins", isDirectory: true)
         let pluginFolder = plugins.appendingPathComponent("selftestnotes", isDirectory: true)
         func writePlugin() {
-            write(pluginFolder.appendingPathComponent("plugin.json"), #"""
+            write(
+                pluginFolder.appendingPathComponent("plugin.json"),
+                #"""
                 { "name": "selftestnotes", "version": "1.0.0", "type": "script", "script": "main.js", "hosts": ["notes.example.com"],
                   "completions": [ { "name": "pages", "title": "Pages", "prefix": "NB-", "list": true, "insert": { "default": "{arg}" } } ] }
                 """#)
@@ -173,18 +200,23 @@ extension SelfTest {
             return
         }
         func pluginRow() -> NSControl.StateValue? { shown(PluginCompletionsView(model: model, plugin: plugin), of: 2) }
-        check(saved()?.pluginsSeen == ["selftestnotes"]
-              && saved()?.completionSources.first(where: { $0.plugin == "selftestnotes" }) == CompletionSourceApproval(enabling: pages, of: plugin)
-              && pluginRow() == .on, "a plugin found for the first time: its suggestions on, approved as it is (its hosts, script, terms)")
+        check(
+            saved()?.pluginsSeen == ["selftestnotes"]
+                && saved()?.completionSources.first(where: { $0.plugin == "selftestnotes" })
+                    == CompletionSourceApproval(enabling: pages, of: plugin)
+                && pluginRow() == .on, "a plugin found for the first time: its suggestions on, approved as it is (its hosts, script, terms)"
+        )
         func pluginListed() -> NSControl.StateValue? { listed(PluginCompletionsView(model: model, plugin: plugin)) }
         check(pluginListed() == .on && offered("selftestnotes", plugins: [plugin]), "the plugin: Show in the @ list on, in the list")
         model.setShownInCommandList(plugin.name, false)
-        check(saved()?.hiddenFromCommandList == ["selftestnotes"] && pluginListed() == .off && pluginRow() == .on
-              && !offered("selftestnotes", plugins: [plugin]),
-              "…off: saved, out of the @ list, its suggestions still on")
+        check(
+            saved()?.hiddenFromCommandList == ["selftestnotes"] && pluginListed() == .off && pluginRow() == .on
+                && !offered("selftestnotes", plugins: [plugin]),
+            "…off: saved, out of the @ list, its suggestions still on")
         model.setShownInCommandList(plugin.name, true)
-        check(saved()?.hiddenFromCommandList.isEmpty == true && pluginListed() == .on && offered("selftestnotes", plugins: [plugin]),
-              "…on again: back in the list")
+        check(
+            saved()?.hiddenFromCommandList.isEmpty == true && pluginListed() == .on && offered("selftestnotes", plugins: [plugin]),
+            "…on again: back in the list")
         let pagesKey = CompletionSourceKey(plugin: "selftestnotes", source: "pages")
         model.setCompletionSource(pages, of: plugin, enabled: false)
         check(saved()?.completionSourcesOff.contains(pagesKey) == true && pluginRow() == .off, "turned off: saved, its switch off")
@@ -193,20 +225,25 @@ extension SelfTest {
         model = SettingsModel(configURL: configURL)
         model.pluginsFolder = plugins
         model.refreshPlugins()
-        check(pluginRow() == .off && saved()?.completionSources.contains(where: { $0.plugin == "selftestnotes" }) == false,
-              "…and in a new window (a restart)")
+        check(
+            pluginRow() == .off && saved()?.completionSources.contains(where: { $0.plugin == "selftestnotes" }) == false,
+            "…and in a new window (a restart)")
         var platform = Platform.current
         platform.files = FolderTrashFileOps(trash: dir.appendingPathComponent("Trash", isDirectory: true))
         Platform.$override.withValue(platform) { model.uninstall(plugin) }
-        check(pump(timeout: 5) { !model.plugins.contains { $0.name == plugin.name } } && model.pluginError == nil && !fm.fileExists(atPath: pluginFolder.path) && saved()?.pluginsSeen.isEmpty == true
-              && saved()?.completionSourcesOff.contains(pagesKey) == true,
-              "…removed in Settings: forgotten that it was found, not that it was turned off (\(saved()?.completionSourcesOff ?? []))")
+        check(
+            pump(timeout: 5) { !model.plugins.contains { $0.name == plugin.name } } && model.pluginError == nil
+                && !fm.fileExists(atPath: pluginFolder.path) && saved()?.pluginsSeen.isEmpty == true
+                && saved()?.completionSourcesOff.contains(pagesKey) == true,
+            "…removed in Settings: forgotten that it was found, not that it was turned off (\(saved()?.completionSourcesOff ?? []))")
         writePlugin()
         model.refreshPlugins()
         let again = model.plugins.first { $0.name == "selftestnotes" }
-        check(again.flatMap { shown(PluginCompletionsView(model: model, plugin: $0), of: 2) } == .off && saved()?.pluginsSeen == ["selftestnotes"]
-              && saved()?.completionSources.contains(where: { $0.plugin == "selftestnotes" }) == false,
-              "…put in the folder again: found anew, its suggestions still off")
+        check(
+            again.flatMap { shown(PluginCompletionsView(model: model, plugin: $0), of: 2) } == .off
+                && saved()?.pluginsSeen == ["selftestnotes"]
+                && saved()?.completionSources.contains(where: { $0.plugin == "selftestnotes" }) == false,
+            "…put in the folder again: found anew, its suggestions still off")
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
     }
 }

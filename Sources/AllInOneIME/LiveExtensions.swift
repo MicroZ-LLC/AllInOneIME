@@ -39,7 +39,9 @@ enum LiveExtensions {
             let built = ExtensionStore.load(folders, cache: cache).numbered(after: before)
             DispatchQueue.main.async {
                 if built.generation != before.generation, !built.commands.isEmpty || !built.skipped.isEmpty {
-                    log.notice("extensions: \(built.commands.count) commands, \(built.bundles.count) bundles, \(built.skipped.count) skipped, \(built.identical.count) identical copies left out")
+                    log.notice(
+                        "extensions: \(built.commands.count) commands, \(built.bundles.count) bundles, \(built.skipped.count) skipped, \(built.identical.count) identical copies left out"
+                    )
                 }
                 let (taken, landed) = built.lands(on: index, builtFrom: before)
                 if taken { index = built }
@@ -107,8 +109,10 @@ enum LiveExtensions {
     static func preferences(of bundle: ExtensionBundle, config: Config) -> [String: String] {
         var stored = config.extensionPreferences[bundle.name] ?? [:]
         for preference in bundle.preferences where preference.kind == .password {
-            stored[preference.name] = APIKeys.keychainKey(account: ExtensionBundle.Preference.keychainAccount(bundle: bundle.name,
-                                                                                                             name: preference.name))
+            stored[preference.name] = APIKeys.keychainKey(
+                account: ExtensionBundle.Preference.keychainAccount(
+                    bundle: bundle.name,
+                    name: preference.name))
         }
         return bundle.values(stored)
     }

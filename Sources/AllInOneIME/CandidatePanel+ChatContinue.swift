@@ -30,8 +30,9 @@ extension CandidateView {
         let line = ceil(Fonts.action.ascender - Fonts.action.descender + Fonts.action.leading)
         let buttonWidth = ceil(size.width) + 2 * ContinueMetrics.insetX
         let right = (width ?? contentSize.width) - Metrics.padding - Metrics.rowInsetX + ContinueMetrics.insetX
-        return NSRect(x: right - buttonWidth, y: (header.minY + line / 2 - ContinueMetrics.height / 2).rounded(), width: buttonWidth,
-                      height: ContinueMetrics.height)
+        return NSRect(
+            x: right - buttonWidth, y: (header.minY + line / 2 - ContinueMetrics.height / 2).rounded(), width: buttonWidth,
+            height: ContinueMetrics.height)
     }
 
     func drawContinueButton(dark: Bool) {
@@ -45,7 +46,8 @@ extension CandidateView {
 
     func continueMouse(_ event: NSEvent?) -> Bool {
         guard let event, event.type == .leftMouseDown, !event.modifierFlags.contains(.control),
-              let frame = continueFrame(), frame.contains(convert(event.locationInWindow, from: nil)) else { return false }
+            let frame = continueFrame(), frame.contains(convert(event.locationInWindow, from: nil))
+        else { return false }
         pointer.handoffClicked(0)
         return true
     }

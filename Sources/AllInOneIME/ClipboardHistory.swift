@@ -5,8 +5,9 @@ import AppKit
 @MainActor
 enum ClipboardHistoryShared {
     static let recorder: ClipboardRecorder = {
-        let recorder = ClipboardRecorder(source: SystemClipboard(), store: ClipboardHistoryStore(), secureInput: { SecureInput.isOn },
-                                         frontmostApp: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier })
+        let recorder = ClipboardRecorder(
+            source: SystemClipboard(), store: ClipboardHistoryStore(), secureInput: { SecureInput.isOn },
+            frontmostApp: { NSWorkspace.shared.frontmostApplication?.bundleIdentifier })
         recorder.readLimit = 3
         return recorder
     }()

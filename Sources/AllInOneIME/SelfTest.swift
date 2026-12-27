@@ -38,7 +38,8 @@ class FakeTextClient: NSObject, IMKTextInput {
         let s = Self.plain(string)
         if s.isEmpty, replacementRange.location != NSNotFound, dropsEmptyReplacements { return }
         if knowsRanges, !ignoresRanges, marked.isEmpty, replacementRange.location != NSNotFound,
-           NSMaxRange(replacementRange) <= (document as NSString).length {
+            NSMaxRange(replacementRange) <= (document as NSString).length
+        {
             document = (document as NSString).replacingCharacters(in: replacementRange, with: s)
             inserted.append(s)
             replacements += 1
@@ -242,19 +243,26 @@ enum SelfTest {
         controller.services.pointerUsedWithin = { _ in true }
         tapShift(controller, client)
         controller.services.pointerUsedWithin = { _ in false }
-        check(controller.composer.engineState.isAsciiMode == latin && client.document == "hello world",
-              "a Shift-click doesn't switch Chinese and English")
+        check(
+            controller.composer.engineState.isAsciiMode == latin && client.document == "hello world",
+            "a Shift-click doesn't switch Chinese and English")
         type("ni", controller, client)
-        check(client.document == "hello world" && client.marked.isEmpty, "the pinyin isn't put in the field (\(client.document)|\(controller.preedit))")
+        check(
+            client.document == "hello world" && client.marked.isEmpty,
+            "the pinyin isn't put in the field (\(client.document)|\(controller.preedit))")
         _ = space(controller, client)
-        check(!client.document.contains("world") && client.document.hasPrefix("hello ") && client.selection == nil, "the word picked replaces the selection (\(client.document))")
+        check(
+            !client.document.contains("world") && client.document.hasPrefix("hello ") && client.selection == nil,
+            "the word picked replaces the selection (\(client.document))")
     }
 
     static func testCommandsOnSelection(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         section("commands on the selected text", needs: .composing)
         let (document, inserted, secureBefore) = (client.document, client.inserted, controller.services.secureInputActive)
         defer {
-            (client.document, client.inserted, client.selection, client.insertionPoint, client.ignoresRanges) = (document, inserted, nil, nil, false)
+            (client.document, client.inserted, client.selection, client.insertionPoint, client.ignoresRanges) = (
+                document, inserted, nil, nil, false
+            )
             controller.services.secureInputActive = secureBefore
         }
         let text = "Dear team, this sentance have a error. Thanks!"
@@ -276,26 +284,32 @@ enum SelfTest {
         client.setMarkedText("x", selectionRange: NSRange(location: 1, length: 0), replacementRange: AllInOneIMEInputController.notFound)
         let markedAt = client.markedRange().location
         client.insertText("y", replacementRange: AllInOneIMEInputController.notFound)
-        check(markedAt == range.location && client.document == "Dear team, y Thanks!",
-              "the fake field models a selection: marked text takes its place, the text goes in there ('\(client.document)')")
+        check(
+            markedAt == range.location && client.document == "Dear team, y Thanks!",
+            "the fake field models a selection: marked text takes its place, the text goes in there ('\(client.document)')")
 
         select()
         command("i")
         let model = controller.panelModel()
-        check(controller.composer.draft == "@improve " && controller.composer.draftInPanel && untouched(),
-              "\"@improve\" on the selection: nothing marked, the text and its selection untouched ('\(client.document)', marked '\(controller.preedit)')")
-        check(model.inputText == "improve › ▏" && (model.headerText ?? "").contains(part) && (model.headerText ?? "").contains("27"),
-              "the panel shows the command as typed, then the selection (\(model.inputText ?? "-") / \(model.headerText ?? "-"))")
+        check(
+            controller.composer.draft == "@improve " && controller.composer.draftInPanel && untouched(),
+            "\"@improve\" on the selection: nothing marked, the text and its selection untouched ('\(client.document)', marked '\(controller.preedit)')"
+        )
+        check(
+            model.inputText == "improve › ▏" && (model.headerText ?? "").contains(part) && (model.headerText ?? "").contains("27"),
+            "the panel shows the command as typed, then the selection (\(model.inputText ?? "-") / \(model.headerText ?? "-"))")
         type("nihao", controller, client)
         let pinyin = controller.panelModel()
-        check(untouched() && pinyin.inputText?.hasPrefix("improve › ") == true && pinyin.inputText?.contains("ni") == true
-              && pinyin.rows.contains { $0.text == "你好" },
-              "pinyin is shown in the panel's input line with its candidates, not in the field (\(pinyin.inputText ?? "-"))")
+        check(
+            untouched() && pinyin.inputText?.hasPrefix("improve › ") == true && pinyin.inputText?.contains("ni") == true
+                && pinyin.rows.contains { $0.text == "你好" },
+            "pinyin is shown in the panel's input line with its candidates, not in the field (\(pinyin.inputText ?? "-"))")
         _ = space(controller, client)
         check(controller.composer.draft == "@improve 你好" && untouched(), "Space picks 你好 into the command (\(controller.composer.draft))")
         _ = escape(controller, client)
-        check(untouched() && controller.composer.phase == .idle && !controller.composer.draftInPanel,
-              "Esc gives it up: the field and its selection as they were ('\(client.document)')")
+        check(
+            untouched() && controller.composer.phase == .idle && !controller.composer.draftInPanel,
+            "Esc gives it up: the field and its selection as they were ('\(client.document)')")
 
         select()
         command("i")
@@ -316,14 +330,17 @@ enum SelfTest {
         command("i")
         client.selection = NSRange(location: 0, length: 4)
         type("a", controller, client)
-        check(!controller.composer.draftInPanel && controller.composer.draft.isEmpty && controller.preedit == "a",
-              "a selection moved meanwhile gives the command up; the key then types as usual (marked '\(controller.preedit)')")
+        check(
+            !controller.composer.draftInPanel && controller.composer.draft.isEmpty && controller.preedit == "a",
+            "a selection moved meanwhile gives the command up; the key then types as usual (marked '\(controller.preedit)')")
         _ = escape(controller, client)
 
         select()
         controller.services.secureInputActive = { true }
         press(controller, client, "@", code: 0x13, flags: .shift)
-        check(controller.composer.selection == nil && controller.preedit == "@", "not read while secure input is on (marked '\(controller.preedit)')")
+        check(
+            controller.composer.selection == nil && controller.preedit == "@",
+            "not read while secure input is on (marked '\(controller.preedit)')")
         controller.services.secureInputActive = secureBefore
         _ = escape(controller, client)
         select()
@@ -336,7 +353,9 @@ enum SelfTest {
         let bundleBefore = client.bundleIDOverride
         client.bundleIDOverride = "com.1password.1password"
         press(controller, client, "@", code: 0x13, flags: .shift)
-        check(controller.composer.selection == nil && controller.preedit == "@", "not read in a password manager (marked '\(controller.preedit)')")
+        check(
+            controller.composer.selection == nil && controller.preedit == "@",
+            "not read in a password manager (marked '\(controller.preedit)')")
         _ = escape(controller, client)
         client.bundleIDOverride = bundleBefore
 
@@ -349,9 +368,11 @@ enum SelfTest {
             _ = enter(controller, client)
             _ = pump(timeout: 5) { controller.composer.phase == .choosing }
             _ = enter(controller, client)
-            check(client.document == "Total: 42 apples" && controller.preedit.isEmpty
-                  && (client.replacements > replacementsBefore) == !ignores,
-                  "@js on \"6*7\" selected: 42 replaces it \(ignores ? "where the field ignores ranges" : "by its range") ('\(client.document)')")
+            check(
+                client.document == "Total: 42 apples" && controller.preedit.isEmpty
+                    && (client.replacements > replacementsBefore) == !ignores,
+                "@js on \"6*7\" selected: 42 replaces it \(ignores ? "where the field ignores ranges" : "by its range") ('\(client.document)')"
+            )
             client.ignoresRanges = false
         }
 
@@ -363,15 +384,17 @@ enum SelfTest {
             check(controller.composer.choices.first?.text == part && untouched(), "row 0 is the selection; the field still untouched")
             let picked = controller.composer.choices[controller.composer.highlighted].text
             _ = enter(controller, client)
-            check(client.document == "Dear team, " + picked + " Thanks!" && picked != part && controller.preedit.isEmpty,
-                  "the version picked replaces the selection, the rest unchanged ('\(client.document)')")
+            check(
+                client.document == "Dear team, " + picked + " Thanks!" && picked != part && controller.preedit.isEmpty,
+                "the version picked replaces the selection, the rest unchanged ('\(client.document)')")
         }
         select()
         command("i")
         _ = enter(controller, client)
         _ = escape(controller, client)
-        check(controller.composer.draft == "@improve " && !controller.composer.isLevelTwo && untouched(),
-              "Esc in level two goes back to the command (\(controller.composer.draft))")
+        check(
+            controller.composer.draft == "@improve " && !controller.composer.isLevelTwo && untouched(),
+            "Esc in level two goes back to the command (\(controller.composer.draft))")
         _ = escape(controller, client)
         check(untouched() && controller.composer.phase == .idle, "Esc again: the field and its selection as they were")
         controller.commitComposition(client)
@@ -398,8 +421,9 @@ enum SelfTest {
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         model.config.actionKey = .enter
         let host = NSHostingView(rootView: SettingsView(model: model, page: .inputAndKeys))
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
-                              styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
+            styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
         window.contentView = host
         defer { window.close() }
@@ -409,7 +433,8 @@ enum SelfTest {
         _ = pump(timeout: 0.6) { false }
         if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
             host.cacheDisplay(in: host.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: directory.appendingPathComponent("settings-switched-to-english.png"))
+            try? rep.representation(using: .png, properties: [:])?.write(
+                to: directory.appendingPathComponent("settings-switched-to-english.png"))
         }
     }
 
@@ -420,22 +445,27 @@ enum SelfTest {
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         model.config.commandTrigger = "@"
         let agent = tr("@agent 和 @reply 带上 Chrome 里的网页", "@agent and @reply take the Chrome page along")
-        check(model.triggered(agent) == "@agent and @reply take the Chrome page along", "Settings names commands with @: \(model.triggered(agent))")
+        check(
+            model.triggered(agent) == "@agent and @reply take the Chrome page along",
+            "Settings names commands with @: \(model.triggered(agent))")
         model.config.commandTrigger = "~"
-        check(model.triggered(agent) == "~agent and ~reply take the Chrome page along"
-              && model.triggered(tr("自定义 @ 命令", "Custom @ Commands")) == "Custom ~ Commands",
-              "…and with ~ once the trigger is ~: \(model.triggered(agent))")
+        check(
+            model.triggered(agent) == "~agent and ~reply take the Chrome page along"
+                && model.triggered(tr("自定义 @ 命令", "Custom @ Commands")) == "Custom ~ Commands",
+            "…and with ~ once the trigger is ~: \(model.triggered(agent))")
         let tilde = SettingsSpot.search("~agent", trigger: "~", config: model.config)
-        check(tilde.first == .agent && SettingsSpot.search("@agent", trigger: "~", config: model.config).first == .agent
-              && !SettingsPage.common.matches("~agent", trigger: "~") && !SettingsPage.commands.matches("~agent"),
-              "the search finds ~agent's row (Commands) with ~ the trigger (\(tilde.map(\.rawValue)))")
+        check(
+            tilde.first == .agent && SettingsSpot.search("@agent", trigger: "~", config: model.config).first == .agent
+                && !SettingsPage.common.matches("~agent", trigger: "~") && !SettingsPage.commands.matches("~agent"),
+            "the search finds ~agent's row (Commands) with ~ the trigger (\(tilde.map(\.rawValue)))")
         let triggerBefore = UIText.commandTrigger
         defer { UIText.commandTrigger = triggerBefore }
         UIText.commandTrigger = "~"
         let note = SettingsView.actionKeyNote(.enter, trigger: "#")
-        check(note == "Return runs a command typed with #, also on pinyin not yet picked. Without #, Return is a normal Return."
-              && SettingsView.actionKeyNote(.enter, trigger: "~").contains("Without ~,"),
-              "the action key's note names the trigger the menu has: \(note)")
+        check(
+            note == "Return runs a command typed with #, also on pinyin not yet picked. Without #, Return is a normal Return."
+                && SettingsView.actionKeyNote(.enter, trigger: "~").contains("Without ~,"),
+            "the action key's note names the trigger the menu has: \(note)")
     }
 
     static func testCandidateLayoutSaves(in directory: URL) {
@@ -446,8 +476,9 @@ enum SelfTest {
         try? config.write(to: url)
         let model = SettingsModel(configURL: url)
         let host = NSHostingView(rootView: SettingsView(model: model, page: .common))
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
-                              styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
+            styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
         window.contentView = host
         defer { window.close() }
@@ -455,7 +486,9 @@ enum SelfTest {
         _ = pump(timeout: 0.5) { false }
         model.config.candidateLayout = .horizontal
         let saved = pump(timeout: 2) { (try? Config.load(from: url))?.candidateLayout == .horizontal }
-        check(saved, "the candidate layout is saved as soon as it changes (\((try? Config.load(from: url))?.candidateLayout.rawValue ?? "-"))")
+        check(
+            saved, "the candidate layout is saved as soon as it changes (\((try? Config.load(from: url))?.candidateLayout.rawValue ?? "-"))"
+        )
         model.config.candidateLayout = .vertical
         let back = pump(timeout: 2) { (try? Config.load(from: url))?.candidateLayout == .vertical }
         check(back, "and back")
@@ -463,19 +496,25 @@ enum SelfTest {
 
     static func testInterfaceTranslations(in directory: URL) {
         let english = Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:))
-        check(english?.path(forResource: "Localizable", ofType: "strings") != nil
-              && english.flatMap { InterfaceText.translate("None", key: "account.notSubscribed", in: $0) } == "None",
-              "the app carries the compiled String Catalog (en.lproj/Localizable.strings; keys of their own have their English)")
-        check(UIText.shipped.map(InterfaceLanguage.name) == ["English", "简体中文"] + interfaceLanguages.map(\.name),
-              "the settings offer the shipped languages in their own names (\(UIText.shipped.map(InterfaceLanguage.name)))")
+        check(
+            english?.path(forResource: "Localizable", ofType: "strings") != nil
+                && english.flatMap { InterfaceText.translate("None", key: "account.notSubscribed", in: $0) } == "None",
+            "the app carries the compiled String Catalog (en.lproj/Localizable.strings; keys of their own have their English)")
+        check(
+            UIText.shipped.map(InterfaceLanguage.name) == ["English", "简体中文"] + interfaceLanguages.map(\.name),
+            "the settings offer the shipped languages in their own names (\(UIText.shipped.map(InterfaceLanguage.name)))")
 
         let stand = directory.appendingPathComponent("interface-translations")
         let fr = stand.appendingPathComponent("fr.lproj")
         try? FileManager.default.removeItem(at: stand)
         try? FileManager.default.createDirectory(at: fr, withIntermediateDirectories: true)
-        let table = (try? PropertyListSerialization.data(fromPropertyList: ["Stopped after %@ seconds": "Arrêté au bout de %@ secondes",
-                                                                           "Vertical": "Verticale"],
-                                                          format: .xml, options: 0)) ?? Data()
+        let table =
+            (try? PropertyListSerialization.data(
+                fromPropertyList: [
+                    "Stopped after %@ seconds": "Arrêté au bout de %@ secondes",
+                    "Vertical": "Verticale",
+                ],
+                format: .xml, options: 0)) ?? Data()
         try? table.write(to: fr.appendingPathComponent("Localizable.strings"))
         guard let bundle = Bundle(path: stand.path) else { return check(false, "a stand-in app with fr.lproj") }
         let (appBefore, pickedBefore) = (UIText.app, UIText.choice)
@@ -483,8 +522,9 @@ enum SelfTest {
         UIText.app = bundle
         UIText.choice = "fr"
         let n = 12
-        check(UIText.shipped.contains("fr") && UIText.language == "fr" && !UIText.chinese,
-              "a shipped fr.lproj can be picked (\(UIText.shipped); \(UIText.language))")
+        check(
+            UIText.shipped.contains("fr") && UIText.language == "fr" && !UIText.chinese,
+            "a shipped fr.lproj can be picked (\(UIText.shipped); \(UIText.language))")
         let translated = tr("运行超过 \(n) 秒，已停止", "Stopped after \(n) seconds"), untranslated = tr("打开设置", "Open the settings")
         check(translated == "Arrêté au bout de 12 secondes", "an interface text in French, from fr.lproj: \(translated)")
         check(untranslated == "Open the settings", "one that fr.lproj lacks shows in English: \(untranslated)")
@@ -516,13 +556,16 @@ enum SelfTest {
             let label = tr("界面语言", "Interface language"), common = SettingsPage.common.title
             let core = AIConfig.Text(language: UIText.language).layout(.vertical)
             let lproj = InterfaceText.bundle(language.code, app: .main).flatMap { InterfaceText.translate("Vertical", in: $0) }
-            check(UIText.language == language.code && label == language.interfaceLanguage && common == language.general
-                  && lproj != nil && core == lproj && core != "竖排",
-                  "\(language.name): picked in the settings, its text from \(language.code).lproj (\(label), \(common), \(core))")
+            check(
+                UIText.language == language.code && label == language.interfaceLanguage && common == language.general
+                    && lproj != nil && core == lproj && core != "竖排",
+                "\(language.name): picked in the settings, its text from \(language.code).lproj (\(label), \(common), \(core))")
             if language.code == "zh-Hant" {
                 let key = UIText.name(ActionKey.optionTap), french = UIText.name(Language.french)
-                check(key == "單按 ⌥" && french == "法文" && UIText.chineseOnly("插件库的索引没有签名") == "插件庫的索引沒有簽名",
-                      "Traditional Chinese, not the code's Simplified Chinese, where text only comes in Chinese and English (\(key), \(french))")
+                check(
+                    key == "單按 ⌥" && french == "法文" && UIText.chineseOnly("插件库的索引没有签名") == "插件庫的索引沒有簽名",
+                    "Traditional Chinese, not the code's Simplified Chinese, where text only comes in Chinese and English (\(key), \(french))"
+                )
             }
             let folder = shots.appendingPathComponent(language.code)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -533,12 +576,16 @@ enum SelfTest {
                     _ = pump(timeout: seconds) { false }
                 }
             }
-            check(FileManager.default.fileExists(atPath: folder.appendingPathComponent("common.png").path),
-                  "\(language.name): Settings → Common drawn in it (\(folder.path))")
+            check(
+                FileManager.default.fileExists(atPath: folder.appendingPathComponent("common.png").path),
+                "\(language.name): Settings → Common drawn in it (\(folder.path))")
             let editor = folder.appendingPathComponent("command-editor.png")
-            renderLight(CommandEditor(edit: CommandEdit(index: nil, command: CustomCommand(name: "sig", type: .snippet, text: "{name?}\n{date}")),
-                                      others: []) { _ in true },
-                        size: NSSize(width: 560, height: 520), to: editor)
+            renderLight(
+                CommandEditor(
+                    edit: CommandEdit(index: nil, command: CustomCommand(name: "sig", type: .snippet, text: "{name?}\n{date}")),
+                    others: []
+                ) { _ in true },
+                size: NSSize(width: 560, height: 520), to: editor)
             check(FileManager.default.fileExists(atPath: editor.path), "\(language.name): the custom command editor drawn in it")
         }
     }
@@ -553,8 +600,9 @@ enum SelfTest {
         config.setOrder([Language.english])
         model.config = config
         let host = NSHostingView(rootView: SettingsView(model: model, page: SettingsSpot.outputLanguages.page))
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
-                              styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
+            styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
         window.contentView = host
         host.layoutSubtreeIfNeeded()
@@ -571,11 +619,13 @@ enum SelfTest {
         let (second, frame) = row[1]
         let start = NSPoint(x: frame.midX, y: frame.midY)
         let hit = host.superview.flatMap { window.contentView?.hitTest($0.convert(start, from: nil)) }
-        check(hit.map { $0 === second || $0.isDescendant(of: second) } == true,
-              "a click on a language chip reaches its drag handle (\(hit.map { String(describing: Swift.type(of: $0)) } ?? "nothing"))")
+        check(
+            hit.map { $0 === second || $0.isDescendant(of: second) } == true,
+            "a click on a language chip reaches its drag handle (\(hit.map { String(describing: Swift.type(of: $0)) } ?? "nothing"))")
         func mouse(_ type: NSEvent.EventType, x: CGFloat) -> NSEvent? {
-            NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: start.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                               windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            NSEvent.mouseEvent(
+                with: type, location: NSPoint(x: x, y: start.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
         }
         let target = row[0].1.minX - 10
         for event in [mouse(.leftMouseDragged, x: start.x - 20), mouse(.leftMouseDragged, x: target), mouse(.leftMouseUp, x: target)] {
@@ -583,8 +633,9 @@ enum SelfTest {
         }
         if let down = mouse(.leftMouseDown, x: start.x) { second.mouseDown(with: down) }
         _ = pump(timeout: 1) { model.config.outputLanguages.first == japanese }
-        check(model.config.outputLanguages == [japanese, .english],
-              "dragging Japanese before English puts it first (\(model.config.outputLanguages.map(\.code)))")
+        check(
+            model.config.outputLanguages == [japanese, .english],
+            "dragging Japanese before English puts it first (\(model.config.outputLanguages.map(\.code)))")
     }
 
     static func testSettingsWindow(snapshotDirectory: URL) {
@@ -601,9 +652,10 @@ enum SelfTest {
         let model = SettingsModel(configURL: url)
         check(model.canSave && model.config == own, "loads the config")
         func custom(_ name: String) -> CustomCommand { CustomCommand(name: name, type: .prompt, prompt: "Reply.") }
-        check(["note", "Reminder", "open", "settings"].map(custom).allSatisfy { Config.default.isBuiltinName($0.name) }
-              && !["notes", "respond", "remind"].map(custom).contains { Config.default.isBuiltinName($0.name) },
-              "custom commands a built-in hides are marked in the list, the others aren't")
+        check(
+            ["note", "Reminder", "open", "settings"].map(custom).allSatisfy { Config.default.isBuiltinName($0.name) }
+                && !["notes", "respond", "remind"].map(custom).contains { Config.default.isBuiltinName($0.name) },
+            "custom commands a built-in hides are marked in the list, the others aren't")
         check(model.profiles.contains(own.awsProfile), "profile picker lists \(own.awsProfile) (\(model.profiles))")
         needing(.bedrock)
         model.aws.load(profile: model.config.awsProfile)
@@ -624,8 +676,9 @@ enum SelfTest {
             try? outside.write(to: url)
             model.reloadIfChanged()
             model.save()
-            check((try? Config.load(from: url))?.improveTranslates == outside.improveTranslates,
-                  "a change made elsewhere survives the window's next save")
+            check(
+                (try? Config.load(from: url))?.improveTranslates == outside.improveTranslates,
+                "a change made elsewhere survives the window's next save")
             outside.improveTranslates.toggle()
             try? outside.write(to: url)
             model.reloadIfChanged()
@@ -647,23 +700,28 @@ enum SelfTest {
         model.refreshJargon()
         check(model.jargonExists && model.jargonCount == 3, "the user's jargon list is counted (\(model.jargonCount) terms)")
         let shipped = UIText.shipped
-        let picks = [(["en-US", "zh-Hans-US"], "en"), (["zh-Hans-CN", "en-US"], "zh-Hans"), (["zh-Hant-TW", "en"], "zh-Hant"),
-                     (["zh-HK"], "zh-Hant"), (["ja-JP", "zh-Hant-TW", "en"], "ja"), (["ko-KR"], "ko"), (["de-AT"], "de"),
-                     (["es-MX"], "es"), (["fr-CA"], "fr"), (["pt-BR"], "pt-BR"), (["pt-PT", "en"], "pt-BR"), (["ru-RU"], "en")]
+        let picks = [
+            (["en-US", "zh-Hans-US"], "en"), (["zh-Hans-CN", "en-US"], "zh-Hans"), (["zh-Hant-TW", "en"], "zh-Hant"),
+            (["zh-HK"], "zh-Hant"), (["ja-JP", "zh-Hant-TW", "en"], "ja"), (["ko-KR"], "ko"), (["de-AT"], "de"),
+            (["es-MX"], "es"), (["fr-CA"], "fr"), (["pt-BR"], "pt-BR"), (["pt-PT", "en"], "pt-BR"), (["ru-RU"], "en"),
+        ]
         let wrong = picks.filter { InterfaceLanguage.pick(preferred: $0.0, shipped: shipped) != $0.1 }
-        check(shipped == InterfaceLanguage.builtIn + interfaceLanguages.map(\.code).sorted() && wrong.isEmpty,
-              "the settings language follows the preferred languages (\(shipped); wrong: \(wrong); this Mac: \(UIText.systemLanguage))")
+        check(
+            shipped == InterfaceLanguage.builtIn + interfaceLanguages.map(\.code).sorted() && wrong.isEmpty,
+            "the settings language follows the preferred languages (\(shipped); wrong: \(wrong); this Mac: \(UIText.systemLanguage))")
         let pickedBefore = UIText.choice
         defer { UIText.choice = pickedBefore }
         for picked in ["en", "zh"] {
             model.setUILanguage(picked)
-            check(UIText.chinese == (picked == "zh") && (try? Config.load(from: url))?.uiLanguage == picked
-                  && model.credentialsReady == bedrockReady,
-                  "界面语言 \(picked): applies at once and is saved (\(model.credentialStatus))")
+            check(
+                UIText.chinese == (picked == "zh") && (try? Config.load(from: url))?.uiLanguage == picked
+                    && model.credentialsReady == bedrockReady,
+                "界面语言 \(picked): applies at once and is saved (\(model.credentialStatus))")
         }
         model.setUILanguage(nil)
-        check(UIText.language == UIText.systemLanguage && (try? Config.load(from: url))?.uiLanguage == nil,
-              "界面语言 跟随系统 is saved as null")
+        check(
+            UIText.language == UIText.systemLanguage && (try? Config.load(from: url))?.uiLanguage == nil,
+            "界面语言 跟随系统 is saved as null")
         func render(_ name: String, chinese: Bool) {
             UIText.choice = chinese ? "zh" : "en"
             let preview = SettingsModel(configURL: Config.defaultURL, persists: false)
@@ -679,8 +737,10 @@ enum SelfTest {
             defer { rig.restore() }
             let fine = sampleAssistant(rig, fine: true)
             fine.dismissPreview()
-            SettingsImage.render(preview, page: .common, assistant: fine,
-                                 to: snapshotDirectory.appendingPathComponent("\(name).png")) { seconds in
+            SettingsImage.render(
+                preview, page: .common, assistant: fine,
+                to: snapshotDirectory.appendingPathComponent("\(name).png")
+            ) { seconds in
                 _ = pump(timeout: seconds) { false }
             }
             check(fine.allFine, "the README's Settings: no banner or dot (\(name): \(fine.issues.map(\.element.title)))")
@@ -700,9 +760,10 @@ enum SelfTest {
         let broken = SettingsModel(configURL: url)
         broken.config.improveTranslates.toggle()
         broken.save()
-        check(!broken.canSave && broken.loadError != nil
-              && (try? String(contentsOf: url, encoding: .utf8)) == "{ broken",
-              "a broken config file is reported, not overwritten")
+        check(
+            !broken.canSave && broken.loadError != nil
+                && (try? String(contentsOf: url, encoding: .utf8)) == "{ broken",
+            "a broken config file is reported, not overwritten")
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
     }
 
@@ -725,7 +786,9 @@ enum SelfTest {
             return false
         }
         check(controller.composer.phase == .choosing, String(format: "\(what) finished in %.2fs", Date().timeIntervalSince(started)))
-        for choice in controller.composer.choices { print("  \(choice.label) \(choice.text)\(choice.kind.isRewrite ? "  [\(choice.kind)]" : "")") }
+        for choice in controller.composer.choices {
+            print("  \(choice.label) \(choice.text)\(choice.kind.isRewrite ? "  [\(choice.kind)]" : "")")
+        }
         return controller.composer.phase == .choosing
     }
 
@@ -735,7 +798,8 @@ enum SelfTest {
         func average(_ lines: [String]) -> Double { lines.isEmpty ? 0 : Double(lines.map(\.count).reduce(0, +)) / Double(lines.count) }
         tapShift(controller, client)
         improve(controller, client)
-        let sentence = "i wanted to let you know that the meeting we planned for tomorrow morning has been moved to "
+        let sentence =
+            "i wanted to let you know that the meeting we planned for tomorrow morning has been moved to "
             + "three in the afternoon because the big room was not available and several people could not join earlier"
         type(sentence, controller, client)
         _ = act(controller, client)
@@ -747,22 +811,25 @@ enum SelfTest {
         let before = versions(), beforeResult = controller.composer.result
         type("shorter", controller, client)
         let typing = controller.panelModel()
-        check(controller.composer.refineLine == "shorter" && typing.inputText == "修改 › shorter▏" && controller.composer.phase == .choosing,
-              "letters start the refine line, the results stay (\(typing.inputText ?? "no line"))")
+        check(
+            controller.composer.refineLine == "shorter" && typing.inputText == "修改 › shorter▏" && controller.composer.phase == .choosing,
+            "letters start the refine line, the results stay (\(typing.inputText ?? "no line"))")
         check(typing.footer.hasPrefix("⇧⏎ 修改 · ⏎ 上屏"), "the footer says ⇧⏎ refines, ⏎ inserts (\(typing.footer))")
         readmeSnapshot("refine-typing", controller, client, in: snapshotDirectory)
         check(shiftEnter(controller, client) && controller.composer.isRefining, "⇧⏎ runs the refine")
         if finishConversion(controller, "refine: shorter") {
             let after = versions()
-            check(after.count >= 2 && average(after) < average(before),
-                  String(format: "the refined versions are shorter (%.0f → %.0f characters on average)", average(before), average(after)))
+            check(
+                after.count >= 2 && average(after) < average(before),
+                String(format: "the refined versions are shorter (%.0f → %.0f characters on average)", average(before), average(after)))
             let header = controller.panelModel().headerText ?? ""
             check(header == "已修改：shorter", "the header names the step (\(header))")
             readmeSnapshot("refine", controller, client, in: snapshotDirectory)
             check(controller.panelModel().footer.contains("Esc 上一版"), "the footer offers the step back (\(controller.panelModel().footer))")
             _ = escape(controller, client)
-            check(controller.composer.result == beforeResult && controller.composer.refineHistory.isEmpty
-                  && controller.composer.phase == .choosing, "Esc goes back to the results before the refine")
+            check(
+                controller.composer.result == beforeResult && controller.composer.refineHistory.isEmpty
+                    && controller.composer.phase == .choosing, "Esc goes back to the results before the refine")
             type("shorter", controller, client)
             _ = shiftEnter(controller, client)
             _ = pump(timeout: 2) { controller.composer.phase == .choosing }
@@ -771,22 +838,26 @@ enum SelfTest {
             type("warmer", controller, client)
             _ = shiftEnter(controller, client)
             let refusal = controller.composer.refineError ?? ""
-            check(refusal.contains("安全输入") && versions() == after && controller.composer.refineText == "warmer"
-                  && controller.panelModel().status == .error(refusal), "secure input refuses the refine (\(refusal))")
+            check(
+                refusal.contains("安全输入") && versions() == after && controller.composer.refineText == "warmer"
+                    && controller.panelModel().status == .error(refusal), "secure input refuses the refine (\(refusal))")
             controller.services.secureInputActive = { false }
             _ = escape(controller, client)
             let first = controller.composer.choices[controller.composer.highlighted].text
             _ = press(controller, client, "1", code: 0x12)
-            check(client.inserted.last == first && controller.preedit.isEmpty && !controller.composer.isComposing,
-                  "1 inserts the refined version: \(client.inserted.last ?? "")")
+            check(
+                client.inserted.last == first && controller.preedit.isEmpty && !controller.composer.isComposing,
+                "1 inserts the refined version: \(client.inserted.last ?? "")")
         }
         controller.commitComposition(client)
         tapShift(controller, client)
         _ = pump(timeout: 3) { controller.panelModel().detail == nil }
     }
 
-    static func testEnglishAndOutput(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                                     snapshotDirectory: URL) {
+    static func testEnglishAndOutput(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        snapshotDirectory: URL
+    ) {
         section("English input → English polish + 黑话 (live Bedrock)", needs: [.composing, .bedrock])
         settings.rewriteStyles = ["润色", "简洁", "黑话"]
         let english = settings
@@ -795,25 +866,30 @@ enum SelfTest {
         let sentence = "this is a blocker bug your team need fix it asap"
         improve(controller, client)
         type(sentence, controller, client)
-        check(controller.preedit == "improve › " + sentence && controller.composer.isLatinDraft,
-              "English collects into the @improve draft (\(controller.preedit))")
-        check(space(controller, client) && controller.composer.draft.hasSuffix(" ") && !controller.composer.isLevelTwo,
-              "Space after a word is a space")
-        check(controller.panelModel().status == draftHint(controller, input: .english),
-              "the hint names the action key (\(controller.panelModel().status))")
+        check(
+            controller.preedit == "improve › " + sentence && controller.composer.isLatinDraft,
+            "English collects into the @improve draft (\(controller.preedit))")
+        check(
+            space(controller, client) && controller.composer.draft.hasSuffix(" ") && !controller.composer.isLevelTwo,
+            "Space after a word is a space")
+        check(
+            controller.panelModel().status == draftHint(controller, input: .english),
+            "the hint names the action key (\(controller.panelModel().status))")
         snapshot("7a-english-draft", in: snapshotDirectory)
         let end = client.markedSelection.location
         for _ in 0..<4 { _ = press(controller, client, "", code: VirtualKey.left) }
-        check(client.markedSelection.location == end - 4 && controller.preedit == "improve › " + sentence + " ",
-              "← moves the caret in the command's text (\(client.markedSelection.location) of \(end))")
+        check(
+            client.markedSelection.location == end - 4 && controller.preedit == "improve › " + sentence + " ",
+            "← moves the caret in the command's text (\(client.markedSelection.location) of \(end))")
         _ = press(controller, client, "", code: VirtualKey.end)
         check(client.markedSelection.location == end, "End puts it back at the end")
         check(act(controller, client), "the action key sends it")
         if finishConversion(controller, "English polish") {
             let choices = controller.composer.choices
             let versions = choices.filter { $0.kind == .version }
-            check(versions.count == 3 && versions.allSatisfy { !$0.text.containsHan && $0.text.wordingKey != sentence.wordingKey },
-                  "3 polished English versions")
+            check(
+                versions.count == 3 && versions.allSatisfy { !$0.text.containsHan && $0.text.wordingKey != sentence.wordingKey },
+                "3 polished English versions")
             let rewrites = choices.filter { $0.kind.isRewrite }
             check(!rewrites.isEmpty && rewrites.allSatisfy { !$0.text.containsHan }, "rewrites stay in English")
             check(rewrites.contains { $0.kind == .rewrite("黑话") }, "黑话 rewrite present")
@@ -846,8 +922,9 @@ enum SelfTest {
         act(controller, client)
         if finishConversion(controller, "Chinese polish") {
             let versions = controller.composer.choices.filter { $0.kind == .version }
-            check(versions.count >= 2 && versions.allSatisfy { $0.text.containsHan && $0.text.wordingKey != typed.wordingKey },
-                  "versions in Chinese, none just repeating the input (\(versions.count) shown)")
+            check(
+                versions.count >= 2 && versions.allSatisfy { $0.text.containsHan && $0.text.wordingKey != typed.wordingKey },
+                "versions in Chinese, none just repeating the input (\(versions.count) shown)")
             check(controller.panelModel().rows.count == controller.composer.choices.count, "panel shows every row")
             readmeSnapshot("7b-chinese-output", controller, client, in: snapshotDirectory)
             let highlighted = controller.composer.choices[controller.composer.highlighted].text
@@ -869,8 +946,10 @@ enum SelfTest {
         check(!controller.composer.engineState.isAsciiMode, "default back to Chinese")
     }
 
-    static func testVoice(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                          snapshotDirectory: URL) {
+    static func testVoice(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        snapshotDirectory: URL
+    ) {
         section("voice input (on-device recognition of synthesized speech)", needs: .composing)
         guard Features.voiceInput else {
             print("  voice input is off in this version (Features.voiceInput): no voice checks to run")
@@ -898,8 +977,9 @@ enum SelfTest {
                 }
                 return true
             }
-            check(ok == true && runAsync(5, { await VoiceInput.isModelInstalled(language, chinese: voiced.typedChinese) }) == true,
-                  "\(language.displayName) speech model downloaded")
+            check(
+                ok == true && runAsync(5, { await VoiceInput.isModelInstalled(language, chinese: voiced.typedChinese) }) == true,
+                "\(language.displayName) speech model downloaded")
         }
 
         func speech(_ text: String, voice: String, name: String) -> URL? {
@@ -939,8 +1019,9 @@ enum SelfTest {
             check(!controller.composer.voice.text.isEmpty, "live transcript while listening: \(controller.composer.voice.text)")
             let released = Date()
             if sendWhileHolding {
-                check(press(controller, client, "\r", code: VirtualKey.returnKey, flags: .function) && controller.composer.actsAfterVoice,
-                      "Return while holding fn stops the recording and sends once it's recognized")
+                check(
+                    press(controller, client, "\r", code: VirtualKey.returnKey, flags: .function) && controller.composer.actsAfterVoice,
+                    "Return while holding fn stops the recording and sends once it's recognized")
             }
             voiceKey(down: false)
             let done = pump(timeout: 8) { controller.composer.voice == .off }
@@ -950,8 +1031,9 @@ enum SelfTest {
         }
 
         guard let chineseAudio = speech("我今天有点不舒服", voice: "Tingting", name: "voice-zh"),
-              let englishAudio = speech("This is a blocker bug, your team needs to fix it as soon as possible.",
-                                        voice: "Samantha", name: "voice-en")
+            let englishAudio = speech(
+                "This is a blocker bug, your team needs to fix it as soon as possible.",
+                voice: "Samantha", name: "voice-en")
         else {
             check(false, "could not synthesize test audio with say")
             return
@@ -967,13 +1049,16 @@ enum SelfTest {
         let tapNotice = controller.panelModel().detail
         _ = pump(timeout: 0.5) { false }
         controller.voiceFile = nil
-        check(controller.composer.voice == .off && controller.composer.draft.isEmpty && tapNotice == (VoiceInput.fnKeyAction == .nothing ? "按住 fn 说话" : nil),
-              "a quick tap of fn records nothing, and shows the hint where macOS does nothing on fn")
+        check(
+            controller.composer.voice == .off && controller.composer.draft.isEmpty
+                && tapNotice == (VoiceInput.fnKeyAction == .nothing ? "按住 fn 说话" : nil),
+            "a quick tap of fn records nothing, and shows the hint where macOS does nothing on fn")
         _ = pump(timeout: 3) { controller.panelModel().detail == nil }
 
         if dictate(chineseAudio) {
-            check(client.inserted.last?.wordingKey.contains("不舒服") == true && controller.preedit.isEmpty
-                  && !controller.composer.isComposing, "without a command the transcript is inserted: \(client.inserted.last ?? "")")
+            check(
+                client.inserted.last?.wordingKey.contains("不舒服") == true && controller.preedit.isEmpty
+                    && !controller.composer.isComposing, "without a command the transcript is inserted: \(client.inserted.last ?? "")")
         }
 
         needing([.composing, .bedrock])
@@ -998,8 +1083,9 @@ enum SelfTest {
             let draft = controller.composer.draft
             check(controller.composer.isLatinDraft && draft.lowercased().contains("blocker"), "English transcript: \(draft)")
             if finishConversion(controller, "voice + Return → English polish") {
-                check(controller.composer.choices.filter { $0.kind == .version }.allSatisfy { !$0.text.containsHan },
-                      "English versions of the spoken sentence")
+                check(
+                    controller.composer.choices.filter { $0.kind == .version }.allSatisfy { !$0.text.containsHan },
+                    "English versions of the spoken sentence")
             }
         }
         _ = enter(controller, client)
@@ -1030,7 +1116,9 @@ enum SelfTest {
         let saved = (openItem: controller.openItem, runInTerminal: controller.services.runInTerminal, copyText: controller.copyText)
         controller.openItem = { opened.append($0) }
         var agentArguments: [[String]] = []
-        controller.services.runInTerminal = { agentArguments.append($0); terminal.append($1) }
+        controller.services.runInTerminal = {
+            agentArguments.append($0); terminal.append($1)
+        }
         controller.services.startAgent = { _ in "selftest" }
         controller.copyText = { copied.append($0) }
         controller.services.programInstalled = { _ in true }
@@ -1052,8 +1140,9 @@ enum SelfTest {
         settle()
         at()
         let commands = controller.panelModel().rows.map(\.text)
-        check(controller.preedit == "@" && commands == ["improve", "translate", "question", "agent", "open", "reply", "note"],
-              "@ opens one @'s list, the commands first (\(commands))")
+        check(
+            controller.preedit == "@" && commands == ["improve", "translate", "question", "agent", "open", "reply", "note"],
+            "@ opens one @'s list, the commands first (\(commands))")
         readmeSnapshot("10-palette", controller, client, in: snapshotDirectory)
         type("q", controller, client)
         _ = enter(controller, client)
@@ -1063,8 +1152,10 @@ enum SelfTest {
         _ = enter(controller, client)
         if finishConversion(controller, "@question") {
             let answer = controller.composer.choices.last
-            check(answer?.kind == .answer && answer?.text.containsHan == true && controller.composer.chatRounds.first?.question.hasPrefix("什么") == true,
-                  "a Chinese answer to the question: \(answer?.text.prefix(50) ?? "")")
+            check(
+                answer?.kind == .answer && answer?.text.containsHan == true
+                    && controller.composer.chatRounds.first?.question.hasPrefix("什么") == true,
+                "a Chinese answer to the question: \(answer?.text.prefix(50) ?? "")")
             readmeSnapshot("11-question", controller, client, in: snapshotDirectory)
             copy()
             check(copied == [answer?.text ?? ""] && controller.composer.phase == .choosing, "⌘C copies the answer and keeps it up")
@@ -1080,9 +1171,10 @@ enum SelfTest {
         type("bangwoxiegeshellxiaojiaoben", controller, client)
         let insertedBefore = client.inserted
         _ = enter(controller, client)
-        check(terminal.count == 1 && terminal.first?.hasPrefix("帮我写") == true && client.inserted == insertedBefore
-              && controller.preedit.isEmpty && !controller.composer.isComposing,
-              "@agent starts a Claude Code session with the text, inserts nothing (\(terminal) | \(controller.panelModel().detail ?? "-"))")
+        check(
+            terminal.count == 1 && terminal.first?.hasPrefix("帮我写") == true && client.inserted == insertedBefore
+                && controller.preedit.isEmpty && !controller.composer.isComposing,
+            "@agent starts a Claude Code session with the text, inserts nothing (\(terminal) | \(controller.panelModel().detail ?? "-"))")
         check(agentArguments.first == ["claude", "--"], "…as `claude -- <text>` (\(agentArguments))")
         let secureInput = controller.services.secureInputActive
         controller.services.secureInputActive = { true }
@@ -1091,12 +1183,14 @@ enum SelfTest {
         _ = space(controller, client)
         type("nihao", controller, client)
         _ = enter(controller, client)
-        check(terminal.count == 1 && controller.preedit == "agent › 你好",
-              "@agent doesn't start Claude Code while secure input is on (\(controller.preedit))")
+        check(
+            terminal.count == 1 && controller.preedit == "agent › 你好",
+            "@agent doesn't start Claude Code while secure input is on (\(controller.preedit))")
         controller.services.secureInputActive = secureInput
         _ = enter(controller, client)
-        check(terminal.count == 2 && terminal.last == "你好" && controller.preedit.isEmpty,
-              "…and starts it once secure input is off (\(terminal))")
+        check(
+            terminal.count == 2 && terminal.last == "你好" && controller.preedit.isEmpty,
+            "…and starts it once secure input is off (\(terminal))")
         let installedBefore = controller.services.programInstalled
         controller.services.programInstalled = { $0 == "claude" }
         func nextKey() {
@@ -1120,8 +1214,9 @@ enum SelfTest {
         check(controller.composer.engineState.isAsciiMode, "@open types letters for names and paths")
         type("calculator", controller, client)
         let found = live("calculator")
-        check(found.first?.path == "/System/Applications/Calculator.app",
-              "@open shows Calculator as you type (\(found.prefix(3).map(\.path)))")
+        check(
+            found.first?.path == "/System/Applications/Calculator.app",
+            "@open shows Calculator as you type (\(found.prefix(3).map(\.path)))")
         let shownAs = controller.panelModel().rows.first?.text
         check(shownAs == "计算器", "…under its Chinese name in a Chinese interface (\(shownAs ?? "-"))")
         let shipped = found.filter { $0.path.hasPrefix("/System/Applications/") }
@@ -1129,11 +1224,13 @@ enum SelfTest {
         readmeSnapshot("12-open", controller, client, in: snapshotDirectory)
         let userHistory = UserDefaults.standard.data(forKey: OpenHistoryStore.key)
         _ = enter(controller, client)
-        check(opened == ["/System/Applications/Calculator.app"] && controller.preedit.isEmpty
-              && !controller.composer.engineState.isAsciiMode, "⏎ opens it, inserts nothing, and Chinese is back")
-        check(controller.services.loadOpenHistory().entries.map(\.path) == ["/System/Applications/Calculator.app"]
-              && UserDefaults.standard.data(forKey: OpenHistoryStore.key) == userHistory,
-              "…and keeps it in the test's own @open history, not the user's")
+        check(
+            opened == ["/System/Applications/Calculator.app"] && controller.preedit.isEmpty
+                && !controller.composer.engineState.isAsciiMode, "⏎ opens it, inserts nothing, and Chinese is back")
+        check(
+            controller.services.loadOpenHistory().entries.map(\.path) == ["/System/Applications/Calculator.app"]
+                && UserDefaults.standard.data(forKey: OpenHistoryStore.key) == userHistory,
+            "…and keeps it in the test's own @open history, not the user's")
 
         at()
         type("o", controller, client)
@@ -1141,9 +1238,10 @@ enum SelfTest {
         func typePath(_ path: String) { for ch in path { press(controller, client, String(ch), code: keyCodes[ch] ?? 0x2C) } }
         typePath("/System/Applications/")
         let listed = live("/System/Applications/")
-        check(listed.first?.name == "Utilities" && listed.first?.isFolder == true
-              && listed.dropFirst().allSatisfy { $0.path.hasSuffix(".app") },
-              "a path lists the folder, folders first (\(listed.map(\.name)))")
+        check(
+            listed.first?.name == "Utilities" && listed.first?.isFolder == true
+                && listed.dropFirst().allSatisfy { $0.path.hasSuffix(".app") },
+            "a path lists the folder, folders first (\(listed.map(\.name)))")
         readmeSnapshot("12b-open-path", controller, client, in: snapshotDirectory)
         typePath("Util")
         let folders = live("/System/Applications/Util")
@@ -1163,18 +1261,22 @@ enum SelfTest {
         _ = press(controller, client, "\t", code: VirtualKey.tab)
         typePath("https://example.com")
         let web = live("https://example.com")
-        check(web.map(\.path) == ["https://example.com"] && controller.panelModel().rows.first?.comment == "在浏览器中打开",
-              "a web address is the only row, to open in the browser (\(web.map(\.path)))")
+        check(
+            web.map(\.path) == ["https://example.com"] && controller.panelModel().rows.first?.comment == "在浏览器中打开",
+            "a web address is the only row, to open in the browser (\(web.map(\.path)))")
         _ = enter(controller, client)
-        check(opened.last == "https://example.com" && !controller.services.loadOpenHistory().entries.contains { $0.path.hasPrefix("https:") },
-              "⏎ opens it in the browser, not kept in the history")
+        check(
+            opened.last == "https://example.com" && !controller.services.loadOpenHistory().entries.contains { $0.path.hasPrefix("https:") },
+            "⏎ opens it in the browser, not kept in the history")
 
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let finderApp = "/System/Library/CoreServices/Finder.app", imagePlayground = "/System/Applications/Image Playground.app"
-        var byChineseName = [("计算器", "/System/Applications/Calculator.app", "计算器"),
-                             ("终端", "/System/Applications/Utilities/Terminal.app", "终端"),
-                             ("系统 设置", "/System/Applications/System Settings.app", "系统设置"),
-                             ("访达", finderApp, "访达"), ("下载", home + "/Downloads", "下载"), ("桌面", home + "/Desktop", "桌面")]
+        var byChineseName = [
+            ("计算器", "/System/Applications/Calculator.app", "计算器"),
+            ("终端", "/System/Applications/Utilities/Terminal.app", "终端"),
+            ("系统 设置", "/System/Applications/System Settings.app", "系统设置"),
+            ("访达", finderApp, "访达"), ("下载", home + "/Downloads", "下载"), ("桌面", home + "/Desktop", "桌面"),
+        ]
         if FileManager.default.fileExists(atPath: imagePlayground) { byChineseName.append(("图乐园", imagePlayground, "图乐园")) }
         for (query, app, name) in byChineseName {
             at()
@@ -1190,9 +1292,10 @@ enum SelfTest {
             let english = controller.panelModel().rows.first?.text
             settings.uiLanguage = "zh"
             controller.applySettings()
-            check(controller.composer.draft == "@open " + query && results.first?.path == app && shown == name
-                  && english == FileManager.default.displayName(atPath: app) && !results.contains(where: \.matchedContent),
-                  "@open \(query) shows \(shown ?? "nothing") first, \(english ?? "nothing") in English (\(results.count) results)")
+            check(
+                controller.composer.draft == "@open " + query && results.first?.path == app && shown == name
+                    && english == FileManager.default.displayName(atPath: app) && !results.contains(where: \.matchedContent),
+                "@open \(query) shows \(shown ?? "nothing") first, \(english ?? "nothing") in English (\(results.count) results)")
             _ = escape(controller, client)
         }
         controller.readClipboard = { .none }
@@ -1201,9 +1304,10 @@ enum SelfTest {
         _ = press(controller, client, "\t", code: VirtualKey.tab)
         type("finder", controller, client)
         let finder = live("finder")
-        check(finder.contains { $0.path == finderApp } && finder.prefix { $0.path != finderApp }.allSatisfy { $0.path.hasSuffix(".app") }
-              && !finder.contains { FileSearchRanking.isNoise($0.path) },
-              "@open finder shows Finder, nothing from Python's folders (\(finder.prefix(3).map(\.path)))")
+        check(
+            finder.contains { $0.path == finderApp } && finder.prefix { $0.path != finderApp }.allSatisfy { $0.path.hasSuffix(".app") }
+                && !finder.contains { FileSearchRanking.isNoise($0.path) },
+            "@open finder shows Finder, nothing from Python's folders (\(finder.prefix(3).map(\.path)))")
         _ = escape(controller, client)
         let (searchFiles, instantResults) = (controller.services.searchFiles, controller.services.instantResults)
         var searched: [String] = []
@@ -1218,13 +1322,15 @@ enum SelfTest {
         _ = press(controller, client, "\t", code: VirtualKey.tab)
         type("a", controller, client)
         _ = pump(timeout: 0.5) { !searched.isEmpty }
-        check(searched.isEmpty && controller.composer.draft == "@open a",
-              "@open a: not searched as it is typed ('\(controller.composer.draft)', \(searched))")
+        check(
+            searched.isEmpty && controller.composer.draft == "@open a",
+            "@open a: not searched as it is typed ('\(controller.composer.draft)', \(searched))")
         _ = enter(controller, client)
         _ = pump(timeout: 1) { controller.composer.phase == .choosing }
         let listedRows = controller.panelModel().rows.map(\.comment)
-        check(searched == ["a"] && listedRows == ["在浏览器中打开", "内容 · /tmp"],
-              "…⏎ searches it, its rows drawn as when typing (\(searched), \(listedRows))")
+        check(
+            searched == ["a"] && listedRows == ["在浏览器中打开", "内容 · /tmp"],
+            "…⏎ searches it, its rows drawn as when typing (\(searched), \(listedRows))")
         _ = escape(controller, client)
         _ = escape(controller, client)
         check(controller.preedit.isEmpty, "Esc twice: back to the draft, then nothing")
@@ -1236,9 +1342,10 @@ enum SelfTest {
         let liveFooter = controller.panelModel().footer
         _ = enter(controller, client)
         _ = pump(timeout: 1) { controller.composer.phase == .choosing }
-        check(mentions == [mention] && liveFooter.hasPrefix("⏎ 列出来选") && opened.last != mention.path
-              && controller.composer.choices.map(\.label) == ["1"] && searched.suffix(2) == ["xyz", "xyz"],
-              "only content matches: ⏎ lists them to pick from, opens nothing (\(liveFooter))")
+        check(
+            mentions == [mention] && liveFooter.hasPrefix("⏎ 列出来选") && opened.last != mention.path
+                && controller.composer.choices.map(\.label) == ["1"] && searched.suffix(2) == ["xyz", "xyz"],
+            "only content matches: ⏎ lists them to pick from, opens nothing (\(liveFooter))")
         _ = escape(controller, client)
         _ = escape(controller, client)
         (controller.services.searchFiles, controller.services.instantResults) = (searchFiles, instantResults)
@@ -1247,22 +1354,29 @@ enum SelfTest {
         at()
         let insertedBeforeMention = client.inserted
         type("z", controller, client)
-        check(client.inserted == insertedBeforeMention && controller.composer.draft == "@" && controller.composer.engineState.isComposing,
-              "@z: z is pinyin after the '@', nothing goes in yet (\(client.inserted.suffix(2)))")
+        check(
+            client.inserted == insertedBeforeMention && controller.composer.draft == "@" && controller.composer.engineState.isComposing,
+            "@z: z is pinyin after the '@', nothing goes in yet (\(client.inserted.suffix(2)))")
         _ = escape(controller, client)
-        check(client.inserted.last == "@z" && controller.preedit.isEmpty && !controller.composer.isComposing,
-              "…Esc puts '@z' in as typed (\(client.inserted.suffix(2)))")
+        check(
+            client.inserted.last == "@z" && controller.preedit.isEmpty && !controller.composer.isComposing,
+            "…Esc puts '@z' in as typed (\(client.inserted.suffix(2)))")
         controller.commitComposition(client)
     }
 
-    static func testNotesAndReminders(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                                      snapshotDirectory: URL) {
+    static func testNotesAndReminders(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        snapshotDirectory: URL
+    ) {
         section("@note, @reminder (stand-ins for Notes and Reminders)", needs: .composing)
         var notes: [String] = [], reminders: [ReminderDraft] = [], copied: [String] = []
         var failure: Error?
         var held = false
-        let saved = (controller.services.noteDestination, controller.services.addReminder, controller.services.parseReminder, controller.services.secureInputActive,
-                     controller.readClipboard, controller.copyText)
+        let saved = (
+            controller.services.noteDestination, controller.services.addReminder, controller.services.parseReminder,
+            controller.services.secureInputActive,
+            controller.readClipboard, controller.copyText
+        )
         controller.services.noteDestination = { _ in
             StandInNotes { text in
                 while held { try await Task.sleep(nanoseconds: 10_000_000) }
@@ -1284,8 +1398,11 @@ enum SelfTest {
             }
         }
         defer {
-            (controller.services.noteDestination, controller.services.addReminder, controller.services.parseReminder, controller.services.secureInputActive,
-             controller.readClipboard, controller.copyText) = saved
+            (
+                controller.services.noteDestination, controller.services.addReminder, controller.services.parseReminder,
+                controller.services.secureInputActive,
+                controller.readClipboard, controller.copyText
+            ) = saved
             observers.forEach { NotificationCenter.default.removeObserver($0) }
         }
         func at() { _ = press(controller, client, "@", code: 0x13, flags: .shift) }
@@ -1306,19 +1423,23 @@ enum SelfTest {
         at()
         type("n", controller, client)
         let offered = controller.panelModel().rows.first
-        check(offered?.text == "note" && offered?.comment == "存一条笔记到备忘录",
-              "@n offers @note first (\(offered?.text ?? "-") \(offered?.comment ?? ""))")
+        check(
+            offered?.text == "note" && offered?.comment == "存一条笔记到备忘录",
+            "@n offers @note first (\(offered?.text ?? "-") \(offered?.comment ?? ""))")
         tab()
         type("nihao", controller, client)
         _ = space(controller, client)
-        check(controller.preedit == "note › 你好" && controller.panelModel().status == .hint("⏎ → 存到备忘录"),
-              "the hint says ⏎ saves it to Notes (\(controller.panelModel().status))")
+        check(
+            controller.preedit == "note › 你好" && controller.panelModel().status == .hint("⏎ → 存到备忘录"),
+            "the hint says ⏎ saves it to Notes (\(controller.panelModel().status))")
         _ = enter(controller, client)
-        check(controller.preedit.isEmpty && client.inserted == insertedBefore && !controller.composer.isComposing
-              && notice() == "正在存到备忘录…",
-              "⏎ inserts nothing, clears the draft and says 「正在存到备忘录…」 at once (\(notice() ?? "no notice"))")
-        check(pump(timeout: 2) { notice() == "已存到备忘录" } && notes == ["你好"],
-              "the text goes to Notes, then 「已存到备忘录」 (\(notes), \(notice() ?? "no notice"))")
+        check(
+            controller.preedit.isEmpty && client.inserted == insertedBefore && !controller.composer.isComposing
+                && notice() == "正在存到备忘录…",
+            "⏎ inserts nothing, clears the draft and says 「正在存到备忘录…」 at once (\(notice() ?? "no notice"))")
+        check(
+            pump(timeout: 2) { notice() == "已存到备忘录" } && notes == ["你好"],
+            "the text goes to Notes, then 「已存到备忘录」 (\(notes), \(notice() ?? "no notice"))")
         controller.services.secureInputActive = { true }
         note("nihao", in: controller, client)
         _ = enter(controller, client)
@@ -1326,24 +1447,29 @@ enum SelfTest {
         controller.services.secureInputActive = saved.3
         controller.readClipboard = { .text("牛奶\n鸡蛋\n面包") }
         note("", in: controller, client)
-        check(press(controller, client, "v", code: 0x09, flags: .control) && pump(timeout: 1) { controller.preedit == "note › 牛奶 ↵ 鸡蛋 ↵ 面包" } && notes.count == 2,
-              "⌃V in an empty @note shows the clipboard's text in it, a line per 「↵」 (\(controller.preedit))")
+        check(
+            press(controller, client, "v", code: 0x09, flags: .control) && pump(timeout: 1) { controller.preedit == "note › 牛奶 ↵ 鸡蛋 ↵ 面包" }
+                && notes.count == 2,
+            "⌃V in an empty @note shows the clipboard's text in it, a line per 「↵」 (\(controller.preedit))")
         controller.readClipboard = saved.4
         _ = enter(controller, client)
-        check(pump(timeout: 2) { notes.count == 3 } && notes.last == "牛奶\n鸡蛋\n面包",
-              "…and ⏎ again saves its three lines (\(notes.last.map { $0.replacingOccurrences(of: "\n", with: "⏎") } ?? "-"))")
-        check(NotesBridge.html("a<b> & \"c\"\n\nd") == "<div>a&lt;b&gt; &amp; &quot;c&quot;</div><div><br></div><div>d</div>"
-              && NotesBridge.html("牛奶\r\n鸡蛋  面包") == "<div>牛奶</div><div>鸡蛋&nbsp;&nbsp;面包</div>",
-              "the note's body is escaped HTML, a line per line")
+        check(
+            pump(timeout: 2) { notes.count == 3 } && notes.last == "牛奶\n鸡蛋\n面包",
+            "…and ⏎ again saves its three lines (\(notes.last.map { $0.replacingOccurrences(of: "\n", with: "⏎") } ?? "-"))")
+        check(
+            NotesBridge.html("a<b> & \"c\"\n\nd") == "<div>a&lt;b&gt; &amp; &quot;c&quot;</div><div><br></div><div>d</div>"
+                && NotesBridge.html("牛奶\r\n鸡蛋  面包") == "<div>牛奶</div><div>鸡蛋&nbsp;&nbsp;面包</div>",
+            "the note's body is escaped HTML, a line per line")
         let tricky = "\" & (do shell script \"echo pwned\") & \"\n第二行 \\ <b>"
         let echoed = runAsync(10) {
             try await NotesBridge.run("on run argv\n  return item 1 of argv\nend run", [tricky]) { ($0.stringValue, Thread.isMainThread) }
         }
         check(echoed?.0 == tricky && echoed?.1 == false, "a script gets the text as an argument, off the main thread")
-        check(NotesBridge.scripts.allSatisfy { source in
-            var error: NSDictionary?
-            return NSAppleScript(source: source)?.compileAndReturnError(&error) == true
-        }, "the Notes scripts compile")
+        check(
+            NotesBridge.scripts.allSatisfy { source in
+                var error: NSDictionary?
+                return NSAppleScript(source: source)?.compileAndReturnError(&error) == true
+            }, "the Notes scripts compile")
 
         settle()
         at()
@@ -1352,31 +1478,36 @@ enum SelfTest {
         check(both.prefix(2) == ["reply", "reminder"], "@r offers @reply and @reminder first (\(both))")
         type("em", controller, client)
         let rows = controller.panelModel().rows
-        check(rows.first?.text == "reminder" && rows.first?.comment == "加到提醒事项，时间直接写在里面"
-              && controller.panelModel().highlighted == 0,
-              "@rem offers @reminder first (\(rows.map(\.text)), \(rows.first?.comment ?? "-"))")
+        check(
+            rows.first?.text == "reminder" && rows.first?.comment == "加到提醒事项，时间直接写在里面"
+                && controller.panelModel().highlighted == 0,
+            "@rem offers @reminder first (\(rows.map(\.text)), \(rows.first?.comment ?? "-"))")
         tab()
         controller.readClipboard = { .text("明天下午3点给张三打电话") }
-        check(press(controller, client, "v", code: 0x09, flags: .command)
-              && pump(timeout: 1) { controller.preedit == "reminder › 明天下午3点给张三打电话" },
-              "⌘V puts the text in (\(controller.preedit))")
+        check(
+            press(controller, client, "v", code: 0x09, flags: .command)
+                && pump(timeout: 1) { controller.preedit == "reminder › 明天下午3点给张三打电话" },
+            "⌘V puts the text in (\(controller.preedit))")
         controller.readClipboard = saved.4
-        check(controller.panelModel().status == .hint("⏎ → 看一下再加到提醒事项"),
-              "the hint says it is checked first (\(controller.panelModel().status))")
+        check(
+            controller.panelModel().status == .hint("⏎ → 看一下再加到提醒事项"),
+            "the hint says it is checked first (\(controller.panelModel().status))")
         _ = enter(controller, client)
         let confirm = controller.panelModel()
         let tomorrowAt3 = "明天 " + clock(15)
-        check(controller.composer.phase == .choosing && confirm.rows.map(\.text) == ["给张三打电话"]
-              && confirm.rows.first?.comment == tomorrowAt3 && confirm.highlighted == 0,
-              "one row to confirm, the time read (\(clock24 ? 24 : 12)-hour clock): "
+        check(
+            controller.composer.phase == .choosing && confirm.rows.map(\.text) == ["给张三打电话"]
+                && confirm.rows.first?.comment == tomorrowAt3 && confirm.highlighted == 0,
+            "one row to confirm, the time read (\(clock24 ? 24 : 12)-hour clock): "
                 + "\(confirm.rows.map { "\($0.text) | \($0.comment)" })")
         check(confirm.footer == "⏎ / 空格 加到提醒事项 · Esc 返回修改 · ⌘C 复制", "footer: \(confirm.footer)")
         readmeSnapshot("13-reminder", controller, client, in: snapshotDirectory)
         _ = press(controller, client, "c", code: 0x08, flags: .command)
         check(copied == ["给张三打电话"] && controller.composer.phase == .choosing, "⌘C copies the title (\(copied))")
         _ = escape(controller, client)
-        check(controller.composer.phase == .drafting && controller.preedit == "reminder › 明天下午3点给张三打电话",
-              "Esc goes back to the text (\(controller.preedit))")
+        check(
+            controller.composer.phase == .drafting && controller.preedit == "reminder › 明天下午3点给张三打电话",
+            "Esc goes back to the text (\(controller.preedit))")
         _ = enter(controller, client)
         _ = enter(controller, client)
         check(notice() == "正在加到提醒事项…", "⏎ says 「正在加到提醒事项…」 at once (\(notice() ?? "no notice"))")
@@ -1384,10 +1515,11 @@ enum SelfTest {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date()))!
         let threePMDate = calendar.date(bySettingHour: 15, minute: 0, second: 0, of: tomorrow)!
         let threePM = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: threePMDate)
-        check(pump(timeout: 2) { !reminders.isEmpty }
-              && reminders == [ReminderDraft(title: "给张三打电话", due: threePM, hasTime: true, date: threePMDate)]
-              && controller.preedit.isEmpty && !controller.composer.isComposing,
-              "⏎ adds it, due tomorrow 15:00 (\(reminders.map { "\($0.title) · \(UIText.when($0))" }))")
+        check(
+            pump(timeout: 2) { !reminders.isEmpty }
+                && reminders == [ReminderDraft(title: "给张三打电话", due: threePM, hasTime: true, date: threePMDate)]
+                && controller.preedit.isEmpty && !controller.composer.isComposing,
+            "⏎ adds it, due tomorrow 15:00 (\(reminders.map { "\($0.title) · \(UIText.when($0))" }))")
         check(pump(timeout: 2) { notice() == "已加到提醒事项：" + tomorrowAt3 }, "notice: \(notice() ?? "none")")
         let added = ReminderDraft(title: "给张三打电话", due: threePM, hasTime: true, date: threePMDate)
         let pinnedClock = UIText.clock24
@@ -1396,9 +1528,10 @@ enum SelfTest {
             return UIText.when(added)
         }
         UIText.clock24 = pinnedClock
-        check(pinnedClock == true && shown[2] == "明天 15:00" && shown[1] == "明天 下午3:00"
-              && shown[0] == (ReminderDraft.systemUses24HourClock ? shown[2] : shown[1]),
-              "times: 24-hour when pinned, 12-hour when set so, the Mac's otherwise (this Mac: \(shown[0]))")
+        check(
+            pinnedClock == true && shown[2] == "明天 15:00" && shown[1] == "明天 下午3:00"
+                && shown[0] == (ReminderDraft.systemUses24HourClock ? shown[2] : shown[1]),
+            "times: 24-hour when pinned, 12-hour when set so, the Mac's otherwise (this Mac: \(shown[0]))")
 
         func confirmRow(_ reminder: ReminderDraft) -> PanelModel.Row? {
             controller.services.parseReminder = { _ in reminder }
@@ -1414,12 +1547,14 @@ enum SelfTest {
         check(confirmRow(noDate)?.comment == "未设时间", "no date: 「未设时间」, also while secure input is on")
         controller.services.secureInputActive = saved.3
         _ = press(controller, client, "1", code: 0x12)
-        check(pump(timeout: 2) { reminders.count == 2 && notice() == "已加到提醒事项" } && reminders.last == noDate,
-              "1 adds it: \(notice() ?? "no notice")")
+        check(
+            pump(timeout: 2) { reminders.count == 2 && notice() == "已加到提醒事项" } && reminders.last == noDate,
+            "1 adds it: \(notice() ?? "no notice")")
         let yesterday = calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date()))!
         let yesterday9 = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: yesterday)!
-        let over = ReminderDraft(title: "交报告", due: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: yesterday9),
-                                 hasTime: true, date: yesterday9)
+        let over = ReminderDraft(
+            title: "交报告", due: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: yesterday9),
+            hasTime: true, date: yesterday9)
         let overText = "昨天 \(clock(9)) · 已过"
         check(confirmRow(over)?.comment == overText, "a time that is over: 「已过」 (\(controller.panelModel().rows.first?.comment ?? "-"))")
         _ = space(controller, client)
@@ -1427,17 +1562,20 @@ enum SelfTest {
         let later = calendar.date(byAdding: .day, value: 5, to: calendar.startOfDay(for: Date()))!
         let day = ReminderDraft(title: "交房租", due: calendar.dateComponents([.year, .month, .day], from: later))
         let dayComment = confirmRow(day)?.comment ?? ""
-        check(dayComment.range(of: "^([0-9]+年)?[0-9]+月[0-9]+日 周[一二三四五六日]$", options: .regularExpression) != nil,
-              "a day: 「\(dayComment)」")
+        check(
+            dayComment.range(of: "^([0-9]+年)?[0-9]+月[0-9]+日 周[一二三四五六日]$", options: .regularExpression) != nil,
+            "a day: 「\(dayComment)」")
         _ = enter(controller, client)
         check(pump(timeout: 2) { reminders.count == 4 } && reminders.last == day, "⏎ adds it")
-        check(confirmRow(ReminderDraft(title: "", due: threePM, hasTime: true)) == nil
-              && controller.composer.phase == .failed(Composer.Messages.chinese.reminderWithoutTitle)
-              && controller.panelModel().footer == "Esc 返回修改",
-              "only a time asks what for (\(controller.composer.phase))")
+        check(
+            confirmRow(ReminderDraft(title: "", due: threePM, hasTime: true)) == nil
+                && controller.composer.phase == .failed(Composer.Messages.chinese.reminderWithoutTitle)
+                && controller.panelModel().footer == "Esc 返回修改",
+            "only a time asks what for (\(controller.composer.phase))")
         _ = enter(controller, client)
-        check(controller.composer.phase == .drafting && controller.preedit == "reminder › 你好" && client.inserted == insertedBefore,
-              "⏎ goes back to the text (\(controller.preedit))")
+        check(
+            controller.composer.phase == .drafting && controller.preedit == "reminder › 你好" && client.inserted == insertedBefore,
+            "⏎ goes back to the text (\(controller.preedit))")
         _ = enter(controller, client)
         _ = space(controller, client)
         check(controller.composer.phase == .drafting && client.inserted == insertedBefore, "so does Space")
@@ -1451,9 +1589,11 @@ enum SelfTest {
         note("nihao", in: controller, client)
         _ = enter(controller, client)
         let notAllowed = "没有权限控制「备忘录」：在 系统设置 → 隐私与安全性 → 自动化 里允许 AllInOneIME"
-        check(pump(timeout: 2) { controller.preedit == "note › 你好" && notice() == "原文也复制到了剪贴板。" + notAllowed } && notes.count == 3
-              && controller.composer.draft == "@note 你好" && copied.count == copies + 1 && copied.last == "你好",
-              "without permission the note comes back into the draft, and onto the clipboard: \(controller.preedit) | \(notice() ?? "no notice")")
+        check(
+            pump(timeout: 2) { controller.preedit == "note › 你好" && notice() == "原文也复制到了剪贴板。" + notAllowed } && notes.count == 3
+                && controller.composer.draft == "@note 你好" && copied.count == copies + 1 && copied.last == "你好",
+            "without permission the note comes back into the draft, and onto the clipboard: \(controller.preedit) | \(notice() ?? "no notice")"
+        )
         failure = nil
         _ = enter(controller, client)
         check(pump(timeout: 2) { notes.count == 4 } && notes.last == "你好" && controller.preedit.isEmpty, "…and ⏎ saves it then")
@@ -1462,25 +1602,28 @@ enum SelfTest {
         _ = confirmRow(day)
         _ = enter(controller, client)
         let remindersNotAllowed = "没有权限使用「提醒事项」：在 系统设置 → 隐私与安全性 → 提醒事项 里允许 AllInOneIME"
-        check(pump(timeout: 2) { controller.preedit == "reminder › 你好" && notice() == "原文也复制到了剪贴板。" + remindersNotAllowed }
-              && reminders.count == 4 && copied.count == copies + 1 && copied.last == "你好",
-              "without permission the reminder's text comes back, and onto the clipboard: \(controller.preedit) | \(notice() ?? "-")")
+        check(
+            pump(timeout: 2) { controller.preedit == "reminder › 你好" && notice() == "原文也复制到了剪贴板。" + remindersNotAllowed }
+                && reminders.count == 4 && copied.count == copies + 1 && copied.last == "你好",
+            "without permission the reminder's text comes back, and onto the clipboard: \(controller.preedit) | \(notice() ?? "-")")
         _ = escape(controller, client)
         failure = RemindersBridge.RemindersError.noAccount
         copies = copied.count
         _ = confirmRow(day)
         _ = enter(controller, client)
         let noAccount = "没有能放提醒事项的账户：先打开「提醒事项」App 看看"
-        check(pump(timeout: 2) { controller.preedit == "reminder › 你好" && notice() == "原文也复制到了剪贴板。" + noAccount }
-              && reminders.count == 4 && copied.count == copies + 1 && copied.last == "你好",
-              "no account: the reminder's text comes back, and onto the clipboard (\(notice() ?? "-"))")
+        check(
+            pump(timeout: 2) { controller.preedit == "reminder › 你好" && notice() == "原文也复制到了剪贴板。" + noAccount }
+                && reminders.count == 4 && copied.count == copies + 1 && copied.last == "你好",
+            "no account: the reminder's text comes back, and onto the clipboard (\(notice() ?? "-"))")
         _ = escape(controller, client)
         failure = NotesBridge.NotesError.failed(number: -1743)
         copies = copied.count
         note("nihao", in: controller, client)
         _ = enter(controller, client)
-        check(pump(timeout: 2) { controller.preedit == "note › 你好" && notice() == "没有存到备忘录（错误 -1743）" } && copied.count == copies,
-              "a script error: back in the draft, not on the clipboard (\(notice() ?? "no notice"))")
+        check(
+            pump(timeout: 2) { controller.preedit == "note › 你好" && notice() == "没有存到备忘录（错误 -1743）" } && copied.count == copies,
+            "a script error: back in the draft, not on the clipboard (\(notice() ?? "no notice"))")
         _ = escape(controller, client)
         held = true
         failure = NotesBridge.NotesError.failed(number: -1728)
@@ -1490,8 +1633,9 @@ enum SelfTest {
         type("wo", controller, client)
         held = false
         let onClipboard = "没有存上，原文已复制到剪贴板。没有存到备忘录（错误 -1728）"
-        check(pump(timeout: 2) { copied.count == copies + 1 && copied.last == "你好" && notice() == onClipboard } && controller.preedit == "wo",
-              "while something else is typed, it goes to the clipboard: \(notice() ?? "no notice") (typing: \(controller.preedit))")
+        check(
+            pump(timeout: 2) { copied.count == copies + 1 && copied.last == "你好" && notice() == onClipboard } && controller.preedit == "wo",
+            "while something else is typed, it goes to the clipboard: \(notice() ?? "no notice") (typing: \(controller.preedit))")
         _ = escape(controller, client)
         held = true
         let otherClient = FakeTextClient()
@@ -1516,8 +1660,9 @@ enum SelfTest {
         }
         other = nil
         held = false
-        check(pump(timeout: 2) { copied.last == "买牛奶" && CandidatePanel.shared.view.model.status == .hint(onClipboard) },
-              "its text field gone, it goes to the clipboard and the notice shows by itself (\(copied.last ?? "-"))")
+        check(
+            pump(timeout: 2) { copied.last == "买牛奶" && CandidatePanel.shared.view.model.status == .hint(onClipboard) },
+            "its text field gone, it goes to the clipboard and the notice shows by itself (\(copied.last ?? "-"))")
         check(closed == nil, "the save kept no controller alive")
         failure = nil
         let terminalClient = FakeTextClient()
@@ -1544,10 +1689,11 @@ enum SelfTest {
                 let before = copied.count
                 guard pending() else { return check(false, "\(how): the note's lines didn't come in (\(terminal.preedit))") }
                 end()
-                check(terminalClient.inserted.isEmpty && terminal.preedit.isEmpty && !terminal.composer.isComposing
-                      && copied.count == before + 1 && copied.last == lines
-                      && terminal.panelModel().detail == unsaved && CandidatePanel.shared.view.model.status == .hint(unsaved),
-                      "\(how): the note's lines aren't typed in, its text goes to the clipboard (\(terminalClient.inserted), "
+                check(
+                    terminalClient.inserted.isEmpty && terminal.preedit.isEmpty && !terminal.composer.isComposing
+                        && copied.count == before + 1 && copied.last == lines
+                        && terminal.panelModel().detail == unsaved && CandidatePanel.shared.view.model.status == .hint(unsaved),
+                    "\(how): the note's lines aren't typed in, its text goes to the clipboard (\(terminalClient.inserted), "
                         + "\(terminal.panelModel().detail ?? "no notice"))")
             }
             keptOnClipboard("the app ends the composition") { terminal.commitComposition(terminalClient) }
@@ -1556,9 +1702,10 @@ enum SelfTest {
             keptOnClipboard("⇧⏎") { _ = shiftEnter(terminal, terminalClient) }
             let before = copied.count
             if pending() {
-                check(press(terminal, terminalClient, "v", code: 0x09, flags: .command) && copied.count == before
-                      && terminalClient.inserted.isEmpty && terminal.composer.draft.hasPrefix("@note " + lines),
-                      "⌘V in a terminal pastes into the note, nothing into the terminal (\(terminalClient.inserted))")
+                check(
+                    press(terminal, terminalClient, "v", code: 0x09, flags: .command) && copied.count == before
+                        && terminalClient.inserted.isEmpty && terminal.composer.draft.hasPrefix("@note " + lines),
+                    "⌘V in a terminal pastes into the note, nothing into the terminal (\(terminalClient.inserted))")
             }
             _ = escape(terminal, terminalClient)
             terminal.inputControllerWillClose()
@@ -1576,8 +1723,9 @@ enum SelfTest {
         held = true
         note("nihao", in: controller, client)
         _ = enter(controller, client)
-        check(notice() == "正在存到备忘录…" && pump(timeout: 3) { notice() == nil } && notes.count == 5,
-              "…for \(Int(limit)) s at most (1 s here)")
+        check(
+            notice() == "正在存到备忘录…" && pump(timeout: 3) { notice() == nil } && notes.count == 5,
+            "…for \(Int(limit)) s at most (1 s here)")
         held = false
         AllInOneIMEInputController.progressNoticeLimit = limit
         check(pump(timeout: 2) { notes.count == 6 }, "…and saved after all (\(notes.count) notes)")
@@ -1586,8 +1734,9 @@ enum SelfTest {
         _ = enter(controller, client)
         controller.deactivateServer(client)
         held = false
-        check(pump(timeout: 2) { notes.count == 7 && CandidatePanel.shared.view.model.status == .hint("已存到备忘录") } && notice() == nil,
-              "its field gone, the outcome shows by itself and the progress notice is taken down (\(notice() ?? "none"))")
+        check(
+            pump(timeout: 2) { notes.count == 7 && CandidatePanel.shared.view.model.status == .hint("已存到备忘录") } && notice() == nil,
+            "its field gone, the outcome shows by itself and the progress notice is taken down (\(notice() ?? "none"))")
         controller.activateServer(client)
         _ = pump(timeout: 3) { !CandidatePanel.shared.isShowing }
         check(posted.count == 0, "the stand-ins post nothing for the menu bar panel (\(posted.count))")
@@ -1616,22 +1765,32 @@ enum SelfTest {
         type("reporti", controller, client)
         press(controller, client, "\t", code: VirtualKey.tab)
         type("panel stuck", controller, client)
-        check(controller.preedit == "reportissue › panel stuck", "@reporti Tab picks @reportissue, the title after it (\(controller.preedit))")
+        check(
+            controller.preedit == "reportissue › panel stuck", "@reporti Tab picks @reportissue, the title after it (\(controller.preedit))"
+        )
         _ = enter(controller, client)
         let (model, shown) = (controller.panelModel(), controller.panelModel().statusText ?? "")
-        check(controller.composer.phase == .choosing && opened.isEmpty && model.rows.first?.text == "panel stuck",
-              "⏎ shows the issue first, nothing opened (\(model.rows.map(\.text)))")
-        check(shown.contains("AllInOneIME: \(AppVersion.string)") && shown.contains("macOS: ") && shown.contains("Input languages: ")
-              && shown.contains("Custom commands: "), "the panel lists what goes with it (\(shown.split(separator: "\n").count) lines)")
-        check(!shown.contains(NSHomeDirectory()) && (NSUserName().count < 4 || !shown.contains(NSUserName())), "no home folder or user name in it")
-        check(shown.contains("Hide sensitive info: on") || shown.contains("Hide sensitive info: off"), "it says whether sensitive info is hidden, nothing more")
+        check(
+            controller.composer.phase == .choosing && opened.isEmpty && model.rows.first?.text == "panel stuck",
+            "⏎ shows the issue first, nothing opened (\(model.rows.map(\.text)))")
+        check(
+            shown.contains("AllInOneIME: \(AppVersion.string)") && shown.contains("macOS: ") && shown.contains("Input languages: ")
+                && shown.contains("Custom commands: "), "the panel lists what goes with it (\(shown.split(separator: "\n").count) lines)")
+        check(
+            !shown.contains(NSHomeDirectory()) && (NSUserName().count < 4 || !shown.contains(NSUserName())),
+            "no home folder or user name in it")
+        check(
+            shown.contains("Hide sensitive info: on") || shown.contains("Hide sensitive info: off"),
+            "it says whether sensitive info is hidden, nothing more")
         snapshot("report-issue", in: snapshotDirectory)
         _ = escape(controller, client)
         check(controller.preedit == "reportissue › panel stuck" && opened.isEmpty, "Esc goes back to the title (\(controller.preedit))")
         _ = (enter(controller, client), press(controller, client, "", code: VirtualKey.down), enter(controller, client))
         let url = opened.first ?? ""
-        check(opened.count == 1 && sent.withLock(\.isEmpty) && url.hasPrefix(IssueReport.newIssueAddress + "?title=panel%20stuck&body=") && url.count <= IssueReport.maxURLLength,
-              "⏎ ↓ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
+        check(
+            opened.count == 1 && sent.withLock(\.isEmpty) && url.hasPrefix(IssueReport.newIssueAddress + "?title=panel%20stuck&body=")
+                && url.count <= IssueReport.maxURLLength,
+            "⏎ ↓ ⏎ opens GitHub's new-issue page with the title (\(url.prefix(90))…, \(url.count) characters)")
         check(client.inserted.count == inserted && controller.preedit.isEmpty, "nothing is typed into the text field")
     }
 
@@ -1639,8 +1798,10 @@ enum SelfTest {
         section("@imessage (stand-in contacts and sender)", needs: .composing)
         let sender = StandInSender()
         var recent: [String] = []
-        var contacts: [Contact]? = [Contact(name: "张三", handles: ["+1 555 0100", "zhangsan@example.com"]),
-                                    Contact(name: "李四", handles: ["+86 139 0000 2222"])]
+        var contacts: [Contact]? = [
+            Contact(name: "张三", handles: ["+1 555 0100", "zhangsan@example.com"]),
+            Contact(name: "李四", handles: ["+86 139 0000 2222"]),
+        ]
         controller.services.loadContacts = { @MainActor in contacts }
         controller.services.messageSender = sender
         controller.services.loadRecentHandles = { recent }
@@ -1667,21 +1828,26 @@ enum SelfTest {
         let insertedBefore = client.inserted
 
         start()
-        check(controller.preedit == "imessage › " && controller.composer.engineState.isAsciiMode, "@imessage: the recipient is typed as letters ('\(controller.preedit)')")
+        check(
+            controller.preedit == "imessage › " && controller.composer.engineState.isAsciiMode,
+            "@imessage: the recipient is typed as letters ('\(controller.preedit)')")
         type("zs", controller, client)
         let rows = found()
-        check(rows.map(\.handle) == ["+1 555 0100", "zhangsan@example.com"]
-              && controller.panelModel().rows.first?.text == "张三" && controller.panelModel().rows.first?.comment == "+1 555 0100",
-              "zs finds 张三, one row per handle (\(controller.panelModel().rows.map(\.text)))")
+        check(
+            rows.map(\.handle) == ["+1 555 0100", "zhangsan@example.com"]
+                && controller.panelModel().rows.first?.text == "张三" && controller.panelModel().rows.first?.comment == "+1 555 0100",
+            "zs finds 张三, one row per handle (\(controller.panelModel().rows.map(\.text)))")
         _ = enter(controller, client)
-        check(controller.preedit == "imessage › 张三 › " && !controller.composer.engineState.isAsciiMode && sender.sent.isEmpty,
-              "⏎ picks the recipient, Chinese is back, nothing sent ('\(controller.preedit)')")
+        check(
+            controller.preedit == "imessage › 张三 › " && !controller.composer.engineState.isAsciiMode && sender.sent.isEmpty,
+            "⏎ picks the recipient, Chinese is back, nothing sent ('\(controller.preedit)')")
         type("nihao", controller, client)
         _ = space(controller, client)
         _ = enter(controller, client)
         let confirm = controller.panelModel()
-        check(controller.composer.phase == .choosing && confirm.rows.first?.text == "发给 张三（+1 555 0100）：你好" && sender.sent.isEmpty,
-              "⏎ shows the message to confirm (\(confirm.rows.first?.text ?? "-"))")
+        check(
+            controller.composer.phase == .choosing && confirm.rows.first?.text == "发给 张三（+1 555 0100）：你好" && sender.sent.isEmpty,
+            "⏎ shows the message to confirm (\(confirm.rows.first?.text ?? "-"))")
         _ = space(controller, client)
         check(sender.sent.isEmpty && controller.composer.phase == .choosing, "Space doesn't send it")
         _ = escape(controller, client)
@@ -1690,8 +1856,9 @@ enum SelfTest {
         _ = enter(controller, client)
         _ = pump(timeout: 3) { !sender.sent.isEmpty && !recent.isEmpty && controller.panelModel().detail != nil }
         check(sender.sent.map(\.text) == ["你好"] && sender.sent.first?.to.handle == "+1 555 0100", "⏎ again sends it (stand-in)")
-        check(client.inserted == insertedBefore && controller.preedit.isEmpty && !controller.composer.isComposing,
-              "nothing is inserted, the draft is gone")
+        check(
+            client.inserted == insertedBefore && controller.preedit.isEmpty && !controller.composer.isComposing,
+            "nothing is inserted, the draft is gone")
         check(recent == ["+1 555 0100"], "the handle is remembered for next time")
         _ = pump(timeout: 6) { controller.panelModel().detail == nil }
 
@@ -1701,10 +1868,15 @@ enum SelfTest {
         type("+15550199", controller, client)
         _ = pump(timeout: 3) { controller.composer.recipientNote != nil }
         let typed = controller.composer.currentRecipients
-        check(typed == [Recipient(name: "", handle: "+15550199")]
-              && controller.panelModel().status == .hint(tr("没有通讯录权限：系统设置 → 隐私与安全性 → 通讯录 → 打开 AllInOneIME；也可以直接输入手机号或邮箱",
-                                                         "No access to Contacts: System Settings → Privacy & Security → Contacts → turn on AllInOneIME; or type a phone number or email")),
-              "without Contacts: says so, a typed number still works (\(typed.map(\.handle)))")
+        check(
+            typed == [Recipient(name: "", handle: "+15550199")]
+                && controller.panelModel().status
+                    == .hint(
+                        tr(
+                            "没有通讯录权限：系统设置 → 隐私与安全性 → 通讯录 → 打开 AllInOneIME；也可以直接输入手机号或邮箱",
+                            "No access to Contacts: System Settings → Privacy & Security → Contacts → turn on AllInOneIME; or type a phone number or email"
+                        )),
+            "without Contacts: says so, a typed number still works (\(typed.map(\.handle)))")
         _ = enter(controller, client)
         sender.error = MessageSendError.notPermitted
         type("hi", controller, client)
@@ -1712,8 +1884,9 @@ enum SelfTest {
         _ = enter(controller, client)
         _ = enter(controller, client)
         _ = pump(timeout: 3) { controller.panelModel().detail?.contains("自动化") == true }
-        check(controller.panelModel().detail?.contains("自动化") == true && sender.sent.count == 1,
-              "-1743: tells how to allow controlling Messages (\(controller.panelModel().detail ?? "-"))")
+        check(
+            controller.panelModel().detail?.contains("自动化") == true && sender.sent.count == 1,
+            "-1743: tells how to allow controlling Messages (\(controller.panelModel().detail ?? "-"))")
         sender.error = nil
         _ = pump(timeout: 8) { controller.panelModel().detail == nil }
 
@@ -1740,9 +1913,11 @@ enum SelfTest {
         func arrow(_ code: UInt16) { press(controller, client, "", code: code) }
         type("nihao", controller, client)
         arrow(VirtualKey.right)
-        check(controller.composer.engineState.highlighted == 0 && controller.composer.engineState.pageNumber == 1
-              && !controller.panelModel().horizontal,
-              "in a column, → turns the page (page \(controller.composer.engineState.pageNumber + 1), highlighted \(controller.composer.engineState.highlighted))")
+        check(
+            controller.composer.engineState.highlighted == 0 && controller.composer.engineState.pageNumber == 1
+                && !controller.panelModel().horizontal,
+            "in a column, → turns the page (page \(controller.composer.engineState.pageNumber + 1), highlighted \(controller.composer.engineState.highlighted))"
+        )
         let columnSize = panel.view.contentSize
         _ = escape(controller, client)
         settings.candidateLayout = .horizontal
@@ -1754,11 +1929,14 @@ enum SelfTest {
         }
         type("nihao", controller, client)
         let size = panel.view.contentSize
-        check(controller.panelModel().horizontal && size.width > size.height && size.height < columnSize.height,
-              "the candidates are in a row (\(Int(size.width))×\(Int(size.height)); a column: \(Int(columnSize.width))×\(Int(columnSize.height)))")
+        check(
+            controller.panelModel().horizontal && size.width > size.height && size.height < columnSize.height,
+            "the candidates are in a row (\(Int(size.width))×\(Int(size.height)); a column: \(Int(columnSize.width))×\(Int(columnSize.height)))"
+        )
         let caretX = client.caretRect.minX, textX = panel.frame.minX + panel.view.textInset
-        check(panel.isShowing && abs(textX - caretX) < 1 && panel.frame.maxY <= client.caretRect.minY,
-              "under the caret, the first candidate's text at the caret (\(Int(textX)) / \(Int(caretX)))")
+        check(
+            panel.isShowing && abs(textX - caretX) < 1 && panel.frame.maxY <= client.caretRect.minY,
+            "under the caret, the first candidate's text at the caret (\(Int(textX)) / \(Int(caretX)))")
         readmeSnapshot("1b-pinyin-horizontal", controller, client, in: snapshotDirectory)
         snapshot("1b-pinyin-horizontal-dark", in: snapshotDirectory, appearance: .darkAqua)
         arrow(VirtualKey.right)
@@ -1768,32 +1946,40 @@ enum SelfTest {
         check(controller.composer.engineState.highlighted == 1, "← back to the second (\(controller.composer.engineState.highlighted))")
         let first = controller.composer.engineState.candidates.first?.text
         arrow(VirtualKey.down)
-        check(controller.composer.engineState.pageNumber == 1 && controller.composer.engineState.candidates.first?.text != first,
-              "↓ turns the page (page \(controller.composer.engineState.pageNumber + 1))")
+        check(
+            controller.composer.engineState.pageNumber == 1 && controller.composer.engineState.candidates.first?.text != first,
+            "↓ turns the page (page \(controller.composer.engineState.pageNumber + 1))")
         arrow(VirtualKey.up)
         check(controller.composer.engineState.pageNumber == 0, "↑ turns it back (page \(controller.composer.engineState.pageNumber + 1))")
-        check(controller.preedit.replacingOccurrences(of: " ", with: "") == "nihao" && client.inserted.last != first,
-              "nothing was picked on the way (\(controller.preedit))")
+        check(
+            controller.preedit.replacingOccurrences(of: " ", with: "") == "nihao" && client.inserted.last != first,
+            "nothing was picked on the way (\(controller.preedit))")
 
         let long = String(repeating: "这是一个很长很长的句子", count: 6)
-        let fitted = CandidateView.fitted(NSAttributedString(string: long, attributes: [.font: CandidateView.Fonts.candidate]),
-                                          width: CandidateView.Metrics.maxCellTextWidth)
+        let fitted = CandidateView.fitted(
+            NSAttributedString(string: long, attributes: [.font: CandidateView.Fonts.candidate]),
+            width: CandidateView.Metrics.maxCellTextWidth)
         let width = fitted.size().width
-        check(fitted.string.hasSuffix("…") && width <= CandidateView.Metrics.maxCellTextWidth
-              && width > CandidateView.Metrics.maxCellTextWidth - CandidateView.Fonts.candidate.pointSize * 2,
-              "a long candidate is cut to fit, no gap after the … (\(Int(width)) of \(Int(CandidateView.Metrics.maxCellTextWidth)) pt)")
+        check(
+            fitted.string.hasSuffix("…") && width <= CandidateView.Metrics.maxCellTextWidth
+                && width > CandidateView.Metrics.maxCellTextWidth - CandidateView.Fonts.candidate.pointSize * 2,
+            "a long candidate is cut to fit, no gap after the … (\(Int(width)) of \(Int(CandidateView.Metrics.maxCellTextWidth)) pt)")
         panel.hide()
-        panel.show(PanelModel(rows: ["你好", long, "拟好"].enumerated().map {
-            PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
-        }, highlighted: 1, footer: "空格 选词 · 开头打 @ 用命令", horizontal: true), anchor: client.caretRect)
+        panel.show(
+            PanelModel(
+                rows: ["你好", long, "拟好"].enumerated().map {
+                    PanelModel.Row(label: "\($0.offset + 1)", text: $0.element, kind: .candidate)
+                }, highlighted: 1, footer: "空格 选词 · 开头打 @ 用命令", horizontal: true), anchor: client.caretRect)
         snapshot("1c-pinyin-horizontal-long", in: snapshotDirectory)
         let layout = ["candidate layout", "横排"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
-        check(layout.allSatisfy { $0 == .candidateLayout } && SettingsSpot.candidateLayout.page == .common
-              && !SettingsPage.inputAndKeys.matches("横排") && !SettingsPage.advanced.matches("横排"),
-              "searching for the candidate layout finds its row on Common, not in Input and keys or Advanced (\(layout))")
+        check(
+            layout.allSatisfy { $0 == .candidateLayout } && SettingsSpot.candidateLayout.page == .common
+                && !SettingsPage.inputAndKeys.matches("横排") && !SettingsPage.advanced.matches("横排"),
+            "searching for the candidate layout finds its row on Common, not in Input and keys or Advanced (\(layout))")
         let agents = ["后台 通知", "claude tasks"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
-        check(agents.allSatisfy { $0 == .agent } && SettingsSpot.agent.page == .commands && !SettingsPage.common.matches("kiro"),
-              "searching for the agents or Claude Code's background finds @agent's row in Commands (\(agents))")
+        check(
+            agents.allSatisfy { $0 == .agent } && SettingsSpot.agent.page == .commands && !SettingsPage.common.matches("kiro"),
+            "searching for the agents or Claude Code's background finds @agent's row in Commands (\(agents))")
     }
 
     static func scrolledHeight(_ view: NSView) -> CGFloat? {
@@ -1817,8 +2003,10 @@ enum SelfTest {
         }
     }
 
-    static func englishReadmeScenes(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                                    in snapshotDirectory: URL) {
+    static func englishReadmeScenes(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        in snapshotDirectory: URL
+    ) {
         section("the English README's scenes (live Bedrock)", needs: [.composing, .bedrock])
         let (converterBefore, settingsBefore, loadBefore) = (controller.services.converter, settings, controller.services.loadSettings)
         defer {
@@ -1859,8 +2047,9 @@ enum SelfTest {
         _ = enter(controller, client)
         if finishConversion(controller, "English README @translate") {
             let lines = controller.composer.choices.filter { if case .translation = $0.kind { return true } else { return false } }
-            check(lines.count == 3 && controller.panelModel().rows.allSatisfy { !$0.text.containsHan },
-                  "English README: Spanish, French and German lines (\(lines.map(\.text)))")
+            check(
+                lines.count == 3 && controller.panelModel().rows.allSatisfy { !$0.text.containsHan },
+                "English README: Spanish, French and German lines (\(lines.map(\.text)))")
             snapshot("en-translate", in: snapshotDirectory)
         }
         _ = escape(controller, client)
@@ -1889,7 +2078,9 @@ enum SelfTest {
         _ = enter(controller, client)
         if finishConversion(controller, "English README @question") {
             let answer = controller.composer.choices.last
-            check(answer?.kind == .answer && answer?.text.containsHan == false, "English README: an English answer (\(answer?.text.prefix(50) ?? ""))")
+            check(
+                answer?.kind == .answer && answer?.text.containsHan == false,
+                "English README: an English answer (\(answer?.text.prefix(50) ?? ""))")
             snapshot("en-question", in: snapshotDirectory)
         }
         _ = escape(controller, client)
@@ -1897,8 +2088,10 @@ enum SelfTest {
         check(shown(), "English README: an English interface throughout")
     }
 
-    static func readmeSnapshot(_ name: String, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                               in directory: URL, appearance: NSAppearance.Name = .aqua) {
+    static func readmeSnapshot(
+        _ name: String, _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        in directory: URL, appearance: NSAppearance.Name = .aqua
+    ) {
         let panel = CandidatePanel.shared
         func showAfresh(_ model: PanelModel) {
             panel.hide()
@@ -1931,10 +2124,13 @@ enum SelfTest {
             settings.typeOutMistakes = mistakesBefore
             controller.applySettings()
             (controller.typeOutSleep, controller.typeOutRandom) = (sleepBefore, nil)
-            (client.document, client.selection, client.bundleIDOverride, client.knowsRanges, client.ignoresRanges) = (documentBefore, nil, nil, true, false)
+            (client.document, client.selection, client.bundleIDOverride, client.knowsRanges, client.ignoresRanges) = (
+                documentBefore, nil, nil, true, false
+            )
             LearnedShared.store = learnedBefore
         }
-        let text = "Thanks for the quick reply, I will look into it tomorrow morning and get back to you. "
+        let text =
+            "Thanks for the quick reply, I will look into it tomorrow morning and get back to you. "
             + "See https://example.com/docs or write to ops@example.com, order 1042. 好的，明天下午三点见！"
         func seeded(_ seed: UInt64) -> () -> Double {
             var state = seed &* 0x9E37_79B9_7F4A_7C15
@@ -1965,12 +2161,15 @@ enum SelfTest {
         let typo = { !intended.hasPrefix(client.document) }
         let caught = typeOut(text, until: typo) == 0 && typo()
         _ = escape(controller, client)
-        check(caught && !controller.isTypingOut && intended.hasPrefix(client.document) && client.document.count > 4,
-              "Esc while a typo is in the field takes it out and stops there ('\(client.document)')")
+        check(
+            caught && !controller.isTypingOut && intended.hasPrefix(client.document) && client.document.count > 4,
+            "Esc while a typo is in the field takes it out and stops there ('\(client.document)')")
         if typeOut(text, until: typo) == 0, typo() {
             press(controller, client, "a", code: keyCodes["a"] ?? 0)
-            check(!controller.isTypingOut && client.document.hasPrefix(intended),
-                  "another key while a typo is in the field: it's taken out and the rest typed (\(client.document.count - intended.count) more)")
+            check(
+                !controller.isTypingOut && client.document.hasPrefix(intended),
+                "another key while a typo is in the field: it's taken out and the rest typed (\(client.document.count - intended.count) more)"
+            )
             clear()
         } else {
             check(false, "a typo to stop at")
@@ -1979,8 +2178,9 @@ enum SelfTest {
         if typeOut(text, until: typo) == 0, typo() {
             client.selection = NSRange(location: 4, length: 0)
             _ = pump(timeout: 20) { !controller.isTypingOut }
-            check(client.document.sorted() == intended.sorted() && client.replacements > 0,
-                  "the caret moved while a typo is in the field: it's taken out, every character there once ('\(client.document)')")
+            check(
+                client.document.sorted() == intended.sorted() && client.replacements > 0,
+                "the caret moved while a typo is in the field: it's taken out, every character there once ('\(client.document)')")
         } else {
             check(false, "a typo to move the caret at")
         }
@@ -1991,14 +2191,16 @@ enum SelfTest {
         _ = typeOut(text)
         let firstRun = client.document
         let remembered = LearnedShared.store.typosOff(in: "com.example.ignores-ranges")
-        check(oneEditApart(firstRun, intended) && remembered && !LearnedShared.store.turnTyposOff(in: ""),
-              "a field ignoring replacement ranges: one typo stays at most, its app remembered (\(remembered)): '\(firstRun)'")
+        check(
+            oneEditApart(firstRun, intended) && remembered && !LearnedShared.store.turnTyposOff(in: ""),
+            "a field ignoring replacement ranges: one typo stays at most, its app remembered (\(remembered)): '\(firstRun)'")
         _ = typeOut(text)
         check(client.document == intended, "…the next time, no typos there: the text exact")
         let typosOff = LearnedShared.store.items(appName: { _ in nil }).filter { if case .typosOff = $0.kind { true } else { false } }
         typosOff.forEach(LearnedShared.store.forget)
-        check(typosOff.count == 1 && LearnedShared.store.typosOffApps.isEmpty,
-              "…until forgotten (its row in the Learned list); never an app without a bundle identifier")
+        check(
+            typosOff.count == 1 && LearnedShared.store.typosOffApps.isEmpty,
+            "…until forgotten (its row in the Learned list); never an app without a bundle identifier")
         (client.bundleIDOverride, client.ignoresRanges) = (nil, false)
 
         client.bundleIDOverride = "com.mitchellh.ghostty"
@@ -2018,11 +2220,15 @@ enum SelfTest {
         return max(x.count, y.count) - min(prefix + suffix, min(x.count, y.count)) <= 1
     }
 
-    static func testAnswerLinesInTerminal(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                                          start: (String) -> Bool, typeText: (String) -> Void, clear: () -> Void) {
+    static func testAnswerLinesInTerminal(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        start: (String) -> Bool, typeText: (String) -> Void, clear: () -> Void
+    ) {
         var pasted: [String] = []
         controller.canPasteInTerminal = { true }
-        controller.pasteInTerminal = { pasted.append($0); return true }
+        controller.pasteInTerminal = {
+            pasted.append($0); return true
+        }
         defer {
             controller.canPasteInTerminal = { false }
             controller.pasteInTerminal = { _ in true }
@@ -2038,8 +2244,10 @@ enum SelfTest {
         if let answer = ask() {
             _ = shiftEnter(controller, client)
             _ = pump(timeout: 1) { !pasted.isEmpty }
-            check(answer.contains("\n") && pasted == [answer] && client.inserted == before,
-                  "an answer with line breaks goes into a terminal as a paste (\(pasted.map { $0.replacingOccurrences(of: "\n", with: "\\n") }))")
+            check(
+                answer.contains("\n") && pasted == [answer] && client.inserted == before,
+                "an answer with line breaks goes into a terminal as a paste (\(pasted.map { $0.replacingOccurrences(of: "\n", with: "\\n") }))"
+            )
         }
         settings.typeOut = true
         controller.applySettings()
@@ -2050,10 +2258,11 @@ enum SelfTest {
             _ = shiftEnter(controller, client)
             _ = pump(timeout: 10) { !controller.isTypingOut }
             let breaks = answer.filter { $0 == "\n" }.count
-            check(breaks > 0 && pasted == Array(repeating: "\n", count: breaks)
-                  && client.inserted.allSatisfy { $0.count == 1 && $0 != "\n" }
-                  && client.inserted.joined() == answer.replacingOccurrences(of: "\n", with: ""),
-                  "…typed out: the characters typed, each of the \(breaks) line breaks pasted (\(pasted.count) pastes)")
+            check(
+                breaks > 0 && pasted == Array(repeating: "\n", count: breaks)
+                    && client.inserted.allSatisfy { $0.count == 1 && $0 != "\n" }
+                    && client.inserted.joined() == answer.replacingOccurrences(of: "\n", with: ""),
+                "…typed out: the characters typed, each of the \(breaks) line breaks pasted (\(pasted.count) pastes)")
         }
         settings.typeOut = false
         controller.applySettings()
@@ -2062,8 +2271,10 @@ enum SelfTest {
         clear()
     }
 
-    static func testToolCommands(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                                 snapshotDirectory: URL) {
+    static func testToolCommands(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        snapshotDirectory: URL
+    ) {
         section("@py, @js", needs: .composing)
         let (secureInput, installed, commands) =
             (controller.services.secureInputActive, controller.services.programInstalled, controller.composer.commands)
@@ -2148,8 +2359,9 @@ enum SelfTest {
         if typedOut("2**40") {
             _ = pump(timeout: 3) { !controller.isTypingOut }
             let typed = Array(client.inserted.dropFirst(before))
-            check(typed.joined() == "1099511627776" && typed.allSatisfy { $0.count == 1 },
-                  "the result is typed out one character at a time (\(typed.count) inserts)")
+            check(
+                typed.joined() == "1099511627776" && typed.allSatisfy { $0.count == 1 },
+                "the result is typed out one character at a time (\(typed.count) inserts)")
         } else {
             check(false, "the result starts typing out instead of going in at once")
         }
@@ -2159,8 +2371,9 @@ enum SelfTest {
             _ = escape(controller, client)
             _ = pump(timeout: 0.3) { false }
             let typed = client.inserted.dropFirst(before).joined()
-            check(!controller.isTypingOut && !typed.isEmpty && typed.count < 13 && "1099511627776".hasPrefix(typed),
-                  "Esc stops it there (\(typed))")
+            check(
+                !controller.isTypingOut && !typed.isEmpty && typed.count < 13 && "1099511627776".hasPrefix(typed),
+                "Esc stops it there (\(typed))")
         }
         before = client.inserted.count
         if typedOut("2**40") {
@@ -2176,8 +2389,9 @@ enum SelfTest {
         controller.setCommands(catalog, recheck: true); _ = pump(timeout: 10) { offersPy() == python }
 
         if python {
-            check(insertsResult("py", "2**100", "1267650600228229401496703205376"),
-                  "@py 2**100 inserts the value from python3 (\(client.inserted.last ?? ""))")
+            check(
+                insertsResult("py", "2**100", "1267650600228229401496703205376"),
+                "@py 2**100 inserts the value from python3 (\(client.inserted.last ?? ""))")
             if start("py") {
                 typeText("1/0")
                 _ = act(controller, client)
@@ -2192,12 +2406,16 @@ enum SelfTest {
 
         func shown(_ text: String?) -> String { (text ?? "").replacingOccurrences(of: "\n", with: "\\n") }
         if python {
-            check(insertsResult("py", "print(1);print(2)", "1\n2"), "@py output keeps its lines in other apps (\(shown(client.inserted.last)))")
+            check(
+                insertsResult("py", "print(1);print(2)", "1\n2"),
+                "@py output keeps its lines in other apps (\(shown(client.inserted.last)))")
             if SecureInput.ownerPID() == nil {
                 client.bundleIDOverride = "com.mitchellh.ghostty"
-                controller.activateServer(client); controller.setCommands(catalog, recheck: true); _ = pump(timeout: 10) { offersPy() == python }
-                check(insertsResult("py", "print(1);print(2)", "1 2"),
-                      "…and goes in as one line in a terminal (\(shown(client.inserted.last)))")
+                controller.activateServer(client); controller.setCommands(catalog, recheck: true);
+                _ = pump(timeout: 10) { offersPy() == python }
+                check(
+                    insertsResult("py", "print(1);print(2)", "1 2"),
+                    "…and goes in as one line in a terminal (\(shown(client.inserted.last)))")
                 let local = needing([.composing, .bedrock])
                 testAnswerLinesInTerminal(controller, client, start: start, typeText: typeText, clear: clear)
                 needing(local)
@@ -2217,12 +2435,16 @@ enum SelfTest {
         check(!controller.composer.isComposing && controller.preedit.isEmpty, "nothing left composing")
     }
 
-    static func testExtensions(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, start: (String) -> Bool,
-                               typeText: (String) -> Void, waitForEnd: () -> Void, clear: () -> Void) {
+    static func testExtensions(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient, start: (String) -> Bool,
+        typeText: (String) -> Void, waitForEnd: () -> Void, clear: () -> Void
+    ) {
         section("script extensions (a temporary folder)", needs: .composing)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-selftest-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder.appendingPathComponent("stbundle"), withIntermediateDirectories: true)
-        let (loadExtensions, notify, ask) = (controller.services.loadExtensions, controller.scriptTasks.notify, controller.scriptTasks.askToNotify)
+        let (loadExtensions, notify, ask) = (
+            controller.services.loadExtensions, controller.scriptTasks.notify, controller.scriptTasks.askToNotify
+        )
         let preferences = controller.services.extensionPreferences
         controller.services.extensionPreferences = { bundle, _ in
             Thread.sleep(forTimeInterval: 0.3)
@@ -2240,33 +2462,44 @@ enum SelfTest {
             controller.composer.setInputMode(settings.defaultInput)
         }
         func add(_ name: String, _ prefix: String, _ metadata: [String], _ body: String) {
-            let text = (["#!/bin/bash", "# @\(prefix).schemaVersion 1"] + metadata.map { "# @\(prefix)." + $0 } + [body]).joined(separator: "\n")
+            let text = (["#!/bin/bash", "# @\(prefix).schemaVersion 1"] + metadata.map { "# @\(prefix)." + $0 } + [body]).joined(
+                separator: "\n")
             let file = folder.appendingPathComponent(name)
             try? Data(text.utf8).write(to: file)
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
         }
-        add("sthello.sh", "allinoneime", ["title Self-test Hello", "input none"], #"echo working; echo "hello from $(basename "$PWD") in $ALLINONEIME_LANGUAGE""#)
+        add(
+            "sthello.sh", "allinoneime", ["title Self-test Hello", "input none"],
+            #"echo working; echo "hello from $(basename "$PWD") in $ALLINONEIME_LANGUAGE""#)
         add("stquiet.sh", "raycast", ["title Self-test Quiet", "mode silent"], "echo quiet")
         add("stneeds.sh", "allinoneime", ["title Self-test Needs", #"argument1 {"type": "text", "placeholder": "city"}"#], #"echo "$1""#)
-        add("stlist.sh", "allinoneime", ["title Self-test List", "output list", "queryDelay 10"],
+        add(
+            "stlist.sh", "allinoneime", ["title Self-test List", "output list", "queryDelay 10"],
             #"printf '{"items": [{"title": "first %s", "arg": "picked-%s"}, {"title": "info", "valid": false}]}' "$1" "$1""#)
-        add("stwait.sh", "allinoneime", ["title Self-test Wait", "input none", "background true"], #"sleep 0.3; echo '{"summary": "waited", "detail": "0.3 s"}'"#)
+        add(
+            "stwait.sh", "allinoneime", ["title Self-test Wait", "input none", "background true"],
+            #"sleep 0.3; echo '{"summary": "waited", "detail": "0.3 s"}'"#)
         add("stbundle/greet.sh", "allinoneime", [], #"echo "$ALLINONEIME_PREF_GREETING, $1""#)
-        let manifest = #"{"schemaVersion": 1, "name": "stbundle", "title": "Self-test Bundle", "version": "1.0", "#
+        let manifest =
+            #"{"schemaVersion": 1, "name": "stbundle", "title": "Self-test Bundle", "version": "1.0", "#
             + #""preferences": [{"name": "greeting", "type": "textfield", "title": "Greeting", "default": "hi"}], "#
             + #""commands": [{"script": "greet.sh", "name": "stgreet", "title": "Self-test Greet", "input": "optional"}]}"#
         try? Data(manifest.utf8).write(to: folder.appendingPathComponent("stbundle/extension.json"))
         var index = ExtensionStore.load([.init(path: folder.path, found: false)])
         index.generation = 1_000_000
-        check(index.commands.map(\.name) == ["stgreet", "sthello", "stlist", "stneeds", "stwait", "stquiet"] && index.skipped.isEmpty,
-              "extensions read from a folder: the bundle's first, Raycast's last (\(index.commands.map(\.name)), \(index.skipped.count) skipped)")
+        check(
+            index.commands.map(\.name) == ["stgreet", "sthello", "stlist", "stneeds", "stwait", "stquiet"] && index.skipped.isEmpty,
+            "extensions read from a folder: the bundle's first, Raycast's last (\(index.commands.map(\.name)), \(index.skipped.count) skipped)"
+        )
         let copy = folder.deletingLastPathComponent().appendingPathComponent(folder.lastPathComponent + "-copy")
         try? FileManager.default.copyItem(at: folder, to: copy)
         defer { try? FileManager.default.removeItem(at: copy) }
         let withCopy = ExtensionStore.load([.init(path: folder.path, found: false), .init(path: copy.path, found: true)])
-        check(withCopy.commands == index.commands && withCopy.bundles == index.bundles && withCopy.skipped.isEmpty
-              && withCopy.identical.map(\.path) == [copy.appendingPathComponent("stquiet.sh").path],
-              "a found copy of the folder adds nothing and warns of nothing (\(withCopy.identical.map(\.lastPathComponent)), \(withCopy.skipped.count) skipped)")
+        check(
+            withCopy.commands == index.commands && withCopy.bundles == index.bundles && withCopy.skipped.isEmpty
+                && withCopy.identical.map(\.path) == [copy.appendingPathComponent("stquiet.sh").path],
+            "a found copy of the folder adds nothing and warns of nothing (\(withCopy.identical.map(\.lastPathComponent)), \(withCopy.skipped.count) skipped)"
+        )
         controller.services.loadExtensions = { _, _ in index }
         controller.composer.setInputMode(.english)
 
@@ -2278,8 +2511,9 @@ enum SelfTest {
             let answer = controller.composer.choices.first
             _ = enter(controller, client)
             let expected = "working\nhello from " + folder.lastPathComponent + " in " + (UIText.chinese ? "zh" : "en")
-            check(answer?.text == expected && client.inserted.last == expected && !controller.composer.isComposing,
-                  "…the action key runs it; its output goes in, with the folder and the language it was told (\(client.inserted.last ?? ""))")
+            check(
+                answer?.text == expected && client.inserted.last == expected && !controller.composer.isComposing,
+                "…the action key runs it; its output goes in, with the folder and the language it was told (\(client.inserted.last ?? ""))")
         } else {
             check(false, "@sthello is picked from the list ('\(controller.preedit)')")
         }
@@ -2288,13 +2522,16 @@ enum SelfTest {
         if start("stquiet") {
             _ = act(controller, client)
             _ = pump(timeout: 5) { !controller.composer.isComposing }
-            check(client.inserted.count == count && controller.preedit.isEmpty && !controller.composer.isComposing,
-                  "a Raycast silent script inserts nothing")
+            check(
+                client.inserted.count == count && controller.preedit.isEmpty && !controller.composer.isComposing,
+                "a Raycast silent script inserts nothing")
         }
         clear()
         if start("stneeds") {
             _ = act(controller, client)
-            check(!controller.composer.isLevelTwo && controller.preedit == "stneeds › ", "a script missing its argument doesn't run (\(controller.preedit))")
+            check(
+                !controller.composer.isLevelTwo && controller.preedit == "stneeds › ",
+                "a script missing its argument doesn't run (\(controller.preedit))")
         }
         clear()
         if start("stlist") {
@@ -2306,8 +2543,9 @@ enum SelfTest {
             let rows = controller.panelModel().rows.map(\.text)
             check(rows == ["first abc", "info"], "a list runs as the text is typed, its rows shown (\(rows))")
             _ = act(controller, client)
-            check(client.inserted.last == "picked-abc" && !controller.composer.isComposing,
-                  "the action key does the highlighted row's action: inserts its arg (\(client.inserted.last ?? ""))")
+            check(
+                client.inserted.last == "picked-abc" && !controller.composer.isComposing,
+                "the action key does the highlighted row's action: inserts its arg (\(client.inserted.last ?? ""))")
         }
         clear()
         if start("stgreet") {
@@ -2322,15 +2560,18 @@ enum SelfTest {
             _ = act(controller, client)
             check(!controller.composer.isComposing && controller.preedit.isEmpty, "a background command starts and the draft is done")
             _ = pump(timeout: 5) { !notified.isEmpty }
-            check(notified.first?.hasSuffix("| waited\n0.3 s") == true && controller.scriptTasks.background.first?.outcome == .done,
-                  "…it notifies with its summary and detail when done, and the menu bar panel lists it (\(notified))")
+            check(
+                notified.first?.hasSuffix("| waited\n0.3 s") == true && controller.scriptTasks.background.first?.outcome == .done,
+                "…it notifies with its summary and detail when done, and the menu bar panel lists it (\(notified))")
             controller.scriptTasks.background.forEach { controller.scriptTasks.remove($0.id) }
             notified = []
             let wait = index.commands.first { $0.name == "stwait" }!
-            controller.scriptTasks.startInBackground(wait, arguments: [], prepare: {
-                try? await Task.sleep(nanoseconds: 200_000_000)
-                return .success(ShellEnvironment.current)
-            }, say: { notified.append($0) })
+            controller.scriptTasks.startInBackground(
+                wait, arguments: [],
+                prepare: {
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                    return .success(ShellEnvironment.current)
+                }, say: { notified.append($0) })
             _ = pump(timeout: 5) { !notified.isEmpty }
             check(notified.first?.hasSuffix("| waited\n0.3 s") == true, "…and one started without its text field still runs (\(notified))")
             controller.scriptTasks.background.forEach { controller.scriptTasks.remove($0.id) }
@@ -2340,12 +2581,15 @@ enum SelfTest {
     }
 
     static let englishNotices: [String: String] = Dictionary(
-        zip(Mirror(reflecting: Composer.Messages.chinese).children.compactMap { $0.value as? String },
+        zip(
+            Mirror(reflecting: Composer.Messages.chinese).children.compactMap { $0.value as? String },
             Mirror(reflecting: Composer.Messages.english).children.compactMap { $0.value as? String }),
         uniquingKeysWith: { first, _ in first })
 
-    static func run(snapshotDirectory: URL, typingLagOnly: Bool = false, autocompleteOnly: Bool = false, settingsOnly: Bool = false,
-                    suggestionsOnly: Bool = false, clipboardOnly: Bool = false, aiCommandsOnly: Bool = false) -> Int32 {
+    static func run(
+        snapshotDirectory: URL, typingLagOnly: Bool = false, autocompleteOnly: Bool = false, settingsOnly: Bool = false,
+        suggestionsOnly: Bool = false, clipboardOnly: Bool = false, aiCommandsOnly: Bool = false
+    ) -> Int32 {
         waitForOtherSelfTests()
         drawsOffscreen = aiCommandsOnly
         endIfScreenLocked()
@@ -2375,16 +2619,19 @@ enum SelfTest {
         _ = secureInputGoes()
 
         let className = Bundle.main.object(forInfoDictionaryKey: "InputMethodServerControllerClass") as? String ?? ""
-        check(NSClassFromString(className) == AllInOneIMEInputController.self,
-              "Info.plist controller class '\(className)' resolves")
+        check(
+            NSClassFromString(className) == AllInOneIMEInputController.self,
+            "Info.plist controller class '\(className)' resolves")
 
         guard let shared = RimeDirectories.shared, FileManager.default.fileExists(atPath: shared.path) else {
             check(false, "no Rime data: pass --rime-data ThirdParty/rime-data or install the Chinese pack")
             return summary()
         }
         if FileManager.default.fileExists(atPath: shared.appendingPathComponent("install.json").path) {
-            check((try? LanguagePackStore(directory: shared.deletingLastPathComponent())
-                .linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)) != nil, "the app's Rime scripts linked into the pack")
+            check(
+                (try? LanguagePackStore(directory: shared.deletingLastPathComponent())
+                    .linkCode(.chinesePinyin, from: RimeDirectories.code, userDir: RimeDirectories.user)) != nil,
+                "the app's Rime scripts linked into the pack")
         }
         let userDir = snapshotDirectory.appendingPathComponent("rime-user")
         let logDir = snapshotDirectory.appendingPathComponent("rime-log")
@@ -2400,12 +2647,14 @@ enum SelfTest {
             check(false, "Rime did not start: \(error)")
             return summary()
         }
-        check(RimeService.shared.waitUntilReady(timeout: 60),
-              String(format: "Rime deployed in %.2fs (librime %@)", Date().timeIntervalSince(deployStart), RimeService.shared.version))
+        check(
+            RimeService.shared.waitUntilReady(timeout: 60),
+            String(format: "Rime deployed in %.2fs (librime %@)", Date().timeIntervalSince(deployStart), RimeService.shared.version))
 
-        guard let server = IMKServer(
-            name: "com.allinoneime.inputmethod.AllInOneIME_SelfTest_Connection",
-            bundleIdentifier: Bundle.main.bundleIdentifier)
+        guard
+            let server = IMKServer(
+                name: "com.allinoneime.inputmethod.AllInOneIME_SelfTest_Connection",
+                bundleIdentifier: Bundle.main.bundleIdentifier)
         else {
             check(false, "IMKServer could not be created (run from inside AllInOneIME.app)")
             return summary()
@@ -2438,8 +2687,12 @@ enum SelfTest {
         controller.warmsUpVision = false
         (controller.chromiumApp, controller.electronApp) = ({ _ in false }, { _ in false })
         giveUp = { for _ in 0..<4 where controller.composer.isComposing { _ = escape(controller, client) } }
-        if let status = sectionOnly(clipboard: clipboardOnly, aiCommands: aiCommandsOnly, controller, client,
-                                    snapshotDirectory: snapshotDirectory, userConfig: userConfig) { return status }
+        if let status = sectionOnly(
+            clipboard: clipboardOnly, aiCommands: aiCommandsOnly, controller, client,
+            snapshotDirectory: snapshotDirectory, userConfig: userConfig)
+        {
+            return status
+        }
         testTypingLag(controller, client)
         if typingLagOnly {
             needing([])
@@ -2527,9 +2780,10 @@ enum SelfTest {
                 if case .translation = $0.kind { return true }
                 return $0.kind == .version
             }
-            check(lines.count >= 2 && lines.allSatisfy { $0.text != "我今天有点不舒服" }
-                  && !controller.composer.choices.contains { if case .rewrite = $0.kind { return true } else { return false } },
-                  "@translate: translated lines, no rewrites (\(lines.map(\.text)))")
+            check(
+                lines.count >= 2 && lines.allSatisfy { $0.text != "我今天有点不舒服" }
+                    && !controller.composer.choices.contains { if case .rewrite = $0.kind { return true } else { return false } },
+                "@translate: translated lines, no rewrites (\(lines.map(\.text)))")
             _ = escape(controller, client)
             _ = escape(controller, client)
         }
@@ -2583,8 +2837,10 @@ enum SelfTest {
             _ = EnableSecureEventInput()
             if SecureInput.ownerPID() != getpid() {
                 print("  macOS attributes secure input to \(SecureInput.ownerDescription()), not this process")
-                for what in ["letters pass through in the app holding secure input", "nothing is composed",
-                             "key passes through when secure input turns on mid-composition", "pending letters committed as typed"] {
+                for what in [
+                    "letters pass through in the app holding secure input", "nothing is composed",
+                    "key passes through when secure input turns on mid-composition", "pending letters committed as typed",
+                ] {
                     skip(what, secureInputOn)
                 }
             } else {
@@ -2627,8 +2883,9 @@ enum SelfTest {
         _ = enter(controller, client)
         if finishConversion(controller, "@improve") {
             let versions = controller.composer.choices.filter { $0.kind == .version }
-            check(versions.count >= 2 && versions.allSatisfy { $0.text.containsHan } && controller.composer.choices.first?.text == "我今天有点不舒服",
-                  "polished Chinese versions of 我今天有点不舒服, not translated")
+            check(
+                versions.count >= 2 && versions.allSatisfy { $0.text.containsHan } && controller.composer.choices.first?.text == "我今天有点不舒服",
+                "polished Chinese versions of 我今天有点不舒服, not translated")
             readmeSnapshot("4-final-light", controller, client, in: snapshotDirectory)
             readmeSnapshot("4-final-dark", controller, client, in: snapshotDirectory, appearance: .darkAqua)
             let first = controller.composer.choices[controller.composer.highlighted].text
@@ -2644,16 +2901,19 @@ enum SelfTest {
         type("i", controller, client)
         _ = enter(controller, client)
         let insertedBefore = client.inserted.count
-        check(press(controller, client, "v", code: 0x09, flags: .command), "⌘V in the command is the input method's (the app doesn't paste)")
+        check(
+            press(controller, client, "v", code: 0x09, flags: .command), "⌘V in the command is the input method's (the app doesn't paste)")
         _ = pump(timeout: 1) { controller.preedit != "improve › " }
-        check(controller.preedit == "improve › 这个项目的进度太慢了我们需要尽快想办法" && client.inserted.count == insertedBefore,
-              "the clipboard's text goes into the command, as one line ('\(controller.preedit)')")
+        check(
+            controller.preedit == "improve › 这个项目的进度太慢了我们需要尽快想办法" && client.inserted.count == insertedBefore,
+            "the clipboard's text goes into the command, as one line ('\(controller.preedit)')")
         needing([.composing, .bedrock])
         _ = enter(controller, client)
         if finishConversion(controller, "@improve on pasted text") {
-            check(controller.composer.choices.first?.text == "这个项目的进度太慢了我们需要尽快想办法"
-                  && controller.composer.choices.contains { $0.kind == .version && $0.text.containsHan },
-                  "the pasted text is improved (polished, still Chinese)")
+            check(
+                controller.composer.choices.first?.text == "这个项目的进度太慢了我们需要尽快想办法"
+                    && controller.composer.choices.contains { $0.kind == .version && $0.text.containsHan },
+                "the pasted text is improved (polished, still Chinese)")
             _ = enter(controller, client)
         }
         controller.readClipboard = { .none }
@@ -2663,18 +2923,23 @@ enum SelfTest {
         client.bundleIDOverride = "com.mitchellh.ghostty"
         controller.activateServer(client)
         var clipboardReads = 0
-        controller.readClipboard = { clipboardReads += 1; return .text(clipboard) }
+        controller.readClipboard = {
+            clipboardReads += 1; return .text(clipboard)
+        }
         press(controller, client, "@", code: 0x13, flags: .shift)
         type("i", controller, client)
         _ = enter(controller, client)
-        check(controller.panelModel().status == .hint("写点内容，或按 ⌃V 粘贴"), "the hint says to write or paste (\(controller.panelModel().status))")
+        check(
+            controller.panelModel().status == .hint("写点内容，或按 ⌃V 粘贴"), "the hint says to write or paste (\(controller.panelModel().status))")
         _ = enter(controller, client)
         _ = pump(timeout: 0.5) { false }
-        check(clipboardReads == 0 && controller.preedit == "improve › " && !controller.composer.isLevelTwo
-              && controller.panelModel().detail == "在命令后面写上内容",
-              "⏎ on the empty command only hints; the clipboard isn't read (\(controller.preedit))")
-        check(press(controller, client, "v", code: 0x09, flags: .command) && client.inserted.last != "@improve ",
-              "in a terminal too ⌘V pastes into the command not run yet: the terminal doesn't get it, nothing is typed in")
+        check(
+            clipboardReads == 0 && controller.preedit == "improve › " && !controller.composer.isLevelTwo
+                && controller.panelModel().detail == "在命令后面写上内容",
+            "⏎ on the empty command only hints; the clipboard isn't read (\(controller.preedit))")
+        check(
+            press(controller, client, "v", code: 0x09, flags: .command) && client.inserted.last != "@improve ",
+            "in a terminal too ⌘V pastes into the command not run yet: the terminal doesn't get it, nothing is typed in")
         controller.commitComposition(client)
         press(controller, client, "@", code: 0x13, flags: .shift)
         type("i", controller, client)
@@ -2682,10 +2947,11 @@ enum SelfTest {
         check(controller.panelModel().footer == "⌃V 粘贴 · ⌫ 删字 · Esc 清除", "the footer names ⌃V (\(controller.panelModel().footer))")
         type("nihao", controller, client)
         let insertedBeforeControlV = client.inserted.count
-        check(press(controller, client, "v", code: 0x09, flags: .control)
-              && pump(timeout: 1) { controller.preedit.hasSuffix("想办法") }
-              && controller.preedit == "improve › 你好这个项目的进度太慢了我们需要尽快想办法" && client.inserted.count == insertedBeforeControlV,
-              "in a terminal ⌃V adds the clipboard's text after what was typed (\(controller.preedit))")
+        check(
+            press(controller, client, "v", code: 0x09, flags: .control)
+                && pump(timeout: 1) { controller.preedit.hasSuffix("想办法") }
+                && controller.preedit == "improve › 你好这个项目的进度太慢了我们需要尽快想办法" && client.inserted.count == insertedBeforeControlV,
+            "in a terminal ⌃V adds the clipboard's text after what was typed (\(controller.preedit))")
         _ = escape(controller, client)
         client.bundleIDOverride = nil
         controller.activateServer(client)
@@ -2704,8 +2970,9 @@ enum SelfTest {
             item.setString("", forType: NSPasteboard.PasteboardType(rawValue: marker))
             check(reads { $0.writeObjects([item]) } == .none, "a password marked \(marker) is not taken")
         }
-        check(reads { $0.setData(Data([0x49, 0x49, 0x2A, 0]), forType: .tiff) } == .image(Data([0x49, 0x49, 0x2A, 0])),
-              "an image is taken as one: its text is read on this Mac (the screenshot section reads it)")
+        check(
+            reads { $0.setData(Data([0x49, 0x49, 0x2A, 0]), forType: .tiff) } == .image(Data([0x49, 0x49, 0x2A, 0])),
+            "an image is taken as one: its text is read on this Mac (the screenshot section reads it)")
 
         _ = pump(timeout: 3) { controller.panelModel().detail == nil }
 
@@ -2721,7 +2988,9 @@ enum SelfTest {
         type("rq", controller, client)
         let clicked = controller.composer.engineState.candidates.dropFirst().first?.text ?? "-"
         panel.view.pointer.clicked(1)
-        check(client.inserted.last == clicked && controller.preedit.isEmpty, "a click on the second row inserts \(clicked) (\(client.inserted.last ?? "-"))")
+        check(
+            client.inserted.last == clicked && controller.preedit.isEmpty,
+            "a click on the second row inserts \(clicked) (\(client.inserted.last ?? "-"))")
         testHorizontalCandidates(controller, client, snapshotDirectory: snapshotDirectory)
 
         type("rq", controller, client)
@@ -2733,25 +3002,30 @@ enum SelfTest {
         check(improve(controller, client), "@i Tab starts an @improve draft ('\(controller.preedit)')")
         type("nihao", controller, client)
         _ = space(controller, client)
-        check(controller.preedit == "improve › 你好" && controller.composer.draft == "@improve 你好",
-              "Space confirms 你好 into the command (not inserted yet)")
-        check(controller.panelModel().status == draftHint(controller, input: .chinese),
-              "the hint names the action key (\(controller.panelModel().status))")
+        check(
+            controller.preedit == "improve › 你好" && controller.composer.draft == "@improve 你好",
+            "Space confirms 你好 into the command (not inserted yet)")
+        check(
+            controller.panelModel().status == draftHint(controller, input: .chinese),
+            "the hint names the action key (\(controller.panelModel().status))")
         snapshot("2-draft-hint", in: snapshotDirectory)
-        check(shiftEnter(controller, client) && client.inserted.last == "@improve 你好" && controller.preedit.isEmpty,
-              "⇧⏎ inserts the command as typed")
+        check(
+            shiftEnter(controller, client) && client.inserted.last == "@improve 你好" && controller.preedit.isEmpty,
+            "⇧⏎ inserts the command as typed")
 
         section("⇧Space is Space", needs: .composing)
         func shiftSpace() -> Bool { press(controller, client, " ", code: VirtualKey.space, flags: .shift) }
         type("nihao", controller, client)
         check(shiftSpace() && client.inserted.last == "你好" && controller.preedit.isEmpty, "⇧Space picks 你好, like Space")
-        check(!shiftSpace() && controller.panelModel().detail == nil,
-              "with nothing pending ⇧Space is the app's (it types the space) and switches nothing")
+        check(
+            !shiftSpace() && controller.panelModel().detail == nil,
+            "with nothing pending ⇧Space is the app's (it types the space) and switches nothing")
         improve(controller, client)
         type("nihao", controller, client)
         _ = shiftSpace()
-        check(shiftSpace() && controller.composer.draft == "@improve 你好 " && !controller.composer.isLevelTwo,
-              "in a command ⇧Space picks, then types a space ('\(controller.composer.draft)')")
+        check(
+            shiftSpace() && controller.composer.draft == "@improve 你好 " && !controller.composer.isLevelTwo,
+            "in a command ⇧Space picks, then types a space ('\(controller.composer.draft)')")
         _ = escape(controller, client)
 
         testEnglishWords(controller, client, snapshotDirectory: snapshotDirectory)
@@ -2764,12 +3038,14 @@ enum SelfTest {
         improve(controller, client)
         type("ok", controller, client)
         check(controller.preedit == "improve › ok" && controller.composer.isLatinDraft, "after @improve, letters go into the command")
-        check(shiftEnter(controller, client) && client.inserted.last == "@improve ok" && controller.preedit.isEmpty,
-              "⇧⏎ inserts the English command as typed")
+        check(
+            shiftEnter(controller, client) && client.inserted.last == "@improve ok" && controller.preedit.isEmpty,
+            "⇧⏎ inserts the English command as typed")
         improve(controller, client)
         type("hi", controller, client)
-        check(!press(controller, client, "a", code: 0x00, flags: .command) && client.inserted.last == "@improve ok" && client.marked.isEmpty,
-              "⌘A drops the English command not run yet (nothing typed in), then reaches the app")
+        check(
+            !press(controller, client, "a", code: 0x00, flags: .command) && client.inserted.last == "@improve ok" && client.marked.isEmpty,
+            "⌘A drops the English command not run yet (nothing typed in), then reaches the app")
         tapShift(controller, client)
         check(!controller.composer.engineState.isAsciiMode, "Shift alone switches back to Chinese")
 
@@ -2801,7 +3077,8 @@ enum SelfTest {
         var streamingSnapshotTaken = false
         let finished = pump(timeout: 20) {
             if !streamingSnapshotTaken, case .translating = controller.composer.phase,
-               controller.composer.choices.count >= 2 {
+                controller.composer.choices.count >= 2
+            {
                 streamingSnapshotTaken = true
                 print(String(format: "  first rows after %.2fs", Date().timeIntervalSince(started)))
                 snapshot("3-streaming", in: snapshotDirectory)
@@ -2819,8 +3096,9 @@ enum SelfTest {
         check(choices.filter { $0.kind == .version && !$0.text.isEmpty }.count >= 2, "polished versions")
         check(choices.first?.kind == .original && choices.first?.text == sentence, "row 0 is the sentence as typed")
         let rewrites = choices.filter { $0.kind.isRewrite }
-        check(!rewrites.isEmpty && rewrites.allSatisfy { $0.text.wordingKey != sentence.wordingKey },
-              "Chinese rewrites really reword the sentence (\(rewrites.map { "\($0.label) \($0.kind) \($0.text)" }))")
+        check(
+            !rewrites.isEmpty && rewrites.allSatisfy { $0.text.wordingKey != sentence.wordingKey },
+            "Chinese rewrites really reword the sentence (\(rewrites.map { "\($0.label) \($0.kind) \($0.text)" }))")
         check(controller.composer.highlighted == 1, "first English version highlighted")
         let second = choices.count > 2 ? choices[2].text : ""
         check(press(controller, client, "2", code: 0x13), "digit 2 consumed")
@@ -2830,8 +3108,9 @@ enum SelfTest {
         section("cache hit + Space commits", needs: [.composing, .bedrock])
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
-        check(act(controller, client) && controller.composer.sentText == sentence,
-              "the action key right on the pinyin converts it and sends it")
+        check(
+            act(controller, client) && controller.composer.sentText == sentence,
+            "the action key right on the pinyin converts it and sends it")
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
         check(controller.composer.phase == .choosing, "same sentence answered from cache")
         _ = space(controller, client)
@@ -2845,7 +3124,9 @@ enum SelfTest {
         _ = space(controller, client)
         act(controller, client)
         type("ma", controller, client)
-        check(controller.composer.phase == .drafting && controller.preedit.hasPrefix("improve › 你好"), "back to the draft (\(controller.preedit))")
+        check(
+            controller.composer.phase == .drafting && controller.preedit.hasPrefix("improve › 你好"),
+            "back to the draft (\(controller.preedit))")
         _ = space(controller, client)
         check(controller.composer.draft == "@improve 你好吗", "sentence is now 你好吗 (\(controller.composer.draft))")
         _ = shiftEnter(controller, client)
@@ -2856,8 +3137,9 @@ enum SelfTest {
         type("nihao", controller, client)
         _ = space(controller, client)
         _ = space(controller, client)
-        check(controller.composer.draft == "@improve 你好 " && !controller.composer.isLevelTwo,
-              "with ⏎, Space in a draft types a space ('\(controller.composer.draft)')")
+        check(
+            controller.composer.draft == "@improve 你好 " && !controller.composer.isLevelTwo,
+            "with ⏎, Space in a draft types a space ('\(controller.composer.draft)')")
         check(!controller.composer.spaceActs, "and never sends it")
         _ = escape(controller, client)
         settings.actionKey = .optionTap
@@ -2866,11 +3148,13 @@ enum SelfTest {
         type("wojintianyoudianbushufu", controller, client)
         tapOption(controller, client)
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
-        check(controller.composer.phase == .choosing && controller.composer.sentText == sentence,
-              "单按 ⌥: a tap converts the pinyin and sends it")
+        check(
+            controller.composer.phase == .choosing && controller.composer.sentText == sentence,
+            "单按 ⌥: a tap converts the pinyin and sends it")
         _ = escape(controller, client)
-        check(enter(controller, client) && pump(timeout: 2) { controller.composer.phase == .choosing },
-              "单按 ⌥: ⏎ runs the command too")
+        check(
+            enter(controller, client) && pump(timeout: 2) { controller.composer.phase == .choosing },
+            "单按 ⌥: ⏎ runs the command too")
         check(press(controller, client, "0", code: 0x1D) && client.inserted.last == sentence, "0 inserts the original")
         settings.actionKey = .optionSpace
         controller.applySettings()
@@ -2878,17 +3162,20 @@ enum SelfTest {
         type("wojintianyoudianbushufu", controller, client)
         _ = optionSpace(controller, client)
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
-        check(controller.composer.phase == .choosing && controller.composer.sentText == sentence,
-              "⌥空格: converts the pinyin and sends it")
-        check(optionSpace(controller, client) && choices.count > 1 && client.inserted.last == choices[1].text,
-              "⌥空格 again inserts the highlighted line")
+        check(
+            controller.composer.phase == .choosing && controller.composer.sentText == sentence,
+            "⌥空格: converts the pinyin and sends it")
+        check(
+            optionSpace(controller, client) && choices.count > 1 && client.inserted.last == choices[1].text,
+            "⌥空格 again inserts the highlighted line")
         settings.actionKey = .space
         controller.applySettings()
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
         _ = space(controller, client)
-        check(controller.composer.spaceActs && controller.panelModel().status == draftHint(controller, input: .chinese),
-              "空格: the hint says Space (\(controller.panelModel().status))")
+        check(
+            controller.composer.spaceActs && controller.panelModel().status == draftHint(controller, input: .chinese),
+            "空格: the hint says Space (\(controller.panelModel().status))")
         _ = space(controller, client)
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
         check(controller.composer.phase == .choosing, "空格: the second Space sends it")
@@ -2902,19 +3189,22 @@ enum SelfTest {
         controller.applySettings()
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
-        check(controller.panelModel().footer == "Space picks · ⏎ to " + UIText.action(input: .chinese, config: settings),
-              "English footer while typing: \(controller.panelModel().footer)")
+        check(
+            controller.panelModel().footer == "Space picks · ⏎ to " + UIText.action(input: .chinese, config: settings),
+            "English footer while typing: \(controller.panelModel().footer)")
         _ = space(controller, client)
-        check(controller.panelModel().status == draftHint(controller, input: .chinese)
-              && controller.panelModel().footer == "⌃V paste · ⌫ delete · Esc clear",
-              "English hint under the draft: \(controller.panelModel().status)")
+        check(
+            controller.panelModel().status == draftHint(controller, input: .chinese)
+                && controller.panelModel().footer == "⌃V paste · ⌫ delete · Esc clear",
+            "English hint under the draft: \(controller.panelModel().status)")
         act(controller, client)
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
         let english = controller.panelModel()
         let styleNames = english.rows.dropFirst().map { $0.comment.components(separatedBy: " · ")[0] }
-        check(english.footer == "Type, ⇧⏎ refine · Space / ⏎ insert · digits pick · 0 original · ⌘C copy · Esc back"
-              && english.rows.first?.comment == "original" && !styleNames.joined().containsHan,
-              "English results panel: \(english.footer) | \(english.rows.map(\.comment))")
+        check(
+            english.footer == "Type, ⇧⏎ refine · Space / ⏎ insert · digits pick · 0 original · ⌘C copy · Esc back"
+                && english.rows.first?.comment == "original" && !styleNames.joined().containsHan,
+            "English results panel: \(english.footer) | \(english.rows.map(\.comment))")
         snapshot("9-english-ui", in: snapshotDirectory)
         _ = escape(controller, client)
         _ = escape(controller, client)
@@ -2922,8 +3212,9 @@ enum SelfTest {
         check(controller.panelModel().detail == "English", "English mode notice: \(controller.panelModel().detail ?? "none")")
         tapShift(controller, client)
         let englishMenu = controller.menu()?.items.map(\.title) ?? []
-        check(englishMenu.first == "Settings…" && englishMenu.contains { $0.hasPrefix("Model: ") },
-              "English input menu (\(englishMenu.prefix(3)))")
+        check(
+            englishMenu.first == "Settings…" && englishMenu.contains { $0.hasPrefix("Model: ") },
+            "English input menu (\(englishMenu.prefix(3)))")
         settings.uiLanguage = "zh"
         controller.applySettings()
         check(controller.composer.messages == .chinese && UIText.chinese, "back to Chinese")
@@ -3000,7 +3291,9 @@ enum SelfTest {
         section("commitComposition, the input menu", needs: .composing)
         type("nihao", controller, client)
         controller.commitComposition(client)
-        check(client.inserted.last != "你好" && !controller.composer.isComposing, "commitComposition drops pinyin not picked (\(client.inserted.last ?? "-"))")
+        check(
+            client.inserted.last != "你好" && !controller.composer.isComposing,
+            "commitComposition drops pinyin not picked (\(client.inserted.last ?? "-"))")
 
         needing([])
         let menu = controller.menu()
@@ -3012,29 +3305,38 @@ enum SelfTest {
             let info: NSDictionary = [kIMKCommandMenuItemName as Any: item]
             check(AllInOneIMEInputController.menuItem(from: info) === item, "menu action finds its item in IMK's info dictionary")
         }
-        check(menu?.items.first?.action == #selector(AllInOneIMEInputController.showPreferences(_:)),
-              "menu starts with 设置… (IMK showPreferences:)")
+        check(
+            menu?.items.first?.action == #selector(AllInOneIMEInputController.showPreferences(_:)),
+            "menu starts with 设置… (IMK showPreferences:)")
         let languages = (try? Config.load()) ?? .default
-        let outputItems = menu?.items.first { $0.title.hasPrefix("翻译成：") }?.submenu?.items
+        let outputItems =
+            menu?.items.first { $0.title.hasPrefix("翻译成：") }?.submenu?.items
             .filter { $0.action == #selector(AllInOneIMEInputController.setOutputLanguage(_:)) } ?? []
-        check(outputItems.compactMap { $0.representedObject as? String } == languages.outputLanguages.map(\.code)
-              && outputItems.allSatisfy { $0.state == .on },
-              "menu offers the added output languages, checked per config (\(outputItems.map(\.title)))")
-        let inputItems = menu?.items.first { $0.title.hasPrefix("输入：") }?.submenu?.items
+        check(
+            outputItems.compactMap { $0.representedObject as? String } == languages.outputLanguages.map(\.code)
+                && outputItems.allSatisfy { $0.state == .on },
+            "menu offers the added output languages, checked per config (\(outputItems.map(\.title)))")
+        let inputItems =
+            menu?.items.first { $0.title.hasPrefix("输入：") }?.submenu?.items
             .filter { $0.action == #selector(AllInOneIMEInputController.setDefaultInput(_:)) } ?? []
-        check(inputItems.compactMap { $0.representedObject as? String } == languages.inputLanguages.map(\.rawValue)
-              && inputItems.filter { $0.state == .on }.compactMap { $0.representedObject as? String } == [languages.defaultInput.rawValue],
-              "menu lists the added input languages, the default checked")
+        check(
+            inputItems.compactMap { $0.representedObject as? String } == languages.inputLanguages.map(\.rawValue)
+                && inputItems.filter { $0.state == .on }.compactMap { $0.representedObject as? String } == [
+                    languages.defaultInput.rawValue
+                ],
+            "menu lists the added input languages, the default checked")
         let mids: [String: CGFloat] = ["zh": 50, "en": 150, "ja": 250]
-        check(ChipOrder.moved("en", in: ["zh", "en", "ja"], to: 20, midX: { mids[$0] }) == ["en", "zh", "ja"]
-              && ChipOrder.moved("zh", in: ["zh", "en", "ja"], to: 200, midX: { mids[$0] }) == ["en", "zh", "ja"]
-              && ChipOrder.moved("zh", in: ["zh", "en", "ja"], to: 400, midX: { mids[$0] }) == ["en", "ja", "zh"]
-              && ChipOrder.moved("en", in: ["zh", "en", "ja"], to: 140, midX: { mids[$0] }) == ["zh", "en", "ja"],
-              "a dragged language chip lands where it's let go")
-        check(AllInOneIMEInputController.toggled(Language.english, in: [.chinese]) == [.chinese, .english]
-              && AllInOneIMEInputController.toggled(Language.chinese, in: [.chinese]) == [.chinese]
-              && AllInOneIMEInputController.toggled(Language.chinese, in: [.chinese, .english]) == [.english],
-              "input languages toggle; the last one stays on")
+        check(
+            ChipOrder.moved("en", in: ["zh", "en", "ja"], to: 20, midX: { mids[$0] }) == ["en", "zh", "ja"]
+                && ChipOrder.moved("zh", in: ["zh", "en", "ja"], to: 200, midX: { mids[$0] }) == ["en", "zh", "ja"]
+                && ChipOrder.moved("zh", in: ["zh", "en", "ja"], to: 400, midX: { mids[$0] }) == ["en", "ja", "zh"]
+                && ChipOrder.moved("en", in: ["zh", "en", "ja"], to: 140, midX: { mids[$0] }) == ["zh", "en", "ja"],
+            "a dragged language chip lands where it's let go")
+        check(
+            AllInOneIMEInputController.toggled(Language.english, in: [.chinese]) == [.chinese, .english]
+                && AllInOneIMEInputController.toggled(Language.chinese, in: [.chinese]) == [.chinese]
+                && AllInOneIMEInputController.toggled(Language.chinese, in: [.chinese, .english]) == [.english],
+            "input languages toggle; the last one stays on")
         testFloatingPanel(controller, snapshotDirectory: snapshotDirectory)
         testSettingsWindow(snapshotDirectory: snapshotDirectory)
         testUpdates(controller, snapshotDirectory: snapshotDirectory)

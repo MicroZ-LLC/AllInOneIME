@@ -18,9 +18,11 @@ struct SettingsChips<Item: Hashable>: View {
         ChipLines(spacing: 6) {
             ForEach(items, id: \.self) { item in
                 chip(item)
-                    .background(GeometryReader { geometry in
-                        Color.clear.preference(key: ChipFrames.self, value: [AnyHashable(item): geometry.frame(in: .global)])
-                    })
+                    .background(
+                        GeometryReader { geometry in
+                            Color.clear.preference(key: ChipFrames.self, value: [AnyHashable(item): geometry.frame(in: .global)])
+                        }
+                    )
                     .offset(dragging == item ? offset : .zero)
                     .zIndex(dragging == item ? 1 : 0)
                     .opacity(dragging == item ? 0.8 : 1)
@@ -40,23 +42,29 @@ struct SettingsChips<Item: Hashable>: View {
             Text(label).lineLimit(1).truncationMode(.middle).foregroundStyle(first ? .primary : .secondary)
                 .overlay {
                     if items.count > 1 {
-                        DragHandle(onChanged: { moved in
-                            if dragging == nil { places.atRest = places.now }
-                            dragging = item
-                            offset = moved
-                        }, onEnded: { point in
-                            let moved = ChipOrder.moved(item, in: items, to: point) { places.atRest[$0] }
-                            dragging = nil
-                            offset = .zero
-                            if moved != items { reorder(moved) }
-                        })
+                        DragHandle(
+                            onChanged: { moved in
+                                if dragging == nil { places.atRest = places.now }
+                                dragging = item
+                                offset = moved
+                            },
+                            onEnded: { point in
+                                let moved = ChipOrder.moved(item, in: items, to: point) { places.atRest[$0] }
+                                dragging = nil
+                                offset = .zero
+                                if moved != items { reorder(moved) }
+                            })
                     }
                 }
             if items.count > 1 || !keepsOne {
-                Button { remove(item) } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless)
-                    .help(tr("移除\(name(item))", "Remove \(name(item))"))
-                    .accessibilityLabel(tr("移除\(name(item))", "Remove \(name(item))"))
+                Button {
+                    remove(item)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.borderless)
+                .help(tr("移除\(name(item))", "Remove \(name(item))"))
+                .accessibilityLabel(tr("移除\(name(item))", "Remove \(name(item))"))
             }
         }
         .padding(.horizontal, 6).padding(.vertical, 2)
@@ -87,7 +95,9 @@ struct ChipLines: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
         for (view, frame) in zip(subviews, Self.lines(sizes, width: bounds.width, spacing: spacing).frames) {
-            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+            view.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                proposal: ProposedViewSize(frame.size))
         }
     }
 

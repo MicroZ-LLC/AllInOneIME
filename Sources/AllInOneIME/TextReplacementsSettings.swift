@@ -20,8 +20,9 @@ struct TextReplacementsSection: View {
 
     static var title: String { tr("显示 macOS 文本替换", "Show macOS Text Replacements") }
     static var note: String {
-        tr("输入的字母和“系统设置 > 键盘 > 文本替换”里的缩写一致时，把全文作为候选词",
-           "When what you type matches a shortcut in System Settings > Keyboard > Text Replacements, its full text is a candidate")
+        tr(
+            "输入的字母和“系统设置 > 键盘 > 文本替换”里的缩写一致时，把全文作为候选词",
+            "When what you type matches a shortcut in System Settings > Keyboard > Text Replacements, its full text is a candidate")
     }
 }
 

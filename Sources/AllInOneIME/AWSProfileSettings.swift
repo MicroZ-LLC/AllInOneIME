@@ -92,7 +92,9 @@ struct AWSProfileStatusRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(shown(aws.line(profile: profile)))
                 .font(.caption)
-                .foregroundStyle(status.map { $0.isReady && $0.problem == nil && $0.lastError == nil } ?? true ? Color.secondary : Color.orange)
+                .foregroundStyle(
+                    status.map { $0.isReady && $0.problem == nil && $0.lastError == nil } ?? true ? Color.secondary : Color.orange
+                )
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             if let command = status?.fixCommand {
@@ -196,18 +198,21 @@ enum AWSProfileSamples {
             let token = #"{"accessToken": "sample-token", "expiresAt": "\#(iso.string(from: expires))"}"#
             try? Data(token.utf8).write(to: AWSSSO.cacheFile(key: session, in: files.ssoCache))
         }
-        let roleExpires = iso.string(from: now.addingTimeInterval(55 * 60)), ssoExpires = Int64(now.addingTimeInterval(50 * 60).timeIntervalSince1970 * 1000)
+        let roleExpires = iso.string(from: now.addingTimeInterval(55 * 60)),
+            ssoExpires = Int64(now.addingTimeInterval(50 * 60).timeIntervalSince1970 * 1000)
         let send: AWSCredentialContext.Send = { request in
             let host = request.url?.host ?? ""
-            let body = host.hasPrefix("sts.")
+            let body =
+                host.hasPrefix("sts.")
                 ? "<AssumeRoleResponse><AssumeRoleResult><Credentials><AccessKeyId>ASIAEXAMPLEROLE</AccessKeyId>"
                     + "<SecretAccessKey>sample-secret</SecretAccessKey><SessionToken>sample-token</SessionToken>"
                     + "<Expiration>\(roleExpires)</Expiration></Credentials></AssumeRoleResult></AssumeRoleResponse>"
                 : #"{"roleCredentials": {"accessKeyId": "ASIAEXAMPLESSO", "secretAccessKey": "sample-secret", "sessionToken": "sample-token", "expiration": \#(ssoExpires)}}"#
             return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!)
         }
-        return AWSCredentialResolver(context: AWSCredentialContext(
-            environment: ["HOME": folder.path], runProcess: { _ in throw AWSProcessError.notFound("my-creds") }, send: send))
+        return AWSCredentialResolver(
+            context: AWSCredentialContext(
+                environment: ["HOME": folder.path], runProcess: { _ in throw AWSProcessError.notFound("my-creds") }, send: send))
     }
 
     private static var folder: URL?
@@ -236,8 +241,10 @@ enum AWSProfileSamples {
         for (name, file) in [("dev", "aws-role"), ("sso-dev", "aws-sso"), ("sso-old", "aws-sso-expired")] {
             model.config.awsProfile = name
             model.aws.load(profile: name)
-            SettingsImage.render(model, page: .ai, to: output.appendingPathComponent("settings-provider-\(file).png"),
-                                 appearance: appearance) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
+            SettingsImage.render(
+                model, page: .ai, to: output.appendingPathComponent("settings-provider-\(file).png"),
+                appearance: appearance
+            ) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         (model.config.provider, model.config.awsProfile, model.profileShownAs) = (provider, profile, shownAs)
         model.config.ai = ai

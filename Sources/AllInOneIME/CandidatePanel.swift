@@ -211,7 +211,8 @@ final class CandidatePanel: NSPanel {
     }
 
     private func moveOntoScreen() {
-        guard let anchor = placed?.anchor, !NSScreen.screens.isEmpty, !NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) else { return }
+        guard let anchor = placed?.anchor, !NSScreen.screens.isEmpty, !NSScreen.screens.contains(where: { $0.frame.intersects(frame) })
+        else { return }
         Self.log.notice("candidate box on no screen: placed again for its caret")
         let next = placement(at: anchor)
         view.side = next.side
@@ -246,7 +247,8 @@ final class CandidatePanel: NSPanel {
         }
         guard let absence else {
             if step == .reordered || step == .fresh {
-                Self.log.notice("candidate box back on screen (\(step == .fresh ? "a fresh window" : "ordered in again", privacy: .public))")
+                Self.log.notice(
+                    "candidate box back on screen (\(step == .fresh ? "a fresh window" : "ordered in again", privacy: .public))")
             }
             checkingPresence = false
             return
@@ -255,15 +257,19 @@ final class CandidatePanel: NSPanel {
         case .first:
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.recheckDelay) { [weak self] in self?.presence(.again) }
         case .again:
-            Self.log.fault("candidate box not on screen: \(absence.rawValue, privacy: .public), on the active Space: \(self.isOnActiveSpace, privacy: .public), on all Spaces: \(self.collectionBehavior.contains(.canJoinAllSpaces), privacy: .public); ordered in again")
+            Self.log.fault(
+                "candidate box not on screen: \(absence.rawValue, privacy: .public), on the active Space: \(self.isOnActiveSpace, privacy: .public), on all Spaces: \(self.collectionBehavior.contains(.canJoinAllSpaces), privacy: .public); ordered in again"
+            )
             putBack(reorder: true)
             DispatchQueue.main.async { [weak self] in self?.presence(.reordered) }
         case .reordered:
             checkingPresence = false
             guard self === Self.shared else {
-                return Self.log.fault("candidate box not on screen: \(absence.rawValue, privacy: .public), still, after ordering it in again")
+                return Self.log.fault(
+                    "candidate box not on screen: \(absence.rawValue, privacy: .public), still, after ordering it in again")
             }
-            Self.log.fault("candidate box not on screen: \(absence.rawValue, privacy: .public), still, after ordering it in again; a fresh window")
+            Self.log.fault(
+                "candidate box not on screen: \(absence.rawValue, privacy: .public), still, after ordering it in again; a fresh window")
             let fresh = replace()
             fresh.checkingPresence = true
             DispatchQueue.main.async { [weak fresh] in fresh?.presence(.fresh) }
@@ -299,8 +305,10 @@ final class CandidatePanel: NSPanel {
         return fresh
     }
 
-    static func absence(appHidden: Bool, server: WindowServerView, alpha: CGFloat, frame: NSRect,
-                        screens: [NSRect] = NSScreen.screens.map(\.frame)) -> Absence? {
+    static func absence(
+        appHidden: Bool, server: WindowServerView, alpha: CGFloat, frame: NSRect,
+        screens: [NSRect] = NSScreen.screens.map(\.frame)
+    ) -> Absence? {
         if appHidden { return .hiddenApp }
         if alpha == 0 { return .transparent }
         switch server {
@@ -337,16 +345,19 @@ final class CandidatePanel: NSPanel {
         guard number > 0 else { return .missing }
         var ids: [UnsafeRawPointer?] = [UnsafeRawPointer(bitPattern: UInt(number))]
         guard let list = CFArrayCreate(nil, &ids, 1, nil),
-              let windows = CGWindowListCreateDescriptionFromArray(list) as? [[String: Any]] else { return .unknown }
+            let windows = CGWindowListCreateDescriptionFromArray(list) as? [[String: Any]]
+        else { return .unknown }
         guard let window = windows.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number }) else {
             return .missing
         }
         guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-              let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), !rect.isEmpty else { return .unknown }
+            let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary), !rect.isEmpty
+        else { return .unknown }
         let onScreen = (window[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false
         let alpha = (window[kCGWindowAlpha as String] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 1
         let top = NSScreen.screens.first?.frame.maxY ?? rect.maxY
-        return .window(onScreen: onScreen, alpha: alpha, frame: NSRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height))
+        return .window(
+            onScreen: onScreen, alpha: alpha, frame: NSRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height))
     }
 
     private func placement(at anchor: NSRect) -> (frame: NSRect, side: Side) {
@@ -356,18 +367,24 @@ final class CandidatePanel: NSPanel {
         return (NSRect(origin: origin, size: size), side)
     }
 
-    static func placement(for size: NSSize, anchor rawAnchor: NSRect, textInset: CGFloat = CandidateView.Metrics.textInsetX,
-                          keeping kept: Side? = nil) -> (origin: NSPoint, side: Side) {
+    static func placement(
+        for size: NSSize, anchor rawAnchor: NSRect, textInset: CGFloat = CandidateView.Metrics.textInsetX,
+        keeping kept: Side? = nil
+    ) -> (origin: NSPoint, side: Side) {
         let anchor = usable(rawAnchor)
         let screen = screen(for: anchor)
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let gap: CGFloat = 4
         let below = anchor.minY - gap - size.height, above = anchor.maxY + gap
         let roomBelow = below >= visible.minY, roomAbove = above + size.height <= visible.maxY
-        let side: Side = kept == .above && roomAbove ? .above
-            : roomBelow ? .below
-            : roomAbove ? .above
-            : anchor.minY - visible.minY >= visible.maxY - anchor.maxY ? .below : .above
+        let side: Side =
+            kept == .above && roomAbove
+            ? .above
+            : roomBelow
+                ? .below
+                : roomAbove
+                    ? .above
+                    : anchor.minY - visible.minY >= visible.maxY - anchor.maxY ? .below : .above
         let x = min(max(anchor.minX - textInset, visible.minX), visible.maxX - size.width)
         let y = min(max(side == .below ? below : above, visible.minY), visible.maxY - size.height)
         return (NSPoint(x: x, y: y), side)
@@ -501,7 +518,8 @@ final class CandidateView: NSView {
 
     private func keepsScroll(from old: PanelModel) -> Bool {
         guard let scrolled, scrolled < overflow - 0.5, model.transcript, old.transcript else { return false }
-        return model.rows.count == old.rows.count && model.highlighted == old.highlighted && (chatLook == nil || model.inputLine == old.inputLine)
+        return model.rows.count == old.rows.count && model.highlighted == old.highlighted
+            && (chatLook == nil || model.inputLine == old.inputLine)
     }
 
     var side: CandidatePanel.Side = .below {
@@ -577,7 +595,8 @@ final class CandidateView: NSView {
         itemIconsLoaded = NotificationCenter.default.addObserver(forName: Self.itemIconsLoaded, object: nil, queue: .main) {
             [weak self] note in
             guard let self, let paths = note.userInfo?["paths"] as? Set<String>,
-                  icons.contains(where: { $0?.item.map(paths.contains) == true }) else { return }
+                icons.contains(where: { $0?.item.map(paths.contains) == true })
+            else { return }
             needsDisplay = true
         }
     }
@@ -604,14 +623,16 @@ final class CandidateView: NSView {
         rowLayouts = []
         let horizontal = model.horizontal && !model.rows.isEmpty
         let labels = horizontal ? [] : model.rows.map { $0.label.isEmpty ? 0 : Self.keycapWidth($0.label) }
-        let labelColumn = chatLook?.labelColumn ?? ((labels.max() ?? 0) > 0 ? max(labels.max() ?? 0, Metrics.keycapSize) + Metrics.labelGap : 0)
+        let labelColumn =
+            chatLook?.labelColumn ?? ((labels.max() ?? 0) > 0 ? max(labels.max() ?? 0, Metrics.keycapSize) + Metrics.labelGap : 0)
         let inset = p + Metrics.rowInsetX + labelColumn
         chipFrames = nil
         if let chip = model.chip {
             let frames = layoutChip(chip, top: y)
             chipFrames = frames
             widest = max(widest, frames.whole.maxX - inset - Metrics.rowInsetX)
-            let alone = model.rows.isEmpty && model.status == .none && model.footer.isEmpty && model.inputText == nil && model.header.isEmpty
+            let alone =
+                model.rows.isEmpty && model.status == .none && model.footer.isEmpty && model.inputText == nil && model.header.isEmpty
                 && model.candidates == nil && !showsSettingsButton
             y = frames.whole.maxY + (alone ? 0 : Metrics.chipGap)
         }
@@ -653,10 +674,14 @@ final class CandidateView: NSView {
         y += ruleClearance(at: y)
         if horizontal { (y, cellsWidth) = layoutCells(top: y) }
         let rowsTop = y
-        textInset = horizontal ? rowLayouts.first { !$0.frame.isEmpty }?.textFrame.minX ?? Metrics.textInsetX : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
+        textInset =
+            horizontal
+            ? rowLayouts.first { !$0.frame.isEmpty }?.textFrame.minX ?? Metrics.textInsetX
+            : model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? Metrics.textInsetX : inset
         let iconColumn = model.rows.contains { $0.icon != nil } ? Metrics.iconSize + Metrics.iconGap : 0
         for (index, row) in model.rows.enumerated() where !horizontal {
-            let laidOut = chatLook?.layoutRow(self, row, top: y, inset: inset)
+            let laidOut =
+                chatLook?.layoutRow(self, row, top: y, inset: inset)
                 ?? layoutRow(row, index: index, top: y, inset: inset, labelWidth: labels[index], columns: (labelColumn, iconColumn))
             rowLayouts.append(laidOut.layout)
             widest = max(widest, laidOut.width)
@@ -678,8 +703,13 @@ final class CandidateView: NSView {
         if let field = chatLook?.layoutInput(self, top: y, inset: inset) { (y, widest) = (field.bottom, max(widest, field.width)) }
         if side == .above || chatLook != nil, let strip { y = layoutCandidates(strip, top: y) }
 
-        var width = horizontal ? max(cellsWidth, widest > 0 ? inset + widest + Metrics.rowInsetX + p : 0)
-            : max(compact ? 0 : Metrics.minWidth, inset + widest + Metrics.rowInsetX + p, model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? textInset + Metrics.maxTextWidth + Metrics.rowInsetX + p : 0)
+        var width =
+            horizontal
+            ? max(cellsWidth, widest > 0 ? inset + widest + Metrics.rowInsetX + p : 0)
+            : max(
+                compact ? 0 : Metrics.minWidth, inset + widest + Metrics.rowInsetX + p,
+                model.rows.isEmpty && model.isWaiting && model.numberedRowsComing
+                    ? textInset + Metrics.maxTextWidth + Metrics.rowInsetX + p : 0)
         if showsFooter {
             let footer = footerWidth()
             width = max(width, ceil(footer) + 2 * (p + Metrics.rowInsetX))
@@ -695,18 +725,24 @@ final class CandidateView: NSView {
             let midY = skeletons[i].frame.midY
             let room = width - p - Metrics.rowInsetX - inset
             skeletons[i].frame.size.width = width - 2 * p
-            skeletons[i].keycap = labelColumn > 0
-                ? NSRect(x: p + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(), width: Metrics.keycapSize, height: Metrics.keycapSize) : nil
-            skeletons[i].bar = NSRect(x: inset, y: (midY - Metrics.skeletonBarHeight / 2).rounded(),
-                                      width: (room * Metrics.skeletonBars[i % Metrics.skeletonBars.count]).rounded(), height: Metrics.skeletonBarHeight)
+            skeletons[i].keycap =
+                labelColumn > 0
+                ? NSRect(
+                    x: p + Metrics.rowInsetX, y: (midY - Metrics.keycapSize / 2).rounded(), width: Metrics.keycapSize,
+                    height: Metrics.keycapSize) : nil
+            skeletons[i].bar = NSRect(
+                x: inset, y: (midY - Metrics.skeletonBarHeight / 2).rounded(),
+                width: (room * Metrics.skeletonBars[i % Metrics.skeletonBars.count]).rounded(), height: Metrics.skeletonBarHeight)
         }
         fitRows(height: ceil(y + p), rowsTop: rowsTop, rowsBottom: rowsBottom, width: width)
         contentSize = NSSize(width: ceil(width), height: min(ceil(y + p), ceil(y + p) - overflow))
         updateMotion()
         needsDisplay = true
         let location = window.flatMap { $0.isVisible ? convert($0.mouseLocationOutsideOfEventStream, from: nil) : nil }
-        (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (location.flatMap { row(at: $0) }, location.flatMap(chipPart(at:)),
-                                                  location.flatMap(handoffTarget(at:)), location.map(isOnSettings) ?? false)
+        (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (
+            location.flatMap { row(at: $0) }, location.flatMap(chipPart(at:)),
+            location.flatMap(handoffTarget(at:)), location.map(isOnSettings) ?? false
+        )
     }
 
     private func layoutChip(_ chip: Chip, top: CGFloat) -> (source: NSRect, arrow: NSRect, target: NSRect, whole: NSRect) {
@@ -737,9 +773,11 @@ final class CandidateView: NSView {
                 x += Metrics.handoffGap
             }
             let key = choice.shortcut.isEmpty ? -5 : Self.smallKeycapWidth(choice.shortcut)
-            let target = NSRect(x: x, y: y, width: Metrics.handoffInsetX * 2 + key + 5 + ceil(Self.width(choice.name, font)), height: lineHeight)
-            let keycap = NSRect(x: target.minX + Metrics.handoffInsetX, y: (target.midY - Metrics.smallKeycapHeight / 2).rounded(),
-                                width: key, height: Metrics.smallKeycapHeight)
+            let target = NSRect(
+                x: x, y: y, width: Metrics.handoffInsetX * 2 + key + 5 + ceil(Self.width(choice.name, font)), height: lineHeight)
+            let keycap = NSRect(
+                x: target.minX + Metrics.handoffInsetX, y: (target.midY - Metrics.smallKeycapHeight / 2).rounded(),
+                width: key, height: Metrics.smallKeycapHeight)
             handoffTargets.append(HandoffTarget(shortcut: choice.shortcut, name: choice.name, keycapFrame: keycap, targetFrame: target))
             x = target.maxX
             width = max(width, target.maxX - Metrics.handoffInsetX - left)
@@ -804,11 +842,12 @@ final class CandidateView: NSView {
 
     func chipStrings(_ chip: Chip) -> (source: NSAttributedString, arrow: NSAttributedString, target: NSAttributedString) {
         let attributes: [NSAttributedString.Key: Any] = [.font: Fonts.chip, .foregroundColor: NSColor.labelColor]
-        return (NSAttributedString(string: chip.source, attributes: attributes),
-                NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: Self.quietNow]),
-                NSAttributedString(string: chip.target, attributes: attributes))
+        return (
+            NSAttributedString(string: chip.source, attributes: attributes),
+            NSAttributedString(string: "→", attributes: [.font: Fonts.chip, .foregroundColor: Self.quietNow]),
+            NSAttributedString(string: chip.target, attributes: attributes)
+        )
     }
-
 
     func handoffTitle(_ handoff: PanelModel.Handoff) -> NSAttributedString {
         NSAttributedString(string: handoff.title, attributes: [.font: Fonts.comment, .foregroundColor: Self.quietNow])
@@ -866,7 +905,8 @@ final class CandidateView: NSView {
         if let magnifyClip { NSBezierPath(rect: magnifyClip).addClip() }
         let fading = chatLook?.beginFade(self) ?? false
         drawHighlights(dark: dark)
-        for (index, layout) in rowLayouts.enumerated() where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(shownArea(index)) {
+        for (index, layout) in rowLayouts.enumerated()
+        where index < model.rows.count && rowsClip?.intersects(layout.frame) != false && needsToDraw(shownArea(index)) {
             drawRow(model.rows[index], index: index, layout: layout, dark: dark)
         }
         for skeleton in skeletons {
@@ -944,8 +984,10 @@ final class CandidateView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-                                       owner: self))
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                owner: self))
     }
 
     func chipPart(at point: NSPoint) -> ChipPart? {
@@ -959,7 +1001,9 @@ final class CandidateView: NSView {
 
     private func hover(_ event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (row(at: point), chipPart(at: point), handoffTarget(at: point), isOnSettings(point))
+        (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (
+            row(at: point), chipPart(at: point), handoffTarget(at: point), isOnSettings(point)
+        )
     }
 
     override func mouseMoved(with event: NSEvent) { hover(event) }
@@ -1000,8 +1044,9 @@ extension CandidateView {
     override func accessibilityLabel() -> String? { PanelAccessibility.listLabel }
     override func accessibilityChildren() -> [Any]? {
         let footer = NSRect(x: 0, y: footerY, width: bounds.width, height: max(bounds.height - footerY, 0))
-        return accessibility.children(model, rowFrame: { [self] in shownRowFrame($0) },
-                                      headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer, settings: settingsButton)
+        return accessibility.children(
+            model, rowFrame: { [self] in shownRowFrame($0) },
+            headerFrame: headerFrame, statusFrame: statusFrame, footerFrame: footer, settings: settingsButton)
     }
 
     private func fitRows(height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat) {
@@ -1031,7 +1076,9 @@ extension CandidateView {
             rowLayouts[i].iconFrame?.origin.y -= shift
             rowLayouts[i].lineMidY -= shift
         }
-        skeletons = skeletons.map { ($0.frame.offsetBy(dx: 0, dy: -shift), $0.keycap?.offsetBy(dx: 0, dy: -shift), $0.bar.offsetBy(dx: 0, dy: -shift)) }
+        skeletons = skeletons.map {
+            ($0.frame.offsetBy(dx: 0, dy: -shift), $0.keycap?.offsetBy(dx: 0, dy: -shift), $0.bar.offsetBy(dx: 0, dy: -shift))
+        }
         statusFrame?.origin.y -= overflow
         if side == .above {
             candidatesFrame?.origin.y -= overflow
@@ -1050,7 +1097,9 @@ extension CandidateView {
 protocol CandidateChatLook {
     var labelColumn: CGFloat { get }
     func header(_ view: CandidateView, _ chat: PanelModel.Chat) -> NSAttributedString
-    func layoutRow(_ view: CandidateView, _ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (layout: CandidateView.RowLayout, width: CGFloat)
+    func layoutRow(_ view: CandidateView, _ row: PanelModel.Row, top: CGFloat, inset: CGFloat) -> (
+        layout: CandidateView.RowLayout, width: CGFloat
+    )
     func layoutInput(_ view: CandidateView, top: CGFloat, inset: CGFloat) -> (bottom: CGFloat, width: CGFloat)?
     func fit(_ view: CandidateView, height: CGFloat, rowsTop: CGFloat, rowsBottom: CGFloat, width: CGFloat)
     func drawRow(_ view: CandidateView, _ row: PanelModel.Row, index: Int, layout: CandidateView.RowLayout, dark: Bool)

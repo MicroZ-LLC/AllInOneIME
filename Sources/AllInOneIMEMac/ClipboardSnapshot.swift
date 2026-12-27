@@ -12,9 +12,10 @@ public struct ClipboardSnapshot: Sendable {
 
     public static func take(_ pasteboard: NSPasteboard, access: ClipboardAccess) -> ClipboardSnapshot? {
         guard canTake(pasteboard, access: access) else { return nil }
-        return ClipboardSnapshot(items: (pasteboard.pasteboardItems ?? []).map { item in
-            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
-        })
+        return ClipboardSnapshot(
+            items: (pasteboard.pasteboardItems ?? []).map { item in
+                item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+            })
     }
 
     @MainActor
@@ -45,10 +46,11 @@ public struct ClipboardSnapshot: Sendable {
     public func restore(to pasteboard: NSPasteboard) {
         pasteboard.clearContents()
         guard !items.isEmpty else { return }
-        pasteboard.writeObjects(items.map { types in
-            let item = NSPasteboardItem()
-            for (type, data) in types { item.setData(data, forType: type) }
-            return item
-        })
+        pasteboard.writeObjects(
+            items.map { types in
+                let item = NSPasteboardItem()
+                for (type, data) in types { item.setData(data, forType: type) }
+                return item
+            })
     }
 }

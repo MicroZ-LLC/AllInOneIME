@@ -75,8 +75,10 @@ extension LarkLikeReader {
         case value(CFTypeRef), nothing, unanswered
     }
 
-    static func attribute(_ element: AXUIElement, _ name: String, by deadline: TimeInterval,
-                          perCall: TimeInterval = 0.25) -> AttributeRead {
+    static func attribute(
+        _ element: AXUIElement, _ name: String, by deadline: TimeInterval,
+        perCall: TimeInterval = 0.25
+    ) -> AttributeRead {
         let left = deadline - ProcessInfo.processInfo.systemUptime
         guard left > 0 else { return .unanswered }
         AXUIElementSetMessagingTimeout(element, Float(max(0.001, min(perCall, left))))
@@ -88,8 +90,10 @@ extension LarkLikeReader {
         }
     }
 
-    static func takeSettled(_ composer: AXUIElement, in application: AXUIElement, wait: inout ComposerWait,
-                            by deadline: TimeInterval) -> ComposerStep {
+    static func takeSettled(
+        _ composer: AXUIElement, in application: AXUIElement, wait: inout ComposerWait,
+        by deadline: TimeInterval
+    ) -> ComposerStep {
         wait.follow(composer)
         if wait.refusedAt != nil { return wait.graceOver ? .refused : .waiting }
         switch AXTree(deadline: deadline).answer(focusOf: composer) {
@@ -105,8 +109,10 @@ extension LarkLikeReader {
         return .taken(source)
     }
 
-    private static func settledConversation(_ composer: AXUIElement, in application: AXUIElement,
-                                            wait: inout ComposerWait, by deadline: TimeInterval) -> FrontContext.Source? {
+    private static func settledConversation(
+        _ composer: AXUIElement, in application: AXUIElement,
+        wait: inout ComposerWait, by deadline: TimeInterval
+    ) -> FrontContext.Source? {
         let now = ProcessInfo.processInfo.systemUptime
         let since = wait.since ?? now
         wait.since = since
@@ -120,7 +126,8 @@ extension LarkLikeReader {
         defer { wait.lastRead = ProcessInfo.processInfo.systemUptime }
         if page.refusal == .noFocus { wait.loseFocus() }
         guard let source, case let .conversation(_, lines, _) = source, let web = page.web,
-              let snapshot = page.snapshot else {
+            let snapshot = page.snapshot
+        else {
             wait.complete = nil
             return nil
         }
@@ -177,8 +184,9 @@ extension LarkLikeReader {
     }
 
     private static func page(by deadline: TimeInterval) -> ConversationWebArea<AXTree> {
-        ConversationWebArea(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
-                            elements: PageContextReader.elementLimit)
+        ConversationWebArea(
+            tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
+            elements: PageContextReader.elementLimit)
     }
 
     enum Recheck {
@@ -201,8 +209,10 @@ extension LarkLikeReader {
         return area.dialog(in: page).map { $0 ? .refused : .holds } ?? .unsure
     }
 
-    private static func recheck(_ composer: AXUIElement, _ read: CompleteRead, checksNewest: Bool, in application: AXUIElement,
-                                by deadline: TimeInterval) -> Recheck {
+    private static func recheck(
+        _ composer: AXUIElement, _ read: CompleteRead, checksNewest: Bool, in application: AXUIElement,
+        by deadline: TimeInterval
+    ) -> Recheck {
         let tree = AXTree(deadline: deadline)
         if checksNewest, let early = reread(read.snapshot, in: tree) { return early }
         switch focusPoll(application, by: deadline) {
@@ -216,7 +226,8 @@ extension LarkLikeReader {
         case .unanswered, .timeUp: return .unsure
         }
         guard case let .told(role) = tree.answer(composer, kAXRoleAttribute),
-              case let .told(subrole) = tree.answer(composer, kAXSubroleAttribute) else { return .unsure }
+            case let .told(subrole) = tree.answer(composer, kAXSubroleAttribute)
+        else { return .unsure }
         if role == "AXSecureTextField" || subrole == kAXSecureTextFieldSubrole as String { return .password }
         guard ConversationComposerRules.allows(role: role, subrole: subrole) else { return .changed }
         guard let frame = tree.frame(of: composer), let before = read.composerFrame else { return .unsure }
@@ -229,12 +240,14 @@ extension LarkLikeReader {
         var onChain = false
         for _ in 0..<48 {
             guard let parent = tree.parent(of: current),
-                  case let .told(told) = tree.answer(parent, kAXRoleAttribute), let role = told, !role.isEmpty,
-                  case let .told(subrole) = tree.answer(parent, kAXSubroleAttribute),
-                  case let .told(kids) = tree.answer(childrenOf: parent) else { return .unsure }
+                case let .told(told) = tree.answer(parent, kAXRoleAttribute), let role = told, !role.isEmpty,
+                case let .told(subrole) = tree.answer(parent, kAXSubroleAttribute),
+                case let .told(kids) = tree.answer(childrenOf: parent)
+            else { return .unsure }
             if role == webAreaRole {
                 guard CFEqual(parent, read.web), onChain || CFEqual(parent, read.snapshot.parent),
-                      kids.contains(where: { CFEqual($0, current) }) else { return .changed }
+                    kids.contains(where: { CFEqual($0, current) })
+                else { return .changed }
                 var area = page(by: tree.deadline)
                 guard let covered = area.covered(parent) else { return .unsure }
                 return covered ? .refused : listed(read.snapshot, in: tree)
@@ -249,10 +262,12 @@ extension LarkLikeReader {
 
     private static func listed(_ snapshot: ConversationListSnapshot<AXUIElement>, in tree: AXTree) -> Recheck {
         guard case let .told(parentChildren) = tree.answer(childrenOf: snapshot.parent),
-              case let .told(listChildren) = tree.answer(childrenOf: snapshot.list),
-              let frame = tree.frame(of: snapshot.list) else { return .unsure }
+            case let .told(listChildren) = tree.answer(childrenOf: snapshot.list),
+            let frame = tree.frame(of: snapshot.list)
+        else { return .unsure }
         guard same(parentChildren, snapshot.parentChildren), same(listChildren, snapshot.listChildren),
-              frame == snapshot.frame else { return .changed }
+            frame == snapshot.frame
+        else { return .changed }
         guard snapshot.siblings.allSatisfy({ tree.frame(of: $0.element) == $0.frame }) else { return .unsure }
         return stillListed(snapshot.newest, below: snapshot.list, in: tree)
     }

@@ -27,8 +27,8 @@ enum SecureInput {
         let target = client?.bundleIdentifier()
         if let target, terminals.contains(target) { return true }
         guard pid > 0,
-              let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
-              let target
+            let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+            let target
         else { return true }
         return owner == target
     }

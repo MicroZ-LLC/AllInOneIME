@@ -60,8 +60,9 @@ extension SelfTest {
     }
 
     static func testClipboardTextPreview(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
-        section("Clipboard history: a text's preview beside the panel (the row chosen; none for a short one; gone with the panel)",
-                needs: .composing)
+        section(
+            "Clipboard history: a text's preview beside the panel (the row chosen; none for a short one; gone with the panel)",
+            needs: .composing)
         let saved = (history: controller.services.clipboardHistory, read: controller.readClipboard, peek: controller.peekClipboard)
         let (savedOverride, savedLanguage) = (controller.clientOverride, settings.uiLanguage)
         defer {
@@ -76,28 +77,36 @@ extension SelfTest {
         controller.applySettings()
         typealias S = TextPreviewSamples
         let day: TimeInterval = 86_400
-        let notice = TextPreviewScene(name: "clipboard-text-preview-notice",
-                                      history: [(S.link, 120), (S.notice, 600), (S.command, 3_600), (S.thanks, day)], downs: 1)
+        let notice = TextPreviewScene(
+            name: "clipboard-text-preview-notice",
+            history: [(S.link, 120), (S.notice, 600), (S.command, 3_600), (S.thanks, day)], downs: 1)
         let seen = showTextPreview(controller, notice, in: snapshotDirectory)
-        checkTextPreview(seen, of: S.notice, row: 1, footer: ClipboardTextPreview.footer(lines: 10, hidden: 0, characters: S.notice.count,
-                                                                                          cut: false, language: UIText.language),
-                         "a notice of 10 lines chosen (↓)")
+        checkTextPreview(
+            seen, of: S.notice, row: 1,
+            footer: ClipboardTextPreview.footer(
+                lines: 10, hidden: 0, characters: S.notice.count,
+                cut: false, language: UIText.language),
+            "a notice of 10 lines chosen (↓)")
 
         let code = TextPreviewScene(name: "clipboard-text-preview-code", history: [(S.code, 5), (S.notice, 600), (S.thanks, day)])
-        checkTextPreview(showTextPreview(controller, code, in: snapshotDirectory), of: S.code, row: 0,
-                         footer: ClipboardTextPreview.footer(lines: 17, hidden: 5, characters: S.code.count, cut: true, language: UIText.language),
-                         "17 lines of code, the first row")
+        checkTextPreview(
+            showTextPreview(controller, code, in: snapshotDirectory), of: S.code, row: 0,
+            footer: ClipboardTextPreview.footer(lines: 17, hidden: 5, characters: S.code.count, cut: true, language: UIText.language),
+            "17 lines of code, the first row")
 
         testShortTextHasNoPreview(controller, in: snapshotDirectory)
 
         let visible = (CandidatePanel.shared.screen ?? NSScreen.main)?.visibleFrame ?? .zero
         var edge = notice
-        (edge.name, edge.caret) = ("clipboard-text-preview-left", NSRect(x: visible.maxX - 120, y: visible.midY + 120, width: 1, height: 18))
+        (edge.name, edge.caret) = (
+            "clipboard-text-preview-left", NSRect(x: visible.maxX - 120, y: visible.midY + 120, width: 1, height: 18)
+        )
         let left = showTextPreview(controller, edge, in: snapshotDirectory)
         checkTextPreview(left, of: S.notice, row: 1, footer: nil, "the panel at the screen's right edge")
-        check(left.frame.map { $0.maxX == left.panel.minX - ImagePreviewLayout.gap } == true,
-              "the panel at the screen's right edge (\(NSStringFromRect(left.panel)) on \(NSStringFromRect(left.visible))): the preview "
-              + "on its left (\(left.frame.map(NSStringFromRect) ?? "none"))")
+        check(
+            left.frame.map { $0.maxX == left.panel.minX - ImagePreviewLayout.gap } == true,
+            "the panel at the screen's right edge (\(NSStringFromRect(left.panel)) on \(NSStringFromRect(left.visible))): the preview "
+                + "on its left (\(left.frame.map(NSStringFromRect) ?? "none"))")
     }
 
     static func testShortTextHasNoPreview(_ controller: AllInOneIMEInputController, in directory: URL) {
@@ -112,23 +121,27 @@ extension SelfTest {
             let onNotice = pump(timeout: 2) { preview.textShown?.row == 2 }
             return onLink && onNotice
         }
-        check(shown.seen.row == nil && shown.seen.frame == nil && shown.seen.gone && shown.followed,
-              "clipboard history, a short text chosen (\(S.thanks.count) characters, its row shows it whole): no preview; none on ↓ to "
-              + "a link shown whole either; ↓ again to a notice: its preview (\(shown.followed)); \(shown.seen.gone ? "gone" : "still shown") "
-              + "once Esc hid the panel")
+        check(
+            shown.seen.row == nil && shown.seen.frame == nil && shown.seen.gone && shown.followed,
+            "clipboard history, a short text chosen (\(S.thanks.count) characters, its row shows it whole): no preview; none on ↓ to "
+                + "a link shown whole either; ↓ again to a notice: its preview (\(shown.followed)); \(shown.seen.gone ? "gone" : "still shown") "
+                + "once Esc hid the panel")
     }
 
     static func showTextPreview(_ controller: AllInOneIMEInputController, _ scene: TextPreviewScene, in directory: URL) -> TextPreviewSeen {
         showTextPreview(controller, scene, in: directory) { _ in true }.seen
     }
 
-    static func showTextPreview(_ controller: AllInOneIMEInputController, _ scene: TextPreviewScene, in directory: URL,
-                                then: (FakeTextClient) -> Bool) -> (seen: TextPreviewSeen, followed: Bool) {
+    static func showTextPreview(
+        _ controller: AllInOneIMEInputController, _ scene: TextPreviewScene, in directory: URL,
+        then: (FakeTextClient) -> Bool
+    ) -> (seen: TextPreviewSeen, followed: Bool) {
         let panel = CandidatePanel.shared, preview = ImagePreview.shared
         let now = Date()
         let items = scene.history.map { ClipboardHistoryItem(text: $0.text, copiedAt: now - $0.ago) }
-        controller.services.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: { items }, canPassPasteKey: { false },
-                                                                       firstShowing: { false }, now: { now })
+        controller.services.clipboardHistory = ClipboardHistoryServices(
+            state: { .recording }, items: { items }, canPassPasteKey: { false },
+            firstShowing: { false }, now: { now })
         let newest = items.first?.text ?? ""
         (controller.peekClipboard, controller.readClipboard) = ({ .text(newest) }, { .text(newest) })
         let field = FakeTextClient()
@@ -173,20 +186,27 @@ extension SelfTest {
             ImagePreview.preview(of: text, width: $0).size
         }
         let roomRight = (seen.visible.maxX - seen.panel.maxX - ImagePreviewLayout.gap).rounded(.down)
-        let rules = seen.frame.map { frame in
-            let side = roomRight >= TextPreviewLayout.minWidth
-                ? frame.minX == seen.panel.maxX + ImagePreviewLayout.gap : frame.maxX == seen.panel.minX - ImagePreviewLayout.gap
-            let top = abs(frame.maxY - seen.rowTop) < 0.5 || frame.minY == seen.visible.minY || frame.maxY == seen.visible.maxY
-            return frame == placed && side && top && !frame.intersects(seen.panel) && seen.visible.contains(frame) && !seen.overPanel
-                && frame.width <= TextPreviewLayout.maxWidth && frame.width >= TextPreviewLayout.minWidth
-        } ?? false
+        let rules =
+            seen.frame.map { frame in
+                let side =
+                    roomRight >= TextPreviewLayout.minWidth
+                    ? frame.minX == seen.panel.maxX + ImagePreviewLayout.gap : frame.maxX == seen.panel.minX - ImagePreviewLayout.gap
+                let top = abs(frame.maxY - seen.rowTop) < 0.5 || frame.minY == seen.visible.minY || frame.maxY == seen.visible.maxY
+                return frame == placed && side && top && !frame.intersects(seen.panel) && seen.visible.contains(frame) && !seen.overPanel
+                    && frame.width <= TextPreviewLayout.maxWidth && frame.width >= TextPreviewLayout.minWidth
+            } ?? false
         let body = ClipboardTextPreview.body(text)
-        let drawn = seen.drawn.map { body.hasPrefix($0.fitted.text) && $0.fitted.lines <= TextPreviewLayout.maxLines
-            && (footer == nil || $0.footer == footer) } ?? false
-        check((seen.row == row || seen.pointerOnPanel) && rules && drawn && seen.gone,
-              "clipboard history, \(what): row \(row + 1)'s text beside the panel (shown for row \(seen.row.map { "\($0 + 1)" } ?? "none")"
-              + "\(seen.pointerOnPanel ? ", the pointer on the panel" : "")) at \(seen.frame.map(NSStringFromRect) ?? "none") by the panel's "
-              + "\(NSStringFromRect(seen.panel)), the row's top \(seen.rowTop), \(seen.drawn.map { "\($0.fitted.lines) lines drawn" } ?? "nothing drawn")"
-              + ", \"\(seen.drawn?.footer ?? "")\"\(seen.overPanel ? ", over the panel" : ""); \(seen.gone ? "gone" : "still shown") once Esc hid the panel")
+        let drawn =
+            seen.drawn.map {
+                body.hasPrefix($0.fitted.text) && $0.fitted.lines <= TextPreviewLayout.maxLines
+                    && (footer == nil || $0.footer == footer)
+            } ?? false
+        check(
+            (seen.row == row || seen.pointerOnPanel) && rules && drawn && seen.gone,
+            "clipboard history, \(what): row \(row + 1)'s text beside the panel (shown for row \(seen.row.map { "\($0 + 1)" } ?? "none")"
+                + "\(seen.pointerOnPanel ? ", the pointer on the panel" : "")) at \(seen.frame.map(NSStringFromRect) ?? "none") by the panel's "
+                + "\(NSStringFromRect(seen.panel)), the row's top \(seen.rowTop), \(seen.drawn.map { "\($0.fitted.lines) lines drawn" } ?? "nothing drawn")"
+                + ", \"\(seen.drawn?.footer ?? "")\"\(seen.overPanel ? ", over the panel" : ""); \(seen.gone ? "gone" : "still shown") once Esc hid the panel"
+        )
     }
 }

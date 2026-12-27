@@ -10,9 +10,10 @@ enum IssueReporting {
             guard case let .installed(record) = LanguagePackManager.shared.state(pack) else { return nil }
             return "\(record.id) \(record.version)"
         }
-        return IssueReport.Diagnostics(config: config, macOS: macOS, architecture: architecture,
-                                       interfaceLanguage: config.uiLanguage ?? "system (\(UIText.language))",
-                                       languagePacks: packs, plugins: plugins, extensions: extensions)
+        return IssueReport.Diagnostics(
+            config: config, macOS: macOS, architecture: architecture,
+            interfaceLanguage: config.uiLanguage ?? "system (\(UIText.language))",
+            languagePacks: packs, plugins: plugins, extensions: extensions)
     }
 
     static func current(config: Config) -> IssueReport.Diagnostics {

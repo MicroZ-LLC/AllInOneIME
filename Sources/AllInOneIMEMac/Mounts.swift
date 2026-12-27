@@ -15,9 +15,10 @@ public struct Mounts: Sendable {
         func text<T>(_ field: T) -> String {
             withUnsafeBytes(of: field) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         }
-        self.init(points: list.map { (text($0.f_mntonname), $0.f_flags & UInt32(MNT_LOCAL) != 0) },
-                  sources: Dictionary(list.map { (text($0.f_mntonname), text($0.f_mntfromname)) }, uniquingKeysWith: { first, _ in first }),
-                  imageFile: Self.diskImage)
+        self.init(
+            points: list.map { (text($0.f_mntonname), $0.f_flags & UInt32(MNT_LOCAL) != 0) },
+            sources: Dictionary(list.map { (text($0.f_mntonname), text($0.f_mntfromname)) }, uniquingKeysWith: { first, _ in first }),
+            imageFile: Self.diskImage)
     }
 
     init(points: [(path: String, isLocal: Bool)], sources: [String: String] = [:], images: [String: String] = [:]) {
@@ -27,15 +28,18 @@ public struct Mounts: Sendable {
     private init(points: [(path: String, isLocal: Bool)], sources: [String: String], imageFile: @escaping @Sendable (String) -> String?) {
         self.imageFile = imageFile
         self.points = points.map { ($0.path.lowercased(), $0.isLocal) }
-        origins = Dictionary(points.map { ($0.path.lowercased(), ($0.path, sources[$0.path] ?? "")) },
-                             uniquingKeysWith: { first, _ in first })
+        origins = Dictionary(
+            points.map { ($0.path.lowercased(), ($0.path, sources[$0.path] ?? "")) },
+            uniquingKeysWith: { first, _ in first })
     }
 
     private func point(holding path: String) -> (path: String, isLocal: Bool)? {
         let path = path.lowercased()
         var best: (path: String, isLocal: Bool)?
-        for point in points where point.path.utf8.count > best?.path.utf8.count ?? -1
-            && (point.path == "/" || path == point.path || path.hasPrefix(point.path + "/")) {
+        for point in points
+        where point.path.utf8.count > best?.path.utf8.count ?? -1
+            && (point.path == "/" || path == point.path || path.hasPrefix(point.path + "/"))
+        {
             best = point
         }
         return best
@@ -60,12 +64,14 @@ public struct Mounts: Sendable {
     }
 
     private static func diskImage(_ device: String) -> String? {
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOBSDNameMatching(kIOMainPortDefault, 0, String(device.dropFirst("/dev/".count))))
+        let service = IOServiceGetMatchingService(
+            kIOMainPortDefault, IOBSDNameMatching(kIOMainPortDefault, 0, String(device.dropFirst("/dev/".count))))
         guard service != 0 else { return nil }
         defer { IOObjectRelease(service) }
         func property(_ name: String) -> CFTypeRef? {
-            IORegistryEntrySearchCFProperty(service, kIOServicePlane, name as CFString, kCFAllocatorDefault,
-                                            IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents))
+            IORegistryEntrySearchCFProperty(
+                service, kIOServicePlane, name as CFString, kCFAllocatorDefault,
+                IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents))
         }
         if let url = property("DiskImageURL") as? String { return URL(string: url)?.path }
         return (property("image-path") as? Data).map { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }

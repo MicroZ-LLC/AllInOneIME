@@ -8,7 +8,8 @@ extension ConversationWebArea {
         var room: CGFloat { branch.minY - area.minY }
 
         func admits(_ frame: CGRect) -> Bool {
-            !frame.isEmptyArea && 2 * frame.height >= room && frame.maxY <= branch.minY + 1 && frame.minX >= area.minX - 1 && frame.maxX <= area.maxX + 1
+            !frame.isEmptyArea && 2 * frame.height >= room && frame.maxY <= branch.minY + 1 && frame.minX >= area.minX - 1
+                && frame.maxX <= area.maxX + 1
                 && frame.minX <= composer.midX && composer.midX <= frame.maxX && composer.maxY > frame.maxY
                 && branch.minX <= composer.midX && composer.midX <= branch.maxX
         }
@@ -27,7 +28,8 @@ extension ConversationWebArea {
                 }
                 guard let ownFrame = holdsTheBoxsButtons(again, besides: branch, branchFrame) else { return nil }
                 if !ownFrame {
-                    guard var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame)) else {
+                    guard var list = listAmong(again, besides: branch, Geometry(area: area, branch: branchFrame, composer: composerFrame))
+                    else {
                         return nil
                     }
                     guard boxes.allSatisfy({ list.frame.minX < $0.minX - 1 && list.frame.maxX > $0.maxX + 1 }) else { return stop(.noList) }
@@ -85,8 +87,9 @@ extension ConversationWebArea {
 
     private func anchored(_ list: List, among kids: [Tree.Element], before branch: Tree.Element, _ geometry: Geometry) -> Bool {
         guard list.frame.maxY >= geometry.branch.minY - Self.anchorReach,
-              let at = kids.firstIndex(where: { tree.same($0, list.root) }),
-              let branchAt = kids.firstIndex(where: { tree.same($0, branch) }) else { return false }
+            let at = kids.firstIndex(where: { tree.same($0, list.root) }),
+            let branchAt = kids.firstIndex(where: { tree.same($0, branch) })
+        else { return false }
         return at < branchAt
     }
 

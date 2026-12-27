@@ -23,7 +23,8 @@ extension SettingsModel {
     }
 
     private nonisolated static func loadPlugins(from folder: URL, or shown: [InstalledPlugin]?, skipped: [PluginStore.Skipped]) async
-        -> (plugins: [InstalledPlugin], skipped: [PluginStore.Skipped]) {
+        -> (plugins: [InstalledPlugin], skipped: [PluginStore.Skipped])
+    {
         PluginStore.load(from: folder, or: shown, skipped: skipped)
     }
 
@@ -108,7 +109,9 @@ extension SettingsModel {
         if libraryEntries == entries { libraryStatus = status }
     }
 
-    private nonisolated static func status(of entries: [PluginIndex.Entry], in library: PluginLibrary) async -> [String: PluginLibrary.Status] {
+    private nonisolated static func status(of entries: [PluginIndex.Entry], in library: PluginLibrary) async -> [String: PluginLibrary
+        .Status]
+    {
         Dictionary(entries.map { ($0.name, library.status(of: $0)) }, uniquingKeysWith: { first, _ in first })
     }
 

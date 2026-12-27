@@ -24,8 +24,9 @@ struct BuiltinStage: View {
                 StillExample(name: name, sample: CommandExample.of(command), lines: compact ? 2 : 3)
             }
         } facts: {
-            StageFacts(symbol: "checkmark.seal", left: tr("自带的命令，不用安装", "Built in, nothing to install"),
-                       right: tr("AllInOneIME 的一部分", "Part of AllInOneIME"))
+            StageFacts(
+                symbol: "checkmark.seal", left: tr("自带的命令，不用安装", "Built in, nothing to install"),
+                right: tr("AllInOneIME 的一部分", "Part of AllInOneIME"))
         }
     }
 
@@ -107,8 +108,10 @@ struct AddCommandStage: View {
         CommandStageFrame(icon: Self.icon, title: AddCommand.title, name: "", compact: compact) {
             AddCommandButton(add: add).disabled(!canSave)
         } right: {
-            StageSummary(tr("自己写一个命令：AI 指令、程序、网页、一段文字，或者打字时的建议。",
-                            "Make your own: an AI instruction, a program, a web page, a piece of text, or suggestions as you type."))
+            StageSummary(
+                tr(
+                    "自己写一个命令：AI 指令、程序、网页、一段文字，或者打字时的建议。",
+                    "Make your own: an AI instruction, a program, a web page, a piece of text, or suggestions as you type."))
         } facts: {
             StageFacts(symbol: "person", left: tr("你自己的命令", "Your own command"), right: "")
         }

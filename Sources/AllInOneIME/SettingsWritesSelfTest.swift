@@ -16,24 +16,31 @@ extension SelfTest {
             (try? Data(contentsOf: url), (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date)
         }
         func open(_ page: SettingsPage) -> (NSWindow, [NSTextField]) {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: SettingsModel(configURL: url),
-                                                                                                     page: page)))
+            let window = NSWindow(
+                contentViewController: NSHostingController(
+                    rootView: SettingsView(
+                        model: SettingsModel(configURL: url),
+                        page: page)))
             window.setContentSize(NSSize(width: 880, height: 900))
             window.makeKeyAndOrderFront(nil)
             _ = pump(timeout: 0.6) { false }
             func textFields(_ view: NSView) -> [NSTextField] {
                 ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(textFields)
             }
-            let fields = window.contentView.map(textFields)?.filter {
-                $0.isEditable && !($0 is NSSecureTextField) && $0 !== SettingsSidebarSearch.field(in: window)
-            } ?? []
+            let fields =
+                window.contentView.map(textFields)?.filter {
+                    $0.isEditable && !($0 is NSSecureTextField) && $0 !== SettingsSidebarSearch.field(in: window)
+                } ?? []
             return (window, fields)
         }
         func key(_ characters: String, _ code: UInt16, in window: NSWindow) {
             for type in [NSEvent.EventType.keyDown, .keyUp] {
-                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                   windowNumber: window.windowNumber, context: nil, characters: characters,
-                                                   charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { continue }
+                guard
+                    let event = NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, characters: characters,
+                        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
+                else { continue }
                 window.sendEvent(event)
             }
             _ = pump(timeout: 0.05) { false }
@@ -82,8 +89,11 @@ extension SelfTest {
                 if stamp().0 != before.0 { written.append(name + ": changed by a letter typed and deleted") }
             }
         }
-        check(written.isEmpty && entered > 0, "Settings writes the config only when something is changed: each page opened, its "
-              + "\(entered) text fields entered and ⏎ pressed, the window closed (\(written.isEmpty ? "not written" : written.joined(separator: ", ")))")
+        check(
+            written.isEmpty && entered > 0,
+            "Settings writes the config only when something is changed: each page opened, its "
+                + "\(entered) text fields entered and ⏎ pressed, the window closed (\(written.isEmpty ? "not written" : written.joined(separator: ", ")))"
+        )
     }
 
     static func testFieldsFollowOutsideWrites(snapshotDirectory: URL) {
@@ -110,10 +120,14 @@ extension SelfTest {
                     editor.moveToEndOfDocument(nil)
                     for character in ", comet" {
                         for type in [NSEvent.EventType.keyDown, .keyUp] {
-                            if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                            windowNumber: window.windowNumber, context: nil, characters: String(character),
-                                                            charactersIgnoringModifiers: String(character), isARepeat: false,
-                                                            keyCode: keyCodes[character] ?? 0) { window.sendEvent(event) }
+                            if let event = NSEvent.keyEvent(
+                                with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                windowNumber: window.windowNumber, context: nil, characters: String(character),
+                                charactersIgnoringModifiers: String(character), isARepeat: false,
+                                keyCode: keyCodes[character] ?? 0)
+                            {
+                                window.sendEvent(event)
+                            }
                         }
                     }
                     _ = pump(timeout: 0.2) { false }
@@ -122,16 +136,19 @@ extension SelfTest {
             _ = try? AIConfig.applying([.addWords(["Project Phoenix"])], at: url, now: Date())
             NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
             _ = pump(timeout: 0.5) { false }
-            NotificationCenter.default.post(name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": SettingsPage.common.rawValue])
+            NotificationCenter.default.post(
+                name: .allInOneIMEShowSettingsPage, object: nil, userInfo: ["page": SettingsPage.common.rawValue])
             _ = pump(timeout: 0.5) { false }
             window.close()
             model.save()
             _ = pump(timeout: 0.3) { false }
             let words = (try? Config.load(from: url))?.redaction.customWords ?? []
             let expected = typing ? ["Atlas", "Project Phoenix", "comet"] : ["Atlas", "Project Phoenix"]
-            check(words == expected, typing
-                  ? "a word typed into the field while the Assistant added one: both kept when the page is left (\(words))"
-                  : "a word the Assistant adds while the Privacy words show is still there once the page is left and closed (\(words))")
+            check(
+                words == expected,
+                typing
+                    ? "a word typed into the field while the Assistant added one: both kept when the page is left (\(words))"
+                    : "a word the Assistant adds while the Privacy words show is still there once the page is left and closed (\(words))")
         }
     }
 
@@ -159,10 +176,14 @@ extension SelfTest {
             editor.moveToEndOfDocument(nil)
             for character in " x" {
                 for type in [NSEvent.EventType.keyDown, .keyUp] {
-                    if let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                    windowNumber: window.windowNumber, context: nil, characters: String(character),
-                                                    charactersIgnoringModifiers: String(character), isARepeat: false,
-                                                    keyCode: keyCodes[character] ?? 0) { window.sendEvent(event) }
+                    if let event = NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, characters: String(character),
+                        charactersIgnoringModifiers: String(character), isARepeat: false,
+                        keyCode: keyCodes[character] ?? 0)
+                    {
+                        window.sendEvent(event)
+                    }
                 }
             }
             _ = pump(timeout: 0.2) { false }
@@ -171,8 +192,9 @@ extension SelfTest {
         model.save()
         _ = pump(timeout: 0.3) { false }
         let written = (try? Config.load(from: url))?.agentCommand ?? []
-        check(shown == "kiro-cli chat --" && written == ["kiro-cli", "chat", "--", "x"],
-              "the custom agent's command follows a hand edit, and typing goes on from it (shown \(shown), written \(written))")
+        check(
+            shown == "kiro-cli chat --" && written == ["kiro-cli", "chat", "--", "x"],
+            "the custom agent's command follows a hand edit, and typing goes on from it (shown \(shown), written \(written))")
     }
 
     static func testSettingsSavesOnlyItsChanges(snapshotDirectory: URL) {
@@ -196,12 +218,14 @@ extension SelfTest {
         model.save()
         _ = pump(timeout: 0.3) { false }
         let file = (try? Config.load(from: url)) ?? .default
-        check(file.appProfiles[mail] == AppProfile(inputLanguage: .english, noAI: true)
-              && file.appProfiles[weChat] == AppProfile(inputLanguage: .chinese, suggestionsInsert: .title)
-              && !file.redaction.emails && file.redaction.phones && file.redaction.cards,
-              "a Settings save over a Change it hadn't read keeps both: another app's profile, another switch (\(file.appProfiles), "
-              + "emails \(file.redaction.emails), phones \(file.redaction.phones))")
-        check(model.config.appProfiles[mail]?.noAI == true && !model.config.redaction.emails, "and the window then shows the Change's change")
+        check(
+            file.appProfiles[mail] == AppProfile(inputLanguage: .english, noAI: true)
+                && file.appProfiles[weChat] == AppProfile(inputLanguage: .chinese, suggestionsInsert: .title)
+                && !file.redaction.emails && file.redaction.phones && file.redaction.cards,
+            "a Settings save over a Change it hadn't read keeps both: another app's profile, another switch (\(file.appProfiles), "
+                + "emails \(file.redaction.emails), phones \(file.redaction.phones))")
+        check(
+            model.config.appProfiles[mail]?.noAI == true && !model.config.redaction.emails, "and the window then shows the Change's change")
     }
 
     static func testPreviousAppSettings(snapshotDirectory: URL) {
@@ -209,26 +233,34 @@ extension SelfTest {
         defer { try? FileManager.default.removeItem(at: url) }
         let (slack, mail, notes) = ("com.tinyspeck.slackmacgap", "com.apple.mail", "com.apple.Notes")
         var config = Config.default
-        config.appProfiles = [slack: AppProfile(inputLanguage: .english, translateAlways: true, autocomplete: true, suggestions: false,
-                                                suggestionsInsert: .titleAndLink),
-                              mail: AppProfile(rewriteStyles: ["正式"], typeOut: true), notes: AppProfile(noAI: true, suggestions: false)]
+        config.appProfiles = [
+            slack: AppProfile(
+                inputLanguage: .english, translateAlways: true, autocomplete: true, suggestions: false,
+                suggestionsInsert: .titleAndLink),
+            mail: AppProfile(rewriteStyles: ["正式"], typeOut: true), notes: AppProfile(noAI: true, suggestions: false),
+        ]
         try? config.write(to: url)
         let model = SettingsModel(configURL: url)
-        check(Set(model.previousAppSettings.map(\.app)) == [mail, slack],
-              "the previous per-app settings list Slack and Mail, not Notes (No AI and Off only): \(model.previousAppSettings.map(\.app))")
+        check(
+            Set(model.previousAppSettings.map(\.app)) == [mail, slack],
+            "the previous per-app settings list Slack and Mail, not Notes (No AI and Off only): \(model.previousAppSettings.map(\.app))")
         let row = model.previousAppSettings.first { $0.app == slack }?.text ?? ""
         let name = AppNames.name(for: slack)
-        check(row == tr("\(name)：用英文开始、总是边打边译、总是续写", "\(name): starts in English, Always Translate as You Type, Autocomplete always on"),
-              "Slack's row says what it sets: \(row)")
+        check(
+            row == tr("\(name)：用英文开始、总是边打边译、总是续写", "\(name): starts in English, Always Translate as You Type, Autocomplete always on"),
+            "Slack's row says what it sets: \(row)")
         model.removePreviousSettings(slack)
         var file = (try? Config.load(from: url)) ?? .default
-        check(file.appProfiles[slack] == AppProfile(suggestions: false, suggestionsInsert: .titleAndLink)
-              && file.appProfiles[mail] == config.appProfiles[mail] && file.appProfiles[notes] == AppProfile(noAI: true, suggestions: false),
-              "Remove clears Slack's, its Insert and Off kept, Mail's and Notes' as they were (\(file.appProfiles))")
+        check(
+            file.appProfiles[slack] == AppProfile(suggestions: false, suggestionsInsert: .titleAndLink)
+                && file.appProfiles[mail] == config.appProfiles[mail]
+                && file.appProfiles[notes] == AppProfile(noAI: true, suggestions: false),
+            "Remove clears Slack's, its Insert and Off kept, Mail's and Notes' as they were (\(file.appProfiles))")
         model.removePreviousSettings(mail)
         file = (try? Config.load(from: url)) ?? .default
-        check(file.appProfiles[mail] == nil && model.previousAppSettings.isEmpty,
-              "Mail, left with nothing, goes from the file; the section is gone (\(file.appProfiles))")
+        check(
+            file.appProfiles[mail] == nil && model.previousAppSettings.isEmpty,
+            "Mail, left with nothing, goes from the file; the section is gone (\(file.appProfiles))")
     }
 
     static func testAppInsertOff(snapshotDirectory: URL) {
@@ -236,25 +268,33 @@ extension SelfTest {
         defer { try? FileManager.default.removeItem(at: url) }
         let (mail, terminal, notes) = ("com.apple.mail", "com.apple.Terminal", "com.apple.Notes")
         var config = Config.default
-        config.appProfiles = [mail: AppProfile(noAI: true, suggestionsInsert: .titleAndLink), terminal: AppProfile(suggestions: false),
-                              notes: AppProfile(inputLanguage: .english)]
+        config.appProfiles = [
+            mail: AppProfile(noAI: true, suggestionsInsert: .titleAndLink), terminal: AppProfile(suggestions: false),
+            notes: AppProfile(inputLanguage: .english),
+        ]
         try? config.write(to: url)
         let model = SettingsModel(configURL: url)
         func own(_ app: String) -> AppProfile? { ((try? Config.load(from: url)) ?? .default).appProfiles[app] }
-        check(Set(model.appInsertApps) == [mail, terminal] && model.config.profile(for: terminal)?.insertChoice == .off,
-              "In these apps lists Mail and Terminal (Off, nothing to insert of its own), not Notes: \(model.appInsertApps)")
+        check(
+            Set(model.appInsertApps) == [mail, terminal] && model.config.profile(for: terminal)?.insertChoice == .off,
+            "In these apps lists Mail and Terminal (Off, nothing to insert of its own), not Notes: \(model.appInsertApps)")
         model.setInsertChoice(.off, for: mail)
-        check(own(mail) == AppProfile(noAI: true, suggestions: false, suggestionsInsert: .titleAndLink)
-              && model.config.profile(for: mail)?.insertChoice == .off,
-              "Off for Mail: its suggestions off, With title and link kept for when they're back (\(own(mail).map { "\($0)" } ?? "none"))")
+        check(
+            own(mail) == AppProfile(noAI: true, suggestions: false, suggestionsInsert: .titleAndLink)
+                && model.config.profile(for: mail)?.insertChoice == .off,
+            "Off for Mail: its suggestions off, With title and link kept for when they're back (\(own(mail).map { "\($0)" } ?? "none"))")
         model.setInsertChoice(.insert(.title), for: mail)
-        check(own(mail) == AppProfile(noAI: true, suggestionsInsert: .title),
-              "With title for Mail: its suggestions back on, with title (\(own(mail).map { "\($0)" } ?? "none"))")
+        check(
+            own(mail) == AppProfile(noAI: true, suggestionsInsert: .title),
+            "With title for Mail: its suggestions back on, with title (\(own(mail).map { "\($0)" } ?? "none"))")
         model.setInsertChoice(.off, for: mail)
         model.setInsertChoice(nil, for: mail)
         model.setInsertChoice(nil, for: terminal)
-        check(own(mail) == AppProfile(noAI: true) && own(terminal) == nil && own(notes) == config.appProfiles[notes] && model.appInsertApps.isEmpty,
-              "Remove clears both, Mail's No AI kept, Terminal gone, Notes as it was (\(((try? Config.load(from: url)) ?? .default).appProfiles))")
+        check(
+            own(mail) == AppProfile(noAI: true) && own(terminal) == nil && own(notes) == config.appProfiles[notes]
+                && model.appInsertApps.isEmpty,
+            "Remove clears both, Mail's No AI kept, Terminal gone, Notes as it was (\(((try? Config.load(from: url)) ?? .default).appProfiles))"
+        )
 
         let chosen = UIText.choice
         defer { UIText.choice = chosen }
@@ -264,8 +304,9 @@ extension SelfTest {
             preview.config.appProfiles = [mail: AppProfile(suggestionsInsert: .titleAndLink), terminal: AppProfile(suggestions: false)]
             let image = snapshotDirectory.appendingPathComponent("\(name).png")
             SettingsImage.render(preview, page: .suggestions, to: image) { seconds in _ = pump(timeout: seconds) { false } }
-            check(FileManager.default.fileExists(atPath: image.path) && AppInsertChoice.off.label == tr("关闭", "Off"),
-                  "Suggestions drawn with Terminal at Off in these apps (\(language))")
+            check(
+                FileManager.default.fileExists(atPath: image.path) && AppInsertChoice.off.label == tr("关闭", "Off"),
+                "Suggestions drawn with Terminal at Off in these apps (\(language))")
         }
     }
 }

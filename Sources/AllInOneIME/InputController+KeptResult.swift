@@ -28,13 +28,16 @@ extension AllInOneIMEInputController {
         var ticket: FieldTicket?
         if let element = read.field {
             if element.secure { SharedKeptResults.store.clear() }
-            ticket = element.secure ? nil
-                : FieldTicket(element: FieldNumbers.shared.number(of: element, keeping: SharedKeptResults.store.element),
-                              place: read.place)
+            ticket =
+                element.secure
+                ? nil
+                : FieldTicket(
+                    element: FieldNumbers.shared.number(of: element, keeping: SharedKeptResults.store.element),
+                    place: read.place)
         } else if read.told || !DraftKeeper.shared.caretMayNameTheField(app) {
             ticket = nil
         } else {
-            let known = caret.flatMap { $0.location == NSNotFound ? nil : $0.location ..< $0.location + $0.length }
+            let known = caret.flatMap { $0.location == NSNotFound ? nil : $0.location..<$0.location + $0.length }
             ticket = FieldTicket(caret: known)
         }
         if !FieldPlace.tellsConversationsApart(read.place, app: app.id) { ticket = nil }

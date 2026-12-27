@@ -11,8 +11,10 @@ public enum ConversationRows {
         public var frame: CGRect?
         public var sent: Date?
 
-        public init(text: String, row: Int? = nil, link: Bool = false, label: Bool = false, frame: CGRect? = nil,
-                    sent: Date? = nil) {
+        public init(
+            text: String, row: Int? = nil, link: Bool = false, label: Bool = false, frame: CGRect? = nil,
+            sent: Date? = nil
+        ) {
             (self.text, self.row, self.link, self.label, self.frame) = (text, row, link, label, frame)
             self.sent = sent
         }
@@ -70,7 +72,8 @@ public enum ConversationRows {
 
     public static func sent(_ id: String?) -> Date? {
         guard isMessageID(id), let stamp = id?.split(separator: "_").last?.split(separator: ".").first,
-              let seconds = TimeInterval(stamp), sentTimes.contains(seconds) else { return nil }
+            let seconds = TimeInterval(stamp), sentTimes.contains(seconds)
+        else { return nil }
         return Date(timeIntervalSince1970: seconds)
     }
 

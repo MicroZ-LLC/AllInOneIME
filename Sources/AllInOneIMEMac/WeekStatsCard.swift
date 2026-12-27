@@ -14,8 +14,10 @@ public struct WeekStatsCard: @unchecked Sendable {
 
     public static let shareSize = CGSize(width: 640, height: 540)
 
-    public init(week: WeekStats.Snapshot, language: String, style: Style, hideOwnCommandNames: Bool = false,
-                icon: @escaping (WeekStats.Snapshot.CommandCount) -> IconToken = WeekStatsCard.builtInIcon) {
+    public init(
+        week: WeekStats.Snapshot, language: String, style: Style, hideOwnCommandNames: Bool = false,
+        icon: @escaping (WeekStats.Snapshot.CommandCount) -> IconToken = WeekStatsCard.builtInIcon
+    ) {
         text = WeekStatsText(week, language: language)
         self.style = style
         self.hideOwnCommandNames = style == .share && hideOwnCommandNames
@@ -65,8 +67,9 @@ public struct WeekStatsCard: @unchecked Sendable {
         let version = attributed(text.versionLabel, Fonts.small, palette.secondary)
         let versionWidth = ceil(version.size().width)
         draw(version, x: inner.maxX - versionWidth, y: y, width: versionWidth, line: 16)
-        draw(attributed(text.dateSubtitle, Fonts.small, palette.secondary), x: inner.minX, y: y,
-             width: inner.width - versionWidth - 12, line: 16)
+        draw(
+            attributed(text.dateSubtitle, Fonts.small, palette.secondary), x: inner.minX, y: y,
+            width: inner.width - versionWidth - 12, line: 16)
         y += 16 + Self.gap
 
         let column = (inner.width - Self.columnGap) / 2
@@ -91,8 +94,9 @@ public struct WeekStatsCard: @unchecked Sendable {
 
     private func drawLeft(_ rect: CGRect, _ palette: Palette) {
         var y = rect.minY
-        draw(attributed(style == .share ? text.shareHeadline : text.headline, Fonts.headline, palette.primary),
-             x: rect.minX, y: y, width: rect.width, line: 20)
+        draw(
+            attributed(style == .share ? text.shareHeadline : text.headline, Fonts.headline, palette.primary),
+            x: rect.minX, y: y, width: rect.width, line: 20)
         y += 20 + 8
         let number = attributed(text.count, Fonts.number, palette.primary, kern: -1)
         let numberSize = number.size()
@@ -105,8 +109,9 @@ public struct WeekStatsCard: @unchecked Sendable {
         if let comparison = text.comparison {
             if let percent = text.comparisonPercent, let label = text.comparisonLabel {
                 let width = drawBadge(percent, trend: text.trend ?? .same, x: rect.minX, y: y, palette)
-                draw(attributed(label, Fonts.small, palette.secondary), x: rect.minX + width + 8, y: y,
-                     width: rect.width - width - 8, line: 22)
+                draw(
+                    attributed(label, Fonts.small, palette.secondary), x: rect.minX + width + 8, y: y,
+                    width: rect.width - width - 8, line: 22)
             } else {
                 draw(attributed(comparison, Fonts.small, palette.secondary), x: rect.minX, y: y, width: rect.width, line: 22)
             }
@@ -134,15 +139,18 @@ public struct WeekStatsCard: @unchecked Sendable {
 
     private func drawBadge(_ percent: String, trend: WeekStatsText.Trend, x: CGFloat, y: CGFloat, _ palette: Palette) -> CGFloat {
         let label = attributed(percent, Fonts.badge, palette.accent)
-        let arrow: NSImage? = trend == .same ? nil
+        let arrow: NSImage? =
+            trend == .same
+            ? nil
             : symbol(trend == .up ? "arrow.up" : "arrow.down", size: 9, weight: .bold, color: palette.accent)
         let arrowWidth = arrow.map { ceil($0.size.width) + 3 } ?? 0
         let width = 8 + arrowWidth + ceil(label.size().width) + 8
         palette.badge.setFill()
         NSBezierPath(roundedRect: CGRect(x: x, y: y, width: width, height: 22), xRadius: 11, yRadius: 11).fill()
         if let arrow {
-            arrow.draw(in: CGRect(x: x + 8, y: y + (22 - arrow.size.height) / 2, width: arrow.size.width, height: arrow.size.height),
-                       from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            arrow.draw(
+                in: CGRect(x: x + 8, y: y + (22 - arrow.size.height) / 2, width: arrow.size.width, height: arrow.size.height),
+                from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         draw(label, x: x + 8 + arrowWidth, y: y, width: width, line: 22)
         return width
@@ -184,7 +192,8 @@ public struct WeekStatsCard: @unchecked Sendable {
 
     private func footnoteHeight(_ width: CGFloat) -> CGFloat {
         let size = ChordInlineText.attributed(footnote, font: Fonts.small, color: .black).boundingRect(
-            with: CGSize(width: width, height: 200), options: [.usesLineFragmentOrigin]).size
+            with: CGSize(width: width, height: 200), options: [.usesLineFragmentOrigin]
+        ).size
         return max(16, ceil(size.height))
     }
 
@@ -199,12 +208,14 @@ public struct WeekStatsCard: @unchecked Sendable {
             let row = CGRect(x: rect.minX, y: y, width: rect.width, height: 26)
             drawIcon(icon(command), in: CGRect(x: row.minX, y: row.midY - 11, width: 22, height: 22), palette)
             let name = shown[index]
-            draw(attributed(name.displayName, name.isHidden ? Fonts.small : Fonts.mono, palette.primary),
-                 x: row.minX + 30, y: row.minY, width: 84, line: 26)
+            draw(
+                attributed(name.displayName, name.isHidden ? Fonts.small : Fonts.mono, palette.primary),
+                x: row.minX + 30, y: row.minY, width: 84, line: 26)
             let count = attributed("\(command.count)", Fonts.count, palette.primary)
             let countWidth = max(24, ceil(count.size().width))
             draw(count, x: row.maxX - countWidth, y: row.minY, width: countWidth, line: 26, alignment: .right)
-            let track = CGRect(x: row.minX + 30 + 84 + 8, y: row.midY - 3, width: max(row.width - 30 - 84 - 8 - 8 - countWidth, 0), height: 6)
+            let track = CGRect(
+                x: row.minX + 30 + 84 + 8, y: row.midY - 3, width: max(row.width - 30 - 84 - 8 - 8 - countWidth, 0), height: 6)
             palette.track.setFill()
             NSBezierPath(roundedRect: track, xRadius: 3, yRadius: 3).fill()
             var filled = track
@@ -215,7 +226,8 @@ public struct WeekStatsCard: @unchecked Sendable {
         }
         if !commands.isEmpty { y += 10 - 8 }
         ChordInlineText.attributed(footnote, font: Fonts.small, color: palette.secondary)
-            .draw(with: CGRect(x: rect.minX, y: y, width: rect.width, height: footnoteHeight(rect.width)), options: [.usesLineFragmentOrigin])
+            .draw(
+                with: CGRect(x: rect.minX, y: y, width: rect.width, height: footnoteHeight(rect.width)), options: [.usesLineFragmentOrigin])
     }
 
     private func drawIcon(_ token: IconToken, in frame: CGRect, _ palette: Palette) {
@@ -241,11 +253,14 @@ public struct WeekStatsCard: @unchecked Sendable {
         if let rgb = color.usingColorSpace(.sRGB) {
             ink = (palette.dark ? rgb.blended(withFraction: 0.15, of: .white) : rgb.blended(withFraction: 0.22, of: .black)) ?? rgb
         }
-        guard let image = symbol(name, size: frame.height * 0.52, weight: .semibold, color: ink)
-                ?? symbol("command", size: frame.height * 0.52, weight: .semibold, color: ink) else { return }
+        guard
+            let image = symbol(name, size: frame.height * 0.52, weight: .semibold, color: ink)
+                ?? symbol("command", size: frame.height * 0.52, weight: .semibold, color: ink)
+        else { return }
         let size = image.size
-        image.draw(in: CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height),
-                   from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        image.draw(
+            in: CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height),
+            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 
     public static func color(_ color: IconToken.Color) -> NSColor {
@@ -274,8 +289,9 @@ public struct WeekStatsCard: @unchecked Sendable {
         let ai = attributed(text.aiSummary, Fonts.small, palette.secondary)
         let aiWidth = ceil(ai.size().width)
         draw(ai, x: rect.maxX - aiWidth, y: y, width: aiWidth, line: 16)
-        draw(attributed(text.sourcesTitle, Fonts.smallBold, palette.secondary), x: rect.minX, y: y,
-             width: rect.width - aiWidth - 12, line: 16)
+        draw(
+            attributed(text.sourcesTitle, Fonts.smallBold, palette.secondary), x: rect.minX, y: y,
+            width: rect.width - aiWidth - 12, line: 16)
         y += 16 + 8
         let counts = text.week.sourceCounts
         let parts = WeekStats.CommandSource.allCases.map { ($0, counts[$0]) }.filter { $0.1 > 0 }
@@ -332,9 +348,11 @@ public struct WeekStatsCard: @unchecked Sendable {
         let noteWidth = ceil(note.size().width)
         draw(note, x: rect.maxX - noteWidth, y: rect.minY, width: noteWidth, line: 18)
         if let icon = symbol("clipboard", size: 11, weight: .regular, color: palette.secondary) {
-            icon.draw(in: CGRect(x: rect.minX + (13 - icon.size.width) / 2, y: rect.midY - icon.size.height / 2,
-                                 width: icon.size.width, height: icon.size.height),
-                      from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            icon.draw(
+                in: CGRect(
+                    x: rect.minX + (13 - icon.size.width) / 2, y: rect.midY - icon.size.height / 2,
+                    width: icon.size.width, height: icon.size.height),
+                from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
         let pastes = NSMutableAttributedString(attributedString: attributed(text.clipboardPastes, Fonts.small, palette.secondary))
         let number = "\(text.week.clipboardPasteCount)"
@@ -351,8 +369,10 @@ public struct WeekStatsCard: @unchecked Sendable {
         return NSAttributedString(string: string, attributes: attributes)
     }
 
-    private func draw(_ text: NSAttributedString, x: CGFloat, y: CGFloat, width: CGFloat, line: CGFloat, centered: Bool = false,
-                      alignment: NSTextAlignment = .left) {
+    private func draw(
+        _ text: NSAttributedString, x: CGFloat, y: CGFloat, width: CGFloat, line: CGFloat, centered: Bool = false,
+        alignment: NSTextAlignment = .left
+    ) {
         guard width > 0 else { return }
         let font = text.length > 0 ? (text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont) : nil
         let height = font.map { ceil($0.ascender - $0.descender + $0.leading) } ?? line
@@ -361,8 +381,9 @@ public struct WeekStatsCard: @unchecked Sendable {
         paragraph.lineBreakMode = .byTruncatingTail
         paragraph.alignment = centered ? .center : alignment
         shown.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: shown.length))
-        shown.draw(with: CGRect(x: x, y: y + (line - height) / 2, width: width, height: height),
-                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        shown.draw(
+            with: CGRect(x: x, y: y + (line - height) / 2, width: width, height: height),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
     private func symbol(_ name: String, size: CGFloat, weight: NSFont.Weight, color: NSColor) -> NSImage? {
@@ -385,8 +406,14 @@ public struct WeekStatsCard: @unchecked Sendable {
         nonisolated(unsafe) static let number: NSFont = {
             let bold = NSFont.systemFont(ofSize: 64, weight: .bold)
             let rounded = bold.fontDescriptor.withDesign(.rounded) ?? bold.fontDescriptor
-            let digits = rounded.addingAttributes([.featureSettings: [[NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
-                                                                      .selectorIdentifier: kMonospacedNumbersSelector]]])
+            let digits = rounded.addingAttributes([
+                .featureSettings: [
+                    [
+                        NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
+                        .selectorIdentifier: kMonospacedNumbersSelector,
+                    ]
+                ]
+            ])
             return NSFont(descriptor: digits, size: 64) ?? bold
         }()
     }
@@ -408,7 +435,9 @@ public struct WeekStatsCard: @unchecked Sendable {
             let appearance = NSAppearance.currentDrawing()
             dark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             func resolved(_ color: NSColor) -> NSColor { color.usingColorSpace(.sRGB) ?? color }
-            background = dark ? NSColor(srgbRed: 0.137, green: 0.137, blue: 0.141, alpha: 1)
+            background =
+                dark
+                ? NSColor(srgbRed: 0.137, green: 0.137, blue: 0.141, alpha: 1)
                 : NSColor(srgbRed: 0.984, green: 0.984, blue: 0.984, alpha: 1)
             primary = resolved(.labelColor)
             secondary = resolved(.secondaryLabelColor)

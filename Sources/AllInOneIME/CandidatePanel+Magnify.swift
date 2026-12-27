@@ -54,8 +54,9 @@ struct RowGrowth: Equatable {
 
     private func mapped(_ rect: NSRect, _ anchor: (rest: NSPoint, grown: NSPoint)) -> NSRect {
         guard scale != 1 else { return rect }
-        return NSRect(x: anchor.grown.x + scale * (rect.minX - anchor.rest.x), y: anchor.grown.y + scale * (rect.minY - anchor.rest.y),
-                      width: scale * rect.width, height: scale * rect.height)
+        return NSRect(
+            x: anchor.grown.x + scale * (rect.minX - anchor.rest.x), y: anchor.grown.y + scale * (rect.minY - anchor.rest.y),
+            width: scale * rect.width, height: scale * rect.height)
     }
 }
 
@@ -87,7 +88,8 @@ struct MagnifyFocus {
     static func affected(_ frames: [NSRect], _ span: (before: CGFloat, now: CGFloat)) -> NSRect {
         let reach = CGFloat(RowMagnification.reach)
         var area = NSRect.null
-        for (index, frame) in frames.enumerated() where abs(CGFloat(index) - span.before) < reach || abs(CGFloat(index) - span.now) < reach {
+        for (index, frame) in frames.enumerated() where abs(CGFloat(index) - span.before) < reach || abs(CGFloat(index) - span.now) < reach
+        {
             area = area.union(frame)
         }
         return area
@@ -179,8 +181,10 @@ extension CandidateView {
 
     func row(at point: NSPoint, clicked: Bool = false) -> Int? {
         guard bounds.contains(point), !isOnSettings(point), magnifyClip?.contains(point) ?? true else { return nil }
-        if let highlighted = model.highlighted, model.rows.indices.contains(highlighted), let frame = selectionFrame, frame.contains(point) {
-            return CandidateLayout.row(at: point, frames: [frame], rows: [model.rows[highlighted]], clicked: clicked).map { _ in highlighted }
+        if let highlighted = model.highlighted, model.rows.indices.contains(highlighted), let frame = selectionFrame, frame.contains(point)
+        {
+            return CandidateLayout.row(at: point, frames: [frame], rows: [model.rows[highlighted]], clicked: clicked).map { _ in highlighted
+            }
         }
         return CandidateLayout.row(at: point, frames: rowLayouts.map(\.frame), rows: model.rows, clicked: clicked)
     }
@@ -203,8 +207,10 @@ extension CandidateView {
         }
         if model.candidates != nil {
             let previous = old.candidates == nil ? nil : old.candidatesHighlighted
-            moving = pillMotion.retarget(to: model.candidatesHighlighted, from: previous, sameList: old.candidates == model.candidates,
-                                         animated: animated, at: time) || moving
+            moving =
+                pillMotion.retarget(
+                    to: model.candidatesHighlighted, from: previous, sameList: old.candidates == model.candidates,
+                    animated: animated, at: time) || moving
         }
         if moving { startFocusLink() }
     }
@@ -238,27 +244,34 @@ extension CandidateView {
         let keycap = layout.labelFrame.isEmpty ? nil : layout.labelFrame
         let action = actionArea(layout, row)
         guard let parts = layout.parts else {
-            let first = Self.line(of: primaryText(row, header: layout.header, selected: selected), font: Fonts.text(for: row.kind, selected: selected))
-            return MagnifiedParts(scale: 1, primary: layout.textFrame, baseline: layout.textFrame.minY + first.baseline,
-                                  keycap: keycap, icon: layout.iconFrame, description: nil, descriptionText: nil, action: action)
+            let first = Self.line(
+                of: primaryText(row, header: layout.header, selected: selected), font: Fonts.text(for: row.kind, selected: selected))
+            return MagnifiedParts(
+                scale: 1, primary: layout.textFrame, baseline: layout.textFrame.minY + first.baseline,
+                keycap: keycap, icon: layout.iconFrame, description: nil, descriptionText: nil, action: action)
         }
         let left = layout.textFrame.minX, top = layout.textFrame.minY, baseline = top + parts.line.baseline
         let primary = NSRect(x: left, y: top, width: selected ? parts.selectedWidth : parts.regularWidth, height: parts.line.height)
         let description = parts.description.map { _ in
-            NSRect(x: left + (parts.followsText ? ceil(primary.width) : parts.reserved) + parts.gap, y: baseline - parts.descriptionLine.baseline,
-                   width: parts.descriptionWidth, height: parts.descriptionLine.height)
+            NSRect(
+                x: left + (parts.followsText ? ceil(primary.width) : parts.reserved) + parts.gap,
+                y: baseline - parts.descriptionLine.baseline,
+                width: parts.descriptionWidth, height: parts.descriptionLine.height)
         }
-        let second = parts.secondHeight > 0
+        let second =
+            parts.secondHeight > 0
             ? NSRect(x: left, y: top + parts.secondOffset, width: parts.secondWidth, height: parts.secondHeight) : nil
-        return MagnifiedParts(scale: 1, primary: primary, baseline: baseline, keycap: layout.header ? nil : keycap, icon: layout.iconFrame,
-                              description: description, descriptionText: parts.description, action: action, secondLine: second)
+        return MagnifiedParts(
+            scale: 1, primary: primary, baseline: baseline, keycap: layout.header ? nil : keycap, icon: layout.iconFrame,
+            description: description, descriptionText: parts.description, action: action, secondLine: second)
     }
 
     private func actionArea(_ layout: RowLayout, _ row: PanelModel.Row) -> NSRect? {
         let width = trailingWidth(row, header: layout.header)
         guard !model.horizontal, width > 0 else { return nil }
         let height = row.tag != nil && !layout.header ? Metrics.tagHeight : Metrics.smallKeycapHeight
-        return NSRect(x: layout.frame.maxX - Metrics.rowInsetX - width, y: (layout.lineMidY - height / 2).rounded(), width: width, height: height)
+        return NSRect(
+            x: layout.frame.maxX - Metrics.rowInsetX - width, y: (layout.lineMidY - height / 2).rounded(), width: width, height: height)
     }
 
     static func centred(_ size: NSSize, in slot: NSRect) -> NSRect {
@@ -266,8 +279,9 @@ extension CandidateView {
     }
 
     static func scaled(_ frame: NSRect, by scale: CGFloat) -> NSRect {
-        NSRect(x: frame.midX - frame.width * scale / 2, y: frame.midY - frame.height * scale / 2,
-               width: frame.width * scale, height: frame.height * scale)
+        NSRect(
+            x: frame.midX - frame.width * scale / 2, y: frame.midY - frame.height * scale / 2,
+            width: frame.width * scale, height: frame.height * scale)
     }
 
     static func scaling(_ scale: CGFloat, about point: NSPoint, _ body: () -> Void) {

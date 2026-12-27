@@ -16,8 +16,10 @@ public enum ClipboardReader {
         }
     }
 
-    public static func read<T: Sendable>(within limit: TimeInterval, _ body: @escaping @Sendable () -> T,
-                                         then done: @escaping @Sendable (T?) -> Void) {
+    public static func read<T: Sendable>(
+        within limit: TimeInterval, _ body: @escaping @Sendable () -> T,
+        then done: @escaping @Sendable (T?) -> Void
+    ) {
         let once = Once(done)
         run(once, body, on: queue)
         DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + limit) {
@@ -131,9 +133,10 @@ struct PasteboardConnection {
     var offered: [String] { items.flatMap(\.offered) }
 
     static func named(_ types: [String]) -> [String] {
-        types + types.compactMap { type in
-            type.hasPrefix("dyn.") ? UTType(type)?.tags[UTTagClass(rawValue: "com.apple.nspboard-type")]?.first : nil
-        }
+        types
+            + types.compactMap { type in
+                type.hasPrefix("dyn.") ? UTType(type)?.tags[UTTagClass(rawValue: "com.apple.nspboard-type")]?.first : nil
+            }
     }
 
     func data(_ item: Item, _ type: String) -> Data? {
@@ -155,7 +158,9 @@ struct PasteboardConnection {
                 return String(decoding: data, as: UTF8.self)
             }
             for type in ["public.utf16-plain-text", "public.utf16-external-plain-text"] where item.types.contains(type) {
-                if let data = data(item, type), let text = String(data: data, encoding: type == "public.utf16-plain-text" ? .utf16LittleEndian : .utf16) {
+                if let data = data(item, type),
+                    let text = String(data: data, encoding: type == "public.utf16-plain-text" ? .utf16LittleEndian : .utf16)
+                {
                     return text
                 }
             }

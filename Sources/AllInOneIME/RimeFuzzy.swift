@@ -9,8 +9,10 @@ enum RimeFuzzy {
     static var writtenShapeCode: ShapeCode?
 
     @discardableResult
-    static func write(_ ids: [String], characters: ChineseCharacters, scheme: PinyinScheme,
-                      shapeCode: ShapeCode?) -> FuzzyPinyin.Outcome? {
+    static func write(
+        _ ids: [String], characters: ChineseCharacters, scheme: PinyinScheme,
+        shapeCode: ShapeCode?
+    ) -> FuzzyPinyin.Outcome? {
         schemaListWritten = false
         guard let shared = RimeDirectories.shared else { return nil }
         defer {
@@ -20,9 +22,12 @@ enum RimeFuzzy {
         }
         schemaListWritten = writeSchemaList(scheme, sharedData: shared)
         do {
-            let outcome = try FuzzyPinyin.apply(ids, characters: characters, scheme: scheme, shapeCode: shapeCode,
-                                                schema: shared.appendingPathComponent("rime_ice.schema.yaml"), userDir: RimeDirectories.user)
-            if outcome == .userFile { log.notice("fuzzy pinyin not applied: the Rime folder has the user's own \(FuzzyPinyin.fileName, privacy: .public)") }
+            let outcome = try FuzzyPinyin.apply(
+                ids, characters: characters, scheme: scheme, shapeCode: shapeCode,
+                schema: shared.appendingPathComponent("rime_ice.schema.yaml"), userDir: RimeDirectories.user)
+            if outcome == .userFile {
+                log.notice("fuzzy pinyin not applied: the Rime folder has the user's own \(FuzzyPinyin.fileName, privacy: .public)")
+            }
             return outcome
         } catch {
             log.error("could not write the fuzzy pinyin patch: \(String(describing: error), privacy: .public)")
@@ -38,7 +43,9 @@ enum RimeFuzzy {
             case .written: return true
             case .unchanged: return false
             case .userFile:
-                log.notice("the schemas deployed are the user's own default.custom.yaml's: \(scheme.rawValue, privacy: .public) types only if it lists it")
+                log.notice(
+                    "the schemas deployed are the user's own default.custom.yaml's: \(scheme.rawValue, privacy: .public) types only if it lists it"
+                )
                 return false
             }
         } catch {
@@ -48,8 +55,10 @@ enum RimeFuzzy {
     }
 
     @discardableResult
-    static func apply(_ ids: [String], characters: ChineseCharacters, scheme: PinyinScheme,
-                      shapeCode: ShapeCode?) -> FuzzyPinyin.Outcome? {
+    static func apply(
+        _ ids: [String], characters: ChineseCharacters, scheme: PinyinScheme,
+        shapeCode: ShapeCode?
+    ) -> FuzzyPinyin.Outcome? {
         let outcome = write(ids, characters: characters, scheme: scheme, shapeCode: shapeCode)
         if outcome == .written || outcome == .removed || schemaListWritten { RimeService.shared.redeploy() }
         return outcome

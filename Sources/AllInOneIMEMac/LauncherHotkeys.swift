@@ -31,13 +31,15 @@ public enum LauncherHotkeys {
         let launchers = running.withLock { $0 }
         let modifiers = SymbolicHotkeys.eventFlags.filter { flags & UInt64($0.0) != 0 }.reduce(into: Modifiers()) { $0.formUnion($1.1) }
         return launchers().contains {
-            Int64($0.keyCode) == keyCode && $0.modifiers.intersection(SymbolicHotkeys.kinds) == modifiers.intersection(SymbolicHotkeys.kinds)
+            Int64($0.keyCode) == keyCode
+                && $0.modifiers.intersection(SymbolicHotkeys.kinds) == modifiers.intersection(SymbolicHotkeys.kinds)
         }
     }
 
     public static func raycast(_ value: String?) -> (keyCode: UInt16, modifiers: Modifiers)? {
         guard let parts = value?.split(separator: "-", omittingEmptySubsequences: false).map(String.init),
-              parts.count >= 2, let code = UInt16(parts[parts.count - 1]) else { return nil }
+            parts.count >= 2, let code = UInt16(parts[parts.count - 1])
+        else { return nil }
         var modifiers = Modifiers()
         for word in parts.dropLast() {
             switch word.lowercased() {
@@ -53,14 +55,17 @@ public enum LauncherHotkeys {
 
     public static func alfred(_ prefs: [String: Any]?) -> (keyCode: UInt16, modifiers: Modifiers)? {
         guard let prefs, let code = (prefs["key"] as? NSNumber)?.intValue, (0...0xFFFF).contains(code),
-              let flags = (prefs["mod"] as? NSNumber)?.intValue else { return nil }
+            let flags = (prefs["mod"] as? NSNumber)?.intValue
+        else { return nil }
         let modifiers = SymbolicHotkeys.eventFlags.filter { flags & $0.0 != 0 }.reduce(into: Modifiers()) { $0.formUnion($1.1) }
         return (UInt16(code), modifiers)
     }
 
     public static func installed() -> [LauncherHotkey] {
         var found: [LauncherHotkey] = []
-        if isInstalled(raycastID), let key = raycast(CFPreferencesCopyAppValue("raycastGlobalHotkey" as CFString, raycastID as CFString) as? String) {
+        if isInstalled(raycastID),
+            let key = raycast(CFPreferencesCopyAppValue("raycastGlobalHotkey" as CFString, raycastID as CFString) as? String)
+        {
             found.append(LauncherHotkey(bundleID: raycastID, name: "Raycast", keyCode: key.keyCode, modifiers: key.modifiers))
         }
         if isInstalled(alfredID), let key = alfred(alfredPreferences()) {
@@ -77,7 +82,8 @@ public enum LauncherHotkeys {
         let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Alfred")
         var folder = support.appendingPathComponent("Alfred.alfredpreferences")
         if let data = try? Data(contentsOf: support.appendingPathComponent("prefs.json")),
-           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let current = json["current"] as? String {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let current = json["current"] as? String
+        {
             folder = URL(fileURLWithPath: (current as NSString).expandingTildeInPath)
         }
         let hotkey = folder.appendingPathComponent("preferences/local")
@@ -85,7 +91,8 @@ public enum LauncherHotkeys {
         for id in ids.sorted() {
             let file = hotkey.appendingPathComponent(id).appendingPathComponent("hotkey/prefs.plist")
             if let data = try? Data(contentsOf: file),
-               let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] {
+                let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
+            {
                 return plist
             }
         }

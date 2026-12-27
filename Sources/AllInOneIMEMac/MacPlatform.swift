@@ -11,7 +11,8 @@ extension Platform {
 
     private static let macKeys: SecretStore? = {
         guard let keys = KeySync.system else { return nil }
-        let syncing = (try? Config.load()).map { $0.iCloudSync.syncsKeys }
+        let syncing =
+            (try? Config.load()).map { $0.iCloudSync.syncsKeys }
             ?? KeySync.Marker.read(at: KeySync.Marker.url(besides: ICloudSync.State.defaultURL))?.syncing ?? false
         keys.start(syncing: syncing)
         return keys.store

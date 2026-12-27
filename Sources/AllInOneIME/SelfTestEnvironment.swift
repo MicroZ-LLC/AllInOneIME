@@ -18,9 +18,12 @@ extension SelfTest {
     static var coreFolder: (url: URL, named: Bool) {
         let named = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
         if let core = named["ALLINONEIME_CORE_DIR"] { return (URL(fileURLWithPath: core, isDirectory: true), true) }
-        let root = named["ALLINONEIME_SOURCE_ROOT"].map { URL(fileURLWithPath: $0) }
+        let root =
+            named["ALLINONEIME_SOURCE_ROOT"].map { URL(fileURLWithPath: $0) }
             ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        return (root.appendingPathComponent(".build/checkouts/AllInOneIME-Core", isDirectory: true), named["ALLINONEIME_SOURCE_ROOT"] != nil)
+        return (
+            root.appendingPathComponent(".build/checkouts/AllInOneIME-Core", isDirectory: true), named["ALLINONEIME_SOURCE_ROOT"] != nil
+        )
     }
     static let secureInputWait: TimeInterval = 30
 
@@ -36,7 +39,8 @@ extension SelfTest {
 
     static func useOwnConfig(in directory: URL) {
         UpdateController.shared.checksInBackground = false
-        let user = (try? Data(contentsOf: Config.userURL))
+        let user =
+            (try? Data(contentsOf: Config.userURL))
             .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         func value(_ key: String) -> String? {
             (user[key] as? String).map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
@@ -50,8 +54,11 @@ extension SelfTest {
         let written = (try? config.write(to: url)) != nil
         Config.selfTestURL = url
         bedrockReady = AWSCredentialResolver.shared.status(profile: config.awsProfile).isReady
-        check(written, "the self-test's own config: \(url.path) (Bedrock, profile \(config.awsProfile), region "
-              + "\(config.region ?? "the profile's"); \(bedrockReady ? "credentials found" : "no credentials: live Bedrock checks skipped"))")
+        check(
+            written,
+            "the self-test's own config: \(url.path) (Bedrock, profile \(config.awsProfile), region "
+                + "\(config.region ?? "the profile's"); \(bedrockReady ? "credentials found" : "no credentials: live Bedrock checks skipped"))"
+        )
     }
 
     static func skip(_ what: String, _ reason: String) {
@@ -68,13 +75,14 @@ extension SelfTest {
     static func needing(_ new: Needs, announce: Bool = false) -> Needs {
         let before = needs
         needs = new
-        let reason: String? = if new.contains(.bedrock), !bedrockReady {
-            noCredentials
-        } else if new.contains(.composing), !secureInputGoes() {
-            secureInputOn
-        } else {
-            nil
-        }
+        let reason: String? =
+            if new.contains(.bedrock), !bedrockReady {
+                noCredentials
+            } else if new.contains(.composing), !secureInputGoes() {
+                secureInputOn
+            } else {
+                nil
+            }
         if let reason, announce || reason != skipping { print("  skipped: \(reason)") }
         if skipping != nil, reason == nil { giveUp() }
         skipping = reason
@@ -137,7 +145,9 @@ extension SelfTest {
             print("SELFTEST PASSED: \(counts)")
             status = 0
         } else if checkedWithNeeds == 0 {
-            print("Everything that composes in the field or asks the AI was skipped (\(reasons)): this run doesn't show the input method works.")
+            print(
+                "Everything that composes in the field or asks the AI was skipped (\(reasons)): this run doesn't show the input method works."
+            )
             print("SELFTEST SKIPPED: \(counts) (\(reasons))")
             status = 2
         } else {

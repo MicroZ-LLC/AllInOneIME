@@ -23,14 +23,21 @@ struct ExtensionSourcesSection: View {
                         .settingsRow(.extensionSources, shown: model.spot)
                     ForEach(model.config.extensionSources, id: \.url) { source in row(source) }
                     if model.config.extensionSources.isEmpty {
-                        Text(tr("还没有来源。来源是一个 Git 仓库里的扩展包：用你自己的 git 和 SSH 设置克隆，检查之后才启用，有新提交时由你点「更新」。",
-                                "No sources yet. A source is an extension bundle in a Git repository: cloned with your own git and SSH setup, enabled only after you've reviewed it, and updated when you click Update."))
-                            .font(.caption).foregroundStyle(Color.quietText)
+                        Text(
+                            tr(
+                                "还没有来源。来源是一个 Git 仓库里的扩展包：用你自己的 git 和 SSH 设置克隆，检查之后才启用，有新提交时由你点「更新」。",
+                                "No sources yet. A source is an extension bundle in a Git repository: cloned with your own git and SSH setup, enabled only after you've reviewed it, and updated when you click Update."
+                            )
+                        )
+                        .font(.caption).foregroundStyle(Color.quietText)
                     }
                     if let actionError {
-                        Label(actionError, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.errorText).textSelection(.enabled)
+                        Label(actionError, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.errorText)
+                            .textSelection(.enabled)
                     }
-                    Button(tr("从链接添加…", "Add from Link…")) { adding = ExtensionSourceSheet.Start(source: ExtensionSource(url: ""), cloneNow: false) }
+                    Button(tr("从链接添加…", "Add from Link…")) {
+                        adding = ExtensionSourceSheet.Start(source: ExtensionSource(url: ""), cloneNow: false)
+                    }
                 }
                 .disabled(!model.canSave)
             } label: {
@@ -39,10 +46,13 @@ struct ExtensionSourcesSection: View {
             .disclosureGroupStyle(RowDisclosureStyle())
         } footer: {
             if open {
-                Text(tr("不会自动更新：每天检查一次，新提交在这里提示；「更新」只做快进，不运行钩子。",
-                        "Nothing updates by itself: new commits show here once a day, and Update only fast-forwards, running no hooks."))
-                    .font(.caption).foregroundStyle(Color.quietText)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Text(
+                    tr(
+                        "不会自动更新：每天检查一次，新提交在这里提示；「更新」只做快进，不运行钩子。",
+                        "Nothing updates by itself: new commits show here once a day, and Update only fast-forwards, running no hooks.")
+                )
+                .font(.caption).foregroundStyle(Color.quietText)
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .sheet(item: $adding) { start in
@@ -51,17 +61,23 @@ struct ExtensionSourcesSection: View {
         .onChange(of: model.spot, initial: true) {
             if model.spot == .extensionSources || model.spot == .scriptExtensions { disclosure.wrappedValue.reset() }
         }
-        .confirmationDialog(tr("移除这个来源？", "Remove this source?"),
-                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+        .confirmationDialog(
+            tr("移除这个来源？", "Remove this source?"),
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+        ) {
             Button(tr("移除", "Remove"), role: .destructive) {
                 if let source = removing { remove(source) }
                 removing = nil
             }
         } message: {
-            Text(tr("克隆的文件夹会移到废纸篓，它的命令不再加载；偏好设置会保留。", "Its clone goes to the Trash and its commands stop loading; its preferences are kept."))
+            Text(
+                tr("克隆的文件夹会移到废纸篓，它的命令不再加载；偏好设置会保留。", "Its clone goes to the Trash and its commands stop loading; its preferences are kept.")
+            )
         }
-        .alert(tr("固定到标签或提交", "Pin to a Tag or Commit"),
-               isPresented: Binding(get: { pinning != nil }, set: { if !$0 { pinning = nil } })) {
+        .alert(
+            tr("固定到标签或提交", "Pin to a Tag or Commit"),
+            isPresented: Binding(get: { pinning != nil }, set: { if !$0 { pinning = nil } })
+        ) {
             TextField(tr("标签或提交", "Tag or commit"), text: $pinText)
             Button(tr("固定", "Pin")) {
                 if let source = pinning { setPin(source, pinText.trimmingCharacters(in: .whitespaces)) }
@@ -80,8 +96,9 @@ struct ExtensionSourcesSection: View {
     }
 
     private var opensByItself: Bool {
-        Self.opensByItself(model.config, updates: sources.updateCount(for: model.config.extensionSources),
-                           error: model.pluginError != nil || model.extensionError != nil || actionError != nil, spot: model.spot)
+        Self.opensByItself(
+            model.config, updates: sources.updateCount(for: model.config.extensionSources),
+            error: model.pluginError != nil || model.extensionError != nil || actionError != nil, spot: model.spot)
     }
 
     static func opensByItself(_ config: Config, updates: Int, error: Bool, spot: SettingsSpot?) -> Bool {
@@ -108,8 +125,10 @@ struct ExtensionSourcesSection: View {
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
                 if !trusted {
-                    Button(tr("检查并启用…", "Review…", key: "extensionSource.reviewAndEnable")) { adding = ExtensionSourceSheet.Start(source: source, cloneNow: true) }
-                        .disabled(busy)
+                    Button(tr("检查并启用…", "Review…", key: "extensionSource.reviewAndEnable")) {
+                        adding = ExtensionSourceSheet.Start(source: source, cloneNow: true)
+                    }
+                    .disabled(busy)
                 } else if !enabled {
                     Button(tr("启用", "Enable")) {
                         ExtensionSources.enable(source, in: &model.config, root: sources.root)
@@ -122,9 +141,14 @@ struct ExtensionSourcesSection: View {
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .background(Capsule().fill(Color.accentColor))
                     if status.fastForward {
-                        Button(tr("更新", "Update")) { Task { await sources.update(source); model.refreshExtensions() } }.disabled(busy)
+                        Button(tr("更新", "Update")) {
+                            Task {
+                                await sources.update(source); model.refreshExtensions()
+                            }
+                        }.disabled(busy)
                     } else {
-                        Button(tr("重新克隆…", "Re-clone…")) { adding = ExtensionSourceSheet.Start(source: source, cloneNow: true) }.disabled(busy)
+                        Button(tr("重新克隆…", "Re-clone…")) { adding = ExtensionSourceSheet.Start(source: source, cloneNow: true) }.disabled(
+                            busy)
                     }
                 }
                 if trusted { menu(source, status).disabled(busy) }
@@ -155,12 +179,14 @@ struct ExtensionSourcesSection: View {
         let off = Set(model.config.disabledExtensions)
         let commands: [String] = model.extensionIndex.commands.filter { ExtensionSources.comparable($0.extensionDirectory.path) == folder }
             .map { command in
-                listed(command.name, offeredAs: model.extensionNames[command.id], hidden: model.hiddenExtensions[command.id] != nil,
-                       on: !off.contains(command.id) && !(command.source.bundleName.map(off.contains) ?? false))
+                listed(
+                    command.name, offeredAs: model.extensionNames[command.id], hidden: model.hiddenExtensions[command.id] != nil,
+                    on: !off.contains(command.id) && !(command.source.bundleName.map(off.contains) ?? false))
             }
         let snippets: [String] = model.extensionIndex.snippets.filter { $0.bundle == bundle }.map { snippet in
-            listed(snippet.name, offeredAs: model.snippetNames[snippet.id], hidden: model.hiddenSnippets[snippet.id] != nil,
-                   on: !off.contains(snippet.id) && !off.contains(snippet.bundle))
+            listed(
+                snippet.name, offeredAs: model.snippetNames[snippet.id], hidden: model.hiddenSnippets[snippet.id] != nil,
+                on: !off.contains(snippet.id) && !off.contains(snippet.bundle))
         }
         let names = commands + snippets
         if !names.isEmpty { return tr("已加载：", "Loaded: ") + names.joined(separator: " ") }
@@ -169,15 +195,21 @@ struct ExtensionSourcesSection: View {
         if ExtensionSources.leavesClone(source, root: sources.root) {
             return tr("没有加载：", "Nothing loaded: ") + ExtensionSourceText.describe(ExtensionSourceError.outsideClone(source.path ?? ""))
         }
-        if !FileManager.default.fileExists(atPath: folder) { return tr("没有加载：克隆不在了，请重新克隆", "Nothing loaded: the clone is missing; re-clone it") }
-        if let problem = model.skippedExtensions.first(where: { ExtensionSources.comparable($0.file.deletingLastPathComponent().path) == folder }) {
+        if !FileManager.default.fileExists(atPath: folder) {
+            return tr("没有加载：克隆不在了，请重新克隆", "Nothing loaded: the clone is missing; re-clone it")
+        }
+        if let problem = model.skippedExtensions.first(where: {
+            ExtensionSources.comparable($0.file.deletingLastPathComponent().path) == folder
+        }) {
             return tr("没有加载：", "Nothing loaded: ") + UIText.describe(problem.problem, file: problem.file)
         }
         return tr("没有加载：扩展包里没有能用的命令", "Nothing loaded: the bundle has no usable commands")
     }
 
     private func quarantine() {
-        guard model.canSave, !ExtensionSources.quarantine(&model.config, statuses: sources.statuses, root: sources.root).isEmpty else { return }
+        guard model.canSave, !ExtensionSources.quarantine(&model.config, statuses: sources.statuses, root: sources.root).isEmpty else {
+            return
+        }
         model.save()
         model.refreshExtensions()
     }
@@ -191,11 +223,12 @@ struct ExtensionSourcesSection: View {
             parts.append(branch)
         }
         if source.pin == nil {
-            parts.append(status.checked.map {
-                let ago = RelativeTime.ago($0, now: Date(), language: UIText.language, style: .short)
-                return tr("检查于 \(ago)", "checked \(ago)")
-            }
-                         ?? tr("还没检查过", "not checked yet"))
+            parts.append(
+                status.checked.map {
+                    let ago = RelativeTime.ago($0, now: Date(), language: UIText.language, style: .short)
+                    return tr("检查于 \(ago)", "checked \(ago)")
+                }
+                    ?? tr("还没检查过", "not checked yet"))
             if !source.autoCheck { parts.append(tr("不自动检查", "not checked automatically")) }
         }
         if !enabled { parts.append(tr("没有启用", "not enabled")) }
@@ -229,7 +262,8 @@ struct ExtensionSourcesSection: View {
                 }
             }
             if status.updates.count > 5 {
-                Text(tr("还有 \(status.updates.count - 5) 个", "and \(status.updates.count - 5) more")).font(.caption).foregroundStyle(Color.quietText)
+                Text(tr("还有 \(status.updates.count - 5) 个", "and \(status.updates.count - 5) more")).font(.caption).foregroundStyle(
+                    Color.quietText)
             }
             if !status.fastForward {
                 Text(ExtensionSourceText.describe(ExtensionSourceError.notFastForward)).font(.caption).foregroundStyle(Color.warningText)
@@ -243,9 +277,13 @@ struct ExtensionSourcesSection: View {
             if source.pin == nil {
                 Button(tr("立即检查", "Check Now")) { Task { await sources.check(source) } }
             }
-            Toggle(tr("自动检查更新", "Check for Updates Automatically"), isOn: Binding(get: { source.autoCheck }, set: { on in
-                change(source) { $0.autoCheck = on }
-            }))
+            Toggle(
+                tr("自动检查更新", "Check for Updates Automatically"),
+                isOn: Binding(
+                    get: { source.autoCheck },
+                    set: { on in
+                        change(source) { $0.autoCheck = on }
+                    }))
             Divider()
             if source.pin != nil {
                 Button(tr("取消固定", "Unpin")) { setPin(source, nil) }
@@ -295,8 +333,9 @@ struct ExtensionSourcesSection: View {
 
     private func remove(_ source: ExtensionSource) {
         actionError = sources.remove(source).map { error in
-            tr("来源已移除，但克隆没能移到废纸篓（\(error.localizedDescription)），它还在 ",
-               "The source is removed, but its clone couldn't go to the Trash (\(error.localizedDescription)); it's still at ")
+            tr(
+                "来源已移除，但克隆没能移到废纸篓（\(error.localizedDescription)），它还在 ",
+                "The source is removed, but its clone couldn't go to the Trash (\(error.localizedDescription)); it's still at ")
                 + ExtensionStore.abbreviated(ExtensionSources.cloneFolder(for: source.url, root: sources.root).path)
         }
         ExtensionSources.remove(source, from: &model.config, root: sources.root)
@@ -313,7 +352,8 @@ extension SettingsModel {
         extensionSwitchPresses[url] = extensionSerial
         guard !on else {
             extensionSwitchPresses[url] = nil
-            savedTrust(config.setTrustUpdates(true, of: url, pinning: [], extensions: extensionIndex.commands, root: root), of: url, root: root)
+            savedTrust(
+                config.setTrustUpdates(true, of: url, pinning: [], extensions: extensionIndex.commands, root: root), of: url, root: root)
             return
         }
         guard config.extensionSources.contains(where: { $0.url == url && $0.trustUpdates }) else { return }
@@ -350,13 +390,18 @@ extension SettingsModel {
                     return !source.trustUpdates
                 }
                 let digest = pinned.map { read($0, root) }
-                return (commands, Dictionary(commands.map { (SettingsModel.extensionReadKey($0), digest ?? nil) }, uniquingKeysWith: { a, _ in a }))
+                return (
+                    commands,
+                    Dictionary(commands.map { (SettingsModel.extensionReadKey($0), digest ?? nil) }, uniquingKeysWith: { a, _ in a })
+                )
             }.value
             guard let self else { return }
             self.extensionWork -= 1
             guard self.config.extensionSources.contains(where: { $0.url == url }),
-                  self.config.approveAddedSource(url, extensions: commands, root: root,
-                                                 digest: { digests[SettingsModel.extensionReadKey($0)] ?? nil }) else { return }
+                self.config.approveAddedSource(
+                    url, extensions: commands, root: root,
+                    digest: { digests[SettingsModel.extensionReadKey($0)] ?? nil })
+            else { return }
             self.savedExtensionSwitch(commands)
         }
     }
@@ -478,13 +523,18 @@ struct ExtensionSourceSheet: View {
                 TextField(tr("Git 地址", "Git address"), text: $url, prompt: Text("git@github.com:you/my-extensions.git"))
                     .font(.body.monospaced())
                 TextField(tr("分支", "Branch"), text: $branch, prompt: Text(tr("默认分支", "the default branch")))
-                TextField(tr("扩展包所在文件夹", "Bundle folder"), text: $path, prompt: Text(tr("自动查找 extension.json", "found by its extension.json")))
+                TextField(
+                    tr("扩展包所在文件夹", "Bundle folder"), text: $path, prompt: Text(tr("自动查找 extension.json", "found by its extension.json")))
                 TextField(tr("固定到标签或提交", "Pin to a tag or commit"), text: $pin, prompt: Text(tr("不固定：跟随分支", "none: follow the branch")))
             } footer: {
-                Text(tr("用你自己的 git 和 SSH 设置（密钥、ssh-agent、~/.ssh/config）克隆到 ~/Library/Application Support/AllInOneIME/Sources。克隆之后先给你看里面有什么，点「启用」之前什么都不会加载或运行。",
-                        "Cloned with your own git and SSH setup (keys, agent, ~/.ssh/config) into ~/Library/Application Support/AllInOneIME/Sources. You see what it holds first: nothing in it loads or runs before you click Enable."))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                Text(
+                    tr(
+                        "用你自己的 git 和 SSH 设置（密钥、ssh-agent、~/.ssh/config）克隆到 ~/Library/Application Support/AllInOneIME/Sources。克隆之后先给你看里面有什么，点「启用」之前什么都不会加载或运行。",
+                        "Cloned with your own git and SSH setup (keys, agent, ~/.ssh/config) into ~/Library/Application Support/AllInOneIME/Sources. You see what it holds first: nothing in it loads or runs before you click Enable."
+                    )
+                )
+                .font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             if case .failed = step {
                 Section {
@@ -549,9 +599,10 @@ struct ExtensionSourceSheet: View {
         var others = model.config
         let own = ExtensionSources.comparable(ExtensionSources.bundleFolder(for: source, root: sources.root).path)
         others.extensionFolders.removeAll { ExtensionSources.comparable($0) == own }
-        let review = ExtensionSourceReview.make(bundleFolder: folder, path: path, url: staged.status.url, commit: staged.status.commit,
-                                                commitDate: staged.status.commitDate, config: others, plugins: model.plugins,
-                                                found: LiveExtensions.found, repository: staged.folder)
+        let review = ExtensionSourceReview.make(
+            bundleFolder: folder, path: path, url: staged.status.url, commit: staged.status.commit,
+            commitDate: staged.status.commitDate, config: others, plugins: model.plugins,
+            found: LiveExtensions.found, repository: staged.folder)
         step = .review(staged, review)
     }
 
@@ -600,9 +651,11 @@ struct ExtensionSourceReviewView: View {
                     Text(review.url + (review.path.isEmpty ? "" : "  (\(review.path))")).font(.caption.monospaced()).textSelection(.enabled)
                 }
                 LabeledContent(tr("提交", "Commit")) {
-                    Text(ExtensionSourceText.commit(review.commit, review.commitDate)
-                         + (review.commitDate.map { " (" + $0.formatted(date: .abbreviated, time: .shortened) + ")" } ?? ""))
-                        .font(.caption.monospaced())
+                    Text(
+                        ExtensionSourceText.commit(review.commit, review.commitDate)
+                            + (review.commitDate.map { " (" + $0.formatted(date: .abbreviated, time: .shortened) + ")" } ?? "")
+                    )
+                    .font(.caption.monospaced())
                 }
             }
             Section {
@@ -614,9 +667,17 @@ struct ExtensionSourceReviewView: View {
                         if let description = bundle.description { Text(description).font(.callout) }
                     }
                 } else {
-                    Label(tr("这个扩展包加载不了：", "This bundle can't be loaded: ")
-                          + (review.problem.map { UIText.describe($0, file: URL(fileURLWithPath: review.path.isEmpty ? ExtensionBundle.manifestName : review.path + "/" + ExtensionBundle.manifestName)) } ?? ""),
-                          systemImage: "xmark.octagon").foregroundStyle(.red)
+                    Label(
+                        tr("这个扩展包加载不了：", "This bundle can't be loaded: ")
+                            + (review.problem.map {
+                                UIText.describe(
+                                    $0,
+                                    file: URL(
+                                        fileURLWithPath: review.path.isEmpty
+                                            ? ExtensionBundle.manifestName : review.path + "/" + ExtensionBundle.manifestName))
+                            } ?? ""),
+                        systemImage: "xmark.octagon"
+                    ).foregroundStyle(.red)
                 }
             } header: {
                 Text(tr("扩展包", "Bundle"))
@@ -631,7 +692,8 @@ struct ExtensionSourceReviewView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         if let description = command.description { Text(description).font(.caption).foregroundStyle(.secondary) }
-                        Text(tr("运行：", "Runs: ") + command.program).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(tr("运行：", "Runs: ") + command.program).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(
+                            .enabled)
                         if let status = command.status {
                             Text(tr("状态行运行：", "Status line runs: ") + status).font(.caption.monospaced()).foregroundStyle(.secondary)
                                 .textSelection(.enabled)
@@ -641,9 +703,11 @@ struct ExtensionSourceReviewView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         if let target = command.leavesRepository {
-                            Label(tr("它的脚本是指向仓库外面的链接：\(target)", "Its script is a link out of the repository: \(target)"),
-                                  systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption).foregroundStyle(.orange)
+                            Label(
+                                tr("它的脚本是指向仓库外面的链接：\(target)", "Its script is a link out of the repository: \(target)"),
+                                systemImage: "exclamationmark.triangle.fill"
+                            )
+                            .font(.caption).foregroundStyle(.orange)
                         }
                     }
                     .opacity(command.hidden == nil ? 1 : 0.6)
@@ -656,16 +720,20 @@ struct ExtensionSourceReviewView: View {
                             Text(tr("插入文字", "Insert text")).font(.caption).foregroundStyle(.secondary)
                         }
                         if let hidden = snippet.hidden {
-                            Label(UIText.describe(hidden, file: URL(fileURLWithPath: ExtensionBundle.manifestName)), systemImage: "eye.slash")
-                                .font(.caption).foregroundStyle(.secondary)
+                            Label(
+                                UIText.describe(hidden, file: URL(fileURLWithPath: ExtensionBundle.manifestName)), systemImage: "eye.slash"
+                            )
+                            .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .opacity(snippet.hidden == nil ? 1 : 0.6)
                 }
                 ForEach(review.skipped, id: \.self) { skipped in
-                    Label(tr("没有加载 \(skipped.file.lastPathComponent)：", "Not loaded, \(skipped.file.lastPathComponent): ")
-                          + UIText.describe(skipped.problem, file: skipped.file), systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange)
+                    Label(
+                        tr("没有加载 \(skipped.file.lastPathComponent)：", "Not loaded, \(skipped.file.lastPathComponent): ")
+                            + UIText.describe(skipped.problem, file: skipped.file), systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.caption).foregroundStyle(.orange)
                 }
             } header: {
                 Text(tr("命令和它们运行的程序", "Commands and the programs they run"))
@@ -674,7 +742,8 @@ struct ExtensionSourceReviewView: View {
                 Section {
                     ForEach(review.preferences, id: \.name) { preference in
                         LabeledContent(preference.title) {
-                            Text(preference.kind.rawValue + (preference.required ? tr("，必填", ", required") : "")).foregroundStyle(.secondary)
+                            Text(preference.kind.rawValue + (preference.required ? tr("，必填", ", required") : "")).foregroundStyle(
+                                .secondary)
                         }
                     }
                 } header: {

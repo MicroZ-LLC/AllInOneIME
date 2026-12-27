@@ -73,13 +73,15 @@ public final class ClipboardRecorder {
     public let store: ClipboardHistoryStore
     let source: ClipboardSource
     static let imageQueue = DispatchQueue(label: "com.allinoneime.inputmethod.clipboard-images", qos: .userInitiated)
-    public var imageWork: (@escaping @Sendable () -> ClipboardHistoryStore.Prepared, @escaping (ClipboardHistoryStore.Prepared) -> Void) -> Void = { prepare, done in
-        let main = MainThreadOnly(done)
-        ClipboardRecorder.imageQueue.async {
-            let prepared = prepare()
-            DispatchQueue.main.async { main.value(prepared) }
+    public var imageWork:
+        (@escaping @Sendable () -> ClipboardHistoryStore.Prepared, @escaping (ClipboardHistoryStore.Prepared) -> Void) -> Void = {
+            prepare, done in
+            let main = MainThreadOnly(done)
+            ClipboardRecorder.imageQueue.async {
+                let prepared = prepare()
+                DispatchQueue.main.async { main.value(prepared) }
+            }
         }
-    }
     public var keptLater: (() -> Void)?
     public var readLimit: TimeInterval?
     private var reading = false
@@ -96,8 +98,10 @@ public final class ClipboardRecorder {
 
     public var clipboardIsNewest: Bool { newestSeen != nil && newestSeen == source.changeCount }
 
-    public init(source: ClipboardSource, store: ClipboardHistoryStore, secureInput: @escaping () -> Bool,
-                frontmostApp: @escaping () -> String?, now: @escaping () -> Date = Date.init) {
+    public init(
+        source: ClipboardSource, store: ClipboardHistoryStore, secureInput: @escaping () -> Bool,
+        frontmostApp: @escaping () -> String?, now: @escaping () -> Date = Date.init
+    ) {
         self.source = source
         self.store = store
         self.secureInput = secureInput
@@ -180,7 +184,9 @@ public final class ClipboardRecorder {
             return preparing.outcome
         case let .text(text):
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .blank }
-            guard text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength else { return .tooLong }
+            guard text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength else {
+                return .tooLong
+            }
             newestSeen = count
             return store.record(text, at: date ?? now(), limit: limit) ? .recorded : .same
         }

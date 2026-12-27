@@ -2,8 +2,10 @@ import AllInOneIMECore
 import Foundation
 
 enum MagicKeyNames {
-    private static let bases = ["~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8",
-                                "(": "9", ")": "0", "_": "-", "+": "="]
+    private static let bases = [
+        "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8",
+        "(": "9", ")": "0", "_": "-", "+": "=",
+    ]
 
     static func spoken(_ symbol: String) -> String {
         switch symbol {

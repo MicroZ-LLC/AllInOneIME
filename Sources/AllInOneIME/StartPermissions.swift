@@ -18,8 +18,10 @@ enum StartPermission: CaseIterable {
     var purpose: String {
         switch self {
         case .accessibility:
-            return tr("读取选中的文字给命令用，把结果放回原处，让面板用到的按键不传给 App，并把面板放在光标旁。",
-                      "Reads the selected text for commands, puts results in place of it, keeps the keys a panel takes from the app, and places the panel at the caret.")
+            return tr(
+                "读取选中的文字给命令用，把结果放回原处，让面板用到的按键不传给 App，并把面板放在光标旁。",
+                "Reads the selected text for commands, puts results in place of it, keeps the keys a panel takes from the app, and places the panel at the caret."
+            )
         case .notifications:
             return tr("不是必需的，但 agent 或脚本做完时会通知你。", "Not required, but you get a note when an agent or a script finishes.")
         }
@@ -56,15 +58,18 @@ enum StartPermissions {
     }
 
     static func settingsURL(for permission: StartPermission) -> URL {
-        let address = switch permission {
-        case .accessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        case .notifications: "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
-        }
+        let address =
+            switch permission {
+            case .accessibility: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+            case .notifications: "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+            }
         return URL(string: address) ?? URL(fileURLWithPath: "/System/Applications/System Settings.app")
     }
 
-    static func status(accessibilityTrusted: Bool,
-                       notifications: StartPermissionStatus) -> [StartPermission: StartPermissionStatus] {
+    static func status(
+        accessibilityTrusted: Bool,
+        notifications: StartPermissionStatus
+    ) -> [StartPermission: StartPermissionStatus] {
         [.accessibility: accessibilityTrusted ? .granted : .notDetermined, .notifications: notifications]
     }
 

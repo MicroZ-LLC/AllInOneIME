@@ -73,9 +73,14 @@ private struct SettingsSidebarWidth: ViewModifier, Animatable {
         let draggable = fullness == 1
         content
             .background(SettingsSidebarSplitItem(draggable: draggable, width: full))
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if draggable, range.contains($0) { dragged($0) } }
-            .navigationSplitViewColumnWidth(min: draggable ? range.lowerBound : width, ideal: width,
-                                            max: draggable ? range.upperBound : width)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                if draggable, range.contains($0) { dragged($0) }
+            }
+            .navigationSplitViewColumnWidth(
+                min: draggable ? range.lowerBound : width, ideal: width,
+                max: draggable ? range.upperBound : width)
     }
 }
 
@@ -108,7 +113,8 @@ private struct SettingsSidebarSplitItem: NSViewRepresentable {
         var split: (view: NSSplitView, sidebar: NSSplitViewItem)? {
             for view in sequence(first: self as NSView, next: \.superview) {
                 guard let view = view as? NSSplitView, let controller = view.delegate as? NSSplitViewController,
-                      let sidebar = controller.splitViewItems.first else { continue }
+                    let sidebar = controller.splitViewItems.first
+                else { continue }
                 return (view, sidebar)
             }
             return nil
@@ -164,9 +170,13 @@ struct SettingsSidebarSearch: View {
                     return .handled
                 }
             if !sidebar.query.isEmpty {
-                Button { sidebar.query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .accessibilityLabel(tr("清除搜索", "Clear the search"))
+                Button {
+                    sidebar.query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .accessibilityLabel(tr("清除搜索", "Clear the search"))
             }
         }
         .modifier(SettingsSearchCapsule())
@@ -315,7 +325,9 @@ struct SettingsSidebarToggle: View {
     @ObservedObject var sidebar: SettingsSidebarModel
 
     var body: some View {
-        Button { sidebar.toggle() } label: {
+        Button {
+            sidebar.toggle()
+        } label: {
             Image(systemName: "sidebar.left").font(.system(size: 15)).frame(width: 24, height: 20)
         }
         .buttonStyle(.accessoryBar)

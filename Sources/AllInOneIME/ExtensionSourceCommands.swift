@@ -73,7 +73,8 @@ enum ExtensionSourceCommands {
             printError(addUsage)
             return 2
         }
-        var source = ExtensionSource(url: url, path: options.values["--path"], branch: options.values["--branch"], pin: options.values["--pin"])
+        var source = ExtensionSource(
+            url: url, path: options.values["--path"], branch: options.values["--branch"], pin: options.values["--pin"])
         do {
             source.url = try ExtensionSources.validate(url)
             let config = try Config.load(from: options.configURL)
@@ -88,7 +89,8 @@ enum ExtensionSourceCommands {
             }
             let statuses = ExtensionSourceStatus.load(from: options.root.appendingPathComponent(ExtensionSources.statusFileName))
             if config.extensionSources.contains(where: { $0.url == source.url }), ExtensionSources.isTrusted(source, statuses[source.url]),
-               statuses[source.url]?.fastForward != false {
+                statuses[source.url]?.fastForward != false
+            {
                 throw ExtensionSourceError.alreadyAdded
             }
             let manager = manager(options)
@@ -105,10 +107,11 @@ enum ExtensionSourceCommands {
             var others = config
             let own = ExtensionSources.comparable(ExtensionSources.bundleFolder(for: source, root: options.root).path)
             others.extensionFolders.removeAll { ExtensionSources.comparable($0) == own }
-            let review = ExtensionSourceReview.make(bundleFolder: path.isEmpty ? staged.folder : staged.folder.appendingPathComponent(path),
-                                                    path: path, url: source.url, commit: staged.status.commit,
-                                                    commitDate: staged.status.commitDate, config: others, plugins: PluginStore.load().0,
-                                                    found: LiveExtensions.found, repository: staged.folder)
+            let review = ExtensionSourceReview.make(
+                bundleFolder: path.isEmpty ? staged.folder : staged.folder.appendingPathComponent(path),
+                path: path, url: source.url, commit: staged.status.commit,
+                commitDate: staged.status.commitDate, config: others, plugins: PluginStore.load().0,
+                found: LiveExtensions.found, repository: staged.folder)
             UIText.choice = "en"
             review.summary(describe: { UIText.describe($0, file: $1) }).forEach { print($0) }
             guard review.bundle != nil else {
@@ -136,10 +139,12 @@ enum ExtensionSourceCommands {
             var approved: [String] = []
             try Config.change(at: options.configURL) { config in
                 let before = config.completionSources
-                config.approveAddedSource(source.url, extensions: commands, root: options.root, digest: { command in
-                    if read == nil { read = .some(ExtensionDigest.of(command, root: options.root)) }
-                    return read ?? nil
-                })
+                config.approveAddedSource(
+                    source.url, extensions: commands, root: options.root,
+                    digest: { command in
+                        if read == nil { read = .some(ExtensionDigest.of(command, root: options.root)) }
+                        return read ?? nil
+                    })
                 approved = commands.filter { command in
                     let key = CompletionSourceKey(extension: command)
                     let now = config.completionSources.first { $0.plugin == key.plugin && $0.source == key.source }
@@ -188,7 +193,9 @@ enum ExtensionSourceCommands {
                 if checked.updates.isEmpty {
                     print("\(name): up to date at \(updated.shortCommit ?? "?")")
                 } else {
-                    print("\(name): \(status.shortCommit ?? "?") → \(updated.shortCommit ?? "?") (\(checked.updates.count) commit\(checked.updates.count == 1 ? "" : "s"))")
+                    print(
+                        "\(name): \(status.shortCommit ?? "?") → \(updated.shortCommit ?? "?") (\(checked.updates.count) commit\(checked.updates.count == 1 ? "" : "s"))"
+                    )
                     for commit in checked.updates { print("  \(commit.shortSHA) \(commit.subject) — \(commit.author)") }
                 }
                 statuses = manager.statuses()
@@ -227,22 +234,36 @@ enum ExtensionSourceCommands {
         (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         let plugins = PluginStore.load().0
         let statuses = ExtensionSourceStatus.load(from: options.root.appendingPathComponent(ExtensionSources.statusFileName))
-        let unreviewed = Set(ExtensionSources.untrustedFolders(in: config, statuses: statuses, root: options.root).map(ExtensionSources.comparable))
-        let index = ExtensionStore.load(ExtensionSources.loadFolders(config, found: LiveExtensions.found, statuses: statuses, root: options.root))
+        let unreviewed = Set(
+            ExtensionSources.untrustedFolders(in: config, statuses: statuses, root: options.root).map(ExtensionSources.comparable))
+        let index = ExtensionStore.load(
+            ExtensionSources.loadFolders(config, found: LiveExtensions.found, statuses: statuses, root: options.root))
         let enabled = index.enabled(config.disabledExtensions)
         let enabledSnippets = index.enabledSnippets(config.disabledExtensions)
-        let catalog = Command.catalog(config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets, absent: config.absentAddons)
-        let names = Dictionary(catalog.compactMap { command in command.script.map { ($0.id, command.name) } },
-                               uniquingKeysWith: { first, _ in first })
-        let hidden = Dictionary(Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets, absent: config.absentAddons)
+        let catalog = Command.catalog(
+            config.customCommands, plugins: plugins, scripts: enabled, snippets: enabledSnippets, absent: config.absentAddons)
+        let names = Dictionary(
+            catalog.compactMap { command in command.script.map { ($0.id, command.name) } },
+            uniquingKeysWith: { first, _ in first })
+        let hidden = Dictionary(
+            Command.hiddenScripts(
+                enabled, custom: config.customCommands, plugins: plugins, snippets: enabledSnippets, absent: config.absentAddons
+            )
             .map { ($0.script.id, ScriptCommand.Problem.nameTaken($0.script.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
-        let snippetNames = Dictionary(catalog.compactMap { command -> (String, String)? in
-            guard command.kind == .snippet, let bundle = command.bundle, let custom = command.custom else { return nil }
-            return (bundle + "/" + custom.name, command.name)
-        }, uniquingKeysWith: { first, _ in first })
-        let hiddenSnippets = Dictionary(Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins, absent: config.absentAddons)
-            .map { ($0.snippet.id, ScriptCommand.Problem.nameTaken($0.snippet.name, by: $0.owner)) }, uniquingKeysWith: { first, _ in first })
-        let sources = config.extensionSources.map { ($0.url, ExtensionSources.comparable(ExtensionSources.bundleFolder(for: $0, root: options.root).path)) }
+        let snippetNames = Dictionary(
+            catalog.compactMap { command -> (String, String)? in
+                guard command.kind == .snippet, let bundle = command.bundle, let custom = command.custom else { return nil }
+                return (bundle + "/" + custom.name, command.name)
+            }, uniquingKeysWith: { first, _ in first })
+        let hiddenSnippets = Dictionary(
+            Command.hiddenSnippets(
+                enabledSnippets, scripts: enabled, custom: config.customCommands, plugins: plugins, absent: config.absentAddons
+            )
+            .map { ($0.snippet.id, ScriptCommand.Problem.nameTaken($0.snippet.name, by: $0.owner)) },
+            uniquingKeysWith: { first, _ in first })
+        let sources = config.extensionSources.map {
+            ($0.url, ExtensionSources.comparable(ExtensionSources.bundleFolder(for: $0, root: options.root).path))
+        }
         func origin(_ directory: URL) -> String {
             let folder = ExtensionSources.comparable(directory.path)
             return sources.first { $0.1 == folder }?.0 ?? ExtensionStore.abbreviated(directory.path)
@@ -250,7 +271,9 @@ enum ExtensionSourceCommands {
         for command in index.commands {
             let shown = config.commandPrefix + (names[command.id] ?? command.name)
             var note = ""
-            if !enabled.contains(command) { note = "  [off]" } else if let problem = hidden[command.id] {
+            if !enabled.contains(command) {
+                note = "  [off]"
+            } else if let problem = hidden[command.id] {
                 note = "  [left out: " + UIText.describe(problem, file: command.file) + "]"
             } else if command.hidesFromCommandList(config.hiddenFromCommandList) {
                 note = config.triggered("  [not in the @ list: suggestions only]")
@@ -262,13 +285,17 @@ enum ExtensionSourceCommands {
             let folder = index.bundles.first { $0.name == snippet.bundle }?.folder
             let manifest = (folder ?? URL(fileURLWithPath: "/")).appendingPathComponent(ExtensionBundle.manifestName)
             var note = ""
-            if !enabledSnippets.contains(snippet) { note = "  [off]" } else if let problem = hiddenSnippets[snippet.id] {
+            if !enabledSnippets.contains(snippet) {
+                note = "  [off]"
+            } else if let problem = hiddenSnippets[snippet.id] {
                 note = "  [left out: " + UIText.describe(problem, file: manifest) + "]"
             }
             print("\(shown)\tsnippet\t\(folder.map(origin) ?? snippet.bundle)\(note)")
         }
         for folder in unreviewed.sorted() {
-            print("skipped\t\(ExtensionStore.abbreviated(folder))\tan extension source's folder that isn't reviewed here (--add-source to review it)")
+            print(
+                "skipped\t\(ExtensionStore.abbreviated(folder))\tan extension source's folder that isn't reviewed here (--add-source to review it)"
+            )
         }
         for skipped in index.skipped {
             print("skipped\t\(ExtensionStore.abbreviated(skipped.file.path))\t" + UIText.describe(skipped.problem, file: skipped.file))

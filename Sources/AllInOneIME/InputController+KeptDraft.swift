@@ -29,7 +29,8 @@ extension AllInOneIMEInputController {
             } else if services.secureInputActive() {
                 dropKeptDraft("secure input is on")
             } else if let left = keeper.caret, let now = client?.selectedRange(), left.location != NSNotFound,
-                      now.location != NSNotFound, !NSEqualRanges(left, now) {
+                now.location != NSNotFound, !NSEqualRanges(left, now)
+            {
                 dropKeptDraft("the caret is elsewhere: another field of the app")
             } else if keeper.needsKnownCaret(fieldApp(field.app)), !keeper.caretIsKnownAndSame(as: client?.selectedRange()) {
                 dropKeptDraft("no element is told and the caret is not known to be the same")
@@ -188,7 +189,8 @@ final class DraftKeeper {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let controller = box.value, controller.fieldSession == session,
-                          let typing = self.typing, typing.by === box else { return }
+                        let typing = self.typing, typing.by === box
+                    else { return }
                     self.typing?.told = true
                     self.typing?.element = read.field
                     self.typing?.pane = pane
@@ -204,8 +206,10 @@ final class DraftKeeper {
     private func watchField(of controller: AllInOneIMEInputController) {
         guard let typing, let element = typing.element, typing.by.value === controller else { return }
         watching += 1
-        askAgain(Watch(token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element,
-                       front: typing.front, app: typing.app))
+        askAgain(
+            Watch(
+                token: watching, by: WeakBox(controller), session: controller.fieldSession, element: element,
+                front: typing.front, app: typing.app))
     }
 
     private struct Watch: Sendable {
@@ -219,7 +223,8 @@ final class DraftKeeper {
 
     private func live(_ watch: Watch) -> AllInOneIMEInputController? {
         guard watch.token == watching, let controller = watch.by.value, controller.fieldSession == watch.session,
-              controller.composer.isComposing, !controller.session.keepsDraft else { return nil }
+            controller.composer.isComposing, !controller.session.keepsDraft
+        else { return nil }
         return controller
     }
 
@@ -247,7 +252,8 @@ final class DraftKeeper {
 
     func elementTypedIn(by controller: AllInOneIMEInputController) -> TypedIn? {
         guard let typing, typing.by.value === controller, typing.session == controller.fieldSession, typing.told,
-              typing.element?.secure != true else { return nil }
+            typing.element?.secure != true
+        else { return nil }
         return TypedIn(identity: typing.element, pane: typing.pane, noElement: typing.noElement, front: typing.front)
     }
 
@@ -325,13 +331,15 @@ final class DraftKeeper {
                         return controller.dropKeptDraft("no element is told and the caret is not known to be the same")
                     }
                     guard now.field == self.element, now.field != nil || silent && self.readers.trusted(),
-                          now.field?.secure != true, !controller.services.secureInputActive() else {
+                        now.field?.secure != true, !controller.services.secureInputActive()
+                    else {
                         return controller.dropKeptDraft("another element has the focus, or none told")
                     }
                     let keptCaret = self.caret
                     self.forget()
-                    self.typing = Typing(by: box, session: controller.fieldSession, told: true, element: now.field, pane: pane,
-                                         noElement: !now.told, app: app, front: self.readers.frontmostProcess())
+                    self.typing = Typing(
+                        by: box, session: controller.fieldSession, told: true, element: now.field, pane: pane,
+                        noElement: !now.told, app: app, front: self.readers.frontmostProcess())
                     controller.showKeptDraft(client: held.value)
                     controller.tellField(now, in: app, caret: keptCaret)
                     self.watchField(of: controller)
@@ -347,7 +355,8 @@ final class DraftKeeper {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard draft == self.keeping, let controller = box.value, controller.fieldSession == session,
-                          let kept = self.element, let now, now != kept else { return }
+                        let kept = self.element, let now, now != kept
+                    else { return }
                     if let told = now.process, let own = kept.process, told != own { return }
                     self.drop("another field took the focus")
                 }
@@ -359,12 +368,15 @@ final class DraftKeeper {
         guard observers.isEmpty else { return }
         let distributed = readers.distributed
         observers = MacAway.observe(distributed: distributed) { DraftKeeper.shared.drop($0) }
-        observers.append(distributed.addObserver(forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
-                                                 object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated {
-                let keeper = DraftKeeper.shared
-                if !keeper.readers.sourceIsOurs() { keeper.drop("another input source selected") }
-            }
-        })
+        observers.append(
+            distributed.addObserver(
+                forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
+                object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated {
+                    let keeper = DraftKeeper.shared
+                    if !keeper.readers.sourceIsOurs() { keeper.drop("another input source selected") }
+                }
+            })
     }
 }

@@ -65,9 +65,10 @@ enum PageContextReader {
 
     private static func releaseLeftOver(_ pids: [pid_t], looks: Int) {
         let apps = AllInOneIMEInputController.chromiumApps
-        let found = LeftOverPages(pids.filter { !owned.contains($0) }, app: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
-                                  wakes: { apps.wakesWithEnhancedUserInterface($0) || ChatAppReaders.wakes($0) },
-                                  unsettled: { apps.isUnsettled($0) }, inUse: wantedNow)
+        let found = LeftOverPages(
+            pids.filter { !owned.contains($0) }, app: { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier },
+            wakes: { apps.wakesWithEnhancedUserInterface($0) || ChatAppReaders.wakes($0) },
+            unsettled: { apps.isUnsettled($0) }, inUse: wantedNow)
         boundCalls()
         for pid in found.off {
             _ = turnOff(pid)
@@ -112,7 +113,11 @@ enum PageContextReader {
 
     private static func remember() {
         let on = owned.union(leftOver)
-        if on.isEmpty { UserDefaults.standard.removeObject(forKey: ownedKey) } else { UserDefaults.standard.set(on.map(Int.init), forKey: ownedKey) }
+        if on.isEmpty {
+            UserDefaults.standard.removeObject(forKey: ownedKey)
+        } else {
+            UserDefaults.standard.set(on.map(Int.init), forKey: ownedKey)
+        }
     }
 
     static func runningPID(_ app: String) -> pid_t? {
@@ -133,7 +138,8 @@ enum PageContextReader {
         var web: AXUIElement?
         while true {
             focused = try checkedFocus(app, expected: windowFocus)
-            web = focused.flatMap { outermostWebArea(above: $0, deadline: deadline) }
+            web =
+                focused.flatMap { outermostWebArea(above: $0, deadline: deadline) }
                 ?? element(app, kAXFocusedWindowAttribute).flatMap { find("AXWebArea", in: $0, deadline: deadline) }
             if let web, !children(web).isEmpty { break }
             guard Date().addingTimeInterval(0.3) < deadline else { return nil }
@@ -171,23 +177,30 @@ enum PageContextReader {
         let windowTitle = windowFocus != nil ? window.flatMap { string($0, kAXTitleAttribute) } : nil
         let title = FrontWindowNodes.pageTitle(web: string(web, kAXTitleAttribute), window: windowTitle)
         var whole: (node: PageNode?, count: Int, ended: String) = (nil, 0, "none")
-        let context = PageContext.make(page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection,
-                                       viewport: viewport) { hops in
+        let context = PageContext.make(
+            page: page, url: string(web, "AXURL") ?? "", title: title, selection: selection,
+            viewport: viewport
+        ) { hops in
             whole = self.whole(hops, web: web, focusPath: focusPath, deadline: deadline)
             return whole.node
         }
         _ = try checkedFocus(app, expected: windowFocus ?? focused)
         let ended = snapshot.cutShort ?? "all read", focus = focusPath.isEmpty ? "not in the page" : "in the page"
-        log.notice("page context: \(snapshot.count) elements read in \(milliseconds, privacy: .public) ms (\(ended, privacy: .public)), focus \(focus, privacy: .public), thread \(context.thread?.count ?? 0) chars, read whole: \(whole.count) elements (\(whole.ended, privacy: .public))")
+        log.notice(
+            "page context: \(snapshot.count) elements read in \(milliseconds, privacy: .public) ms (\(ended, privacy: .public)), focus \(focus, privacy: .public), thread \(context.thread?.count ?? 0) chars, read whole: \(whole.count) elements (\(whole.ended, privacy: .public))"
+        )
         return context
     }
 
-    private static func whole(_ hops: Int, web: AXUIElement, focusPath: [AXUIElement],
-                              deadline: Date) -> (node: PageNode?, count: Int, ended: String) {
+    private static func whole(
+        _ hops: Int, web: AXUIElement, focusPath: [AXUIElement],
+        deadline: Date
+    ) -> (node: PageNode?, count: Int, ended: String) {
         guard hops <= focusPath.count else { return (nil, 0, "none") }
         let element = hops == focusPath.count ? web : focusPath[hops]
-        var full = Snapshot(focusPath: focusPath, focused: focusPath.first, pointer: nil, viewport: nil,
-                            deadline: min(deadline, Date().addingTimeInterval(wholeBudget)))
+        var full = Snapshot(
+            focusPath: focusPath, focused: focusPath.first, pointer: nil, viewport: nil,
+            deadline: min(deadline, Date().addingTimeInterval(wholeBudget)))
         let node = full.node(element)
         return (node, full.count, full.cutShort ?? "all read")
     }
@@ -215,9 +228,12 @@ enum PageContextReader {
         var count = 0
         var cutShort: String?
         static let limit = PageContextReader.elementLimit
-        static let names = [kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
-                            kAXValueAttribute, "AXPlaceholderValue", "AXDOMIdentifier", "AXInvalid", "AXRequired",
-                            kAXPositionAttribute, kAXSizeAttribute] as [CFString]
+        static let names =
+            [
+                kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
+                kAXValueAttribute, "AXPlaceholderValue", "AXDOMIdentifier", "AXInvalid", "AXRequired",
+                kAXPositionAttribute, kAXSizeAttribute,
+            ] as [CFString]
 
         mutating func node(_ element: AXUIElement) -> PageNode {
             count += 1
@@ -238,21 +254,27 @@ enum PageContextReader {
                 return (all[index] as? String) == "true"
             }
             var frame: CGRect?
-            if all.count > 10, CFGetTypeID(all[9] as CFTypeRef) == AXValueGetTypeID(), CFGetTypeID(all[10] as CFTypeRef) == AXValueGetTypeID() {
-                let position = unsafeDowncast(all[9] as CFTypeRef, to: AXValue.self), extent = unsafeDowncast(all[10] as CFTypeRef, to: AXValue.self)
+            if all.count > 10, CFGetTypeID(all[9] as CFTypeRef) == AXValueGetTypeID(),
+                CFGetTypeID(all[10] as CFTypeRef) == AXValueGetTypeID()
+            {
+                let position = unsafeDowncast(all[9] as CFTypeRef, to: AXValue.self),
+                    extent = unsafeDowncast(all[10] as CFTypeRef, to: AXValue.self)
                 var origin = CGPoint.zero, size = CGSize.zero
                 if AXValueGetType(position) == .cgPoint, AXValueGetType(extent) == .cgSize,
-                   AXValueGetValue(position, .cgPoint, &origin), AXValueGetValue(extent, .cgSize, &size) {
+                    AXValueGetValue(position, .cgPoint, &origin), AXValueGetValue(extent, .cgSize, &size)
+                {
                     frame = CGRect(origin: origin, size: size)
                 }
             }
-            var node = PageNode(role: text(0) ?? "", subrole: text(1), label: nil, value: nil, placeholder: text(5),
-                                domID: text(6), invalid: flag(7), required: flag(8),
-                                focused: focused.map { CFEqual($0, element) } ?? false,
-                                pointer: pointer.map { CFEqual($0, element) } ?? false, frame: frame)
+            var node = PageNode(
+                role: text(0) ?? "", subrole: text(1), label: nil, value: nil, placeholder: text(5),
+                domID: text(6), invalid: flag(7), required: flag(8),
+                focused: focused.map { CFEqual($0, element) } ?? false,
+                pointer: pointer.map { CFEqual($0, element) } ?? false, frame: frame)
             if !node.isPassword { node.value = text(4) }
             if node.isField {
-                node.label = text(2) ?? PageContextReader.element(element, "AXTitleUIElement").flatMap { string($0, kAXValueAttribute) }
+                node.label =
+                    text(2) ?? PageContextReader.element(element, "AXTitleUIElement").flatMap { string($0, kAXValueAttribute) }
                     ?? text(3) ?? node.placeholder
                 return node
             }
@@ -264,7 +286,8 @@ enum PageContextReader {
                     break
                 }
                 let onFocusPath = focusPath.contains { CFEqual($0, child) }
-                if !onFocusPath, let viewport, let frame = PageContextReader.frame(child), frame.height <= 1 || !frame.intersects(viewport) {
+                if !onFocusPath, let viewport, let frame = PageContextReader.frame(child), frame.height <= 1 || !frame.intersects(viewport)
+                {
                     node.children.append(PageNode(role: "", frame: frame))
                     continue
                 }
@@ -277,7 +300,8 @@ enum PageContextReader {
     static func element(_ element: AXUIElement, _ name: String) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success, let value,
-              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+            CFGetTypeID(value) == AXUIElementGetTypeID()
+        else { return nil }
         return (unsafeDowncast(value, to: AXUIElement.self))
     }
 
@@ -301,8 +325,9 @@ enum PageContextReader {
     static func frame(_ element: AXUIElement) -> CGRect? {
         var position: CFTypeRef?, size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
-              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
-              let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+            AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
+            let position, let size, CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
+        else { return nil }
         var origin = CGPoint.zero, extent = CGSize.zero
         AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &origin)
         AXValueGetValue(unsafeDowncast(size, to: AXValue.self), .cgSize, &extent)

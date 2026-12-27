@@ -63,7 +63,8 @@ enum CommandUsageStore {
         let renamed = UserDefaults.standard.bool(forKey: renamedKey)
         UserDefaults.standard.set(true, forKey: renamedKey)
         guard let data = UserDefaults.standard.data(forKey: key),
-              var usage = try? JSONDecoder().decode(CommandUsage.self, from: data) else { return CommandUsage() }
+            var usage = try? JSONDecoder().decode(CommandUsage.self, from: data)
+        else { return CommandUsage() }
         if !renamed {
             usage.migrateRenamed(from: "claude", to: "agent")
             if let data = try? JSONEncoder().encode(usage) { UserDefaults.standard.set(data, forKey: key) }

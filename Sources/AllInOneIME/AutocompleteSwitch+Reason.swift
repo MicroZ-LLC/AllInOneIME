@@ -17,7 +17,8 @@ extension AutocompleteSwitch {
     }
 
     private static var signInItem: NSMenuItem {
-        let item = NSMenuItem(title: tr("登录…", "Sign In…"), action: #selector(AllInOneIMEInputController.signInForAutocomplete(_:)), keyEquivalent: "")
+        let item = NSMenuItem(
+            title: tr("登录…", "Sign In…"), action: #selector(AllInOneIMEInputController.signInForAutocomplete(_:)), keyEquivalent: "")
         item.indentationLevel = 1
         return item
     }

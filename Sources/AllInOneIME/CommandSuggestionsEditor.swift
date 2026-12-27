@@ -43,17 +43,24 @@ struct SuggestionSourceForm: View {
             .font(.body.monospaced())
         TextField(tr("程序", "Program"), text: $commandLine, prompt: Text("~/bin/jira-list"))
             .font(.body.monospaced())
-        Text(tr("不带参数运行时打印全部条目：每行「匹配⇥标题⇥网址」（标题、网址可以不写），或者插件那样的 JSON。打了前缀，光标下面就列出对得上的行，Tab 插入。不经过 shell（要 shell 就写 zsh -c …）；参数里有空格时用引号。",
-                "Run with no input, it prints every item: a line each, \"match⇥title⇥url\" (title and url optional), or the plugins' JSON. Type the prefix and the rows that match show under the caret; Tab inserts. Never through a shell (for one, write zsh -c …); quote arguments with spaces."))
-            .font(.caption).foregroundStyle(.secondary)
+        Text(
+            tr(
+                "不带参数运行时打印全部条目：每行「匹配⇥标题⇥网址」（标题、网址可以不写），或者插件那样的 JSON。打了前缀，光标下面就列出对得上的行，Tab 插入。不经过 shell（要 shell 就写 zsh -c …）；参数里有空格时用引号。",
+                "Run with no input, it prints every item: a line each, \"match⇥title⇥url\" (title and url optional), or the plugins' JSON. Type the prefix and the rows that match show under the caret; Tab inserts. Never through a shell (for one, write zsh -c …); quote arguments with spaces."
+            )
+        )
+        .font(.caption).foregroundStyle(.secondary)
         Toggle(tr("边打边查（把前缀后面打的字交给程序）", "Look up as you type (what you type after the prefix goes to the program)"), isOn: $query)
         if query {
             Stepper(value: $queryMinChars, in: 1...32) {
                 Text(tr("从第 \(queryMinChars) 个字开始查", "From character \(queryMinChars) on"))
             }
-            Text(tr("前缀后面打的字作为一个参数给程序：写在命令里 {input} 的位置，没写就放在最后。",
-                    "What you type after the prefix goes to the program as one argument: where {input} is in the command, else last."))
-                .font(.caption).foregroundStyle(.secondary)
+            Text(
+                tr(
+                    "前缀后面打的字作为一个参数给程序：写在命令里 {input} 的位置，没写就放在最后。",
+                    "What you type after the prefix goes to the program as one argument: where {input} is in the command, else last.")
+            )
+            .font(.caption).foregroundStyle(.secondary)
         }
         Picker(tr("刷新", "Refresh"), selection: $refresh) {
             ForEach(refreshChoices, id: \.self) { choice in
@@ -72,26 +79,35 @@ struct SuggestionSourceForm: View {
         DisclosureGroup(tr("高级", "Advanced"), isExpanded: $advanced) {
             PlainTextEditor(text: $insert, label: tr("插入模板", "Insert templates"))
                 .frame(minHeight: 70)
-            Text(tr("和插件的 insert 一样：default（一般 App）、chat（聊天 App 和浏览器）、terminal（终端和代码编辑器，只插入匹配）；每个是一个模板或依次尝试的一组，变量有 {match} {arg} {title} {url}。",
-                    "As a plugin's insert: default (ordinary apps), chat (chat apps and browsers), terminal (terminals and code editors: the match only); each a template or a list tried in turn, with {match} {arg} {title} {url}."))
-                .font(.caption).foregroundStyle(.secondary)
+            Text(
+                tr(
+                    "和插件的 insert 一样：default（一般 App）、chat（聊天 App 和浏览器）、terminal（终端和代码编辑器，只插入匹配）；每个是一个模板或依次尝试的一组，变量有 {match} {arg} {title} {url}。",
+                    "As a plugin's insert: default (ordinary apps), chat (chat apps and browsers), terminal (terminals and code editors: the match only); each a template or a list tried in turn, with {match} {arg} {title} {url}."
+                )
+            )
+            .font(.caption).foregroundStyle(.secondary)
         }
         if let missingProgram {
-            Label(tr("这台 Mac 上找不到 \(missingProgram)：装好之前，这个来源会显示出错。",
-                     "\(missingProgram) isn't on this Mac: until it is, this source shows an error."),
-                  systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(.orange)
+            Label(
+                tr(
+                    "这台 Mac 上找不到 \(missingProgram)：装好之前，这个来源会显示出错。",
+                    "\(missingProgram) isn't on this Mac: until it is, this source shows an error."),
+                systemImage: "exclamationmark.triangle"
+            )
+            .font(.caption).foregroundStyle(.orange)
         }
     }
 
     private var insertChoice: Binding<InsertChoice> {
-        Binding(get: {
-            guard case let .some(parsed) = Self.parse(insert) else { return .own }
-            return CustomCommand.InsertPreset(parsed).map(InsertChoice.preset) ?? .own
-        }, set: { choice in
-            guard case let .preset(preset) = choice else { return }
-            insert = Self.text(preset.insert ?? CustomCommand.InsertPreset.defaultInsert)
-        })
+        Binding(
+            get: {
+                guard case let .some(parsed) = Self.parse(insert) else { return .own }
+                return CustomCommand.InsertPreset(parsed).map(InsertChoice.preset) ?? .own
+            },
+            set: { choice in
+                guard case let .preset(preset) = choice else { return }
+                insert = Self.text(preset.insert ?? CustomCommand.InsertPreset.defaultInsert)
+            })
     }
 
     static func every(_ refresh: String) -> String {
@@ -108,7 +124,7 @@ struct SuggestionSourceForm: View {
 
     static func text(_ insert: AIConfig.JSONValue?) -> String {
         guard let insert, let object = try? JSONSerialization.jsonObject(with: Data(insert.json.utf8)),
-              let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         else { return "" }
         return String(decoding: data, as: UTF8.self)
     }

@@ -11,7 +11,9 @@ public enum GhostPlacement {
         return caret == nil ? (line, line.minX) : nil
     }
 
-    public static func frame(size: CGSize, caret: CGRect, visible: CGRect?, field: CGRect?, chrome: CGFloat, minimumText: CGFloat) -> CGRect? {
+    public static func frame(size: CGSize, caret: CGRect, visible: CGRect?, field: CGRect?, chrome: CGFloat, minimumText: CGFloat)
+        -> CGRect?
+    {
         let x = caret.maxX + 1
         var right = visible?.maxX ?? x + size.width
         if let field, field.insetBy(dx: -2, dy: -2).contains(CGPoint(x: caret.midX, y: caret.midY)) { right = min(right, field.maxX) }

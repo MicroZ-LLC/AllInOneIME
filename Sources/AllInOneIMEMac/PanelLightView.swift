@@ -74,7 +74,8 @@ public final class PanelLightView: NSView {
     public func show(_ next: Place, in area: NSRect, typed text: String, moves: Bool) {
         let previous = place, sameArea = frame == area, change = text.hashValue
         guard previous != next || shownText != change || !sameArea || self.moves != moves else { return }
-        let glides = moves && sameArea && previous.map { abs($0.caret.midX - next.caret.midX) < 60 && $0.caret.midY == next.caret.midY } == true
+        let glides =
+            moves && sameArea && previous.map { abs($0.caret.midX - next.caret.midX) < 60 && $0.caret.midY == next.caret.midY } == true
         let pulses = moves && shownText != change
         (place, shownText, self.moves) = (next, change, moves)
         CATransaction.begin()
@@ -214,7 +215,8 @@ public final class PanelLightView: NSView {
     }
 
     private func start(_ drift: CALayer, speed: Double) {
-        let width = PanelLightPictures.tile.width, stopped = drift.value(forKeyPath: "sublayerTransform.translation.x") as? CGFloat ?? -width
+        let width = PanelLightPictures.tile.width,
+            stopped = drift.value(forKeyPath: "sublayerTransform.translation.x") as? CGFloat ?? -width
         let move = CABasicAnimation(keyPath: "sublayerTransform.translation.x")
         move.fromValue = -width
         move.toValue = 0
@@ -231,7 +233,8 @@ public final class PanelLightView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for drift in drifts {
-            drift.sublayerTransform = drift.presentation()?.sublayerTransform ?? CATransform3DMakeTranslation(-PanelLightPictures.tile.width, 0, 0)
+            drift.sublayerTransform =
+                drift.presentation()?.sublayerTransform ?? CATransform3DMakeTranslation(-PanelLightPictures.tile.width, 0, 0)
             drift.removeAnimation(forKey: "drift")
         }
         motes.forEach { $0.stop() }

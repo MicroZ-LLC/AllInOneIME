@@ -52,8 +52,10 @@ enum QuestionHistoryStore {
         queue(shown) { done in QuestionHistory.updateLater(at: url, change) { done($0.map(\.setAside)) } }
     }
 
-    private static func queue(_ shown: QuestionHistory,
-                              _ write: (@escaping @Sendable (Result<String?, Error>) -> Void) -> Void) {
+    private static func queue(
+        _ shown: QuestionHistory,
+        _ write: (@escaping @Sendable (Result<String?, Error>) -> Void) -> Void
+    ) {
         loaded = (modificationDate(), shown)
         pending += 1
         writes.enter()
@@ -189,7 +191,9 @@ enum QuestionHistoryStore {
             if case let .failure(error) = outcome { failure = kind(of: error) }
             if failure == nil, !kept.isEmpty {
                 do { try QuestionHistory(entries: kept).write(to: url) } catch {
-                    log.error("recent questions: those asked with Remember on again couldn't be written back (\(kind(of: error), privacy: .public))")
+                    log.error(
+                        "recent questions: those asked with Remember on again couldn't be written back (\(kind(of: error), privacy: .public))"
+                    )
                 }
             }
             told(failure)
@@ -197,10 +201,13 @@ enum QuestionHistoryStore {
         }
         guard let since else { return QuestionHistory.clearLater(at: url) { finish($0, []) } }
         let asked = Locked<[QuestionHistory.Entry]>(initialState: [])
-        QuestionHistory.updateLater(at: url, { history in
-            asked.withLock { $0 = history.entries.filter { $0.date >= since } }
-            history = QuestionHistory()
-        }) { outcome in
+        QuestionHistory.updateLater(
+            at: url,
+            { history in
+                asked.withLock { $0 = history.entries.filter { $0.date >= since } }
+                history = QuestionHistory()
+            }
+        ) { outcome in
             switch outcome {
             case .success: finish(.success(()), asked.withLock { $0 })
             case .failure: finish(Result { _ = try QuestionHistory().write(to: url) }, [])
@@ -216,7 +223,8 @@ enum QuestionHistoryStore {
             if launch.settled { current.switchSettled = true }
         }
         if let failure {
-            log.error("recent questions: they couldn't be deleted (\(failure, privacy: .public)); shown and kept by nothing until a later try")
+            log.error(
+                "recent questions: they couldn't be deleted (\(failure, privacy: .public)); shown and kept by nothing until a later try")
             current.failed = true
         } else {
             (current.deleted, current.failed) = (true, false)

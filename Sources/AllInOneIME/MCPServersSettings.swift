@@ -22,10 +22,14 @@ struct MCPServersSection: View {
         } header: {
             SectionTitle(tr("MCP 服务器", "MCP Servers"), icon: CommandIcons.plugins)
         } footer: {
-            Text(tr("勾上的服务器，AI 对话只能用它的只读工具（搜索、读取），发送、修改的工具一律不给。服务器取自 \(agent.displayName) 自己的设置。",
-                    "A checked server gives the AI chat its read-only tools only (search, read), never one that sends or changes anything. The servers come from \(agent.displayName)'s own settings."))
-                .font(.callout).foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            Text(
+                tr(
+                    "勾上的服务器，AI 对话只能用它的只读工具（搜索、读取），发送、修改的工具一律不给。服务器取自 \(agent.displayName) 自己的设置。",
+                    "A checked server gives the AI chat its read-only tools only (search, read), never one that sends or changes anything. The servers come from \(agent.displayName)'s own settings."
+                )
+            )
+            .font(.callout).foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave)
         .task(id: agent) {
@@ -37,9 +41,11 @@ struct MCPServersSection: View {
 
     @ViewBuilder private var serverRows: some View {
         let servers = lister.servers
-        let rows = model.rows(.servers, total: servers.count, pinned: servers.indices.filter {
-            checkedTools[servers[$0].name] != nil || keptShown.contains(servers[$0].name)
-        })
+        let rows = model.rows(
+            .servers, total: servers.count,
+            pinned: servers.indices.filter {
+                checkedTools[servers[$0].name] != nil || keptShown.contains(servers[$0].name)
+            })
         ForEach(rows.shown(servers), id: \.name) { server in
             Toggle(isOn: checked(server)) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -60,15 +66,17 @@ struct MCPServersSection: View {
     private var checkedTools: [String: [String]] { model.config.sessionMCP[agent.rawValue] ?? [:] }
 
     private func checked(_ server: MCPServer) -> Binding<Bool> {
-        Binding(get: { checkedTools[server.name] != nil }, set: { on in
-            if on {
-                save(server.name, [])
-                Task { await lister.list(server) { saveListed($0, $1) } }
-            } else {
-                keptShown.insert(server.name)
-                save(server.name, nil)
-            }
-        })
+        Binding(
+            get: { checkedTools[server.name] != nil },
+            set: { on in
+                if on {
+                    save(server.name, [])
+                    Task { await lister.list(server) { saveListed($0, $1) } }
+                } else {
+                    keptShown.insert(server.name)
+                    save(server.name, nil)
+                }
+            })
     }
 
     private func saveListed(_ name: String, _ tools: [String]) {
@@ -117,8 +125,10 @@ final class MCPServerLister: ObservableObject {
 
     static var crowded: MCPServerLister {
         let lister = sample
-        lister.servers = ["filesystem", "github", "memory", "fetch", "linear", "slack", "sentry", "postgres", "puppeteer", "sqlite",
-                          "time", "notion"].map { MCPServer(name: $0, transport: .stdio(command: "npx", args: [], env: [:])) }
+        lister.servers = [
+            "filesystem", "github", "memory", "fetch", "linear", "slack", "sentry", "postgres", "puppeteer", "sqlite",
+            "time", "notion",
+        ].map { MCPServer(name: $0, transport: .stdio(command: "npx", args: [], env: [:])) }
         lister.listings["sentry"] = .listed(readOnly: 5, total: 9)
         return lister
     }

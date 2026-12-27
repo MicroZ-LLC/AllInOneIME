@@ -20,8 +20,10 @@ public enum QuitCleanup {
         drains.withLock { $0.append(drain) }
     }
 
-    public static func run(_ jobs: [Job], snapshot: (@MainActor @Sendable () -> [Job])? = nil,
-                           completion: @escaping Job) {
+    public static func run(
+        _ jobs: [Job], snapshot: (@MainActor @Sendable () -> [Job])? = nil,
+        completion: @escaping Job
+    ) {
         let group = DispatchGroup()
         let queue = DispatchQueue.global(qos: .userInitiated)
         for job in jobs + drains.withLock({ $0 }) { queue.async(group: group, execute: job) }

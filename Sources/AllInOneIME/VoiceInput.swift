@@ -49,14 +49,16 @@ enum VoiceInput {
 
     static func isModelInstalled(_ language: Language, chinese: ChineseCharacters) async -> Bool {
         guard #available(macOS 26.0, *),
-              let locale = await SpeechTranscriber.supportedLocale(equivalentTo: locale(for: language, chinese: chinese))
+            let locale = await SpeechTranscriber.supportedLocale(equivalentTo: locale(for: language, chinese: chinese))
         else { return false }
         let wanted = locale.identifier(.bcp47)
         return await SpeechTranscriber.installedLocales.contains { $0.identifier(.bcp47) == wanted }
     }
 
-    static func downloadModel(_ language: Language, chinese: ChineseCharacters,
-                              progress: @escaping @MainActor (Double) -> Void) async throws {
+    static func downloadModel(
+        _ language: Language, chinese: ChineseCharacters,
+        progress: @escaping @MainActor (Double) -> Void
+    ) async throws {
         guard #available(macOS 26.0, *) else { throw VoiceError.unsupportedSystem }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: locale(for: language, chinese: chinese)) else {
             throw VoiceError.unsupportedLanguage
@@ -78,12 +80,17 @@ enum VoiceInput {
     }
 
     @MainActor static var downloads: [Language: Double] = [:]
-    @MainActor private static var observers: [Language: [(progress: (@MainActor (Double) -> Void)?,
-                                                          done: @MainActor (Error?) -> Void)]] = [:]
+    @MainActor private static var observers:
+        [Language: [(
+            progress: (@MainActor (Double) -> Void)?,
+            done: @MainActor (Error?) -> Void
+        )]] = [:]
 
     @MainActor
-    static func startDownload(_ language: Language, chinese: ChineseCharacters, progress: (@MainActor (Double) -> Void)? = nil,
-                              done: @escaping @MainActor (Error?) -> Void) {
+    static func startDownload(
+        _ language: Language, chinese: ChineseCharacters, progress: (@MainActor (Double) -> Void)? = nil,
+        done: @escaping @MainActor (Error?) -> Void
+    ) {
         observers[language, default: []].append((progress, done))
         if let running = downloads[language] {
             progress?(running)
@@ -168,9 +175,11 @@ final class DictationSession: @unchecked Sendable {
     private var feeder: Task<Void, Never>?
     private var loudness = 0.0
 
-    init(id: Int, language: Language, chinese: ChineseCharacters,
-         onText: @escaping @MainActor (String) -> Void,
-         onFinish: @escaping @MainActor (Result<String, Error>) -> Void) {
+    init(
+        id: Int, language: Language, chinese: ChineseCharacters,
+        onText: @escaping @MainActor (String) -> Void,
+        onFinish: @escaping @MainActor (Result<String, Error>) -> Void
+    ) {
         self.id = id
         self.language = language
         self.chinese = chinese
@@ -314,7 +323,7 @@ final class DictationSession: @unchecked Sendable {
             let chunk: AVAudioFrameCount = 4096
             while !Task.isCancelled, let self {
                 guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: chunk),
-                      (try? file.read(into: buffer, frameCount: chunk)) != nil, buffer.frameLength > 0
+                    (try? file.read(into: buffer, frameCount: chunk)) != nil, buffer.frameLength > 0
                 else { break }
                 self.feed(buffer)
                 let seconds = Double(buffer.frameLength) / file.processingFormat.sampleRate / max(speed, 0.1)

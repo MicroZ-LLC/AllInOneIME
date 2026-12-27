@@ -59,8 +59,10 @@ struct LarkLikeReader: ChatAppReader {
                     case .refused: return .none
                     case .waiting: break
                     }
-                } else if FrontWindowNodes.isFocusedField(role: role, subrole: subrole,
-                                                          editable: FrontContextReader.isEdited(focused, by: deadline)) {
+                } else if FrontWindowNodes.isFocusedField(
+                    role: role, subrole: subrole,
+                    editable: FrontContextReader.isEdited(focused, by: deadline))
+                {
                     return .otherField(focused)
                 } else {
                     wait = ComposerWait()

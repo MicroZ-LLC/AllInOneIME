@@ -7,10 +7,13 @@ let installed: URL? = {
     let folder = home.appendingPathComponent("Library/Input Methods", isDirectory: true)
     let apps = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { app in
         app.pathExtension == "app"
-            && NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == inputMethodID
+            && NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String
+                == inputMethodID
     }
-    return apps.min { ($0.lastPathComponent != "AllInOneIME Input.app" ? 1 : 0, $0.lastPathComponent)
-        < ($1.lastPathComponent != "AllInOneIME Input.app" ? 1 : 0, $1.lastPathComponent) }
+    return apps.min {
+        ($0.lastPathComponent != "AllInOneIME Input.app" ? 1 : 0, $0.lastPathComponent)
+            < ($1.lastPathComponent != "AllInOneIME Input.app" ? 1 : 0, $1.lastPathComponent)
+    }
 }()
 
 let language = InterfaceLanguage.current(setting: ConfigFile.uiLanguage())
@@ -30,7 +33,9 @@ app.setActivationPolicy(.accessory)
 
 let url = installed ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: inputMethodID)
 guard let url else {
-    fail(tr("没有找到 AllInOneIME 输入法（在 ~/Library/Input Methods 里），请先安装。",
+    fail(
+        tr(
+            "没有找到 AllInOneIME 输入法（在 ~/Library/Input Methods 里），请先安装。",
             "The AllInOneIME input method isn't installed (in ~/Library/Input Methods)."))
 }
 
@@ -40,8 +45,9 @@ configuration.arguments = [start ? "--start" : "--settings"]
 configuration.activates = true
 NSApp.yieldActivation(toApplicationWithBundleIdentifier: inputMethodID)
 if start {
-    DistributedNotificationCenter.default().postNotificationName(Notification.Name("com.allinoneime.inputmethod.showStart"),
-                                                                 object: nil, userInfo: nil, deliverImmediately: true)
+    DistributedNotificationCenter.default().postNotificationName(
+        Notification.Name("com.allinoneime.inputmethod.showStart"),
+        object: nil, userInfo: nil, deliverImmediately: true)
 }
 NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
     DispatchQueue.main.async {

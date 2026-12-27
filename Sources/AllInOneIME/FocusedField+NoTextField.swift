@@ -83,7 +83,10 @@ private struct FocusShapeRead {
         if value(element, "AXEditableAncestor") != nil { return true }
         var names: CFArray?
         if answered(element, { AXUIElementCopyAttributeNames(element, &names) }),
-           (names as? [String])?.contains(kAXSelectedTextRangeAttribute) == true { return true }
+            (names as? [String])?.contains(kAXSelectedTextRangeAttribute) == true
+        {
+            return true
+        }
         guard holdsText else { return false }
         var settable: DarwinBoolean = false
         let told = answered(element) { AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) }

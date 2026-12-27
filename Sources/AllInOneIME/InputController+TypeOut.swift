@@ -17,8 +17,10 @@ extension AllInOneIMEInputController {
         let layout = appliedLayout.flatMap(KeyboardLayout.cached(id:)) ?? KeyboardLayout.current()
         let keyboard = layout.map(TypeOut.Keyboard.init(layout:)) ?? .qwerty
         let random = typeOutRandom ?? { Double.random(in: 0..<1) }
-        typist = TypeOut.Typist(TypeOut.plan(for: text, rate: session.typeOutRate, varies: session.typeOutVaries, mistakes: mistakes,
-                                             keyboard: keyboard, random: random), start: caret ?? 0, length: field.length)
+        typist = TypeOut.Typist(
+            TypeOut.plan(
+                for: text, rate: session.typeOutRate, varies: session.typeOutVaries, mistakes: mistakes,
+                keyboard: keyboard, random: random), start: caret ?? 0, length: field.length)
         let sleep = typeOutSleep
         log.notice("typing out \(text.count) characters (\(self.typist.typing.runs.filter(\.isSlip).count) typos to fix)")
         typingTask = Task { @MainActor [weak self] in
@@ -73,7 +75,9 @@ extension AllInOneIMEInputController {
     @MainActor
     func rememberFailure(_ app: String) {
         guard typist.fieldFailed, LearnedShared.store.turnTyposOff(in: app) else { return }
-        log.error("typing out: \(app, privacy: .public) didn't take a typo's fix (\(self.typist.failure ?? "", privacy: .public)); no typos there again")
+        log.error(
+            "typing out: \(app, privacy: .public) didn't take a typo's fix (\(self.typist.failure ?? "", privacy: .public)); no typos there again"
+        )
     }
 
     @MainActor
@@ -127,6 +131,8 @@ extension AllInOneIMEInputController {
         guard event.modifierFlags.isDisjoint(with: [.command, .control]), let characters = event.characters, !characters.isEmpty else {
             return false
         }
-        return characters.unicodeScalars.allSatisfy { !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }
+        return characters.unicodeScalars.allSatisfy {
+            !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value)
+        }
     }
 }

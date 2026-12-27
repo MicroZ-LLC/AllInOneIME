@@ -12,8 +12,9 @@ enum DoctorSession {
     static var connectionTimeout: TimeInterval = 12
 
     private enum Part: Sendable {
-        case config(data: Data?, config: Result<Config, Error>, keySaved: [Provider: Bool], awsProfile: Result<String, Error>?,
-                    awsStatus: AWSProfileStatus?)
+        case config(
+            data: Data?, config: Result<Config, Error>, keySaved: [Provider: Bool], awsProfile: Result<String, Error>?,
+            awsStatus: AWSProfileStatus?)
         case permissions(automation: [String: Doctor.Facts.Permission], reminders: EKAuthorizationStatus)
         case plugins(errors: [String])
         case logs(errors: [String])
@@ -56,7 +57,9 @@ enum DoctorSession {
                 if case let .success(loaded) = config, loaded.provider == .bedrock {
                     let status = AWSCredentialResolver.shared.status(profile: loaded.awsProfile)
                     awsStatus = status
-                    profile = status.isReady ? .success(status.region ?? "us-east-1")
+                    profile =
+                        status.isReady
+                        ? .success(status.region ?? "us-east-1")
                         : .failure(status.problem ?? AWSCredentialError.profileNotFound(status.profile))
                 }
                 return .config(data: data, config: config, keySaved: keys, awsProfile: profile, awsStatus: awsStatus)
@@ -168,17 +171,21 @@ enum DoctorSession {
 
     nonisolated static func recentLogErrors(in folder: URL, lunarDatabase: URL, openCC: Doctor.OpenCCNow = .unknown) -> [String] {
         let weekAgo = Date().addingTimeInterval(-7 * 86400)
-        let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+        let files =
+            ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
             .filter { $0.lastPathComponent == "update.log" || $0.lastPathComponent.contains(".ERROR.") }
-            .filter { ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) > weekAgo }
+            .filter {
+                ((try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) > weekAgo
+            }
         var lines: [String] = []
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             // swiftlint:disable:next main_actor_blocking_call - nonisolated, run by a task group's child: off the main thread
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
             lines += text.split(separator: "\n").suffix(200).map(String.init)
         }
-        return Doctor.summarizeLogLines(lines, lunarDatabaseAvailable: FileManager.default.fileExists(atPath: lunarDatabase.path),
-                                        openCC: openCC)
+        return Doctor.summarizeLogLines(
+            lines, lunarDatabaseAvailable: FileManager.default.fileExists(atPath: lunarDatabase.path),
+            openCC: openCC)
     }
 
     static var perform: (AIConfig.Action) -> Void = { performLive($0) }
@@ -208,7 +215,9 @@ enum DoctorSession {
             let before = enabling
             enabling = Task { @MainActor in
                 await before?.value
-                if let source = await R.waitForSource(timeout: 2), !R.bool(source, kTISPropertyInputSourceIsEnabled) { _ = TISEnableInputSource(source) }
+                if let source = await R.waitForSource(timeout: 2), !R.bool(source, kTISPropertyInputSourceIsEnabled) {
+                    _ = TISEnableInputSource(source)
+                }
                 if await R.waitUntilEnabled(timeout: 2) { _ = R.updateUserList { InputSourceList.adding(R.bundleID, to: $0) } }
             }
         case let .openPrivacy(pane):

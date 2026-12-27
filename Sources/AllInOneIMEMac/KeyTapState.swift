@@ -32,10 +32,16 @@ public struct KeyTapState: Sendable {
 
     static let v: Int64 = 9
     private static let optionKeys: Set<Int64> = [58, 61]
-    private static let panelKeys = Set([VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
-                                        VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab].map(Int64.init))
-    private static let waitingKeys = panelKeys.union([VirtualKey.left, VirtualKey.delete, VirtualKey.forwardDelete, VirtualKey.home,
-                                                      VirtualKey.end, VirtualKey.pageUp, VirtualKey.pageDown].map(Int64.init))
+    private static let panelKeys = Set(
+        [
+            VirtualKey.down, VirtualKey.up, VirtualKey.right, VirtualKey.escape,
+            VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.tab,
+        ].map(Int64.init))
+    private static let waitingKeys = panelKeys.union(
+        [
+            VirtualKey.left, VirtualKey.delete, VirtualKey.forwardDelete, VirtualKey.home,
+            VirtualKey.end, VirtualKey.pageUp, VirtualKey.pageDown,
+        ].map(Int64.init))
     private static let focusKeys = Set([VirtualKey.tab, VirtualKey.returnKey, VirtualKey.keypadEnter, VirtualKey.escape].map(Int64.init))
     static let held = CGEventFlags([.maskShift, .maskControl, .maskAlternate, .maskCommand]).rawValue
 

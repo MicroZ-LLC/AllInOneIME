@@ -31,8 +31,9 @@ struct SettingsSidebarList: View {
     }
 
     @ViewBuilder private func row(_ item: SettingsPage) -> some View {
-        let row = SettingsSidebarRow(page: item, worst: Self.worst(issues) { $0.sidebarPage == item },
-                                     updates: item == .commands ? updates : 0, full: full, selected: item == page.sidebarPage)
+        let row = SettingsSidebarRow(
+            page: item, worst: Self.worst(issues) { $0.sidebarPage == item },
+            updates: item == .commands ? updates : 0, full: full, selected: item == page.sidebarPage)
         if item == .more {
             row
                 .onHover { hover.pointer(over: .icon, $0) }
@@ -66,9 +67,13 @@ struct MoreGroupsPopover: View {
             Text(SettingsPage.more.title).font(.headline).padding(.horizontal, 8).padding(.bottom, 4)
             ForEach(SettingsPage.groups) { group in
                 let worst = SettingsSidebarList.worst(issues) { $0 == group }
-                Button { open(group) } label: { label(group, worst) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(SettingsSidebarRow.spoken(group, worst))
+                Button {
+                    open(group)
+                } label: {
+                    label(group, worst)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(SettingsSidebarRow.spoken(group, worst))
             }
         }
         .padding(10)

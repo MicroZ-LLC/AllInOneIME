@@ -74,14 +74,16 @@ final class KeyGuard {
 
     private func readFocus(epoch: UInt64) {
         guard keyTap.state.withLock({ $0.attached && $0.focusEpoch == epoch }),
-              let owner = owner as? AllInOneIMEInputController, owner.chordAtTap != nil,
-              let app = owner.appTellingFocus else { return }
+            let owner = owner as? AllInOneIMEInputController, owner.chordAtTap != nil,
+            let app = owner.appTellingFocus
+        else { return }
         Self.focusQueue.async { Self.tellFocus(in: app, epoch: epoch) }
     }
 
     nonisolated private static func tellFocus(in app: String, epoch: UInt64) {
         guard let chord = keyTap.state.withLock({ $0.attached && $0.focusEpoch == epoch ? $0.chord : nil }),
-              LauncherHotkeys.runningUses(keyCode: chord.keyCode, flags: chord.flags) || MagicChordSharing.shares(chord) else { return }
+            LauncherHotkeys.runningUses(keyCode: chord.keyCode, flags: chord.flags) || MagicChordSharing.shares(chord)
+        else { return }
         let none = FocusedField.tellsNoTextField(in: app)
         keyTap.state.withLock { $0.focusTold(noTextField: none, epoch: epoch) }
     }
@@ -121,8 +123,11 @@ final class KeyGuard {
             return
         }
         let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) { $0 | CGEventMask(1 << $1.rawValue) }
-        guard let made = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                           eventsOfInterest: mask, callback: keyGuardCallback, userInfo: nil) else {
+        guard
+            let made = CGEvent.tapCreate(
+                tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                eventsOfInterest: mask, callback: keyGuardCallback, userInfo: nil)
+        else {
             log.error("the key tap couldn't be made: keys a panel takes are kept from apps by marked text only")
             return
         }

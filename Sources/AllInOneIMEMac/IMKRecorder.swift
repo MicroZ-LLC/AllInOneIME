@@ -72,7 +72,8 @@ public final class IMKRecorder: @unchecked Sendable {
             sink(format.event("keyDown", at: now, format.key(MacKeyEvents.key(event))))
         case .flagsChanged:
             let modifiers = HostCallRecording.modifierNames(MacKeyEvents.modifiers(event.modifierFlags))
-            sink(format.event("flagsChanged", at: now, ["code": .int(Int(event.keyCode)), "mods": .name(modifiers.joined(separator: "+"))]))
+            sink(
+                format.event("flagsChanged", at: now, ["code": .int(Int(event.keyCode)), "mods": .name(modifiers.joined(separator: "+"))]))
         default:
             break
         }
@@ -139,8 +140,12 @@ final class RecordingTextInput: NSObject, IMKTextInput {
     }
 
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
-        recorder.call("setMarkedText", ["text": .text(Self.text(string)), "selection": Self.range(selectionRange),
-                                        "replacement": Self.range(replacementRange)])
+        recorder.call(
+            "setMarkedText",
+            [
+                "text": .text(Self.text(string)), "selection": Self.range(selectionRange),
+                "replacement": Self.range(replacementRange),
+            ])
         client.setMarkedText(string, selectionRange: selectionRange, replacementRange: replacementRange)
     }
 
@@ -174,8 +179,10 @@ final class RecordingTextInput: NSObject, IMKTextInput {
         return answer
     }
 
-    func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
-                        inMarkedRange: UnsafeMutablePointer<ObjCBool>!) -> Int {
+    func characterIndex(
+        for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
+        inMarkedRange: UnsafeMutablePointer<ObjCBool>!
+    ) -> Int {
         let answer = client.characterIndex(for: point, tracking: mappingMode, inMarkedRange: inMarkedRange)
         recorder.call("characterIndex", ["point": .point(x: Double(point.x), y: Double(point.y)), "answer": .int(answer)])
         return answer
@@ -189,8 +196,12 @@ final class RecordingTextInput: NSObject, IMKTextInput {
 
     func firstRect(forCharacterRange aRange: NSRange, actualRange: NSRangePointer!) -> NSRect {
         let answer = client.firstRect(forCharacterRange: aRange, actualRange: actualRange)
-        recorder.call("firstRect", ["range": Self.range(aRange), "answer": Self.rect(answer),
-                                    "actual": actualRange.map { Self.range($0.pointee) } ?? .none])
+        recorder.call(
+            "firstRect",
+            [
+                "range": Self.range(aRange), "answer": Self.rect(answer),
+                "actual": actualRange.map { Self.range($0.pointee) } ?? .none,
+            ])
         return answer
     }
 

@@ -26,7 +26,8 @@ extension SelfTest {
         func git(_ arguments: [String], in folder: URL = work) -> Bool {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-            process.arguments = ["-c", "user.name=Self Test", "-c", "user.email=selftest@example.com", "-c", "commit.gpgsign=false"] + arguments
+            process.arguments =
+                ["-c", "user.name=Self Test", "-c", "user.email=selftest@example.com", "-c", "commit.gpgsign=false"] + arguments
             process.currentDirectoryURL = folder
             var env = ProcessInfo.processInfo.environment
             env["GIT_CONFIG_GLOBAL"] = "/dev/null"
@@ -43,8 +44,12 @@ extension SelfTest {
             try? Data(text.utf8).write(to: file)
             try? fm.setAttributes([.posixPermissions: executable ? 0o755 : 0o644], ofItemAtPath: file.path)
         }
-        func commit(_ message: String) -> Bool { git(["add", "-A"]) && git(["commit", "-q", "-m", message]) && git(["push", "-q", "origin", "main"]) }
-        write("ext/extension.json", """
+        func commit(_ message: String) -> Bool {
+            git(["add", "-A"]) && git(["commit", "-q", "-m", message]) && git(["push", "-q", "origin", "main"])
+        }
+        write(
+            "ext/extension.json",
+            """
             { "schemaVersion": 1, "name": "selftestgreetings", "title": "Greetings", "version": "1.0.0", "author": "Self Test",
               "description": "Says hello.",
               "preferences": [{ "name": "greeting", "type": "textfield", "title": "Greeting", "default": "hi" }],
@@ -53,14 +58,16 @@ extension SelfTest {
             """)
         write("ext/hello.sh", "#!/bin/sh\necho hi\n", executable: true)
         guard git(["init", "-q", "--bare", "-b", "main", bare.path], in: dir), git(["init", "-q", "-b", "main", work.path], in: dir),
-              git(["remote", "add", "origin", bare.path]), commit("First") else {
+            git(["remote", "add", "origin", bare.path]), commit("First")
+        else {
             check(false, "made a local bare repository (git with the command line tools)")
             return
         }
         let url = "file://" + bare.path
 
         sources.root = dir.appendingPathComponent("Sources", isDirectory: true)
-        sources.git = ProcessGitRunner(environment: ExtensionSources.gitEnvironment(base: ShellEnvironment.current, login: ShellEnvironment.login))
+        sources.git = ProcessGitRunner(
+            environment: ExtensionSources.gitEnvironment(base: ShellEnvironment.current, login: ShellEnvironment.login))
         sources.trashItem = { try FileManager.default.removeItem(at: $0) }
         sources.show([:])
         let configURL = dir.appendingPathComponent("config.json")
@@ -76,9 +83,10 @@ extension SelfTest {
             return
         }
         source.path = "ext"
-        let review = ExtensionSourceReview.make(bundleFolder: clone.folder.appendingPathComponent("ext"), path: "ext",
-                                                url: url, commit: clone.status.commit, commitDate: clone.status.commitDate, config: model.config,
-                                                repository: clone.folder)
+        let review = ExtensionSourceReview.make(
+            bundleFolder: clone.folder.appendingPathComponent("ext"), path: "ext",
+            url: url, commit: clone.status.commit, commitDate: clone.status.commitDate, config: model.config,
+            repository: clone.folder)
         for chinese in [false, true] {
             UIText.choice = chinese ? "zh" : "en"
             let image = snapshotDirectory.appendingPathComponent("extension-source-add\(chinese ? "-zh" : "").png")
@@ -89,11 +97,13 @@ extension SelfTest {
         for chinese in [false, true] {
             UIText.choice = chinese ? "zh" : "en"
             let image = snapshotDirectory.appendingPathComponent("extension-source-review\(chinese ? "-zh" : "").png")
-            renderOffscreen(ExtensionSourceReviewView(review: review).frame(width: 600, height: 620), size: NSSize(width: 600, height: 620), to: image)
+            renderOffscreen(
+                ExtensionSourceReviewView(review: review).frame(width: 600, height: 620), size: NSSize(width: 600, height: 620), to: image)
             check(fm.fileExists(atPath: image.path), "the review renders (\(image.lastPathComponent))")
         }
         UIText.choice = "en"
-        check(ExtensionSourceText.unsigned(url).hasPrefix("This source isn't signed: it will run programs from file://"), "…with its warning")
+        check(
+            ExtensionSourceText.unsigned(url).hasPrefix("This source isn't signed: it will run programs from file://"), "…with its warning")
 
         _ = try? sources.install(clone)
         ExtensionSources.enable(source, in: &model.config, root: sources.root)
@@ -111,11 +121,13 @@ extension SelfTest {
         }
         UIText.choice = "en"
         let notice = snapshotDirectory.appendingPathComponent("panel-extension-sources.png")
-        renderOffscreen(ExtensionSourceNotice(sources: sources, configured: { [source] }, open: {}).padding(10).frame(width: 360)
-                            .background(Color.white).environment(\.colorScheme, .light),
-                        size: NSSize(width: 360, height: 40), to: notice)
-        check(fm.fileExists(atPath: notice.path) && sources.updateCount(for: [source]) == 1,
-              "the menu bar panel's line says there is 1 update (\(notice.lastPathComponent))")
+        renderOffscreen(
+            ExtensionSourceNotice(sources: sources, configured: { [source] }, open: {}).padding(10).frame(width: 360)
+                .background(Color.white).environment(\.colorScheme, .light),
+            size: NSSize(width: 360, height: 40), to: notice)
+        check(
+            fm.fileExists(atPath: notice.path) && sources.updateCount(for: [source]) == 1,
+            "the menu bar panel's line says there is 1 update (\(notice.lastPathComponent))")
 
         let trashing = sources.trashItem
         sources.trashItem = { _ in throw CocoaError(.fileWriteNoPermission) }
@@ -159,17 +171,20 @@ extension SelfTest {
         let model = SettingsModel(configURL: configURL)
         let loaded = try? Config.load(from: configURL)
         func saved() -> String { (try? String(contentsOf: configURL, encoding: .utf8)) ?? "" }
-        check(model.config.extensionSources.count == 3 && model.config.extensionSources.allSatisfy { !$0.trustUpdates }
-              && !saved().contains("trustUpdates"), "Trust its updates is off by default, and not written while off")
+        check(
+            model.config.extensionSources.count == 3 && model.config.extensionSources.allSatisfy { !$0.trustUpdates }
+                && !saved().contains("trustUpdates"), "Trust its updates is off by default, and not written while off")
 
         func enhanced(_ on: Bool) {
-            _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+            _ = NSApp.perform(
+                NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
         }
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
         enhanced(true)
         defer { enhanced(false) }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: Form { ExtensionSourcesSection(model: model) }.formStyle(.grouped)))
+        let window = NSWindow(
+            contentViewController: NSHostingController(rootView: Form { ExtensionSourcesSection(model: model) }.formStyle(.grouped)))
         window.setContentSize(NSSize(width: 680, height: 1000))
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -184,20 +199,27 @@ extension SelfTest {
         func switches() -> [NSObject] { trustSwitches(in: window) }
         func labels(_ found: [NSObject]) -> Set<String> { Set(found.compactMap { ax($0, "accessibilityLabel") as? String }) }
         func value(_ node: NSObject?) -> Int? { node.flatMap { (ax($0, "accessibilityValue") as? NSNumber)?.intValue } }
-        func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
+        func appKitSwitches(_ view: NSView) -> [NSSwitch] {
+            ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches)
+        }
         func pressFirst() {
-            let top = window.contentView.map(appKitSwitches)?.max { $0.convert($0.bounds, to: nil).maxY < $1.convert($1.bounds, to: nil).maxY }
+            let top = window.contentView.map(appKitSwitches)?.max {
+                $0.convert($0.bounds, to: nil).maxY < $1.convert($1.bounds, to: nil).maxY
+            }
             if let top { top.performClick(nil) } else { _ = switches().first?.perform(NSSelectorFromString("accessibilityPerformPress")) }
         }
         let texts = nodes(window).compactMap { (ax($0, "accessibilityValue") as? String) ?? (ax($0, "accessibilityLabel") as? String) }
         let found = switches()
-        check(found.count == 3 && found.allSatisfy { value($0) == 0 } && texts.contains(ExtensionSourceText.trustUpdatesHelp),
-              "each reviewed source has the switch, off, its line under it (\(found.count) switches)")
-        check(labels(found) == ["Trust its updates: my-extensions", "Trust its updates: tools", "Trust its updates: drafts"]
-              && labels(found) == Set(ExtensionSourceSamples.sources.map(ExtensionSourceText.trustUpdates(of:))),
-              "…each named with its source, as VoiceOver says it (\(labels(found).sorted()))")
+        check(
+            found.count == 3 && found.allSatisfy { value($0) == 0 } && texts.contains(ExtensionSourceText.trustUpdatesHelp),
+            "each reviewed source has the switch, off, its line under it (\(found.count) switches)")
+        check(
+            labels(found) == ["Trust its updates: my-extensions", "Trust its updates: tools", "Trust its updates: drafts"]
+                && labels(found) == Set(ExtensionSourceSamples.sources.map(ExtensionSourceText.trustUpdates(of:))),
+            "…each named with its source, as VoiceOver says it (\(labels(found).sorted()))")
         UIText.choice = "zh"
-        let chinese = NSWindow(contentViewController: NSHostingController(rootView: Form { ExtensionSourcesSection(model: model) }.formStyle(.grouped)))
+        let chinese = NSWindow(
+            contentViewController: NSHostingController(rootView: Form { ExtensionSourcesSection(model: model) }.formStyle(.grouped)))
         chinese.setContentSize(NSSize(width: 680, height: 1000))
         chinese.orderFront(nil)
         _ = pump(timeout: 1) { false }
@@ -205,31 +227,37 @@ extension SelfTest {
         chinese.close()
         UIText.choice = "en"
         check(zh == ["信任它的更新：my-extensions", "信任它的更新：tools", "信任它的更新：drafts"], "…in Chinese too (\(zh.sorted()))")
-        check(ExtensionSourceText.trustUpdatesHelp == "Its extensions' suggestions keep running after its updates; turn on only for a source you trust, such as your team's repository.",
-              "…the line says what it does and when to turn it on")
+        check(
+            ExtensionSourceText.trustUpdatesHelp
+                == "Its extensions' suggestions keep running after its updates; turn on only for a source you trust, such as your team's repository.",
+            "…the line says what it does and when to turn it on")
 
         pressFirst()
         _ = pump(timeout: 2) { model.config.extensionSources.first?.trustUpdates == true }
         let stored = try? Config.load(from: configURL)
         var expected = loaded
         expected?.extensionSources[0].trustUpdates = true
-        check(stored?.extensionSources.map(\.trustUpdates) == [true, false, false] && stored == expected
-              && saved().contains(#""trustUpdates" : true"#), "pressed: on, saved with its source (\(stored?.extensionSources.map(\.trustUpdates) ?? []))")
+        check(
+            stored?.extensionSources.map(\.trustUpdates) == [true, false, false] && stored == expected
+                && saved().contains(#""trustUpdates" : true"#),
+            "pressed: on, saved with its source (\(stored?.extensionSources.map(\.trustUpdates) ?? []))")
         _ = pump(timeout: 1) { value(switches().first) == 1 }
         check(value(switches().first) == 1, "…and the switch shows it on")
         pressFirst()
         _ = pump(timeout: 15) { model.extensionWork == 0 && model.config.extensionSources.first?.trustUpdates == false }
         check((try? Config.load(from: configURL)) == loaded && !saved().contains("trustUpdates"), "pressed again: off, the key gone")
-        check(SettingsSpot.search("trust its updates", trigger: "@", config: fresh).contains(.extensionSources)
-              && SettingsSpot.search("信任", trigger: "@", config: fresh).contains(.extensionSources),
-              "the settings search finds it under Extension Sources")
+        check(
+            SettingsSpot.search("trust its updates", trigger: "@", config: fresh).contains(.extensionSources)
+                && SettingsSpot.search("信任", trigger: "@", config: fresh).contains(.extensionSources),
+            "the settings search finds it under Extension Sources")
         enhanced(false)
 
         model.setTrustUpdates(true, of: ExtensionSourceSamples.sources[0], root: sources.root)
         for chinese in [false, true] {
             UIText.choice = chinese ? "zh" : "en"
             let image = snapshotDirectory.appendingPathComponent("settings-extension-sources-trust\(chinese ? "-zh" : "").png")
-            renderOffscreen(Form { ExtensionSourcesSection(model: model) }.formStyle(.grouped), size: NSSize(width: 680, height: 660), to: image)
+            renderOffscreen(
+                Form { ExtensionSourcesSection(model: model) }.formStyle(.grouped), size: NSSize(width: 680, height: 660), to: image)
             check(fm.fileExists(atPath: image.path), "Extension Sources with the switch renders (\(image.lastPathComponent))")
         }
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
@@ -261,7 +289,9 @@ extension SelfTest {
             try? Data(text.utf8).write(to: url)
             if executable { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
         }
-        write(bundle.appendingPathComponent("extension.json"), #"""
+        write(
+            bundle.appendingPathComponent("extension.json"),
+            #"""
             {"schemaVersion": 1, "name": "selftestdesk", "title": "Help Desk",
              "commands": [{"script": "tickets.sh", "name": "selftesttickets", "title": "Tickets",
                            "completion": {"prefix": "TCK-", "list": true, "refresh": "1h"}}]}
@@ -269,7 +299,9 @@ extension SelfTest {
         write(bundle.appendingPathComponent("tickets.sh"), "#!/bin/sh\necho '{\"items\": []}'\n", executable: true)
         let data = clone.appendingPathComponent("data", isDirectory: true)
         try? fm.createDirectory(at: data, withIntermediateDirectories: true)
-        for index in 0...ExtensionDigest.maxFiles { try? Data("\(index)\n".utf8).write(to: data.appendingPathComponent("file-\(index).txt")) }
+        for index in 0...ExtensionDigest.maxFiles {
+            try? Data("\(index)\n".utf8).write(to: data.appendingPathComponent("file-\(index).txt"))
+        }
         let configURL = dir.appendingPathComponent("config.json")
         var fresh = Config.default
         fresh.extensionFolders = []
@@ -278,17 +310,22 @@ extension SelfTest {
         try? fresh.write(to: configURL)
         let model = SettingsModel(configURL: configURL)
         guard let command = ExtensionStore.load([ExtensionStore.Folder(path: bundle.path, found: false, bundleOnly: true)]).commands.first,
-              case let .success(declared)? = command.completion else {
+            case let .success(declared)? = command.completion
+        else {
             check(false, "the source's command with its suggestions loads")
             return
         }
 
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
-        func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
+        func appKitSwitches(_ view: NSView) -> [NSSwitch] {
+            ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches)
+        }
         func shown() -> (texts: [String], switches: [NSSwitch]) {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: Form { ScriptCompletionView(model: model, command: command) }
-                .formStyle(.grouped)))
+            let window = NSWindow(
+                contentViewController: NSHostingController(
+                    rootView: Form { ScriptCompletionView(model: model, command: command) }
+                        .formStyle(.grouped)))
             window.setContentSize(NSSize(width: 640, height: 260))
             window.orderFront(nil)
             defer { window.close() }
@@ -296,39 +333,51 @@ extension SelfTest {
             let texts = nodes(window).compactMap { (ax($0, "accessibilityValue") as? String) ?? (ax($0, "accessibilityLabel") as? String) }
             return (texts, window.contentView.map(appKitSwitches) ?? [])
         }
-        _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
-        defer { _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: false as NSNumber, with: "AXEnhancedUserInterface") }
+        _ = NSApp.perform(
+            NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
+        defer {
+            _ = NSApp.perform(
+                NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: false as NSNumber, with: "AXEnhancedUserInterface")
+        }
         func read() {
             model.readExtensionDigests(only: [command])
             _ = pump(timeout: 10) { model.extensionWork == 0 }
         }
         read()
         let large = shown()
-        check(large.texts.contains { $0.contains(CompletionSource.repositoryTooLarge) } && large.switches.count == 1
-              && large.switches.allSatisfy { !$0.isEnabled && $0.state == .off },
-              "a repository past 2,000 files: under the command, why it can't be turned on, its switch disabled (\(large.switches.map(\.isEnabled)))")
-        check(CompletionSource.repositoryTooLarge == "Its repository is too large to check for changes (over 2,000 files or 20 MB).",
-              "…saying it is too large to check for changes")
+        check(
+            large.texts.contains { $0.contains(CompletionSource.repositoryTooLarge) } && large.switches.count == 1
+                && large.switches.allSatisfy { !$0.isEnabled && $0.state == .off },
+            "a repository past 2,000 files: under the command, why it can't be turned on, its switch disabled (\(large.switches.map(\.isEnabled)))"
+        )
+        check(
+            CompletionSource.repositoryTooLarge == "Its repository is too large to check for changes (over 2,000 files or 20 MB).",
+            "…saying it is too large to check for changes")
         model.setCompletionSource(declared, of: command, enabled: true)
         _ = pump(timeout: 10) { model.extensionWork == 0 }
-        check(model.config.completionSources.isEmpty && ((try? Config.load(from: configURL))?.completionSources.isEmpty ?? false),
-              "…and turning it on approves nothing")
+        check(
+            model.config.completionSources.isEmpty && ((try? Config.load(from: configURL))?.completionSources.isEmpty ?? false),
+            "…and turning it on approves nothing")
         UIText.choice = "zh"
         let chinese = shown()
         check(chinese.texts.contains { $0.contains("它的仓库太大，没法检查改动（超过 2,000 个文件或 20 MB）。") }, "…in Chinese too")
         UIText.choice = "en"
         let image = snapshotDirectory.appendingPathComponent("settings-extension-completion-too-large.png")
-        renderOffscreen(Form { ScriptCompletionView(model: model, command: command) }.formStyle(.grouped), size: NSSize(width: 640, height: 200), to: image)
+        renderOffscreen(
+            Form { ScriptCompletionView(model: model, command: command) }.formStyle(.grouped), size: NSSize(width: 640, height: 200),
+            to: image)
         check(fm.fileExists(atPath: image.path), "the command's suggestions, too large, render (\(image.lastPathComponent))")
         try? fm.removeItem(at: data)
         read()
         let small = shown()
-        check(!small.texts.contains { $0.contains(CompletionSource.repositoryTooLarge) } && small.switches.allSatisfy(\.isEnabled),
-              "under the limits: no such line, the switch enabled")
+        check(
+            !small.texts.contains { $0.contains(CompletionSource.repositoryTooLarge) } && small.switches.allSatisfy(\.isEnabled),
+            "under the limits: no such line, the switch enabled")
         model.setCompletionSource(declared, of: command, enabled: true)
         _ = pump(timeout: 10) { model.extensionWork == 0 }
-        check(model.config.completionSources.first?.scriptSHA256 == ExtensionDigest.of(command, root: sources.root),
-              "…and turning it on pins its repository")
+        check(
+            model.config.completionSources.first?.scriptSHA256 == ExtensionDigest.of(command, root: sources.root),
+            "…and turning it on pins its repository")
 
         let (first, second) = ("https://git.example.com/team47341/tools.git", "https://git.example.com/team67519/tools.git")
         let cliRoot = dir.appendingPathComponent("CLI", isDirectory: true)
@@ -340,18 +389,22 @@ extension SelfTest {
         try? shared.write(to: cliConfig)
         let written = try? Data(contentsOf: cliConfig)
         let said = "Its folder, tools-4317a211, is already another source's (\(first)): remove that source first."
-        check(ExtensionSources.folderName(for: first) == ExtensionSources.folderName(for: second)
-              && ExtensionSourceSheet.problem(ExtensionSource(url: second), cloneNow: false, config: shared) == said
-              && ExtensionSourceSheet.problem(ExtensionSource(url: first), cloneNow: true, config: shared) == nil,
-              "Add from Link… refuses an address whose folder another source has, and says why")
+        check(
+            ExtensionSources.folderName(for: first) == ExtensionSources.folderName(for: second)
+                && ExtensionSourceSheet.problem(ExtensionSource(url: second), cloneNow: false, config: shared) == said
+                && ExtensionSourceSheet.problem(ExtensionSource(url: first), cloneNow: true, config: shared) == nil,
+            "Add from Link… refuses an address whose folder another source has, and says why")
         UIText.choice = "zh"
-        check(ExtensionSourceSheet.problem(ExtensionSource(url: second), cloneNow: false, config: shared)
-              == "它的文件夹 tools-4317a211 已经是另一个来源（\(first)）的了：先移除那个来源。", "…in Chinese too")
+        check(
+            ExtensionSourceSheet.problem(ExtensionSource(url: second), cloneNow: false, config: shared)
+                == "它的文件夹 tools-4317a211 已经是另一个来源（\(first)）的了：先移除那个来源。", "…in Chinese too")
         UIText.choice = "en"
         let refused = runSelf(["--add-source", second, "--config", cliConfig.path, "--sources-dir", cliRoot.path])
-        check(refused.status == 1 && refused.output.contains("Its folder, tools-4317a211, is already another source's (\(first))")
-              && (try? Data(contentsOf: cliConfig)) == written && !fm.fileExists(atPath: cliRoot.path),
-              "--add-source refuses it too, nothing cloned or written (\(refused.status): \(refused.output.trimmingCharacters(in: .newlines)))")
+        check(
+            refused.status == 1 && refused.output.contains("Its folder, tools-4317a211, is already another source's (\(first))")
+                && (try? Data(contentsOf: cliConfig)) == written && !fm.fileExists(atPath: cliRoot.path),
+            "--add-source refuses it too, nothing cloned or written (\(refused.status): \(refused.output.trimmingCharacters(in: .newlines)))"
+        )
         check((try? Data(contentsOf: Config.userURL)) == realBefore, "the real config file was not touched")
     }
 
@@ -381,15 +434,20 @@ extension SelfTest {
             try? Data(text.utf8).write(to: url)
             if executable { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path) }
         }
-        write(bundle.appendingPathComponent("extension.json"), #"""
+        write(
+            bundle.appendingPathComponent("extension.json"),
+            #"""
             {"schemaVersion": 1, "name": "selftestreading", "title": "Reading",
              "commands": [{"script": "tickets.sh", "name": "selftestreading", "title": "Tickets",
                            "completion": {"prefix": "TCK-", "list": true, "refresh": "1h"}}]}
             """#)
         write(bundle.appendingPathComponent("tickets.sh"), "#!/bin/sh\necho '{\"items\": []}'\n", executable: true)
         write(clone.appendingPathComponent("README.md"), "Tickets.\n")
-        let statuses = [source.url: ExtensionSourceStatus(url: source.url, trusted: true, branch: "main",
-                                                          commit: "4f2a9c1e0b7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f")]
+        let statuses = [
+            source.url: ExtensionSourceStatus(
+                url: source.url, trusted: true, branch: "main",
+                commit: "4f2a9c1e0b7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f")
+        ]
         try? ExtensionSourceStatus.save(statuses, to: sources.statusFile)
         sources.show(statuses)
         let configURL = dir.appendingPathComponent("config.json")
@@ -417,17 +475,22 @@ extension SelfTest {
         model.refreshExtensions()
         let took = Date().timeIntervalSince(started)
         guard let command = model.extensionIndex.commands.first(where: { $0.name == "selftestreading" }),
-              case let .success(declared)? = command.completion else {
+            case let .success(declared)? = command.completion
+        else {
             check(false, "the source's command with its suggestions loads (\(model.extensionIndex.commands.map(\.name)))")
             return
         }
-        check(model.extensionWork == 1 && took < 0.25, "the extensions read again: its repository read meanwhile, not waited for (\(took) s)")
-        check(settled() && reads.withLock { $0.count } == 1 && reads.withLock { $0.onMain } == 0,
-              "…once, off the main thread (\(reads.withLock { $0 }))")
+        check(
+            model.extensionWork == 1 && took < 0.25, "the extensions read again: its repository read meanwhile, not waited for (\(took) s)")
+        check(
+            settled() && reads.withLock { $0.count } == 1 && reads.withLock { $0.onMain } == 0,
+            "…once, off the main thread (\(reads.withLock { $0 }))")
 
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
-        func appKitSwitches(_ view: NSView) -> [NSSwitch] { ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches) }
+        func appKitSwitches(_ view: NSView) -> [NSSwitch] {
+            ((view as? NSSwitch).map { [$0] } ?? []) + view.subviews.flatMap(appKitSwitches)
+        }
         func shown<V: View>(_ view: V, height: CGFloat = 260, pumping: TimeInterval = 0.5) -> (texts: [String], switches: [NSSwitch]) {
             let window = NSWindow(contentViewController: NSHostingController(rootView: Form { view }.formStyle(.grouped)))
             window.setContentSize(NSSize(width: 640, height: height))
@@ -443,24 +506,33 @@ extension SelfTest {
         func enabledOff(_ shown: (texts: [String], switches: [NSSwitch])) -> Bool {
             shown.switches.count == 1 && shown.switches[0].isEnabled && shown.switches[0].state == .off
         }
-        _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
-        defer { _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: false as NSNumber, with: "AXEnhancedUserInterface") }
+        _ = NSApp.perform(
+            NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface")
+        defer {
+            _ = NSApp.perform(
+                NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: false as NSNumber, with: "AXEnhancedUserInterface")
+        }
         let first = row()
-        check(reads.withLock { $0.count } == 1 && enabledOff(first) && !first.texts.contains(CompletionSource.repositoryTooLarge),
-              "drawing its row reads nothing: off, its switch enabled")
+        check(
+            reads.withLock { $0.count } == 1 && enabledOff(first) && !first.texts.contains(CompletionSource.repositoryTooLarge),
+            "drawing its row reads nothing: off, its switch enabled")
 
         let data = clone.appendingPathComponent("data", isDirectory: true)
         try? fm.createDirectory(at: data, withIntermediateDirectories: true)
-        for index in 0...ExtensionDigest.maxFiles { try? Data("\(index)\n".utf8).write(to: data.appendingPathComponent("file-\(index).txt")) }
+        for index in 0...ExtensionDigest.maxFiles {
+            try? Data("\(index)\n".utf8).write(to: data.appendingPathComponent("file-\(index).txt"))
+        }
         slow(2)
         model.readExtensionDigests()
         let meanwhile = row(pumping: 0.3)
-        check(model.extensionWork == 1 && enabledOff(meanwhile) && !meanwhile.texts.contains(CompletionSource.repositoryTooLarge),
-              "while it is read again, the switch shows as it was")
+        check(
+            model.extensionWork == 1 && enabledOff(meanwhile) && !meanwhile.texts.contains(CompletionSource.repositoryTooLarge),
+            "while it is read again, the switch shows as it was")
         _ = settled()
         let large = row()
-        check(large.texts.contains(CompletionSource.repositoryTooLarge) && large.switches.allSatisfy { !$0.isEnabled },
-              "…then what was read: too large, its switch disabled")
+        check(
+            large.texts.contains(CompletionSource.repositoryTooLarge) && large.switches.allSatisfy { !$0.isEnabled },
+            "…then what was read: too large, its switch disabled")
         try? fm.removeItem(at: data)
         slow(0.3)
         model.readExtensionDigests()
@@ -469,32 +541,39 @@ extension SelfTest {
         slow(1)
         model.setCompletionSource(declared, of: command, enabled: true)
         let pressed = row(pumping: 0.2)
-        check(model.config.completionSources.isEmpty && saved()?.completionSources.isEmpty == true && enabledOff(pressed),
-              "pressed on: nothing saved while its repository is read, the switch as it was")
+        check(
+            model.config.completionSources.isEmpty && saved()?.completionSources.isEmpty == true && enabledOff(pressed),
+            "pressed on: nothing saved while its repository is read, the switch as it was")
         let pinned = ExtensionDigest.of(command, root: sources.root)
-        check(settled() && model.config.completionSources.first?.scriptSHA256 == pinned && saved()?.completionSources.first?.scriptSHA256 == pinned
-              && pinned != nil && reads.withLock { $0.onMain } == 0, "…then on with what was read, and saved (read off the main thread)")
+        check(
+            settled() && model.config.completionSources.first?.scriptSHA256 == pinned
+                && saved()?.completionSources.first?.scriptSHA256 == pinned
+                && pinned != nil && reads.withLock { $0.onMain } == 0, "…then on with what was read, and saved (read off the main thread)")
         let on = row()
         check(on.switches.first?.state == .on, "…and its switch shows it on")
         model.setCompletionSource(declared, of: command, enabled: false)
         model.setCompletionSource(declared, of: command, enabled: true)
         model.setCompletionSource(declared, of: command, enabled: false)
-        check(settled() && model.config.completionSources.isEmpty && saved()?.completionSources.isEmpty == true,
-              "pressed on and off again while it is read: off, the read not applied")
+        check(
+            settled() && model.config.completionSources.isEmpty && saved()?.completionSources.isEmpty == true,
+            "pressed on and off again while it is read: off, the read not applied")
 
         slow(0.3)
         model.setTrustUpdates(true, of: source, root: sources.root)
         model.setCompletionSource(declared, of: command, enabled: true)
         let count = reads.withLock { $0.count }
-        check(settled() && saved()?.extensionSources.first?.trustUpdates == true && saved()?.completionSources.first?.scriptSHA256 == ""
-              && reads.withLock { $0.count } == count, "trusted: turned on at once, nothing read")
+        check(
+            settled() && saved()?.extensionSources.first?.trustUpdates == true && saved()?.completionSources.first?.scriptSHA256 == ""
+                && reads.withLock { $0.count } == count, "trusted: turned on at once, nothing read")
         slow(1)
         model.setTrustUpdates(false, of: model.config.extensionSources[0], root: sources.root)
-        check(model.config.extensionSources.first?.trustUpdates == true && saved()?.extensionSources.first?.trustUpdates == true,
-              "Trust its updates pressed off: nothing saved while what it pins is read, the switch as it was")
-        check(settled() && saved()?.extensionSources.first?.trustUpdates == false && saved()?.completionSources.first?.scriptSHA256 == pinned
-              && reads.withLock { $0.count } > count && reads.withLock { $0.onMain } == 0,
-              "…then off and saved, its suggestions pinned to what was read (off the main thread)")
+        check(
+            model.config.extensionSources.first?.trustUpdates == true && saved()?.extensionSources.first?.trustUpdates == true,
+            "Trust its updates pressed off: nothing saved while what it pins is read, the switch as it was")
+        check(
+            settled() && saved()?.extensionSources.first?.trustUpdates == false && saved()?.completionSources.first?.scriptSHA256 == pinned
+                && reads.withLock { $0.count } > count && reads.withLock { $0.onMain } == 0,
+            "…then off and saved, its suggestions pinned to what was read (off the main thread)")
 
         slow(0)
         model.setCompletionSource(declared, of: command, enabled: false)
@@ -505,12 +584,17 @@ extension SelfTest {
         model.readExtensionDigests()
         _ = settled()
         let unreadable = row()
-        check(unreadable.texts.contains(CompletionSource.repositoryUnreadable) && unreadable.switches.allSatisfy { !$0.isEnabled && $0.state == .off },
-              "a folder of its repository that can't be listed: said under the command, its switch disabled")
-        check(CompletionSource.repositoryUnreadable == "Some of its files can't be read, so it can't be checked for changes.",
-              "…saying some of its files can't be read")
+        check(
+            unreadable.texts.contains(CompletionSource.repositoryUnreadable)
+                && unreadable.switches.allSatisfy { !$0.isEnabled && $0.state == .off },
+            "a folder of its repository that can't be listed: said under the command, its switch disabled")
+        check(
+            CompletionSource.repositoryUnreadable == "Some of its files can't be read, so it can't be checked for changes.",
+            "…saying some of its files can't be read")
         model.setCompletionSource(declared, of: command, enabled: true)
-        check(settled() && model.config.completionSources.isEmpty && saved()?.completionSources.isEmpty == true, "…and turning it on approves nothing")
+        check(
+            settled() && model.config.completionSources.isEmpty && saved()?.completionSources.isEmpty == true,
+            "…and turning it on approves nothing")
         UIText.choice = "zh"
         check(row().texts.contains("它有些文件读不了，没法检查改动。"), "…in Chinese too")
         UIText.choice = "en"
@@ -521,11 +605,16 @@ extension SelfTest {
         try? fm.moveItem(at: bundle, to: elsewhere)
         try? fm.createSymbolicLink(at: bundle, withDestinationURL: elsewhere)
         model.refreshExtensions()
-        check(!model.extensionIndex.commands.contains { $0.name == "selftestreading" } && ExtensionSources.leavesClone(source, root: sources.root),
-              "its bundle folder a link out of its clone: nothing of it loads (\(model.extensionIndex.commands.map(\.name)))")
+        check(
+            !model.extensionIndex.commands.contains { $0.name == "selftestreading" }
+                && ExtensionSources.leavesClone(source, root: sources.root),
+            "its bundle folder a link out of its clone: nothing of it loads (\(model.extensionIndex.commands.map(\.name)))")
         let sourceRow = shown(ExtensionSourcesSection(model: model), height: 400)
-        check(sourceRow.texts.contains("Nothing loaded: ext leads out of the repository.") && ExtensionSources.isEnabled(source, in: model.config, root: sources.root),
-              "…its row says its folder leads out of the repository, the source still enabled (\(sourceRow.texts.filter { $0.contains("loaded") }))")
+        check(
+            sourceRow.texts.contains("Nothing loaded: ext leads out of the repository.")
+                && ExtensionSources.isEnabled(source, in: model.config, root: sources.root),
+            "…its row says its folder leads out of the repository, the source still enabled (\(sourceRow.texts.filter { $0.contains("loaded") }))"
+        )
         UIText.choice = "zh"
         let chinese = shown(ExtensionSourcesSection(model: model), height: 400)
         check(chinese.texts.contains("没有加载：ext 指向仓库外面。"), "…in Chinese too (\(chinese.texts.filter { $0.contains("加载") }))")
@@ -555,8 +644,9 @@ extension SelfTest {
 
     static func renderOffscreen<V: View>(_ view: V, size: NSSize, to url: URL) {
         let host = NSHostingView(rootView: view)
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
-                              styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(x: -20000, y: -20000, width: size.width, height: size.height),
+            styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
         window.contentView = host
         host.layoutSubtreeIfNeeded()
@@ -570,10 +660,13 @@ extension SelfTest {
 
 enum ExtensionSourceSamples {
     static var sources: [ExtensionSource] {
-        [ExtensionSource(url: "git@github.com:you/my-extensions.git", path: "extensions/team"),
-         ExtensionSource(url: "ssh://git.example.com/team/tools.git", pin: "v1.2.0"),
-         ExtensionSource(url: "https://git.example.com/you/drafts.git", autoCheck: false,
-                         authHint: "Sign in to your network first, then click Check Now.")]
+        [
+            ExtensionSource(url: "git@github.com:you/my-extensions.git", path: "extensions/team"),
+            ExtensionSource(url: "ssh://git.example.com/team/tools.git", pin: "v1.2.0"),
+            ExtensionSource(
+                url: "https://git.example.com/you/drafts.git", autoCheck: false,
+                authHint: "Sign in to your network first, then click Check Now."),
+        ]
     }
 
     static var loaded: [String: [String]] {
@@ -585,18 +678,25 @@ enum ExtensionSourceSamples {
         let s = sources
         let day: TimeInterval = 86400
         return [
-            s[0].url: ExtensionSourceStatus(url: s[0].url, trusted: true, branch: "main", commit: "4f2a9c1e0b7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f",
-                                            commitDate: now.addingTimeInterval(-6 * day), checked: now.addingTimeInterval(-3 * 3600),
-                                            updates: [ExtensionSourceCommit(sha: "9b1e7d2c4a6f8e0b1c3d5a7f9e2b4c6d8a0f1e3b", author: "Ann Lee",
-                                                                            date: now.addingTimeInterval(-5 * 3600), subject: "Add @standup"),
-                                                      ExtensionSourceCommit(sha: "2c4e6a8b0d1f3e5a7c9b1d3f5e7a9c0b2d4f6e8a", author: "Bo Chen",
-                                                                            date: now.addingTimeInterval(-26 * 3600), subject: "Faster @tickets list")],
-                                            remote: "9b1e7d2c4a6f8e0b1c3d5a7f9e2b4c6d8a0f1e3b"),
-            s[1].url: ExtensionSourceStatus(url: s[1].url, trusted: true, branch: "main", commit: "7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f4f2a9c1e0b",
-                                            commitDate: now.addingTimeInterval(-40 * day), checked: now.addingTimeInterval(-2 * day)),
-            s[2].url: ExtensionSourceStatus(url: s[2].url, trusted: true, branch: "main", commit: "e1c2b5d9a0f3e7c6b1d2a4f4f2a9c1e0b7d3a6f8",
-                                            commitDate: now.addingTimeInterval(-9 * day), checked: now.addingTimeInterval(-4 * day),
-                                            error: "git@git.example.com: Permission denied (publickey).\nfatal: Could not read from remote repository."),
+            s[0].url: ExtensionSourceStatus(
+                url: s[0].url, trusted: true, branch: "main", commit: "4f2a9c1e0b7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f",
+                commitDate: now.addingTimeInterval(-6 * day), checked: now.addingTimeInterval(-3 * 3600),
+                updates: [
+                    ExtensionSourceCommit(
+                        sha: "9b1e7d2c4a6f8e0b1c3d5a7f9e2b4c6d8a0f1e3b", author: "Ann Lee",
+                        date: now.addingTimeInterval(-5 * 3600), subject: "Add @standup"),
+                    ExtensionSourceCommit(
+                        sha: "2c4e6a8b0d1f3e5a7c9b1d3f5e7a9c0b2d4f6e8a", author: "Bo Chen",
+                        date: now.addingTimeInterval(-26 * 3600), subject: "Faster @tickets list"),
+                ],
+                remote: "9b1e7d2c4a6f8e0b1c3d5a7f9e2b4c6d8a0f1e3b"),
+            s[1].url: ExtensionSourceStatus(
+                url: s[1].url, trusted: true, branch: "main", commit: "7d3a6f8e1c2b5d9a0f3e7c6b1d2a4f4f2a9c1e0b",
+                commitDate: now.addingTimeInterval(-40 * day), checked: now.addingTimeInterval(-2 * day)),
+            s[2].url: ExtensionSourceStatus(
+                url: s[2].url, trusted: true, branch: "main", commit: "e1c2b5d9a0f3e7c6b1d2a4f4f2a9c1e0b7d3a6f8",
+                commitDate: now.addingTimeInterval(-9 * day), checked: now.addingTimeInterval(-4 * day),
+                error: "git@git.example.com: Permission denied (publickey).\nfatal: Could not read from remote repository."),
         ]
     }
 }

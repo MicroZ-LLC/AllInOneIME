@@ -129,8 +129,9 @@ extension SettingsModel {
         guard store.persists else { return nil }
         if preference.kind == .password {
             guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            let error = await KeychainPassword.save(value, account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name),
-                                                    label: "AllInOneIME: \(plugin.name) – \(preference.title.text(in: UIText.words))")
+            let error = await KeychainPassword.save(
+                value, account: PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name),
+                label: "AllInOneIME: \(plugin.name) – \(preference.title.text(in: UIText.words))")
             if let error { return error }
         } else {
             var values = config.pluginPreferences[plugin.name] ?? [:]
@@ -171,20 +172,23 @@ struct PluginCompletionsView: View {
                 ForEach(manifest.completions, id: \.name) { source in sourceRow(source) }
                 if plugin.hasSuggestions { CommandListSwitch(model: model, id: plugin.name, name: plugin.name, inForm: true) }
                 ForEach(manifest.refusedCompletions, id: \.self) { refused in
-                    Label((refused.name.map { tr("补全 \($0) 没有加载：", "Completion \($0) not loaded: ") }
-                           ?? tr("补全没有加载：", "Completions not loaded: ")) + refused.reason,
-                          systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Color.warningText)
+                    Label(
+                        (refused.name.map { tr("补全 \($0) 没有加载：", "Completion \($0) not loaded: ") }
+                            ?? tr("补全没有加载：", "Completions not loaded: ")) + refused.reason,
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.caption).foregroundStyle(Color.warningText)
                 }
                 if !manifest.preferences.isEmpty {
                     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 10) {
                         ForEach(manifest.preferences, id: \.name) { preference in
-                            PluginPreferenceField(preference: preference, value: model.pluginPreference(plugin, preference),
-                                                  saved: passwordsSaved.contains(preference.name), ending: passwordEndings[preference.name],
-                                                  save: { value in
-                                                      change { await model.setPluginPreference(plugin, preference, value) }
-                                                  },
-                                                  remove: { change { await model.removePluginPassword(plugin, preference) } })
+                            PluginPreferenceField(
+                                preference: preference, value: model.pluginPreference(plugin, preference),
+                                saved: passwordsSaved.contains(preference.name), ending: passwordEndings[preference.name],
+                                save: { value in
+                                    change { await model.setPluginPreference(plugin, preference, value) }
+                                },
+                                remove: { change { await model.removePluginPassword(plugin, preference) } })
                         }
                     }
                 }
@@ -192,7 +196,9 @@ struct PluginCompletionsView: View {
             }
             .onAppear { readStatuses() }
             .task(id: plugin) { await readPasswords() }
-            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in readStatuses() }
+            .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in
+                readStatuses()
+            }
         }
     }
 
@@ -219,15 +225,21 @@ struct PluginCompletionsView: View {
                     Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
                 }
                 if changed {
-                    Label(tr("打开以后它改过（联系的网址、前缀、查询或脚本），已经关掉：要用的话再打开一次。",
-                             "Changed since you turned it on (its hosts, prefix, queries or script), so it's off: turn it on again to use it."),
-                          systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(Color.warningText)
+                    Label(
+                        tr(
+                            "打开以后它改过（联系的网址、前缀、查询或脚本），已经关掉：要用的话再打开一次。",
+                            "Changed since you turned it on (its hosts, prefix, queries or script), so it's off: turn it on again to use it."
+                        ),
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .foregroundStyle(Color.warningText)
                 } else if on {
                     if model.config.suggestions == false {
-                        Label(tr("建议关着，这些补全不会出现。", "Suggestions are off, so these completions don't show."),
-                              systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(Color.warningText)
+                        Label(
+                            tr("建议关着，这些补全不会出现。", "Suggestions are off, so these completions don't show."),
+                            systemImage: "exclamationmark.triangle"
+                        )
+                        .foregroundStyle(Color.warningText)
                     }
                     if let summary = statuses[source.name]?.summary() {
                         Text(summary).foregroundStyle(Color.quietText)
@@ -242,9 +254,10 @@ struct PluginCompletionsView: View {
     }
 
     private func readStatuses() {
-        statuses = Dictionary(plugin.manifest.completions.compactMap { source in
-            SuggestionsShared.store.status(plugin: plugin.name, source: source.name).map { (source.name, $0) }
-        }, uniquingKeysWith: { first, _ in first })
+        statuses = Dictionary(
+            plugin.manifest.completions.compactMap { source in
+                SuggestionsShared.store.status(plugin: plugin.name, source: source.name).map { (source.name, $0) }
+            }, uniquingKeysWith: { first, _ in first })
     }
 
     private func change(_ work: @escaping @MainActor () async -> String?) {
@@ -283,14 +296,17 @@ private struct PluginPreferenceField: View {
             Text(title)
             switch preference.kind {
             case .password:
-                KeyRowContent(state: saved ? .saved(ending: ending) : .missing, missing: tr("还没有设置", "Not set yet"),
-                              prompt: preference.placeholder ?? tr("粘贴", "Paste it"),
-                              removeTitle: { everywhere in
-                                  everywhere ? tr("从你所有的 Mac 上移除「\(title)」？", "Remove “\(title)” from all your Macs?")
-                                      : tr("从这台 Mac 上移除「\(title)」？", "Remove “\(title)” from this Mac?")
-                              },
-                              formFieldWidth: Self.width, save: save, remove: remove, editing: $editingPassword)
-                    .textFieldStyle(.roundedBorder)
+                KeyRowContent(
+                    state: saved ? .saved(ending: ending) : .missing, missing: tr("还没有设置", "Not set yet"),
+                    prompt: preference.placeholder ?? tr("粘贴", "Paste it"),
+                    removeTitle: { everywhere in
+                        everywhere
+                            ? tr("从你所有的 Mac 上移除「\(title)」？", "Remove “\(title)” from all your Macs?")
+                            : tr("从这台 Mac 上移除「\(title)」？", "Remove “\(title)” from this Mac?")
+                    },
+                    formFieldWidth: Self.width, save: save, remove: remove, editing: $editingPassword
+                )
+                .textFieldStyle(.roundedBorder)
             case .text:
                 HStack {
                     TextField("", text: Binding(get: { text }, set: { if $0 != text { text = $0; edited = true } }))
@@ -326,7 +342,9 @@ struct ScriptCompletionView: View {
         case let .success(source)?:
             sourceRow(source)
                 .onAppear(perform: readStatus)
-                .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in readStatus() }
+                .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESuggestionsChanged).receive(on: RunLoop.main)) { _ in
+                    readStatus()
+                }
         case let .failure(refused)?:
             Label(tr("补全没有加载：", "Completions not loaded: ") + refused.reason, systemImage: "exclamationmark.triangle")
                 .font(.caption).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true).padding(.leading, 28)
@@ -365,12 +383,15 @@ struct ScriptCompletionView: View {
                     Label(CompletionSource.scriptChanged, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
                 } else if on {
                     if model.config.suggestions == false {
-                        Label(tr("建议关着，这些补全不会出现。", "Suggestions are off, so these completions don't show."),
-                              systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(Color.warningText)
+                        Label(
+                            tr("建议关着，这些补全不会出现。", "Suggestions are off, so these completions don't show."),
+                            systemImage: "exclamationmark.triangle"
+                        )
+                        .foregroundStyle(Color.warningText)
                     }
                     if let summary = status?.summary() {
-                        Text(summary).foregroundStyle(status?.error == nil ? AnyShapeStyle(Color.quietText) : AnyShapeStyle(Color.warningText))
+                        Text(summary).foregroundStyle(
+                            status?.error == nil ? AnyShapeStyle(Color.quietText) : AnyShapeStyle(Color.warningText))
                     } else if source.list {
                         Text(tr("还没加载过：第一次用到时加载。", "Not loaded yet: it loads the first time you use it."))
                             .foregroundStyle(Color.quietText)
@@ -408,6 +429,9 @@ enum KeychainPassword {
     }
 
     static func saved(_ accounts: [String: String]) async -> (saved: Set<String>, endings: [String: String]) {
-        (Set(accounts.filter { APIKeys.hasKeychainKey(account: $0.value) }.keys), accounts.compactMapValues { APIKeys.keyEnding(account: $0) })
+        (
+            Set(accounts.filter { APIKeys.hasKeychainKey(account: $0.value) }.keys),
+            accounts.compactMapValues { APIKeys.keyEnding(account: $0) }
+        )
     }
 }

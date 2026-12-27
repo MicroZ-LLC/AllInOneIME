@@ -17,7 +17,8 @@ struct UpdateLocations {
         self.work = work
         self.log = log
         self.isTest = isTest
-        inputMethod = Updater.installedInputMethod(in: inputMethods, preferring: Bundle.main.bundleURL)
+        inputMethod =
+            Updater.installedInputMethod(in: inputMethods, preferring: Bundle.main.bundleURL)
             ?? inputMethods.appendingPathComponent(Updater.installedInputMethodName, isDirectory: true)
     }
 
@@ -26,17 +27,19 @@ struct UpdateLocations {
 
     static var real: UpdateLocations {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return UpdateLocations(inputMethods: home.appendingPathComponent("Library/Input Methods", isDirectory: true),
-                               applications: home.appendingPathComponent("Applications", isDirectory: true),
-                               work: home.appendingPathComponent("Library/Application Support/AllInOneIME/Updates.noindex", isDirectory: true),
-                               log: RimeDirectories.logs.appendingPathComponent("update.log"), isTest: false)
+        return UpdateLocations(
+            inputMethods: home.appendingPathComponent("Library/Input Methods", isDirectory: true),
+            applications: home.appendingPathComponent("Applications", isDirectory: true),
+            work: home.appendingPathComponent("Library/Application Support/AllInOneIME/Updates.noindex", isDirectory: true),
+            log: RimeDirectories.logs.appendingPathComponent("update.log"), isTest: false)
     }
 
     static func test(root: URL) -> UpdateLocations {
-        UpdateLocations(inputMethods: root.appendingPathComponent("Input Methods", isDirectory: true),
-                        applications: root.appendingPathComponent("Applications", isDirectory: true),
-                        work: root.appendingPathComponent("Updates.noindex", isDirectory: true),
-                        log: root.appendingPathComponent("update.log"), isTest: true)
+        UpdateLocations(
+            inputMethods: root.appendingPathComponent("Input Methods", isDirectory: true),
+            applications: root.appendingPathComponent("Applications", isDirectory: true),
+            work: root.appendingPathComponent("Updates.noindex", isDirectory: true),
+            log: root.appendingPathComponent("update.log"), isTest: true)
     }
 
     var installedVersion: String? { UpdateStaging.version(of: inputMethod) }
@@ -57,8 +60,10 @@ enum UpdateStaging {
         NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String
     }
 
-    static func stage(_ manifest: UpdateManifest, updater: Updater, locations: UpdateLocations,
-                      progress: @escaping @Sendable (Double) -> Void) async throws -> Staged {
+    static func stage(
+        _ manifest: UpdateManifest, updater: Updater, locations: UpdateLocations,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> Staged {
         let manager = FileManager.default
         let folder = locations.work.appendingPathComponent("update-\(manifest.version)-\(UUID().uuidString.prefix(8))", isDirectory: true)
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -86,8 +91,10 @@ enum UpdateStaging {
     }
 
     @discardableResult
-    static func launchHelper(_ staged: Staged, executable: String, locations: UpdateLocations, waitPID: pid_t?,
-                             reopenSettings: Bool, simulateFailure: String? = nil) throws -> pid_t {
+    static func launchHelper(
+        _ staged: Staged, executable: String, locations: UpdateLocations, waitPID: pid_t?,
+        reopenSettings: Bool, simulateFailure: String? = nil
+    ) throws -> pid_t {
         var arguments = [executable, "--apply-update", staged.folder.path]
         if let waitPID { arguments += ["--wait-pid", String(waitPID)] }
         if locations.isTest { arguments += ["--target-dir", locations.inputMethods.deletingLastPathComponent().path] }
@@ -138,25 +145,29 @@ enum UpdateHelper {
 
     static func run(_ arguments: [String]) -> Int32 {
         guard let path = arguments.first, !path.hasPrefix("--") else {
-            printError("usage: --apply-update STAGED [--wait-pid PID] [--target-dir DIR] [--reopen-settings] [--simulate-failure after-swap]")
+            printError(
+                "usage: --apply-update STAGED [--wait-pid PID] [--target-dir DIR] [--reopen-settings] [--simulate-failure after-swap]")
             return 2
         }
         let locations = option("--target-dir", in: arguments).map { UpdateLocations.test(root: URL(fileURLWithPath: $0)) } ?? .real
         let staged = URL(fileURLWithPath: path).standardizedFileURL
         guard staged.deletingLastPathComponent().resolvingSymlinksInPath().path == locations.work.resolvingSymlinksInPath().path,
-              staged.lastPathComponent.hasPrefix("update-") else {
+            staged.lastPathComponent.hasPrefix("update-")
+        else {
             printError("--apply-update: \(staged.path) isn't in \(locations.work.path)")
             return 2
         }
         let simulate = locations.isTest ? option("--simulate-failure", in: arguments) : nil
-        return apply(staged: staged, locations: locations, waitPID: option("--wait-pid", in: arguments).flatMap { pid_t($0) },
-                     reopenSettings: arguments.contains("--reopen-settings"), simulateFailure: simulate)
+        return apply(
+            staged: staged, locations: locations, waitPID: option("--wait-pid", in: arguments).flatMap { pid_t($0) },
+            reopenSettings: arguments.contains("--reopen-settings"), simulateFailure: simulate)
     }
 
     static func apply(staged: URL, locations: UpdateLocations, waitPID: pid_t?, reopenSettings: Bool, simulateFailure: String?) -> Int32 {
         let manager = FileManager.default
-        let new = UpdatePayload(inputMethod: staged.appendingPathComponent("new/\(Updater.inputMethodName)", isDirectory: true),
-                                settingsApp: staged.appendingPathComponent("new/\(Updater.settingsAppName)", isDirectory: true))
+        let new = UpdatePayload(
+            inputMethod: staged.appendingPathComponent("new/\(Updater.inputMethodName)", isDirectory: true),
+            settingsApp: staged.appendingPathComponent("new/\(Updater.settingsAppName)", isDirectory: true))
         let from = locations.installedVersion ?? "none"
         let to = UpdateStaging.version(of: new.inputMethod) ?? "?"
         say("updating AllInOneIME \(from) → \(to) in \(locations.inputMethods.path)\(locations.isTest ? " (test)" : "")")
@@ -177,11 +188,14 @@ enum UpdateHelper {
             let running = !inputMethodPIDs(locations, staged: staged).isEmpty
             if !locations.isTest, BundleSwap.exists(locations.inputMethod), reopenSettings || !running {
                 let executable = locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME")
-                if let failure = UpdateRelaunch.start(locations.inputMethod, newInstance: !running, settings: reopenSettings,
-                                                      open: { ProcessOutput.tool("/usr/bin/open", $0, timeout: 30) },
-                                                      running: { !UpdateRelaunch.processes(running: executable).isEmpty }) {
-                    say("✗ the input method didn't start again: \(failure); it starts once it is chosen in the input menu or "
-                        + "AllInOneIME Settings is opened")
+                if let failure = UpdateRelaunch.start(
+                    locations.inputMethod, newInstance: !running, settings: reopenSettings,
+                    open: { ProcessOutput.tool("/usr/bin/open", $0, timeout: 30) },
+                    running: { !UpdateRelaunch.processes(running: executable).isEmpty })
+                {
+                    say(
+                        "✗ the input method didn't start again: \(failure); it starts once it is chosen in the input menu or "
+                            + "AllInOneIME Settings is opened")
                     result.launchError = failure
                     write()
                 } else {
@@ -196,7 +210,8 @@ enum UpdateHelper {
 
         do {
             for (app, id) in [(new.inputMethod, Updater.bundleID), (new.settingsApp, Updater.settingsBundleID)] {
-                guard NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == id else {
+                guard NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == id
+                else {
                     throw UpdateError.invalidApp("\(app.lastPathComponent) is missing")
                 }
                 try CodeSignature.check(app, identifier: id, team: CodeSignature.ownTeamID)
@@ -207,9 +222,10 @@ enum UpdateHelper {
 
         let swap: BundleSwap
         do {
-            swap = try BundleSwap.perform(placing: [(new.inputMethod, locations.inputMethod), (new.settingsApp, locations.settingsApp)],
-                                          replacing: [locations.inputMethod, locations.settingsApp],
-                                          aside: staged.appendingPathComponent("previous", isDirectory: true))
+            swap = try BundleSwap.perform(
+                placing: [(new.inputMethod, locations.inputMethod), (new.settingsApp, locations.settingsApp)],
+                replacing: [locations.inputMethod, locations.settingsApp],
+                aside: staged.appendingPathComponent("previous", isDirectory: true))
             say("moved the new apps in; the previous ones wait in \(swap.aside.path)")
         } catch let failure as BundleSwap.Failure {
             keepStaged = true
@@ -249,8 +265,9 @@ enum UpdateHelper {
 
     static func registerInstalled(_ locations: UpdateLocations) -> (status: Int32, output: String) {
         _ = ProcessOutput.tool(lsregister, ["-f", locations.inputMethod.path, locations.settingsApp.path], timeout: 60)
-        return ProcessOutput.tool(locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME").path,
-                                  ["--register"], timeout: 300)
+        return ProcessOutput.tool(
+            locations.inputMethod.appendingPathComponent("Contents/MacOS/AllInOneIME").path,
+            ["--register"], timeout: 300)
     }
 
     static func waitForExit(_ pid: pid_t) {
@@ -280,7 +297,8 @@ enum UpdateHelper {
         let aside = staged.resolvingSymlinksInPath().path + "/"
         return NSRunningApplication.runningApplications(withBundleIdentifier: Updater.bundleID).compactMap { app -> pid_t? in
             guard app.processIdentifier != getpid(), !app.isTerminated, let path = app.bundleURL?.resolvingSymlinksInPath().path,
-                  path == installed || path.hasPrefix(aside) else { return nil }
+                path == installed || path.hasPrefix(aside)
+            else { return nil }
             return app.processIdentifier
         }
     }
@@ -320,7 +338,8 @@ enum UpdateCommands {
             switch found.availability {
             case .upToDate: print("this:        \(AppVersion.string), up to date")
             case .available: print("this:        \(AppVersion.string), update available")
-            case .needsNewerSystem: print("this:        \(AppVersion.string); the update needs a newer macOS (this is \(updater.systemVersion))")
+            case .needsNewerSystem:
+                print("this:        \(AppVersion.string); the update needs a newer macOS (this is \(updater.systemVersion))")
             }
             return 0
         case let .failure(error):
@@ -353,13 +372,16 @@ enum UpdateCommands {
             printError("✗ \(UpdateText.describe(error))")
             return 1
         case let .success(staged):
-            print(String(format: "staged:      %@ (downloaded, size and sha256 match, apps checked, starts) in %.1fs",
-                         staged.folder.path, Date().timeIntervalSince(started)))
+            print(
+                String(
+                    format: "staged:      %@ (downloaded, size and sha256 match, apps checked, starts) in %.1fs",
+                    staged.folder.path, Date().timeIntervalSince(started)))
             try? FileManager.default.removeItem(at: locations.result)
             do {
-                let pid = try UpdateStaging.launchHelper(staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
-                                                         locations: locations, waitPID: detach ? getpid() : nil, reopenSettings: false,
-                                                         simulateFailure: option("--simulate-failure", in: arguments))
+                let pid = try UpdateStaging.launchHelper(
+                    staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
+                    locations: locations, waitPID: detach ? getpid() : nil, reopenSettings: false,
+                    simulateFailure: option("--simulate-failure", in: arguments))
                 print("helper:      pid \(pid), log \(locations.log.path)")
                 if detach { return 0 }
                 var status: Int32 = 0
@@ -372,7 +394,10 @@ enum UpdateCommands {
                 printError("✗ the helper left no result (\(locations.result.path)); see \(locations.log.path)")
                 return 1
             }
-            print(result.ok ? "updated:     \(result.from) → \(result.to)" : "✗ not updated (\(result.from) → \(result.to)): \(result.error ?? "?")")
+            print(
+                result.ok
+                    ? "updated:     \(result.from) → \(result.to)" : "✗ not updated (\(result.from) → \(result.to)): \(result.error ?? "?")"
+            )
             return result.ok ? 0 : 1
         }
     }
@@ -460,7 +485,9 @@ final class UpdateController: ObservableObject {
         if let result = UpdateResult.read(locations.result) {
             lastResult = result
             try? FileManager.default.removeItem(at: locations.result)
-            log.notice("update \(result.from, privacy: .public) → \(result.to, privacy: .public): \(result.ok ? "installed" : (result.error ?? "failed"), privacy: .public)")
+            log.notice(
+                "update \(result.from, privacy: .public) → \(result.to, privacy: .public): \(result.ok ? "installed" : (result.error ?? "failed"), privacy: .public)"
+            )
         }
         let result = lastResult
         automaticStarted(after: result)
@@ -469,7 +496,8 @@ final class UpdateController: ObservableObject {
         clearLeftovers()
         lastChecked = defaults.object(forKey: Self.successKey) as? Date
         if let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey),
-           let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey) {
+            let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey)
+        {
             show(manifest)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
@@ -480,9 +508,12 @@ final class UpdateController: ObservableObject {
     private func clearLeftovers() {
         let (work, now, key) = (locations.work, now(), URLResourceKey.contentModificationDateKey)
         DispatchQueue.global(qos: .utility).async {
-            for folder in (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: [key])) ?? [] where folder.lastPathComponent.hasPrefix("update-") {
+            for folder in (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: [key])) ?? []
+            where folder.lastPathComponent.hasPrefix("update-") {
                 guard !BundleSwap.exists(folder.appendingPathComponent("previous")),
-                      let modified = (try? folder.resourceValues(forKeys: [key]))?.contentModificationDate, now.timeIntervalSince(modified) > 3600 else { continue }
+                    let modified = (try? folder.resourceValues(forKeys: [key]))?.contentModificationDate,
+                    now.timeIntervalSince(modified) > 3600
+                else { continue }
                 try? FileManager.default.removeItem(at: folder)
             }
         }
@@ -490,9 +521,10 @@ final class UpdateController: ObservableObject {
 
     func releaseNotes(for version: String) -> URL {
         guard let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey),
-              let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey),
-              manifest.version == version, let notes = manifest.notesURL.flatMap(URL.init(string:)),
-              notes.scheme == "https" else { return Self.releasesPage }
+            let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey),
+            manifest.version == version, let notes = manifest.notesURL.flatMap(URL.init(string:)),
+            notes.scheme == "https"
+        else { return Self.releasesPage }
         return notes
     }
 
@@ -500,9 +532,11 @@ final class UpdateController: ObservableObject {
         activity.used(at: ProcessInfo.processInfo.systemUptime)
         watchForQuiet()
         guard checksInBackground, task == nil,
-              UpdateSchedule.isDue(now: now(), lastSuccess: defaults.object(forKey: Self.successKey) as? Date,
-                                   lastAttempt: defaults.object(forKey: Self.attemptKey) as? Date,
-                                   enabled: LiveConfig.current.checkForUpdates) else { return }
+            UpdateSchedule.isDue(
+                now: now(), lastSuccess: defaults.object(forKey: Self.successKey) as? Date,
+                lastAttempt: defaults.object(forKey: Self.attemptKey) as? Date,
+                enabled: LiveConfig.current.checkForUpdates)
+        else { return }
         check(userInitiated: false)
     }
 
@@ -524,7 +558,9 @@ final class UpdateController: ObservableObject {
                 self.defaults.set(found.data, forKey: Self.manifestKey)
                 self.defaults.set(found.signature, forKey: Self.signatureKey)
                 self.show(found.manifest, userInitiated: userInitiated)
-                log.notice("update check: \(found.manifest.version, privacy: .public) (\(String(describing: found.availability), privacy: .public))")
+                log.notice(
+                    "update check: \(found.manifest.version, privacy: .public) (\(String(describing: found.availability), privacy: .public))"
+                )
                 if userInitiated {
                     self.notifier.shown(found.manifest, availability: found.availability)
                 } else if self.automatic.reminds(found.manifest) {
@@ -570,8 +606,9 @@ final class UpdateController: ObservableObject {
             switch staged {
             case let .success(staged):
                 do {
-                    try UpdateStaging.launchHelper(staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
-                                                   locations: locations, waitPID: getpid(), reopenSettings: reopenSettings)
+                    try UpdateStaging.launchHelper(
+                        staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
+                        locations: locations, waitPID: getpid(), reopenSettings: reopenSettings)
                     self.state = .installing(manifest)
                     log.notice("update \(manifest.version, privacy: .public) staged; quitting for the helper")
                     try? await Task.sleep(nanoseconds: 800_000_000)
@@ -608,28 +645,35 @@ enum UpdateText {
         guard let error = error as? UpdateError else { return error.localizedDescription }
         switch error {
         case let .unreachable(host): return tr("连不上 \(host)", "Can't reach \(host)", key: "updates.unreachable")
-        case let .http(status, file): return tr("更新服务器对 \(file) 返回了 HTTP \(status)", "The update server answered HTTP \(status) for \(file)")
+        case let .http(status, file):
+            return tr("更新服务器对 \(file) 返回了 HTTP \(status)", "The update server answered HTTP \(status) for \(file)")
         case .missingSignature, .badSignature:
-            return tr("更新信息的签名不对，可能正在发布中，过几分钟再试。没有做任何改动。",
-                      "The update information failed its signature check (it may be mid-release: try again in a few minutes). Nothing was changed.")
+            return tr(
+                "更新信息的签名不对，可能正在发布中，过几分钟再试。没有做任何改动。",
+                "The update information failed its signature check (it may be mid-release: try again in a few minutes). Nothing was changed."
+            )
         case .unsupportedSchema, .malformedManifest:
             return tr("读不懂更新信息，请从网站下载新版本。", "The update information can't be read; please download the new version from the website.")
-        case let .notNewer(version): return tr("\(version) 不比现在的版本新，不会安装。", "\(version) isn't newer than this version; it won't be installed.")
+        case let .notNewer(version):
+            return tr("\(version) 不比现在的版本新，不会安装。", "\(version) isn't newer than this version; it won't be installed.")
         case let .needsNewerSystem(version): return tr("这个更新需要 macOS \(version) 或更新。", "This update needs macOS \(version) or later.")
         case .invalidManifest, .tooLarge, .sizeMismatch, .hashMismatch:
             return tr("下载的文件和签名的更新信息对不上，没有做任何改动。", "The download doesn't match the signed update information. Nothing was changed.")
         case .unpack, .invalidApp:
             return tr("更新包检查没通过，没有做任何改动：", "The update didn't pass its checks; nothing was changed: ") + (error.errorDescription ?? "")
         case .notInstalled:
-            return tr("这份 AllInOneIME 不是装在 ~/Library/Input Methods 里的那份，请下载安装程序。",
-                      "This copy of AllInOneIME isn't the one in ~/Library/Input Methods; please download the installer.")
+            return tr(
+                "这份 AllInOneIME 不是装在 ~/Library/Input Methods 里的那份，请下载安装程序。",
+                "This copy of AllInOneIME isn't the one in ~/Library/Input Methods; please download the installer.")
         case .cancelled: return tr("已取消", "Cancelled")
         }
     }
 
     static var moved: String {
-        tr("AllInOneIME 现在有了自己的系统身份，所以 macOS 会重新询问你给过它的权限。macOS 询问时选允许；「排查问题…」会列出还没允许的。在输入法列表里，它在「英语」下面。",
-           "AllInOneIME now has its own system identity, so macOS asks again for the permissions you gave it. Allow them when macOS asks; Troubleshoot… lists those still to allow. In your input sources, it's listed under English.")
+        tr(
+            "AllInOneIME 现在有了自己的系统身份，所以 macOS 会重新询问你给过它的权限。macOS 询问时选允许；「排查问题…」会列出还没允许的。在输入法列表里，它在「英语」下面。",
+            "AllInOneIME now has its own system identity, so macOS asks again for the permissions you gave it. Allow them when macOS asks; Troubleshoot… lists those still to allow. In your input sources, it's listed under English."
+        )
     }
 
     static func available(_ version: String) -> String {

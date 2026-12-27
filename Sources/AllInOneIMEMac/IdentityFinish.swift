@@ -29,8 +29,10 @@ public struct IdentityFinish {
     public var say: (String) -> Void
     public var now: () -> Date = { Date() }
 
-    public init(record: URL, actions: any IdentityCleanupActions, login: @escaping (String) -> APIKeys.Keychain,
-                handover: @escaping (String) -> APIKeys.Keychain, handoverAvailable: Bool, say: @escaping (String) -> Void) {
+    public init(
+        record: URL, actions: any IdentityCleanupActions, login: @escaping (String) -> APIKeys.Keychain,
+        handover: @escaping (String) -> APIKeys.Keychain, handoverAvailable: Bool, say: @escaping (String) -> Void
+    ) {
         self.record = record
         self.actions = actions
         self.login = login
@@ -40,10 +42,11 @@ public struct IdentityFinish {
     }
 
     public static func system(say: @escaping (String) -> Void) -> IdentityFinish {
-        IdentityFinish(record: CleanupRecord.defaultURL, actions: SystemIdentityCleanup(bundle: Bundle.main.bundleURL),
-                       login: IdentityHandover.loginStore(service:),
-                       handover: { IdentityHandover.handoverStore(group: KeySync.accessGroup, service: $0) },
-                       handoverAvailable: APIKeys.Keychain.processIsEntitled, say: say)
+        IdentityFinish(
+            record: CleanupRecord.defaultURL, actions: SystemIdentityCleanup(bundle: Bundle.main.bundleURL),
+            login: IdentityHandover.loginStore(service:),
+            handover: { IdentityHandover.handoverStore(group: KeySync.accessGroup, service: $0) },
+            handoverAvailable: APIKeys.Keychain.processIsEntitled, say: say)
     }
 
     public enum Outcome: Equatable, Sendable {
@@ -124,8 +127,9 @@ public struct IdentityFinish {
                 say("cleanup: the input source \(id) isn't one of the record's apps; left")
                 record.inputSource = nil
             } else if actions.isInputSourceAdded(id), !actions.isInputSourceEnabled(ownInputSource) {
-                say("cleanup: the input source \(id) can't be used any more; its entry is kept only to be taken out once this one "
-                    + "is added (System Settings → Keyboard → Input Sources → + → English → AllInOneIME)")
+                say(
+                    "cleanup: the input source \(id) can't be used any more; its entry is kept only to be taken out once this one "
+                        + "is added (System Settings → Keyboard → Input Sources → + → English → AllInOneIME)")
             } else if actions.disableInputSource(id) {
                 say("cleanup: \(id) disabled and out of the input sources")
                 record.inputSource = nil
@@ -182,7 +186,8 @@ public struct IdentityFinish {
         record.caches = record.caches.filter { path in
             let folder = URL(fileURLWithPath: path).standardizedFileURL
             guard ids.contains(folder.lastPathComponent),
-                  folder.deletingLastPathComponent().path == caches.standardizedFileURL.path else {
+                folder.deletingLastPathComponent().path == caches.standardizedFileURL.path
+            else {
                 say("cleanup: \(path) isn't the caches of one of the record's apps; left")
                 return false
             }
@@ -204,13 +209,18 @@ public struct IdentityFinish {
         } catch {
             say("cleanup: \(self.record.path) can't be written (\(error.localizedDescription))")
         }
-        say("cleanup: left for the next launch: " + [record.inputSource.map { "input source \($0)" }, record.defaultsDomains.isEmpty ? nil : "\(record.defaultsDomains.count) defaults domain(s)",
-                                                      record.apps.isEmpty ? nil : "\(record.apps.count) app(s)",
-                                                      record.launchAgents.isEmpty ? nil : "\(record.launchAgents.count) launch agent(s)",
-                                                      record.keychainItems.isEmpty ? nil : "\(record.keychainItems.count) keychain item(s)",
-                                                      record.loginKeys.isEmpty ? nil : "\(record.loginKeys.count) login keychain key(s)",
-                                                      record.caches.isEmpty ? nil : "\(record.caches.count) cache folder(s)"]
-            .compactMap { $0 }.joined(separator: ", "))
+        say(
+            "cleanup: left for the next launch: "
+                + [
+                    record.inputSource.map { "input source \($0)" },
+                    record.defaultsDomains.isEmpty ? nil : "\(record.defaultsDomains.count) defaults domain(s)",
+                    record.apps.isEmpty ? nil : "\(record.apps.count) app(s)",
+                    record.launchAgents.isEmpty ? nil : "\(record.launchAgents.count) launch agent(s)",
+                    record.keychainItems.isEmpty ? nil : "\(record.keychainItems.count) keychain item(s)",
+                    record.loginKeys.isEmpty ? nil : "\(record.loginKeys.count) login keychain key(s)",
+                    record.caches.isEmpty ? nil : "\(record.caches.count) cache folder(s)",
+                ]
+                .compactMap { $0 }.joined(separator: ", "))
         return record
     }
 
@@ -264,14 +274,17 @@ public struct IdentityFinish {
                 }
                 if login.attributes(account) != nil {
                     guard let ours = login.read(account) else {
-                        say("keys: the login keychain has an item for \(key) this version can't read without asking; its handover item waits")
+                        say(
+                            "keys: the login keychain has an item for \(key) this version can't read without asking; its handover item waits"
+                        )
                         complete = false
                         continue
                     }
                     if ours != value { kept.append(key) }
                 } else {
-                    let status = login.adding(account, value, attributes.label ?? APIKeys.label(account: account),
-                                              attributes.comment ?? "", attributes.ending ?? APIKeys.ending(of: value), attributes.saved)
+                    let status = login.adding(
+                        account, value, attributes.label ?? APIKeys.label(account: account),
+                        attributes.comment ?? "", attributes.ending ?? APIKeys.ending(of: value), attributes.saved)
                     guard status == .ok, login.read(account) == value else {
                         if status == .ok { _ = login.delete(account) }
                         say("keys: \(key) not imported (\(status.code)); tried again at the next launch")
@@ -290,7 +303,8 @@ public struct IdentityFinish {
 }
 
 public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
-    public var preferences = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences", isDirectory: true)
+    public var preferences = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+        "Library/Preferences", isDirectory: true)
     public var bundle: URL?
 
     public init(bundle: URL? = nil) {
@@ -319,7 +333,8 @@ public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
         var done = true
         for source in (TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]) ?? [] {
             guard let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceIsEnabled),
-                  CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(pointer).takeUnretainedValue()) else { continue }
+                CFBooleanGetValue(Unmanaged<CFBoolean>.fromOpaque(pointer).takeUnretainedValue())
+            else { continue }
             done = TISDisableInputSource(source) == noErr && done
         }
         let domain = InputSourceList.domain as CFString
@@ -329,10 +344,12 @@ public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
         case .filedUnder:
             return false
         case let .removed(updated):
-            CFPreferencesSetValue(InputSourceList.key as CFString, updated as CFArray, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            CFPreferencesSetValue(
+                InputSourceList.key as CFString, updated as CFArray, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
             done = CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) && done
             DistributedNotificationCenter.default().postNotificationName(
-                Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String), object: nil, userInfo: nil, deliverImmediately: true)
+                Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String), object: nil, userInfo: nil,
+                deliverImmediately: true)
             return done
         }
     }
@@ -354,7 +371,8 @@ public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
 
     public func bundleID(ofAppAt path: String) -> String? {
         guard (try? FileManager.default.attributesOfItem(atPath: path)) != nil else { return nil }
-        return NSDictionary(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String ?? ""
+        return NSDictionary(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"]
+            as? String ?? ""
     }
 
     public func removeApp(at path: String) -> Bool {
@@ -375,15 +393,19 @@ public struct SystemIdentityCleanup: IdentityCleanupActions, Sendable {
 
     public func isEntitled(to group: String) -> Bool {
         guard let task = SecTaskCreateFromSelf(nil),
-              let value = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) else { return false }
+            let value = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil)
+        else { return false }
         return (value as? [String])?.contains(group) == true
     }
 
     public func deleteKeychainItem(_ item: CleanupRecord.KeychainItem, from group: String) -> Bool {
-        let status = SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecUseDataProtectionKeychain as String: true,
-                                    kSecAttrAccessGroup as String: group, kSecAttrService as String: item.service,
-                                    kSecAttrAccount as String: item.account,
-                                    kSecAttrSynchronizable as String: item.synchronizable ? kCFBooleanTrue! : kCFBooleanFalse!] as CFDictionary)
+        let status = SecItemDelete(
+            [
+                kSecClass as String: kSecClassGenericPassword, kSecUseDataProtectionKeychain as String: true,
+                kSecAttrAccessGroup as String: group, kSecAttrService as String: item.service,
+                kSecAttrAccount as String: item.account,
+                kSecAttrSynchronizable as String: item.synchronizable ? kCFBooleanTrue! : kCFBooleanFalse!,
+            ] as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
 
@@ -451,8 +473,9 @@ public struct InputSourceCheck: Sendable {
     static func userList() -> [[String: Any]]? {
         let domain = InputSourceList.domain as CFString
         CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-        return CFPreferencesCopyValue(InputSourceList.key as CFString, domain, kCFPreferencesCurrentUser,
-                                      kCFPreferencesAnyHost) as? [[String: Any]]
+        return CFPreferencesCopyValue(
+            InputSourceList.key as CFString, domain, kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost) as? [[String: Any]]
     }
 
     static func filed() -> [InputSourceList.Filed] {

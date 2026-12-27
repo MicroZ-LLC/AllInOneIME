@@ -118,7 +118,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func open(_ id: String) {
         Task {
-            let sessions = (try? await Self.run(claude, ClaudeAgents.listArguments))
+            let sessions =
+                (try? await Self.run(claude, ClaudeAgents.listArguments))
                 .map { ClaudeAgents.sessions(from: Data($0.utf8)) } ?? []
             let session = sessions.first { $0.shortID == id || $0.sessionId.hasPrefix(id) }
             let running = session?.pid.map { kill(pid_t($0), 0) == 0 } ?? true
@@ -168,8 +169,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             let events = self.watch.update(with: sessions)
             self.keepOnTheirWay(events)
             for case let .needsYou(task, session) in events {
-                self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
-                            body: tr("点这里在终端里继续", "Click to go on in Terminal"))
+                self.notify(
+                    id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
+                    body: tr("点这里在终端里继续", "Click to go on in Terminal"))
             }
             for case let .done(task, session) in events { await self.ended(task, session) }
             self.save()
@@ -190,8 +192,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
         case .settled: break
         case .waiting:
-            notify(id: task.id, title: title, body: tr("回到交代它的那个对话，输入框空着，结果就会自己放进去",
-                                                       "It goes into the box of the chat you asked in, once you're there and the box is empty"))
+            notify(
+                id: task.id, title: title,
+                body: tr(
+                    "回到交代它的那个对话，输入框空着，结果就会自己放进去",
+                    "It goes into the box of the chat you asked in, once you're there and the box is empty"))
         case .notKept:
             notify(id: task.id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(task.id) }
             if !Self.isOfToday(task, now: host.now()) { forget(task.id) }
@@ -240,7 +245,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         content.body = body
         content.sound = .default
         content.userInfo = ["agent": id]
-        host.notify(UNNotificationRequest(identifier: "agent-\(id)-\(Date().timeIntervalSince1970)", content: content, trigger: nil), accepted)
+        host.notify(
+            UNNotificationRequest(identifier: "agent-\(id)-\(Date().timeIntervalSince1970)", content: content, trigger: nil), accepted)
         log.notice("background task \(id, privacy: .public) reported")
     }
 
@@ -254,8 +260,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         if let data = try? JSONEncoder().encode(tasks) { host.store(data, key) }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
         let info = response.notification.request.content.userInfo
         let (id, result) = (info["agent"] as? String, info[ScriptTasks.resultKey] as? String)
         let update = info[SystemUpdateNotices.userInfoKey] is String ? SystemUpdateNotices.action(response.actionIdentifier) : nil
@@ -267,8 +275,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
         completionHandler([.banner, .sound])
     }
 
@@ -285,9 +295,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    nonisolated static func run(_ executable: String, _ arguments: [String],
-                                in directory: URL = FileManager.default.homeDirectoryForCurrentUser,
-                                timeout: TimeInterval = 30) async throws -> String {
+    nonisolated static func run(
+        _ executable: String, _ arguments: [String],
+        in directory: URL = FileManager.default.homeDirectoryForCurrentUser,
+        timeout: TimeInterval = 30
+    ) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global().async {
                 guard let url = CommandRunner.resolve(executable, path: ShellEnvironment.current["PATH"]) else {
@@ -296,8 +308,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 }
                 let result: ProcessOutput.Result
                 do {
-                    result = try ProcessOutput.run(url, arguments, environment: ShellEnvironment.current,
-                                                   directory: directory, timeout: timeout)
+                    result = try ProcessOutput.run(
+                        url, arguments, environment: ShellEnvironment.current,
+                        directory: directory, timeout: timeout)
                 } catch {
                     continuation.resume(throwing: error)
                     return
@@ -305,7 +318,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                 let text = String(decoding: result.output, as: UTF8.self)
                 guard result.status == 0 else {
                     let message = String(decoding: result.errors.isEmpty ? result.output : result.errors, as: UTF8.self)
-                    continuation.resume(throwing: AgentError.failed(String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))))
+                    continuation.resume(
+                        throwing: AgentError.failed(String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))))
                     return
                 }
                 continuation.resume(returning: text)

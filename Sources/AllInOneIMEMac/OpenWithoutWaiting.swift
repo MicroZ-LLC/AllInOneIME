@@ -3,8 +3,10 @@ import os
 
 extension NSWorkspace {
     @MainActor
-    public func openWithoutWaiting(_ url: URL, failed: (@MainActor @Sendable () -> Void)? = nil,
-                                   opened: (@MainActor @Sendable () -> Void)? = nil) {
+    public func openWithoutWaiting(
+        _ url: URL, failed: (@MainActor @Sendable () -> Void)? = nil,
+        opened: (@MainActor @Sendable () -> Void)? = nil
+    ) {
         open(url, configuration: OpenConfiguration()) { _, error in
             guard let error else {
                 if let opened { Task { @MainActor in opened() } }

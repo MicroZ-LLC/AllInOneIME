@@ -19,7 +19,8 @@ public enum PanelGround {
 
     public static func layer(_ color: RGB, _ alpha: Double, over grounds: [RGB]) -> [RGB] {
         grounds.map { ground in
-            RGB(red: color.red * alpha + ground.red * (1 - alpha), green: color.green * alpha + ground.green * (1 - alpha),
+            RGB(
+                red: color.red * alpha + ground.red * (1 - alpha), green: color.green * alpha + ground.green * (1 - alpha),
                 blue: color.blue * alpha + ground.blue * (1 - alpha))
         }
     }

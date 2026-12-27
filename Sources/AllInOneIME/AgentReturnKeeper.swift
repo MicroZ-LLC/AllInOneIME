@@ -60,7 +60,9 @@ final class AgentReturnKeeper {
         fields[id] = field
         if let token { asked[token]?.id = id }
         if token.flatMap({ asked[$0] })?.isElsewhere != true { shown[id] = AgentTaskReturn(to: place) }
-        log.notice("task \(id, privacy: .public): its result goes back to the box it was asked in (box seen empty: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
+        log.notice(
+            "task \(id, privacy: .public): its result goes back to the box it was asked in (box seen empty: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))"
+        )
         watch()
         Task { await look() }
     }
@@ -103,7 +105,9 @@ final class AgentReturnKeeper {
         }
         guard returns.ids.contains(id), !returns.isPut(id) else { return .settled }
         shown[id] = shown[id]?.waiting
-        log.notice("task \(id, privacy: .public): its result waits for its box (box empty when left: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))")
+        log.notice(
+            "task \(id, privacy: .public): its result waits for its box (box empty when left: \(self.returns.wasEmptyWhenLeft(id), privacy: .public))"
+        )
         return .waiting
     }
 
@@ -255,7 +259,9 @@ final class AgentReturnKeeper {
             if hasFocus, readers.frontmost() == told.app { readers.filled() }
             await follow(draft.text, in: seen, since: start)
         }
-        log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))")
+        log.notice(
+            "task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))"
+        )
     }
 
     static let quiet: TimeInterval = 0.5
@@ -269,7 +275,9 @@ final class AgentReturnKeeper {
         }
     }
 
-    private static let looksAfterwards: [Duration] = [.milliseconds(50), .milliseconds(100), .milliseconds(200), .milliseconds(400), .milliseconds(400)]
+    private static let looksAfterwards: [Duration] = [
+        .milliseconds(50), .milliseconds(100), .milliseconds(200), .milliseconds(400), .milliseconds(400),
+    ]
 
     private func follow(_ text: String, in box: Seen, since start: TimeInterval) async {
         let readers = readers
@@ -285,7 +293,8 @@ final class AgentReturnKeeper {
             case .stays: return
             case .notYet: continue
             case .to where inFront.wasPressed: return
-            case let .to(end): await moveCaretIfFocused(in: box, to: end, unlessPressedSince: inFront.since ?? ProcessInfo.processInfo.systemUptime)
+            case let .to(end):
+                await moveCaretIfFocused(in: box, to: end, unlessPressedSince: inFront.since ?? ProcessInfo.processInfo.systemUptime)
             }
         }
         guard !inFront.wasPressed else { return }
@@ -326,12 +335,15 @@ final class AgentReturnKeeper {
             }
         }
         let center = NSWorkspace.shared.notificationCenter
-        observers = [center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.lookIfInFront() }
-        }, center.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
-            let app = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
-            MainActor.assumeIsolated { self?.lookAtWhatWasLeft(in: app) }
-        }]
+        observers = [
+            center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lookIfInFront() }
+            },
+            center.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                let app = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+                MainActor.assumeIsolated { self?.lookAtWhatWasLeft(in: app) }
+            },
+        ]
     }
 
     private func forgetExpired() {

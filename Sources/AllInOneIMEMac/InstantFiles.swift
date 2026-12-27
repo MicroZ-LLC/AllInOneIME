@@ -50,9 +50,11 @@ public final class InstantFiles: @unchecked Sendable {
         set { lock.withLock { keptHook = newValue } }
     }
 
-    public init(index: AppIndex = .shared, recheckInterval: TimeInterval = 30, dates: SpotlightDates = .shared,
-                list: @escaping @Sendable (_ query: String, _ limit: Int) -> [SearchResult] = { FileSearch.complete($0, limit: $1) },
-                disks: ExternalDisks = .shared, mounts: @escaping @Sendable () -> Mounts = { Mounts() }) {
+    public init(
+        index: AppIndex = .shared, recheckInterval: TimeInterval = 30, dates: SpotlightDates = .shared,
+        list: @escaping @Sendable (_ query: String, _ limit: Int) -> [SearchResult] = { FileSearch.complete($0, limit: $1) },
+        disks: ExternalDisks = .shared, mounts: @escaping @Sendable () -> Mounts = { Mounts() }
+    ) {
         self.index = index
         self.dates = dates
         self.disks = disks
@@ -92,7 +94,8 @@ public final class InstantFiles: @unchecked Sendable {
     func listed(_ query: String, limit: Int, now: Date) -> [SearchResult] {
         let (folder, prefix) = Self.folder(of: query)
         guard let kept = lock.withLock({ listings[folder] }), now.timeIntervalSince(kept.listed) < Self.listingKept,
-              prefix.hasPrefix(kept.prefix) else { return [] }
+            prefix.hasPrefix(kept.prefix)
+        else { return [] }
         return Array(kept.rows.lazy.filter { ($0.path as NSString).lastPathComponent.lowercased().hasPrefix(prefix) }.prefix(limit))
     }
 
@@ -100,7 +103,9 @@ public final class InstantFiles: @unchecked Sendable {
         let due = lock.withLock { () -> Bool in
             guard !making else { return false }
             let stale = made.map { now.timeIntervalSince($0) >= recheckInterval } ?? true
-            guard stale || madeExternal != disks.areSearched || history.entries.contains(where: { !looked.contains($0.path) }) else { return false }
+            guard stale || madeExternal != disks.areSearched || history.entries.contains(where: { !looked.contains($0.path) }) else {
+                return false
+            }
             making = true
             return true
         }
@@ -119,26 +124,33 @@ public final class InstantFiles: @unchecked Sendable {
         let indexed = Set(index.map(\.path))
         var opened: [String: Kept] = [:]
         let mounts = self.mounts()
-        for path in history.entries.map(\.path) where !indexed.contains(path) && FileSearch.isThere(path, mounts: mounts, external: external) {
-            opened[path] = known[path] ?? Kept(found: FileSearchRanking.Found(path: path), result: FileSearch.result(for: path, index: index))
+        for path in history.entries.map(\.path)
+        where !indexed.contains(path) && FileSearch.isThere(path, mounts: mounts, external: external) {
+            opened[path] =
+                known[path] ?? Kept(found: FileSearchRanking.Found(path: path), result: FileSearch.result(for: path, index: index))
         }
         let placeNames = Set(FileSearchRanking.scopingPlaces(apps.map(\.found)).flatMap(\.names).map(Self.folded))
         lock.withLock {
-            (self.apps, self.opened, self.placeNames, looked, made, making) = (apps, opened, placeNames,
-                                                                                Set(history.entries.map(\.path)), now, false)
+            (self.apps, self.opened, self.placeNames, looked, made, making) = (
+                apps, opened, placeNames,
+                Set(history.entries.map(\.path)), now, false
+            )
             madeExternal = external
         }
         onKept?(history.entries.map(\.path).filter { indexed.contains($0) || opened[$0] != nil } + apps.map(\.found.path))
     }
 
-    static func ranked(_ query: String, limit: Int, history: OpenHistory, apps: [Kept], opened: [String: Kept],
-                       placeNames: Set<String>) -> [SearchResult] {
+    static func ranked(
+        _ query: String, limit: Int, history: OpenHistory, apps: [Kept], opened: [String: Kept],
+        placeNames: Set<String>
+    ) -> [SearchResult] {
         let keywords = FileSearchRanking.keywords(in: query)
         var rows = byName(query, limit: limit, history: history, apps: apps, opened: opened, placeNames: placeNames)
         let words = Set(rows.filter { startsAWord($0, keywords) }.map(\.path))
         rows = rows.filter { words.contains($0.path) } + rows.filter { !words.contains($0.path) }
         guard rows.count < limit, keywords.count == 1, let letters = keywords.first?.lowercased(),
-              letters.allSatisfy({ $0.isASCII && $0.isLetter }) else { return rows }
+            letters.allSatisfy({ $0.isASCII && $0.isLetter })
+        else { return rows }
         let listed = Set(rows.map(\.path))
         let spelled = apps.filter { kept in !listed.contains(kept.found.path) && kept.spelled.contains { $0.hasPrefix(letters) } }
         let ranked = FileSearchRanking.rank(spelled.map(\.found), keywords: [], history: history, limit: limit - rows.count)
@@ -149,13 +161,16 @@ public final class InstantFiles: @unchecked Sendable {
     static func startsAWord(_ result: SearchResult, _ keywords: [String]) -> Bool {
         let names = [result.name, (result.path as NSString).lastPathComponent] + (result.chineseName.map { [$0] } ?? [])
         let words = names.flatMap { name in folded(name).split { !($0.isLetter || $0.isNumber) }.map(String.init) }
-        return !keywords.isEmpty && keywords.map(folded).allSatisfy { keyword in
-            keyword.containsHan ? names.contains { folded($0).contains(keyword) } : words.contains { $0.hasPrefix(keyword) }
-        }
+        return !keywords.isEmpty
+            && keywords.map(folded).allSatisfy { keyword in
+                keyword.containsHan ? names.contains { folded($0).contains(keyword) } : words.contains { $0.hasPrefix(keyword) }
+            }
     }
 
-    private static func byName(_ query: String, limit: Int, history: OpenHistory, apps: [Kept], opened: [String: Kept],
-                               placeNames: Set<String>) -> [SearchResult] {
+    private static func byName(
+        _ query: String, limit: Int, history: OpenHistory, apps: [Kept], opened: [String: Kept],
+        placeNames: Set<String>
+    ) -> [SearchResult] {
         let keywords = FileSearchRanking.keywords(in: query)
         let folded = keywords.map(Self.folded)
         let candidates = apps.filter { $0.found.isPlace || mayMatch($0, folded, placeNames: placeNames) }
@@ -164,8 +179,9 @@ public final class InstantFiles: @unchecked Sendable {
         let named = history.entries.compactMap { opened[$0.path] }.filter { kept in
             mayMatch(kept, folded, placeNames: placeNames) && FileSearchRanking.matches(kept.found.path, keywords: keywords, places: places)
         }
-        let listed = FileSearchRanking.search(query, limit: limit, history: history, apps: entries, isCandidate: FileSearch.isCandidate,
-                                              byName: { _ in named.map(\.found) }, byContent: { _ in [] })
+        let listed = FileSearchRanking.search(
+            query, limit: limit, history: history, apps: entries, isCandidate: FileSearch.isCandidate,
+            byName: { _ in named.map(\.found) }, byContent: { _ in [] })
         guard !listed.isEmpty else { return [] }
         let rows = Dictionary((candidates + named).map { ($0.found.path, $0.result) }, uniquingKeysWith: { first, _ in first })
         return listed.compactMap { rows[$0.path] }

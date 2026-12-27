@@ -107,8 +107,10 @@ extension ICloudSyncController {
         keySyncRan(settled: settled, covering: ask)
     }
 
-    private nonisolated static func moveKeys(_ keys: KeySync.Stores, configURL: URL, markerURL url: URL, atLaunch: Bool,
-                                             since moment: KeySync.Stores.Moment) -> Bool {
+    private nonisolated static func moveKeys(
+        _ keys: KeySync.Stores, configURL: URL, markerURL url: URL, atLaunch: Bool,
+        since moment: KeySync.Stores.Moment
+    ) -> Bool {
         keys.whenRemovedHere(removedHere(markerURL: url))
         guard let config = try? Config.load(from: configURL) else {
             log.error("keys left as they are: the config can't be read")
@@ -132,16 +134,22 @@ extension ICloudSyncController {
             let moves = try keys.turn(syncing: wanted, only: only, since: moment)
             guard moves.isComplete else {
                 if !wanted { Self.narrowCopyBack(to: moves.remaining, at: url) }
-                log.error("keys not all moved \(wanted ? "into" : "out of", privacy: .public) iCloud Keychain, tried again later: \(moves.waiting.count) unreadable, \(moves.mismatched.count) left as they were")
+                log.error(
+                    "keys not all moved \(wanted ? "into" : "out of", privacy: .public) iCloud Keychain, tried again later: \(moves.waiting.count) unreadable, \(moves.mismatched.count) left as they were"
+                )
                 return true
             }
             markKeysSynced(wanted ? .done : nil, at: url)
-            log.notice("keys \(wanted ? "sync through iCloud Keychain" : "stay in the login keychain", privacy: .public): \(moves.moved.count) moved, \(moves.superseded.count) newer already, \(moves.setAside.count) replaced copies kept")
+            log.notice(
+                "keys \(wanted ? "sync through iCloud Keychain" : "stay in the login keychain", privacy: .public): \(moves.moved.count) moved, \(moves.superseded.count) newer already, \(moves.setAside.count) replaced copies kept"
+            )
         } catch is KeySync.TurnedOff {
             if marker == nil { markKeysSynced(nil, at: url) }
             log.notice("keys not moved into iCloud Keychain: key sync was turned off meanwhile")
         } catch {
-            log.error("keys not moved \(wanted ? "into" : "out of", privacy: .public) iCloud Keychain: \(String(describing: error), privacy: .public)")
+            log.error(
+                "keys not moved \(wanted ? "into" : "out of", privacy: .public) iCloud Keychain: \(String(describing: error), privacy: .public)"
+            )
         }
         return true
     }
@@ -152,7 +160,9 @@ extension ICloudSyncController {
         do {
             accounts = try keys.listCopyBack()
         } catch {
-            log.error("keys not copied back out of iCloud Keychain, tried again later: its keys can't be listed: \(String(describing: error), privacy: .public)")
+            log.error(
+                "keys not copied back out of iCloud Keychain, tried again later: its keys can't be listed: \(String(describing: error), privacy: .public)"
+            )
             return nil
         }
         return startCopyBack(accounts, at: url).map(Set.init)

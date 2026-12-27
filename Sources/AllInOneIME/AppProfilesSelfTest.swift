@@ -17,8 +17,10 @@ extension SelfTest {
         }
         settings.setOrder([Language.chinese, .english])
         settings.typeOut = false
-        settings.appProfiles = [chat: AppProfile(inputLanguage: .english, noAI: true),
-                                mail: AppProfile(inputLanguage: .chinese, rewriteStyles: ["正式"], typeOut: true)]
+        settings.appProfiles = [
+            chat: AppProfile(inputLanguage: .english, noAI: true),
+            mail: AppProfile(inputLanguage: .chinese, rewriteStyles: ["正式"], typeOut: true),
+        ]
         let profiles = settings.appProfiles
         controller.services.converter = Converter(loadConfig: {
             var config = try Config.load()
@@ -31,14 +33,16 @@ extension SelfTest {
 
         client.bundleIDOverride = chat
         controller.activateServer(client)
-        check(controller.composer.inputLanguage == .english && !controller.composer.typesResults,
-              "the chat app's field starts in English (\(controller.composer.inputLanguage.rawValue)), results not typed out")
+        check(
+            controller.composer.inputLanguage == .english && !controller.composer.typesResults,
+            "the chat app's field starts in English (\(controller.composer.inputLanguage.rawValue)), results not typed out")
         check(recorded.last == chat, "the app is kept for Add App… (\(recorded))")
         improve(controller, client)
         type("hello there", controller, client)
         act(controller, client)
-        check(!controller.composer.isLevelTwo && controller.preedit == "improve › hello there" && client.inserted.isEmpty,
-              "@improve in the chat app sends nothing, the draft stays (\(controller.preedit), \(controller.composer.phase))")
+        check(
+            !controller.composer.isLevelTwo && controller.preedit == "improve › hello there" && client.inserted.isEmpty,
+            "@improve in the chat app sends nothing, the draft stays (\(controller.preedit), \(controller.composer.phase))")
         check(controller.composer.aiRefusal() == AppProfileText.refusal, "…with the notice: \(controller.composer.aiRefusal() ?? "none")")
         _ = escape(controller, client)
         _ = escape(controller, client)
@@ -59,15 +63,17 @@ extension SelfTest {
         needing([.composing, .bedrock])
         client.bundleIDOverride = mail
         controller.activateServer(client)
-        check(controller.composer.inputLanguage == .chinese && controller.composer.typesResults && controller.composer.aiRefusal() == nil,
-              "the mail app's field starts in pinyin, types results out, may use AI")
+        check(
+            controller.composer.inputLanguage == .chinese && controller.composer.typesResults && controller.composer.aiRefusal() == nil,
+            "the mail app's field starts in pinyin, types results out, may use AI")
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
         act(controller, client)
         if finishConversion(controller, "@improve in the mail app") {
             let rewrites = controller.composer.choices.filter(\.kind.isRewrite)
-            check(rewrites.count == 1 && rewrites.first?.kind == .rewrite("正式"),
-                  "only the mail app's style, 正式 (\(rewrites.map { "\($0.kind)" }))")
+            check(
+                rewrites.count == 1 && rewrites.first?.kind == .rewrite("正式"),
+                "only the mail app's style, 正式 (\(rewrites.map { "\($0.kind)" }))")
         }
         _ = escape(controller, client)
         _ = escape(controller, client)
@@ -80,8 +86,9 @@ extension SelfTest {
         check(controller.composer.inputLanguage == .english, "back in the chat app: English again")
         client.bundleIDOverride = "com.example.other"
         controller.activateServer(client)
-        check(controller.composer.inputLanguage == .chinese && !controller.composer.typesResults && controller.composer.aiRefusal() == nil,
-              "an app without its own settings: pinyin, not typed out, AI allowed")
+        check(
+            controller.composer.inputLanguage == .chinese && !controller.composer.typesResults && controller.composer.aiRefusal() == nil,
+            "an app without its own settings: pinyin, not typed out, AI allowed")
 
         testThisAppMenu(controller, client, app: chat)
         testPerAppImages(snapshotDirectory: snapshotDirectory)
@@ -105,13 +112,15 @@ extension SelfTest {
         }
         let titles = items().map(\.title).filter { !$0.isEmpty }
         let offered = AppInsertChoice.offered.map(\.label)
-        check(titles.contains(tr("不用 AI", "No AI")) && offered.allSatisfy(titles.contains)
-              && !titles.contains(tr("逐字上屏", "Type Results Out")) && !titles.contains(tr("续写（Beta）：", "Autocomplete (Beta):"))
-              && !titles.contains(tr("开始的输入语言：", "Starts In:")) && !titles.contains(tr("按 App 设置…", "Per-App Settings…")),
-              "the input menu's This App has No AI and Insert only (\(titles.joined(separator: ", ")))")
+        check(
+            titles.contains(tr("不用 AI", "No AI")) && offered.allSatisfy(titles.contains)
+                && !titles.contains(tr("逐字上屏", "Type Results Out")) && !titles.contains(tr("续写（Beta）：", "Autocomplete (Beta):"))
+                && !titles.contains(tr("开始的输入语言：", "Starts In:")) && !titles.contains(tr("按 App 设置…", "Per-App Settings…")),
+            "the input menu's This App has No AI and Insert only (\(titles.joined(separator: ", ")))")
         let kept = items().first { $0.title == SuggestionsInsert.id.label }
-        check(kept?.state == .on && kept?.isEnabled == false && items().first { $0.title == tr("不用 AI", "No AI") }?.state == .on,
-              "an app's \"ID only\" shows checked, not choosable; No AI checked")
+        check(
+            kept?.state == .on && kept?.isEnabled == false && items().first { $0.title == tr("不用 AI", "No AI") }?.state == .on,
+            "an app's \"ID only\" shows checked, not choosable; No AI checked")
         let starts = tr("用英文开始（学到的）", "Starts in English (learned)")
         check(!titles.contains(starts) && !titles.contains(tr("忘掉", "Forget")), "nothing learned: no learned starting input in This App")
 
@@ -122,12 +131,14 @@ extension SelfTest {
         learner.learnsStartingInputs = learns
         let learned = items()
         let forget = learned.first { $0.title == tr("忘掉", "Forget") }
-        check(learned.first?.title == starts && learned.first?.isEnabled == false && forget?.isEnabled == true
-              && learned.firstIndex { $0.title == tr("不用 AI", "No AI") }.map { $0 > 1 } == true,
-              "a learned starting input comes first in This App, with Forget (\(learned.map(\.title)))")
+        check(
+            learned.first?.title == starts && learned.first?.isEnabled == false && forget?.isEnabled == true
+                && learned.firstIndex { $0.title == tr("不用 AI", "No AI") }.map { $0 > 1 } == true,
+            "a learned starting input comes first in This App, with Forget (\(learned.map(\.title)))")
         if let forget, let action = forget.action { _ = (forget.target as? NSObject)?.perform(action, with: forget) }
-        check(learner.startingInput(in: app) == nil && !items().map(\.title).contains(starts),
-              "Forget there forgets it: This App shows it no more (\(learner.startingInput(in: app)?.rawValue ?? "none"))")
+        check(
+            learner.startingInput(in: app) == nil && !items().map(\.title).contains(starts),
+            "Forget there forgets it: This App shows it no more (\(learner.startingInput(in: app)?.rawValue ?? "none"))")
         let profileKept = (try? Config.load())?.profile(for: app)?.startingInput
         check(profileKept == .language(.english), "…and the app's own starting input in the config file is as it was")
 
@@ -139,16 +150,19 @@ extension SelfTest {
         let off = AppInsertChoice.off.label
         check(items().first { $0.title == off }.map { $0.state == .off && $0.isEnabled } == true, "This App ▸ Insert offers Off, unchecked")
         choose(off)
-        check(profile()?.suggestions == false && profile()?.suggestionsInsert == .id && items().first { $0.title == off }?.state == .on
-              && !items().contains { $0.title == SuggestionsInsert.id.label },
-              "Off there: the app's suggestions off, its ID only kept and no longer shown, Off checked (\(items().map(\.title)))")
+        check(
+            profile()?.suggestions == false && profile()?.suggestionsInsert == .id && items().first { $0.title == off }?.state == .on
+                && !items().contains { $0.title == SuggestionsInsert.id.label },
+            "Off there: the app's suggestions off, its ID only kept and no longer shown, Off checked (\(items().map(\.title)))")
         choose(SuggestionsInsert.title.label)
-        check(profile()?.suggestions == nil && profile()?.suggestionsInsert == .title && items().first { $0.title == off }?.state == .off,
-              "With title there: its suggestions back on, with title (\(profile().map { "\($0)" } ?? "none"))")
+        check(
+            profile()?.suggestions == nil && profile()?.suggestionsInsert == .title && items().first { $0.title == off }?.state == .off,
+            "With title there: its suggestions back on, with title (\(profile().map { "\($0)" } ?? "none"))")
         choose(off)
         choose(AppProfileText.insertEverywhere((try? Config.load()) ?? .default))
-        check(profile()?.suggestions == nil && profile()?.suggestionsInsert == nil && profile()?.noAI == true,
-              "Same as everywhere there clears both, No AI kept (\(profile().map { "\($0)" } ?? "none"))")
+        check(
+            profile()?.suggestions == nil && profile()?.suggestionsInsert == nil && profile()?.noAI == true,
+            "Same as everywhere there clears both, No AI kept (\(profile().map { "\($0)" } ?? "none"))")
     }
 
     static func testPerAppImages(snapshotDirectory: URL) {
@@ -166,8 +180,9 @@ extension SelfTest {
             }
         }
         let found = ["slack", "不用 AI", "insert"].map { SettingsSpot.search($0, trigger: "@", config: .default).first?.page }
-        check(SettingsSpot.search("不用 AI", trigger: "@", config: .default).first == .appsWithoutAI
-              && SettingsSpot.search("每个 应用", trigger: "@", config: .default).contains(.appInserts),
-              "the search finds Apps without AI and Insert in these apps (\(found))")
+        check(
+            SettingsSpot.search("不用 AI", trigger: "@", config: .default).first == .appsWithoutAI
+                && SettingsSpot.search("每个 应用", trigger: "@", config: .default).contains(.appInserts),
+            "the search finds Apps without AI and Insert in these apps (\(found))")
     }
 }

@@ -47,12 +47,14 @@ final class NotionSelfTestStub: URLProtocol {
 
     override func startLoading() {
         guard let url = request.url else { return client!.urlProtocol(self, didFailWithError: URLError(.badURL)) }
-        let seen = Seen(method: request.httpMethod ?? "GET", path: url.path, version: request.value(forHTTPHeaderField: "Notion-Version"),
-                        authorization: request.value(forHTTPHeaderField: "Authorization"))
+        let seen = Seen(
+            method: request.httpMethod ?? "GET", path: url.path, version: request.value(forHTTPHeaderField: "Notion-Version"),
+            authorization: request.value(forHTTPHeaderField: "Authorization"))
         Self.lock.withLock { Self._seen.append(seen) }
         let (status, body) = Self.answer(seen)
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "application/json"])!
+        let response = HTTPURLResponse(
+            url: url, statusCode: status, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -67,9 +69,15 @@ final class NotionSelfTestStub: URLProtocol {
         }
         switch (seen.method, seen.path) {
         case ("GET", "/v1/databases/\(databaseID)"):
-            return (200, #"{"object":"database","id":"\#(databaseID)","title":[{"type":"text","text":{"content":"Inbox"},"plain_text":"Inbox"}],"data_sources":[{"id":"\#(dataSourceID)","name":"Inbox"}]}"#)
+            return (
+                200,
+                #"{"object":"database","id":"\#(databaseID)","title":[{"type":"text","text":{"content":"Inbox"},"plain_text":"Inbox"}],"data_sources":[{"id":"\#(dataSourceID)","name":"Inbox"}]}"#
+            )
         case ("GET", "/v1/data_sources/\(dataSourceID)"):
-            return (200, #"{"object":"data_source","id":"\#(dataSourceID)","properties":{"Tags":{"id":"a","name":"Tags","type":"multi_select","multi_select":{}},"Name":{"id":"title","name":"Name","type":"title","title":{}}}}"#)
+            return (
+                200,
+                #"{"object":"data_source","id":"\#(dataSourceID)","properties":{"Tags":{"id":"a","name":"Tags","type":"multi_select","multi_select":{}},"Name":{"id":"title","name":"Name","type":"title","title":{}}}}"#
+            )
         case ("POST", "/v1/pages"):
             return (200, #"{"object":"page","id":"99998888-7777-6666-5555-444433332222","url":"\#(pageURL)"}"#)
         default:
@@ -104,10 +112,12 @@ extension SelfTest {
         var reachedNotes = 0
         struct NotesReached: Error {}
         controller.services.noteDestination = { notes in
-            NoteDestinations.make(notes, system: StandInNotes { _ in
-                reachedNotes += 1
-                throw NotesReached()
-            }, session: stub)
+            NoteDestinations.make(
+                notes,
+                system: StandInNotes { _ in
+                    reachedNotes += 1
+                    throw NotesReached()
+                }, session: stub)
         }
         let token = "secret_selftest_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
 
@@ -115,9 +125,12 @@ extension SelfTest {
         let samples: [NoteSettings.Destination: NoteSettings] = [
             .notes: NoteSettings(),
             .folder: NoteSettings(destination: .folder, folder: "~/Vault/Inbox"),
-            .notion: NoteSettings(destination: .notion, notion: NotionTarget(id: NotionSelfTestStub.databaseID, kind: .database,
-                                                                             dataSource: NotionSelfTestStub.dataSourceID,
-                                                                             titleProperty: "Name", title: "Inbox")),
+            .notion: NoteSettings(
+                destination: .notion,
+                notion: NotionTarget(
+                    id: NotionSelfTestStub.databaseID, kind: .database,
+                    dataSource: NotionSelfTestStub.dataSourceID,
+                    titleProperty: "Name", title: "Inbox")),
         ]
         for language in ["zh", "en"] {
             for destination in NoteSettings.Destination.allCases {
@@ -131,8 +144,9 @@ extension SelfTest {
             }
         }
         UIText.choice = chosen
-        check(["notion", "obsidian", "笔记"].allSatisfy { SettingsSpot.search($0, trigger: "@", config: .default).first == .notes },
-              "the search finds Settings → Commands → Notes")
+        check(
+            ["notion", "obsidian", "笔记"].allSatisfy { SettingsSpot.search($0, trigger: "@", config: .default).first == .notes },
+            "the search finds Settings → Commands → Notes")
 
         let configURL = root.appendingPathComponent("config.json")
         try? Config.default.write(to: configURL)
@@ -145,19 +159,23 @@ extension SelfTest {
         }
         model.setNotesDestination(.folder)
         var stored = (try? Config.load(from: configURL))?.notes
-        check(asked == 1 && stored?.destination == .folder && stored?.folder == "~/Notes Vault (self-test)" && !fm.fileExists(atPath: home.path),
-              "the folder picker keeps the folder as a ~ path (\(stored?.folder ?? "-"))")
+        check(
+            asked == 1 && stored?.destination == .folder && stored?.folder == "~/Notes Vault (self-test)"
+                && !fm.fileExists(atPath: home.path),
+            "the folder picker keeps the folder as a ~ path (\(stored?.folder ?? "-"))")
         model.pickNotesFolder = { _ in nil }
         model.setNotesDestination(.notes)
         model.chooseNotesFolder()
         stored = (try? Config.load(from: configURL))?.notes
-        check(stored?.destination == .notes && stored?.folder == "~/Notes Vault (self-test)",
-              "back to Notes, and Choose Folder… cancelled changes nothing (\(stored?.destination.rawValue ?? "-"))")
+        check(
+            stored?.destination == .notes && stored?.folder == "~/Notes Vault (self-test)",
+            "back to Notes, and Choose Folder… cancelled changes nothing (\(stored?.destination.rawValue ?? "-"))")
 
         model.saveNotionToken(token)
         let configText = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
-        check(APIKeys.hasKeychainKey(account: NotionAPI.keyAccount) && !configText.contains(token) && !configText.contains("secret_"),
-              "the Notion token goes into the keychain (the self-test's, in memory), never into the config")
+        check(
+            APIKeys.hasKeychainKey(account: NotionAPI.keyAccount) && !configText.contains(token) && !configText.contains("secret_"),
+            "the Notion token goes into the keychain (the self-test's, in memory), never into the config")
         model.setNotesDestination(.notion)
         model.notionLink = "https://www.notion.so/selftest/Inbox-\(NotionSelfTestStub.databaseHex)?v=aaaabbbbccccddddeeeeffff00001111"
         let lookups = NotionSelfTestStub.seen.count
@@ -166,16 +184,21 @@ extension SelfTest {
         stored = (try? Config.load(from: configURL))?.notes
         let looked = Array(NotionSelfTestStub.seen.dropFirst(lookups))
         let label = "“Inbox”" + tr("（数据库）", " (database)")
-        check(model.notesTestStatus == .passed(label) && stored?.destination == .notion && stored?.notion?.kind == .database
-              && stored?.notion?.dataSource == NotionSelfTestStub.dataSourceID && stored?.notion?.titleProperty == "Name"
-              && looked.map(\.path) == ["/v1/pages/\(NotionSelfTestStub.databaseID)", "/v1/databases/\(NotionSelfTestStub.databaseID)",
-                                         "/v1/data_sources/\(NotionSelfTestStub.dataSourceID)"]
-              && looked.allSatisfy { $0.version == NotionAPI.version && $0.method == "GET" },
-              "Notion's Test shows ✓ \(label) and keeps the database's data source (\(model.notesTestStatus))")
+        check(
+            model.notesTestStatus == .passed(label) && stored?.destination == .notion && stored?.notion?.kind == .database
+                && stored?.notion?.dataSource == NotionSelfTestStub.dataSourceID && stored?.notion?.titleProperty == "Name"
+                && looked.map(\.path) == [
+                    "/v1/pages/\(NotionSelfTestStub.databaseID)", "/v1/databases/\(NotionSelfTestStub.databaseID)",
+                    "/v1/data_sources/\(NotionSelfTestStub.dataSourceID)",
+                ]
+                && looked.allSatisfy { $0.version == NotionAPI.version && $0.method == "GET" },
+            "Notion's Test shows ✓ \(label) and keeps the database's data source (\(model.notesTestStatus))")
         model.notionLink = "https://example.com/Inbox-\(NotionSelfTestStub.databaseHex)"
         model.testNotes()
         _ = pump(timeout: 2) { model.notesTestStatus != .running }
-        check(model.notesTestStatus == .failed(tr("不是 Notion 链接", "Not a Notion link")), "…and a link elsewhere isn't one (\(model.notesTestStatus))")
+        check(
+            model.notesTestStatus == .failed(tr("不是 Notion 链接", "Not a Notion link")),
+            "…and a link elsewhere isn't one (\(model.notesTestStatus))")
         let notion = stored ?? NoteSettings()
 
         needing(.composing)
@@ -214,21 +237,24 @@ extension SelfTest {
         controller.applySettings()
         let folderName = "“Inbox”"
         stand.notesFolder = inbox
-        check(UIText.summary(.note) == tr("存一条笔记到\(folderName)", "Save a note to \(folderName)") && !controller.composer.noteLeavesDevice,
-              "the command list says where @note saves (\(UIText.summary(.note)))")
+        check(
+            UIText.summary(.note) == tr("存一条笔记到\(folderName)", "Save a note to \(folderName)") && !controller.composer.noteLeavesDevice,
+            "the command list says where @note saves (\(UIText.summary(.note)))")
         settle()
         note("nihao")
         _ = enter(controller, client)
         let file = inbox.appendingPathComponent("你好.md")
         let savedToFolder = pump(timeout: 3) { notice() == tr("已存到\(folderName)", "Saved to \(folderName)") }
         let content = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-        check(savedToFolder
-              && (try? fm.contentsOfDirectory(atPath: inbox.path)) == ["你好.md"]
-              && content.hasPrefix("---\ncreated: ") && content.hasSuffix("\n---\n你好"),
-              "a folder save writes one file, named after the note, and says where (\(notice() ?? "no notice"))")
+        check(
+            savedToFolder
+                && (try? fm.contentsOfDirectory(atPath: inbox.path)) == ["你好.md"]
+                && content.hasPrefix("---\ncreated: ") && content.hasSuffix("\n---\n你好"),
+            "a folder save writes one file, named after the note, and says where (\(notice() ?? "no notice"))")
         let saved = SavedNotesStore.load(stand.defaults).notes.first
-        check(saved?.id == file.absoluteString && posted.ids == [file.absoluteString] && saved?.title == "你好",
-              "the menu bar panel is told of the file (\(saved?.id ?? "-"))")
+        check(
+            saved?.id == file.absoluteString && posted.ids == [file.absoluteString] && saved?.title == "你好",
+            "the menu bar panel is told of the file (\(saved?.id ?? "-"))")
         panel.toggleDropDown(below: anchor)
         check(pump(timeout: 2) { panel.notes.first?.id == file.absoluteString }, "…and lists it")
         func opened(_ row: SavedNotes.Note?) -> URL? {
@@ -237,53 +263,60 @@ extension SelfTest {
             return pump(timeout: 3) { stand.openedURLs.count > count } ? stand.openedURLs.last : nil
         }
         let plainOpen = opened(panel.notes.first)
-        check(plainOpen.map { $0.isFileURL && $0.resolvingSymlinksInPath().path == file.resolvingSymlinksInPath().path } == true
-              && stand.shownNotes.isEmpty,
-              "a file opens in its default app (the URL built, not opened)")
+        check(
+            plainOpen.map { $0.isFileURL && $0.resolvingSymlinksInPath().path == file.resolvingSymlinksInPath().path } == true
+                && stand.shownNotes.isEmpty,
+            "a file opens in its default app (the URL built, not opened)")
         try? fm.createDirectory(at: root.appendingPathComponent(".obsidian", isDirectory: true), withIntermediateDirectories: true)
         let obsidian = opened(panel.notes.first).flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
-        check(obsidian?.scheme == "obsidian" && obsidian?.host == "open"
-              && obsidian?.queryItems?.first { $0.name == "path" }?.value.map {
-                  URL(fileURLWithPath: $0).resolvingSymlinksInPath().path == file.resolvingSymlinksInPath().path
-              } == true,
-              "…in a vault it opens in Obsidian (\(stand.openedURLs.last?.absoluteString ?? "-"))")
+        check(
+            obsidian?.scheme == "obsidian" && obsidian?.host == "open"
+                && obsidian?.queryItems?.first { $0.name == "path" }?.value.map {
+                    URL(fileURLWithPath: $0).resolvingSymlinksInPath().path == file.resolvingSymlinksInPath().path
+                } == true,
+            "…in a vault it opens in Obsidian (\(stand.openedURLs.last?.absoluteString ?? "-"))")
         check(MarkdownFolderDestination(folder: inbox).name == "Obsidian", "…and its notices say Obsidian (remembered, not looked up here)")
         stand.notesFolder = root.appendingPathComponent("Elsewhere", isDirectory: true)
         let openedBefore = stand.openedURLs.count
         if let row = panel.notes.first { panel.open(row) }
-        check(pump(timeout: 3) { panel.message == tr("打不开这条笔记", "Couldn't open this note") } && stand.openedURLs.count == openedBefore,
-              "a file outside the notes folder isn't opened (\(panel.message ?? "no message"))")
+        check(
+            pump(timeout: 3) { panel.message == tr("打不开这条笔记", "Couldn't open this note") } && stand.openedURLs.count == openedBefore,
+            "a file outside the notes folder isn't opened (\(panel.message ?? "no message"))")
         stand.notesFolder = inbox
         try? fm.removeItem(at: file)
         panel.refresh()
-        check(pump(timeout: 2) { panel.notes.isEmpty } && SavedNotesStore.load(stand.defaults).notes.isEmpty,
-              "a file that's gone is dropped from the panel")
+        check(
+            pump(timeout: 2) { panel.notes.isEmpty } && SavedNotesStore.load(stand.defaults).notes.isEmpty,
+            "a file that's gone is dropped from the panel")
         settings.notes = NoteSettings(destination: .folder, folder: root.appendingPathComponent("Moved away").path)
         controller.applySettings()
         settle()
         note("nihao")
         _ = enter(controller, client)
         let gone = NoteError.folderMissing(path: "").message(language: UIText.language)
-        check(pump(timeout: 3) { controller.preedit == "note › 你好" && notice()?.hasSuffix(gone) == true } && copied.last == "你好"
-              && !fm.fileExists(atPath: root.appendingPathComponent("Moved away").path),
-              "a folder that's gone isn't made; the note comes back into the draft, and onto the clipboard (\(notice() ?? "no notice"))")
+        check(
+            pump(timeout: 3) { controller.preedit == "note › 你好" && notice()?.hasSuffix(gone) == true } && copied.last == "你好"
+                && !fm.fileExists(atPath: root.appendingPathComponent("Moved away").path),
+            "a folder that's gone isn't made; the note comes back into the draft, and onto the clipboard (\(notice() ?? "no notice"))")
         _ = escape(controller, client)
         _ = escape(controller, client)
         controller.commitComposition(client)
 
         settings.notes = notion
         controller.applySettings()
-        check(controller.composer.noteLeavesDevice && UIText.summary(.note) == tr("存一条笔记到 Notion", "Save a note to Notion"),
-              "to Notion, the note leaves the Mac (\(UIText.summary(.note)))")
+        check(
+            controller.composer.noteLeavesDevice && UIText.summary(.note) == tr("存一条笔记到 Notion", "Save a note to Notion"),
+            "to Notion, the note leaves the Mac (\(UIText.summary(.note)))")
         let before = NotionSelfTestStub.seen.count
         settle()
         note("nihao")
         _ = enter(controller, client)
         let savedToNotion = pump(timeout: 5) { notice() == tr("已存到 Notion", "Saved to Notion") }
         let sent = Array(NotionSelfTestStub.seen.dropFirst(before))
-        check(savedToNotion && posted.ids.last == NotionSelfTestStub.pageURL
-              && sent.map(\.method) == ["POST"] && sent.first?.path == "/v1/pages" && sent.first?.version == NotionAPI.version,
-              "a save to Notion is one POST, and the panel is told of the page's URL (\(notice() ?? "no notice"))")
+        check(
+            savedToNotion && posted.ids.last == NotionSelfTestStub.pageURL
+                && sent.map(\.method) == ["POST"] && sent.first?.path == "/v1/pages" && sent.first?.version == NotionAPI.version,
+            "a save to Notion is one POST, and the panel is told of the page's URL (\(notice() ?? "no notice"))")
         let page = opened(panel.notes.first(where: { $0.id == NotionSelfTestStub.pageURL }))
         check(page?.absoluteString == NotionSelfTestStub.pageURL, "…which opens by its URL (not opened here)")
         controller.services.secureInputActive = { true }
@@ -291,9 +324,10 @@ extension SelfTest {
         settle()
         note("nihao")
         _ = enter(controller, client)
-        check(notice() == controller.composer.messages.secureInputNote && controller.preedit.hasPrefix("note › ")
-              && NotionSelfTestStub.seen.count == sentBefore,
-              "during secure input nothing is sent to Notion: \(notice() ?? "no notice")")
+        check(
+            notice() == controller.composer.messages.secureInputNote && controller.preedit.hasPrefix("note › ")
+                && NotionSelfTestStub.seen.count == sentBefore,
+            "during secure input nothing is sent to Notion: \(notice() ?? "no notice")")
         controller.services.secureInputActive = secureBefore
         _ = escape(controller, client)
         _ = escape(controller, client)

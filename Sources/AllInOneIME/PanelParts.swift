@@ -57,7 +57,9 @@ extension View {
             .overlay(alignment: .trailing) {
                 if gap > 0 {
                     GeometryReader { proxy in
-                        Button { panel.dismiss(row) } label: {
+                        Button {
+                            panel.dismiss(row)
+                        } label: {
                             Text(label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                                 .lineLimit(1).fixedSize()
                                 .opacity(min(1, gap / 44))
@@ -95,8 +97,9 @@ private struct Narrowed: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, anchor: .topLeading,
-                              proposal: ProposedViewSize(width: max(0, bounds.width - by), height: bounds.height))
+        subviews.first?.place(
+            at: bounds.origin, anchor: .topLeading,
+            proposal: ProposedViewSize(width: max(0, bounds.width - by), height: bounds.height))
     }
 }
 
@@ -123,7 +126,9 @@ struct PanelUpdateNotice: View {
     let panel: FloatingPanel
 
     var body: some View {
-        Button { panel.click { SettingsWindow.shared.show(page: .about, activating: true) } } label: {
+        Button {
+            panel.click { SettingsWindow.shared.show(page: .about, activating: true) }
+        } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
                 Text(UpdateText.available(update.version)).font(.system(size: 12)).lineLimit(1)

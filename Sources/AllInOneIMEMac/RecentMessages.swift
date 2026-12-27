@@ -2,8 +2,10 @@ import AllInOneIMECore
 import Foundation
 
 public enum RecentMessages {
-    public static func read<Tree: AccessibilityTree>(_ tree: Tree, app: String, focused: () -> Tree.Element?,
-                                                     refused: () -> Bool) -> [ChatTranscript.Message] {
+    public static func read<Tree: AccessibilityTree>(
+        _ tree: Tree, app: String, focused: () -> Tree.Element?,
+        refused: () -> Bool
+    ) -> [ChatTranscript.Message] {
         guard !refused(), let field = focused() else { return [] }
         var walk = ConversationWalk(tree: tree, characters: Autocomplete.messagesRead)
         walk.tellsSides = ConversationRows.isBubbleChat(app)

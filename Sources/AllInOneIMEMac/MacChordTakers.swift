@@ -7,16 +7,19 @@ public struct MacChordTakers: MagicChordTakers {
     public var launchers: @Sendable () -> [LauncherHotkey]
     public var language: @Sendable () -> String
 
-    public init(systemHotkeys: @escaping @Sendable () -> (copied: [SymbolicHotkey], preferences: [SymbolicHotkey]),
-                launchers: @escaping @Sendable () -> [LauncherHotkey], language: @escaping @Sendable () -> String) {
+    public init(
+        systemHotkeys: @escaping @Sendable () -> (copied: [SymbolicHotkey], preferences: [SymbolicHotkey]),
+        launchers: @escaping @Sendable () -> [LauncherHotkey], language: @escaping @Sendable () -> String
+    ) {
         self.systemHotkeys = systemHotkeys
         self.launchers = launchers
         self.language = language
     }
 
     public static var system: MacChordTakers {
-        MacChordTakers(systemHotkeys: { (copied: copiedHotkeys(), preferences: preferenceHotkeys()) },
-                       launchers: { LauncherHotkeys.installed() }, language: { UIText.language })
+        MacChordTakers(
+            systemHotkeys: { (copied: copiedHotkeys(), preferences: preferenceHotkeys()) },
+            launchers: { LauncherHotkeys.installed() }, language: { UIText.language })
     }
 
     public func takers(of chord: KeyShortcut) -> [MagicChordTaker] {

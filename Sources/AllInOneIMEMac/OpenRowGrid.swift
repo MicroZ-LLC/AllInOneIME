@@ -50,7 +50,9 @@ public struct OpenRowGrid: Equatable, Sendable {
     private static func foldedColumns(_ pages: [[CGFloat]], _ room: Room) -> [CGFloat] {
         let most = pages.map(\.count).max() ?? 0
         for count in stride(from: most, to: 1, by: -1) {
-            let lines = pages.flatMap { page in stride(from: 0, to: page.count, by: count).map { Array(page[$0..<min($0 + count, page.count)]) } }
+            let lines = pages.flatMap { page in
+                stride(from: 0, to: page.count, by: count).map { Array(page[$0..<min($0 + count, page.count)]) }
+            }
             let columns = widest(lines)
             if width(of: columns, room) <= room.maxWidth { return columns }
         }

@@ -44,8 +44,9 @@ enum SuggestionsShared {
             markLapsed(CompletionSourceApproval.lapsed(config.completionSources, plugins: LivePlugins.current(rescan: true)))
             markFollowed(CompletionSourceApproval.followed(config.completionSources, extensions: extensions, follows: follows))
             DispatchQueue.global(qos: .userInitiated).async {
-                let lapsed = CompletionSourceApproval.lapsed(config.completionSources, extensions: extensions, follows: follows,
-                                                             digest: { ExtensionDigest.of($0, root: root, sha256: store.sha256(of:)) })
+                let lapsed = CompletionSourceApproval.lapsed(
+                    config.completionSources, extensions: extensions, follows: follows,
+                    digest: { ExtensionDigest.of($0, root: root, sha256: store.sha256(of:)) })
                 Task { @MainActor in markLapsed(lapsed) }
             }
         }
@@ -79,7 +80,8 @@ enum SuggestionsShared {
                 NotificationCenter.default.post(name: .allInOneIMEConfigChanged, object: nil)
                 settingsChanged()
             } catch {
-                log.error("suggestions: new plugins' completion sources couldn't be approved: \(String(describing: error), privacy: .public)")
+                log.error(
+                    "suggestions: new plugins' completion sources couldn't be approved: \(String(describing: error), privacy: .public)")
             }
         }
     }
@@ -230,7 +232,9 @@ final class CodingPackManager: ObservableObject {
     private static func progress(_ language: String) -> @Sendable (Double) -> Void {
         { share in
             Task { @MainActor in
-                if case .downloading = CodingPackManager.shared.states[language] { CodingPackManager.shared.states[language] = .downloading(share) }
+                if case .downloading = CodingPackManager.shared.states[language] {
+                    CodingPackManager.shared.states[language] = .downloading(share)
+                }
             }
         }
     }
@@ -267,12 +271,14 @@ extension AllInOneIMEInputController {
         item.target = self
         item.state = (config ?? .default).suggestions != false ? .on : .off
         item.isEnabled = config != nil
-        item.toolTip = tr("插件的补全（比如 #12 → GitHub issue）和代码输入的关键字、代码片段，按 Tab 插入",
-                          "Plugins' completions (#12 → a GitHub issue, say) and Code's keywords and snippets: Tab inserts")
-        let after = menu.items.lastIndex {
-            $0.action == #selector(toggleAutocomplete(_:)) || $0.tag == Self.autocompleteDestinationTag
-                || $0.tag == Self.inputsTag || $0.action == #selector(signInForAutocomplete(_:))
-        }.map { $0 + 1 } ?? menu.items.count
+        item.toolTip = tr(
+            "插件的补全（比如 #12 → GitHub issue）和代码输入的关键字、代码片段，按 Tab 插入",
+            "Plugins' completions (#12 → a GitHub issue, say) and Code's keywords and snippets: Tab inserts")
+        let after =
+            menu.items.lastIndex {
+                $0.action == #selector(toggleAutocomplete(_:)) || $0.tag == Self.autocompleteDestinationTag
+                    || $0.tag == Self.inputsTag || $0.action == #selector(signInForAutocomplete(_:))
+            }.map { $0 + 1 } ?? menu.items.count
         menu.insertItem(item, at: after)
         return menu
     }

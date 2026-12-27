@@ -23,7 +23,9 @@ extension AllInOneIMEInputController {
                 let started = ProcessInfo.processInfo.systemUptime
                 let offset = FocusedField.accessibilityCaretOffset(in: app)
                 let milliseconds = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
-                log.notice("magic key: accessibility caret \(offset.map(String.init) ?? "nil", privacy: .public) in a stale host (\(milliseconds, privacy: .public) ms)")
+                log.notice(
+                    "magic key: accessibility caret \(offset.map(String.init) ?? "nil", privacy: .public) in a stale host (\(milliseconds, privacy: .public) ms)"
+                )
                 DispatchQueue.main.async { told(offset) }
             }
         }

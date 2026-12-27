@@ -94,9 +94,11 @@ extension SelfTest {
         var tested = 0
         var probed = 0
         var facts: (URL) -> Doctor.Facts = { _ in Doctor.Facts() }
-        private let saved = (AIConfigSession.url, AIConfigSession.service, AIConfigSession.environment, AIConfigSession.openKeyField,
-                             AIConfigSession.testConnection, AIConfigSession.lastApplied, DoctorSession.probe, DoctorSession.perform,
-                             DoctorSession.service)
+        private let saved = (
+            AIConfigSession.url, AIConfigSession.service, AIConfigSession.environment, AIConfigSession.openKeyField,
+            AIConfigSession.testConnection, AIConfigSession.lastApplied, DoctorSession.probe, DoctorSession.perform,
+            DoctorSession.service
+        )
         private let language = UIText.choice
 
         init(_ directory: URL, name: String, config: Config) {
@@ -126,9 +128,11 @@ extension SelfTest {
         func file() -> Config { (try? Config.load(from: url)) ?? .default }
 
         func restore() {
-            (AIConfigSession.url, AIConfigSession.service, AIConfigSession.environment, AIConfigSession.openKeyField,
-             AIConfigSession.testConnection, AIConfigSession.lastApplied, DoctorSession.probe, DoctorSession.perform,
-             DoctorSession.service) = saved
+            (
+                AIConfigSession.url, AIConfigSession.service, AIConfigSession.environment, AIConfigSession.openKeyField,
+                AIConfigSession.testConnection, AIConfigSession.lastApplied, DoctorSession.probe, DoctorSession.perform,
+                DoctorSession.service
+            ) = saved
             UIText.choice = language
             try? FileManager.default.removeItem(at: url)
         }
@@ -185,29 +189,39 @@ extension SelfTest {
         assistant.sendRequest()
         check(!assistant.canPreview && model.requests == 0 && assistant.preview == nil, "an empty request sends nothing")
 
-        ask("candidates in a column, no AI in WeChat", """
+        ask(
+            "candidates in a column, no AI in WeChat",
+            """
             {"changes": [{"key": "candidateLayout", "value": "vertical"}, {"key": "appProfiles.*.noAI", "app": "微信", "value": true},
                          {"key": "customCommands", "value": []}], "note": "竖排候选，微信里不用 AI。"}
             """)
-        check(model.requests == 1 && assistant.lines == ["候选排列：横排 → 竖排", "按 App · WeChat · 这个 App 里不用 AI：关 → 开",
-                                                         "✕ customCommands：请到设置里对应的那一页改"],
-              "the request goes to the on-device model; the preview shows each change and the refused part (\(assistant.lines))")
-        check(assistant.preview?.note == "竖排候选，微信里不用 AI。" && rig.file().candidateLayout == .horizontal,
-              "its note shows; nothing changed before Apply")
+        check(
+            model.requests == 1
+                && assistant.lines == [
+                    "候选排列：横排 → 竖排", "按 App · WeChat · 这个 App 里不用 AI：关 → 开",
+                    "✕ customCommands：请到设置里对应的那一页改",
+                ],
+            "the request goes to the on-device model; the preview shows each change and the refused part (\(assistant.lines))")
+        check(
+            assistant.preview?.note == "竖排候选，微信里不用 AI。" && rig.file().candidateLayout == .horizontal,
+            "its note shows; nothing changed before Apply")
 
         assistant.apply()
         let applied = rig.file()
-        check(applied.candidateLayout == .vertical && applied.profile(for: "com.tencent.xinWeChat")?.noAI == true,
-              "Apply writes the changes to the config file")
-        check(assistant.applied == "已改 2 项" && assistant.canUndo && assistant.preview == nil,
-              "the section says what changed and offers Undo (\(assistant.applied ?? "-"))")
+        check(
+            applied.candidateLayout == .vertical && applied.profile(for: "com.tencent.xinWeChat")?.noAI == true,
+            "Apply writes the changes to the config file")
+        check(
+            assistant.applied == "已改 2 项" && assistant.canUndo && assistant.preview == nil,
+            "the section says what changed and offers Undo (\(assistant.applied ?? "-"))")
         check(rig.tested == 0, "no Test Connection when the provider didn't change")
 
         assistant.undo()
         let undone = rig.file()
         check(undone.candidateLayout == .horizontal && undone.appProfiles.isEmpty, "Undo puts back exactly what changed")
-        check(assistant.undone == "已撤销刚才的设置修改" && assistant.applied == nil && !assistant.canUndo,
-              "and says so (\(assistant.undone ?? "-"))")
+        check(
+            assistant.undone == "已撤销刚才的设置修改" && assistant.applied == nil && !assistant.canUndo,
+            "and says so (\(assistant.undone ?? "-"))")
 
         ask("translate into English and French", #"{"changes": [{"key": "outputLanguages", "value": ["en", "fr"]}]}"#)
         assistant.apply()
@@ -216,8 +230,9 @@ extension SelfTest {
         changed.setOrder([OutputLanguage.english, OutputLanguage("de")])
         try? changed.write(to: rig.url)
         assistant.undo()
-        check(rig.file().outputLanguages.map(\.code) == ["en", "de"] && assistant.undone?.hasPrefix("已撤销；这些之后又改过，没有动：") == true,
-              "Undo leaves a setting changed since, and names it (\(assistant.undone ?? "-"))")
+        check(
+            rig.file().outputLanguages.map(\.code) == ["en", "de"] && assistant.undone?.hasPrefix("已撤销；这些之后又改过，没有动：") == true,
+            "Undo leaves a setting changed since, and names it (\(assistant.undone ?? "-"))")
         try? start.write(to: rig.url)
 
         ask("translate into English and French", #"{"changes": [{"key": "outputLanguages", "value": ["en", "fr"]}]}"#)
@@ -235,50 +250,63 @@ extension SelfTest {
         try? start.write(to: rig.url)
 
         ask("install the weather plugin", #"{"changes": [{"key": "plugins", "value": []}]}"#)
-        check(assistant.preview == nil && assistant.message == "✕ plugins：请到设置里对应的那一页改",
-              "a refused request is one line (\(assistant.message ?? "-"))")
+        check(
+            assistant.preview == nil && assistant.message == "✕ plugins：请到设置里对应的那一页改",
+            "a refused request is one line (\(assistant.message ?? "-"))")
         ask("微信里用中文", #"{"changes": [{"key": "appProfiles.*.inputLanguage", "app": "微信", "value": "zh"}]}"#)
-        check(assistant.preview == nil && assistant.message == "✕ 按 App · 微信 · 开始的输入语言：这是学出来的：在这个 App 里打字前用 Shift 切换，连续两次就记住"
-              && rig.file().appProfiles.isEmpty, "an app's starting input isn't set here: the line says it's learned (\(assistant.message ?? "-"))")
+        check(
+            assistant.preview == nil && assistant.message == "✕ 按 App · 微信 · 开始的输入语言：这是学出来的：在这个 App 里打字前用 Shift 切换，连续两次就记住"
+                && rig.file().appProfiles.isEmpty,
+            "an app's starting input isn't set here: the line says it's learned (\(assistant.message ?? "-"))")
         ask("微信里用英文开始", #"{"changes": [], "note": "微信从哪种输入开始是学出来的：在微信里打字前用 Shift 切换，连续两次。"}"#)
-        check(assistant.preview == nil && assistant.message == "微信从哪种输入开始是学出来的：在微信里打字前用 Shift 切换，连续两次。",
-              "an answer that changes nothing says why in one line (\(assistant.message ?? "-"))")
+        check(
+            assistant.preview == nil && assistant.message == "微信从哪种输入开始是学出来的：在微信里打字前用 Shift 切换，连续两次。",
+            "an answer that changes nothing says why in one line (\(assistant.message ?? "-"))")
         ask("make it nice", "not json")
         check(assistant.message == "没能把这句话变成设置", "an answer that isn't settings is one line (\(assistant.message ?? "-"))")
 
         let requests = model.requests
         assistant.request = "sk-ant-" + "api03-abcdefghijklmnopqrstuvwxyz0123456789"
         assistant.sendRequest()
-        check(model.requests == requests && rig.opened == [.anthropic] && assistant.message == AIConfig.Text(chinese: true).droppedKey,
-              "a key typed into the request isn't sent; the key field opens (\(rig.opened))")
+        check(
+            model.requests == requests && rig.opened == [.anthropic] && assistant.message == AIConfig.Text(chinese: true).droppedKey,
+            "a key typed into the request isn't sent; the key field opens (\(rig.opened))")
         check(assistant.request.isEmpty, "and it doesn't stay in the field")
 
         let key = "sk-ant-" + "api03-abcdefghijklmnopqrstuvwxyz0123456789"
         ask("candidates in a column " + key, #"{"changes": [{"key": "candidateLayout", "value": "vertical"}]}"#)
-        check(model.requests == requests + 1 && !(model.prompts.last ?? key).contains(key) && assistant.preview?.droppedKey == true
-              && !assistant.request.contains(key) && assistant.request.hasPrefix("candidates in a column"),
-              "a key mixed into a request is dropped before it's sent and from the field; the preview says so (\(assistant.request))")
+        check(
+            model.requests == requests + 1 && !(model.prompts.last ?? key).contains(key) && assistant.preview?.droppedKey == true
+                && !assistant.request.contains(key) && assistant.request.hasPrefix("candidates in a column"),
+            "a key mixed into a request is dropped before it's sent and from the field; the preview says so (\(assistant.request))")
         assistant.dismissPreview()
 
         ask("use Claude", #"{"changes": [{"key": "provider", "value": "anthropic"}]}"#)
         assistant.apply()
         _ = pump(timeout: 3) { assistant.connection?.hasPrefix("✓") == true }
-        check(rig.file().provider == .anthropic && rig.tested == 1 && assistant.connection == "✓ 连接正常：0.8 s: Hello",
-              "a provider change runs Test Connection, its result under the confirmation (\(assistant.connection ?? "-"))")
+        check(
+            rig.file().provider == .anthropic && rig.tested == 1 && assistant.connection == "✓ 连接正常：0.8 s: Hello",
+            "a provider change runs Test Connection, its result under the confirmation (\(assistant.connection ?? "-"))")
 
-        ask("use Gemini, candidates in a column",
+        ask(
+            "use Gemini, candidates in a column",
             #"{"changes": [{"key": "provider", "value": "gemini"}, {"key": "candidateLayout", "value": "vertical"}]}"#)
-        check(assistant.lines == ["候选排列：横排 → 竖排", "Gemini API 需要 API key：点「应用」后在「AI」里填（不会发给 AI）"],
-              "a provider without a key: the row says it's needed, no switch shown (\(assistant.lines))")
+        check(
+            assistant.lines == ["候选排列：横排 → 竖排", "Gemini API 需要 API key：点「应用」后在「AI」里填（不会发给 AI）"],
+            "a provider without a key: the row says it's needed, no switch shown (\(assistant.lines))")
         assistant.apply()
-        check(rig.file().provider == .anthropic && rig.file().candidateLayout == .vertical && rig.opened == [.anthropic, .gemini]
-              && rig.tested == 1, "Apply applies the rest and opens Gemini's key field; the provider stays (\(rig.opened))")
+        check(
+            rig.file().provider == .anthropic && rig.file().candidateLayout == .vertical && rig.opened == [.anthropic, .gemini]
+                && rig.tested == 1, "Apply applies the rest and opens Gemini's key field; the provider stays (\(rig.opened))")
 
         UIText.choice = .english
         try? start.write(to: rig.url)
         ask("translate into English and French, no AI in WeChat, candidates in a column", Self.assistantChanges)
-        check(assistant.lines == ["Translation languages: English, Chinese → English, French", "Candidate layout: Horizontal → Vertical",
-                                  "Apps · WeChat · No AI in this app: off → on"], "the preview in English (\(assistant.lines))")
+        check(
+            assistant.lines == [
+                "Translation languages: English, Chinese → English, French", "Candidate layout: Horizontal → Vertical",
+                "Apps · WeChat · No AI in this app: off → on",
+            ], "the preview in English (\(assistant.lines))")
         assistant.apply()
         check(assistant.applied == "Changed 3 settings", "the confirmation in English (\(assistant.applied ?? "-"))")
         assistant.reset()
@@ -308,10 +336,12 @@ extension SelfTest {
             rig.restore()
         }
         func use(_ model: TooLongGuidedModel) {
-            AIConfigSession.service = AIConfigService(client: ChatClient(apple: model), loadCredentials: { _ in
-                await credentials.wait()
-                throw AWSConfigError.profileNotFound("selftest")
-            }, loadKey: { _, _ in nil })
+            AIConfigSession.service = AIConfigService(
+                client: ChatClient(apple: model),
+                loadCredentials: { _ in
+                    await credentials.wait()
+                    throw AWSConfigError.profileNotFound("selftest")
+                }, loadKey: { _, _ in nil })
         }
         let canned = #"{"changes": [{"key": "candidateLayout", "value": "vertical"}]}"#
         let instead = AIConfig.Text(language: "en").sentInstead(.bedrock)
@@ -329,9 +359,10 @@ extension SelfTest {
         let answered = assistant.preview != nil && assistant.notice == nil
         replaced.open()
         _ = pump(timeout: 1) { assistant.notice != nil }
-        check(replaced.arrivals == 1 && answered && assistant.preview != nil && assistant.notice == nil && assistant.message == nil,
-              "a request replaced while the model counted it says nothing over the next one's preview (\(assistant.notice ?? "no line"); "
-                  + "\(assistant.lines), \(assistant.message ?? "no message"))")
+        check(
+            replaced.arrivals == 1 && answered && assistant.preview != nil && assistant.notice == nil && assistant.message == nil,
+            "a request replaced while the model counted it says nothing over the next one's preview (\(assistant.notice ?? "no line"); "
+                + "\(assistant.lines), \(assistant.message ?? "no message"))")
 
         let cancelled = SelfTestGate()
         use(TooLongGuidedModel(marker: "slowly", gate: cancelled, answer: canned))
@@ -341,8 +372,10 @@ extension SelfTest {
         assistant.cancelRequest()
         cancelled.open()
         _ = pump(timeout: 1) { assistant.notice != nil }
-        check(cancelled.arrivals == 1 && assistant.notice == nil && !assistant.working && assistant.preview == nil && assistant.message == nil,
-              "a request cancelled while the model counted it says nothing after (\(assistant.notice ?? "no line"))")
+        check(
+            cancelled.arrivals == 1 && assistant.notice == nil && !assistant.working && assistant.preview == nil
+                && assistant.message == nil,
+            "a request cancelled while the model counted it says nothing after (\(assistant.notice ?? "no line"))")
 
         use(TooLongGuidedModel(marker: "slowly", answer: canned))
         assistant.request = "candidates in a column, slowly"
@@ -353,8 +386,9 @@ extension SelfTest {
         let gone = assistant.notice == nil && !assistant.working
         credentials.open()
         _ = pump(timeout: 1) { assistant.notice != nil || assistant.message != nil }
-        check(said && gone && assistant.notice == nil && assistant.message == nil,
-              "Cancel on the way to the provider takes the line that says so away, and nothing comes after (said: \(said), gone: \(gone))")
+        check(
+            said && gone && assistant.notice == nil && assistant.message == nil,
+            "Cancel on the way to the provider takes the line that says so away, and nothing comes after (said: \(said), gone: \(gone))")
     }
 
     static var assistantSampleConfig: Config {
@@ -379,7 +413,8 @@ extension SelfTest {
             ("icloud learned words", .iCloudSync, .interface), ("codename", .wordsToHide, .privacy),
             ("raycast", .scriptExtensions, .commands), ("trust its updates", .extensionSources, .commands),
             ("insert id", .suggestionsInsert, .suggestions), ("per-app insert", .appInserts, .suggestions),
-            ("app profiles", .previousAppSettings, .advanced)]
+            ("app profiles", .previousAppSettings, .advanced),
+        ]
         let missed = found.filter { query, spot, page in
             !SettingsSpot.search(query, trigger: "@", config: previous).contains(spot) || spot.page != page
         }.map(\.0)
@@ -391,22 +426,25 @@ extension SelfTest {
         let everywhere = SuggestionsSection.opensByItself(more, spot: nil)
         more.suggestionsInsert = nil
         more.appProfiles = ["com.apple.mail": AppProfile(suggestionsInsert: .titleAndLink)]
-        check(foldedMore && everywhere && SuggestionsSection.opensByItself(more, spot: nil),
-              "Suggestions' More… folded by default; open with Insert set, an app with its own, or the search pointing into it")
+        check(
+            foldedMore && everywhere && SuggestionsSection.opensByItself(more, spot: nil),
+            "Suggestions' More… folded by default; open with Insert set, an app with its own, or the search pointing into it")
         var source = Config.default
         source.extensionSources = [ExtensionSource(url: "git@git.example.com:you/tools.git")]
         let fresh = Config.default
-        check(!ExtensionSourcesSection.opensByItself(fresh, updates: 0, error: false, spot: nil)
-              && ExtensionSourcesSection.opensByItself(source, updates: 0, error: false, spot: nil)
-              && ExtensionSourcesSection.opensByItself(fresh, updates: 0, error: true, spot: nil)
-              && ExtensionSourcesSection.opensByItself(fresh, updates: 0, error: false, spot: .extensionSources),
-              "Commands' Folders and sources… folded by default; open with a source, an error, or the search pointing into it")
+        check(
+            !ExtensionSourcesSection.opensByItself(fresh, updates: 0, error: false, spot: nil)
+                && ExtensionSourcesSection.opensByItself(source, updates: 0, error: false, spot: nil)
+                && ExtensionSourcesSection.opensByItself(fresh, updates: 0, error: true, spot: nil)
+                && ExtensionSourcesSection.opensByItself(fresh, updates: 0, error: false, spot: .extensionSources),
+            "Commands' Folders and sources… folded by default; open with a source, an error, or the search pointing into it")
 
         model.config = previous
         let common = shown(.common), advanced = shown(.advanced)
-        check(has(common, SettingsSpot.candidateLayout.title) && !has(advanced, SettingsSpot.candidateLayout.title)
-              && has(advanced, SettingsSpot.previousAppSettings.title),
-              "the candidate layout on Common, not Advanced; the previous per-app settings on Advanced")
+        check(
+            has(common, SettingsSpot.candidateLayout.title) && !has(advanced, SettingsSpot.candidateLayout.title)
+                && has(advanced, SettingsSpot.previousAppSettings.title),
+            "the candidate layout on Common, not Advanced; the previous per-app settings on Advanced")
 
         model.config = saved
         model.config.clipboardHistoryLimit = 50
@@ -420,12 +458,14 @@ extension SelfTest {
         model.spot = .appInserts
         let unfolded = shown(.suggestions)
         model.spot = nil
-        check(has(clipboard, tr("保留最近 50 条", "Keep the last 50")) && has(clipboard, tr("恢复默认", "Restore Default"))
-              && has(iCloud, tr("学到的词：不同步", "Learned words: not synced")),
-              "The clipboard history's 50 and iCloud's learned words off, each shown with Restore Default")
-        check(!folded.contains(SettingsSpot.suggestionsInsert.title) && !folded.contains(SettingsSpot.appInserts.title)
-              && has(folded, tr("更多…", "More…", key: "settings.more")) && has(unfolded, SettingsSpot.appInserts.title),
-              "Suggestions: Insert and In these apps under More…, folded; the search opens it")
+        check(
+            has(clipboard, tr("保留最近 50 条", "Keep the last 50")) && has(clipboard, tr("恢复默认", "Restore Default"))
+                && has(iCloud, tr("学到的词：不同步", "Learned words: not synced")),
+            "The clipboard history's 50 and iCloud's learned words off, each shown with Restore Default")
+        check(
+            !folded.contains(SettingsSpot.suggestionsInsert.title) && !folded.contains(SettingsSpot.appInserts.title)
+                && has(folded, tr("更多…", "More…", key: "settings.more")) && has(unfolded, SettingsSpot.appInserts.title),
+            "Suggestions: Insert and In these apps under More…, folded; the search opens it")
 
         model.config = saved
         model.config.notifiesUpdates = false
@@ -434,18 +474,20 @@ extension SelfTest {
         model.spot = .reportIssue
         let links = shown(.about)
         model.spot = nil
-        check(has(updates, tr("有新版本时通知我：关", "Notify me when a new version is out: Off"))
-              && [tr("网站", "Website"), tr("使用说明", "Documentation"), tr("更新日志", "Changelog"), tr("源代码", "Source code")]
-                  .allSatisfy { has(links, $0) },
-              "About: a new version's notification turned off shows with Restore Default; the four links")
+        check(
+            has(updates, tr("有新版本时通知我：关", "Notify me when a new version is out: Off"))
+                && [tr("网站", "Website"), tr("使用说明", "Documentation"), tr("更新日志", "Changelog"), tr("源代码", "Source code")]
+                    .allSatisfy { has(links, $0) },
+            "About: a new version's notification turned off shows with Restore Default; the four links")
 
         model.config = saved
         model.config.redaction.enabled = false
         let notHiding = shown(.privacy)
         model.config.redaction.enabled = true
         let hiding = shown(.privacy)
-        check(!has(notHiding, SettingsSpot.wordsToHide.title) && has(hiding, SettingsSpot.wordsToHide.title),
-              "Privacy: Words to hide only while hiding sensitive information is on")
+        check(
+            !has(notHiding, SettingsSpot.wordsToHide.title) && has(hiding, SettingsSpot.wordsToHide.title),
+            "Privacy: Words to hide only while hiding sensitive information is on")
 
         model.config = saved
         model.config.agent = .claude
@@ -456,13 +498,18 @@ extension SelfTest {
         let missing = shown(.agent)
         AgentAvailability.forget()
         let onThisMac = tr("在这台 Mac 上", "On this Mac")
-        check(!installed.contains(onThisMac) && has(missing, onThisMac),
-              "@agent: On this Mac only when the agent chosen isn't installed")
+        check(
+            !installed.contains(onThisMac) && has(missing, onThisMac),
+            "@agent: On this Mac only when the agent chosen isn't installed")
     }
 
     static func sampleAssistant(_ rig: AssistantRig, fine: Bool = false, noAccessibility: Bool = false) -> AssistantModel {
         let facts: (URL) -> Doctor.Facts = fine ? fineFacts : troubledFacts
-        rig.facts = noAccessibility ? { var shown = facts($0); shown.accessibility = .denied; return shown } : facts
+        rig.facts =
+            noAccessibility
+            ? {
+                var shown = facts($0); shown.accessibility = .denied; return shown
+            } : facts
         if fine {
             var config = (try? Config.load(from: rig.url)) ?? assistantSampleConfig
             config.typeOutRate = TypeOut.defaultRate
@@ -516,17 +563,20 @@ extension SelfTest {
         assistant.probe(now: true)
         probed()
         let rows = assistant.findings.map { $0.text(chinese: true) }
-        check(rows.first?.hasPrefix("✗") == true && rows.last?.hasPrefix("✓") == true && !assistant.allFine,
-              "the quick probes: problems first, then what is fine (\(rows.count) rows)")
-        check(rows.contains("✗ 韩语语言包没有装 — 装好以前打不了韩语") && rows.contains { $0.hasPrefix("✗ 打字速度超出范围") }
-              && rows.contains("✗ AI 服务：Claude API — 需要 API key：在设置里填（不会发给 AI）"), "the findings (\(rows))")
+        check(
+            rows.first?.hasPrefix("✗") == true && rows.last?.hasPrefix("✓") == true && !assistant.allFine,
+            "the quick probes: problems first, then what is fine (\(rows.count) rows)")
+        check(
+            rows.contains("✗ 韩语语言包没有装 — 装好以前打不了韩语") && rows.contains { $0.hasPrefix("✗ 打字速度超出范围") }
+                && rows.contains("✗ AI 服务：Claude API — 需要 API key：在设置里填（不会发给 AI）"), "the findings (\(rows))")
         check(rig.tested == 0 && assistant.connectionTests == 0, "the probes never run the connection test")
         func index(_ prefix: String) -> Int { assistant.findings.firstIndex { $0.text(chinese: true).hasPrefix(prefix) } ?? -1 }
 
         assistant.fix(index("✗ 打字速度"))
         _ = pump(timeout: 5) { assistant.preview != nil }
-        check(assistant.lines == ["打字速度：每秒 100 个字 → 每秒 16 个字"] && rig.file().typeOutRate == 100,
-              "a config fix shows its change in the request's preview (\(assistant.lines))")
+        check(
+            assistant.lines == ["打字速度：每秒 100 个字 → 每秒 16 个字"] && rig.file().typeOutRate == 100,
+            "a config fix shows its change in the request's preview (\(assistant.lines))")
         assistant.apply()
         check(rig.file().typeOutRate == 16 && assistant.applied == "已改 1 项" && assistant.canUndo, "Apply fixes it in the config file")
         probed()
@@ -538,7 +588,9 @@ extension SelfTest {
         assistant.fix(index("✗ 韩语语言包"))
         check(rig.performed == [.downloadPack(.korean)] && assistant.preview == nil, "a pack's fix downloads it at once (\(rig.performed))")
         assistant.fix(index("✗ AI 服务"))
-        check(rig.opened == [.anthropic] && rig.file().provider == .anthropic, "the key's fix opens Settings at the key field (\(rig.opened))")
+        check(
+            rig.opened == [.anthropic] && rig.file().provider == .anthropic, "the key's fix opens Settings at the key field (\(rig.opened))"
+        )
         _ = pump(timeout: 1) { !assistant.checking && rig.probed >= 4 }
 
         rig.facts = { url in
@@ -551,18 +603,21 @@ extension SelfTest {
         assistant.question = "why is typing out odd"
         assistant.check()
         probed()
-        check(rig.tested == 1 && assistant.findings.contains { $0.text(chinese: true).hasPrefix("✓ 连接正常") },
-              "Check runs the connection test (\(rig.tested))")
-        check(model.requests == 1 && assistant.explanation?.hasPrefix("打字速度超出范围") == true
-              && assistant.recommended == assistant.findings.filter { $0.title.hasPrefix("打字速度") }.compactMap(\.fix),
-              "the question is answered on device, its fix marked (\(assistant.explanation ?? "-"), \(assistant.recommended.count))")
+        check(
+            rig.tested == 1 && assistant.findings.contains { $0.text(chinese: true).hasPrefix("✓ 连接正常") },
+            "Check runs the connection test (\(rig.tested))")
+        check(
+            model.requests == 1 && assistant.explanation?.hasPrefix("打字速度超出范围") == true
+                && assistant.recommended == assistant.findings.filter { $0.title.hasPrefix("打字速度") }.compactMap(\.fix),
+            "the question is answered on device, its fix marked (\(assistant.explanation ?? "-"), \(assistant.recommended.count))")
 
         let key = "sk-ant-" + "api03-abcdefghijklmnopqrstuvwxyz0123456789"
         assistant.question = "why does " + key + " fail"
         assistant.check()
         probed()
-        check(model.requests == 2 && !(model.prompts.last ?? key).contains(key) && !assistant.question.contains(key)
-              && assistant.questionNote != nil, "a key typed into the question isn't sent, and leaves the field (\(assistant.question))")
+        check(
+            model.requests == 2 && !(model.prompts.last ?? key).contains(key) && !assistant.question.contains(key)
+                && assistant.questionNote != nil, "a key typed into the question isn't sent, and leaves the field (\(assistant.question))")
 
         rig.facts = { url in
             var facts = troubledFacts(url)
@@ -582,19 +637,23 @@ extension SelfTest {
         let copyIndex = assistant.findings.firstIndex { if case .copyCommand = $0.fix { return true } else { return false } }
         if let copyIndex {
             assistant.fix(copyIndex)
-            check(assistant.copied == copyIndex && rig.performed.last.map { if case .copyCommand = $0 { true } else { false } } == true,
-                  "Copy puts the command on the clipboard (recorded here) and says Copied")
+            check(
+                assistant.copied == copyIndex && rig.performed.last.map { if case .copyCommand = $0 { true } else { false } } == true,
+                "Copy puts the command on the clipboard (recorded here) and says Copied")
             _ = pump(timeout: 3) { assistant.copied == nil }
             check(assistant.copied == nil, "Copied goes after a moment")
         } else {
-            check(false, "an expired SSO sign-in's finding offers its command to copy (\(assistant.findings.map { $0.text(chinese: false) }))")
+            check(
+                false, "an expired SSO sign-in's finding offers its command to copy (\(assistant.findings.map { $0.text(chinese: false) }))"
+            )
         }
 
         let passed = assistant.findings.filter { $0.status == .ok }
-        check(!assistant.showsFine && !passed.isEmpty && assistant.fold == "另外 \(passed.count) 项正常"
-              && assistant.fine.map(\.element) == passed
-              && assistant.issues.map(\.element) == assistant.findings.filter { $0.status != .ok } && !assistant.issues.isEmpty,
-              "the problems are rows, what is fine folded under one line (\(assistant.fold ?? "-"))")
+        check(
+            !assistant.showsFine && !passed.isEmpty && assistant.fold == "另外 \(passed.count) 项正常"
+                && assistant.fine.map(\.element) == passed
+                && assistant.issues.map(\.element) == assistant.findings.filter { $0.status != .ok } && !assistant.issues.isEmpty,
+            "the problems are rows, what is fine folded under one line (\(assistant.fold ?? "-"))")
         assistant.showsFine = true
         assistant.probe(now: true)
         probed()
@@ -606,11 +665,13 @@ extension SelfTest {
         try? fine.write(to: rig.url)
         assistant.probe(now: true)
         probed()
-        check(assistant.allFine && assistant.issues.isEmpty && assistant.fold == "一切正常" && !assistant.showsFine,
-              "everything fine: one line, folded (\(assistant.findings.map { $0.status }))")
+        check(
+            assistant.allFine && assistant.issues.isEmpty && assistant.fold == "一切正常" && !assistant.showsFine,
+            "everything fine: one line, folded (\(assistant.findings.map { $0.status }))")
         let updates = assistant.findings.first { $0.area == .updates }
-        check(updates?.title == "更新：自动检查" && updates?.detail == "当前版本 \(AppVersion.string)",
-              "the updates row is named by what it checks, not the version again (\(updates?.text(chinese: true) ?? "-"))")
+        check(
+            updates?.title == "更新：自动检查" && updates?.detail == "当前版本 \(AppVersion.string)",
+            "the updates row is named by what it checks, not the version again (\(updates?.text(chinese: true) ?? "-"))")
         assistant.showsFine = true
         assistant.reset()
         check(!assistant.showsFine, "reset folds it again")
@@ -623,20 +684,23 @@ extension SelfTest {
         rig.facts = troubledFacts
         defer { rig.restore() }
         let pages: [SettingsPage] = [.common, .ai, .week, .commands, .more, .about]
-        check(SettingsPage.sidebar == pages && SettingsView.firstPage == .common && SettingsPage.groups.allSatisfy { $0.parent == .more }
-              && SettingsPage(rawValue: "general") == nil && SettingsPage(rawValue: "input") == nil,
-              "six pages in the sidebar, in order, Settings opening on Common, More Settings' groups not in the sidebar, "
-              + "no General or Input page (\(SettingsPage.sidebar.map(\.rawValue)))")
-        check(SettingsSpot.search("doctor", trigger: "@", config: start).first == .troubleshoot
-              && SettingsSpot.search("诊断", trigger: "@", config: start).first == .troubleshoot,
-              "searching for doctor or 诊断 finds About → Troubleshoot")
+        check(
+            SettingsPage.sidebar == pages && SettingsView.firstPage == .common && SettingsPage.groups.allSatisfy { $0.parent == .more }
+                && SettingsPage(rawValue: "general") == nil && SettingsPage(rawValue: "input") == nil,
+            "six pages in the sidebar, in order, Settings opening on Common, More Settings' groups not in the sidebar, "
+                + "no General or Input page (\(SettingsPage.sidebar.map(\.rawValue)))")
+        check(
+            SettingsSpot.search("doctor", trigger: "@", config: start).first == .troubleshoot
+                && SettingsSpot.search("诊断", trigger: "@", config: start).first == .troubleshoot,
+            "searching for doctor or 诊断 finds About → Troubleshoot")
 
         func enhanced(_ on: Bool) {
             _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: on as NSNumber, with: "AXEnhancedUserInterface")
         }
         func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
         func nodes(_ node: NSObject) -> [NSObject] {
-            let children = ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []) + ((ax(node, "accessibilityRows") as? [NSObject]) ?? [])
+            let children =
+                ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []) + ((ax(node, "accessibilityRows") as? [NSObject]) ?? [])
             return [node] + children.flatMap(nodes)
         }
         func texts(_ window: NSWindow) -> [String] {
@@ -673,23 +737,28 @@ extension SelfTest {
         let rows = sidebar(window)
         let titles = pages.map(\.title)
         let order = titles.compactMap { title in rows.firstIndex { $0.hasPrefix(title) } }
-        check(order.count == pages.count && order == order.sorted() && !rows.contains(tr("助手", "Assistant"))
-              && !rows.contains(tr("按 App 设置", "Apps")),
-              "the sidebar has the six pages in order, no Assistant or Apps (\(rows))")
-        check(shown.contains(SettingsSpot.inputLanguages.title) && shown.contains(SettingsSpot.outputLanguages.title)
-              && SettingsSpot.inputLanguages.page == .common && SettingsSpot.fuzzyPinyin.page == .inputAndKeys,
-              "Settings opens on Common: the input languages and Translate to there; fuzzy pinyin in Input and keys")
-        check(rig.probed >= 1 && !assistant.findings.isEmpty && rig.tested == 0 && assistant.connectionTests == 0,
-              "its probes ran as it opened (\(rig.probed)), never the connection test")
+        check(
+            order.count == pages.count && order == order.sorted() && !rows.contains(tr("助手", "Assistant"))
+                && !rows.contains(tr("按 App 设置", "Apps")),
+            "the sidebar has the six pages in order, no Assistant or Apps (\(rows))")
+        check(
+            shown.contains(SettingsSpot.inputLanguages.title) && shown.contains(SettingsSpot.outputLanguages.title)
+                && SettingsSpot.inputLanguages.page == .common && SettingsSpot.fuzzyPinyin.page == .inputAndKeys,
+            "Settings opens on Common: the input languages and Translate to there; fuzzy pinyin in Input and keys")
+        check(
+            rig.probed >= 1 && !assistant.findings.isEmpty && rig.tested == 0 && assistant.connectionTests == 0,
+            "its probes ran as it opened (\(rig.probed)), never the connection test")
         let common = assistant.issues.filter { SettingsPage.of($0.element.area) == .common }.map(\.element)
-        check(common.allSatisfy { shown.contains($0.title) }
-              && rows.contains(SettingsPage.ai.title + tr("：", ": ") + tr("有问题", "Has a problem"))
-              && !shown.contains(tr("修复", "Fix")),
-              "Common's problems on its banner, a dot on AI's row (no key), no button just \"Fix\" (\(common.map(\.title)); "
-                  + "banner \(common.allSatisfy { shown.contains($0.title) }), rows \(rows), Fix \(shown.contains(tr("修复", "Fix"))))")
+        check(
+            common.allSatisfy { shown.contains($0.title) }
+                && rows.contains(SettingsPage.ai.title + tr("：", ": ") + tr("有问题", "Has a problem"))
+                && !shown.contains(tr("修复", "Fix")),
+            "Common's problems on its banner, a dot on AI's row (no key), no button just \"Fix\" (\(common.map(\.title)); "
+                + "banner \(common.allSatisfy { shown.contains($0.title) }), rows \(rows), Fix \(shown.contains(tr("修复", "Fix"))))")
         let download = assistant.issues.map(\.element).first { if case .downloadPack = $0.fix { return true } else { return false } }
-        check(download.map { SettingsPage.of($0.area) == .common && $0.fix.map(FindingRow.title) == tr("下载", "Download") } == true,
-              "the pack's problem on Common, its button says Download")
+        check(
+            download.map { SettingsPage.of($0.area) == .common && $0.fix.map(FindingRow.title) == tr("下载", "Download") } == true,
+            "the pack's problem on Common, its button says Download")
         close(window)
 
         model.config.maxTokens = 3000
@@ -697,11 +766,13 @@ extension SelfTest {
         _ = pump(timeout: 1) { false }
         let onAI = texts(ai)
         let keyFinding = assistant.issues.first { SettingsPage.of($0.element.area) == .ai }?.element
-        check(keyFinding.map { onAI.contains($0.title) } == true && onAI.contains(tr("添加密钥…", "Add Key…")),
-              "AI's problem on its banner, its button Add Key… (\(keyFinding?.title ?? "-"))")
-        check(onAI.contains(tr("最多输出 3000 tokens", "Up to 3000 output tokens")) && onAI.contains(tr("恢复默认", "Restore Default"))
-              && !onAI.contains(tr("超时 15 秒", "Timeout 15 s")),
-              "the output tokens set otherwise show with Restore Default; the timeout at its default doesn't show")
+        check(
+            keyFinding.map { onAI.contains($0.title) } == true && onAI.contains(tr("添加密钥…", "Add Key…")),
+            "AI's problem on its banner, its button Add Key… (\(keyFinding?.title ?? "-"))")
+        check(
+            onAI.contains(tr("最多输出 3000 tokens", "Up to 3000 output tokens")) && onAI.contains(tr("恢复默认", "Restore Default"))
+                && !onAI.contains(tr("超时 15 秒", "Timeout 15 s")),
+            "the output tokens set otherwise show with Restore Default; the timeout at its default doesn't show")
         let restore = nodes(ai).first {
             ax($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
                 && [ax($0, "accessibilityLabel"), ax($0, "accessibilityTitle")].contains { $0 as? String == tr("恢复默认", "Restore Default") }
@@ -728,29 +799,37 @@ extension SelfTest {
         }
         func key(_ characters: String, _ code: UInt16) {
             for type in [NSEvent.EventType.keyDown, .keyUp] {
-                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                   windowNumber: search.windowNumber, context: nil, characters: characters,
-                                                   charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { continue }
+                guard
+                    let event = NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: search.windowNumber, context: nil, characters: characters,
+                        charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
+                else { continue }
                 search.sendEvent(event)
             }
             _ = pump(timeout: 0.3) { false }
         }
-        let request = UIText.chinese ? "翻译成英语和法语，微信里不用 AI，候选竖排" : "translate into Spanish and French, sync through iCloud, candidates in a column"
+        let request =
+            UIText.chinese ? "翻译成英语和法语，微信里不用 AI，候选竖排" : "translate into Spanish and French, sync through iCloud, candidates in a column"
         rig.model.answer = UIText.chinese ? assistantChanges : assistantChangesInEnglish
         type("candidate layout")
-        check(model.spot == .candidateLayout && !assistant.working && assistant.preview == nil,
-              "typing finds the candidate layout and shows it, outlined (\(model.spot?.rawValue ?? "-")); nothing is sent")
+        check(
+            model.spot == .candidateLayout && !assistant.working && assistant.preview == nil,
+            "typing finds the candidate layout and shows it, outlined (\(model.spot?.rawValue ?? "-")); nothing is sent")
         let listed = texts(search)
-        check(listed.contains(SettingsSpot.candidateLayout.title) && listed.contains(tr("修改：candidate layout", "Change: candidate layout")),
-              "the search lists the row, then \"Change: …\" last")
+        check(
+            listed.contains(SettingsSpot.candidateLayout.title) && listed.contains(tr("修改：candidate layout", "Change: candidate layout")),
+            "the search lists the row, then \"Change: …\" last")
         type(request)
         check(!assistant.working && assistant.preview == nil, "typing a sentence sends nothing")
         key("\r", 0x24)
         _ = pump(timeout: 5) { assistant.preview != nil }
-        check(assistant.request == request && assistant.lines.count == 3,
-              "Return on \"Change: …\" asks the AI as typed: its preview (\(assistant.lines))")
-        check(texts(search).contains(tr("用一句话改设置", "Change settings in a sentence")) && texts(search).contains(tr("应用", "Apply")),
-              "the preview at the top of the page, with Apply")
+        check(
+            assistant.request == request && assistant.lines.count == 3,
+            "Return on \"Change: …\" asks the AI as typed: its preview (\(assistant.lines))")
+        check(
+            texts(search).contains(tr("用一句话改设置", "Change settings in a sentence")) && texts(search).contains(tr("应用", "Apply")),
+            "the preview at the top of the page, with Apply")
         assistant.dismissPreview()
         close(search)
 
@@ -762,18 +841,22 @@ extension SelfTest {
             let all = nodes(sheet)
             let fold = all.firstIndex { ax($0, "accessibilityRole") as? String == NSAccessibility.Role.disclosureTriangle.rawValue }
             let node = fold.map { all[$0] }
-            return Shown(texts: all.map { (ax($0, "accessibilityValue") as? String) ?? (ax($0, "accessibilityLabel") as? String) ?? "" },
-                         fold: fold, label: node.flatMap { ax($0, "accessibilityLabel") as? String },
-                         expanded: node.flatMap { (ax($0, "accessibilityValue") as? NSNumber)?.boolValue },
-                         frame: node.flatMap { (ax($0, "accessibilityFrame") as? NSValue)?.rectValue })
+            return Shown(
+                texts: all.map { (ax($0, "accessibilityValue") as? String) ?? (ax($0, "accessibilityLabel") as? String) ?? "" },
+                fold: fold, label: node.flatMap { ax($0, "accessibilityLabel") as? String },
+                expanded: node.flatMap { (ax($0, "accessibilityValue") as? NSNumber)?.boolValue },
+                frame: node.flatMap { (ax($0, "accessibilityFrame") as? NSValue)?.rectValue })
         }
         func click(_ frame: NSRect?, atEnd: Bool) {
             guard let frame else { return }
             let point = sheet.convertPoint(fromScreen: NSPoint(x: atEnd ? frame.maxX - 8 : frame.minX + 40, y: frame.midY))
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                     windowNumber: sheet.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                                                     pressure: 1) else { continue }
+                guard
+                    let event = NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: sheet.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                        pressure: 1)
+                else { continue }
                 sheet.sendEvent(event)
             }
             _ = pump(timeout: 0.5) { false }
@@ -785,16 +868,19 @@ extension SelfTest {
                 && issues.allSatisfy { title in seen.texts.firstIndex(of: title).map { $0 < seen.fold ?? 0 } ?? false }
         }
         let folded = seen()
-        check(folded.expanded == false && !assistant.showsFine && above(folded) && !passed.contains(where: folded.texts.contains),
-              "Troubleshoot: the problems are rows above one line, a disclosure, collapsed (\(folded.label ?? "-"))")
+        check(
+            folded.expanded == false && !assistant.showsFine && above(folded) && !passed.contains(where: folded.texts.contains),
+            "Troubleshoot: the problems are rows above one line, a disclosure, collapsed (\(folded.label ?? "-"))")
         click(folded.frame, atEnd: false)
         let opened = seen()
-        check(opened.expanded == true && assistant.showsFine && above(opened) && !passed.isEmpty && passed.allSatisfy(opened.texts.contains),
-              "a click on the line opens it: the ✓ rows under it (\(String(describing: opened.expanded)))")
+        check(
+            opened.expanded == true && assistant.showsFine && above(opened) && !passed.isEmpty && passed.allSatisfy(opened.texts.contains),
+            "a click on the line opens it: the ✓ rows under it (\(String(describing: opened.expanded)))")
         click(opened.frame, atEnd: true)
         let closed = seen()
-        check(closed.expanded == false && !assistant.showsFine && above(closed) && !passed.contains(where: closed.texts.contains),
-              "a click on its chevron folds it again (\(String(describing: closed.expanded)))")
+        check(
+            closed.expanded == false && !assistant.showsFine && above(closed) && !passed.contains(where: closed.texts.contains),
+            "a click on its chevron folds it again (\(String(describing: closed.expanded)))")
         close(sheet)
 
         for (language, suffix) in [("zh", ""), ("en", "-en")] {
@@ -805,12 +891,14 @@ extension SelfTest {
             for (appearance, dark) in [(NSAppearance.Name.aqua, ""), (.darkAqua, "-dark")] {
                 let name = "assistant\(suffix)\(dark).png"
                 let url = snapshotDirectory.appendingPathComponent(name)
-                SettingsImage.render(preview, page: .common, assistant: shown, query: shown.request, to: url, appearance: appearance) { seconds in
+                SettingsImage.render(preview, page: .common, assistant: shown, query: shown.request, to: url, appearance: appearance) {
+                    seconds in
                     _ = pump(timeout: seconds) { false }
                 }
                 let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int ?? 0
-                check(size > 10_000 && shown.lines.count == 3 && shown.findings.count > 3,
-                      "the search's Change renders in \(language == "zh" ? "Chinese" : "English")\(dark.isEmpty ? "" : ", dark") (\(name))")
+                check(
+                    size > 10_000 && shown.lines.count == 3 && shown.findings.count > 3,
+                    "the search's Change renders in \(language == "zh" ? "Chinese" : "English")\(dark.isEmpty ? "" : ", dark") (\(name))")
                 let problem = snapshotDirectory.appendingPathComponent("settings-problem\(suffix)\(dark).png")
                 SettingsImage.render(preview, page: .ai, assistant: shown, to: problem, appearance: appearance) { seconds in
                     _ = pump(timeout: seconds) { false }
@@ -850,16 +938,20 @@ extension SelfTest {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         _ = pump(timeout: 2) { model.keySources[.gemini] == .keychain }
-        check(model.keyStatus(.gemini) == tr("✓ 已保存 · 结尾 0001", "✓ Saved · ends in 0001"),
-              "the row says the key is saved, with its last 4 characters (\(model.keyStatus(.gemini)))")
+        check(
+            model.keyStatus(.gemini) == tr("✓ 已保存 · 结尾 0001", "✓ Saved · ends in 0001"),
+            "the row says the key is saved, with its last 4 characters (\(model.keyStatus(.gemini)))")
         func keys() -> [String?] { [store.read("gemini"), store.read("openai"), store.read("anthropic")] }
         let all: [String?] = ["sk-selftest-gemini-0001", "sk-selftest-openai-0002", nil]
         func key(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [], in target: NSWindow, equivalent: Bool = false) {
             for type in [NSEvent.EventType.keyDown, .keyUp] {
-                guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags,
-                                                   timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
-                                                   context: nil, characters: characters, charactersIgnoringModifiers: characters,
-                                                   isARepeat: false, keyCode: code) else { continue }
+                guard
+                    let event = NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: flags,
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
+                        context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                        isARepeat: false, keyCode: code)
+                else { continue }
                 if !equivalent { target.sendEvent(event) } else if type == .keyDown { _ = target.performKeyEquivalent(with: event) }
             }
             _ = pump(timeout: 0.15) { false }
@@ -882,8 +974,9 @@ extension SelfTest {
         let focused = window.firstResponder is NSText
         key("\r", 0x24, in: window)
         key("\t", 0x30, in: window)
-        check(focused && window.attachedSheet == nil && keys() == all,
-              "the key of the provider in use: its own row's paste field (focused: \(focused)); ⏎ on it empty removes nothing")
+        check(
+            focused && window.attachedSheet == nil && keys() == all,
+            "the key of the provider in use: its own row's paste field (focused: \(focused)); ⏎ on it empty removes nothing")
 
         let sheet = ask(.openai)
         check(sheet != nil && provider() == .gemini, "another provider's key opens the key sheet, the provider stays")
@@ -892,7 +985,9 @@ extension SelfTest {
             key("\u{1b}", 0x35, in: sheet, equivalent: true)
             _ = pump(timeout: 2) { window.attachedSheet == nil }
         }
-        check(sheet != nil && window.attachedSheet == nil && keys() == all && provider() == .gemini, "Esc closes the sheet and changes nothing")
+        check(
+            sheet != nil && window.attachedSheet == nil && keys() == all && provider() == .gemini,
+            "Esc closes the sheet and changes nothing")
 
         let saving = ask(.anthropic)
         if let saving {
@@ -900,8 +995,9 @@ extension SelfTest {
             key("\r", 0x24, in: saving)
             _ = pump(timeout: 2) { window.attachedSheet == nil }
         }
-        check(saving != nil && window.attachedSheet == nil && store.read("anthropic") == "sk-selftest-claude-0003" && provider() == .gemini
-              && tested == 0, "Save keeps the key and doesn't switch (\(provider().rawValue))")
+        check(
+            saving != nil && window.attachedSheet == nil && store.read("anthropic") == "sk-selftest-claude-0003" && provider() == .gemini
+                && tested == 0, "Save keeps the key and doesn't switch (\(provider().rawValue))")
 
         let using = ask(.openai)
         if let using {
@@ -909,8 +1005,9 @@ extension SelfTest {
             key("\r", 0x24, .command, in: using, equivalent: true)
             _ = pump(timeout: 2) { window.attachedSheet == nil }
         }
-        check(using != nil && window.attachedSheet == nil && store.read("openai") == "sk-selftest-openai-0004" && provider() == .openai
-              && tested == 1, "Save and Use keeps the key, switches to it and runs Test Connection (\(provider().rawValue), \(tested))")
+        check(
+            using != nil && window.attachedSheet == nil && store.read("openai") == "sk-selftest-openai-0004" && provider() == .openai
+                && tested == 1, "Save and Use keeps the key, switches to it and runs Test Connection (\(provider().rawValue), \(tested))")
         if let open = window.attachedSheet { window.endSheet(open) }
 
         window.close()
@@ -940,8 +1037,11 @@ extension SelfTest {
         model.refreshKeys()
         _ = pump(timeout: 3) { !model.keySources.isEmpty }
         let shown = [Provider.openai, .anthropic, .gemini].map(model.keyStatus)
-        check(shown == [tr("✓ 已保存 · 结尾 a1b2", "✓ Saved · ends in a1b2"), tr("✓ 来自 $ANTHROPIC_API_KEY", "✓ From $ANTHROPIC_API_KEY"),
-                        tr("还没有 API key", "No API key yet")], "Settings says in each key's row whether it is set (\(shown))")
+        check(
+            shown == [
+                tr("✓ 已保存 · 结尾 a1b2", "✓ Saved · ends in a1b2"), tr("✓ 来自 $ANTHROPIC_API_KEY", "✓ From $ANTHROPIC_API_KEY"),
+                tr("还没有 API key", "No API key yet"),
+            ], "Settings says in each key's row whether it is set (\(shown))")
         let keyed = AIConfigSession.providersWithKey(AIConfigSession.keySource, config: .default)
         check(keyed == [.openai, .anthropic], "Settings → Assistant's checks see the same keys (\(keyed))")
     }
@@ -962,8 +1062,9 @@ extension SelfTest {
         try? config.write(to: url)
         try? FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(5)], ofItemAtPath: url.path)
         model.reloadIfChanged()
-        check(!model.config.rememberQuestions && QuestionHistoryStore.history.entries.count == 1,
-              "Settings reading the config again with the switch off keeps the questions (\(QuestionHistoryStore.history.entries.count))")
+        check(
+            !model.config.rememberQuestions && QuestionHistoryStore.history.entries.count == 1,
+            "Settings reading the config again with the switch off keeps the questions (\(QuestionHistoryStore.history.entries.count))")
         model.setRememberQuestions(true)
         model.setRememberQuestions(false)
         check(QuestionHistoryStore.history.entries.isEmpty, "turning the switch off in Settings deletes them")

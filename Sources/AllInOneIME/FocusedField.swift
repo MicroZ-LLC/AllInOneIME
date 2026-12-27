@@ -14,14 +14,17 @@ enum FocusedField {
     @MainActor
     static func trackOwnKeyWindow() {
         let center = NotificationCenter.default
-        keyObservers = [center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
-            ownWindowKey.withLock { $0 = true }
-        }, center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { _ in
-            DispatchQueue.main.async {
-                let key = MainActor.assumeIsolated { NSApp.keyWindow != nil }
-                ownWindowKey.withLock { $0 = key }
-            }
-        }]
+        keyObservers = [
+            center.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { _ in
+                ownWindowKey.withLock { $0 = true }
+            },
+            center.addObserver(forName: NSWindow.didResignKeyNotification, object: nil, queue: .main) { _ in
+                DispatchQueue.main.async {
+                    let key = MainActor.assumeIsolated { NSApp.keyWindow != nil }
+                    ownWindowKey.withLock { $0 = key }
+                }
+            },
+        ]
     }
 
     @MainActor private static var keyObservers: [NSObjectProtocol] = []
@@ -38,7 +41,8 @@ enum FocusedField {
         AXUIElementSetMessagingTimeout(system, 0.25)
         var application: CFTypeRef?
         guard AXUIElementCopyAttributeValue(system, kAXFocusedApplicationAttribute as CFString, &application) == .success,
-              let application, CFGetTypeID(application) == AXUIElementGetTypeID() else { return nil }
+            let application, CFGetTypeID(application) == AXUIElementGetTypeID()
+        else { return nil }
         var pid: pid_t = 0
         return AXUIElementGetPid(unsafeDowncast(application, to: AXUIElement.self), &pid) == .success ? pid : nil
     }
@@ -47,7 +51,8 @@ enum FocusedField {
         AXUIElementSetMessagingTimeout(root, 0.25)
         var focused: CFTypeRef?
         guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
-              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
+            let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
+        else { return nil }
         let element = unsafeDowncast(focused, to: AXUIElement.self)
         var pid: pid_t = 0
         guard AXUIElementGetPid(element, &pid) == .success, !isOwn(pid) else { return nil }
@@ -123,10 +128,12 @@ enum FocusedField {
         }
         var selected: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &selected) == .success,
-              let selected, CFGetTypeID(selected) == AXValueGetTypeID() else { return nil }
+            let selected, CFGetTypeID(selected) == AXValueGetTypeID()
+        else { return nil }
         var range = CFRange()
         guard AXValueGetValue(unsafeDowncast(selected, to: AXValue.self), .cfRange, &range),
-              range.location >= 0, range.length == 0 else { return nil }
+            range.location >= 0, range.length == 0
+        else { return nil }
         return range.location
     }
 
@@ -147,11 +154,14 @@ enum FocusedField {
         guard caret == 0 else { return false }
         var characters: CFTypeRef?, value: CFTypeRef?
         guard hidesItsText(element) == false, let box = frame(of: element, top: 0)?.size,
-              AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &characters) == .success,
-              let count = characters as? Int else { return nil }
+            AXUIElementCopyAttributeValue(element, kAXNumberOfCharactersAttribute as CFString, &characters) == .success,
+            let count = characters as? Int
+        else { return nil }
         guard count <= mostUnseen, box.width >= smallestBox.width, box.height >= smallestBox.height else { return false }
         guard count > 0 else { return true }
-        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success, let text = value as? String else { return nil }
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success, let text = value as? String else {
+            return nil
+        }
         return text.unicodeScalars.allSatisfy { $0.properties.isWhitespace || $0.properties.isDefaultIgnorableCodePoint }
     }
 
@@ -175,8 +185,9 @@ enum FocusedField {
         let subroleRead = AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
         var pid: pid_t = 0
         let process = AXUIElementGetPid(element, &pid) == .success ? pid : nil
-        return FieldRead(field: identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole), process: process),
-                         told: true, place: place(of: element))
+        return FieldRead(
+            field: identity(of: element, role: (roleRead, role), subrole: (subroleRead, subrole), process: process),
+            told: true, place: place(of: element))
     }
 
     static func place(of element: AXUIElement) -> FieldPlace {
@@ -187,14 +198,17 @@ enum FocusedField {
         }
         var window: CFTypeRef?
         let read = AXUIElementCopyAttributeValue(element, kAXWindowAttribute as CFString, &window)
-        let title = read == .success && window.map(CFGetTypeID) == AXUIElementGetTypeID()
+        let title =
+            read == .success && window.map(CFGetTypeID) == AXUIElementGetTypeID()
             ? window.flatMap { text(unsafeDowncast($0, to: AXUIElement.self), kAXTitleAttribute) } : nil
         let labels = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].compactMap { text(element, $0) }
         return FieldPlace(window: title, label: labels.filter { !$0.isEmpty }.joined(separator: "\n"))
     }
 
-    static func identity(of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?),
-                         process: pid_t? = nil) -> FieldIdentity? {
+    static func identity(
+        of element: CFTypeRef, role: (AXError, CFTypeRef?), subrole: (AXError, CFTypeRef?),
+        process: pid_t? = nil
+    ) -> FieldIdentity? {
         guard role.0 == .success, let told = role.1 as? String, textRoles.contains(told) else { return nil }
         switch subrole.0 {
         case .success:
@@ -216,27 +230,34 @@ enum FocusedField {
     private static func frame(of element: AXUIElement, top: CGFloat) -> CGRect? {
         var position: CFTypeRef?, size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &position) == .success,
-              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
-              let position, let size else { return nil }
+            AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &size) == .success,
+            let position, let size
+        else { return nil }
         return appKitFrame(position: position, size: size, top: top)
     }
 
     private static func appKitFrame(position: CFTypeRef, size: CFTypeRef, top: CGFloat) -> CGRect? {
         guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
         var origin = CGPoint.zero, extent = CGSize.zero
-        guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &origin), AXValueGetValue(unsafeDowncast(size, to: AXValue.self), .cgSize, &extent),
-              extent.width > 0, extent.height > 0 else { return nil }
+        guard AXValueGetValue(unsafeDowncast(position, to: AXValue.self), .cgPoint, &origin),
+            AXValueGetValue(unsafeDowncast(size, to: AXValue.self), .cgSize, &extent),
+            extent.width > 0, extent.height > 0
+        else { return nil }
         return PanelAnchor.appKit(CGRect(origin: origin, size: extent), top: top)
     }
 
     static func listedWindowFrame(in app: String) -> CGRect? {
         guard let pid = PageContextReader.runningPID(app),
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]] else { return nil }
-        for window in windows where (window[kCGWindowOwnerPID as String] as? pid_t) == pid
-            && (window[kCGWindowLayer as String] as? Int) == 0 {
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]]
+        else { return nil }
+        for window in windows
+        where (window[kCGWindowOwnerPID as String] as? pid_t) == pid
+            && (window[kCGWindowLayer as String] as? Int) == 0
+        {
             guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
-                  let rect = CGRect(dictionaryRepresentation: bounds), rect.width > 100, rect.height > 100 else { continue }
+                let rect = CGRect(dictionaryRepresentation: bounds), rect.width > 100, rect.height > 100
+            else { continue }
             return PanelAnchor.appKit(rect, top: NSScreen.screens.first?.frame.maxY ?? 0)
         }
         return nil
@@ -256,8 +277,10 @@ enum FocusedField {
         return (frame(of: window, top: top), false)
     }
 
-    static func caret(pid: pid_t, page: Bool, top: CGFloat, timeout: Float = 0.05,
-                      budget: TimeInterval = 0.1) -> PanelAnchor.Accessibility? {
+    static func caret(
+        pid: pid_t, page: Bool, top: CGFloat, timeout: Float = 0.05,
+        budget: TimeInterval = 0.1
+    ) -> PanelAnchor.Accessibility? {
         guard AXIsProcessTrusted(), !isOwn(pid) else { return nil }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         var read = PanelAnchor.Accessibility()
@@ -266,7 +289,8 @@ enum FocusedField {
             guard !read.timedOut else { return nil }
             AXUIElementSetMessagingTimeout(element, timeout)
             var value: CFTypeRef?
-            let error = parameter.map { AXUIElementCopyParameterizedAttributeValue(element, name as CFString, $0, &value) }
+            let error =
+                parameter.map { AXUIElementCopyParameterizedAttributeValue(element, name as CFString, $0, &value) }
                 ?? AXUIElementCopyAttributeValue(element, name as CFString, &value)
             if error == .cannotComplete { read.timedOut = true }
             return error == .success ? value : nil

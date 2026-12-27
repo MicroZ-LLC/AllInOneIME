@@ -103,21 +103,29 @@ extension CandidateView {
             return nil
         case let .loading(text):
             guard model.pending == 0 || model.transcript else { return nil }
-            return NSAttributedString(string: text, attributes: [
-                .font: Fonts.status, .foregroundColor: Self.quietNow,
-            ])
+            return NSAttributedString(
+                string: text,
+                attributes: [
+                    .font: Fonts.status, .foregroundColor: Self.quietNow,
+                ])
         case let .hint(text):
-            return NSAttributedString(string: text, attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.labelColor,
-            ])
+            return NSAttributedString(
+                string: text,
+                attributes: [
+                    .font: Fonts.status, .foregroundColor: NSColor.labelColor,
+                ])
         case .list:
-            return NSAttributedString(string: model.statusText ?? "", attributes: [
-                .font: Fonts.status, .foregroundColor: NSColor.labelColor,
-            ])
+            return NSAttributedString(
+                string: model.statusText ?? "",
+                attributes: [
+                    .font: Fonts.status, .foregroundColor: NSColor.labelColor,
+                ])
         case let .error(message):
-            return NSAttributedString(string: "⚠︎ \(message)", attributes: [
-                .font: Fonts.status, .foregroundColor: Self.errorInk,
-            ])
+            return NSAttributedString(
+                string: "⚠︎ \(message)",
+                attributes: [
+                    .font: Fonts.status, .foregroundColor: Self.errorInk,
+                ])
         }
     }
 
@@ -143,8 +151,9 @@ extension CandidateView {
         let view = bars ?? VoiceBarsView()
         if bars == nil { addSubview(view) }
         let font = Fonts.status, height = VoiceBars.height(font)
-        view.frame = NSRect(x: frame.minX, y: frame.minY, width: VoiceBars.width(height: height, scale: window?.backingScaleFactor ?? 2),
-                            height: frame.height)
+        view.frame = NSRect(
+            x: frame.minX, y: frame.minY, width: VoiceBars.width(height: height, scale: window?.backingScaleFactor ?? 2),
+            height: frame.height)
         (view.markHeight, view.midY) = (height, Self.firstBaseline(text) - VoiceBars.middle(font))
         view.icon = icon
         view.needsDisplay = true
@@ -197,7 +206,9 @@ extension CandidateView {
         }
         func cut(_ end: Int) -> NSAttributedString {
             var end = end
-            while end > 0, let scalar = Unicode.Scalar(string.character(at: end - 1)), CharacterSet.whitespaces.contains(scalar) { end -= 1 }
+            while end > 0, let scalar = Unicode.Scalar(string.character(at: end - 1)), CharacterSet.whitespaces.contains(scalar) {
+                end -= 1
+            }
             let out = NSMutableAttributedString(attributedString: text.attributedSubstring(from: NSRange(location: 0, length: end)))
             out.append(NSAttributedString(string: "…", attributes: text.attributes(at: max(end - 1, 0), effectiveRange: nil)))
             return out
@@ -343,8 +354,9 @@ final class VoiceBarsView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let icon else { return }
         let listening = icon == .listening
-        let shares = VoiceBars.shares(listening: listening, time: CACurrentMediaTime() - startedAt,
-                                      level: listening ? VoiceLevel.current : nil, reduceMotion: CandidateView.reducesMotion)
+        let shares = VoiceBars.shares(
+            listening: listening, time: CACurrentMediaTime() - startedAt,
+            level: listening ? VoiceLevel.current : nil, reduceMotion: CandidateView.reducesMotion)
         let scale = NSGraphicsContext.current.map { abs($0.cgContext.userSpaceToDeviceSpaceTransform.a) } ?? 2
         (listening ? NSColor.systemRed : .secondaryLabelColor).setFill()
         for bar in VoiceBars.rects(shares, midY: midY, height: markHeight, scale: scale) {

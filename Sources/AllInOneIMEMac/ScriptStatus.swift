@@ -32,14 +32,17 @@ public final class ScriptStatus {
 
     func text(forID id: String) -> String? { schedule.text(for: id) }
 
-    public func refresh(_ commands: [ScriptCommand], environment: @escaping (ScriptCommand) async -> [String: String]?,
-                        ended: @escaping () -> Void) {
+    public func refresh(
+        _ commands: [ScriptCommand], environment: @escaping (ScriptCommand) async -> [String: String]?,
+        ended: @escaping () -> Void
+    ) {
         for command in schedule.due(commands) {
             Task { @MainActor [weak self] in
                 var line: String?
                 if let env = await environment(command) {
                     do {
-                        for try await update in CommandRunner.run(command, arguments: [], environment: env, status: true) where update.isFinal {
+                        for try await update in CommandRunner.run(command, arguments: [], environment: env, status: true)
+                        where update.isFinal {
                             line = update.output.lines.first.map { String($0.prefix(40)) }
                         }
                     } catch {

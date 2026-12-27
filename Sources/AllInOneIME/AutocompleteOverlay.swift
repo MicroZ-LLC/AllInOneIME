@@ -17,8 +17,9 @@ final class GhostOverlay: NSPanel {
     private var screenEvents: ScreenEvents?
 
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.borderless, .nonactivatingPanel],
-                   backing: .buffered, defer: true)
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
@@ -57,8 +58,11 @@ final class GhostOverlay: NSPanel {
         let line = place.line
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: place.x, y: line.midY)) } ?? NSScreen.main
         let caret = NSRect(x: place.x, y: line.minY, width: 0, height: line.height)
-        guard var frame = GhostPlacement.frame(size: ghost.fittingSize, caret: caret, visible: screen?.visibleFrame, field: field,
-                                               chrome: ghost.chrome, minimumText: ghost.minimumTextWidth) else {
+        guard
+            var frame = GhostPlacement.frame(
+                size: ghost.fittingSize, caret: caret, visible: screen?.visibleFrame, field: field,
+                chrome: ghost.chrome, minimumText: ghost.minimumTextWidth)
+        else {
             hide()
             return false
         }
@@ -153,10 +157,12 @@ final class GhostView: NSView {
         let size = string.size()
         let key = keySize
         let room = bounds.width - chrome
-        string.draw(with: NSRect(x: 0, y: baseline - descent, width: max(room, 0), height: Self.lineHeight(font)),
-                    options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        let keyRect = NSRect(x: min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
-                             height: key.height)
+        string.draw(
+            with: NSRect(x: 0, y: baseline - descent, width: max(room, 0), height: Self.lineHeight(font)),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        let keyRect = NSRect(
+            x: min(size.width, max(room, 0)) + 6, y: baseline + font.capHeight / 2 - key.height / 2, width: key.width,
+            height: key.height)
         let cap = NSBezierPath(roundedRect: keyRect.insetBy(dx: 0.5, dy: 0.5), xRadius: 3, yRadius: 3)
         NSColor.suggestionGray.withAlphaComponent(0.6).setStroke()
         cap.lineWidth = 1
@@ -280,7 +286,8 @@ extension AllInOneIMEInputController {
         let rects = Self.caretRects(client)
         let place = Self.ghostPlace(rects, in: client.bundleIdentifier())
         guard token == ghostToken else { return }
-        log.debug("""
+        log.debug(
+            """
             autocomplete placed \(place == nil ? "in the panel" : "after the caret", privacy: .public) in \(client.bundleIdentifier() ?? "", privacy: .private): \
             caret \(Self.describe(rects.caret), privacy: .public), previous character \(Self.describe(rects.previous), privacy: .public), \
             line \(Self.describe(rects.line), privacy: .public), font \(Double(rects.font?.pointSize ?? 0), format: .fixed(precision: 1), privacy: .public) pt
@@ -311,7 +318,8 @@ extension AllInOneIMEInputController {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self = box.value, self.ghostFieldAsked == asked, self.ghostField == .some(nil),
-                          GhostOverlay.shared.owner === self, let text = GhostOverlay.shared.text else { return }
+                        GhostOverlay.shared.owner === self, let text = GhostOverlay.shared.text
+                    else { return }
                     self.ghostField = .some(frame)
                     guard frame != nil else { return }
                     if let offer = GhostOverlay.shared.ghost.offer { return self.placeOffer(offer.shown, in: held.value) }

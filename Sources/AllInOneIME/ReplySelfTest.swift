@@ -18,9 +18,10 @@ final class ReplySelfTestEndpoint: URLProtocol, @unchecked Sendable {
         config.anthropic.baseURL = "https://reply-selftest.invalid"
         config.anthropic.model = "claude-selftest"
         let fixed = config
-        return Converter(client: BedrockClient(session: URLSession(configuration: configuration)), loadConfig: { fixed },
-                         loadCredentials: { _ in throw ProviderError.missingKey(.anthropic) }, loadKey: { _, _ in "sk-test" },
-                         loadJargon: { _ in [] })
+        return Converter(
+            client: BedrockClient(session: URLSession(configuration: configuration)), loadConfig: { fixed },
+            loadCredentials: { _ in throw ProviderError.missingKey(.anthropic) }, loadKey: { _, _ in "sk-test" },
+            loadJargon: { _ in [] })
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -41,9 +42,11 @@ final class ReplySelfTestEndpoint: URLProtocol, @unchecked Sendable {
         let sent = String(decoding: body, as: UTF8.self)
         Self.bodies.withLock { $0.append(sent) }
         guard let url = request.url else { return }
-        let delta = (try? JSONSerialization.data(withJSONObject: [
-            "type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": Self.answer],
-        ] as [String: Any])) ?? Data()
+        let delta =
+            (try? JSONSerialization.data(
+                withJSONObject: [
+                    "type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": Self.answer],
+                ] as [String: Any])) ?? Data()
         let sse = [
             "event: message_start", #"data: {"type":"message_start","message":{"id":"msg_1"}}"#, "",
             "event: content_block_delta", "data: " + String(decoding: delta, as: UTF8.self), "",
@@ -67,9 +70,11 @@ final class MarkedInTextClient: FakeTextClient {
     }
 
     override func markedRange() -> NSRange {
-        marked.isEmpty ? NSRange(location: NSNotFound, length: 0)
-            : NSRange(location: min(insertionPoint ?? (document as NSString).length, (document as NSString).length),
-                      length: (marked as NSString).length)
+        marked.isEmpty
+            ? NSRange(location: NSNotFound, length: 0)
+            : NSRange(
+                location: min(insertionPoint ?? (document as NSString).length, (document as NSString).length),
+                length: (marked as NSString).length)
     }
 
     override func attributedSubstring(from range: NSRange) -> NSAttributedString! {
@@ -83,9 +88,12 @@ final class MarkedInTextClient: FakeTextClient {
 
 extension SelfTest {
     static func screenshotPNG(_ lines: [String], size: NSSize = NSSize(width: 900, height: 320)) -> Data? {
-        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
-                                            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        guard
+            let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        else { return nil }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         NSColor.white.setFill()
@@ -124,10 +132,15 @@ extension SelfTest {
             let read = try? outcome?.get()
             let seconds = Date().timeIntervalSince(started)
             let text = read?.text ?? ""
-            check(text.contains("加班") && text.contains("Friday") && seconds < 2,
-                  String(format: "Vision reads its Chinese and English in %.2fs, once warm (%@)", seconds, text.replacingOccurrences(of: "\n", with: " | ")))
-            check(read?.transcript.labelled == true && read?.transcript.text.hasPrefix("them: ") == true,
-                  "the left line is the other party's, the right one the user's (\(read?.transcript.text.replacingOccurrences(of: "\n", with: " | ") ?? "-"))")
+            check(
+                text.contains("加班") && text.contains("Friday") && seconds < 2,
+                String(
+                    format: "Vision reads its Chinese and English in %.2fs, once warm (%@)", seconds,
+                    text.replacingOccurrences(of: "\n", with: " | ")))
+            check(
+                read?.transcript.labelled == true && read?.transcript.text.hasPrefix("them: ") == true,
+                "the left line is the other party's, the right one the user's (\(read?.transcript.text.replacingOccurrences(of: "\n", with: " | ") ?? "-"))"
+            )
         }
 
         section("screenshots: the clipboard")
@@ -152,11 +165,19 @@ extension SelfTest {
         check(reads { $0.writeObjects([both]) } == .text("their message"), "text and an image on the clipboard: the text is taken")
 
         section("@reply: a screenshot pasted, read here, its text sent", needs: .composing)
-        let (converterBefore, secureBefore, clipboardBefore) = (controller.services.converter, controller.services.secureInputActive, controller.readClipboard)
-        let (recognizerBefore, pageProcessBefore, pageBefore) = (controller.services.recognizeText, controller.pageProcess, controller.readPageContext)
+        let (converterBefore, secureBefore, clipboardBefore) = (
+            controller.services.converter, controller.services.secureInputActive, controller.readClipboard
+        )
+        let (recognizerBefore, pageProcessBefore, pageBefore) = (
+            controller.services.recognizeText, controller.pageProcess, controller.readPageContext
+        )
         defer {
-            (controller.services.converter, controller.services.secureInputActive, controller.readClipboard) = (converterBefore, secureBefore, clipboardBefore)
-            (controller.services.recognizeText, controller.pageProcess, controller.readPageContext) = (recognizerBefore, pageProcessBefore, pageBefore)
+            (controller.services.converter, controller.services.secureInputActive, controller.readClipboard) = (
+                converterBefore, secureBefore, clipboardBefore
+            )
+            (controller.services.recognizeText, controller.pageProcess, controller.readPageContext) = (
+                recognizerBefore, pageProcessBefore, pageBefore
+            )
             controller.commitComposition(client)
             client.inserted.removeAll()
         }
@@ -170,24 +191,32 @@ extension SelfTest {
         }
         func controlV() { press(controller, client, "v", code: 0x09, flags: .control) }
         var clipboardReads = 0
-        controller.readClipboard = { clipboardReads += 1; return .image(image) }
+        controller.readClipboard = {
+            clipboardReads += 1; return .image(image)
+        }
         startReply()
-        check(controller.preedit == "reply › " && controller.panelModel().status == .hint("回复对方：⌃V 粘贴消息或截图"),
-              "@reply says what it takes (\(controller.preedit) | \(controller.panelModel().status))")
+        check(
+            controller.preedit == "reply › " && controller.panelModel().status == .hint("回复对方：⌃V 粘贴消息或截图"),
+            "@reply says what it takes (\(controller.preedit) | \(controller.panelModel().status))")
         ReplySelfTestEndpoint.reset()
         controlV()
-        let ready = pump(timeout: 15) { if case .screenshot(.ready)? = controller.composer.attachment { return true } else { return false } }
+        let ready = pump(timeout: 15) {
+            if case .screenshot(.ready)? = controller.composer.attachment { return true } else { return false }
+        }
         let header = controller.panelModel().headerText ?? ""
-        check(ready && clipboardReads == 1 && header.hasPrefix("截图 · 2 行（本机识别）") && header.contains("图片不会离开这台 Mac"),
-              "⌃V: the screenshot is read on this Mac, the panel says so (\(header.replacingOccurrences(of: "\n", with: " | ")))")
+        check(
+            ready && clipboardReads == 1 && header.hasPrefix("截图 · 2 行（本机识别）") && header.contains("图片不会离开这台 Mac"),
+            "⌃V: the screenshot is read on this Mac, the panel says so (\(header.replacingOccurrences(of: "\n", with: " | ")))")
         _ = enter(controller, client)
         _ = pump(timeout: 10) { controller.composer.phase == .choosing }
         let sent = ReplySelfTestEndpoint.sent.last ?? ""
-        check(controller.composer.choices.filter { $0.kind == .answer }.map(\.text)
-              == ["Sure, Friday works.", "Friday is fine with me.", "Let's do Friday then."],
-              "three replies to pick from (\(controller.composer.choices.map(\.text)))")
-        check(sent.contains("<screenshot>") && sent.contains("加班") && sent.contains("them: ") && !sent.contains("iVBOR")
-              && sent.count < 20_000, "what was sent is the screenshot's text, never the image (\(sent.count) bytes)")
+        check(
+            controller.composer.choices.filter { $0.kind == .answer }.map(\.text)
+                == ["Sure, Friday works.", "Friday is fine with me.", "Let's do Friday then."],
+            "three replies to pick from (\(controller.composer.choices.map(\.text)))")
+        check(
+            sent.contains("<screenshot>") && sent.contains("加班") && sent.contains("them: ") && !sent.contains("iVBOR")
+                && sent.count < 20_000, "what was sent is the screenshot's text, never the image (\(sent.count) bytes)")
         check(controller.panelModel().footer.hasPrefix("⌘R 再写三条"), "the footer offers three more (\(controller.panelModel().footer))")
         _ = press(controller, client, "2", code: 0x13)
         check(client.inserted.last == "Friday is fine with me.", "2 inserts the second reply (\(client.inserted.last ?? "-"))")
@@ -198,12 +227,14 @@ extension SelfTest {
         let message = Composer.Selection(text: "Lunch tomorrow?", range: 0..<("Lunch tomorrow?" as NSString).length)
         quoted.selection = NSRange(location: 0, length: message.range!.count)
         controller.perform([.replaceSelection("Lunch tomorrow?\nSure!", message)], client: quoted)
-        check(quoted.document == "Lunch tomorrow?\nSure! Bye" && quoted.inserted == ["\nSure!"],
-              "only the reply goes in, at the selection's end (\(quoted.document.debugDescription) | \(quoted.inserted))")
+        check(
+            quoted.document == "Lunch tomorrow?\nSure! Bye" && quoted.inserted == ["\nSure!"],
+            "only the reply goes in, at the selection's end (\(quoted.document.debugDescription) | \(quoted.inserted))")
         let unknown = Composer.Selection(text: "Lunch tomorrow?")
-        check(SessionText.afterSelection("Lunch tomorrow?\nSure!", unknown) == nil
-              && SessionText.afterSelection("Sure!", message) == nil,
-              "without its range, or a result that doesn't start with it: the selection is replaced, as before")
+        check(
+            SessionText.afterSelection("Lunch tomorrow?\nSure!", unknown) == nil
+                && SessionText.afterSelection("Sure!", message) == nil,
+            "without its range, or a result that doesn't start with it: the selection is replaced, as before")
 
         section("@reply: nothing read during secure input", needs: .composing)
         clipboardReads = 0
@@ -222,8 +253,9 @@ extension SelfTest {
         field.insertionPoint = ("Hi Li, about the offsite: " as NSString).length
         field.marked = "reply › 好"
         let around = controller.readFieldText(from: field)
-        check(around == FieldText(before: "Hi Li, about the offsite: ", after: "See you then."),
-              "before and after the caret, without the draft (\(String(describing: around)))")
+        check(
+            around == FieldText(before: "Hi Li, about the offsite: ", after: "See you then."),
+            "before and after the caret, without the draft (\(String(describing: around)))")
         let selected = FakeTextClient()
         selected.document = "Can you come in tomorrow? Thanks"
         selected.selection = NSRange(location: 0, length: ("Can you come in tomorrow?" as NSString).length)
@@ -243,8 +275,9 @@ extension SelfTest {
         while kill(pid, 0) == 0 || errno != ESRCH { pid -= 1 }
         controller.pageProcess = { _ in pid }
         controller.readPageContext = { _, _ in
-            PageContext(url: "https://mail.example.com/thread/1", title: "Lunch on Friday?",
-                        visible: "Ana: Are you free for lunch on Friday?")
+            PageContext(
+                url: "https://mail.example.com/thread/1", title: "Lunch on Friday?",
+                visible: "Ana: Are you free for lunch on Friday?")
         }
         controller.readClipboard = { .none }
         ReplySelfTestEndpoint.reset()
@@ -252,8 +285,9 @@ extension SelfTest {
         _ = enter(controller, client)
         _ = pump(timeout: 10) { controller.composer.phase == .choosing }
         let withPage = ReplySelfTestEndpoint.sent.last ?? ""
-        check(withPage.contains("<page") && withPage.contains("free for lunch on Friday") && withPage.contains("mail.example.com"),
-              "@reply alone in Chrome sends the page as its context (\(withPage.count) bytes)")
+        check(
+            withPage.contains("<page") && withPage.contains("free for lunch on Friday") && withPage.contains("mail.example.com"),
+            "@reply alone in Chrome sends the page as its context (\(withPage.count) bytes)")
         controller.commitComposition(client)
 
         section("a custom @reply renamed, said once")
@@ -269,8 +303,10 @@ extension SelfTest {
         try? own.write(to: url)
         let renamed = BuiltinRenames.apply(configURL: url, defaults: defaults, taken: [])
         let written = (try? Config.load(from: url))?.customCommands.map(\.name) ?? []
-        check(renamed.map(\.new) == ["myreply"] && written == ["myreply"] && BuiltinRenames.apply(configURL: url, defaults: defaults, taken: []).isEmpty,
-              "the custom @reply is @myreply in the config, once (\(written))")
+        check(
+            renamed.map(\.new) == ["myreply"] && written == ["myreply"]
+                && BuiltinRenames.apply(configURL: url, defaults: defaults, taken: []).isEmpty,
+            "the custom @reply is @myreply in the config, once (\(written))")
         let takeBefore = controller.services.takeRenameNotice
         defer { controller.services.takeRenameNotice = takeBefore }
         controller.services.takeRenameNotice = { BuiltinRenames.takeNotice($0, defaults: defaults) }
@@ -279,7 +315,8 @@ extension SelfTest {
         let first = controller.notice
         controller.notice = nil
         controller.activateServer(client)
-        check(first == "你自己的 @reply 改名为 @myreply：@reply 现在是内置命令" && controller.notice == nil,
-              "the next text field says so, once (\(first ?? "-"))")
+        check(
+            first == "你自己的 @reply 改名为 @myreply：@reply 现在是内置命令" && controller.notice == nil,
+            "the next text field says so, once (\(first ?? "-"))")
     }
 }

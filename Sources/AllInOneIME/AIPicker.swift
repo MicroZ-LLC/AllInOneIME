@@ -23,7 +23,9 @@ enum AILogos {
     static func image(_ choice: AIChoice) -> NSImage? {
         let name = file(choice)
         if let image = images[name] { return image }
-        let url = choice == .provider(.hosted) ? Bundle.main.url(forResource: name, withExtension: "tiff")
+        let url =
+            choice == .provider(.hosted)
+            ? Bundle.main.url(forResource: name, withExtension: "tiff")
             : Bundle.main.url(forResource: name, withExtension: "pdf", subdirectory: "AILogos")
         guard let url, let image = NSImage(contentsOf: url) else { return nil }
         image.isTemplate = true
@@ -77,7 +79,8 @@ struct AIChosenRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(tr("更换 AI", "Change the AI") + tr("：", ": ") + choice.name + tr("，", ", ", key: "ai.label.separator") + status.text)
+        .accessibilityLabel(
+            tr("更换 AI", "Change the AI") + tr("：", ": ") + choice.name + tr("，", ", ", key: "ai.label.separator") + status.text)
     }
 }
 
@@ -243,10 +246,15 @@ struct AISessionRows: View {
                 }
             } label: {
                 let name = agent.displayName
-                titled(tr("对话", "Conversation"),
-                       startedOver ? tr("✓ 下一个问题开一个新对话", "✓ The next question starts a new conversation")
-                           : UIText.triggered(tr("每个 @question 都开一个新对话。「重新开始」现在就换一个；旧的还在 \(name) 的历史里，名字是「\(sessionName)」。",
-                                                 "Each @question starts a new conversation. Start Over begins one now; the old one stays in \(name)'s history, as “\(sessionName)”.")))
+                titled(
+                    tr("对话", "Conversation"),
+                    startedOver
+                        ? tr("✓ 下一个问题开一个新对话", "✓ The next question starts a new conversation")
+                        : UIText.triggered(
+                            tr(
+                                "每个 @question 都开一个新对话。「重新开始」现在就换一个；旧的还在 \(name) 的历史里，名字是「\(sessionName)」。",
+                                "Each @question starts a new conversation. Start Over begins one now; the old one stays in \(name)'s history, as “\(sessionName)”."
+                            )))
             }
             LabeledContent(tr("终端里接着聊", "Continue in Terminal")) {
                 Text("⌘⏎").foregroundStyle(.secondary)
@@ -257,7 +265,8 @@ struct AISessionRows: View {
     }
 
     private var sessionName: String {
-        agent == .claude || agent == .codex ? SessionAgent.sessionName
+        agent == .claude || agent == .codex
+            ? SessionAgent.sessionName
             : ClaudeSessionMac.manager(agent).store.directory.lastPathComponent
     }
 }

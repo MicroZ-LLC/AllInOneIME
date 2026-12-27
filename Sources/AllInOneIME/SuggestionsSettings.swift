@@ -11,8 +11,11 @@ struct SuggestionsSection: View {
                 titled(.suggestions)
             }
             .settingsRow(.suggestions, shown: model.spot)
-            DisclosureGroup(isExpanded: Binding(get: { more.isExpanded(opensByItself: Self.opensByItself(model.config, spot: model.spot)) },
-                                                set: { more.click($0) })) {
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { more.isExpanded(opensByItself: Self.opensByItself(model.config, spot: model.spot)) },
+                    set: { more.click($0) })
+            ) {
                 SuggestionsInsertPicker(model: model)
                     .settingsRow(.suggestionsInsert, shown: model.spot)
                 AppInsertsList(model: model)
@@ -39,8 +42,10 @@ struct SuggestionsInsertPicker: View {
 
     var body: some View {
         if let kept = model.config.suggestionsInsert, !SuggestionsInsert.offered.contains(kept) {
-            RestoreDefaultRow(title: SettingsSpot.suggestionsInsert.title + tr("：", ": ") + kept.label,
-                              note: SuggestionsInsert.notOffered) { model.setSuggestionsInsert(nil) }
+            RestoreDefaultRow(
+                title: SettingsSpot.suggestionsInsert.title + tr("：", ": ") + kept.label,
+                note: SuggestionsInsert.notOffered
+            ) { model.setSuggestionsInsert(nil) }
         } else {
             Picker(selection: Binding(get: { model.config.suggestionsInsert }, set: { model.setSuggestionsInsert($0) })) {
                 Text(tr("默认", "Default")).tag(SuggestionsInsert?.none)

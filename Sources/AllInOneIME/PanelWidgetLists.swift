@@ -39,7 +39,9 @@ struct RemindersWidget: View {
             ForEach(items.prefix(FloatingPanel.remindersShown), id: \.id) { reminder in row(reminder) }
             if items.count > FloatingPanel.remindersShown {
                 let more = items.count - FloatingPanel.remindersShown
-                Button { panel.openReminders() } label: {
+                Button {
+                    panel.openReminders()
+                } label: {
                     Text(items.count >= FloatingPanel.reminderReadLimit ? tr("还有更多…", "More…") : tr("还有 \(more) 个…", "\(more) more…"))
                         .font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
                 }
@@ -53,12 +55,18 @@ struct RemindersWidget: View {
         let done = panel.completing.contains(reminder.id)
         let due = panel.due(reminder)
         return HStack(alignment: .top, spacing: 8) {
-            Button { panel.click { panel.complete(reminder) } } label: { CheckCircle(done: done) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(FloatingPanel.completeLabel(reminder.title))
-                .accessibilityAddTraits(.isToggle)
-                .accessibilityValue(done ? tr("已完成", "completed") : "")
-            Button { panel.click { panel.openReminders() } } label: {
+            Button {
+                panel.click { panel.complete(reminder) }
+            } label: {
+                CheckCircle(done: done)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(FloatingPanel.completeLabel(reminder.title))
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityValue(done ? tr("已完成", "completed") : "")
+            Button {
+                panel.click { panel.openReminders() }
+            } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(reminder.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                         .foregroundStyle(done ? Color.panelQuiet : Color.primary)
@@ -118,7 +126,9 @@ struct NotesWidget: View {
 
     private func row(_ note: SavedNotes.Note) -> some View {
         let title = note.title.isEmpty ? tr("（无标题）", "(Untitled)") : note.title
-        return Button { panel.click { panel.open(note) } } label: {
+        return Button {
+            panel.click { panel.open(note) }
+        } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(RelativeTime.ago(note.saved, now: panel.now, language: UIText.language, style: .short))
@@ -136,10 +146,16 @@ struct NotesWidget: View {
     private var paper: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         let dim = scheme == .dark ? 0.86 : 1.0
-        return shape
-            .fill(LinearGradient(colors: [Color(red: 1.0 * dim, green: 0.95 * dim, blue: 0.64 * dim),
-                                          Color(red: 0.99 * dim, green: 0.89 * dim, blue: 0.5 * dim)],
-                                 startPoint: .top, endPoint: .bottom))
+        return
+            shape
+            .fill(
+                LinearGradient(
+                    colors: [
+                        Color(red: 1.0 * dim, green: 0.95 * dim, blue: 0.64 * dim),
+                        Color(red: 0.99 * dim, green: 0.89 * dim, blue: 0.5 * dim),
+                    ],
+                    startPoint: .top, endPoint: .bottom)
+            )
             .overlay(alignment: .top) {
                 Rectangle().fill(Color(red: 0.93 * dim, green: 0.8 * dim, blue: 0.33 * dim).opacity(0.55)).frame(height: 6)
             }
@@ -204,9 +220,13 @@ struct TasksWidget: View {
             TextField(tr("搜索任务", "Search tasks"), text: $panel.taskQuery)
                 .textFieldStyle(.plain).font(.system(size: 12))
             if !panel.taskQuery.isEmpty {
-                Button { panel.taskQuery = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(Color.panelQuiet)
-                    .accessibilityLabel(tr("清除搜索", "Clear the search"))
+                Button {
+                    panel.taskQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain).foregroundStyle(Color.panelQuiet)
+                .accessibilityLabel(tr("清除搜索", "Clear the search"))
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
@@ -216,13 +236,17 @@ struct TasksWidget: View {
 
     private func task(_ row: AgentTaskRow) -> some View {
         let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
-        return Button { panel.click { panel.open(row) } } label: {
+        return Button {
+            panel.click { panel.open(row) }
+        } label: {
             StatusRow(title: row.title, progress: row.progress, isCutShort: row.isCutShort, ago: ago, line: row.line)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, row.isCutShort ? nil : FloatingPanel.progressName(row.progress), ago, row.line].compactMap { $0 }
-            .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
+        .accessibilityLabel(
+            [row.title, row.isCutShort ? nil : FloatingPanel.progressName(row.progress), ago, row.line].compactMap { $0 }
+                .joined(separator: tr("，", ", ", key: "panel.clauseSeparator"))
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
         .swipeable(.task(row.id), in: panel, scheme: scheme)
@@ -248,13 +272,17 @@ struct ScriptRunsWidget: View {
             if case let .failed(message) = run.outcome { return message }
             return run.output?.headline
         }()
-        return Button { panel.click { ScriptTasks.shared.openResult(run.id) } } label: {
+        return Button {
+            panel.click { ScriptTasks.shared.openResult(run.id) }
+        } label: {
             StatusRow(title: run.command.title, progress: progress, ago: ago, line: line)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([run.command.title, FloatingPanel.progressName(progress), ago, line].compactMap { $0 }
-            .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
+        .accessibilityLabel(
+            [run.command.title, FloatingPanel.progressName(progress), ago, line].compactMap { $0 }
+                .joined(separator: tr("，", ", ", key: "panel.clauseSeparator"))
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(tr("打开它的输出", "Opens what it printed"))
         .swipeable(.scriptRun(run.id), in: panel, scheme: scheme)
@@ -330,8 +358,9 @@ extension FloatingPanel {
             running = rows.filter { $0.progress == .working }.count
             waiting = rows.filter { $0.progress == .needsYou }.count
         }
-        return DashboardText.counts(reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
-                                    language: UIText.language)
+        return DashboardText.counts(
+            reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
+            language: UIText.language)
     }
 
     func due(_ reminder: RemindersBridge.Reminder) -> String? {
@@ -352,8 +381,10 @@ extension FloatingPanel {
         case .reminders:
             return UIText.triggered(tr("用 @reminder 加的提醒会显示在这里", "Reminders added with @reminder show up here"), trigger: trigger)
         case .tasks:
-            return UIText.triggered(tr("用 @agent 交给 Claude Code 后台的任务会显示在这里",
-                                       "Tasks @agent hands to Claude Code in the background show up here"), trigger: trigger)
+            return UIText.triggered(
+                tr(
+                    "用 @agent 交给 Claude Code 后台的任务会显示在这里",
+                    "Tasks @agent hands to Claude Code in the background show up here"), trigger: trigger)
         }
     }
 

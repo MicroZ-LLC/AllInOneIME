@@ -10,25 +10,31 @@ enum Installer {
     static func installedDetails(trigger: String, chord: KeyShortcut? = nil) -> String {
         if let chord {
             let key = MagicChord.name(chord, language: UIText.language)
-            return tr("按 Ctrl+空格 切换到它。在任意输入框按 \(key)，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
-                      "Press Ctrl+Space to switch to it. In any text field, press \(key), then type whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account.")
+            return tr(
+                "按 Ctrl+空格 切换到它。在任意输入框按 \(key)，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
+                "Press Ctrl+Space to switch to it. In any text field, press \(key), then type whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account."
+            )
         }
-        return UIText.triggered(tr("按 Ctrl+空格 切换到它。在任意输入框的行首打 @，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
-                            "Press Ctrl+Space to switch to it. At the start of a line in any text field, type @, then whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account."),
-                         trigger: trigger)
+        return UIText.triggered(
+            tr(
+                "按 Ctrl+空格 切换到它。在任意输入框的行首打 @，后面想说什么就打什么，再从列出的事里选一个，回车执行。第一次用时登录 AllInOneIME 云（每天 200 次免费）；在支持 Apple 智能的 Mac 上也可以用它，不用账号。",
+                "Press Ctrl+Space to switch to it. At the start of a line in any text field, type @, then whatever you want, and pick what to do from the list; Return does it. The first time, sign in to AllInOneIME Cloud (200 free requests a day); or, on a Mac with Apple Intelligence, use it with no account."
+            ),
+            trigger: trigger)
     }
 
     static var addInStart: String {
-        tr("""
-           还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加：
-           系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
-           也可以点「开始使用」：它会带你去那里，加好以后自己往下走。
-           """,
-           """
-           One more step: add AllInOneIME to your input sources; only you can add a new one:
-           System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add
-           Or click Get Started: it takes you there, and goes on by itself once it's added.
-           """)
+        tr(
+            """
+            还差一步：把 AllInOneIME 添加到输入法列表，新的输入法只能由你自己添加：
+            系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
+            也可以点「开始使用」：它会带你去那里，加好以后自己往下走。
+            """,
+            """
+            One more step: add AllInOneIME to your input sources; only you can add a new one:
+            System Settings → Keyboard → Text Input → Input Sources → Edit… → + (bottom left) → English → AllInOneIME → Add
+            Or click Get Started: it takes you there, and goes on by itself once it's added.
+            """)
     }
 
     static let bundleID = Updater.bundleID
@@ -59,12 +65,15 @@ enum Installer {
 
     static func installedIdentity() -> SystemIdentity.Installed {
         if let app = installedInputMethod {
-            return SystemIdentity.installed(info: NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any] ?? [:]) { nil }
+            return SystemIdentity.installed(
+                info: NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) as? [String: Any] ?? [:]
+            ) { nil }
         }
         let info = NSDictionary(contentsOf: earlierInputMethod.appendingPathComponent("Contents/Info.plist")) as? [String: Any]
         return SystemIdentity.installed(info: exists(earlierInputMethod) ? info ?? [:] : nil) {
             guard let answer = try? run(executable(of: earlierInputMethod).path, ["--migrate-identity", "--check"], timeout: 30),
-                  answer.status == 0 else { return nil }
+                answer.status == 0
+            else { return nil }
             return answer.output
         }
     }
@@ -90,31 +99,40 @@ enum Installer {
         var errorDescription: String? {
             switch self {
             case .payloadMissing:
-                return tr("安装程序不完整，请从 Releases 重新下载。",
-                          "The installer is incomplete. Please download it again from Releases.")
+                return tr(
+                    "安装程序不完整，请从 Releases 重新下载。",
+                    "The installer is incomplete. Please download it again from Releases.")
             case let .unpack(output):
                 return tr("解压失败：", "Couldn't unpack the apps: ") + output
             case let .signature(name, status):
-                return tr("\(name) 的签名不对（\(status)），下载的文件可能已损坏或被改过，请从 Releases 重新下载。",
-                          "The code signature of \(name) doesn't check out (\(status)); the download may be damaged or altered. Please download it again from Releases.")
+                return tr(
+                    "\(name) 的签名不对（\(status)），下载的文件可能已损坏或被改过，请从 Releases 重新下载。",
+                    "The code signature of \(name) doesn't check out (\(status)); the download may be damaged or altered. Please download it again from Releases."
+                )
             case let .register(status, output):
                 return tr("注册输入法失败（退出码 \(status)）：", "Registering the input method failed (exit status \(status)):")
                     + "\n\n" + output
             case let .launch(output):
-                return tr("新的输入法启动不了，所以没有装上（原来的保持不变）。请从 Releases 重新下载。",
-                          "The new input method doesn't start, so it wasn't installed (what was there before is as it was). Please download it again from Releases.")
+                return tr(
+                    "新的输入法启动不了，所以没有装上（原来的保持不变）。请从 Releases 重新下载。",
+                    "The new input method doesn't start, so it wasn't installed (what was there before is as it was). Please download it again from Releases."
+                )
                     + (output.isEmpty ? "" : "\n\n" + output)
             case let .notRestored(reason, folder):
-                return tr("安装失败（\(reason)），原来的 App 也没能放回原处，现在在：\(folder)",
-                          "Installing failed (\(reason)), and the previous apps couldn't be put back; they're in: \(folder)")
+                return tr(
+                    "安装失败（\(reason)），原来的 App 也没能放回原处，现在在：\(folder)",
+                    "Installing failed (\(reason)), and the previous apps couldn't be put back; they're in: \(folder)")
             case let .moveFailed(output):
-                return tr("已安装的 AllInOneIME 没能换到新的系统身份，所以没有安装，原来的保持不变：",
-                          "The installed AllInOneIME couldn't move to its new system identity, so nothing was installed; it's as it was:")
+                return tr(
+                    "已安装的 AllInOneIME 没能换到新的系统身份，所以没有安装，原来的保持不变：",
+                    "The installed AllInOneIME couldn't move to its new system identity, so nothing was installed; it's as it was:")
                     + (output.isEmpty ? "" : "\n\n" + output)
             case let .anotherIdentity(version):
                 let installed = version.map { " \($0)" } ?? ""
-                return tr("已安装的 AllInOneIME\(installed) 没法把保存的 API 密钥带到这个版本。请先更新它（AllInOneIME 设置 →「关于」→「更新」），或者用 --install-anyway 照样安装（之后要重新输入 API 密钥）。",
-                          "The installed AllInOneIME\(installed) can't carry its saved API keys over to this version. Update it first (AllInOneIME Settings → About → Update), or install anyway with --install-anyway (then enter the API keys again).")
+                return tr(
+                    "已安装的 AllInOneIME\(installed) 没法把保存的 API 密钥带到这个版本。请先更新它（AllInOneIME 设置 →「关于」→「更新」），或者用 --install-anyway 照样安装（之后要重新输入 API 密钥）。",
+                    "The installed AllInOneIME\(installed) can't carry its saved API keys over to this version. Update it first (AllInOneIME Settings → About → Update), or install anyway with --install-anyway (then enter the API keys again)."
+                )
             }
         }
     }
@@ -124,8 +142,9 @@ enum Installer {
         let manager = FileManager.default
         try manager.createDirectory(at: inputMethods, withIntermediateDirectories: true)
         try manager.createDirectory(at: applications, withIntermediateDirectories: true)
-        let staging = try manager.url(for: .itemReplacementDirectory, in: .userDomainMask,
-                                      appropriateFor: inputMethods, create: true)
+        let staging = try manager.url(
+            for: .itemReplacementDirectory, in: .userDomainMask,
+            appropriateFor: inputMethods, create: true)
         var keepStaging = false
         defer { if !keepStaging { try? manager.removeItem(at: staging) } }
 
@@ -133,8 +152,10 @@ enum Installer {
         let unzip = try run("/usr/bin/ditto", ["-x", "-k", "--noqtn", payload.path, staging.path])
         guard unzip.status == 0 else { throw Failure.unpack(unzip.output) }
         let destination = inputMethod
-        let incoming = [(app: staging.appendingPathComponent(Updater.inputMethodName), to: destination, id: bundleID),
-                        (app: staging.appendingPathComponent(settingsApp.lastPathComponent), to: settingsApp, id: settingsBundleID)]
+        let incoming = [
+            (app: staging.appendingPathComponent(Updater.inputMethodName), to: destination, id: bundleID),
+            (app: staging.appendingPathComponent(settingsApp.lastPathComponent), to: settingsApp, id: settingsBundleID),
+        ]
         for item in incoming {
             guard isFolder(item.app) else { throw Failure.payloadMissing }
             removeQuarantine(item.app)
@@ -150,7 +171,9 @@ enum Installer {
         case .movable:
             step(tr("正在搬设置和密钥…", "Moving your settings and keys…"))
             let moved = try run(executable(of: earlierInputMethod).path, ["--migrate-identity", incoming[0].app.path], timeout: 600)
-            guard moved.status == 0, installedIdentity() == .this, let app = installedInputMethod else { throw Failure.moveFailed(moved.output) }
+            guard moved.status == 0, installedIdentity() == .this, let app = installedInputMethod else {
+                throw Failure.moveFailed(moved.output)
+            }
             return try finishInstall(app, from: from, moved: true, step: step)
         case let .tooOld(version):
             guard anyway else { throw Failure.anotherIdentity(version) }
@@ -162,9 +185,10 @@ enum Installer {
         stopInputMethod()
         let swap: BundleSwap
         do {
-            swap = try BundleSwap.perform(placing: incoming.map { ($0.app, $0.to) },
-                                          replacing: [destination, settingsApp] + (replacedSource != nil ? [earlierInputMethod] : []),
-                                          aside: staging.appendingPathComponent("previous", isDirectory: true))
+            swap = try BundleSwap.perform(
+                placing: incoming.map { ($0.app, $0.to) },
+                replacing: [destination, settingsApp] + (replacedSource != nil ? [earlierInputMethod] : []),
+                aside: staging.appendingPathComponent("previous", isDirectory: true))
         } catch let BundleSwap.Failure.notRestored(reason, folder) {
             keepStaging = true
             throw Failure.notRestored(reason, folder: folder)
@@ -211,7 +235,8 @@ enum Installer {
         let store = LanguagePackStore()
         let rimeUser = home.appendingPathComponent("Library/Application Support/AllInOneIME/Rime", isDirectory: true)
         guard store.installed(.chinesePinyin) == nil,
-              LanguagePackMigration.wantsChinese(rimeUserFolder: rimeUser) else { return }
+            LanguagePackMigration.wantsChinese(rimeUserFolder: rimeUser)
+        else { return }
         for app in previous {
             let data = app.appendingPathComponent("Contents/SharedSupport/rime", isDirectory: true)
             guard isFolder(data) else { continue }
@@ -229,7 +254,8 @@ enum Installer {
         var disabled = false
         let executable = executable(of: installedInputMethod ?? earlierInputMethod)
         if FileManager.default.isExecutableFile(atPath: executable.path),
-           let result = try? run(executable.path, ["--disable"]) {
+            let result = try? run(executable.path, ["--disable"])
+        {
             output = result.output
             disabled = result.status == 0
         }
@@ -238,7 +264,8 @@ enum Installer {
             output = [output, here].filter { !$0.isEmpty }.joined(separator: "\n")
         }
         stopInputMethod()
-        let copies = ((try? FileManager.default.contentsOfDirectory(at: inputMethods, includingPropertiesForKeys: nil)) ?? []).filter { app in
+        let copies = ((try? FileManager.default.contentsOfDirectory(at: inputMethods, includingPropertiesForKeys: nil)) ?? []).filter {
+            app in
             NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String == bundleID
         }
         let apps = (copies + [earlierInputMethod, settingsApp]).filter(exists).reduce(into: [URL]()) { list, app in
@@ -257,8 +284,9 @@ enum Installer {
     static func userList() -> [[String: Any]]? {
         let domain = InputSourceList.domain as CFString
         CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
-        return CFPreferencesCopyValue(InputSourceList.key as CFString, domain,
-                                      kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [[String: Any]]
+        return CFPreferencesCopyValue(
+            InputSourceList.key as CFString, domain,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [[String: Any]]
     }
 
     static func inputSourceState() -> (enabled: Bool, listed: Bool) {
@@ -276,8 +304,9 @@ enum Installer {
         }
         if let updated = InputSourceList.removing(id, from: userList()) {
             let domain = InputSourceList.domain as CFString
-            CFPreferencesSetValue(InputSourceList.key as CFString, updated as CFArray, domain,
-                                  kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            CFPreferencesSetValue(
+                InputSourceList.key as CFString, updated as CFArray, domain,
+                kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
             if CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) {
                 DistributedNotificationCenter.default().postNotificationName(
                     Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String),

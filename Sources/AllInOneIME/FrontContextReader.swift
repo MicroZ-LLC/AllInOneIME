@@ -36,7 +36,9 @@ enum FrontContextReader {
         let application = AXUIElementCreateApplication(pid)
         let electron = wakesTree(app)
         let woken = electron ? FocusedField.element(in: app, chromium: true) : nil
-        let focused = pageTree ? builtFocus(application, by: deadline)
+        let focused =
+            pageTree
+            ? builtFocus(application, by: deadline)
             : woken ?? focusedElement(of: application, by: deadline)
         guard !SecureInput.isOn, let focused else { throw FrontContextRefusal.privateField }
         switch passwordState(focused, by: deadline) {
@@ -48,24 +50,29 @@ enum FrontContextReader {
         if AppClass(app: app) == .chat {
             (source, newestIsYours) = conversation(above: focused, app: app, deadline: deadline)
         } else if pageTree || app == safari || electron {
-            source = try PageContextReader.readPage(pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
-                                                    windowFocus: focused).map(FrontContext.Source.page)
+            source = try PageContextReader.readPage(
+                pid: pid, pointer: pointer, budget: pageTree ? wokenBudget : budget,
+                windowFocus: focused
+            ).map(FrontContext.Source.page)
         } else if app == finder {
             source = files(in: application, deadline: deadline)
         }
         var refusal: FrontContextRefusal?, walked = false
-        var context = FrontContextWays.context(app: app, name: name, read: source, mayReadWindow: {
-            do {
-                _ = try PageContextReader.checkedFocus(application, expected: focused)
-                return true
-            } catch let error as FrontContextRefusal {
-                refusal = error
-                return false
-            } catch {
-                refusal = .privateField
-                return false
+        var context = FrontContextWays.context(
+            app: app, name: name, read: source,
+            mayReadWindow: {
+                do {
+                    _ = try PageContextReader.checkedFocus(application, expected: focused)
+                    return true
+                } catch let error as FrontContextRefusal {
+                    refusal = error
+                    return false
+                } catch {
+                    refusal = .privateField
+                    return false
+                }
             }
-        }) {
+        ) {
             walked = true
             return FrontWindowReader(deadline: ProcessInfo.processInfo.systemUptime + fallbackBudget).read(application)
         }
@@ -89,10 +96,13 @@ enum FrontContextReader {
         passwordState(element, by: deadline) == false
     }
 
-    static func conversation(above focused: AXUIElement, app: String,
-                             deadline: TimeInterval) -> (source: FrontContext.Source?, newestIsYours: Bool) {
-        var walk = ConversationWalk(tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
-                                    elements: PageContextReader.elementLimit)
+    static func conversation(
+        above focused: AXUIElement, app: String,
+        deadline: TimeInterval
+    ) -> (source: FrontContext.Source?, newestIsYours: Bool) {
+        var walk = ConversationWalk(
+            tree: AXTree(deadline: deadline), characters: ReplyContext.Limits.message,
+            elements: PageContextReader.elementLimit)
         walk.tellsSides = ConversationRows.isBubbleChat(app)
         walk.catalystList = CatalystChatList.list(in: app)
         let source = walk.source(above: focused)
@@ -116,9 +126,12 @@ enum FrontContextReader {
         while true {
             guard !SecureInput.isOn else { return nil }
             if let focused = ConversationReader.element(application, kAXFocusedUIElementAttribute, by: deadline, perCall: 0.25),
-               let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25) {
+                let role = ConversationReader.string(focused, kAXRoleAttribute, by: deadline, perCall: 0.25)
+            {
                 let subrole = ConversationReader.string(focused, kAXSubroleAttribute, by: deadline, perCall: 0.25)
-                if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) { return focused }
+                if FrontWindowNodes.isFocusedField(role: role, subrole: subrole, editable: isEdited(focused, by: deadline)) {
+                    return focused
+                }
             }
             guard ProcessInfo.processInfo.systemUptime + 0.1 < deadline else { return nil }
             // swiftlint:disable:next blocking_call - the reader's own thread, never the main one
@@ -176,7 +189,10 @@ enum FrontContextReader {
 
     private static func itemName(_ item: AXUIElement, deadline: TimeInterval) -> String? {
         if let name = ["AXFilename", kAXTitleAttribute, kAXValueAttribute]
-            .lazy.compactMap({ ConversationReader.string(item, $0, by: deadline) }).first { return name }
+            .lazy.compactMap({ ConversationReader.string(item, $0, by: deadline) }).first
+        {
+            return name
+        }
         for child in ConversationReader.children(item, by: deadline) {
             if let name = itemName(child, deadline: deadline) { return name }
         }

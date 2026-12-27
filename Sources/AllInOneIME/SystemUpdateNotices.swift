@@ -29,14 +29,20 @@ final class SystemUpdateNotices: UpdateNoticePoster {
         content.sound = .default
         content.userInfo = [Self.userInfoKey: notice.kind.rawValue]
         if notice.kind == .available {
-            center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [
-                UNNotificationAction(identifier: UpdateNoticeAction.update.rawValue, title: tr("更新", "Update"), options: []),
-                UNNotificationAction(identifier: UpdateNoticeAction.dontShowAgain.rawValue, title: tr("不再提示", "Don't Show Again"), options: []),
-            ], intentIdentifiers: [])])
+            center.setNotificationCategories([
+                UNNotificationCategory(
+                    identifier: Self.category,
+                    actions: [
+                        UNNotificationAction(identifier: UpdateNoticeAction.update.rawValue, title: tr("更新", "Update"), options: []),
+                        UNNotificationAction(
+                            identifier: UpdateNoticeAction.dontShowAgain.rawValue, title: tr("不再提示", "Don't Show Again"), options: []),
+                    ], intentIdentifiers: [])
+            ])
             content.categoryIdentifier = Self.category
         }
         do {
-            try await center.add(UNNotificationRequest(identifier: "update-\(notice.kind.rawValue)-\(notice.version)", content: content, trigger: nil))
+            try await center.add(
+                UNNotificationRequest(identifier: "update-\(notice.kind.rawValue)-\(notice.version)", content: content, trigger: nil))
             log.notice("update notification: \(notice.kind.rawValue, privacy: .public) \(notice.version, privacy: .public)")
         } catch {
             log.error("could not post the update notification: \(String(describing: error), privacy: .public)")

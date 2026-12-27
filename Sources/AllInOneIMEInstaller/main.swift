@@ -56,8 +56,9 @@ func runFromTerminal(install: Bool, anyway: Bool = false) -> Int32 {
 }
 
 final class ProgressWindow {
-    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 72),
-                                  styleMask: [.titled], backing: .buffered, defer: false)
+    private let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 420, height: 72),
+        styleMask: [.titled], backing: .buffered, defer: false)
     private let spinner = NSProgressIndicator()
     private let label = NSTextField(labelWithString: "")
 
@@ -115,8 +116,12 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let alert = NSAlert()
-        var details = [tr("输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
-                          "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed.")]
+        var details = [
+            tr(
+                "输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
+                "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed."
+            )
+        ]
         let action: String
         switch isInstalled ? installed.compare(newVersion, options: .numeric) : nil {
         case nil:
@@ -131,15 +136,21 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
             action = tr("重新安装", "Reinstall")
         case .orderedDescending?:
             alert.messageText = tr("安装 AllInOneIME \(newVersion)？", "Install AllInOneIME \(newVersion)?")
-            details.append(tr("已安装的 \(installed) 比它新，会被换成 \(newVersion)。", "The installed \(installed) is newer; it will be replaced by \(newVersion)."))
+            details.append(
+                tr(
+                    "已安装的 \(installed) 比它新，会被换成 \(newVersion)。",
+                    "The installed \(installed) is newer; it will be replaced by \(newVersion)."))
             action = tr("安装", "Install")
         }
         if isInstalled {
             details.append(tr("设置、黑话库和学到的词都会保留。", "Your settings, jargon list and learned words are kept."))
         }
         if case .movable = identity {
-            details.append(tr("AllInOneIME 会换到自己的系统身份：已安装的版本把你的设置和保存的 API 密钥带过来，macOS 会重新询问你给过它的权限。",
-                              "AllInOneIME moves to its own system identity: the installed version carries your settings and saved API keys over, and macOS asks again for the permissions you gave it."))
+            details.append(
+                tr(
+                    "AllInOneIME 会换到自己的系统身份：已安装的版本把你的设置和保存的 API 密钥带过来，macOS 会重新询问你给过它的权限。",
+                    "AllInOneIME moves to its own system identity: the installed version carries your settings and saved API keys over, and macOS asks again for the permissions you gave it."
+                ))
         }
         alert.informativeText = details.joined(separator: "\n\n")
         alert.addButton(withTitle: action)
@@ -163,7 +174,8 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = tr("请先更新已安装的 AllInOneIME", "Update the installed AllInOneIME first")
         alert.informativeText = tr(
             "已安装的 AllInOneIME\(installed) 没法把保存的 API 密钥带到 \(newVersion)：它换了新的系统身份。请先在 AllInOneIME 设置 →「关于」里点「更新」：那次更新会把设置和密钥一起带过来，之后再打开这个安装程序。",
-            "The installed AllInOneIME\(installed) can't carry its saved API keys over to \(newVersion), which has a new system identity. Update it first in AllInOneIME Settings → About → Update: that update carries your settings and keys over. Then open this installer again.")
+            "The installed AllInOneIME\(installed) can't carry its saved API keys over to \(newVersion), which has a new system identity. Update it first in AllInOneIME Settings → About → Update: that update carries your settings and keys over. Then open this installer again."
+        )
         alert.addButton(withTitle: tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings"))
         alert.addButton(withTitle: tr("照样安装…", "Install Anyway…"))
         addCancelButton(to: alert)
@@ -185,7 +197,8 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = tr("照样安装 \(newVersion)？", "Install \(newVersion) anyway?")
         alert.informativeText = tr(
             "保存的 API 密钥带不过来：装好后要在设置里重新输入。设置、黑话库和学到的词都会保留。macOS 会重新询问你给过它的权限。",
-            "Your saved API keys aren't carried over: enter them again in Settings after installing. Your settings, jargon list and learned words are kept. macOS asks again for the permissions you gave it.")
+            "Your saved API keys aren't carried over: enter them again in Settings after installing. Your settings, jargon list and learned words are kept. macOS asks again for the permissions you gave it."
+        )
         alert.addButton(withTitle: tr("照样安装", "Install Anyway"))
         addCancelButton(to: alert)
         guard alert.runModal() == .alertFirstButtonReturn else {
@@ -200,22 +213,30 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = tr("卸载 AllInOneIME？", "Uninstall AllInOneIME?")
         alert.informativeText = tr(
             "会停用 AllInOneIME、把它移出输入法列表，并删掉输入法和「AllInOneIME 设置」。\n\n设置、黑话库和学到的词会保留（~/.config/allinoneime 和 ~/Library/Application Support/AllInOneIME），以后重新安装还能用。",
-            "This disables AllInOneIME, removes it from your input sources, and deletes the input method and \"AllInOneIME Settings\".\n\nYour settings, jargon list and learned words are kept (~/.config/allinoneime and ~/Library/Application Support/AllInOneIME) for when you install it again.")
+            "This disables AllInOneIME, removes it from your input sources, and deletes the input method and \"AllInOneIME Settings\".\n\nYour settings, jargon list and learned words are kept (~/.config/allinoneime and ~/Library/Application Support/AllInOneIME) for when you install it again."
+        )
         alert.addButton(withTitle: tr("卸载", "Uninstall")).hasDestructiveAction = true
         addCancelButton(to: alert)
         guard alert.runModal() == .alertFirstButtonReturn else {
             NSApp.terminate(nil)
             return
         }
-        perform(tr("正在卸载…", "Uninstalling…"), { _ in try Installer.uninstall() }, then: { _ in
-            self.finish(tr("AllInOneIME 已卸载", "AllInOneIME is uninstalled"),
-                        tr("设置、黑话库和学到的词还留着。要一起删掉，见 Wiki「安装与排查」里的「卸载」。",
-                           "Your settings, jargon list and learned words are still there. To delete them too, see \"Uninstall\" in Installation and Troubleshooting on the wiki."))
-        })
+        perform(
+            tr("正在卸载…", "Uninstalling…"), { _ in try Installer.uninstall() },
+            then: { _ in
+                self.finish(
+                    tr("AllInOneIME 已卸载", "AllInOneIME is uninstalled"),
+                    tr(
+                        "设置、黑话库和学到的词还留着。要一起删掉，见 Wiki「安装与排查」里的「卸载」。",
+                        "Your settings, jargon list and learned words are still there. To delete them too, see \"Uninstall\" in Installation and Troubleshooting on the wiki."
+                    ))
+            })
     }
 
-    func perform(_ title: String, _ work: @escaping (@escaping (String) -> Void) throws -> String,
-                 then: @escaping (String) -> Void) {
+    func perform(
+        _ title: String, _ work: @escaping (@escaping (String) -> Void) throws -> String,
+        then: @escaping (String) -> Void
+    ) {
         let progress = ProgressWindow(title)
         busy = true
         DispatchQueue.global(qos: .userInitiated).async {
@@ -236,17 +257,22 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         let state = Installer.inputSourceState()
         let added = state.enabled && state.listed
         if !fresh, !added {
-            finish(tr("还差一步：添加输入法", "One more step: add the input source"), manualAddHint,
-                   button: tr("打开键盘设置", "Open Keyboard Settings")) {
+            finish(
+                tr("还差一步：添加输入法", "One more step: add the input source"), manualAddHint,
+                button: tr("打开键盘设置", "Open Keyboard Settings")
+            ) {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
                 NSApp.terminate(nil)
             }
             return
         }
         let config = try? Config.load()
-        let details = added ? Installer.installedDetails(trigger: config?.commandTrigger ?? "@", chord: config?.magicChord) : Installer.addInStart
-        finish(tr("AllInOneIME \(newVersion) 装好了", "AllInOneIME \(newVersion) is installed"), details,
-               button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings")) {
+        let details =
+            added ? Installer.installedDetails(trigger: config?.commandTrigger ?? "@", chord: config?.magicChord) : Installer.addInStart
+        finish(
+            tr("AllInOneIME \(newVersion) 装好了", "AllInOneIME \(newVersion) is installed"), details,
+            button: fresh ? tr("开始使用", "Get Started") : tr("打开 AllInOneIME 设置", "Open AllInOneIME Settings")
+        ) {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.arguments = Installer.settingsAppArguments(fresh: self.fresh)
             NSWorkspace.shared.openApplication(at: Installer.settingsApp, configuration: configuration) { _, _ in
@@ -255,8 +281,10 @@ final class InstallerDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func finish(_ message: String, _ details: String, style: NSAlert.Style = .informational,
-                button: String? = nil, action: (() -> Void)? = nil) {
+    func finish(
+        _ message: String, _ details: String, style: NSAlert.Style = .informational,
+        button: String? = nil, action: (() -> Void)? = nil
+    ) {
         let alert = NSAlert()
         alert.alertStyle = style
         alert.messageText = message

@@ -4,8 +4,9 @@ import SwiftUI
 extension LanguagePackManager {
     func addOnsRemoved(with pack: LanguagePack) -> String {
         pack.addOns.filter(isInstalled).map { addOn in
-            tr("「\(addOn.name.text(chinese: true))」（\(sizeText(addOn))）也会一起删除。",
-               " \(addOn.name.en) (\(sizeText(addOn))) is deleted with it.")
+            tr(
+                "「\(addOn.name.text(chinese: true))」（\(sizeText(addOn))）也会一起删除。",
+                " \(addOn.name.en) (\(sizeText(addOn))) is deleted with it.")
         }.joined()
     }
 }
@@ -22,10 +23,12 @@ struct LanguagePackInfoRows: View {
             LabeledContent {
                 Button(tr("移除…", "Remove…"), action: remove)
             } label: {
-                titled(tr("语言包", "Language pack"),
-                       record.source == .library
-                       ? tr("\(record.version) · \(size) · 从语言包库下载", "\(record.version) · \(size) · downloaded from the language library")
-                       : tr("\(record.version) · \(size) · 更新时从旧版本留下，没有重新下载",
+                titled(
+                    tr("语言包", "Language pack"),
+                    record.source == .library
+                        ? tr("\(record.version) · \(size) · 从语言包库下载", "\(record.version) · \(size) · downloaded from the language library")
+                        : tr(
+                            "\(record.version) · \(size) · 更新时从旧版本留下，没有重新下载",
                             "\(record.version) · \(size) · kept from the earlier version when updating, not downloaded"))
             }
         }
@@ -49,8 +52,10 @@ struct SentenceModelRow: View {
                     let (user, scheme) = (RimeDirectories.user, model.config.typedPinyin)
                     heldBackFile = await Task.detached { SentenceModel.heldBackFile(userDirectory: user, scheme: scheme) }.value
                 }
-                .confirmationDialog(tr("移除\(pack.name.text(chinese: true))", "Remove \(pack.name.en)"),
-                                    isPresented: $confirmsRemoval) {
+                .confirmationDialog(
+                    tr("移除\(pack.name.text(chinese: true))", "Remove \(pack.name.en)"),
+                    isPresented: $confirmsRemoval
+                ) {
                     Button(tr("移除", "Remove"), role: .destructive) { packs.remove(pack) }
                     Button(tr("取消", "Cancel"), role: .cancel) {}
                 }
@@ -84,8 +89,9 @@ struct SentenceModelRow: View {
             LabeledContent {
                 Button(tr("移除…", "Remove…")) { confirmsRemoval = true }
             } label: {
-                titled(UIText.sentenceModelTitle,
-                       heldBackFile.map(UIText.sentenceModelHeldBack) ?? "\(record.version) · \(packs.sizeText(pack))")
+                titled(
+                    UIText.sentenceModelTitle,
+                    heldBackFile.map(UIText.sentenceModelHeldBack) ?? "\(record.version) · \(packs.sizeText(pack))")
             }
         }
     }

@@ -8,7 +8,7 @@ public struct KeyboardLayout: KeyTranslator, @unchecked Sendable {
 
     public init?(source: TISInputSource) {
         guard let idPointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID),
-              let dataPointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+            let dataPointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
         else { return nil }
         id = Unmanaged<CFString>.fromOpaque(idPointer).takeUnretainedValue() as String
         data = Unmanaged<CFData>.fromOpaque(dataPointer).takeUnretainedValue()
@@ -56,14 +56,18 @@ public struct KeyboardLayout: KeyTranslator, @unchecked Sendable {
         }
 
         private func watch() {
-            guard lock.withLock({ () -> Bool in
-                defer { watching = true }
-                return !watching
-            }) else { return }
+            guard
+                lock.withLock({ () -> Bool in
+                    defer { watching = true }
+                    return !watching
+                })
+            else { return }
             let register = { @Sendable [weak self] in
                 let observers = [kTISNotifySelectedKeyboardInputSourceChanged, kTISNotifyEnabledKeyboardInputSourcesChanged].map {
-                    DistributedNotificationCenter.default().addObserver(forName: Notification.Name($0 as String), object: nil,
-                                                                        queue: nil) { _ in self?.forget() }
+                    DistributedNotificationCenter.default().addObserver(
+                        forName: Notification.Name($0 as String), object: nil,
+                        queue: nil
+                    ) { _ in self?.forget() }
                 }
                 self?.lock.withLock { self?.observers = observers }
             }
@@ -96,8 +100,9 @@ public struct KeyboardLayout: KeyTranslator, @unchecked Sendable {
         var length = 0
         var chars = [UniChar](repeating: 0, count: 8)
         let status = CFDataGetBytePtr(data).withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
-            UCKeyTranslate(layout, keyCode, UInt16(kUCKeyActionDown), UInt32((carbon >> 8) & 0xFF), UInt32(LMGetKbdType()),
-                           deadKeys ? 0 : OptionBits(kUCKeyTranslateNoDeadKeysMask), &state, chars.count, &length, &chars)
+            UCKeyTranslate(
+                layout, keyCode, UInt16(kUCKeyActionDown), UInt32((carbon >> 8) & 0xFF), UInt32(LMGetKbdType()),
+                deadKeys ? 0 : OptionBits(kUCKeyTranslateNoDeadKeysMask), &state, chars.count, &length, &chars)
         }
         guard status == noErr else {
             state = 0

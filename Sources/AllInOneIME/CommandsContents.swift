@@ -44,28 +44,36 @@ struct CommandsContents {
         let trigger = model.config.commandPrefix
         let unloaded = model.skippedPlugins.map { CommandShelf.Named(.unloaded($0.folder), words: [$0.folder]) }
         let addons = Addon.all.map { addon in
-            CommandShelf.NamedAddon(name: addon.id, installed: model.config.hasAddon(addon.id), category: addon.category,
-                                    words: CommandShelf.searchWords(ofBuiltin: addon.id) + [BuiltinText.title(of: addon.command), UIText.summary(addon.command)])
+            CommandShelf.NamedAddon(
+                name: addon.id, installed: model.config.hasAddon(addon.id), category: addon.category,
+                words: CommandShelf.searchWords(ofBuiltin: addon.id) + [
+                    BuiltinText.title(of: addon.command), UIText.summary(addon.command),
+                ])
         }
         let shownAddons = addons.filter { !query.isEmpty || filter.shows($0) }
         let builtins = Command.included.map { command in
-            CommandShelf.Named(.builtin(command.name), words: CommandShelf.searchWords(ofBuiltin: command.name)
-                + [trigger + BuiltinText.name(of: command, in: model), BuiltinText.title(of: command), UIText.summary(command)])
+            CommandShelf.Named(
+                .builtin(command.name),
+                words: CommandShelf.searchWords(ofBuiltin: command.name)
+                    + [trigger + BuiltinText.name(of: command, in: model), BuiltinText.title(of: command), UIText.summary(command)])
         }
         let own = model.config.customCommands.map { command in
-            CommandShelf.Named(.own(command.name), words: [command.shownName(trigger: trigger), command.summary ?? "", UIText.customKind(command)])
+            CommandShelf.Named(
+                .own(command.name), words: [command.shownName(trigger: trigger), command.summary ?? "", UIText.customKind(command)])
         }
         let refused = model.config.refusedCustomCommands.enumerated().map { index, command in
             CommandShelf.Named(.refused(index), words: [trigger + (command.name ?? "")])
         }
-        shelf = CommandShelf.build(tab: model.commandsPlace.tab, query: query, plugins: plugins, unloaded: filter == .all ? unloaded : [],
-                                   addons: shownAddons, builtins: builtins, own: own + refused)
+        shelf = CommandShelf.build(
+            tab: model.commandsPlace.tab, query: query, plugins: plugins, unloaded: filter == .all ? unloaded : [],
+            addons: shownAddons, builtins: builtins, own: own + refused)
     }
 
     private static func plugins(_ model: SettingsModel, query: String, filter: PluginFilter) -> PluginShelf {
         let category: PluginCategory? = if case let .category(category) = filter { category } else { nil }
-        return PluginShelf.build(installed: model.plugins, entries: model.libraryEntries ?? [], status: model.libraryStatus,
-                                 chinese: UIText.chinese, language: UIText.language, query: query, category: category, installedOnly: filter == .installed)
+        return PluginShelf.build(
+            installed: model.plugins, entries: model.libraryEntries ?? [], status: model.libraryStatus,
+            chinese: UIText.chinese, language: UIText.language, query: query, category: category, installedOnly: filter == .installed)
     }
 
     var categories: [PluginCategory] {
@@ -76,7 +84,8 @@ struct CommandsContents {
     var pluginCount: Int { everything.items.count + Addon.all.count }
 
     var demo: CommandShelf.Tile? {
-        (plugins.available.first { item in item.samples.contains { $0.result != nil } } ?? plugins.available.first ?? plugins.installed.first)
+        (plugins.available.first { item in item.samples.contains { $0.result != nil } } ?? plugins.available.first
+            ?? plugins.installed.first)
             .map { .plugin($0.id) }
     }
 
@@ -104,38 +113,48 @@ struct CommandsContents {
     func look(_ tile: CommandShelf.Tile) -> CommandTileLook {
         let trigger = model.config.commandPrefix
         switch tile {
-        case .plugin: return item(tile).map { look(of: $0, plugin(tile)) } ?? CommandTileLook(icon: ReasonStage<EmptyView>.icon, title: tile.id)
+        case .plugin:
+            return item(tile).map { look(of: $0, plugin(tile)) } ?? CommandTileLook(icon: ReasonStage<EmptyView>.icon, title: tile.id)
         case let .addon(name):
             guard let command = Addon.named(name)?.command else { return CommandTileLook(icon: AddCommandStage.icon, title: name) }
-            return CommandTileLook(icon: IconToken.command(command), title: BuiltinText.title(of: command), name: trigger + name,
-                                   summary: BuiltinText.line(on: command, nil, in: model),
-                                   state: model.config.hasAddon(name) ? tr("已安装", "Installed") : nil)
+            return CommandTileLook(
+                icon: IconToken.command(command), title: BuiltinText.title(of: command), name: trigger + name,
+                summary: BuiltinText.line(on: command, nil, in: model),
+                state: model.config.hasAddon(name) ? tr("已安装", "Installed") : nil)
         case let .unloaded(folder):
             return CommandTileLook(icon: ReasonStage<EmptyView>.icon, title: folder, state: reason(folder), badge: .warning)
         case let .builtin(name):
-            guard let command = Command.builtins.first(where: { $0.name == name }) else { return CommandTileLook(icon: AddCommandStage.icon, title: name) }
+            guard let command = Command.builtins.first(where: { $0.name == name }) else {
+                return CommandTileLook(icon: AddCommandStage.icon, title: name)
+            }
             let preset = BuiltinText.preset(of: command, in: model), removed = preset?.deleted == true
-            return CommandTileLook(icon: IconToken.command(command), title: BuiltinText.title(of: command),
-                                   name: trigger + BuiltinText.name(of: command, in: model), summary: BuiltinText.summary(of: command, preset, in: model),
-                                   state: removed ? tr("已移除", "Removed") : nil, faded: removed)
+            return CommandTileLook(
+                icon: IconToken.command(command), title: BuiltinText.title(of: command),
+                name: trigger + BuiltinText.name(of: command, in: model), summary: BuiltinText.summary(of: command, preset, in: model),
+                state: removed ? tr("已移除", "Removed") : nil, faded: removed)
         case .add: return CommandTileLook(icon: AddCommandStage.icon, title: AddCommand.title)
         case let .own(name):
             guard let command = own(name) else { return CommandTileLook(icon: AddCommandStage.icon, title: name) }
             let warns = OwnCommandStage.needsAttention(command, model.config)
-            return CommandTileLook(icon: IconToken.custom(command), title: PluginTitle.of(name: name, summary: command.summary),
-                                   name: command.shownName(trigger: trigger), summary: UIText.customKind(command),
-                                   state: warns ? tr("需要处理", "Needs attention") : nil, badge: warns ? .warning : .none)
+            return CommandTileLook(
+                icon: IconToken.custom(command), title: PluginTitle.of(name: name, summary: command.summary),
+                name: command.shownName(trigger: trigger), summary: UIText.customKind(command),
+                state: warns ? tr("需要处理", "Needs attention") : nil, badge: warns ? .warning : .none)
         case let .refused(index):
             let name = refused(index)?.name ?? "?"
-            return CommandTileLook(icon: ReasonStage<EmptyView>.icon, title: name, name: trigger + name, state: tr("没有加载", "Not loaded"), badge: .warning)
+            return CommandTileLook(
+                icon: ReasonStage<EmptyView>.icon, title: name, name: trigger + name, state: tr("没有加载", "Not loaded"), badge: .warning)
         }
     }
 
     private func look(of item: PluginShelf.Item, _ plugin: InstalledPlugin?) -> CommandTileLook {
-        let icon = plugin.map(IconToken.plugin) ?? model.libraryEntries?.first { $0.name == item.id }?.iconToken ?? IconToken(.plugin, color: .pink)
+        let icon =
+            plugin.map(IconToken.plugin) ?? model.libraryEntries?.first { $0.name == item.id }?.iconToken
+            ?? IconToken(.plugin, color: .pink)
         let trigger = model.config.commandPrefix
-        return CommandTileLook(icon: icon, title: item.title, name: trigger + item.id, summary: PanelPresenter.withTrigger(item.summary, trigger),
-                               state: item.stateName, badge: item.hasUpdate ? .update : .none)
+        return CommandTileLook(
+            icon: icon, title: item.title, name: trigger + item.id, summary: PanelPresenter.withTrigger(item.summary, trigger),
+            state: item.stateName, badge: item.hasUpdate ? .update : .none)
     }
 }
 

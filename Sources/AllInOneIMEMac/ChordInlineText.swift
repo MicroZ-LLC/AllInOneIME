@@ -87,7 +87,9 @@ public enum ChordInlineText {
             result.append(NSAttributedString(string: string, attributes: plain))
             for range in closingQuoteSpans(string) {
                 let span = NSRange(range, in: string)
-                result.addAttribute(.kern, value: closingQuoteKern(fontSize: font.pointSize), range: NSRange(location: start + span.location, length: span.length))
+                result.addAttribute(
+                    .kern, value: closingQuoteKern(fontSize: font.pointSize),
+                    range: NSRange(location: start + span.location, length: span.length))
             }
         }
         for run in runs(sentence) {
@@ -104,7 +106,8 @@ public enum ChordInlineText {
             case .gap:
                 guard result.length > 0 else { continue }
                 let last = NSRange(location: result.length - 1, length: 1)
-                let kern = (result.attribute(.kern, at: last.location, effectiveRange: nil) as? CGFloat ?? 0) + gapWidth(fontSize: font.pointSize)
+                let kern =
+                    (result.attribute(.kern, at: last.location, effectiveRange: nil) as? CGFloat ?? 0) + gapWidth(fontSize: font.pointSize)
                 result.addAttribute(.kern, value: kern, range: last)
             }
         }

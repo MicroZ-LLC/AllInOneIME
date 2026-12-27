@@ -17,7 +17,8 @@ enum SelectedText {
 
     static func focusedElement(in app: String?, chromium: Bool) -> AXUIElement? {
         guard let element = FocusedField.element(in: app, chromium: chromium) ?? FocusedField.systemWideElement(of: app),
-              FrontContextReader.isNoPassword(element) else { return nil }
+            FrontContextReader.isNoPassword(element)
+        else { return nil }
         return element
     }
 
@@ -34,7 +35,8 @@ enum SelectedText {
         // swiftlint:disable:next ax_element_outside_readers - another process's: `pid != getpid()` above
         let application = AXUIElementCreateApplication(pid)
         guard let focused = FrontContextReader.builtFocus(application, by: deadline),
-              FrontContextReader.passwordState(focused, by: deadline) == false, !SecureInput.isOn else { return nil }
+            FrontContextReader.passwordState(focused, by: deadline) == false, !SecureInput.isOn
+        else { return nil }
         return selectedText(of: focused)
     }
 
@@ -45,7 +47,8 @@ enum SelectedText {
         }
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &value) == .success,
-              let text = value as? String, !text.isEmpty, text.utf16.count <= maxRead else { return nil }
+            let text = value as? String, !text.isEmpty, text.utf16.count <= maxRead
+        else { return nil }
         if Composer.Selection.isNone(text) { log.notice("selection read (AX): only blanks, \(text.utf16.count) UTF-16 units") }
         return text
     }
@@ -53,7 +56,8 @@ enum SelectedText {
     static func selectedRange(of element: AXUIElement) -> CFRange? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &value) == .success,
-              let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+            let value, CFGetTypeID(value) == AXValueGetTypeID()
+        else { return nil }
         var range = CFRange()
         return AXValueGetValue(unsafeDowncast(value, to: AXValue.self), .cfRange, &range) ? range : nil
     }
@@ -65,11 +69,12 @@ extension AllInOneIMEInputController {
         let (box, app) = (WeakBox(self), target?.bundleIdentifier())
         let chromium = wakesTree(app)
         DispatchQueue.global(qos: .userInitiated).async {
-            let text = if let app, ChromiumApps.isBrowser(app) {
-                SelectedText.readInBrowser(app)
-            } else {
-                SelectedText.readWithAccessibility(in: app, chromium: chromium)
-            }
+            let text =
+                if let app, ChromiumApps.isBrowser(app) {
+                    SelectedText.readInBrowser(app)
+                } else {
+                    SelectedText.readWithAccessibility(in: app, chromium: chromium)
+                }
             if let text { log.notice("selection read (AX, after the key, \(text.count) characters)") }
             let selection = text.map { Composer.Selection(text: $0) }
             DispatchQueue.main.async { MainActor.assumeIsolated { box.value?.received(.selection(selection, id: id)) } }

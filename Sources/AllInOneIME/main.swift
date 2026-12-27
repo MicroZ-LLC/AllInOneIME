@@ -80,14 +80,16 @@ final class IMEAppDelegate: NSObject, NSApplicationDelegate {
 
 private func finishQuit(_ completion: @escaping QuitCleanup.Job) {
     guard QuitCleanup.begin() else { return }
-    QuitCleanup.run([
-        { CommandRunner.stopAll() }, { sharedConverter.stopQuestionSessions() }, { RimeService.shutDownBeforeExit() },
-        { _ = SessionServices.englishWordsWriter.drain(within: 0.5) }, { _ = ClipboardHistoryStore.drain(within: 0.5) }
-    ], snapshot: {
-        let stats = WeekStatsShared.given
-        let save = SettingsWindow.shared.saveOnQuit()
-        return [{ save?() }, { stats?.flushNow() }, ScriptTasks.shared.keepResults()]
-    }, completion: completion)
+    QuitCleanup.run(
+        [
+            { CommandRunner.stopAll() }, { sharedConverter.stopQuestionSessions() }, { RimeService.shutDownBeforeExit() },
+            { _ = SessionServices.englishWordsWriter.drain(within: 0.5) }, { _ = ClipboardHistoryStore.drain(within: 0.5) },
+        ],
+        snapshot: {
+            let stats = WeekStatsShared.given
+            let save = SettingsWindow.shared.saveOnQuit()
+            return [{ save?() }, { stats?.flushNow() }, ScriptTasks.shared.keepResults()]
+        }, completion: completion)
 }
 
 private let terminationSignal: DispatchSourceSignal = {
@@ -102,7 +104,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     let app = NSApplication.shared
     app.delegate = IMEAppDelegate.shared
     guard let name = Bundle.main.object(forInfoDictionaryKey: "InputMethodConnectionName") as? String,
-          let server = IMKServer(name: name, bundleIdentifier: Bundle.main.bundleIdentifier)
+        let server = IMKServer(name: name, bundleIdentifier: Bundle.main.bundleIdentifier)
     else {
         log.fault("could not start IMKServer (is the binary inside AllInOneIME.app?)")
         printError("could not start IMKServer; run from inside AllInOneIME.app")
@@ -116,7 +118,9 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     CommandNames.settle()
     MainActor.assumeIsolated { LearnedShared.moveInWhatWasLearnedBefore() }
     for key in ["sentenceMode", "aiEnabled"] { UserDefaults.standard.removeObject(forKey: key) }
-    MainActor.assumeIsolated { AgentMonitor.shared.setUp(); FocusedField.trackOwnKeyWindow() }
+    MainActor.assumeIsolated {
+        AgentMonitor.shared.setUp(); FocusedField.trackOwnKeyWindow()
+    }
     PageContextReader.releaseLeftOver()
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
@@ -126,7 +130,9 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     MainActor.assumeIsolated { StartWindow.launched(start: showStart, settings: showSettings) }
     MainActor.assumeIsolated { ChineseStart.shared.beginAndLaunchPacks(started: showStart) }
-    MainActor.assumeIsolated { InputSourceStatus.shared.start(); UpdateController.shared.start() }
+    MainActor.assumeIsolated {
+        InputSourceStatus.shared.start(); UpdateController.shared.start()
+    }
     if UpdateLocations.runningIsInstalled {
         IdentityFinish.system(say: { line in log.notice("\(line, privacy: .public)") }).start()
     }
@@ -146,13 +152,19 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
     }
     WeekStatsShared.keepOwnCommands()
     MainActor.assumeIsolated { TranslateModeShared.watchApps() }
-    MainActor.assumeIsolated { QuestionHistoryStore.finishForgetAtLaunch(); ICloudSyncController.shared.start() }
-    MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }); MagicChordStatus.shared.recheckAtStart() }
+    MainActor.assumeIsolated {
+        QuestionHistoryStore.finishForgetAtLaunch(); ICloudSyncController.shared.start()
+    }
+    MainActor.assumeIsolated {
+        ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }); MagicChordStatus.shared.recheckAtStart()
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
         MainActor.assumeIsolated { if !RimeService.shared.isStarted { LaunchWarmUp.run() } }
     }
-    let localeChanged = NotificationCenter.default.addObserver(forName: NSLocale.currentLocaleDidChangeNotification, object: nil,
-                                                               queue: .main) { _ in
+    let localeChanged = NotificationCenter.default.addObserver(
+        forName: NSLocale.currentLocaleDidChangeNotification, object: nil,
+        queue: .main
+    ) { _ in
         MainActor.assumeIsolated { RimeFuzzy.follow(LiveConfig.currentIfValid) }
     }
     withExtendedLifetime((server, localeChanged, HangLog.start())) { app.run() }
@@ -171,9 +183,10 @@ func prepareDictionaries() {
         return
     }
     let ready = RimeService.shared.waitUntilReady(timeout: 120)
-    print(ready
-        ? String(format: "dictionaries: ready (%.1fs)", Date().timeIntervalSince(started))
-        : "dictionaries: still deploying; the input method finishes it on first use")
+    print(
+        ready
+            ? String(format: "dictionaries: ready (%.1fs)", Date().timeIntervalSince(started))
+            : "dictionaries: still deploying; the input method finishes it on first use")
 }
 
 func register() -> Int32 {
@@ -203,18 +216,21 @@ func register() -> Int32 {
     _ = printStatus()
     if !enabled {
         UIText.choice = (try? Config.load())?.uiLanguage
-        print(tr("""
+        print(
+            tr(
+                """
 
-            macOS 需要你手动添加一次：
-              系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
-            之后用 Ctrl+Space 或 🌐 键切换到 AllInOneIME。
-            """, """
+                macOS 需要你手动添加一次：
+                  系统设置 → 键盘 → 文字输入 › 输入法「编辑…」→ 左下角 + → 英语 → AllInOneIME → 添加
+                之后用 Ctrl+Space 或 🌐 键切换到 AllInOneIME。
+                """,
+                """
 
-            macOS needs you to add it once:
-              System Settings → Keyboard → Text Input › Input Sources "Edit…" → + at the bottom left
-              → English → AllInOneIME → Add
-            Then switch to AllInOneIME with Ctrl+Space or the 🌐 key.
-            """))
+                macOS needs you to add it once:
+                  System Settings → Keyboard → Text Input › Input Sources "Edit…" → + at the bottom left
+                  → English → AllInOneIME → Add
+                Then switch to AllInOneIME with Ctrl+Space or the 🌐 key.
+                """))
     }
     return 0
 }
@@ -257,7 +273,9 @@ func printStatus() -> Int32 {
         } else {
             let status = AWSCredentialResolver.shared.status(profile: config.awsProfile)
             let region = config.region ?? status.region ?? "us-east-1"
-            print("aws:         " + (status.isReady ? "profile \(config.awsProfile), region \(region), " : "✗ ") + status.line(chinese: false))
+            print(
+                "aws:         " + (status.isReady ? "profile \(config.awsProfile), region \(region), " : "✗ ") + status.line(chinese: false)
+            )
         }
     } catch {
         print("config:      ✗ \((error as? LocalizedError)?.errorDescription ?? "\(error)")")
@@ -265,7 +283,9 @@ func printStatus() -> Int32 {
     let store = LanguagePackStore()
     for pack in LanguagePack.catalog {
         let record = store.installed(pack)
-        print("pack:        \(pack.id) \(record.map { "\($0.version) (\($0.source.rawValue))" } ?? "not installed") (\(store.folder(pack).path))")
+        print(
+            "pack:        \(pack.id) \(record.map { "\($0.version) (\($0.source.rawValue))" } ?? "not installed") (\(store.folder(pack).path))"
+        )
     }
     print("rime:        librime \(RimeService.shared.version), data \(RimeDirectories.shared?.path ?? "none (English only)")")
     print("rime user:   \(RimeDirectories.user.path)")
@@ -278,7 +298,8 @@ func printStatus() -> Int32 {
     print("name:        \(R.string(source, kTISPropertyLocalizedName) ?? "?")")
     print("type:        \(R.string(source, kTISPropertyInputSourceType) ?? "?")")
     if let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceLanguages),
-       let languages = Unmanaged<CFArray>.fromOpaque(pointer).takeUnretainedValue() as? [String] {
+        let languages = Unmanaged<CFArray>.fromOpaque(pointer).takeUnretainedValue() as? [String]
+    {
         print("languages:   \(languages.joined(separator: ", "))")
     }
     print("enabled:     \(R.bool(source, kTISPropertyInputSourceIsEnabled))")
@@ -291,11 +312,15 @@ func printStatus() -> Int32 {
 
 func installPack(_ arguments: [String]) -> Int32 {
     guard let id = arguments.first, let pack = LanguagePack.installable(arguments: arguments).first(where: { $0.id == id }) else {
-        printError("usage: --install-pack \(LanguagePack.installable(arguments: arguments).map(\.id).joined(separator: "|")) [--library URL] [--key BASE64] [--packs-dir DIR]")
+        printError(
+            "usage: --install-pack \(LanguagePack.installable(arguments: arguments).map(\.id).joined(separator: "|")) [--library URL] [--key BASE64] [--packs-dir DIR]"
+        )
         return 2
     }
     var library = LanguagePackLibrary(allowsLocalHTTP: true)
-    if let url = option("--library", in: arguments).flatMap(URL.init(string:)) { library = LanguagePackLibrary(baseURL: url, allowsLocalHTTP: true) }
+    if let url = option("--library", in: arguments).flatMap(URL.init(string:)) {
+        library = LanguagePackLibrary(baseURL: url, allowsLocalHTTP: true)
+    }
     if let key = option("--key", in: arguments) {
         guard let raw = Data(base64Encoded: key) else { printError("--key: not base64"); return 2 }
         library.publicKey = raw
@@ -317,8 +342,10 @@ func installPack(_ arguments: [String]) -> Int32 {
     FileHandle.standardError.write(Data("\n".utf8))
     switch outcome.get()! {
     case let .success(record):
-        print(String(format: "installed %@ %@ in %.1fs: %@", pack.id, record.version, Date().timeIntervalSince(started),
-                     library.store.folder(pack).path))
+        print(
+            String(
+                format: "installed %@ %@ in %.1fs: %@", pack.id, record.version, Date().timeIntervalSince(started),
+                library.store.folder(pack).path))
         return 0
     case let .failure(error):
         printError("✗ \((error as? LocalizedError)?.errorDescription ?? "\(error)")")
@@ -366,14 +393,19 @@ case "--selftest":
     _ = ShellEnvironment.current
     _ = NSApplication.shared
     MainActor.assumeIsolated { SessionServices.wireUI() }
-    exit(MainActor.assumeIsolated {
-        SelfTest.run(snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
-                     autocompleteOnly: arguments.contains("--autocomplete-only"), settingsOnly: arguments.contains("--settings-only"),
-                     suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"), aiCommandsOnly: arguments.contains("--ai-commands-only"))
-    })
+    exit(
+        MainActor.assumeIsolated {
+            SelfTest.run(
+                snapshotDirectory: directory, typingLagOnly: arguments.contains("--typing-lag-only"),
+                autocompleteOnly: arguments.contains("--autocomplete-only"), settingsOnly: arguments.contains("--settings-only"),
+                suggestionsOnly: arguments.contains("--suggestions-only"), clipboardOnly: arguments.contains("--clipboard-only"),
+                aiCommandsOnly: arguments.contains("--ai-commands-only"))
+        })
 case "--showcase":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-showcase")
-    MainActor.assumeIsolated { PanelShowcase.run(output: directory, dark: arguments.contains("dark"), chinese: arguments.contains("zh"), options: arguments) }
+    MainActor.assumeIsolated {
+        PanelShowcase.run(output: directory, dark: arguments.contains("dark"), chinese: arguments.contains("zh"), options: arguments)
+    }
 case "--settings-image":
     let directory = URL(fileURLWithPath: arguments.count > 1 ? arguments[1] : "/tmp/allinoneime-settings")
     _ = ShellEnvironment.current
@@ -395,7 +427,8 @@ case "--page-context":
     }
     let prompt = context.prompt(request: arguments.count > 1 ? arguments[1] : "(what you typed)")
     print(prompt)
-    FileHandle.standardError.write(Data(String(format: "\n— %d chars, %.0f ms\n", prompt.count, Date().timeIntervalSince(started) * 1000).utf8))
+    FileHandle.standardError.write(
+        Data(String(format: "\n— %d chars, %.0f ms\n", prompt.count, Date().timeIntervalSince(started) * 1000).utf8))
     PageContextReader.releaseThenExit(pid: chrome.processIdentifier, status: 0)
 case "--install-pack":
     exit(installPack(Array(arguments.dropFirst())))

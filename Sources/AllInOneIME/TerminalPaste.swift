@@ -30,8 +30,9 @@ enum TerminalPaste {
     static func passesTap(_ type: CGEventType, _ event: CGEvent) -> Bool {
         guard PostedKeys.isMarked(event) else { return false }
         if type == .keyDown {
-            let key = PostedKeys.Key(keyCode: UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)),
-                                     modifiers: event.flags.rawValue, timestamp: TimeInterval(event.timestamp) / 1_000_000_000)
+            let key = PostedKeys.Key(
+                keyCode: UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)),
+                modifiers: event.flags.rawValue, timestamp: TimeInterval(event.timestamp) / 1_000_000_000)
             _ = posted.withLock { $0.atTap(key, marked: true, now: ProcessInfo.processInfo.systemUptime) }
         }
         return true
@@ -77,8 +78,10 @@ enum TerminalPaste {
     private static func postV(_ flags: CGEventFlags) { post(0x09, flags, tap: .cghidEventTap) }
 
     @MainActor
-    static func post(_ keyCode: CGKeyCode, _ flags: CGEventFlags = [], times: Int = 1,
-                     tap: CGEventTapLocation = .cgSessionEventTap) {
+    static func post(
+        _ keyCode: CGKeyCode, _ flags: CGEventFlags = [], times: Int = 1,
+        tap: CGEventTapLocation = .cgSessionEventTap
+    ) {
         let source = CGEventSource(stateID: .privateState)
         for _ in 0..<max(times, 0) {
             posted.withLock { $0.posting(keyCode: keyCode, modifiers: flags.rawValue, now: ProcessInfo.processInfo.systemUptime) }
@@ -155,8 +158,10 @@ enum TerminalPaste {
     }
 
     @MainActor
-    private static func write(_ provider: any NSPasteboardItemDataProvider, for types: [NSPasteboard.PasteboardType],
-                              thenPost flags: CGEventFlags, into app: pid_t?) async -> Written {
+    private static func write(
+        _ provider: any NSPasteboardItemDataProvider, for types: [NSPasteboard.PasteboardType],
+        thenPost flags: CGEventFlags, into app: pid_t?
+    ) async -> Written {
         let pasteboard = NSPasteboard.general
         lookBeforeWrite?()
         let kept = await userClipboard(pasteboard)

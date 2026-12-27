@@ -20,15 +20,17 @@ public struct UpdateNotice: Equatable, Sendable {
     }
 
     public static func available(_ manifest: UpdateManifest) -> UpdateNotice {
-        UpdateNotice(kind: .available, version: manifest.version,
-                     title: tr("AllInOneIME \(manifest.version) 可以更新了", "AllInOneIME \(manifest.version) is available"),
-                     body: summary(of: manifest, language: UIText.language)
-                         ?? tr("现在更新，获得最新的修正。", "Update now to get the latest fixes."))
+        UpdateNotice(
+            kind: .available, version: manifest.version,
+            title: tr("AllInOneIME \(manifest.version) 可以更新了", "AllInOneIME \(manifest.version) is available"),
+            body: summary(of: manifest, language: UIText.language)
+                ?? tr("现在更新，获得最新的修正。", "Update now to get the latest fixes."))
     }
 
     public static func failed(_ version: String) -> UpdateNotice {
-        UpdateNotice(kind: .failed, version: version, title: tr("没能更新到 \(version)", "Couldn't update to \(version)"),
-                     body: tr("点这里在 设置 →「关于」里看原因。", "Click to see why in Settings → About."))
+        UpdateNotice(
+            kind: .failed, version: version, title: tr("没能更新到 \(version)", "Couldn't update to \(version)"),
+            body: tr("点这里在 设置 →「关于」里看原因。", "Click to see why in Settings → About."))
     }
 
     public static func summary(of manifest: UpdateManifest, language: String) -> String? {

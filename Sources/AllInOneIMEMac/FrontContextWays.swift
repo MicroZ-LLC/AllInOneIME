@@ -1,9 +1,11 @@
 import AllInOneIMECore
 
 public enum FrontContextWays {
-    public static func context(app: String, name: String, read: FrontContext.Source?,
-                               mayReadWindow: () -> Bool = { true },
-                               window: () -> FrontContext.Source?) -> FrontContext? {
+    public static func context(
+        app: String, name: String, read: FrontContext.Source?,
+        mayReadWindow: () -> Bool = { true },
+        window: () -> FrontContext.Source?
+    ) -> FrontContext? {
         if let context = nonEmpty(read, name) { return context }
         if case let .page(page)? = read, page.scoped { return nil }
         guard AppClass(app: app) != .chat, mayReadWindow() else { return nil }

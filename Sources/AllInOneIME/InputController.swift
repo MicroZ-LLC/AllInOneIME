@@ -8,9 +8,10 @@ import os
 
 let log = Logger(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
-let sharedConverter = Converter(loadUserGuide: { BundledUserGuide.text }, userGuideFile: BundledUserGuide.url,
-                                questionSessions: ClaudeSessionMac.managers,
-                                hasAWSProfile: { AWSCredentialResolver.shared.canAuthenticate(profile: $0) })
+let sharedConverter = Converter(
+    loadUserGuide: { BundledUserGuide.text }, userGuideFile: BundledUserGuide.url,
+    questionSessions: ClaudeSessionMac.managers,
+    hasAWSProfile: { AWSCredentialResolver.shared.canAuthenticate(profile: $0) })
 
 enum BundledUserGuide {
     static let url = Bundle.main.url(forResource: "user-guide", withExtension: "md")
@@ -61,7 +62,9 @@ final class AllInOneIMEInputController: IMKInputController {
         MainActor.assumeIsolated { ReportPictures.whenTaken { FileOpenPolicy.open(path) } }
     }
     var openAgent: (String) -> Void = { id in MainActor.assumeIsolated { AgentMonitor.shared.open(id) } }
-    var openSettings: @MainActor (SettingsPage, SettingsSpot?) -> Void = { SettingsWindow.shared.show(page: $0, spot: $1, activating: true) }
+    var openSettings: @MainActor (SettingsPage, SettingsSpot?) -> Void = {
+        SettingsWindow.shared.show(page: $0, spot: $1, activating: true)
+    }
     var copyWeekStatsImage: (@escaping @MainActor (Bool) -> Void) -> Void = { done in
         MainActor.assumeIsolated { WeekStatsShared.copyImageSoon(then: done) }
     }
@@ -105,7 +108,8 @@ final class AllInOneIMEInputController: IMKInputController {
     var chromiumApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isChromium($0) }
     var electronApp: (String?) -> Bool = { AllInOneIMEInputController.chromiumApps.isElectron($0) }
     static let chromiumApps = ChromiumApps.Known { id in
-        NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+        NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL
+            ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
     }
     var ghostField: NSRect??
     var ghostFieldAsked = 0
@@ -126,7 +130,8 @@ final class AllInOneIMEInputController: IMKInputController {
             MainActor.assumeIsolated { box.value?.appliedLayout.flatMap(KeyboardLayout.cached(id:)) ?? KeyboardLayout.current() }
         }
         services.translateChip = { MainActor.assumeIsolated { box.value?.translateChip() } }
-        services.autocomplete = MainActor.assumeIsolated { MainThreadBox(AutocompleteSwitch.store) }.value; services.keptResults = SharedKeptResults.store
+        services.autocomplete = MainActor.assumeIsolated { MainThreadBox(AutocompleteSwitch.store) }.value;
+        services.keptResults = SharedKeptResults.store
         services.learned = MainActor.assumeIsolated { LearnedShared.store }
         services.suggestions = MainActor.assumeIsolated { MainThreadBox(SuggestionsShared.services(field: box)) }.value
         services.clipboardHistory = MainActor.assumeIsolated { MainThreadBox(ClipboardHistoryShared.services) }.value
@@ -135,29 +140,32 @@ final class AllInOneIMEInputController: IMKInputController {
             MainActor.assumeIsolated { () -> MainThreadBox<PageSource?> in
                 guard let controller = box.value, let pid = controller.pageProcess(app) else { return MainThreadBox(nil) }
                 let read = controller.readPageContext
-                return MainThreadBox(PageSource(wake: { PageContextReader.wake(pid: pid) }, release: { PageContextReader.release(pid: pid) }) {
-                    let mouse = NSEvent.mouseLocation, height = NSScreen.screens.first?.frame.height ?? 0
-                    let pointer = CGPoint(x: mouse.x, y: height - mouse.y)
-                    return {
-                        let context = read(pid, pointer)
-                        PageContextReader.release(pid: pid)
-                        return context
-                    }
-                })
+                return MainThreadBox(
+                    PageSource(wake: { PageContextReader.wake(pid: pid) }, release: { PageContextReader.release(pid: pid) }) {
+                        let mouse = NSEvent.mouseLocation, height = NSScreen.screens.first?.frame.height ?? 0
+                        let pointer = CGPoint(x: mouse.x, y: height - mouse.y)
+                        return {
+                            let context = read(pid, pointer)
+                            PageContextReader.release(pid: pid)
+                            return context
+                        }
+                    })
             }.value
         }
         let leftovers = leftovers
-        return InputSession(services: services, deliver: { event in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    if let controller = box.value {
-                        controller.received(event)
-                    } else {
-                        Self.receivedAfterClose(event, copy: leftovers.copyText)
+        return InputSession(
+            services: services,
+            deliver: { event in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        if let controller = box.value {
+                            controller.received(event)
+                        } else {
+                            Self.receivedAfterClose(event, copy: leftovers.copyText)
+                        }
                     }
                 }
-            }
-        })
+            })
     }
 
     @MainActor
@@ -389,10 +397,11 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     var fieldReading: FieldReading {
-        FieldReading(isTerminal: Self.isTerminal(app:), secureInputActive: services.secureInputActive,
-                     blocksComposing: SecureInput.blocksComposing, passwordField: { nil },
-                     selectionMayBeUntold: selectionByAccessibility ? { SelectedText.mayBeUntold(in: $0, chromium: $1) } : nil,
-                     chromiumApp: { [chromiumApp] in chromiumApp($0) && !Self.chromiumApps.isWebViewHost($0) })
+        FieldReading(
+            isTerminal: Self.isTerminal(app:), secureInputActive: services.secureInputActive,
+            blocksComposing: SecureInput.blocksComposing, passwordField: { nil },
+            selectionMayBeUntold: selectionByAccessibility ? { SelectedText.mayBeUntold(in: $0, chromium: $1) } : nil,
+            chromiumApp: { [chromiumApp] in chromiumApp($0) && !Self.chromiumApps.isWebViewHost($0) })
     }
 
     static func fieldInfo(_ client: IMKTextInput?) -> FieldInfo {
@@ -436,7 +445,11 @@ final class AllInOneIMEInputController: IMKInputController {
                 tookKey = true
                 rowByKey = marksRow(in: target)
                 if rowByKey == false {
-                    let why = target.map { Self.isTerminal($0) ? "a terminal" : hasMarkedText ? "marked text of ours in the field" : "an app that doesn't give it the key" } ?? "no field"
+                    let why =
+                        target.map {
+                            Self.isTerminal($0)
+                                ? "a terminal" : hasMarkedText ? "marked text of ours in the field" : "an app that doesn't give it the key"
+                        } ?? "no field"
                     log.notice("a row put in by a key: inserted, as 0.6.7.1 did (\(why, privacy: .public))")
                 }
             case .rowsTookKey:
@@ -532,7 +545,8 @@ final class AllInOneIMEInputController: IMKInputController {
         }
         if rowByKey == true, !keepKey, let target { markKeyAddingNothing(in: target, composes: keyComposes) }
         if keepKey, let target, case let .selection(range, text)? = markBeforeCaret(in: target, for: "a key the rows took"),
-           opensHistory {
+            opensHistory
+        {
             pastedOver = (range, text, fieldSession)
         }
         if tookKey, let target { keepFromTerminal(target) }
@@ -544,19 +558,30 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     private func replaceToken(_ text: String, range: Range<Int>, check: ReplacementCheck, marking: Bool, in target: IMKTextInput) {
         let what = "a row put in by a key"
-        let replaced = check.apply(text, range: range,
-                                   read: { target.attributedSubstring(from: NSRange(location: $0.lowerBound, length: $0.count))?.string },
-                                   replace: { text, range in
-                                       let range = NSRange(location: range.lowerBound, length: range.count)
-                                       if marking { markRow(text, replacing: range, in: target, for: what) } else { target.insertText(text, replacementRange: range) }
-                                   },
-                                   insert: { text in
-                                       if marking, text.utf16.count < 2 { markRow(text, replacing: nil, in: target, for: what) } else { insert(text, into: target) }
-                                   })
+        let replaced = check.apply(
+            text, range: range,
+            read: { target.attributedSubstring(from: NSRange(location: $0.lowerBound, length: $0.count))?.string },
+            replace: { text, range in
+                let range = NSRange(location: range.lowerBound, length: range.count)
+                if marking {
+                    markRow(text, replacing: range, in: target, for: what)
+                } else {
+                    target.insertText(text, replacementRange: range)
+                }
+            },
+            insert: { text in
+                if marking, text.utf16.count < 2 {
+                    markRow(text, replacing: nil, in: target, for: what)
+                } else {
+                    insert(text, into: target)
+                }
+            })
         guard !replaced else { return }
         if marking, check.otherwise.isEmpty { markBeforeCaret(in: target, for: what + ", adding nothing") }
         let instead = check.otherwise.isEmpty ? "nothing" : "its plain insertion"
-        log.notice("a row didn't take the token's place: other text in its range now (\(range.count, privacy: .public) UTF-16 units); \(instead, privacy: .public) put in instead")
+        log.notice(
+            "a row didn't take the token's place: other text in its range now (\(range.count, privacy: .public) UTF-16 units); \(instead, privacy: .public) put in instead"
+        )
     }
 
     @MainActor
@@ -566,7 +591,8 @@ final class AllInOneIMEInputController: IMKInputController {
         markedRow = MarkedRow(text: text, client: client, fieldSession: fieldSession, takenOut: takenOut)
         DispatchQueue.main.async { [weak self] in self?.commitRow() }
         let place = range.map { " in place of \($0.length)" } ?? " at the caret"
-        log.notice("\(what, privacy: .public): marked until the key is done (\(length, privacy: .public) UTF-16 units\(place, privacy: .public))")
+        log.notice(
+            "\(what, privacy: .public): marked until the key is done (\(length, privacy: .public) UTF-16 units\(place, privacy: .public))")
     }
 
     @MainActor
@@ -597,7 +623,9 @@ final class AllInOneIMEInputController: IMKInputController {
     private func clipboardPanelFits(in client: IMKTextInput?) -> Bool {
         guard let client, marksRow(in: client) else { return true }
         guard Self.keyMark(in: client) != nil else {
-            log.notice("⌃V in a Chromium or Electron app: no clipboard history here (the field tells no caret, or doesn't read back what is there)")
+            log.notice(
+                "⌃V in a Chromium or Electron app: no clipboard history here (the field tells no caret, or doesn't read back what is there)"
+            )
             return false
         }
         return true
@@ -609,7 +637,8 @@ final class AllInOneIMEInputController: IMKInputController {
         pastedOver = nil
         let caret = client.selectedRange()
         guard over.fieldSession == fieldSession, caret.location == NSMaxRange(over.range), caret.length == 0,
-              client.attributedSubstring(from: over.range)?.string == over.text else {
+            client.attributedSubstring(from: over.range)?.string == over.text
+        else {
             log.notice("a row of clipboard history: the selection its panel opened over changed since; at the caret instead")
             return nil
         }
@@ -624,29 +653,45 @@ final class AllInOneIMEInputController: IMKInputController {
         }
         if voiceFile == nil {
             guard Self.microphoneAllowed else {
-                received(.voice(.failed(tr("（自检）没有音频文件，不使用麦克风", "(self-test) no audio file; the microphone stays off"),
-                                        id: id)))
+                received(
+                    .voice(
+                        .failed(
+                            tr("（自检）没有音频文件，不使用麦克风", "(self-test) no audio file; the microphone stays off"),
+                            id: id)))
                 return
             }
             switch VoiceInput.microphoneAccess {
             case .granted:
                 break
             case .notDetermined:
-                received(.voice(.failed(tr("请在弹窗里允许使用麦克风，然后再按住 fn 说话",
-                                           "Allow the microphone in the dialog, then hold fn again"), id: id)))
+                received(
+                    .voice(
+                        .failed(
+                            tr(
+                                "请在弹窗里允许使用麦克风，然后再按住 fn 说话",
+                                "Allow the microphone in the dialog, then hold fn again"), id: id)))
                 Task { _ = await VoiceInput.requestMicrophoneAccess() }
                 return
             case .denied:
-                received(.voice(.failed(tr("没有麦克风权限：系统设置 → 隐私与安全性 → 麦克风 → 打开 AllInOneIME",
-                                           "No microphone access: System Settings → Privacy & Security → Microphone → turn on AllInOneIME"),
-                                        id: id)))
+                received(
+                    .voice(
+                        .failed(
+                            tr(
+                                "没有麦克风权限：系统设置 → 隐私与安全性 → 麦克风 → 打开 AllInOneIME",
+                                "No microphone access: System Settings → Privacy & Security → Microphone → turn on AllInOneIME"),
+                            id: id)))
                 return
             }
         }
         if let progress = VoiceInput.downloads[language] {
-            received(.voice(.failed(String(format: tr("%@语音模型下载中 %.0f%%，好了会提示",
-                                                      "Downloading the %@ speech model: %.0f%%. You'll be told when it's ready"),
-                                           UIText.name(language), progress * 100), id: id)))
+            received(
+                .voice(
+                    .failed(
+                        String(
+                            format: tr(
+                                "%@语音模型下载中 %.0f%%，好了会提示",
+                                "Downloading the %@ speech model: %.0f%%. You'll be told when it's ready"),
+                            UIText.name(language), progress * 100), id: id)))
             return
         }
         cancelVoiceSession()
@@ -686,7 +731,8 @@ final class AllInOneIMEInputController: IMKInputController {
     @MainActor
     private func cancelVoiceSession(id: Int? = nil) {
         guard #available(macOS 26.0, *), let session = voiceSession as? DictationSession,
-              id == nil || session.id == id else { return }
+            id == nil || session.id == id
+        else { return }
         session.cancel()
         voiceSession = nil
     }
@@ -700,13 +746,18 @@ final class AllInOneIMEInputController: IMKInputController {
             received(.voice(.finished(text, id: id)))
         case let .failure(VoiceError.modelMissing(missing)):
             let name = UIText.name(missing)
-            received(.voice(.failed(tr("首次使用：正在下载\(name)语音模型，好了会提示",
-                                       "First use: downloading the \(name) speech model. You'll be told when it's ready"),
-                                    id: id)))
+            received(
+                .voice(
+                    .failed(
+                        tr(
+                            "首次使用：正在下载\(name)语音模型，好了会提示",
+                            "First use: downloading the \(name) speech model. You'll be told when it's ready"),
+                        id: id)))
             VoiceInput.startDownload(missing, chinese: services.loadSettings().typedChinese) { [weak self] error in
-                self?.showNotice(error.map { tr("语音模型下载失败：", "Speech model download failed: ") + UIText.describe($0) }
-                                 ?? tr("\(name)语音模型已就绪：按住 fn 说话", "\(name) speech model ready: hold fn to talk"),
-                                 client: nil)
+                self?.showNotice(
+                    error.map { tr("语音模型下载失败：", "Speech model download failed: ") + UIText.describe($0) }
+                        ?? tr("\(name)语音模型已就绪：按住 fn 说话", "\(name) speech model ready: hold fn to talk"),
+                    client: nil)
             }
         case let .failure(error):
             log.error("voice \(id) failed: \(String(describing: error), privacy: .public)")
@@ -736,21 +787,31 @@ final class AllInOneIMEInputController: IMKInputController {
             memory.learnWindow { windowFrame(in: app, for: field, client: client) }
         }
         var asked = "Accessibility not asked"
-        let placed = FieldAnchor.place(in: client, app: app, selection: composer.selection?.range, memory: &memory,
-                                       lastByApp: &lastByApp, screens: NSScreen.screens.map(\.frame),
-                                       pointer: { NSEvent.mouseLocation }) { needsPage in
+        let placed = FieldAnchor.place(
+            in: client, app: app, selection: composer.selection?.range, memory: &memory,
+            lastByApp: &lastByApp, screens: NSScreen.screens.map(\.frame),
+            pointer: { NSEvent.mouseLocation }
+        ) { needsPage in
             let read = accessibilityCaret(in: app, page: needsPage, field: field, client: client)
-            asked = read == nil ? "Accessibility read after the key" : read?.timedOut == true ? "Accessibility timed out"
-                : read?.caret == nil ? "Accessibility told no caret" : "Accessibility's caret"
+            asked =
+                read == nil
+                ? "Accessibility read after the key"
+                : read?.timedOut == true
+                    ? "Accessibility timed out"
+                    : read?.caret == nil ? "Accessibility told no caret" : "Accessibility's caret"
             return read
         }
         let (told, placement) = (placed.told, placed.placement)
         guard placements == placing else { return placement.rect }
         learnWindowTold(into: &memory, field: field, client: client)
-        (panelAnchor, Self.lastAnchorByApp[app ?? ""]) = (memory, placement.source == .field ? placement.rect : Self.lastAnchorByApp[app ?? ""].flatMap { $0 == placed.dropped ? nil : $0 })
+        (panelAnchor, Self.lastAnchorByApp[app ?? ""]) = (
+            memory,
+            placement.source == .field ? placement.rect : Self.lastAnchorByApp[app ?? ""].flatMap { $0 == placed.dropped ? nil : $0 }
+        )
         guard placement.reasks else {
             anchorSaid = nil
-            log.debug("""
+            log.debug(
+                """
                 panel anchor trusted: told \(Self.describe(told), privacy: .public), line \(Self.describe(self.toldAnchor(client)), privacy: .public), \
                 caret \(Self.describe(FieldAnchor.caretRect(client)), privacy: .public), window \(Self.describe(self.panelAnchor.window), privacy: .public), \
                 page \(Self.describe(self.panelAnchor.page), privacy: .public), screen \(Self.describe(NSScreen.screens.first?.frame), privacy: .public)
@@ -760,7 +821,8 @@ final class AllInOneIMEInputController: IMKInputController {
         let said = "\(Self.describe(told)) \(placement.source.rawValue) \(Self.describe(placement.rect))"
         if said != anchorSaid {
             anchorSaid = said
-            log.notice("""
+            log.notice(
+                """
                 panel anchor not trusted in \(app ?? "", privacy: .private): told \(Self.describe(told), privacy: .public), \
                 caret \(Self.describe(FieldAnchor.caretRect(client)), privacy: .public), window \(Self.describe(self.panelAnchor.window), privacy: .public); \
                 \(placement.source.rawValue, privacy: .public) used, \(Self.describe(placement.rect), privacy: .public) (\(asked, privacy: .public)), \
@@ -778,8 +840,11 @@ final class AllInOneIMEInputController: IMKInputController {
             return
         }
         let panel = CandidatePanel.shared
-        panel.take(by: self, .session({ [weak self] in self?.received($0) }, rows: true,
-                                      chip: { [weak self] part in self?.translateChipClicked(part) }))
+        panel.take(
+            by: self,
+            .session(
+                { [weak self] in self?.received($0) }, rows: true,
+                chip: { [weak self] part in self?.translateChipClicked(part) }))
         show(model, anchoredIn: client)
         hideGhostBehindRows()
     }

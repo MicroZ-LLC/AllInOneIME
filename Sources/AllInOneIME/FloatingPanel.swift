@@ -53,8 +53,9 @@ struct DashboardSources {
     var openReminders: @MainActor () -> Void
     var openReminderSettings: @MainActor () -> Void
     var listAgents: @MainActor () async throws -> [AgentSession]?
-    var lastReplies: @MainActor (_ sessions: [AgentSession], _ known: [String: AgentReplyCache.Read]) async
-        -> [String: AgentReplyCache.Read]
+    var lastReplies:
+        @MainActor (_ sessions: [AgentSession], _ known: [String: AgentReplyCache.Read]) async
+            -> [String: AgentReplyCache.Read]
     var monitorWatching: @MainActor () -> Bool
     var prompt: @MainActor (_ id: String) -> String?
     var openAgent: @MainActor (_ id: String) -> Void
@@ -71,7 +72,9 @@ struct DashboardSources {
     var autocompleteDestination: @MainActor () -> String = { AutocompleteSwitch.words.destination(LiveConfig.current) }
     var autocompleteReason: @MainActor () -> Autocomplete.Reason? = { AutocompleteSwitch.shown(LiveConfig.current).reason }
     var commandTrigger: @MainActor () -> String = { LiveConfig.current.commandPrefix }
-    var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = { WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language) }
+    var weekStats: @MainActor () -> WeekStatsMenuBar.Row? = {
+        WeekStatsMenuBar.row(stats: WeekStatsShared.store.stats, language: UIText.language)
+    }
     var openWeekStats: @MainActor () -> Void = { SettingsWindow.shared.show(page: .week, activating: true) }
 
     @MainActor static var live: DashboardSources {
@@ -120,7 +123,6 @@ final class FloatingPanel: ObservableObject {
     static let remindersShown = 8
     static let reminderReadLimit = 100
     static let noteListLimit = 200
-
 
     enum RemindersState: Equatable {
         case loading
@@ -233,7 +235,12 @@ final class FloatingPanel: ObservableObject {
         if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: close) {
             outsideClicks.append(global)
         }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { close($0); return $0 }) {
+        if let local = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown],
+            handler: {
+                close($0); return $0
+            })
+        {
             outsideClicks.append(local)
         }
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
@@ -294,12 +301,13 @@ final class FloatingPanel: ObservableObject {
     private func observe(_ window: NSWindow) {
         let center = NotificationCenter.default
         func on(_ name: Notification.Name, _ object: AnyObject? = nil, _ handle: @escaping (FloatingPanel, Notification) -> Void) {
-            observers.append(center.addObserver(forName: name, object: object, queue: .main) { [weak self] note in
-                MainActor.assumeIsolated {
-                    guard let self, self.isShowing else { return }
-                    handle(self, note)
-                }
-            })
+            observers.append(
+                center.addObserver(forName: name, object: object, queue: .main) { [weak self] note in
+                    MainActor.assumeIsolated {
+                        guard let self, self.isShowing else { return }
+                        handle(self, note)
+                    }
+                })
         }
         on(.allInOneIMEReminderAdded) { panel, _ in panel.refreshReminders() }
         on(.EKEventStoreChanged) { panel, _ in panel.remindersChanged() }
@@ -377,7 +385,8 @@ final class FloatingPanel: ObservableObject {
 
     private func refreshNoteTitles() {
         guard isShowing, !askingNotes, SavedNotesStore.load(sources.defaults).notes.contains(where: { SavedNotes.isInNotes($0.id) }),
-              sources.notesRunning() else { return }
+            sources.notesRunning()
+        else { return }
         askingNotes = true
         let generation = self.generation
         Task { [weak self] in
@@ -422,7 +431,9 @@ final class FloatingPanel: ObservableObject {
 
     func setAutocomplete(_ on: Bool?) {
         if let on { _ = sources.setAutocomplete(on) }
-        (autocomplete, autocompleteAvailable, autocompleteReason) = (sources.autocompleteOn(), sources.autocompleteAvailable(), sources.autocompleteReason())
+        (autocomplete, autocompleteAvailable, autocompleteReason) = (
+            sources.autocompleteOn(), sources.autocompleteAvailable(), sources.autocompleteReason()
+        )
         (autocompleteSummary, autocompleteDestination) = (sources.autocompleteSummary(), sources.autocompleteDestination())
     }
 
@@ -611,7 +622,9 @@ final class FloatingPanel: ObservableObject {
 
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)
-        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns).filter { !dismissed.contains($0.id) }
+        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns).filter {
+            !dismissed.contains($0.id)
+        }
     }
 
     static let dismissedRemindersKey = "dismissedReminders"
@@ -764,8 +777,9 @@ extension FloatingPanel {
 
 final class DashboardWindow: NSPanel {
     init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: FloatingPanel.width, height: FloatingPanel.maxHeight),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: FloatingPanel.width, height: FloatingPanel.maxHeight),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         title = "AllInOneIME"
         isOpaque = false
         backgroundColor = .clear

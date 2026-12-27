@@ -48,8 +48,9 @@ public struct MagicChordSwitches: Sendable {
             for id in ids {
                 let before = try writer.entry(id: id)
                 guard Self.isEnabled(before), let values = Self.parameters(of: before) ?? parameters(id),
-                      SymbolicHotkeys.isShortcut(values, chord),
-                      let written = Self.disabledEntry(parameters: values) else { continue }
+                    SymbolicHotkeys.isShortcut(values, chord),
+                    let written = Self.disabledEntry(parameters: values)
+                else { continue }
                 try writer.write(written, id: id)
                 records.append(TurnedOffHotkey(id: id, chord: chord, before: before, written: written))
             }
@@ -88,7 +89,9 @@ public struct MagicChordSwitches: Sendable {
 
     static func samePhysicalKey(_ one: KeyShortcut, _ other: KeyShortcut) -> Bool {
         let kinds: Modifiers = [.shift, .control, .option, .command]
-        let sameKey = one.usage != 0 && other.usage != 0 ? one.usage == other.usage
+        let sameKey =
+            one.usage != 0 && other.usage != 0
+            ? one.usage == other.usage
             : (one.usage == 0 || other.usage == 0) && one.keyCode == other.keyCode
         return sameKey && one.modifiers.intersection(kinds) == other.modifiers.intersection(kinds)
     }
@@ -113,7 +116,8 @@ public struct MagicChordSwitches: Sendable {
 
     static func parameters(of entry: Data?) -> [Int]? {
         guard let plist = plist(entry), let value = plist["value"] as? [String: Any],
-              let numbers = value["parameters"] as? [NSNumber] else { return nil }
+            let numbers = value["parameters"] as? [NSNumber]
+        else { return nil }
         return numbers.map(\.intValue)
     }
 

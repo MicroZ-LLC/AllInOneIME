@@ -41,14 +41,17 @@ final class MenuBarIcon {
 
     private func update() {
         guard let button = item?.button else { return }
-        let mark = Bundle.main.image(forResource: "panel-icon")
+        let mark =
+            Bundle.main.image(forResource: "panel-icon")
             ?? NSImage(systemSymbolName: "infinity", accessibilityDescription: nil)
         let image = code != nil ? mark.map(Self.coded) : translating ? mark.map(Self.badged) : mark
         image?.isTemplate = true
-        image?.accessibilityDescription = code.map { "AllInOneIME: " + $0 }
+        image?.accessibilityDescription =
+            code.map { "AllInOneIME: " + $0 }
             ?? (translating ? tr("AllInOneIME：边打边译 已开启", "AllInOneIME: Translate as You Type on") : "AllInOneIME")
         button.image = image
-        button.toolTip = tr("AllInOneIME：笔记、提醒、Claude 任务", "AllInOneIME: notes, reminders, Claude tasks")
+        button.toolTip =
+            tr("AllInOneIME：笔记、提醒、Claude 任务", "AllInOneIME: notes, reminders, Claude tasks")
             + (translating ? tr(" · 边打边译 已开启", " · Translate as You Type on") : "")
             + (code.map { " · " + $0 } ?? "")
     }

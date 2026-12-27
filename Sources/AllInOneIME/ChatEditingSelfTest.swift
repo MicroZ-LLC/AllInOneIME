@@ -12,15 +12,20 @@ extension SelfTest {
     }
 
     static func testChatEditing(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
-        section("the conversation: text selected with the mouse, its line a text field (canned answers)",
-                needs: drawsOffscreen ? [] : .composing)
+        section(
+            "the conversation: text selected with the mouse, its line a text field (canned answers)",
+            needs: drawsOffscreen ? [] : .composing)
         var copied: [String] = []
-        let saved = (converter: controller.services.converter, settings: settings, load: controller.services.loadSettings,
-                     copy: controller.copyText, clipboard: controller.readClipboard, secure: controller.services.secureInputActive)
+        let saved = (
+            converter: controller.services.converter, settings: settings, load: controller.services.loadSettings,
+            copy: controller.copyText, clipboard: controller.readClipboard, secure: controller.services.secureInputActive
+        )
         defer {
             controller.commitComposition(client)
             (controller.services.converter, settings, controller.services.loadSettings) = (saved.converter, saved.settings, saved.load)
-            (controller.copyText, controller.readClipboard, controller.services.secureInputActive) = (saved.copy, saved.clipboard, saved.secure)
+            (controller.copyText, controller.readClipboard, controller.services.secureInputActive) = (
+                saved.copy, saved.clipboard, saved.secure
+            )
             controller.applySettings()
         }
         settings.provider = .apple
@@ -50,24 +55,30 @@ extension SelfTest {
         ]
     }
 
-    private static func chatAnswerSelected(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                                           copied: () -> [String], snapshotDirectory: URL) {
+    private static func chatAnswerSelected(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        copied: () -> [String], snapshotDirectory: URL
+    ) {
         guard startChat("question", ChatEditingText.question, controller, client) else { return }
         let view = CandidatePanel.shared.view, answer = ChatEditingText.answer, command = ChatEditingText.command
         let inserted = client.inserted.count
         guard let row = view.model.rows.firstIndex(where: { $0.said == answer }),
-              let start = answer.range(of: command).map({ answer.distance(from: answer.startIndex, to: $0.lowerBound) }) else {
+            let start = answer.range(of: command).map({ answer.distance(from: answer.startIndex, to: $0.lowerBound) })
+        else {
             return check(false, "the answer's row is on the panel")
         }
-        check(dragChat(view, row: row, from: start, to: start + command.count),
-              "a drag over part of the answer: the points of its first and last character")
-        check(controller.composer.chatSelection == command && view.model.chat?.selection?.text == command
-              && controller.composer.isQuestionChat && client.inserted.count == inserted,
-              "a drag selects the part dragged over, picks nothing (\(controller.composer.chatSelection ?? "-"))")
+        check(
+            dragChat(view, row: row, from: start, to: start + command.count),
+            "a drag over part of the answer: the points of its first and last character")
+        check(
+            controller.composer.chatSelection == command && view.model.chat?.selection?.text == command
+                && controller.composer.isQuestionChat && client.inserted.count == inserted,
+            "a drag selects the part dragged over, picks nothing (\(controller.composer.chatSelection ?? "-"))")
         _ = press(controller, client, "c", code: 0x08, flags: .command)
-        check(copied().last == command && controller.composer.isQuestionChat && CandidatePanel.shared.isShowing
-              && controller.panelModel().detail == "已复制" && controller.composer.chatSelection == command,
-              "⌘C copies exactly the part selected, says 已复制, the panel and the selection stay (\(copied().last ?? "-"))")
+        check(
+            copied().last == command && controller.composer.isQuestionChat && CandidatePanel.shared.isShowing
+                && controller.panelModel().detail == "已复制" && controller.composer.chatSelection == command,
+            "⌘C copies exactly the part selected, says 已复制, the panel and the selection stay (\(copied().last ?? "-"))")
         CandidatePanel.shared.show(controller.panelModel(), anchor: client.caretRect)
         for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             snapshot("chat-select-answer-\(suffix)", in: snapshotDirectory, appearance: appearance)
@@ -83,8 +94,10 @@ extension SelfTest {
         check(!controller.composer.isComposing && client.inserted.count == inserted, "the next Esc closes, nothing inserted")
     }
 
-    private static func chatLineEdited(_ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                                       copied: () -> [String], snapshotDirectory: URL) {
+    private static func chatLineEdited(
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        copied: () -> [String], snapshotDirectory: URL
+    ) {
         guard startChat("improve", ChatEditingText.improve, controller, client) else { return }
         let composer = controller.composer, next = ChatEditingText.next
         controller.readClipboard = { .text(next) }
@@ -92,8 +105,9 @@ extension SelfTest {
         _ = pump(timeout: 2) { composer.refineText == next }
         for _ in 0..<5 { _ = press(controller, client, "", code: VirtualKey.left, flags: .shift) }
         let input = controller.panelModel().input
-        check(composer.refineText == next && composer.refineSelection == 6..<11 && input?.selection == 6..<11 && input?.caret == 6,
-              "⌘V puts the clipboard on the line; ⇧← ×5 selects 再客气一点 (\(composer.refineSelection.map { "\($0)" } ?? "-"))")
+        check(
+            composer.refineText == next && composer.refineSelection == 6..<11 && input?.selection == 6..<11 && input?.caret == 6,
+            "⌘V puts the clipboard on the line; ⇧← ×5 selects 再客气一点 (\(composer.refineSelection.map { "\($0)" } ?? "-"))")
         _ = pump(timeout: 8) { controller.panelModel().detail != "已复制" }
         CandidatePanel.shared.hide()
         CandidatePanel.shared.show(controller.panelModel(), anchor: client.caretRect)
@@ -106,22 +120,27 @@ extension SelfTest {
         check(composer.refineText == next && composer.refineSelection == 6..<11, "⌘Z brings it back, selected")
         let view = CandidatePanel.shared.view, inserted = client.inserted.count
         guard let first = view.model.rows.firstIndex(where: { $0.said == ChatEditingText.versions[0] }),
-              let second = view.model.rows.firstIndex(where: { $0.said == ChatEditingText.versions[1] }) else {
+            let second = view.model.rows.firstIndex(where: { $0.said == ChatEditingText.versions[1] })
+        else {
             return check(false, "@improve's versions are on the panel")
         }
         let part = String(Array(ChatEditingText.versions[0])[2..<6])
-        check(dragChat(view, row: first, from: 2, to: 6) && composer.chatSelection == part
-              && composer.refineSelection == nil && composer.isQuestionChat && client.inserted.count == inserted,
-              "a drag over a version selects (the line's selection goes) and picks nothing (\(composer.chatSelection ?? "-"))")
+        check(
+            dragChat(view, row: first, from: 2, to: 6) && composer.chatSelection == part
+                && composer.refineSelection == nil && composer.isQuestionChat && client.inserted.count == inserted,
+            "a drag over a version selects (the line's selection goes) and picks nothing (\(composer.chatSelection ?? "-"))")
         guard let point = view.chatPoint(row: second, offset: 3) else { return check(false, "a point on version 2") }
         mouse(view, .leftMouseDown, at: point)
         mouse(view, .leftMouseUp, at: point)
-        check(client.inserted.last == ChatEditingText.versions[1] && !composer.isComposing,
-              "a plain click on a version picks it (\(client.inserted.last ?? "-"))")
+        check(
+            client.inserted.last == ChatEditingText.versions[1] && !composer.isComposing,
+            "a plain click on a version picks it (\(client.inserted.last ?? "-"))")
     }
 
-    private static func startChat(_ name: String, _ text: String, _ controller: AllInOneIMEInputController,
-                                  _ client: FakeTextClient) -> Bool {
+    private static func startChat(
+        _ name: String, _ text: String, _ controller: AllInOneIMEInputController,
+        _ client: FakeTextClient
+    ) -> Bool {
         controller.readClipboard = { .text(text) }
         _ = press(controller, client, "@", code: 0x13, flags: .shift)
         type(name, controller, client)
@@ -154,9 +173,10 @@ extension SelfTest {
     }
 
     private static func mouse(_ view: CandidateView, _ type: NSEvent.EventType, at point: NSPoint) {
-        guard let window = view.window, let event = NSEvent.mouseEvent(
-            with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
+        guard let window = view.window,
+            let event = NSEvent.mouseEvent(
+                with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)
         else { return }
         switch type {
         case .leftMouseDown: view.mouseDown(with: event)

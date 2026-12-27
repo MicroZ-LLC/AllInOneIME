@@ -12,7 +12,8 @@ extension SettingsView {
         case .week, .commands: EmptyView()
         case .common:
             ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
-            Section {} footer: {
+            Section {
+            } footer: {
                 Text(Self.moreFooter(SettingsPage.more.shownCount(model.config)))
                     .font(.callout).foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -85,15 +86,19 @@ struct CommonRequestSection: View {
         Section {
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("", text: $text,
-                          prompt: Text(tr("想改什么，直接说，例如：翻译成英文和日语，候选竖排",
-                                          "Say what to change, e.g. translate into English and Japanese, candidates in a column")))
-                    .textFieldStyle(.plain)
-                    .labelsHidden()
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onSubmit(send)
-                    .accessibilityLabel(tr("想改什么，直接说", "Say what to change"))
+                TextField(
+                    "", text: $text,
+                    prompt: Text(
+                        tr(
+                            "想改什么，直接说，例如：翻译成英文和日语，候选竖排",
+                            "Say what to change, e.g. translate into English and Japanese, candidates in a column"))
+                )
+                .textFieldStyle(.plain)
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onSubmit(send)
+                .accessibilityLabel(tr("想改什么，直接说", "Say what to change"))
             }
             .padding(.vertical, 2)
         }
@@ -113,10 +118,12 @@ struct GroupTitle: View {
     let back: () -> Void
 
     var body: some View {
-        Section {} header: {
+        Section {
+        } header: {
             HStack(spacing: 8) {
-                BackButton(page: group.parent ?? .more,
-                           label: group.parent == .commands ? BackButton.toCommands : tr("返回更多设置", "Back to More Settings"), action: back)
+                BackButton(
+                    page: group.parent ?? .more,
+                    label: group.parent == .commands ? BackButton.toCommands : tr("返回更多设置", "Back to More Settings"), action: back)
                 IconTile(icon: group.icon, size: 22)
                 Text(group.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
                 Spacer()
@@ -130,7 +137,8 @@ struct CommandsLink: View {
     let back: () -> Void
 
     var body: some View {
-        Section {} header: {
+        Section {
+        } header: {
             Button(action: back) { Label(SettingsPage.commands.title, systemImage: "chevron.left") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(BackButton.toCommands)
@@ -148,7 +156,9 @@ struct MoreSettingsIndex: View {
             ForEach(SettingsPage.groups) { group in
                 let shown = group.spots.filter { $0.isShown(config) }
                 let worst = issues.filter { SettingsPage.of($0.area) == group }.map(\.status).min()
-                Button { open(group) } label: {
+                Button {
+                    open(group)
+                } label: {
                     HStack(spacing: 10) {
                         IconTile(icon: group.icon, size: 26)
                         VStack(alignment: .leading, spacing: 2) {

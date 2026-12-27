@@ -17,8 +17,9 @@ extension SelfTest {
         panel.ignoresMouseEvents = true
         panel.hide()
         panel.show(model, anchor: anchor)
-        check(panel.isShowing && panel.alphaValue == 0 && panel.ignoresMouseEvents,
-              "offscreen self-tests keep their panel invisible and click-through across reuse")
+        check(
+            panel.isShowing && panel.alphaValue == 0 && panel.ignoresMouseEvents,
+            "offscreen self-tests keep their panel invisible and click-through across reuse")
 
         section("typing lag: cached config")
         let savedURL = Config.selfTestURL
@@ -42,9 +43,12 @@ extension SelfTest {
             Config.selfTestURL = first
             _ = LiveConfig.current
             Config.selfTestURL = second
-            check(LiveConfig.currentIfValid?.modelId == config.modelId, "cache follows a different file even with the same modification date")
+            check(
+                LiveConfig.currentIfValid?.modelId == config.modelId, "cache follows a different file even with the same modification date")
             try Data("{broken json".utf8).write(to: second)
-            check(LiveConfig.currentIfValid == nil && LiveConfig.current == .default, "broken config stays an error for the menu, defaults for typing")
+            check(
+                LiveConfig.currentIfValid == nil && LiveConfig.current == .default,
+                "broken config stays an error for the menu, defaults for typing")
         } catch {
             check(false, "config cache: \(error)")
         }
@@ -73,11 +77,16 @@ extension SelfTest {
             _ = space(controller, client)
             commits.append(Date().timeIntervalSince(start) * 1000)
         }
-        check(client.inserted.count == before + 60 && client.inserted.suffix(60).allSatisfy { $0 == "你好" },
-              "60 rapid words commit exactly once each with no lost or duplicated keys")
-        check(!CandidatePanel.shared.isShowing && !controller.composer.isComposing, "the last commit leaves no stale candidates or marked text")
+        check(
+            client.inserted.count == before + 60 && client.inserted.suffix(60).allSatisfy { $0 == "你好" },
+            "60 rapid words commit exactly once each with no lost or duplicated keys")
+        check(
+            !CandidatePanel.shared.isShowing && !controller.composer.isComposing,
+            "the last commit leaves no stale candidates or marked text")
         let words = commits.sorted()
-        print(String(format: "  60 real-Rime words (5 keys + Space): median %.2f ms, p95 %.2f ms, max %.2f ms",
-                     words[30], words[57], words[59]))
+        print(
+            String(
+                format: "  60 real-Rime words (5 keys + Space): median %.2f ms, p95 %.2f ms, max %.2f ms",
+                words[30], words[57], words[59]))
     }
 }

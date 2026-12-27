@@ -49,8 +49,10 @@ final class PageFieldClient: FakeTextClient {
 
     override func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
         let s = Self.plain(string)
-        calls.append(Call(duringKey: duringKey, marks: true, range: AllInOneIMEInputController.range(replacementRange),
-                          selection: selectionRange.location, text: s))
+        calls.append(
+            Call(
+                duringKey: duringKey, marks: true, range: AllInOneIMEInputController.range(replacementRange),
+                selection: selectionRange.location, text: s))
         let at = put(s, replacing: replacementRange)
         let length = (s as NSString).length
         marking = length == 0 ? nil : NSRange(location: at.location, length: length)
@@ -115,8 +117,9 @@ extension SelfTest {
             case "flagsChanged", "keyDown", "rawKeyDown":
                 guard let code = number(3), let flags = number(4), parts.count >= 6, let time = TimeInterval(parts[5]) else { return nil }
                 let kind: Reached.Kind = parts[2] == "keyDown" ? .keyDown : parts[2] == "rawKeyDown" ? .rawKeyDown : .flagsChanged
-                return Reached(at: at, kind: kind, keyCode: UInt16(code), flags: flags,
-                               timestamp: time, characters: parts.count > 6 ? parts[6].removingPercentEncoding ?? "" : "")
+                return Reached(
+                    at: at, kind: kind, keyCode: UInt16(code), flags: flags,
+                    timestamp: time, characters: parts.count > 6 ? parts[6].removingPercentEncoding ?? "" : "")
             case "activate": return Reached(at: at, kind: .activate)
             case "deactivate": return Reached(at: at, kind: .deactivate)
             case "appActivated": return Reached(at: at, kind: .appActivated(parts.count > 3 ? parts[3] : nil))
@@ -125,18 +128,23 @@ extension SelfTest {
         }
     }
 
-    static func replay(_ events: [Reached], _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
-                       after: TimeInterval, watch: () -> Void = {}) {
+    static func replay(
+        _ events: [Reached], _ controller: AllInOneIMEInputController, _ client: FakeTextClient,
+        after: TimeInterval, watch: () -> Void = {}
+    ) {
         let start = ProcessInfo.processInfo.systemUptime
         for reached in events {
-            _ = pump(timeout: start + reached.at - ProcessInfo.processInfo.systemUptime) { watch(); return false }
+            _ = pump(timeout: start + reached.at - ProcessInfo.processInfo.systemUptime) {
+                watch(); return false
+            }
             switch reached.kind {
             case .flagsChanged, .keyDown:
                 let flags = NSEvent.ModifierFlags(rawValue: reached.flags)
-                guard let event = NSEvent.keyEvent(
-                    with: reached.kind == .keyDown ? .keyDown : .flagsChanged, location: .zero, modifierFlags: flags,
-                    timestamp: start + reached.timestamp, windowNumber: 0, context: nil, characters: reached.characters,
-                    charactersIgnoringModifiers: reached.characters.lowercased(), isARepeat: false, keyCode: reached.keyCode)
+                guard
+                    let event = NSEvent.keyEvent(
+                        with: reached.kind == .keyDown ? .keyDown : .flagsChanged, location: .zero, modifierFlags: flags,
+                        timestamp: start + reached.timestamp, windowNumber: 0, context: nil, characters: reached.characters,
+                        charactersIgnoringModifiers: reached.characters.lowercased(), isARepeat: false, keyCode: reached.keyCode)
                 else { continue }
                 _ = controller.handle(event, client: client)
             case .rawKeyDown: break
@@ -145,7 +153,9 @@ extension SelfTest {
             case let .appActivated(app): AllInOneIMEInputController.otherAppActivated(app)
             }
         }
-        _ = pump(timeout: after) { watch(); return false }
+        _ = pump(timeout: after) {
+            watch(); return false
+        }
     }
 
     static let electronShiftHold = """
@@ -216,9 +226,11 @@ extension SelfTest {
 
     static func testShiftHoldInElectron(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         section("Translate as You Type's long press of Shift in an Electron app (Slack)", needs: .composing)
-        let saved = (settings: settings, pointer: TranslateModeShared.pointer, stickyKeys: TranslateModeShared.stickyKeys,
-                     defaults: TranslateModeShared.defaults, pointerUsed: controller.services.pointerUsedWithin,
-                     shiftHeld: TranslateModeShared.shiftHeld)
+        let saved = (
+            settings: settings, pointer: TranslateModeShared.pointer, stickyKeys: TranslateModeShared.stickyKeys,
+            defaults: TranslateModeShared.defaults, pointerUsed: controller.services.pointerUsedWithin,
+            shiftHeld: TranslateModeShared.shiftHeld
+        )
         let suite = "com.allinoneime.selftest.translatemode.electron"
         UserDefaults.standard.removePersistentDomain(forName: suite)
         TranslateModeShared.defaults = UserDefaults(suiteName: suite) ?? .standard
@@ -245,43 +257,54 @@ extension SelfTest {
         controller.activateServer(client)
         controller.composer.setInputMode(.chinese)
         client.inserted.removeAll()
-        checkElectronRecordings(hold: reached(in: electronShiftHold), tap: reached(in: electronShiftTap),
-                                busyTap: reached(in: electronShiftTapBusy), letter: reached(in: electronShiftLetter),
-                                optionTap: reached(in: electronOptionTap), from: "recorded", controller, client)
+        checkElectronRecordings(
+            hold: reached(in: electronShiftHold), tap: reached(in: electronShiftTap),
+            busyTap: reached(in: electronShiftTapBusy), letter: reached(in: electronShiftLetter),
+            optionTap: reached(in: electronOptionTap), from: "recorded", controller, client)
         checkCopiesDroppedFirst(controller, client)
         testElectronHarness(controller, client)
     }
 
-    static func checkElectronRecordings(hold: [Reached], tap: [Reached], busyTap: [Reached], letter: [Reached],
-                                        optionTap: [Reached], from: String,
-                                        _ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
+    static func checkElectronRecordings(
+        hold: [Reached], tap: [Reached], busyTap: [Reached], letter: [Reached],
+        optionTap: [Reached], from: String,
+        _ controller: AllInOneIMEInputController, _ client: FakeTextClient
+    ) {
         let shifts = hold.filter { $0.kind == .flagsChanged }
-        check(shifts.count == 4 && shifts[0].timestamp == shifts[1].timestamp && shifts[0].flags == shifts[1].flags,
-              "\(from): Shift down and up each reach the input method twice, the same event (\(shifts.map { String(format: "%.3f", $0.at) }))")
+        check(
+            shifts.count == 4 && shifts[0].timestamp == shifts[1].timestamp && shifts[0].flags == shifts[1].flags,
+            "\(from): Shift down and up each reach the input method twice, the same event (\(shifts.map { String(format: "%.3f", $0.at) }))"
+        )
         let onHint = tr("继续按住 → 边打边译", "Keep holding → Translate as You Type")
         var (hinted, rows) = (false, false)
         replay(hold, controller, client, after: 0.2) {
             hinted = hinted || controller.notice == onHint
             rows = rows || !controller.session.panelModel().rows.isEmpty
         }
-        check(hinted && !rows && TranslateModeShared.state.isOn && controller.composer.translateMode?.target == .english
-              && controller.composer.inputLanguage == .chinese,
-              "\(from): a long press of Shift in Slack shows the hint, then turns Translate as You Type on (\(controller.notice ?? "-"))")
+        check(
+            hinted && !rows && TranslateModeShared.state.isOn && controller.composer.translateMode?.target == .english
+                && controller.composer.inputLanguage == .chinese,
+            "\(from): a long press of Shift in Slack shows the hint, then turns Translate as You Type on (\(controller.notice ?? "-"))")
         replay(hold, controller, client, after: 0.2)
-        check(!TranslateModeShared.state.isOn && controller.composer.translateMode == nil,
-              "\(from): …and a long press again turns it off (\(controller.notice ?? "-"))")
+        check(
+            !TranslateModeShared.state.isOn && controller.composer.translateMode == nil,
+            "\(from): …and a long press again turns it off (\(controller.notice ?? "-"))")
         if let notice = controller.notice { controller.endNotice(notice) }
         replay(tap, controller, client, after: 1.0)
-        check(controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
-              "\(from): a tap of Shift switches the input language once (\(controller.composer.inputLanguage)) and toggles nothing")
+        check(
+            controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
+            "\(from): a tap of Shift switches the input language once (\(controller.composer.inputLanguage)) and toggles nothing")
         tapShift(controller, client)
         let busy = busyTap.filter { $0.kind == .flagsChanged }
-        check(busy.count == 4 && busy[2].timestamp == busy[0].timestamp && busy[2].flags == busy[0].flags
-              && busy[3].timestamp == busy[1].timestamp && busy[2].at > busy[1].at,
-              "\(from), the page busy: Shift's down and up reach the input method again after the release (\(busy.map { String(format: "%.3f", $0.at) }))")
+        check(
+            busy.count == 4 && busy[2].timestamp == busy[0].timestamp && busy[2].flags == busy[0].flags
+                && busy[3].timestamp == busy[1].timestamp && busy[2].at > busy[1].at,
+            "\(from), the page busy: Shift's down and up reach the input method again after the release (\(busy.map { String(format: "%.3f", $0.at) }))"
+        )
         replay(busyTap, controller, client, after: 1.0)
-        check(controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
-              "\(from), the page busy: a tap of Shift switches the input language once (\(controller.composer.inputLanguage)), not back")
+        check(
+            controller.composer.inputLanguage == .english && !TranslateModeShared.state.isOn,
+            "\(from), the page busy: a tap of Shift switches the input language once (\(controller.composer.inputLanguage)), not back")
         if controller.composer.inputLanguage == .english { tapShift(controller, client) }
         replay(letter, controller, client, after: 0.3)
         check(!TranslateModeShared.state.isOn, "\(from): Shift held with a capital typed toggles nothing")
@@ -294,16 +317,18 @@ extension SelfTest {
         check(!TranslateModeShared.state.isOn, "\(from): a Shift-click held as long toggles nothing")
         if let notice = controller.notice { controller.endNotice(notice) }
         let options = optionTap.filter { $0.kind == .flagsChanged }
-        check(options.count == 4 && options[0].timestamp == options[1].timestamp && options[0].flags == options[1].flags,
-              "\(from): ⌥ down and up each reach the input method twice, the same event (\(options.map { String(format: "%.3f", $0.at) }))")
+        check(
+            options.count == 4 && options[0].timestamp == options[1].timestamp && options[0].flags == options[1].flags,
+            "\(from): ⌥ down and up each reach the input method twice, the same event (\(options.map { String(format: "%.3f", $0.at) }))")
         let actionKey = settings.actionKey
         settings.actionKey = .optionTap
         controller.applySettings()
         press(controller, client, "@", code: 0x13, flags: .shift)
         type("i", controller, client)
         replay(optionTap, controller, client, after: 0.2)
-        check(controller.composer.draft == "@improve " && controller.preedit == "improve › ",
-              "\(from): a tap of ⌥ (the action key) takes the command offered (\(controller.composer.draft))")
+        check(
+            controller.composer.draft == "@improve " && controller.preedit == "improve › ",
+            "\(from): a tap of ⌥ (the action key) takes the command offered (\(controller.composer.draft))")
         _ = escape(controller, client)
         controller.commitComposition(client)
         settings.actionKey = actionKey
@@ -313,9 +338,10 @@ extension SelfTest {
 
     static func checkCopiesDroppedFirst(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         replay(reached(in: electronTapThenHoldBusy), controller, client, after: 0.2)
-        check(TranslateModeShared.state.isOn && controller.composer.inputLanguage == .english,
-              "a tap with the page busy, then a long press with its copies coming while Shift is held: the input language "
-              + "switched once (\(controller.composer.inputLanguage)) and Translate as You Type on (\(controller.notice ?? "-"))")
+        check(
+            TranslateModeShared.state.isOn && controller.composer.inputLanguage == .english,
+            "a tap with the page busy, then a long press with its copies coming while Shift is held: the input language "
+                + "switched once (\(controller.composer.inputLanguage)) and Translate as You Type on (\(controller.notice ?? "-"))")
         if TranslateModeShared.state.isOn { controller.toggleTranslateMode() }
         if let notice = controller.notice { controller.endNotice(notice) }
         if controller.composer.inputLanguage == .english { tapShift(controller, client) }
@@ -333,10 +359,11 @@ extension SelfTest {
         (other.warmsUpVision, other.selectionByAccessibility) = (false, false)
         (other.services.pointerUsedWithin, other.services.buttonUsedWithin) = ({ _ in false }, { _ in false })
         func shift(_ field: AllInOneIMEInputController, _ fieldClient: FakeTextClient, down: Bool, at time: TimeInterval) {
-            guard let event = NSEvent.keyEvent(
-                with: .flagsChanged, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: down ? 0x20102 : 0x100),
-                timestamp: time, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
-                isARepeat: false, keyCode: VirtualKey.leftShift)
+            guard
+                let event = NSEvent.keyEvent(
+                    with: .flagsChanged, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: down ? 0x20102 : 0x100),
+                    timestamp: time, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                    isARepeat: false, keyCode: VirtualKey.leftShift)
             else { return }
             _ = field.handle(event, client: fieldClient)
         }
@@ -351,9 +378,10 @@ extension SelfTest {
         _ = pump(timeout: released - ProcessInfo.processInfo.systemUptime + 0.01) { false }
         shift(other, otherClient, down: false, at: released)
         shift(other, otherClient, down: false, at: released)
-        check(other.composer.inputLanguage == .chinese && controller.composer.inputLanguage == .chinese,
-              "Shift+Tab with the page busy, Shift's copy reaching the next field: no switch there "
-              + "(\(other.composer.inputLanguage)) nor in the field it left (\(controller.composer.inputLanguage))")
+        check(
+            other.composer.inputLanguage == .chinese && controller.composer.inputLanguage == .chinese,
+            "Shift+Tab with the page busy, Shift's copy reaching the next field: no switch there "
+                + "(\(other.composer.inputLanguage)) nor in the field it left (\(controller.composer.inputLanguage))")
         other.deactivateServer(otherClient)
         other.inputControllerWillClose()
         controller.activateServer(client)
@@ -371,7 +399,8 @@ extension SelfTest {
         }
         let harness = URL(fileURLWithPath: folder)
         guard FileManager.default.isExecutableFile(atPath: electronBinary(in: harness).path),
-              FileManager.default.fileExists(atPath: harness.appendingPathComponent("libprobe.dylib").path) else {
+            FileManager.default.fileExists(atPath: harness.appendingPathComponent("libprobe.dylib").path)
+        else {
             return check(false, "the Electron harness in \(folder) (Electron and libprobe.dylib: make electron-harness)")
         }
         let userData = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-electron-\(UUID().uuidString)")
@@ -384,15 +413,18 @@ extension SelfTest {
             }
             for script in ["shift-hold", "shift-tap", "shift-letter", "option-tap"] { recordings[script] = run(script) }
             let busyTap = run("shift-tap", busy: 250)
-            checkElectronRecordings(hold: recordings["shift-hold"] ?? [], tap: recordings["shift-tap"] ?? [], busyTap: busyTap,
-                                    letter: recordings["shift-letter"] ?? [], optionTap: recordings["option-tap"] ?? [],
-                                    from: "Electron harness, \(field)", controller, client)
+            checkElectronRecordings(
+                hold: recordings["shift-hold"] ?? [], tap: recordings["shift-tap"] ?? [], busyTap: busyTap,
+                letter: recordings["shift-letter"] ?? [], optionTap: recordings["option-tap"] ?? [],
+                from: "Electron harness, \(field)", controller, client)
             checkKeyDowns(run("hash-digits"), from: "Electron harness, \(field)")
             checkKeyDowns(run("hash-digits", busy: 250), from: "Electron harness, \(field), the page busy")
         }
         let kept = (try? FileManager.default.contentsOfDirectory(atPath: userData.path)) ?? []
-        check(!kept.isEmpty, "the Electron harness kept its data in a temporary folder (\(kept.count) items: "
-              + "\(kept.sorted().prefix(3).joined(separator: ", "))…), removed after")
+        check(
+            !kept.isEmpty,
+            "the Electron harness kept its data in a temporary folder (\(kept.count) items: "
+                + "\(kept.sorted().prefix(3).joined(separator: ", "))…), removed after")
     }
 
     static func checkKeyDowns(_ recording: [Reached], from: String) {
@@ -402,28 +434,33 @@ extension SelfTest {
         var echoes = KeyEchoes()
         var taken = ""
         for down in downs {
-            let key = KeyEchoes.Key(keyCode: down.keyCode, characters: down.characters, modifiers: down.flags, timestamp: down.timestamp + 1)
+            let key = KeyEchoes.Key(
+                keyCode: down.keyCode, characters: down.characters, modifiers: down.flags, timestamp: down.timestamp + 1)
             guard echoes.copy(of: key, now: down.at + 1) == nil else { continue }
             echoes.answered(key, now: down.at + 1, handled: false)
             taken += down.characters
         }
         let again = downs.count - times.count, raw = recording.filter { $0.kind == .rawKeyDown }.count
         let each = downs.map { "\($0.characters) \(String(format: "%.3f", $0.at))" }.joined(separator: ", ")
-        check(times.count == 3 && taken == "#17",
-              "\(from): \"#17\" typed, its key downs reached the input method \(again == 0 ? "once each" : "with \(again) handed over again")"
-                  + " (\(each)), \(raw) through TSMProcessRawKeyEvent; the controller takes \"\(taken)\"")
+        check(
+            times.count == 3 && taken == "#17",
+            "\(from): \"#17\" typed, its key downs reached the input method \(again == 0 ? "once each" : "with \(again) handed over again")"
+                + " (\(each)), \(raw) through TSMProcessRawKeyEvent; the controller takes \"\(taken)\"")
     }
 
     static func electronBinary(in harness: URL) -> URL {
         harness.appendingPathComponent("node_modules/electron/dist/Electron.app/Contents/MacOS/Electron")
     }
 
-    static func runElectronHarness(_ harness: URL, script: String, field: String, busy: Int? = nil, userData: URL,
-                                   typed: String? = nil, keys: String? = nil, answer: String? = nil, after: String? = nil,
-                                   start: String? = nil) -> String? {
+    static func runElectronHarness(
+        _ harness: URL, script: String, field: String, busy: Int? = nil, userData: URL,
+        typed: String? = nil, keys: String? = nil, answer: String? = nil, after: String? = nil,
+        start: String? = nil
+    ) -> String? {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-electron-\(script)-\(field).txt")
         guard FileManager.default.createFile(atPath: output.path, contents: nil),
-              let handle = try? FileHandle(forWritingTo: output) else { return nil }
+            let handle = try? FileHandle(forWritingTo: output)
+        else { return nil }
         defer {
             try? handle.close()
             try? FileManager.default.removeItem(at: output)
@@ -473,7 +510,8 @@ extension SelfTest {
         for line in recording.split(whereSeparator: \.isNewline).map(String.init) {
             let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
             if parts.count == 3, parts[0] == "PAGE",
-               let value = try? JSONSerialization.jsonObject(with: Data(parts[2].utf8), options: .fragmentsAllowed) {
+                let value = try? JSONSerialization.jsonObject(with: Data(parts[2].utf8), options: .fragmentsAllowed)
+            {
                 switch parts[1] {
                 case "keydown":
                     guard let key = value as? [String: Any], let name = key["key"] as? String, answeredKeys.contains(name) else { break }
@@ -686,10 +724,13 @@ extension SelfTest {
         """
 
     static func testRowKeysInChromium(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, snapshotDirectory: URL) {
-        section("Suggestions: the rows' keys in Slack's composer put rows in and reach nothing of Slack's (Chromium's keys)", needs: .composing)
+        section(
+            "Suggestions: the rows' keys in Slack's composer put rows in and reach nothing of Slack's (Chromium's keys)", needs: .composing)
         typealias Call = PageFieldClient.Call
-        let saved = (services: controller.services.suggestions, plugins: controller.services.plugins, password: controller.passwordField,
-                     chromium: controller.chromiumApp, electron: controller.electronApp)
+        let saved = (
+            services: controller.services.suggestions, plugins: controller.services.plugins, password: controller.passwordField,
+            chromium: controller.chromiumApp, electron: controller.electronApp
+        )
         let folder = snapshotDirectory.appendingPathComponent("suggestions-row-keys", isDirectory: true)
         defer {
             (controller.services.suggestions, controller.services.plugins) = (saved.services, saved.plugins)
@@ -708,8 +749,10 @@ extension SelfTest {
         }
         let link = "[Return sends the message](https://github.com/\(GitHubStandIn.repository)/issues/17)"
         let (returnKey, tab) = (("\r", VirtualKey.returnKey), ("\t", VirtualKey.tab))
-        let arrows = [("↓", ("", VirtualKey.down), true), ("↑", ("", VirtualKey.up), true), ("→", ("", VirtualKey.right), false),
-                      ("Esc", ("\u{1B}", VirtualKey.escape), false)]
+        let arrows = [
+            ("↓", ("", VirtualKey.down), true), ("↑", ("", VirtualKey.up), true), ("→", ("", VirtualKey.right), false),
+            ("Esc", ("\u{1B}", VirtualKey.escape), false),
+        ]
 
         func typeInto(_ field: IMKTextInput, _ typed: String, first: String, moves: Int = 0, appTypes: (String) -> Void) -> Bool {
             controller.activateServer(field)
@@ -726,9 +769,12 @@ extension SelfTest {
             }
             return shown
         }
-        func inPage(_ typed: String, first: String, moves: Int = 0, keys: [(String, UInt16)] = [("\r", VirtualKey.returnKey)],
-                    app: String? = nil, elsewhere: Bool = false, after: String = "", then: (PageFieldClient) -> Void = { _ in })
-            -> (handled: Bool, calls: [Call], markedDuring: Bool, page: PageFieldClient, rows: Bool) {
+        func inPage(
+            _ typed: String, first: String, moves: Int = 0, keys: [(String, UInt16)] = [("\r", VirtualKey.returnKey)],
+            app: String? = nil, elsewhere: Bool = false, after: String = "", then: (PageFieldClient) -> Void = { _ in }
+        )
+            -> (handled: Bool, calls: [Call], markedDuring: Bool, page: PageFieldClient, rows: Bool)
+        {
             let page = PageFieldClient()
             page.bundleIDOverride = app ?? slack
             page.tellsMarkedElsewhere = elsewhere
@@ -751,82 +797,103 @@ extension SelfTest {
         let said = { (calls: [Call]) in calls.map(PageFieldClient.recorded).joined(separator: "; ") }
 
         insert(.markdownLink)
-        let linkCalls = [Call(duringKey: true, marks: true, range: 0..<3, selection: link.utf16.count, text: link),
-                         Call(duringKey: false, marks: false, range: nil, text: link)]
+        let linkCalls = [
+            Call(duringKey: true, marks: true, range: 0..<3, selection: link.utf16.count, text: link),
+            Call(duringKey: false, marks: false, range: nil, text: link),
+        ]
         let viaReturn = inPage("#17", first: "#17")
-        check(viaReturn.handled && viaReturn.markedDuring && viaReturn.calls == linkCalls && viaReturn.page.text == link
-              && !viaReturn.page.hasMarked,
-              "Slack, Markdown link: Return marks the link in place of \"#17\" during the key and commits it after "
-              + "(\(said(viaReturn.calls))): \(viaReturn.page.text)")
+        check(
+            viaReturn.handled && viaReturn.markedDuring && viaReturn.calls == linkCalls && viaReturn.page.text == link
+                && !viaReturn.page.hasMarked,
+            "Slack, Markdown link: Return marks the link in place of \"#17\" during the key and commits it after "
+                + "(\(said(viaReturn.calls))): \(viaReturn.page.text)")
         let viaTab = inPage("#17", first: "#17", keys: [tab])
         check(viaTab.handled && viaTab.calls == linkCalls && viaTab.page.text == link, "…Tab the same (\(said(viaTab.calls)))")
         let toldElsewhere = inPage("#17", first: "#17", elsewhere: true)
-        check(toldElsewhere.handled && toldElsewhere.markedDuring && toldElsewhere.calls == linkCalls && toldElsewhere.page.text == link
-              && !toldElsewhere.page.hasMarked,
-              "…where Chromium says its marked text is elsewhere during the key: marked and committed all the same, nothing "
-              + "taken out (\(said(toldElsewhere.calls))): \(toldElsewhere.page.text)")
+        check(
+            toldElsewhere.handled && toldElsewhere.markedDuring && toldElsewhere.calls == linkCalls && toldElsewhere.page.text == link
+                && !toldElsewhere.page.hasMarked,
+            "…where Chromium says its marked text is elsewhere during the key: marked and committed all the same, nothing "
+                + "taken out (\(said(toldElsewhere.calls))): \(toldElsewhere.page.text)")
         let next = inPage("#17", first: "#17") { page in
             if !controller.handle(event("a", code: keyCodes["a"] ?? 0), client: page) { page.typed("a") }
         }
         let left = inPage("#17", first: "#17") { controller.deactivateServer($0) }
         let wanted = inPage("#17", first: "#17") { controller.commitComposition($0) }
-        check(next.page.text == link + "a" && left.page.text == link && wanted.page.text == link
-              && ![next, left, wanted].contains { $0.page.hasMarked || $0.calls.count != 2 },
-              "…committed first by the next key (\(next.page.text)), the field left (\(left.page.text)), the app wanting "
-              + "everything in (\(wanted.page.text)); nothing left marked")
+        check(
+            next.page.text == link + "a" && left.page.text == link && wanted.page.text == link
+                && ![next, left, wanted].contains { $0.page.hasMarked || $0.calls.count != 2 },
+            "…committed first by the next key (\(next.page.text)), the field left (\(left.page.text)), the app wanting "
+                + "everything in (\(wanted.page.text)); nothing left marked")
 
         insert(.id)
         let one = inPage("#123", first: "#1234")
-        let oneCalls = [Call(duringKey: true, marks: true, range: nil, selection: 1, text: "4"), Call(duringKey: false, marks: false, range: nil, text: "4")]
-        check(one.handled && one.markedDuring && one.calls == oneCalls && one.page.text == "#1234",
-              "…ID only, one character: marked at the caret during the key, committed after (\(said(one.calls))): \(one.page.text)")
+        let oneCalls = [
+            Call(duringKey: true, marks: true, range: nil, selection: 1, text: "4"),
+            Call(duringKey: false, marks: false, range: nil, text: "4"),
+        ]
+        check(
+            one.handled && one.markedDuring && one.calls == oneCalls && one.page.text == "#1234",
+            "…ID only, one character: marked at the caret during the key, committed after (\(said(one.calls))): \(one.page.text)")
         let nothing = inPage("#17", first: "#17", moves: 1)
-        let again = [Call(duringKey: true, marks: true, range: 2..<3, selection: 1, text: "7"), Call(duringKey: false, marks: false, range: nil, text: "7")]
-        check(nothing.handled && nothing.markedDuring && nothing.calls == again && nothing.page.text == "#17",
-              "…a row that adds nothing: its last character marked again during the key, committed after (\(said(nothing.calls))): "
-              + nothing.page.text)
+        let again = [
+            Call(duringKey: true, marks: true, range: 2..<3, selection: 1, text: "7"),
+            Call(duringKey: false, marks: false, range: nil, text: "7"),
+        ]
+        check(
+            nothing.handled && nothing.markedDuring && nothing.calls == again && nothing.page.text == "#17",
+            "…a row that adds nothing: its last character marked again during the key, committed after (\(said(nothing.calls))): "
+                + nothing.page.text)
 
         insert(.markdownLink)
         var arrowCalls: [String: [Call]] = [:]
         for (name, key, stay) in arrows {
             let kept = inPage("#17", first: "#17", keys: [key], after: " tail")
             arrowCalls[name] = kept.calls
-            check(kept.handled && kept.markedDuring && kept.calls == again && kept.page.text == "#17 tail"
-                  && kept.page.selectedRange() == NSRange(location: 3, length: 0) && !kept.page.hasMarked && kept.rows == stay,
-                  "Slack, \(name) on the rows: the token's last character marked again during the key, committed after "
-                  + "(\(said(kept.calls))); the text \"\(kept.page.text)\", the caret at \(kept.page.selectedRange().location), "
-                  + "the rows \(kept.rows ? "still shown" : "hidden")")
+            check(
+                kept.handled && kept.markedDuring && kept.calls == again && kept.page.text == "#17 tail"
+                    && kept.page.selectedRange() == NSRange(location: 3, length: 0) && !kept.page.hasMarked && kept.rows == stay,
+                "Slack, \(name) on the rows: the token's last character marked again during the key, committed after "
+                    + "(\(said(kept.calls))); the text \"\(kept.page.text)\", the caret at \(kept.page.selectedRange().location), "
+                    + "the rows \(kept.rows ? "still shown" : "hidden")")
         }
         let owners = inPage("#17", first: "#17", keys: [arrows[0].1, arrows[0].1, arrows[1].1, arrows[1].1], after: " tail")
-        check(owners.handled && owners.calls == again + again + again + again && owners.page.text == "#17 tail"
-              && owners.page.selectedRange() == NSRange(location: 3, length: 0) && owners.rows,
-              "…↓ ↓ ↑ ↑ (the owner's): each key so (\(owners.calls.count) calls), the text and the caret as they were")
+        check(
+            owners.handled && owners.calls == again + again + again + again && owners.page.text == "#17 tail"
+                && owners.page.selectedRange() == NSRange(location: 3, length: 0) && owners.rows,
+            "…↓ ↓ ↑ ↑ (the owner's): each key so (\(owners.calls.count) calls), the text and the caret as they were")
 
         let messages = "com.apple.MobileSMS"
         let nativeLink = inPage("#17", first: "#17", app: messages)
-        check(nativeLink.handled && nativeLink.calls == [Call(duringKey: true, marks: false, range: 0..<3, text: link)]
-              && nativeLink.page.text == link,
-              "Messages' kind of field (no Chromium): Return puts the link in with its range during the key, as 0.6.7.1 did (\(said(nativeLink.calls)))")
+        check(
+            nativeLink.handled && nativeLink.calls == [Call(duringKey: true, marks: false, range: 0..<3, text: link)]
+                && nativeLink.page.text == link,
+            "Messages' kind of field (no Chromium): Return puts the link in with its range during the key, as 0.6.7.1 did (\(said(nativeLink.calls)))"
+        )
         let nativeKeys = arrows.map { name, key, stay in
             let native = inPage("#17", first: "#17", keys: [key], app: messages, after: " tail")
             return (name, native.handled && native.calls.isEmpty && native.page.text == "#17 tail" && native.rows == stay)
         }
         insert(.id)
         let nativeOne = inPage("#123", first: "#1234", app: messages)
-        check(nativeOne.handled && nativeOne.calls == [Call(duringKey: true, marks: false, range: nil, text: "4")] && nativeOne.page.text == "#1234"
-              && nativeKeys.allSatisfy(\.1),
-              "…one character inserted during the key (\(said(nativeOne.calls))); ↓ ↑ → Esc taken, nothing put in "
-              + "(\(nativeKeys.map { "\($0.0) \($0.1 ? "✓" : "✗")" }.joined(separator: ", ")))")
+        check(
+            nativeOne.handled && nativeOne.calls == [Call(duringKey: true, marks: false, range: nil, text: "4")]
+                && nativeOne.page.text == "#1234"
+                && nativeKeys.allSatisfy(\.1),
+            "…one character inserted during the key (\(said(nativeOne.calls))); ↓ ↑ → Esc taken, nothing put in "
+                + "(\(nativeKeys.map { "\($0.0) \($0.1 ? "✓" : "✗")" }.joined(separator: ", ")))")
 
         insert(.titleAndLink)
         let rest = " Return sends the message https://github.com/\(GitHubStandIn.repository)/issues/17"
         let long = inPage("#17", first: "#17")
-        check(long.handled && long.calls == [Call(duringKey: true, marks: false, range: nil, text: rest)] && long.page.text == "#17" + rest,
-              "…With title and link: a longer insertion goes in during the key, as before (\(said(long.calls)))")
+        check(
+            long.handled && long.calls == [Call(duringKey: true, marks: false, range: nil, text: rest)] && long.page.text == "#17" + rest,
+            "…With title and link: a longer insertion goes in during the key, as before (\(said(long.calls)))")
         insert(.id)
         let terminal = inPage("#123", first: "#1234", app: "com.apple.Terminal")
-        check(terminal.handled && terminal.calls == [Call(duringKey: true, marks: false, range: nil, text: "4")],
-              "…so does one character in a terminal (\(said(terminal.calls)))")
+        check(
+            terminal.handled && terminal.calls == [Call(duringKey: true, marks: false, range: nil, text: "4")],
+            "…so does one character in a terminal (\(said(terminal.calls)))")
         insert(.markdownLink)
         let clicked = PageFieldClient()
         clicked.bundleIDOverride = slack
@@ -838,10 +905,14 @@ extension SelfTest {
         _ = pump(timeout: 0.2) { false }
         controller.clientOverride = override
         controller.deactivateServer(clicked)
-        check(Array(clicked.calls.dropFirst(count)) == [Call(duringKey: false, marks: false, range: 0..<3, text: link)] && clicked.text == link,
-              "…a click on the row puts the link in with its range, as before (\(said(Array(clicked.calls.dropFirst(count)))))")
+        check(
+            Array(clicked.calls.dropFirst(count)) == [Call(duringKey: false, marks: false, range: 0..<3, text: link)]
+                && clicked.text == link,
+            "…a click on the row puts the link in with its range, as before (\(said(Array(clicked.calls.dropFirst(count)))))")
 
-        func inTextView(_ typed: String, first: String, put: (TextViewClient) -> Void) -> (text: String, caret: Int, marked: Bool, undone: String) {
+        func inTextView(_ typed: String, first: String, put: (TextViewClient) -> Void) -> (
+            text: String, caret: Int, marked: Bool, undone: String
+        ) {
             let view = TextViewClient()
             view.textView.allowsUndo = true
             defer {
@@ -868,17 +939,22 @@ extension SelfTest {
         }
         let linkBefore = inTextView("#17", first: "#17") { $0.insertText(link, replacementRange: NSRange(location: 0, length: 3)) }
         let linkNow = inTextView("#17", first: "#17", put: pressReturn)
-        check(linkNow.text == link && linkNow == linkBefore && markedByKey == nil,
-              "an NSTextView: Return puts the link in place of \"#17\" as 0.6.7.1 did, \(markedByKey.map { "\"\($0)\" marked" } ?? "nothing marked") "
-              + "during the key (\(linkNow.text), caret \(linkNow.caret) as 0.6.7.1's \(linkBefore.caret), \(linkNow.marked ? "marked" : "nothing marked") after); "
-              + "one Undo leaves \"\(linkNow.undone)\" (0.6.7.1's: \"\(linkBefore.undone)\")")
+        check(
+            linkNow.text == link && linkNow == linkBefore && markedByKey == nil,
+            "an NSTextView: Return puts the link in place of \"#17\" as 0.6.7.1 did, \(markedByKey.map { "\"\($0)\" marked" } ?? "nothing marked") "
+                + "during the key (\(linkNow.text), caret \(linkNow.caret) as 0.6.7.1's \(linkBefore.caret), \(linkNow.marked ? "marked" : "nothing marked") after); "
+                + "one Undo leaves \"\(linkNow.undone)\" (0.6.7.1's: \"\(linkBefore.undone)\")")
         insert(.id)
-        let oneBefore = inTextView("#123", first: "#1234") { $0.insertText("4", replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        let oneBefore = inTextView("#123", first: "#1234") {
+            $0.insertText("4", replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
         markedByKey = nil
         let oneNow = inTextView("#123", first: "#1234", put: pressReturn)
-        check(oneNow.text == "#1234" && oneNow == oneBefore && markedByKey == nil,
-              "…one character the same, \(markedByKey.map { "\"\($0)\" marked" } ?? "nothing marked") during the key (\(oneNow.text), caret "
-              + "\(oneNow.caret) as 0.6.7.1's \(oneBefore.caret)); one Undo leaves \"\(oneNow.undone)\" (0.6.7.1's: \"\(oneBefore.undone)\")")
+        check(
+            oneNow.text == "#1234" && oneNow == oneBefore && markedByKey == nil,
+            "…one character the same, \(markedByKey.map { "\"\($0)\" marked" } ?? "nothing marked") during the key (\(oneNow.text), caret "
+                + "\(oneNow.caret) as 0.6.7.1's \(oneBefore.caret)); one Undo leaves \"\(oneNow.undone)\" (0.6.7.1's: \"\(oneBefore.undone)\")"
+        )
         for chromium in [false, true] {
             controller.chromiumApp = { chromium || $0 == slack }
             let view = TextViewClient()
@@ -887,9 +963,11 @@ extension SelfTest {
             controller.apply([.rowByKey, .commit(")"), .moveCaret(back: 1, after: ")")], client: view)
             let markedThen = view.textView.hasMarkedText()
             _ = pump(timeout: 0.2) { false }
-            check(markedThen == chromium && view.text == "f()" && view.caret == NSRange(location: 2, length: 0) && !view.textView.hasMarkedText(),
-                  "…a snippet's caret after one character \(chromium ? "marked, then committed (taken for a Chromium page)" : "inserted at once"): "
-                  + "\(view.text.debugDescription), the caret at \(view.caret.location)")
+            check(
+                markedThen == chromium && view.text == "f()" && view.caret == NSRange(location: 2, length: 0)
+                    && !view.textView.hasMarkedText(),
+                "…a snippet's caret after one character \(chromium ? "marked, then committed (taken for a Chromium page)" : "inserted at once"): "
+                    + "\(view.text.debugDescription), the caret at \(view.caret.location)")
             controller.deactivateServer(view)
             view.close()
         }
@@ -898,13 +976,16 @@ extension SelfTest {
         var harness: URL?
         if let path = ProcessInfo.processInfo.environment["ALLINONEIME_ELECTRON_HARNESS"], !path.isEmpty {
             harness = URL(fileURLWithPath: path)
-            if let folder = harness, !FileManager.default.isExecutableFile(atPath: electronBinary(in: folder).path)
-                || !FileManager.default.fileExists(atPath: folder.appendingPathComponent("libprobe.dylib").path) {
+            if let folder = harness,
+                !FileManager.default.isExecutableFile(atPath: electronBinary(in: folder).path)
+                    || !FileManager.default.fileExists(atPath: folder.appendingPathComponent("libprobe.dylib").path)
+            {
                 check(false, "the Electron harness in \(path) (Electron and libprobe.dylib: make electron-harness)")
                 harness = nil
             }
         } else {
-            print("  the Electron harness: make electron-harness, then ELECTRON_HARNESS=build/electron-harness; what it recorded is checked")
+            print(
+                "  the Electron harness: make electron-harness, then ELECTRON_HARNESS=build/electron-harness; what it recorded is checked")
             skip("the rows' keys in the Electron harness's page, and its Electron told by its bundle", noElectronHarness)
         }
         let userData = FileManager.default.temporaryDirectory.appendingPathComponent("allinoneime-electron-\(UUID().uuidString)")
@@ -926,42 +1007,63 @@ extension SelfTest {
             "Esc": ("escape", "27", "Escape", 3, electronEscapeTaken, electronEscapeKept),
         ]
         var ways = [
-            Way(what: "Return, 0.6.7.1's way: the link inserted with its range during the key", calls: [Call(duringKey: true, marks: false, range: 0..<3, text: link)],
+            Way(
+                what: "Return, 0.6.7.1's way: the link inserted with its range during the key",
+                calls: [Call(duringKey: true, marks: false, range: 0..<3, text: link)],
                 text: link, keyCode: "13", sent: [link], caret: [75, 75], recorded: electronLinkInserted),
-            Way(what: "Return, 0.6.7.2's: the link marked, taken out again during the key (Chromium told it elsewhere), inserted with its range",
-                calls: [linkCalls[0], Call(duringKey: true, marks: true, range: nil, selection: 0, text: ""), Call(duringKey: true, marks: false, range: 0..<3, text: link)],
+            Way(
+                what:
+                    "Return, 0.6.7.2's: the link marked, taken out again during the key (Chromium told it elsewhere), inserted with its range",
+                calls: [
+                    linkCalls[0], Call(duringKey: true, marks: true, range: nil, selection: 0, text: ""),
+                    Call(duringKey: true, marks: false, range: 0..<3, text: link),
+                ],
                 text: link, keyCode: "13", sent: [link], caret: [75, 75], recorded: electronLinkTakenOut),
-            Way(what: "Return, now: the link marked during the key, committed after", calls: viaReturn.calls, text: link, keyCode: "229",
+            Way(
+                what: "Return, now: the link marked during the key, committed after", calls: viaReturn.calls, text: link, keyCode: "229",
                 caret: [75, 75], recorded: electronLinkMarked),
-            Way(what: "Tab, 0.6.7.1's way", keys: "tab", calls: [Call(duringKey: true, marks: false, range: 0..<3, text: link)], text: link,
+            Way(
+                what: "Tab, 0.6.7.1's way", keys: "tab", calls: [Call(duringKey: true, marks: false, range: 0..<3, text: link)], text: link,
                 keyCode: "9", caret: nil, focused: false, recorded: electronTabInserted),
-            Way(what: "Tab, now", keys: "tab", calls: viaTab.calls, text: link, keyCode: "229", caret: [75, 75], recorded: electronTabMarked),
-            Way(what: "Return, one character marked during the key, committed after", typed: "#123", calls: one.calls, text: "#1234",
+            Way(
+                what: "Tab, now", keys: "tab", calls: viaTab.calls, text: link, keyCode: "229", caret: [75, 75], recorded: electronTabMarked
+            ),
+            Way(
+                what: "Return, one character marked during the key, committed after", typed: "#123", calls: one.calls, text: "#1234",
                 keyCode: "229", caret: [5, 5], recorded: electronOneMarked),
-            Way(what: "Return on a row that adds nothing, its last character marked again", calls: nothing.calls, text: "#17", keyCode: "229",
+            Way(
+                what: "Return on a row that adds nothing, its last character marked again", calls: nothing.calls, text: "#17",
+                keyCode: "229",
                 caret: [3, 3], recorded: electronNothingMarked),
         ]
         for (name, _, _) in arrows {
             guard let key = taken[name] else { continue }
-            ways.append(Way(what: "\(name), 0.6.7.2's way: taken, nothing done", keys: key.key, after: " tail", calls: [], text: tail,
-                            keyCode: key.code, acted: [key.acted], caret: [key.caret, key.caret], recorded: key.recorded))
-            ways.append(Way(what: "\(name), now: the token's last character marked again during the key, committed after", keys: key.key,
-                            after: " tail", calls: arrowCalls[name] ?? [], text: tail, keyCode: "229", caret: [3, 3], recorded: key.kept))
+            ways.append(
+                Way(
+                    what: "\(name), 0.6.7.2's way: taken, nothing done", keys: key.key, after: " tail", calls: [], text: tail,
+                    keyCode: key.code, acted: [key.acted], caret: [key.caret, key.caret], recorded: key.recorded))
+            ways.append(
+                Way(
+                    what: "\(name), now: the token's last character marked again during the key, committed after", keys: key.key,
+                    after: " tail", calls: arrowCalls[name] ?? [], text: tail, keyCode: "229", caret: [3, 3], recorded: key.kept))
         }
         for way in ways {
-            let recording = harness.map {
-                runElectronHarness($0, script: "type-keys", field: "composer", userData: userData, typed: way.typed, keys: way.keys,
-                                   answer: PageFieldClient.answer(way.calls), after: way.after) ?? ""
-            } ?? way.recorded
+            let recording =
+                harness.map {
+                    runElectronHarness(
+                        $0, script: "type-keys", field: "composer", userData: userData, typed: way.typed, keys: way.keys,
+                        answer: PageFieldClient.answer(way.calls), after: way.after) ?? ""
+                } ?? way.recorded
             let outcome = pageOutcome(in: recording)
             let moved = outcome.caret.map { "the caret at \($0)" } ?? "no caret in the field"
-            check(outcome.answered == way.calls.map(PageFieldClient.recorded) && outcome.text == way.text && outcome.markedLeft == false
-                  && outcome.keys == [way.keyCode] && outcome.sent == way.sent && outcome.acted == way.acted && outcome.caret == way.caret
-                  && outcome.focused == way.focused,
-                  "\(harness == nil ? "recorded" : "Electron harness"), Slack's composer, \(way.what): the key reached the page as "
-                  + "\(outcome.keys), it sent \(outcome.sent.isEmpty ? "nothing" : "\(outcome.sent)"), acted on "
-                  + "\(outcome.acted.isEmpty ? "nothing" : "\(outcome.acted)"), its text \(outcome.text.map { "\"\($0)\"" } ?? "-"), \(moved)"
-                  + "\(outcome.focused == false ? ", the focus gone" : "") (\(outcome.answered.joined(separator: "; ")))")
+            check(
+                outcome.answered == way.calls.map(PageFieldClient.recorded) && outcome.text == way.text && outcome.markedLeft == false
+                    && outcome.keys == [way.keyCode] && outcome.sent == way.sent && outcome.acted == way.acted && outcome.caret == way.caret
+                    && outcome.focused == way.focused,
+                "\(harness == nil ? "recorded" : "Electron harness"), Slack's composer, \(way.what): the key reached the page as "
+                    + "\(outcome.keys), it sent \(outcome.sent.isEmpty ? "nothing" : "\(outcome.sent)"), acted on "
+                    + "\(outcome.acted.isEmpty ? "nothing" : "\(outcome.acted)"), its text \(outcome.text.map { "\"\($0)\"" } ?? "-"), \(moved)"
+                    + "\(outcome.focused == false ? ", the focus gone" : "") (\(outcome.answered.joined(separator: "; ")))")
         }
         checkChromiumApps(harness: harness)
     }
@@ -969,11 +1071,18 @@ extension SelfTest {
     static func checkChromiumApps(harness: URL?) {
         if let harness {
             let electron = electronBinary(in: harness).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            check(ChromiumApps.hasChromium(bundle: electron), "the Electron harness's \(electron.lastPathComponent) is told as one by its bundle")
+            check(
+                ChromiumApps.hasChromium(bundle: electron),
+                "the Electron harness's \(electron.lastPathComponent) is told as one by its bundle")
         }
-        let apps = ((try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: "/Applications"), includingPropertiesForKeys: nil)) ?? [])
+        let apps =
+            ((try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: "/Applications"), includingPropertiesForKeys: nil))
+            ?? [])
             .filter { $0.pathExtension == "app" }
-            .filter { app in Bundle(url: app)?.bundleIdentifier.map(ChromiumApps.isBrowser) == true || ChromiumApps.hasChromium(bundle: app) }
-        print("  Chromium and Electron apps in /Applications: \(apps.map { $0.deletingPathExtension().lastPathComponent }.sorted().joined(separator: ", "))")
+            .filter { app in Bundle(url: app)?.bundleIdentifier.map(ChromiumApps.isBrowser) == true || ChromiumApps.hasChromium(bundle: app)
+            }
+        print(
+            "  Chromium and Electron apps in /Applications: \(apps.map { $0.deletingPathExtension().lastPathComponent }.sorted().joined(separator: ", "))"
+        )
     }
 }

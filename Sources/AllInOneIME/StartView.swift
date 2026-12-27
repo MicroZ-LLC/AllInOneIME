@@ -55,9 +55,12 @@ struct StartView: View {
     private var switchStep: some View {
         VStack(alignment: .leading, spacing: 18) {
             if model.sourceAdded {
-                title(tr("先切到 AllInOneIME", "Switch to AllInOneIME"),
-                      tr("按 Control + 空格，或在菜单栏的输入法菜单里选 AllInOneIME。切过去以后，这里自己往下走。",
-                         "Press Control + Space, or choose AllInOneIME in the Input menu in the menu bar. Once you have, this goes on by itself."))
+                title(
+                    tr("先切到 AllInOneIME", "Switch to AllInOneIME"),
+                    tr(
+                        "按 Control + 空格，或在菜单栏的输入法菜单里选 AllInOneIME。切过去以后，这里自己往下走。",
+                        "Press Control + Space, or choose AllInOneIME in the Input menu in the menu bar. Once you have, this goes on by itself."
+                    ))
                 HStack(spacing: 8) {
                     Image(systemName: "keyboard").foregroundStyle(.secondary).accessibilityHidden(true)
                     Text(tr("现在的输入法：", "Input source now: ")).foregroundStyle(.secondary)
@@ -79,9 +82,12 @@ struct StartView: View {
 
     private var addStep: some View {
         VStack(alignment: .leading, spacing: 18) {
-            title(tr("先添加 AllInOneIME", "Add AllInOneIME first"),
-                  tr("在「键盘」设置的「输入法」里点「编辑…」，再点左下角的 +，选「英语」下的 AllInOneIME，点「添加」。加好以后，这里自己往下走。",
-                     "In Keyboard settings, under Input Sources, click Edit…, then + at the bottom left, choose AllInOneIME under English and click Add. Once you have, this goes on by itself."))
+            title(
+                tr("先添加 AllInOneIME", "Add AllInOneIME first"),
+                tr(
+                    "在「键盘」设置的「输入法」里点「编辑…」，再点左下角的 +，选「英语」下的 AllInOneIME，点「添加」。加好以后，这里自己往下走。",
+                    "In Keyboard settings, under Input Sources, click Edit…, then + at the bottom left, choose AllInOneIME under English and click Add. Once you have, this goes on by itself."
+                ))
             Button(InputSourceStatus.button) {
                 if let url = Self.keyboardSettings { NSWorkspace.shared.openWithoutWaiting(url) }
             }
@@ -92,8 +98,9 @@ struct StartView: View {
 
     private var permissionsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
-            title(tr("权限", "Permissions"),
-                  tr("AllInOneIME 需要 macOS 允许下面这些。允许了的会打上勾。", "AllInOneIME needs macOS to allow these. Each one allowed shows a checkmark."))
+            title(
+                tr("权限", "Permissions"),
+                tr("AllInOneIME 需要 macOS 允许下面这些。允许了的会打上勾。", "AllInOneIME needs macOS to allow these. Each one allowed shows a checkmark."))
             StartPermissionsCard()
             Spacer(minLength: 0)
             ChineseStartLineView(settings: settings)
@@ -108,8 +115,9 @@ struct StartView: View {
 
     private var connectStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title(tr("接上 AI", "Connect an AI"),
-                  tr("登录后每天免费 200 次，不用自己的 AWS 或 API Key。", "Sign in for 200 free requests a day, with no AWS or API key of your own."))
+            title(
+                tr("接上 AI", "Connect an AI"),
+                tr("登录后每天免费 200 次，不用自己的 AWS 或 API Key。", "Sign in for 200 free requests a day, with no AWS or API key of your own."))
             HStack(spacing: 10) {
                 if HostedService.googleEnabled {
                     Button(tr("用 Google 登录", "Sign in with Google")) { settings.signIn(.google) }
@@ -144,9 +152,11 @@ struct StartView: View {
 
     private var tryStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            title(tr("\(magicKey) 后面，想说什么就打什么", "After \(magicKey), type what you want"),
-                  tr("不用记命令。打完它会列出能帮你做的事，↑↓ 选一个，回车执行。在下面试一次。",
-                     "No commands to remember. Once you've typed, it lists what it can do; ↑↓ choose one, Return does it. Try it below."))
+            title(
+                tr("\(magicKey) 后面，想说什么就打什么", "After \(magicKey), type what you want"),
+                tr(
+                    "不用记命令。打完它会列出能帮你做的事，↑↓ 选一个，回车执行。在下面试一次。",
+                    "No commands to remember. Once you've typed, it lists what it can do; ↑↓ choose one, Return does it. Try it below."))
             TextField("", text: $text)
                 .textFieldStyle(.roundedBorder).controlSize(.large)
                 .focused($fieldFocused)
@@ -157,9 +167,13 @@ struct StartView: View {
                 }
             }
             if !model.keysAllowed {
-                Text(tr("没有「辅助功能」权限，AllInOneIME 没法替你在这里打字：例子只会填进框里，不会列出能做的事。可以自己打 \(magicKey) 和想说的话，或者在 系统设置 → 隐私与安全性 → 辅助功能 里允许 AllInOneIME。",
-                        "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(magicKey) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(
+                    tr(
+                        "没有「辅助功能」权限，AllInOneIME 没法替你在这里打字：例子只会填进框里，不会列出能做的事。可以自己打 \(magicKey) 和想说的话，或者在 系统设置 → 隐私与安全性 → 辅助功能 里允许 AllInOneIME。",
+                        "Without Accessibility, AllInOneIME can't type here for you: an example is only put in the field, and no list opens. Type \(magicKey) and your text yourself, or allow AllInOneIME in System Settings → Privacy & Security → Accessibility."
+                    )
+                )
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             ChineseStartLineView(settings: settings)
@@ -183,8 +197,10 @@ struct StartView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0 : 0.1)) {
             guard asked == StartWindow.keysAsked else { return }
             let editor = StartWindow.isKey ? NSApp.keyWindow?.firstResponder as? NSTextView : nil
-            switch StartModel.tryInput(example: example, step: model.step, windowIsKey: editor != nil,
-                                       typed: model.triggerTyped, trusted: AXIsProcessTrusted()) {
+            switch StartModel.tryInput(
+                example: example, step: model.step, windowIsKey: editor != nil,
+                typed: model.triggerTyped, trusted: AXIsProcessTrusted())
+            {
             case .text?:
                 model.triggerWasTyped()
                 put(field.typed, in: editor)

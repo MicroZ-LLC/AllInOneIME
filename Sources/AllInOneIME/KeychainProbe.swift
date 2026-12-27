@@ -19,8 +19,10 @@ enum KeychainProbe {
             return emit(["ok": false, "error": "usage: --keychain-probe write|read|delete|list [ACCOUNT]"], code: 2)
         }
         let group = KeySync.accessGroup
-        var base: [String: Any] = ["command": command, "service": service, "group": group,
-                                   "entitled": APIKeys.Keychain.processIsEntitled, "host": ProcessInfo.processInfo.hostName]
+        var base: [String: Any] = [
+            "command": command, "service": service, "group": group,
+            "entitled": APIKeys.Keychain.processIsEntitled, "host": ProcessInfo.processInfo.hostName,
+        ]
         guard APIKeys.Keychain.processIsEntitled else {
             base["ok"] = false
             base["error"] = "this build has no keychain-access-groups entitlement for \(group)"
@@ -91,9 +93,13 @@ enum KeychainProbe {
         guard let stored = APIKeys.Keychain.storedAttributes(service: service, account: account, group: group, eitherSync: true)
         else { return ["stored": NSNull()] }
         let sync = (stored[kSecAttrSynchronizable as String] as? NSNumber)?.boolValue
-        return ["stored": ["sync": sync.map { $0 ? 1 : 0 } ?? -1,
-                           "agrp": stored[kSecAttrAccessGroup as String] as? String ?? "",
-                           "pdmn": stored[kSecAttrAccessible as String] as? String ?? ""]]
+        return [
+            "stored": [
+                "sync": sync.map { $0 ? 1 : 0 } ?? -1,
+                "agrp": stored[kSecAttrAccessGroup as String] as? String ?? "",
+                "pdmn": stored[kSecAttrAccessible as String] as? String ?? "",
+            ]
+        ]
     }
 
     private static func hash(_ value: String) -> String {

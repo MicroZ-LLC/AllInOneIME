@@ -49,11 +49,13 @@ enum WeekStatsShared {
     static func icons(_ config: Config = LiveConfig.current) -> (WeekStats.Snapshot.CommandCount) -> IconToken {
         if let shownIcons { return shownIcons }
         let index = LiveExtensions.current(config)
-        let catalog = Command.catalog(config.customCommands, plugins: LivePlugins.current(),
-                                      scripts: index.enabled(config.disabledExtensions),
-                                      snippets: index.enabledSnippets(config.disabledExtensions), absent: config.absentAddons)
-        let byName = Dictionary(catalog.map { (CommandName(id: $0.name, source: WeekStats.CommandSource($0)), $0) },
-                                uniquingKeysWith: { first, _ in first })
+        let catalog = Command.catalog(
+            config.customCommands, plugins: LivePlugins.current(),
+            scripts: index.enabled(config.disabledExtensions),
+            snippets: index.enabledSnippets(config.disabledExtensions), absent: config.absentAddons)
+        let byName = Dictionary(
+            catalog.map { (CommandName(id: $0.name, source: WeekStats.CommandSource($0)), $0) },
+            uniquingKeysWith: { first, _ in first })
         return { command in
             byName[CommandName(id: command.id, source: command.source)].map(IconToken.command) ?? WeekStatsCard.builtInIcon(command)
         }
@@ -62,9 +64,10 @@ enum WeekStatsShared {
     @MainActor @discardableResult
     static func copyImage(_ week: WeekStats.Week = .current) -> Bool {
         do {
-            try WeekStatsShareImage.copy(week: snapshot(week), language: UIText.language,
-                                         hideOwnCommandNames: preferences.hideOwnCommandNames,
-                                         appearance: .current, icon: icons())
+            try WeekStatsShareImage.copy(
+                week: snapshot(week), language: UIText.language,
+                hideOwnCommandNames: preferences.hideOwnCommandNames,
+                appearance: .current, icon: icons())
             return true
         } catch {
             NSLog("AllInOneIME: the week's picture couldn't be made: \(error)")
@@ -77,8 +80,9 @@ enum WeekStatsShared {
         let (week, language, hide) = (snapshot(.current), UIText.language, preferences.hideOwnCommandNames)
         let (appearance, icon) = (WeekStatsShareImage.Appearance.current, icons())
         DispatchQueue.global(qos: .userInitiated).async {
-            let png = try? WeekStatsShareImage.render(week: week, language: language, hideOwnCommandNames: hide,
-                                                      appearance: appearance, icon: icon)
+            let png = try? WeekStatsShareImage.render(
+                week: week, language: language, hideOwnCommandNames: hide,
+                appearance: appearance, icon: icon)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let png else {
@@ -104,9 +108,10 @@ enum WeekStatsShared {
         let write: (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK, let url = panel.url else { return }
             do {
-                let png = try WeekStatsShareImage.render(week: snapshot, language: UIText.language,
-                                                         hideOwnCommandNames: preferences.hideOwnCommandNames,
-                                                         appearance: .current, icon: icons())
+                let png = try WeekStatsShareImage.render(
+                    week: snapshot, language: UIText.language,
+                    hideOwnCommandNames: preferences.hideOwnCommandNames,
+                    appearance: .current, icon: icons())
                 try png.write(to: url, options: .atomic)
             } catch {
                 NSAlert(error: error).runModal()
@@ -160,7 +165,9 @@ struct WeekStatsPage: View {
         .background(Color(nsColor: .textBackgroundColor))
         .onAppear { model.refresh() }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in model.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in
+            model.refresh()
+        }
     }
 }
 
@@ -224,7 +231,8 @@ final class WeekStatsCardNSView: NSView {
         super.init(frame: frame)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        NotificationCenter.default.addObserver(self, selector: #selector(redraw), name: NSColor.systemColorsDidChangeNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(redraw), name: NSColor.systemColorsDidChangeNotification, object: nil)
     }
 
     required init?(coder: NSCoder) { nil }

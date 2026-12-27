@@ -49,9 +49,10 @@ final class MagicKeyListener {
             publish()
             return event
         }
-        let taken = recorder.keyDown(keyCode: event.keyCode, usage: MacKeyboard.usage(event.keyCode), modifiers: modifiers,
-                                     typed: event.characters ?? "", characters: event.charactersIgnoringModifiers ?? "",
-                                     isRepeat: event.isARepeat)
+        let taken = recorder.keyDown(
+            keyCode: event.keyCode, usage: MacKeyboard.usage(event.keyCode), modifiers: modifiers,
+            typed: event.characters ?? "", characters: event.charactersIgnoringModifiers ?? "",
+            isRepeat: event.isARepeat)
         publish()
         return taken ? nil : event
     }
@@ -84,9 +85,12 @@ final class MagicKeyListener {
             return Unmanaged.passUnretained(event)
         }
         let info = Unmanaged.passUnretained(self).toOpaque()
-        guard let tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .listenOnly,
-                                          eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue), callback: callback,
-                                          userInfo: info) else { return false }
+        guard
+            let tap = CGEvent.tapCreate(
+                tap: .cghidEventTap, place: .headInsertEventTap, options: .listenOnly,
+                eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue), callback: callback,
+                userInfo: info)
+        else { return false }
         let source = CFMachPortCreateRunLoopSource(nil, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)

@@ -13,7 +13,9 @@ enum PackTrial {
         while ProcessInfo.processInfo.systemUptime - started < limit {
             let scheme = LiveConfig.currentIfValid?.typedPinyin ?? .full
             if RimeService.shared.isReady, let answer = RimeService.shared.types(scheme) {
-                log.notice("the Chinese pack on trial: \(answer ? "it types" : "it does not type", privacy: .public) (\(scheme.rawValue, privacy: .public))")
+                log.notice(
+                    "the Chinese pack on trial: \(answer ? "it types" : "it does not type", privacy: .public) (\(scheme.rawValue, privacy: .public))"
+                )
                 return answer
             }
             await wait()

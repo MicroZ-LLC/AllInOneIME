@@ -10,12 +10,15 @@ extension AllInOneIMEInputController {
             guard let client = client(), let change = NSEvent(cgEvent: event) else { return nil }
             return handleFlagsChanged(change, client: client)
         }
-        let flags = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]), isV = event.getIntegerValueField(.keyboardEventKeycode) == 0x09
+        let flags = event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]),
+            isV = event.getIntegerValueField(.keyboardEventKeycode) == 0x09
         let commandV = isV && flags == .maskCommand && composer.pastesIntoCommand
         let controlV = isV && flags == .maskControl, chord = isChord(event, flags: flags)
         guard !hasMarkedText || commandV || chord, let client = client() else { return nil }
         let ghost = GhostOverlay.shared.isVisible && GhostOverlay.shared.owner === self
-        guard CandidatePanel.shared.isShowing || ghost || controlV || commandV || chord, let key = NSEvent(cgEvent: event) else { return nil }
+        guard CandidatePanel.shared.isShowing || ghost || controlV || commandV || chord, let key = NSEvent(cgEvent: event) else {
+            return nil
+        }
         UpdateController.shared.lastKey = ProcessInfo.processInfo.systemUptime
         AgentReturnKeeper.shared.typed(nil)
         atTap = true
@@ -37,8 +40,9 @@ extension AllInOneIMEInputController {
     @MainActor
     var appTellingFocus: String? {
         guard let app = activeApp, !app.isEmpty, !chromiumApp(app), !Self.chromiumApps.isWebViewHost(app),
-              !Self.chromiumApps.isUnsettled(app), !Self.isTerminal(app: app), !FieldInfo(app: app).tellsNoField,
-              !services.secureInputActive() else { return nil }
+            !Self.chromiumApps.isUnsettled(app), !Self.isTerminal(app: app), !FieldInfo(app: app).tellsNoField,
+            !services.secureInputActive()
+        else { return nil }
         return app
     }
 
@@ -47,7 +51,9 @@ extension AllInOneIMEInputController {
     }
 
     nonisolated static func tapFlags(_ modifiers: Modifiers) -> UInt64? {
-        let pairs: [(Modifiers, CGEventFlags)] = [(.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand)]
+        let pairs: [(Modifiers, CGEventFlags)] = [
+            (.shift, .maskShift), (.control, .maskControl), (.option, .maskAlternate), (.command, .maskCommand),
+        ]
         let flags = pairs.filter { modifiers.contains($0.0) }.map(\.1)
         return flags.count == 1 ? flags[0].rawValue : nil
     }
