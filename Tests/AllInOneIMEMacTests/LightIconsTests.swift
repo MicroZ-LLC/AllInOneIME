@@ -10,7 +10,7 @@ struct LightIconsTests {
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         let main = scratch.appendingPathComponent("Main.swift")
         try Self.program.write(to: main, atomically: true, encoding: .utf8)
-        let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CommandIcons.swift", "LiveSettings.swift"]
+        let sources = ["CandidatePanel.swift", "CandidatePanel+Cells.swift", "CommandIcons.swift", "LightTile.swift", "LiveSettings.swift"]
             .map { repository.appendingPathComponent("Sources/AllInOneIME/" + $0).path }
         let executable = scratch.appendingPathComponent("light-icons")
         let built = try SourceCompiler.compile(repository: repository, sources: sources + [main.path], executable: executable,
@@ -29,6 +29,7 @@ struct LightIconsTests {
         import AllInOneIMECore
         import AllInOneIMEMac
         import AppKit
+        import SwiftUI
 
         @main
         struct Main {
@@ -49,10 +50,40 @@ struct LightIconsTests {
                         if drawn.farthest < asked * 0.8 { failures.append("\(color) dark=\(dark) chosen=\(chosen): the glyph's contrast is \(drawn.farthest), not \(asked)") }
                     }
                 }
-                let plain = CandidateView.Icon(symbol: "translate", color: .systemBlue).token
-                if plain != .blue { failures.append("systemBlue isn't blue: \(plain)") }
+                let pages: [(NSColor, IconToken.Color)] = [(.systemBlue, .blue), (.systemTeal, .teal), (.systemIndigo, .indigo), (.systemGray, .gray)]
+                for (system, color) in pages where CandidateView.Icon(symbol: "keyboard.fill", color: system).token != color {
+                    failures.append("\(system) isn't \(color)")
+                }
+                for (system, color) in pages {
+                    for dark in [false, true] { failures += settingsTile(system, color, dark: dark) }
+                }
                 print(failures.isEmpty ? "LIGHT ICONS PASS" : failures.joined(separator: "\n"))
                 exit(failures.isEmpty ? 0 : 1)
+            }
+
+            @MainActor static func settingsTile(_ system: NSColor, _ color: IconToken.Color, dark: Bool) -> [String] {
+                let page = PanelGround.RGB(hex: dark ? 0x1E1E1E : 0xFFFFFF)
+                let look = IconLook(color, dark: dark, on: PanelGround.behindText(dark: dark, seesThrough: true), strong: CandidateView.increasesContrast)
+                let tile = LightTile(CandidateView.Icon(symbol: "keyboard.fill", color: system), size: 26)
+                let renderer = ImageRenderer(content: tile.background(Color(nsColor: NSColor(page))).environment(\.colorScheme, dark ? .dark : .light))
+                renderer.scale = 4
+                guard let image = renderer.cgImage, let expected = PanelGround.layer(look.ground.color, look.ground.alpha, over: [page]).first else {
+                    return ["Settings \(color) dark=\(dark): no picture"]
+                }
+                let rep = NSBitmapImageRep(cgImage: image)
+                func at(_ x: Int, _ y: Int) -> [Double] {
+                    guard let drawn = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return [0, 0, 0] }
+                    return [drawn.redComponent, drawn.greenComponent, drawn.blueComponent].map(Double.init)
+                }
+                let ground = at(rep.pixelsWide / 2, 10), ink = parts(look.ink)
+                var nearest = 1.0
+                for x in 0..<rep.pixelsWide {
+                    for y in 0..<rep.pixelsHigh { nearest = min(nearest, zip(at(x, y), ink).map { abs($0 - $1) }.max() ?? 1) }
+                }
+                var failures: [String] = []
+                if !close(ground, expected) { failures.append("Settings \(color) dark=\(dark): tile \(ground), not \(expected)") }
+                if nearest > 0.05 { failures.append("Settings \(color) dark=\(dark): no line in \(ink), nearest is \(nearest) away") }
+                return failures
             }
 
             @MainActor static func pixels(_ icon: CandidateView.Icon, dark: Bool, chosen: Bool, on ground: PanelGround.RGB) -> (tile: [Double], farthest: Double) {
