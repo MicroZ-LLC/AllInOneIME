@@ -110,6 +110,10 @@ struct AgentMonitorTests {
         for underway in ["wentOnUnderway", "finishedUnderway"] {
             #expect(report[underway] == "closed com.example.slow : See you on Friday.", "what shows on arrival is what it was on leaving (\(underway)): \(report)")
         }
+        for underway in ["stopsUnderway", "stopsWithNoFieldFound"] {
+            #expect(report[underway] == "com.example.slow window app. terminal." && report["timedOut"] == nil,
+                    "a prompt that came on the way isn't led to (\(underway)): \(report)")
+        }
     }
 
     @Test func aResultIsNotWaitedForTwiceWhenClaudeCodeDoesNotAnswer() throws {
@@ -570,7 +574,7 @@ enum AgentMonitorHarness {
             fail("failedLate") { spots.goBack(to: "aaaaaaa2") { _ in } }
             fail("failedUnnoticed") { press(1) }
             steps.withLock { $0 = [] }
-            spots.goBack(to: "aaaaaaa4", unlessAsking: { true }) { _ in step("terminal.") }
+            spots.goBack(to: "aaaaaaa4", onLeaving: { AgentSpots.Found(asksInTerminal: true) }) { _ in step("terminal.") }
             AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
             AgentReturnRound.say("asksUnderway", steps.withLock { $0.joined(separator: " ") })
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
@@ -622,6 +626,20 @@ enum AgentMonitorHarness {
                         failures.withLock { $0.popLast() }?(true)
                     }
                 }
+            }
+            for (key, id, pane) in [("stopsUnderway", "aaaaaaa8", AgentPane.unknown), ("stopsWithNoFieldFound", "aaaaaaa9", stillShown)] {
+                mark([(id, AgentSpot(app: slow, pane: pane))], in: spots)
+                end([(id, "working")])
+                _ = open([id], with: spots) { monitor, id in
+                    monitor.goBack(to: id)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        end([(id, "blocked")])
+                        failures.withLock { $0.popLast() }?(true)
+                    }
+                }
+                AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
+                AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
             }
         }
 

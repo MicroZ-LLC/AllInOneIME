@@ -129,33 +129,28 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func goBack(to id: String) {
         guard let spots else { return openInTerminal(id) }
         let onLeaving = Task { await look(at: id, by: deadline) }
-        let result: AgentSpots.ResultNow = {
+        let onArrival: AgentSpots.Look = {
             let deadline = self.deadline
             _ = await onLeaving.value
-            return await self.look(at: id, by: deadline).result
+            return await self.look(at: id, by: deadline)
         }
-        spots.goBack(to: id, showing: result, unlessAsking: { await onLeaving.value.asksInTerminal }) { await self.openInTerminal(id, on: $0) }
-    }
-
-    private struct Look {
-        var result: AgentResult?
-        var asksInTerminal = false
+        spots.goBack(to: id, onLeaving: { await onLeaving.value }, onArrival: onArrival) { await self.openInTerminal(id, on: $0) }
     }
 
     private var deadline: TimeInterval { ProcessInfo.processInfo.systemUptime + host.timeForResult }
 
-    private func look(at id: String, by deadline: TimeInterval) async -> Look {
+    private func look(at id: String, by deadline: TimeInterval) async -> AgentSpots.Found {
         let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
-        guard var session = await current(id, by: deadline) else { return Look() }
-        guard session.progress == .done else { return Look(asksInTerminal: session.progress.isAnsweredInTerminal) }
+        guard var session = await current(id, by: deadline) else { return AgentSpots.Found() }
+        guard session.progress == .done else { return AgentSpots.Found(asksInTerminal: session.progress.isAnsweredInTerminal) }
         if goesInItsBox {
-            guard let told, await session.hasGoneOn(after: told) == true, let now = await current(id, by: deadline) else { return Look() }
+            guard let told, await session.hasGoneOn(after: told) == true, let now = await current(id, by: deadline) else { return AgentSpots.Found() }
             session = now
         }
         guard session.progress == .done, !session.isCutShort, let reply = await session.lastReply(),
-              ProcessInfo.processInfo.systemUptime < deadline else { return Look() }
+              ProcessInfo.processInfo.systemUptime < deadline else { return AgentSpots.Found() }
         let restored = [session.name ?? prompt(for: id) ?? "", reply].map { spots?.restore($0, of: id) ?? $0 }
-        return Look(result: AgentResult(title: restored[0], text: restored[1]))
+        return AgentSpots.Found(result: AgentResult(title: restored[0], text: restored[1]))
     }
 
     private func current(_ id: String, by deadline: TimeInterval) async -> AgentSession? {
