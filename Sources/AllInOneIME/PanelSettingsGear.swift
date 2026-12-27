@@ -1,0 +1,121 @@
+import AllInOneIMECore
+import AllInOneIMEMac
+import SwiftUI
+
+struct WeekAndSettings: View {
+    @ObservedObject var panel: FloatingPanel
+    let gap: CGFloat
+    @State private var pointing = false
+    @State private var look = GearLook()
+
+    private static let displayOptions = NSWorkspace.shared.notificationCenter
+        .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+
+    var body: some View {
+        HStack(spacing: gap) {
+            if let week = panel.weekStats {
+                WeekWidget(panel: panel, row: week).mask { besidePill }
+            } else {
+                Spacer(minLength: 0)
+            }
+            PanelSettingsGear(panel: panel, look: look, hovering: $pointing)
+        }
+        .onReceive(Self.displayOptions) { _ in look = GearLook() }
+    }
+
+    private var besidePill: some View {
+        let open = pointing && look.seesThrough, (x1, y1, x2, y2) = SettingsRing.easing
+        let covered = SettingsRingView.openWidth(CandidateView.settingsWord) - SettingsRing.side - gap
+        return HStack(spacing: 0) {
+            Rectangle()
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: open ? SettingsRing.fade : 0)
+            Color.clear.frame(width: open ? covered : 0)
+        }
+        .animation(look.moves ? .timingCurve(x1, y1, x2, y2, duration: SettingsRing.opening) : nil, value: open)
+    }
+}
+
+@MainActor
+struct GearLook {
+    var seesThrough = CandidateView.seesThrough
+    var moves = !CandidateView.reducesMotion
+}
+
+struct PanelSettingsGear: View {
+    let panel: FloatingPanel
+    let look: GearLook
+    @Binding var hovering: Bool
+
+    var body: some View {
+        Button(PanelAccessibility.settingsLabel) { panel.click { SettingsWindow.shared.show(activating: true) } }
+            .buttonStyle(GearStyle(ring: look.seesThrough, moves: look.moves, open: hovering))
+            .onHover { hovering = $0 }
+            .accessibilityLabel(PanelAccessibility.settingsLabel)
+            .help(PanelAccessibility.settingsLabel)
+    }
+}
+
+private struct GearStyle: ButtonStyle {
+    let ring: Bool
+    let moves: Bool
+    let open: Bool
+
+    @ViewBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        if ring {
+            RingGear(moves: moves, open: open, pressed: configuration.isPressed)
+        } else {
+            Image(systemName: "gearshape").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.panelQuiet)
+                .frame(width: SettingsRing.side, height: SettingsRing.side)
+                .contentShape(Circle()).hoverHighlight(Circle())
+        }
+    }
+}
+
+private struct RingGear: View {
+    let moves: Bool
+    let open: Bool
+    let pressed: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let word = CandidateView.settingsWord, size = SettingsRingView.size(for: word)
+        Color.clear.frame(width: SettingsRing.side, height: SettingsRing.side)
+            .overlay(alignment: .trailing) {
+                RingPicture(word: word, dark: scheme == .dark, moves: moves, open: open, pressed: pressed)
+                    .frame(width: size.width, height: size.height).offset(x: SettingsRing.room).allowsHitTesting(false)
+            }
+            .contentShape(OpenButton(width: open ? SettingsRingView.openWidth(word) : SettingsRing.side))
+    }
+}
+
+private struct OpenButton: Shape {
+    let width: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(roundedRect: CGRect(x: rect.maxX - width, y: rect.minY, width: width, height: rect.height), cornerRadius: rect.height / 2)
+    }
+}
+
+private struct RingPicture: NSViewRepresentable {
+    let word: String
+    let dark: Bool
+    let moves: Bool
+    let open: Bool
+    let pressed: Bool
+
+    final class Coordinator {
+        var pressed = false
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> SettingsRingView { SettingsRingView(frame: .zero) }
+
+    func updateNSView(_ ring: SettingsRingView, context: Context) {
+        ring.show(word, dark: dark, moves: moves)
+        ring.open(open)
+        if pressed, !context.coordinator.pressed { ring.press() }
+        context.coordinator.pressed = pressed
+    }
+}

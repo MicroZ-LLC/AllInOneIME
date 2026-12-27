@@ -36,6 +36,10 @@ struct CandidatePanelLayoutTests {
         try LayoutChild.run("handoff")
     }
 
+    @Test func aListOpenedInACommandStandsBesideItAndTheCommandStaysPut() throws {
+        try LayoutChild.run("beside")
+    }
+
     @Test func aFooterOfOnlyItsDetailStillShows() throws {
         try LayoutChild.run("detail")
     }
@@ -963,6 +967,161 @@ private enum LayoutChild {
         }
     }
 
+    extension Layout {
+        static func beside() {
+            beside(at: high, "below the caret")
+            beside(at: low, "above the caret")
+            besideNearTheBottom()
+            besideACommandThatFillsTheScreen()
+            besideOnceTheCaretMovesToWhereBothFit()
+            besideAConversationReadBack()
+        }
+
+        private static func besideNearTheBottom() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            var command = column(["Add to Reminders"])
+            command.input = PanelModel.Input(text: "@reminder", caret: 9)
+            panel.show(command, anchor: high)
+            let anchor = NSRect(x: screen.minX + 40, y: screen.minY + panel.frame.height + 10, width: 1, height: 20)
+            panel.show(command, anchor: anchor)
+            expect(panel.frame.maxY <= anchor.minY, "near the bottom: the command just fits below the caret")
+            var list = column((1...9).map { "row \($0)" })
+            list.commandPanel = command
+            panel.show(list, anchor: anchor)
+            guard let stays = kept.frame else { return expect(false, "near the bottom: the command's panel is kept") }
+            expect(panel.frame.height > stays.height && (panel.frame.minY >= anchor.maxY || panel.frame.maxY <= anchor.minY),
+                   "near the bottom: the taller list leaves the caret's line clear: \(panel.frame) / \(anchor)")
+            panel.hide()
+        }
+
+        private static func besideACommandThatFillsTheScreen() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            var command = column((1...80).map { "answer \($0)" })
+            command.input = PanelModel.Input(text: "@improve", caret: 8)
+            panel.show(command, anchor: high)
+            panel.setFrame(NSRect(x: screen.minX, y: screen.minY, width: screen.width - 40, height: panel.frame.height), display: false)
+            panel.show(command, anchor: high)
+            let alone = panel.frame
+            expect(alone.width >= screen.width - 40 && alone.height > screen.height - 120, "no room at all: the command fills the screen: \(alone)")
+            var list = column(["gamma", "beta"])
+            list.commandPanel = command
+            for time in ["opened", "shown again"] {
+                panel.show(list, anchor: high)
+                expect(!kept.isShown && !kept.panel.isVisible, "no room at all, \(time): the list stands alone, over no command")
+                expect(screen.contains(panel.frame) && panel.view.model.rows.count == 2, "no room at all, \(time): on the screen: \(panel.frame)")
+                expect(panel.shows(list, anchor: high), "no room at all, \(time): shown as it would be shown again")
+            }
+            panel.show(column(["Translate"]), anchor: high)
+            var small = column(["gamma"])
+            small.commandPanel = column(["Translate"])
+            panel.hide()
+            panel.show(column(["Translate"]), anchor: high)
+            panel.show(small, anchor: high)
+            expect(kept.isShown, "room again: the command stays beside the list")
+            panel.hide()
+        }
+
+        private static func besideOnceTheCaretMovesToWhereBothFit() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            func height(_ model: PanelModel) -> CGFloat {
+                panel.show(model, anchor: high)
+                defer { panel.hide() }
+                return panel.frame.height
+            }
+            func answers(_ count: Int) -> PanelModel { column((1...count).map { "answer \($0)" }) }
+            var list = column(["gamma", "beta"])
+            let listHeight = height(list), row = (height(answers(9)) - height(answers(5))) / 4
+            let count = Int((screen.height - 36 - listHeight - height(answers(1))) / row) + 1
+            let command = answers(count), slack = screen.height - 32 - height(command)
+            let top = NSRect(x: screen.midX, y: screen.maxY - 20, width: 1, height: 20)
+            let middle = top.offsetBy(dx: 0, dy: -(slack / 2).rounded(.down))
+            panel.show(command, anchor: middle)
+            panel.setFrame(NSRect(x: screen.minX, y: screen.minY, width: screen.width - 40, height: panel.frame.height), display: false)
+            panel.show(command, anchor: middle)
+            list.commandPanel = command
+            panel.show(list, anchor: middle)
+            expect(!kept.isShown && panel.shows(list, anchor: middle), "too little room over and under the command: the list alone: \(panel.frame)")
+            expect(!panel.shows(list, anchor: top), "the caret moved: to be shown again")
+            panel.show(list, anchor: top)
+            guard let stays = kept.frame else { return expect(false, "the caret moved to where both fit: the command is back") }
+            expect(kept.panel.isVisible && !panel.frame.intersects(stays) && screen.contains(panel.frame), "both fit: \(panel.frame) / \(stays)")
+            expect(kept.panel.view.model.footer == command.footer && kept.panel.view.model.rows == command.rows, "the command back as it was")
+            panel.show(list, anchor: middle)
+            expect(!kept.isShown, "back to where they don't both fit: the list alone")
+            panel.show(list, anchor: top)
+            kept.giveWay(at: KeptCommandPanel.Place(anchor: top, visible: screen.insetBy(dx: 0, dy: 100)))
+            expect(!kept.isShown, "set up: alone, as on a smaller display")
+            NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            expect(kept.frame.map { !$0.intersects(panel.frame) } ?? false, "the display grew: the command is back")
+            let placed = panel.frame, commandPlaced = kept.frame
+            panel.setFrameOrigin(NSPoint(x: screen.maxX - 30, y: placed.minY))
+            kept.panel.view.screenHeight = 200
+            NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            expect(kept.panel.view.screenHeight == screen.height && kept.frame == commandPlaced, "the command is as tall as this display lets it")
+            expect(panel.frame == placed, "the display shrank under the list: back on it whole: \(panel.frame) / \(placed)")
+            panel.show(list, anchor: middle)
+            panel.hide()
+            expect(kept.gaveWayAt == nil && kept.panel.view.model == PanelModel(), "hidden while it stood alone: nothing typed is kept")
+        }
+
+        private static func besideAConversationReadBack() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared, talk = chat(rounds: 40)
+            panel.show(talk, anchor: high)
+            panel.view.scrollRows(by: -300)
+            let read = panel.view.rowsShift
+            var list = column(["gamma", "beta"])
+            list.commandPanel = talk
+            panel.show(list, anchor: high)
+            expect(kept.isShown && kept.panel.view.rowsShift == read, "a conversation read back: it stays there: \(kept.panel.view.rowsShift) / \(read)")
+            panel.show(talk, anchor: high)
+            expect(panel.view.rowsShift == read && read < panel.view.overflow, "closed: still there: \(panel.view.rowsShift) / \(read)")
+            panel.hide()
+        }
+
+        private static func inputLine(_ panel: CandidatePanel) -> CGFloat? {
+            panel.view.inputFrame.map { panel.frame.maxY - $0.minY }
+        }
+
+        private static func beside(at anchor: NSRect, _ place: String) {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            var command = column(["Add to Reminders", "Translate"])
+            command.input = PanelModel.Input(text: "@reminder tomorrow at 3", caret: 23)
+            command.showsSettings = true
+            panel.show(command, anchor: anchor)
+            let alone = panel.frame, line = inputLine(panel)
+            expect(!kept.isShown && line != nil, "\(place), no list: one panel")
+
+            var quiet = command
+            (quiet.highlighted, quiet.footer) = (nil, "")
+            var list = column(["gamma", "beta"])
+            list.commandPanel = quiet
+            panel.show(list, anchor: anchor)
+            guard let stays = kept.frame else { return expect(false, "\(place): the command's panel is kept") }
+            expect(kept.panel.isVisible && kept.panel.view.model.input == command.input, "\(place): what was typed is still shown")
+            expect(kept.panel.view.model.footer == command.footer, "\(place): its footer stays, dimmed")
+            expect(panel.view.ringView == nil && kept.panel.view.ringView.map { $0.alphaValue < 1 && !$0.isMoving } ?? false,
+                   "\(place): the settings button's ring dims with it and stands still")
+            expect(stays == alone && inputLine(kept.panel) == line, "\(place): it didn't move: \(stays) / \(alone)")
+            expect(!panel.frame.intersects(stays) && !panel.frame.intersects(anchor), "\(place): the list covers neither: \(panel.frame) / \(stays)")
+            expect(panel.view.model.rows.map(\.text) == ["gamma", "beta"], "\(place): the panel with the keys is the list")
+            let first = panel.frame
+            list.highlighted = 1
+            panel.show(list, anchor: anchor)
+            expect(panel.frame == first && kept.frame == stays, "\(place): choosing a row moves neither")
+            expect(panel.shows(list, anchor: anchor), "\(place): shown as it would be shown again")
+
+            panel.show(command, anchor: anchor)
+            expect(!kept.isShown && !kept.panel.isVisible && panel.frame == alone, "\(place), closed: the command where it was: \(panel.frame) / \(alone)")
+            expect(panel.view.ringView?.alphaValue == 1, "\(place), closed: its settings button is bright again")
+            panel.show(list, anchor: anchor)
+            panel.hide()
+            expect(!kept.isShown && !kept.panel.isVisible, "\(place), hidden: both go")
+            expect(kept.panel.view.model == PanelModel() && panel.view.model.commandPanel == nil, "\(place), hidden: nothing typed is kept")
+        }
+    }
+
     @main struct LayoutMain {
         @MainActor static func main() {
             let scenario = CommandLine.arguments.dropFirst().first ?? ""
@@ -980,6 +1139,7 @@ private enum LayoutChild {
             case "conversation": Layout.conversation()
             case "handoff": Layout.handoff()
             case "detail": Layout.detail()
+            case "beside": Layout.beside()
             case "tall": Layout.tall()
             case "accessibility": Layout.accessibility()
             case "bars": Layout.bars()

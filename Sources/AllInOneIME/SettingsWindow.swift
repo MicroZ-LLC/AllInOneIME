@@ -789,8 +789,7 @@ struct SettingsView: View {
     @ViewBuilder var inputSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                explained(SettingsSpot.inputLanguages.title,
-                          UIText.inputLanguagesHelp(model.config.switchKey, switches: model.config.inputs.count > 1))
+                explained(SettingsSpot.inputLanguages.title, UIText.inputLanguagesHelp(model.config))
                 HStack(spacing: 6) {
                     SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
@@ -854,7 +853,7 @@ struct SettingsView: View {
                 .disabled(full || LanguagePack.for(language).map(isDownloading) ?? false)
             }
             if !missing.isEmpty { Divider() }
-            Text(tr("更多输入语言即将支持", "More input languages are coming"))
+            MoreInputLanguages()
             if !codeAdded {
                 Divider()
                 Section(tr("代码", "Code")) {
@@ -1351,7 +1350,7 @@ struct SettingsView: View {
         } detail: {
             detail.background(SettingsGlass().ignoresSafeArea()).tint(.settingsSwitch)
         }
-        .navigationSplitViewStyle(.balanced)
+        .navigationSplitViewStyle(.balanced).magicKeyStage()
         .frame(minWidth: 760, idealWidth: 860, minHeight: 480, idealHeight: 720)
         .sheet(item: $commandEdit) { edit in
             CommandEditor(edit: edit, others: model.otherCommands(than: edit.original),

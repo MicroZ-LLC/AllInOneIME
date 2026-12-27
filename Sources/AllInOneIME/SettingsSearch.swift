@@ -174,6 +174,7 @@ extension SettingsSpot {
             return "pinyin english chinese mandarin french français francais azerty korean hangul hangeul dubeolsik "
                 + "hindi devanagari inscript shift default chips language pack "
                 + "拼音 中文 汉语 漢語 华语 華語 国语 國語 普通话 普通話 英文 英语 英語 "
+                + "japanese nihongo romaji hiragana katakana kana 日本語 日语 日文 日語 にほんご ローマ字 かな ひらがな カタカナ 일본어 "
                 + "法语 法文 法語 韩语 韩文 韓語 韓文 朝鲜语 朝鮮語 한국어 한글 "
                 + "印地语 印地文 印地語 हिन्दी हिंदी 默认 預設 语言包 語言包"
         case .pinyinScheme:

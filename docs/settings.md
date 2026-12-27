@@ -2,7 +2,8 @@
 
 # Settings (new)
 
-Open it with a click on the gear at the bottom right of the command panel (type the magic key, `@` by default), with
+Open it with a click on the gear at the bottom right of the command panel (type the magic key, `@` by default) or of the menu
+bar panel, with
 `@settings` and the second row, **AllInOneIME Settings** (the first is macOS System Settings), from the input menu's
 **Settings…**, or with the "AllInOneIME Settings" app.
 
@@ -17,7 +18,7 @@ Settings has five pages in the sidebar, in this order, and opens on Typing:
   layout, Autocomplete (Beta), Voice typing and Clipboard history. A block with an arrow opens a page of its own, with a back
   button. Autocomplete's block says where your text goes, Voice typing's and Clipboard history's that nothing leaves this Mac. A block
   shows one missing step at a time, such as signing in, a download or a permission. A language pack's problem shows its banner here.
-  - **Changing the magic key:** a click on **Change** or on the key: it opens a small popover with one field that listens at once ("Press a symbol or a key combination…").
+  - **Changing the magic key:** click **Change** (a click on the key only plays an animation, which also plays when the key changes: one of three at random, never the same twice in a row, stardust the symbol scatters into and gathers from, waves of coloured light through the row, or a lavender beam from the key; with Reduce Motion on, a ring of light glows instead): it opens a small popover with one field that listens at once ("Press a symbol or a key combination…").
   Press a symbol (`~ ! @ # $ % ^ & * +`) or a combination of one
   modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** beside the field (⌥␣; shown only when ⌥␣ is free: not your action key, not taken by an app or macOS, not already your combination or the one in the field).
   It is saved and the popover closes. Esc closes it and changes nothing; a click elsewhere in it stops the listening, and the field shows the magic key you have. Under the field: "A symbol works at line start, a key combination anywhere." Another key, such as a letter, is refused with the reason and **Pick another**. There is only one magic key: a combination replaces the symbol, and a symbol replaces the combination. Some combinations are always refused, whatever this Mac has,
@@ -220,6 +221,10 @@ something, never naming them.
   Learning never changes the default input (the first chip). To change what an app learned, do the same with another
   input; to forget it, the input menu's This App shows "Starts in English (learned)" with Forget, as does Settings →
   Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
+- **A needless Shift is told.** When an app starts in another input than the others do (one it learned, or Chinese in
+  WeChat) and you tap Shift (or press Caps Lock, where that switches) there before typing anything, the switch works as always, and half a second later a line by
+  the caret says that the app starts in that input by itself. It goes away after a few seconds, or as you type. An app
+  says it at most three times.
 - **Spaces between Chinese and English** are learned the same way, one habit for every app (see [Input](input.md)):
   Learned lists a row while it is on, and forgetting it, or Forget All, turns it off.
 - **Previous per-app settings.** What an earlier version set for an app, and Settings doesn't set any more, still works
@@ -371,20 +376,20 @@ input or in a field AllInOneIME knows is a password field. See [Privacy](privacy
 
 ## Menu bar panel
 
-<img src="en/panel-swipe.png" width="520" alt="The menu bar panel: widgets on frosted glass, reminders as a to-do card, notes on a sticky note, this week's commands, Claude tasks, background commands and autocomplete; a task swiped left shows its Remove button">
+<img src="en/panel-swipe.png" width="520" alt="The menu bar panel: blocks on frosted glass for Claude tasks, background commands, reminders, notes, autocomplete and this week's commands; a task swiped left shows its Remove button">
 
-Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box; the boxed one is the input source) and the panel drops down under it, its widgets side by side on one pane of glass; a click elsewhere closes it:
+Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box; the boxed one is the input source) and the panel drops down under it, in blocks on one pane of glass, the tasks first; a click elsewhere closes it. The row you point at becomes a solid rounded block, like the chosen candidate:
 
-- Reminders, as a to-do card: the reminders not done yet in the AllInOneIME list of Reminders (`@reminder` adds to that list), the soonest due first, 8 shown, how many at the top; click the circle to tick one off, or the title to open Reminders.
-- Notes, on a sticky note: the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
-- This Week: the commands run this week, big, how that compares with last week ("↑18%") and the days so far as a line; click it for Settings → General → This Week (see [This week's stats](#this-weeks-stats-new)). Not shown before the first command is counted.
+- Reminders: the reminders not done yet in the AllInOneIME list of Reminders (`@reminder` adds to that list), the soonest due first, 8 shown; click the circle to tick one off, or the title to open Reminders.
+- Notes, while there are any (without them Reminders takes the whole row): the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
+- This Week, in one line: the commands run this week, how that compares with last week ("↑18%") and the days so far as a line; click it for Settings → General → This Week (see [This week's stats](#this-weeks-stats-new)). Not shown before the first command is counted.
 - Autocomplete: its switch, that the text goes to AllInOneIME Cloud, why it is off (with **Sign In…** when nobody is signed in) and how many suggestions were shown and taken (see [Autocomplete](input.md#autocomplete-beta-new)).
-- Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at a time: scroll for more, or search their titles and replies in the search box; with their progress as a ring and the first line of the last reply; click one to open it in Terminal and go on. Tasks whose result goes back into the Slack message box they were asked in are a group of their own on top, "Back to the message box", with the chat's name instead of the reply; the rest are under "Other background tasks".
+- Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at first: click "N more…" to unfold a group in place, or search their titles and replies in the search box; one that runs has a turning ring, one that is done a check mark, one that waits for you an orange dot, with the first line of the last reply; click one to go back to where you asked it (the chat in Slack; elsewhere the app, its window, tab and text field, as far as the app lets us; such rows have an arrow), where the result of a finished one shows beside the caret, or Control-click it to open it in Terminal and go on. A task that stopped at a prompt of Claude Code's, such as a permission, or that was asked nobody knows where, opens in Terminal; a reply that is a question shows beside the caret like any other. While there is any task, there are two blocks. "Back to the message box", on top in light purple, holds the tasks whose result goes back into the Slack message box they were asked in, a glowing caret before one that runs, with the chat's name instead of the reply; until there is one, it says how to ask for one. The rest are in "Other background tasks". When both are long, each shows its first few, so neither pushes the other out of sight.
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.
 
-The header has the counts (like "2 reminders · 1 task running"; tasks waiting for you are counted apart, like "1 waiting for you") and a refresh button.
+The header says how many tasks wait for you and how many run, and has a refresh button.
 The panel is at most 600 points tall, and never taller than your screen leaves room for under the menu bar and above the Dock; with more than fits, the cards scroll and the header stays where it is.
 It never takes the focus from the app you're typing in: ticking off a reminder or refreshing leaves that app in front; only the Claude tasks' search box, once clicked, takes the keyboard.
 The icon is shown by default; turn it off with "Show in Menu Bar" in Settings → General.

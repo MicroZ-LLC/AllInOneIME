@@ -54,6 +54,10 @@ extension AllInOneIMEInputController {
             }
         } else if composes {
             let end = untoldSelectionEnd(in: target, key: true)
+            if end != nil, CodeEditors.contains(target.bundleIdentifier()) {
+                log.notice("a key that composes beside a selection a code editor doesn't tell: nothing marked, the selection kept")
+                return
+            }
             if end != nil { untoldSelection.markedAfter = true }
             markRow(" ", replacing: end, in: target, for: "a key that composes", takenOut: true)
         } else {
@@ -78,7 +82,7 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func commitText(_ text: String, marking: Bool, pastedOver: Bool, in target: IMKTextInput?) -> Bool {
+    func commitText(_ text: String, marking: Bool, pastedOver: Bool, movesCaret: Bool = false, in target: IMKTextInput?) -> Bool {
         if pastedOver, let target, let range = takePastedOver(in: target) {
             if marking {
                 markRow(text, replacing: range, in: target, for: "a row put in by a key over a selection")
@@ -87,13 +91,15 @@ extension AllInOneIMEInputController {
             }
         } else if let target, let end = untoldSelectionEnd(in: target, key: false) {
             return putInAfter(text, end: end, marking: marking, in: target)
+        } else if let target, putsAsOneChange(text, marking: marking, in: target) {
+            return false
         } else if marking, let target, text.utf16.count < 2 {
             markRow(text, replacing: nil, in: target, for: "a row put in by a key")
         } else {
             if marking {
                 log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
             }
-            insert(text, into: target)
+            if !movesCaret, let target { insertLines(text, into: target) } else { insert(text, into: target) }
         }
         return false
     }
@@ -129,6 +135,7 @@ extension AllInOneIMEInputController {
     func noteUntoldSelection() {
         untoldSelection.command = writesCommandWithoutSelection
         untoldSelection.pending = composer.selectionPending
+        clipboardWasShown = session.clipboardShown
         if !untoldSelection.command { untoldSelection.markedAfter = false }
     }
 
@@ -157,7 +164,7 @@ extension AllInOneIMEInputController {
                 return putInAfterKey(text, range: range, in: target)
             }
             let replaced = marked == nil ? Self.replacedSelection(text, range: range, in: target) : nil
-            target.insertText(text, replacementRange: range)
+            insertInPlace(text, of: range, in: target)
             if marking {
                 let what = "a key that puts a result in place of the selection, or after it, at the caret"
                 markRow(" ", replacing: nil, in: target, for: what, takenOut: true)
@@ -194,6 +201,23 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
+    private func insertInPlace(_ text: String, of range: NSRange, in target: IMKTextInput) {
+        if !text.isEmpty, range.length > 0, replacesAsOneChange(range, with: text, in: target) {
+            markRow(" ", replacing: range, in: target, for: "a result in place of a code editor's selection", thenPutting: text)
+            return commitRow()
+        }
+        target.insertText(text, replacementRange: range)
+        guard range.location != NSNotFound, let app = target.bundleIdentifier(), chromiumApp(app), !FieldInfo(app: app).tellsNoField else { return }
+        ResultCaret.placeAfter(text, in: app, wakesTree: wakesTree(app))
+    }
+
+    @MainActor
+    func undoesTypedTextByWord(_ target: IMKTextInput) -> Bool {
+        let app = target.bundleIdentifier()
+        return CodeEditors.contains(app) && chromiumApp(app)
+    }
+
+    @MainActor
     private func putInAfterKey(_ text: String, range: NSRange, in target: IMKTextInput) -> Bool {
         guard !text.isEmpty else { return clearDuringKey(range, in: target, atCaret: false) }
         guard range.location == NSNotFound else { return clearDuringKey(range, in: target, atCaret: false, then: text) }
@@ -212,6 +236,11 @@ extension AllInOneIMEInputController {
         let read = there.flatMap { $0.isEmpty ? nil : $0 }
         let keeps = result != nil && read.map { ($0 as NSString).length == range.length } == true
         let replaced = keeps ? result.flatMap { Self.replacedSelection($0, range: range, in: target) } : nil
+        if keeps, let result, replacesAsOneChange(range, with: result, in: target) {
+            markRow(" ", replacing: range, in: target, for: "a key that puts a result in place of a code editor's selection", thenPutting: result)
+            if let replaced { learnIfNotReplaced(result, replaced, in: target) }
+            return false
+        }
         let what = result != nil ? "a key that puts a result in place of the selection, or after it"
             : atCaret ? "a key that types a result out after the selection" : "a key that types a result out in place of the selection"
         markRow(read ?? " ", replacing: inPlace ? range : nil, in: target, for: what, takenOut: !keeps)
@@ -219,7 +248,7 @@ extension AllInOneIMEInputController {
         if let result {
             let at = keeps || range.length == 0 ? range : Self.notFound
             afterReplace?.append { controller in
-                target.insertText(result, replacementRange: at)
+                controller.insertInPlace(result, of: at, in: target)
                 if let replaced { controller.learnIfNotReplaced(result, replaced, in: target) }
             }
         }

@@ -58,7 +58,9 @@ struct DashboardSources {
     var monitorWatching: @MainActor () -> Bool
     var prompt: @MainActor (_ id: String) -> String?
     var openAgent: @MainActor (_ id: String) -> Void
+    var openAgentInTerminal: @MainActor (_ id: String) -> Void = { AgentMonitor.shared.openInTerminal($0) }
     var returns: @MainActor (_ id: String) -> AgentTaskReturn? = { AgentReturnKeeper.shared.shown[$0] }
+    var askedIn: @MainActor (_ id: String) -> String? = { AgentSpots.shared.app(of: $0) }
     var defaults: any KeyValueStore
     var now: @MainActor () -> Date
     var autocompleteOn: @MainActor () -> Bool = { AutocompleteSwitch.shown(LiveConfig.current).on }
@@ -104,7 +106,7 @@ struct DashboardSources {
             },
             monitorWatching: { AgentMonitor.shared.isWatching },
             prompt: { AgentMonitor.shared.prompt(for: $0) },
-            openAgent: { AgentMonitor.shared.open($0) },
+            openAgent: { AgentMonitor.shared.goBack(to: $0) },
             defaults: Platform.current.defaults,
             now: { Date() })
     }
@@ -225,10 +227,7 @@ final class FloatingPanel: ObservableObject {
         generation += 1
         open(below: anchor)
         let close: (NSEvent) -> Void = { [weak self] event in
-            MainActor.assumeIsolated {
-                guard let self, self.droppedDown, event.window !== self.window, !MenuBarIcon.shared.owns(event) else { return }
-                self.closeDropDown()
-            }
+            MainActor.assumeIsolated { self?.pressed(event, whileBelow: anchor) }
         }
         if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: close) {
             outsideClicks.append(global)
@@ -307,7 +306,9 @@ final class FloatingPanel: ObservableObject {
             if let sessions = note.userInfo?["sessions"] as? [AgentSession] { panel.show(sessions) }
         }
         on(.allInOneIMEAgentStarted) { panel, _ in panel.lookAtTasks(force: true) }
-        on(.allInOneIMEAgentReturnsChanged) { panel, _ in panel.listTasksAgain() }
+        for changed in [Notification.Name.allInOneIMEAgentReturnsChanged, .allInOneIMEAgentSpotsChanged] {
+            on(changed) { panel, _ in panel.listTasksAgain() }
+        }
         on(.allInOneIMEScriptRunsChanged) { panel, _ in panel.scriptRuns = ScriptTasks.shared.background }
         on(NSApplication.didChangeScreenParametersNotification) { panel, _ in panel.closeDropDown() }
         on(.allInOneIMEInterfaceLanguageChanged) { panel, _ in panel.language = UIText.language }
@@ -611,7 +612,8 @@ final class FloatingPanel: ObservableObject {
 
     private func taskRows(_ newest: [AgentSession]) -> [AgentTaskRow] {
         let dismissed = dismissed(Self.dismissedTasksKey)
-        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns).filter { !dismissed.contains($0.id) }
+        return AgentTaskList.rows(newest, replies: replies.replies, prompt: sources.prompt, returns: sources.returns, askedIn: sources.askedIn)
+            .filter { !dismissed.contains($0.id) }
     }
 
     static let dismissedRemindersKey = "dismissedReminders"
@@ -652,14 +654,6 @@ final class FloatingPanel: ObservableObject {
 
     func hover(_ row: PanelRow, _ inside: Bool) {
         if inside { hoveredRow = row } else if hoveredRow == row { hoveredRow = nil }
-    }
-
-    func click(_ action: () -> Void) {
-        guard swipedRow == nil else {
-            closeSwipe()
-            return
-        }
-        action()
     }
 
     func showSwiped(_ row: PanelRow) { (swipedRow, swipeOffset) = (row, -RowSwipe.buttonWidth) }
@@ -739,6 +733,7 @@ final class FloatingPanel: ObservableObject {
 extension FloatingPanel {
     private func makeWindow() -> DashboardWindow {
         let window = DashboardWindow()
+        window.onExit = { [weak self] in self?.closeDropDown() }
         let host = DashboardHostingView(rootView: FloatingPanelView(panel: self))
         host.sizingOptions = []
         window.contentView = host
@@ -760,31 +755,6 @@ extension FloatingPanel {
         guard let window, window.isVisible else { return false }
         return !checksOcclusion || window.occlusionState.contains(.visible)
     }
-}
-
-final class DashboardWindow: NSPanel {
-    init() {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: FloatingPanel.width, height: FloatingPanel.maxHeight),
-                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        title = "AllInOneIME"
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = true
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        hidesOnDeactivate = false
-        isFloatingPanel = true
-        becomesKeyOnlyIfNeeded = true
-        isMovableByWindowBackground = false
-        isReleasedWhenClosed = false
-    }
-
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-}
-
-final class DashboardHostingView: NSHostingView<FloatingPanelView> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 enum PanelRow: Hashable {
