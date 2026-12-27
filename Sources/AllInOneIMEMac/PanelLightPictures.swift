@@ -30,6 +30,15 @@ struct PanelLightPictures: @unchecked Sendable {
         }
     }
 
+    static func wideBeam(on ground: PanelLight.Ground) -> CGImage? {
+        let light = PanelBeam()
+        return picture(Int(PanelBeam.length), Int(PanelBeam.height)) { column, row in
+            let x = Double(column) + 0.5, along = x / PanelBeam.length
+            let brightness = light.brightness(x: x, y: Double(row) + 0.5 - PanelBeam.height / 2) * 1.8 / (1 - along)
+            return (blend(ground.near, ground.far, along), min(brightness, 1))
+        }
+    }
+
     private static func specks(_ count: Int, falloff: Double, on ground: PanelLight.Ground, random: inout LightRandom) -> CGImage? {
         let columns = Int(tile.width * pixels), rows = Int(tile.height * pixels)
         var bright = [Double](repeating: 0, count: columns * rows)
@@ -53,7 +62,7 @@ struct PanelLightPictures: @unchecked Sendable {
         PanelLight.RGB(red: a.red + (b.red - a.red) * share, green: a.green + (b.green - a.green) * share, blue: a.blue + (b.blue - a.blue) * share)
     }
 
-    private static func picture(_ columns: Int, _ rows: Int, _ color: (Int, Int) -> (PanelLight.RGB, Double)) -> CGImage? {
+    static func picture(_ columns: Int, _ rows: Int, _ color: (Int, Int) -> (PanelLight.RGB, Double)) -> CGImage? {
         var bytes = [UInt8](repeating: 0, count: columns * rows * 4)
         for row in 0..<rows {
             for column in 0..<columns {

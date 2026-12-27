@@ -2,6 +2,20 @@ import CoreGraphics
 import Foundation
 
 public struct MagicKeyBurst {
+    public enum Effect: CaseIterable, Sendable {
+        case stardust, wave, beam
+
+        public static func next(after last: Effect?) -> Effect { allCases.filter { $0 != last }.randomElement() ?? .stardust }
+
+        var length: Double {
+            switch self {
+            case .stardust: 2.3
+            case .wave: 1.7
+            case .beam: 1.9
+            }
+        }
+    }
+
     public struct Key {
         public var cap: CGRect
         public var legend: CGPath
@@ -28,12 +42,15 @@ public struct MagicKeyBurst {
         public var opacity = 1.0
         public var heat = 0.0
         public var drop: CGFloat = 0
+        public var scale: CGFloat = 1
     }
 
     struct Ring {
         var strength: Double
         var turn: Double
         var spread: CGFloat = 0
+        var floor = 0.45
+        var thickness: CGFloat = 1
     }
 
     struct Streak {
@@ -50,37 +67,47 @@ public struct MagicKeyBurst {
     public let new: [Key]
     public let changed: Bool
     public let calm: Bool
+    public let effect: Effect
+    public let reach: CGFloat
     let keysLightFirst: Double
     let keysLandAfter: Double
     private let dust: [StarDust]
+    let sparks: [LightSpark]
 
     static let keyStep = 0.17
     static let gather = 1.02
     private static let grainCount = 700
+    private static let sparkCount = 150
 
-    public init(from old: [Key], to new: [Key], changed: Bool, calm: Bool, seed: UInt64 = .random(in: .min ... .max)) {
-        (self.old, self.new, self.changed, self.calm) = (old, new, changed, calm)
+    public init(from old: [Key], to new: [Key], changed: Bool, calm: Bool, effect: Effect = .stardust, reach: CGFloat = 350,
+                seed: UInt64 = .random(in: .min ... .max)) {
+        (self.old, self.new, self.changed, self.calm, self.effect) = (old, new, changed, calm, effect)
+        self.reach = max(reach, 0)
+        let gathers = changed && effect == .stardust, still = calm || old.isEmpty || new.isEmpty
         let later = Double(max(new.count - 1, 0)) * Self.keyStep
-        keysLightFirst = calm || changed || new.count < 2 ? 0 : later + 0.12
-        keysLandAfter = calm || !changed ? 0 : later
+        keysLightFirst = calm || gathers || new.count < 2 ? 0 : later + 0.12
+        keysLandAfter = calm || !gathers ? 0 : later
         var random = LightRandom(seed: seed)
-        dust = calm || old.isEmpty || new.isEmpty ? [] : (0..<Self.grainCount).map { _ in
+        dust = still || effect != .stardust ? [] : (0..<Self.grainCount).map { _ in
             StarDust(from: old, to: new, landingStep: changed ? Self.keyStep : 0, random: &random)
         }
+        sparks = still || effect == .stardust ? [] : (0..<Self.sparkCount).map { _ in LightSpark(random: &random) }
     }
 
-    public var duration: Double { calm ? 1 : 2.3 + keysLightFirst + keysLandAfter }
+    public var duration: Double { calm ? 1 : effect.length + keysLightFirst + keysLandAfter }
 
-    var plate: CGRect { new.map(\.cap).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -MagicKeyLayout.platePadding, dy: -MagicKeyLayout.platePadding) }
+    public var plate: CGRect { new.map(\.cap).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -MagicKeyLayout.platePadding, dy: -MagicKeyLayout.platePadding) }
 
     public func oldLegend(_ index: Int, at time: Double) -> Glimpse {
         if calm { return Glimpse(opacity: changed ? 1 - Ease.inOut(time / 0.3) : 0) }
+        if effect != .stardust { return leavingLegend(at: time) }
         let heat = keysLightFirst > 0 ? Ease.bump(time - Double(index) * Self.keyStep, 0, 0.1, 0.9) : Ease.bump(time, 0, 0.1, 0.7)
         return Glimpse(opacity: 1 - Ease.inOut((time - keysLightFirst - 0.08) / 0.2), heat: heat, drop: drop(index, at: time))
     }
 
     public func newLegend(_ index: Int, at time: Double) -> Glimpse {
         if calm { return Glimpse(opacity: changed ? Ease.inOut((time - 0.1) / 0.35) : 1, heat: 0.6 * Ease.bump(time, 0, 0.25, 0.9)) }
+        if effect != .stardust { return litLegend(index, at: time) }
         let landing = time - keysLightFirst - landingDelay(index)
         return Glimpse(opacity: Ease.inOut((landing - Self.gather) / 0.24), heat: Ease.bump(landing, 1.05, 1.25, 1.9), drop: drop(index, at: time))
     }
@@ -89,16 +116,18 @@ public struct MagicKeyBurst {
         guard !calm else { return 0 }
         let together = time - keysLightFirst
         let press = keysLightFirst > 0 ? max(Ease.spring(time - Double(index) * Self.keyStep), 0.7 * Ease.spring(together)) : Ease.spring(together)
+        guard effect == .stardust else { return CGFloat(2.4 * press) }
         return CGFloat(2.4 * press + 1.1 * Ease.bump(together - landingDelay(index), 1.12, 1.18, 1.42))
     }
 
     private func landingDelay(_ index: Int) -> Double { keysLandAfter > 0 ? Double(index) * Self.keyStep : 0 }
 
-    func aura(at time: Double) -> Double { calm ? 0 : 0.34 * Ease.bump(time - keysLightFirst, 0.1, 0.5, 1.25) }
+    func aura(at time: Double) -> Double { calm || effect != .stardust ? 0 : 0.34 * Ease.bump(time - keysLightFirst, 0.1, 0.5, 1.25) }
 
     func plateRings(at time: Double) -> [Ring] {
         if calm { return [Ring(strength: Ease.bump(time, 0, 0.3, 1), turn: 0.12)] }
         let together = time - keysLightFirst, landed = together - keysLandAfter
+        if effect != .stardust { return [keyRing(at: together)] }
         let wave = (landed - 1.12) / 0.7
         let still = Ring(strength: 1.1 * Ease.bump(landed, 1.08, 1.24, 2.25), turn: 0.1 + together * 0.75)
         guard wave > 0, wave < 1 else { return [still] }
@@ -109,16 +138,20 @@ public struct MagicKeyBurst {
         guard !calm, new.count > 1 else { return Ring(strength: 0, turn: 0) }
         let turn = 0.1 + Double(index) * 0.3 + time * 0.4
         guard keysLightFirst > 0 else {
-            return Ring(strength: Ease.bump(time - 1.08 - Double(index) * Self.keyStep, 0, 0.1, 0.7), turn: turn)
+            return Ring(strength: Ease.bump(time - 1.08 - Double(index) * Self.keyStep, 0, 0.1, 0.7), turn: turn, floor: 0.4, thickness: 0.7)
         }
         let others = Double(new.count - 1 - index) * Self.keyStep
-        return Ring(strength: Ease.bump(time - Double(index) * Self.keyStep, 0, 0.1, 0.55 + others), turn: turn)
+        return Ring(strength: Ease.bump(time - Double(index) * Self.keyStep, 0, 0.1, 0.55 + others), turn: turn, floor: 0.4, thickness: 0.7)
     }
 
     func streaks(at time: Double) -> [Streak] {
         let together = time - keysLightFirst, plate = self.plate
         guard together > 0.06 else { return [] }
-        return dust.compactMap { $0.streak(at: together, around: plate) }
+        switch effect {
+        case .stardust: return dust.compactMap { $0.streak(at: together, around: plate) }
+        case .wave: return sparks.compactMap { $0.thrown(at: together, around: plate) }
+        case .beam: return sparks.compactMap { $0.drawnIn(at: together, to: plate) }
+        }
     }
 }
 

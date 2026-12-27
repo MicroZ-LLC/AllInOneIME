@@ -11,17 +11,20 @@ struct MagicKeyBurstTests {
     static var single: [MagicKeyBurst.Key] { [key(7)] }
     static var chord: [MagicKeyBurst.Key] { [key(7), key(67, width: 156)] }
 
-    static func burst(from old: [MagicKeyBurst.Key] = single, to new: [MagicKeyBurst.Key] = single, changed: Bool = false, calm: Bool = false) -> MagicKeyBurst {
-        MagicKeyBurst(from: old, to: new, changed: changed, calm: calm, seed: 7)
+    static func burst(from old: [MagicKeyBurst.Key] = single, to new: [MagicKeyBurst.Key] = single, changed: Bool = false, calm: Bool = false,
+                      effect: MagicKeyBurst.Effect = .stardust) -> MagicKeyBurst {
+        MagicKeyBurst(from: old, to: new, changed: changed, calm: calm, effect: effect, seed: 7)
     }
 
     static func every() -> [MagicKeyBurst] {
-        [burst(), burst(changed: true), burst(from: chord, to: chord), burst(to: chord, changed: true), burst(from: chord, changed: true),
-         burst(calm: true), burst(to: chord, changed: true, calm: true)]
+        MagicKeyBurst.Effect.allCases.flatMap { effect in
+            [burst(effect: effect), burst(changed: true, effect: effect), burst(from: chord, to: chord, effect: effect),
+             burst(to: chord, changed: true, effect: effect), burst(from: chord, changed: true, effect: effect)]
+        } + [burst(calm: true), burst(to: chord, changed: true, calm: true)]
     }
 
     @Test func itStartsOnTheOldLegendAndEndsAtRestOnTheNewOne() {
-        for burst in Self.every() where burst.changed || !burst.calm {
+        for burst in Self.every() where burst.changed || (!burst.calm && burst.effect == .stardust) {
             #expect(burst.oldLegend(0, at: 0).opacity > 0.99 && burst.newLegend(0, at: 0).opacity < 0.01)
             #expect(burst.streaks(at: 0).isEmpty && burst.streaks(at: burst.duration).isEmpty)
             for index in burst.new.indices {
@@ -72,6 +75,54 @@ struct MagicKeyBurstTests {
         #expect(burst.newLegend(0, at: 0.25).heat > 0.5 && burst.newLegend(0, at: burst.duration).heat < 0.01)
     }
 
+    @Test func everyEffectComesUpAndNeverTwiceInARow() {
+        var seen: Set<MagicKeyBurst.Effect> = [], last: MagicKeyBurst.Effect?
+        for _ in 0..<200 {
+            let next = MagicKeyBurst.Effect.next(after: last)
+            #expect(next != last)
+            seen.insert(next)
+            last = next
+        }
+        #expect(seen == Set(MagicKeyBurst.Effect.allCases))
+    }
+
+    @Test(arguments: [MagicKeyBurst.Effect.wave, .beam]) func aClickKeepsTheSymbolWhereItIsAndTheLightCrossesTheRow(effect: MagicKeyBurst.Effect) throws {
+        let burst = Self.burst(effect: effect)
+        for time in stride(from: 0, through: burst.duration, by: 0.05) {
+            #expect(burst.oldLegend(0, at: time).opacity == 0 && burst.newLegend(0, at: time).opacity == 1 && burst.newLegend(0, at: time).scale == 1)
+        }
+        let early = try #require(burst.sweep(at: 0.35)?.front), late = try #require(burst.sweep(at: 0.9)?.front)
+        #expect(early < late && late > burst.plate.maxX + burst.reach * 0.6)
+        #expect(burst.sweep(at: 0) == nil && burst.sweep(at: burst.duration) == nil)
+        #expect(burst.rowWaves(at: burst.duration).isEmpty && burst.beam(at: burst.duration) == nil)
+        #expect(burst.beamSparks(at: burst.duration, from: .zero).isEmpty)
+    }
+
+    @Test(arguments: [MagicKeyBurst.Effect.wave, .beam]) func aCombinationLightsItsKeysBeforeTheLightLeaves(effect: MagicKeyBurst.Effect) {
+        let burst = Self.burst(to: Self.chord, changed: true, effect: effect)
+        #expect(burst.capRing(0, at: 0.1).strength > 0.9 && burst.capRing(1, at: 0.27).strength > 0.9)
+        #expect(burst.rowWaves(at: 0.28).isEmpty && burst.beam(at: 0.28) == nil && burst.sweep(at: 0.28) == nil)
+        #expect(burst.sweep(at: 0.9) != nil)
+    }
+
+    @MainActor @Test(arguments: [true, false]) func theRowIsLitByTheWaveAndTheBeamOnly(dark: Bool) throws {
+        let size = CGSize(width: 640, height: 100), row = MagicKeyRowLight(frame: CGRect(origin: .zero, size: size))
+        for effect in MagicKeyBurst.Effect.allCases {
+            let burst = MagicKeyBurst(from: Self.single, to: Self.single, changed: false, calm: false, effect: effect, reach: 554, seed: 7)
+            let context = try Self.canvas(size)
+            var lit = false, slowest = Duration.zero
+            for time in stride(from: 0, to: burst.duration, by: 0.1) {
+                context.clear(CGRect(origin: .zero, size: size))
+                slowest = max(slowest, ContinuousClock().measure {
+                    row.draw(burst, at: time, strength: 1, around: burst.plate.offsetBy(dx: 10, dy: 17), palette: MagicKeyBurstPalette(dark: dark), in: context)
+                })
+                if !Self.isBlank(context) { lit = true }
+            }
+            #expect(lit == (effect != .stardust), "\(effect)")
+            #expect(slowest < .milliseconds(200), "\(effect): a frame took \(slowest)")
+        }
+    }
+
     @Test func anEmptyLegendStillPlays() {
         let blank = [MagicKeyBurst.Key(cap: Self.single[0].cap, legend: CGMutablePath())]
         #expect(!Self.burst(from: blank, to: blank).streaks(at: 0.5).isEmpty)
@@ -82,9 +133,7 @@ struct MagicKeyBurstTests {
         let view = MagicKeyBurstView(over: NSView(), dark: dark) { _ in }
         for burst in Self.every() {
             let size = burst.plate.insetBy(dx: -MagicKeyBurstView.room, dy: -MagicKeyBurstView.room).size
-            let context = try #require(CGContext(data: nil, width: Int(size.width * 2), height: Int(size.height * 2), bitsPerComponent: 8, bytesPerRow: 0,
-                                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-            context.scaleBy(x: 2, y: 2)
+            let context = try Self.canvas(size)
             context.translateBy(x: MagicKeyBurstView.room, y: MagicKeyBurstView.room)
             var slowest = Duration.zero
             for time in stride(from: 0, to: burst.duration, by: 0.1) {
@@ -95,6 +144,13 @@ struct MagicKeyBurstTests {
             }
             #expect(slowest < .milliseconds(200), "a frame took \(slowest)")
         }
+    }
+
+    static func canvas(_ size: CGSize) throws -> CGContext {
+        let context = try #require(CGContext(data: nil, width: Int(size.width * 2), height: Int(size.height * 2), bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.scaleBy(x: 2, y: 2)
+        return context
     }
 
     static func brightestAtTheEdge(_ context: CGContext) -> UInt8 {

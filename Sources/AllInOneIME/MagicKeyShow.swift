@@ -23,8 +23,10 @@ struct MagicKeyFace: Equatable {
 
 @MainActor
 final class MagicKeyShow: ObservableObject {
-    @Published private(set) var drops: [CGFloat]?
+    @Published private(set) var moment: MagicKeyBurst.Moment?
     private(set) lazy var anchor = NSView()
+    private(set) lazy var row = MagicKeyRowLight()
+    private var last: MagicKeyBurst.Effect?
     private var view: MagicKeyBurstView?
 
     func play(_ face: MagicKeyFace) { play(from: face, to: face) }
@@ -32,11 +34,16 @@ final class MagicKeyShow: ObservableObject {
     func play(from old: MagicKeyFace, to new: MagicKeyFace) {
         guard let window = anchor.window, window.isVisible else { return }
         let scale = window.backingScaleFactor
-        let burst = MagicKeyBurst(from: old.keys(displayScale: scale), to: new.keys(displayScale: scale), changed: old != new,
-                                  calm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        let view = self.view ?? MagicKeyBurstView(over: anchor, dark: anchor.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua) { [weak self] drops in
-            self?.drops = drops
-            if drops == nil { self?.view = nil }
+        let effect = MagicKeyBurst.Effect.next(after: last), keys = new.keys(displayScale: scale)
+        let width = (keys.last?.cap.maxX ?? 0) + MagicKeyLayout.platePadding
+        let burst = MagicKeyBurst(from: old.keys(displayScale: scale), to: keys, changed: old != new,
+                                  calm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, effect: effect,
+                                  reach: row.reach(besidePlateOf: width))
+        last = effect
+        let dark = anchor.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let view = self.view ?? MagicKeyBurstView(over: anchor, row: row, dark: dark) { [weak self] moment in
+            self?.moment = moment
+            if moment == nil { self?.view = nil }
         }
         self.view = view
         view.play(burst)
@@ -50,13 +57,58 @@ struct MagicKeyStage<Keys: View>: View {
     @ViewBuilder let keys: Keys
 
     var body: some View {
-        keys.environment(\.keyDrops, show.drops).environment(\.keyChangesInBurst, true).background { Anchor(view: show.anchor) }
+        keys
+            .environment(\.keyDrops, show.moment?.drops)
+            .environment(\.keyChangesInBurst, true)
+            .background { PlacedView(view: show.anchor) }
+    }
+}
+
+struct MagicKeyWords<Words: View>: View {
+    @ObservedObject var show: MagicKeyShow
+    @ViewBuilder let words: Words
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        words.overlay {
+            if let sweep = show.moment?.sweep {
+                GeometryReader { place in
+                    Color.magicKey(MagicKeyPalette.litText)
+                        .mask { words }
+                        .mask { light(sweep, before: place.frame(in: .named(MagicKeyRowSpace.name)).minX, width: place.size.width) }
+                        .shadow(color: scheme == .dark ? Color.magicKey(MagicKeyPalette.litTextGlow) : .clear, radius: 4)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
     }
 
-    private struct Anchor: NSViewRepresentable {
-        let view: NSView
-
-        func makeNSView(context: Context) -> NSView { view }
-        func updateNSView(_ view: NSView, context: Context) {}
+    private func light(_ sweep: MagicKeyBurst.Sweep, before start: CGFloat, width: CGFloat) -> LinearGradient {
+        let first = sweep.stops.first?.offset ?? 0, length = max((sweep.stops.last?.offset ?? 0) - first, 1), from = sweep.front + first - start
+        let stops = sweep.stops.map { Gradient.Stop(color: .black.opacity($0.strength), location: ($0.offset - first) / length) }
+        return LinearGradient(stops: stops, startPoint: UnitPoint(x: from / max(width, 1), y: 0.5), endPoint: UnitPoint(x: (from + length) / max(width, 1), y: 0.5))
     }
+}
+
+private enum MagicKeyRowSpace {
+    static let name = "magicKeyRow"
+}
+
+extension View {
+    func magicKeyRowLight(_ show: MagicKeyShow) -> some View {
+        background {
+            PlacedView(view: show.row)
+                .padding(.horizontal, -MagicKeyRowLight.overhang.width)
+                .padding(.vertical, -MagicKeyRowLight.overhang.height)
+        }
+        .coordinateSpace(.named(MagicKeyRowSpace.name))
+    }
+}
+
+private struct PlacedView: NSViewRepresentable {
+    let view: NSView
+
+    func makeNSView(context: Context) -> NSView { view }
+    func updateNSView(_ view: NSView, context: Context) {}
 }

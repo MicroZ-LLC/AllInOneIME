@@ -11,6 +11,7 @@ struct MagicKeyBurstPalette {
     private static let white = MagicKeyPalette.RGB(hex: 0xFFFFFF)
     private var lavender: MagicKeyPalette.RGB { MagicKeyPalette.RGB(hex: dark ? 0xA99EFF : 0x6A5BE6) }
     var aura: MagicKeyPalette.RGB { MagicKeyPalette.RGB(hex: dark ? 0x9D92FF : 0x8F7CFF) }
+    var beamTip: MagicKeyPalette.RGB { MagicKeyPalette.RGB(hex: dark ? 0xF4F1FF : 0x8072EE) }
     var halo: MagicKeyPalette.RGB { MagicKeyPalette.RGB(hex: dark ? 0xB8ADFF : 0x8F7CFF) }
 
     func ink(heat: Double) -> MagicKeyPalette.RGB {
@@ -37,6 +38,11 @@ struct MagicKeyBurstPalette {
             return hue(share).cgColor(floor + (1 - floor) * pow(0.5 + 0.5 * cos((share - 0.5) * 2 * .pi), 1.4))
         }
     }
+}
+
+extension MagicKeyPalette {
+    public static func litText(dark: Bool) -> RGB { MagicKeyBurstPalette(dark: dark).ink(heat: 1) }
+    public static func litTextGlow(dark: Bool) -> RGB { MagicKeyBurstPalette(dark: dark).halo }
 }
 
 extension MagicKeyPalette.RGB {

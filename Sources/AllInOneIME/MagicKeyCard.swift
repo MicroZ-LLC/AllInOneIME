@@ -70,8 +70,9 @@ struct MagicKeyCard: View {
     private var card: some View {
         HStack(alignment: .center, spacing: MagicKeyLayout.cardGap) {
             bigKey.fixedSize()
-            summary
+            MagicKeyWords(show: show) { summary }
         }
+        .magicKeyRowLight(show)
     }
 
     private var bigKey: some View {
