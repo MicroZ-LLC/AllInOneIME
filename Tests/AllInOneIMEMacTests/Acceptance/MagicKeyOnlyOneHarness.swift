@@ -398,7 +398,7 @@ enum OnlyOneChild {
             MagicChordStatus.shared.check = check
             return Form { MagicKeyCard(model: model) }.formStyle(.grouped)
         }
-        let size = NSSize(width: 720, height: 150)
+        let size = NSSize(width: 720, height: 220)
         for (state, chord, check) in [("character", nil, nil), ("combination", optionF5, nil), ("taken", optionF5, .taken([spotlight]))]
             as [(String, KeyShortcut?, MagicChordCheck?)] {
             emit("card.\(state)Shows", try followsTheCharacter { picture(try card($0, chord, check), size: size) })

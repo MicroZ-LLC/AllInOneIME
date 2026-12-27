@@ -13,7 +13,7 @@ struct MagicKeyCardWiringAcceptanceTests {
 
     @Test func noSixtyPointKeyAndNoLiteralKeyHeightsRemain() throws {
         let card = try Self.card().components(separatedBy: "\n").filter { !$0.contains(".font(.system(size:") }.joined(separator: "\n")
-        for old in ["size: 60", "keySize: 60", "height: 52)", "height: 22)", "size: 22,"] {
+        for old in ["size: 60", "keySize: 60", "height: 52)", "height: 72)", "size: 72", "height: 22)", "size: 22,"] {
             #expect(!card.contains(old), "MagicKeyCard.swift still says \"\(old)\"")
         }
     }
@@ -43,6 +43,14 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(name.lowerBound < help.lowerBound && help.lowerBound < change.lowerBound, "\(row)")
         #expect(card.contains("SettingsSpot.magicKey.help"), "the help isn't the magic key's own")
         #expect(card.contains("lit: true"), "the magic key's block isn't lit")
+    }
+
+    @Test func theKeyStandsInItsLightWithNoPlateAroundIt() throws {
+        let card = try Self.card()
+        #expect(!card.contains("keyboardFrame"), "the keyboard plate is still drawn")
+        let keys = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "private var card", in: card)))
+        let beam = try #require(keys.range(of: "MagicKeyBeam("), "no beam of light: \(keys)")
+        #expect(keys[..<beam.lowerBound].contains("bigKey"), "the beam isn't the key's: \(keys)")
     }
 
     @Test func theTakenCardHasTheWarningTriangleThenOnePrimaryText() throws {
