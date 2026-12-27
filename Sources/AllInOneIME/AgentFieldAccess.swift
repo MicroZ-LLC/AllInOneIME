@@ -20,8 +20,8 @@ struct AgentFieldReaders: Sendable {
         AllInOneIMEInputController.activeController?.composer.isComposing == true || CandidatePanel.shared.isShowing
     }
     var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
-    var usedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.wasLastUsed([.button, .key], within: $0) }
-    var pressedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.wasLastUsed([.press, .key], within: $0) }
+    var usedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.used([.button, .key], within: $0) }
+    var pressedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.used([.press, .key], within: $0) }
     var now: @MainActor () -> Date = { Date() }
     var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
 
