@@ -75,7 +75,7 @@ struct MagicKeyWords<Words: View>: View {
             if let sweeps = show.moment?.sweeps, !sweeps.isEmpty {
                 GeometryReader { place in
                     Color.magicKey { MagicKeyPalette.litText(dark: $0) }
-                        .mask { words.environment(\.isLightOnWords, true) }
+                        .mask { words.environment(\.isLightOnWords, true).buttonStyle(UnlitButtonStyle()) }
                         .mask {
                             ZStack {
                                 ForEach(sweeps.indices, id: \.self) { index in
@@ -96,6 +96,10 @@ struct MagicKeyWords<Words: View>: View {
         let stops = sweep.stops.map { Gradient.Stop(color: .black.opacity($0.strength), location: ($0.offset - first) / length) }
         return LinearGradient(stops: stops, startPoint: UnitPoint(x: from / max(width, 1), y: 0.5), endPoint: UnitPoint(x: (from + length) / max(width, 1), y: 0.5))
     }
+}
+
+private struct UnlitButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.hidden() }
 }
 
 private struct PageMagicKeyShow: EnvironmentKey {
