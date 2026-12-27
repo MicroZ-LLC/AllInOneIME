@@ -259,6 +259,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func keepOnTheirWay(_ events: [AgentWatch.Event]) {
         for case let .done(task, session) in events {
+            if task.toldTurn != nil { letGo(task.id) }
             onTheirWay.tasks.removeAll { $0.id == task.id }
             onTheirWay.add(task)
             titles[task.id] = session.endedTitle(asked: task.prompt)
@@ -267,11 +268,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         save()
     }
 
+    private func letGo(_ id: String) {
+        keeper.letGo(id)
+        save(putIn: putIn.filter { $0 != id })
+    }
+
     private func ended(_ task: AgentWatch.Task, _ session: AgentSession) async {
-        if task.toldTurn != nil {
-            keeper.letGo(task.id)
-            save(putIn: putIn.filter { $0 != task.id })
-        }
         let title = session.endedTitle(asked: task.prompt)
         let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {

@@ -152,6 +152,12 @@ struct AgentMonitorTests {
         #expect(report["whenNotAnswered"] == "Which Friday?" && report["timedOut"] == nil, "a question nobody answered yet doesn't go in: \(report)")
     }
 
+    @Test func aQuestionAnsweredByTheTimeAnotherTaskEndsIsNotPutInItsBox() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-answered-among-others")
+        #expect(report["whileTheBoxHoldsText"] == "done: my own", "the question isn't waiting for its box: \(report)")
+        #expect(report["written"] == "A:Lunch at noon." && report["told"] == "done: See you on Friday." && report["timedOut"] == nil, "a question goes in after its answer: \(report)")
+    }
+
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-forgets")
         #expect(report["saved"] == "2" && report["savedSameDay"] == "2", "forgotten too early: \(report)")
@@ -214,6 +220,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-question": repliedWithAQuestion()
             case "agent-monitor-question-in-box": questionForABox()
             case "agent-monitor-answered-first": answeredFirst()
+            case "agent-monitor-answered-among-others": answeredAmongOthers()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
             case "agent-monitor-off-for-a-day": offForADay()
@@ -329,16 +336,18 @@ enum AgentMonitorHarness {
             withExtendedLifetime(monitor) {}
         }
 
-        static func asked(_ id: String, with keeper: AgentReturnKeeper) -> AgentMonitor? {
+        static func asked(_ id: String, with keeper: AgentReturnKeeper) -> AgentMonitor? { asked([id], with: keeper) }
+
+        static func asked(_ ids: [String], with keeper: AgentReturnKeeper) -> AgentMonitor? {
             let round = AgentReturnRound.self
             guard let place = AgentPlace(app: round.slack, place: round.ann, pane: .chat("D024BE91L", in: "T024BE7LD")) else { return nil }
             keeper.interval = 60
             keeper.readers.secureInput = { false }
             let monitor = AgentMonitor(host: host, keeper: keeper)
-            start([id], with: monitor)
-            keeper.began(id, at: place, in: FieldIdentity(element: "A" as CFString))
+            start(ids, with: monitor)
+            for id in ids { keeper.began(id, at: place, in: FieldIdentity(element: "A" as CFString)) }
             round.wait { await keeper.look() }
-            end([(id, "done")])
+            end(ids.map { ($0, "done") })
             return monitor
         }
 
@@ -762,6 +771,23 @@ enum AgentMonitorHarness {
             round.wait { for _ in 0..<3 { await open.look() } }
             round.say("whenNotAnswered", free.text("A"))
             withExtendedLifetime((monitor, other)) {}
+        }
+
+        static func answeredAmongOthers() {
+            let (round, other, id) = (AgentReturnRound.self, "aaaaaaa1", "aaaaaaa2")
+            let (keeper, box) = keeperOfOneBox()
+            guard let monitor = asked([other, id], with: keeper) else { return round.say("place", "none") }
+            box.set("A", round.ann, text: "my own")
+            say(id, "Which Friday?", turn: "t1", with: [AgentSession(id: other, sessionId: other, state: "working")])
+            poll(monitor, untilTold: 1)
+            round.say("whileTheBoxHoldsText", "\(titles): \(box.text("A"))")
+            told = []
+            end([(other, "done")], reply: "Lunch at noon.")
+            say(id, "See you on Friday.", turn: "t2", state: "done", with: [AgentSession(id: other, sessionId: other, state: "done")])
+            box.set("A", round.ann)
+            poll(monitor, untilTold: 1)
+            round.say("written", box.written)
+            round.say("told", bodies)
         }
 
         static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {
