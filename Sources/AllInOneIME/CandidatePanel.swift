@@ -165,7 +165,7 @@ final class CandidatePanel: NSPanel {
     func hide() {
         guard isShowing else { return }
         placed = nil
-        KeptCommandPanel.shared.hide()
+        dropCommandPanel()
         view.minimumWidth = 0
         view.panelHidden()
         _ = CandidateView.chatLook?.mouse(view, nil)

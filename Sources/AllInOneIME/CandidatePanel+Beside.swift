@@ -135,6 +135,11 @@ extension CandidatePanel {
         return shown == placement(of: kept.panel.view, at: anchor).frame
     }
 
+    func dropCommandPanel() {
+        KeptCommandPanel.shared.hide()
+        if view.model.commandPanel != nil { view.model.commandPanel = nil }
+    }
+
     func settleCommandPanel(opened: Bool) {
         let kept = KeptCommandPanel.shared
         guard view.model.commandPanel != nil else { return kept.hide() }

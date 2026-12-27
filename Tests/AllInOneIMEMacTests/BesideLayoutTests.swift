@@ -41,6 +41,12 @@ struct BesideLayoutTests {
         #expect(placed?.minY == list.maxY + 8, "\(String(describing: placed))")
     }
 
+    @Test func aPreviewThatWouldCoverTheCaretsLineIsNotShown() {
+        let command = CGRect(x: 100, y: 204, width: 600, height: 90), list = CGRect(x: 708, y: 204, width: 320, height: 640)
+        let placed = BesideLayout.preview(of: list, beside: Self.kept(command, above: true), visible: Self.screen) { _ in CGSize(width: 200, height: 100) }
+        #expect(placed == nil, "\(String(describing: placed))")
+    }
+
     @Test func withNoRoomBesideOrUnderItIsOverTheCaretNotOnIt() {
         let command = CGRect(x: 250, y: 100, width: 950, height: 200), placed = Self.list(beside: command)
         #expect(placed.edge == .above && placed.frame.minY == Self.caret(of: command, above: false).maxY + 8, "\(placed)")

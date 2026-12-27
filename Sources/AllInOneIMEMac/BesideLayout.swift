@@ -68,8 +68,7 @@ public enum BesideLayout {
         let size = CGSize(width: min(wanted.width, list.width), height: wanted.height)
         let under = CGRect(origin: CGPoint(x: list.minX, y: list.minY - gap - size.height), size: size)
         let over = CGRect(origin: CGPoint(x: list.minX, y: list.maxY + gap), size: size)
-        let fitting = [under, over].filter { visible.contains($0) && !$0.intersects(kept.command) }
-        return fitting.first(where: kept.leavesCaretsLineClear) ?? fitting.first
+        return [under, over].first { visible.contains($0) && !$0.intersects(kept.command) && kept.leavesCaretsLineClear($0) }
     }
 
     public static func image(_ size: CGSize, inset: CGFloat, list: CGRect, beside kept: Kept, visible: CGRect) -> (image: CGSize, frame: CGRect)? {
