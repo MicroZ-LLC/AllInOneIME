@@ -14,15 +14,16 @@ struct PanelBlockTests {
         }
         for strong in [true, false] {
             let row = PanelLight.chosenFill(dark: dark, strong: strong)
+            #expect(MagicKeyPalette.contrast(PanelLight.chosenQuiet(dark: dark, strong: strong), row) >= 4.5)
             #expect(MagicKeyPalette.contrast(ink.onChosenRow(row), row) >= 4.5)
         }
     }
 
     @Test(arguments: [true, false]) func theWordsBesideTheCaretsLightRead(dark: Bool) {
         let light: PanelLight.Ground = dark ? .dark : .light, reach = PanelLight.Reach.beforeTitle, beam = PanelBeam()
-        let scale = 18 / PanelBeam.caretHeight * 1.3, grounds = PanelBlockGround.comesBack.behindText(dark: dark, seesThrough: true)
+        let scale = PanelBeam.scale(caretHeight: 18), grounds = PanelBlockGround.comesBack.behindText(dark: dark, seesThrough: true)
         for x in stride(from: 17.0, through: 160, by: 4) {
-            let brightness = beam.brightness(x: x / (scale * reach.length), y: 9 / scale) * light.share * reach.strength * PanelLight.shareUnderTitle
+            let brightness = beam.brightness(x: x / (scale * reach.length), y: 0) * light.share * reach.strength * PanelLight.shareUnderTitle
             for ground in PanelGround.layer(light.near, brightness, over: grounds) {
                 #expect(MagicKeyPalette.contrast(PanelBlockGround.heading(dark: dark), ground) >= 4.5, "\(x) pt after the caret")
             }

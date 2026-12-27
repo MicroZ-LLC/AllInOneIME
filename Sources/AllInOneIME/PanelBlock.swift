@@ -123,7 +123,7 @@ struct PanelInk: ViewModifier {
     }
 
     private var chosenColor: Color {
-        let plain = tone == .plain ? PanelLight.chosenInk : PanelLight.chosenQuiet(dark: scheme == .dark)
+        let plain = tone == .plain ? PanelLight.chosenInk : PanelLight.chosenQuiet(dark: scheme == .dark, strong: CandidateView.increasesContrast)
         return Color(nsColor: NSColor(tone.block?.onChosenRow(Self.chosenGround(scheme)) ?? plain))
     }
 }

@@ -65,6 +65,7 @@ struct RemindersWidget: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .help([reminder.title, due].compactMap(\.self).joined(separator: "\n"))
             .accessibilityLabel(reminder.title + (due.map { tr("，", ", ", key: "panel.clauseSeparator") + $0 } ?? ""))
             .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
         }
@@ -169,19 +170,9 @@ struct CommandHintLine: View {
 }
 
 extension FloatingPanel {
-    var counts: String {
-        var reminderCount = 0, more = false
-        if case let .list(items) = reminders {
-            reminderCount = items.count
-            more = items.count >= Self.reminderReadLimit
-        }
-        var running = 0, waiting = 0
-        if case let .list(rows) = tasks {
-            running = rows.filter { $0.progress == .working }.count
-            waiting = rows.filter { $0.progress == .needsYou }.count
-        }
-        return DashboardText.counts(reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
-                                    language: UIText.language)
+    var reminderCount: String {
+        guard case let .list(items) = reminders else { return "" }
+        return DashboardText.counts(reminders: items.count, moreReminders: items.count >= Self.reminderReadLimit, running: 0, language: UIText.language)
     }
 
     func due(_ reminder: RemindersBridge.Reminder) -> String? {

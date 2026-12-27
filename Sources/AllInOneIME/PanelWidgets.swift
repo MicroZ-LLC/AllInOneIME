@@ -97,7 +97,7 @@ struct FloatingPanelView: View {
                 Text(headline.then).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).lineLimit(1)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityValue(panel.counts)
+            .accessibilityValue(panel.reminderCount)
             Button { panel.refresh() } label: {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet)
