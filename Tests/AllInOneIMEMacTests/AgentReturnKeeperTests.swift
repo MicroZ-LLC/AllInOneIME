@@ -178,9 +178,11 @@ struct AgentReturnKeeperTests {
         #expect(report["back"] == "" && report["watching"] == "false", "it goes into the chat the typing began in: \(report)")
     }
 
-    @Test func typingInAnotherAppDoesNotHoldTheResultBack() throws {
-        let report = try ControllerOffMainChild.run("agent-typing-elsewhere")
-        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
+    @Test(arguments: ["agent-let-go-while-asked", "agent-let-go-at-last"])
+    func aReplyLetGoWhileItsBoxIsLookedAtDoesNotGoIn(way: String) throws {
+        let report = try ControllerOffMainChild.run(way)
+        #expect(report["asked"] == "true" && report["written"] == "" && report["outcome"] == "settled", "a question goes in after its answer: \(report)")
+        #expect(report["listed"] == "none" && report["watching"] == "false" && report["timedOut"] == nil, "\(report)")
     }
 
     @Test func aKeyWhoseTextTheBoxDoesNotTellYetKeepsTheBoxForTheUser() throws {
@@ -212,8 +214,6 @@ struct AgentReturnKeeperTests {
         #expect(report["bothEmpty"] == "taken", "\(report)")
         #expect(report["firstUnreadable"] == "notNow" && report["firstWithWords"] == "notNow", "the user's words are written over: \(report)")
         #expect(report["lastUnreadable"] == "notNow" && report["lastWithWords"] == "notNow", "\(report)")
-        #expect(report["broughtInFront"] == "notNow", "what is typed in Slack while the box is read behind is written over: \(report)")
-        #expect(report["typedElsewhere"] == "taken", "\(report)")
     }
 
     @Test func aSelectionNoTextCanHaveIsNotRead() throws {
@@ -354,11 +354,7 @@ enum AgentReturnHarness {
         static let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")
         static let general = FieldPlace(window: "general (Channel) - Team - Slack", label: "Message #general")
         static let boxes = AgentBoxes()
-        static let inFront = Locked<String?>(initialState: slack)
-        static var front: String? {
-            get { inFront.withLock { $0 } }
-            set { inFront.withLock { $0 = newValue } }
-        }
+        static var front: String? = slack
         static let keeper = AgentReturnKeeper()
         static var filled = 0
         static var settled = ""
@@ -416,14 +412,14 @@ enum AgentReturnHarness {
             if way == "agent-result" { return AgentResultRound.run() }
             if way == "agent-folder" { return start(refusing: "*/" + FileManager.default.homeDirectoryForCurrentUser.lastPathComponent) }
             if way == "agent-untrusted" { return start(refusing: "*") }
-            let (boxes, pressed, lastUse, lastPress, inFront) = (boxes, pressed, lastUse, lastPress, inFront)
+            let (boxes, pressed, lastUse, lastPress) = (boxes, pressed, lastUse, lastPress)
             keeper.interval = way == "agent-expired" ? 0.05 : 60
             let boxesSettle = ["agent-address-ahead", "agent-left-opening", "agent-quick"].contains { way.hasPrefix($0) }
             keeper.boxes = AgentBoxesSeen(settling: boxesSettle ? 0.4 : 0)
             keeper.readers = AgentFieldReaders(focused: { _ in boxes.focused }, read: { boxes.read($0, app: $1, inFront: $2) },
                                                text: { boxes.lastText($0) }, write: { boxes.write($0, $1) },
                                                end: { boxes.end($1) }, moveCaret: { boxes.moveCaret($0, to: $1) }, frontmost: { front },
-                                               isInFront: { app in inFront.withLock { $0 == app } }, composing: { false }, insertsOnReturn: { inserting }, secureInput: { false },
+                                               composing: { false }, insertsOnReturn: { inserting }, secureInput: { false },
                                                usedWithin: { seconds in pressed.withLock { $0 } || lastUse.withLock { $0 < seconds } },
                                                pressedWithin: { seconds in
                                                    lastPress.withLock { ProcessInfo.processInfo.systemUptime - $0 < seconds }
@@ -452,7 +448,7 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             switch way {
             case "agent-behind": behind()
-            case "agent-typing-elsewhere": typingElsewhere()
+            case "agent-let-go-while-asked", "agent-let-go-at-last": letGo(atLast: way == "agent-let-go-at-last")
             case "agent-lines": lines()
             case "agent-other-chat": otherChat()
             case "agent-address-ahead": addressAhead()
@@ -556,15 +552,6 @@ enum AgentReturnHarness {
                 let access = AgentFieldReaders(read: { _, _, _ in now },
                                                text: { _ in last }, write: { _, _ in true }, usedWithin: { _ in false })
                 say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0))
-            }
-            let behind = AgentField(app: slack, place: ann, text: "", inFront: false)
-            for (name, comesInFront) in [("typedElsewhere", false), ("broughtInFront", true)] {
-                let isInFront = Locked(initialState: false)
-                let access = AgentFieldReaders(read: { _, _, _ in behind }, text: { _ in
-                    isInFront.withLock { $0 = comesInFront }
-                    return ""
-                }, write: { _, _ in true }, isInFront: { _ in isInFront.withLock { $0 } }, usedWithin: { _ in true })
-                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: behind, at: 0))
             }
             let ranges = [CFRange(location: 3, length: 2), CFRange(location: -1, length: 2), CFRange(location: 3, length: -1),
                           CFRange(location: .max, length: 1)]
@@ -777,12 +764,21 @@ enum AgentReturnHarness {
             say("caret", boxes.caret("A"))
         }
 
-        static func typingElsewhere() {
-            front = "com.apple.Safari"
-            pressed.withLock { $0 = true }
+        static func letGo(atLast: Bool) {
+            let asked = Locked(initialState: false)
+            keeper.isStillTheLastWord = { id in
+                if atLast {
+                    boxes.typeAfterNextText("") { DispatchQueue.main.sync { MainActor.assumeIsolated { keeper.letGo(id) } } }
+                } else {
+                    try? await Task.sleep(for: .milliseconds(20))
+                    keeper.letGo(id)
+                }
+                asked.withLock { $0 = true }
+                return true
+            }
             end()
+            say("asked", asked.withLock { $0 })
             say("written", boxes.written)
-            pressed.withLock { $0 = false }
         }
 
         static func lines() {

@@ -25,6 +25,7 @@ final class AgentReturnKeeper {
     private var caretsToPlace: [PutIn] = []
     private var looking: Task<Void, Never>?
     private var lookingAgain: Task<Void, Never>?
+    private var putting: (id: String, writing: Task<(AgentFieldReaders.Writing, hasFocus: Bool), Never>)?
     private var timer: Timer?
     private var keysTyped = 0
     private var lastReturn = -TimeInterval.infinity
@@ -93,6 +94,7 @@ final class AgentReturnKeeper {
 
     func letGo(_ id: String) {
         returns.letGo(id)
+        if putting?.id == id { putting?.writing.cancel() }
         (fields[id], repliesAsTold[id], shown[id]) = (nil, nil, nil)
     }
 
@@ -251,11 +253,9 @@ final class AgentReturnKeeper {
         let start = ProcessInfo.processInfo.systemUptime
         guard let isTheLastWord = await isStillTheLastWord(draft.id) else { return }
         guard isTheLastWord else { return letGo(draft.id) }
+        guard holds(draft.id) else { return }
         guard !readers.secureInput() else { return lookAgainSoon() }
-        let access = readers
-        let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
-            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
-        }.value
+        let (writing, hasFocus) = await write(draft, in: seen, at: start)
         guard writing != .notNow else { return lookAgainSoon() }
         let wrote = writing == .taken
         returns.put(draft, wrote: wrote, seen: false)
@@ -264,6 +264,16 @@ final class AgentReturnKeeper {
             await follow(draft.text, in: seen, since: start)
         }
         log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))")
+    }
+
+    private func write(_ draft: AgentReturns.Draft, in seen: Seen, at start: TimeInterval) async -> (AgentFieldReaders.Writing, hasFocus: Bool) {
+        let access = readers
+        let writing = Task.detached(priority: .userInitiated) {
+            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), hasFocus: access.hasFocus(seen.field, in: seen.told.app))
+        }
+        putting = (draft.id, writing)
+        defer { putting = nil }
+        return await writing.value
     }
 
     static let quiet: TimeInterval = 0.5
