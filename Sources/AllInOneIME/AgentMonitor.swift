@@ -205,6 +205,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func poll() {
         guard !polling, !watch.isEmpty else { return }
         polling = true
+        timer?.invalidate()
+        timer = nil
         Task { [claude] in
             defer {
                 self.polling = false
