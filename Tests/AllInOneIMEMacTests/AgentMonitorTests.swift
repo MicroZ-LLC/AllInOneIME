@@ -108,6 +108,8 @@ struct AgentMonitorTests {
         #expect(report["lost"] == "closed", "it shows in another chat than the one it was asked in: \(report)")
         #expect(report["hidden"] == "closed com.apple.Notes ann@example.com: Ask ann@example.com.", "\(report)")
         #expect(report["worksAgain"] == "closed", "the answer before last shows as the result: \(report)")
+        #expect(report["stillAmongTheLast"] == "Ask ann@example.com." && report["noLongerAmongThem"] == "Ask [EMAIL_1].",
+                "what was hidden is kept for longer than the last 30 tasks: \(report)")
     }
 
     @Test func terminalDoesNotOpenOverWhatTheUserWentOnTo() throws {
@@ -588,6 +590,11 @@ enum AgentMonitorHarness {
                 list(sessions.map { $0.name == "again" ? AgentSession(id: $0.shortID, sessionId: $0.sessionId, name: "again", state: "working") : $0 })
                 now += 60
             }
+            mark([("aaaaaaa4", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            mark((1..<AgentTaskList.limit).map { ("later\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
+            AgentReturnRound.say("stillAmongTheLast", spots.restore("Ask [EMAIL_1].", of: "aaaaaaa4"))
+            mark([("oneMore", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            AgentReturnRound.say("noLongerAmongThem", spots.restore("Ask [EMAIL_1].", of: "aaaaaaa4"))
         }
 
         static func opensTerminal(_ meanwhile: @escaping @Sendable () -> Void) -> @Sendable (

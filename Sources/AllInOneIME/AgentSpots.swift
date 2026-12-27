@@ -104,7 +104,10 @@ final class AgentSpots {
     }
 
     private func keep(_ spot: AgentSpot, for id: String) {
-        marked = (marked.filter { $0.id != id } + [Marked(id: id, spot: spot)]).suffix(AgentTaskList.limit)
+        let all = marked.filter { $0.id != id } + [Marked(id: id, spot: spot)]
+        marked = all.suffix(AgentTaskList.limit)
+        let forgotten = Set(all.dropLast(AgentTaskList.limit).map(\.id))
+        hidden.removeAll { forgotten.contains($0.id) }
         let kept = marked.map { Kept(id: $0.id, app: $0.spot.app, pane: $0.spot.pane) }
         if let data = try? JSONEncoder().encode(kept) { readers.store(data) }
         NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: self)
