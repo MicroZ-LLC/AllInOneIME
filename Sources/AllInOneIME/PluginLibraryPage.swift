@@ -231,6 +231,7 @@ struct PluginLibraryPage<Suggestions: View, Extensions: View>: View {
             }
             .onAppear { reveal(proxy) }
             .onChange(of: tab) { reveal(proxy) }
+            .onChange(of: model.spot) { if model.spot != nil { reveal(proxy) } }
         }
     }
 

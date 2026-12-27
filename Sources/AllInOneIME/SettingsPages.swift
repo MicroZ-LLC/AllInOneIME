@@ -53,12 +53,16 @@ extension SettingsView {
 
 extension SettingsModel {
     func shows(_ spot: SettingsSpot) -> Bool {
-        !spot.isTucked(config) || self.spot == spot || untucked.contains(spot)
+        !spot.isTucked(config) || untucked.contains(spot)
     }
 
     func tuckAgain() {
-        let shown = Set(SettingsSpot.allCases.filter { !$0.isTucked(config) })
+        let shown = Set(SettingsSpot.allCases.filter { !$0.isTucked(config) || $0 == spot })
         if untucked != shown { untucked = shown }
+    }
+
+    func keepShown(_ spot: SettingsSpot?) {
+        if let spot, !untucked.contains(spot) { untucked.insert(spot) }
     }
 }
 

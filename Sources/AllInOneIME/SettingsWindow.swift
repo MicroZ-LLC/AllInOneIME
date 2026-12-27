@@ -82,7 +82,7 @@ final class SettingsModel: ObservableObject {
     typealias TestStatus = SettingsStore.TestStatus
 
     var configURL: URL { store.configURL }
-    @Published var spot: SettingsSpot?
+    @Published var spot: SettingsSpot? { didSet { keepShown(spot) } }
     @Published var expandedLists: Set<CollapsedRows.Kind> = []
     @Published var untucked: Set<SettingsSpot> = []
     @Published var aiPicker = AIPickerState(chosen: .provider(.hosted), groups: [])
@@ -810,18 +810,24 @@ struct SettingsView: View {
                 }
             }
             .settingsRow(.inputLanguages, shown: model.spot)
-            ForEach(LanguagePack.catalog) { pack in packRow(pack) }
-            CodeInputRow(model: model)
-            if Features.voiceInput { VoiceInputRows(model: model) }
+            .disabled(!model.canSave)
+            Group {
+                ForEach(LanguagePack.catalog) { pack in packRow(pack) }
+                CodeInputRow(model: model)
+                if Features.voiceInput { VoiceInputRows(model: model) }
+            }
+            .disabled(!model.canSave)
             ForEach(model.config.inputs.filter { Self.hasOptions($0, model.config) }, id: \.self) { input in
                 InputLinkRow(input: input, config: model.config) { openLanguage(input) }
             }
-            switchKeyRow
-            CandidatePanelRows(model: model, rows: .layout)
+            Group {
+                switchKeyRow
+                CandidatePanelRows(model: model, rows: .layout)
+            }
+            .disabled(!model.canSave)
         } header: {
             SectionTitle(tr("打字", "Typing", key: "settings.typing"), icon: CommandIcons.input)
         }
-        .disabled(!model.canSave)
     }
 
     private func codeChip(_ coding: String) -> some View {
@@ -1453,14 +1459,15 @@ struct SettingsView: View {
         .onChange(of: model.config.typeOutVaries) { model.save() }
         .onChange(of: model.config.typeOutMistakes) { model.save() }
         .onChange(of: model.config.switchKey) { model.save() }
+        .onChange(of: model.config.textReplacements) { model.save() }
         .onChange(of: model.config.findRaycastScripts) {
             model.save()
             model.refreshExtensionsInBackground(discover: model.config.findRaycastScripts)
         }
         .onChange(of: page) {
-            model.tuckAgain()
             if page == .commands { model.refreshExtensionsInBackground(discover: true) }
             if let spot = model.spot, spot.destination != page { model.spot = nil }
+            model.tuckAgain()
             model.collapseLists()
         }
         .onChange(of: model.config.customCommands) { model.refreshExtensionsInBackground() }
