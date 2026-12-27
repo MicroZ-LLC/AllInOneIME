@@ -41,6 +41,9 @@ The general exceptions, the same for every feature:
   terminal for reads. No autocomplete, no suggestion rows, and nothing copied there goes into clipboard history.
 - **The input method's own windows** (Settings, the AI conversation): never read for context.
 - **Apps with No AI** (a per-app setting, below): typing and the commands without AI work; nothing goes to the AI.
+- **The first key after the input method restarts** (an update). It arrives from about 0.3 s after the start, with the
+  Accessibility permission: tested in TextEdit, Chrome and Terminal, by design in other apps. A key pressed earlier, the
+  first one after a crash, or the first one without the permission goes into the field as plain text.
 
 ## Reading the conversation or the window
 
