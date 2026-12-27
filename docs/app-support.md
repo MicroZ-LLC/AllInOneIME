@@ -208,7 +208,8 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   `⏎` and `Tab` put it in the way text from the clipboard history goes in. In a terminal several lines are pasted, so that
   nothing runs by itself. Run on screen on 2026-12-27 in TextEdit, Chrome 159, VS Code and Slack (a direct message and a thread,
   where the result went into its box and no small box showed), and in TextEdit and Slack after a restart of the input method too;
-  the other apps by code. A page that puts another text field in the place of the one you asked in, as a web chat may when you
+  in Teams (its web page in Chrome) and Lark 8.12.7 with the same chat still open. The other apps by code. In Teams and Lark another
+  chat opened meanwhile stays open: the small box shows there. A page that puts another text field in the place of the one you asked in, as a web chat may when you
   open another chat, gets the small box at that field: look where you are before you press `⏎`.
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
