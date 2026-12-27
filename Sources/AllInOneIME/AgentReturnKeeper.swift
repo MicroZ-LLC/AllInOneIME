@@ -12,6 +12,7 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
+    var isStillTheLastWord: @MainActor (_ id: String) async -> Bool = { _ in true }
     private(set) var shown: [String: AgentTaskReturn] = [:] {
         didSet {
             if shown != oldValue { NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: self) }
@@ -85,7 +86,16 @@ final class AgentReturnKeeper {
         }
     }
 
+    func recall(putIn ids: [String]) {
+        shown.merge(ids.map { ($0, AgentTaskReturn.putIn) }) { current, _ in current }
+    }
+
     func holds(_ id: String) -> Bool { returns.ids.contains(id) }
+
+    func letGo(_ id: String) {
+        returns.letGo(id)
+        (fields[id], repliesAsTold[id], shown[id]) = (nil, nil, nil)
+    }
 
     func show(_ hidden: Redaction, inReplyOf id: String) { self.hidden[id] = hidden }
 
@@ -242,8 +252,9 @@ final class AgentReturnKeeper {
             if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }
-        guard !readers.secureInput() else { return lookAgainSoon() }
         let start = ProcessInfo.processInfo.systemUptime
+        guard await isStillTheLastWord(draft.id) else { return letGo(draft.id) }
+        guard !readers.secureInput() else { return lookAgainSoon() }
         let access = readers
         let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
             (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
@@ -302,7 +313,7 @@ final class AgentReturnKeeper {
     private func forgetOthers() {
         let givenUp = Set(returns.takeGivenUp().map(\.id))
         for id in fields.keys where !returns.ids.contains(id) || returns.isPut(id) {
-            shown[id] = repliesAsTold[id] == nil || givenUp.contains(id) ? nil : .putIn
+            shown[id] = repliesAsTold[id] == nil || givenUp.contains(id) ? nil : shown[id]?.putIn
             if let reply = repliesAsTold[id] { settled(id, givenUp.contains(id) ? reply : nil) }
         }
         fields = fields.filter { returns.ids.contains($0.key) }

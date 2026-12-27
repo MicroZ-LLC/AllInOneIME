@@ -42,11 +42,13 @@ public enum PanelLight {
     }
     public static let chosenInk = RGB(hex: 0x16171F)
     public static let chosenKeycap = RGB(hex: 0x35325C)
-    public static func chosenQuiet(dark: Bool) -> RGB {
-        MagicKeyPalette.legible(RGB(hex: 0x5A5B69), on: [chosenFill(dark: dark)], minimum: PanelGround.chosenContrast, dark: false)
+    public static func chosenQuiet(dark: Bool, strong: Bool = false) -> RGB {
+        strong ? chosenInk : MagicKeyPalette.legible(RGB(hex: 0x5A5B69), on: [chosenFill(dark: dark)], minimum: PanelGround.chosenContrast, dark: false)
     }
 
     public static let hover = (dark: 0.09, light: 0.05)
+
+    public static let shareUnderTitle = 0.4
 
     public static let glide = 0.19
     public static let pulse = 0.45
@@ -64,6 +66,7 @@ public enum PanelLight {
         public static let suggesting = Reach(strength: 0.15, length: 0.6)
         public static let amongText = Reach(strength: 0.35, length: 0.38)
         public static let beforeHint = Reach(strength: 0.12, length: 0.38)
+        public static let beforeTitle = Reach(strength: 0.8, length: 0.62)
     }
 
     public enum AfterCaret: Sendable {
@@ -84,6 +87,8 @@ public struct PanelBeam: Sendable {
     public static let lead = 39.0
     public static let length = 290.0
     public static let height = 170.0
+
+    public static func scale(caretHeight: Double) -> Double { caretHeight / Self.caretHeight * 1.3 }
 
     private let grain: [Double]
 

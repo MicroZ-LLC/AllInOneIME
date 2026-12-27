@@ -132,7 +132,7 @@ public final class PanelLightView: NSView {
     }
 
     private func arrange(_ place: Place) {
-        let scale = place.caret.height / PanelBeam.caretHeight * 1.3, stretch = scale * place.reach.length
+        let scale = PanelBeam.scale(caretHeight: place.caret.height), stretch = scale * place.reach.length
         let reach = (PanelBeam.lead + PanelBeam.length) * scale, spot = CGPoint(x: place.caret.midX, y: place.caret.midY)
         for part in [sides, glow] { part.frame = bounds }
         for fade in [edges, ends] { fade.frame = bounds }
