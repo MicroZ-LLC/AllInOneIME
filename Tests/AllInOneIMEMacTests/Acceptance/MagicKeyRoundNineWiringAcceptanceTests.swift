@@ -36,7 +36,7 @@ struct MagicKeyRoundNineWiringAcceptanceTests {
 
     @Test func theCardTriangleIsTheWarningColourAndTheTakenLinesAreFittedToTheCardLine() throws {
         let card = try Self.source("MagicKeyCard.swift")
-        #expect(card.contains("MagicKeyPalette.warning"), "the triangle is not MagicKeyPalette.warning")
+        #expect(card.contains("Color.warningText"), "the triangle is not Color.warningText")
         #expect(!card.contains(".orange"), "the card still says .orange")
         #expect(card.contains("ChordInlineText.fitting("), "the card never fits a name")
         let fitted = try Self.window(card, around: "ChordInlineText.fitting(", before: 80, after: 320)

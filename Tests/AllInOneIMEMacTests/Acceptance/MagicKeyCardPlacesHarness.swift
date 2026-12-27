@@ -83,10 +83,18 @@ extension OnlyOneChild {
             emit("\(name).\(part)", NSStringFromRect(place))
         }
         guard let key = found["key"], let row = found["row"], let change = found["change"], let drawing = Drawing(window) else { return }
-        let plate = drawing.lines(in: NSRect(x: row.minX + 4, y: key.midY, width: 116, height: 1), over: 12)
+        let edge = drawing.lines(in: NSRect(x: row.minX + 4, y: key.midY, width: 116, height: 1), over: 12)
         let beside = NSRect(x: key.maxX + 4, y: key.minY - 12, width: change.maxX - key.maxX, height: key.height + 24)
-        emit("\(name).plate", plate.first.map { "\($0.minX)" } ?? "nothing drawn")
-        emit("\(name).lines", drawing.lines(in: beside, over: 60).map(NSStringFromRect).joined(separator: "|"))
+        let blockEnd = row.maxY + 12
+        let under = NSRect(x: row.minX + 8, y: blockEnd + 4, width: row.width - 16, height: key.minY - blockEnd - 8)
+        func told(_ area: NSRect) -> String {
+            let lines = drawing.lines(in: area, over: 60)
+            return lines.isEmpty ? "none" : lines.map(NSStringFromRect).joined(separator: "|")
+        }
+        emit("\(name).block", "\(drawing.height - 24 - blockEnd)")
+        emit("\(name).drawn", edge.first.map { "\($0.minX)" } ?? "nothing drawn")
+        emit("\(name).lines", told(beside))
+        emit("\(name).below", told(under))
         if let sentence { emit("\(name).needs", "\(ChordInlineText.width(sentence, fontSize: MagicKeyCard.calloutSize))") }
     }
 }

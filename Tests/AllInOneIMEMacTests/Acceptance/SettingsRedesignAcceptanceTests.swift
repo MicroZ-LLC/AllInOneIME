@@ -213,7 +213,7 @@ struct SettingsRedesignAcceptanceTests {
         for words in [Words("Something wrong?", "哪里不对？"), Words("Report an Issue", "报告问题")] {
             #expect(try Self.draws("general", words, language), "\(words.text(language))")
         }
-        #expect(try Self.texts("drawn.general", language).contains(Words("Check", "检查一下").text(language)))
+        #expect(try Self.texts("drawn.general", language).contains(Words("Check", "检查").text(language)))
         for words in [Words("Website", "网站"), Words("Documentation", "使用说明"), Words("Changelog", "更新日志"), Words("Source code", "源代码")] {
             #expect(try Self.draws("about", words, language), "\(words.text(language)) isn't on Version")
             #expect(!(try Self.draws("general", words, language)), "\(words.text(language)) is still on General")

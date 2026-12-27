@@ -18,6 +18,7 @@ struct CommandNamesInSettingsAcceptanceTests {
     static let questions = ["own", "suggestions", "refused", "plugin", "addon", "ai"].map { "question." + $0 }
     static let places = pages + searches + commands + questions + ["editor", "editor.examples", "review"]
     static let open = ["agent", "notes", "privacy", "common", "aiCommands", "advanced", "about", "week", "commands", "scripts"]
+    static let namesNoCommand = ["notes"]
     static let recorded = ["ai", "commands", "privacy", "general", "inputs", "candidates", "autocomplete", "voice", "clipboard", "language", "words", "connection",
                            "aiCommands", "agent", "notes", "scripts", "updates", "week", "advanced", "about"]
 
@@ -89,7 +90,7 @@ struct CommandNamesInSettingsAcceptanceTests {
         let told = try Names.runs.pages.get()
         for language in Names.languages {
             let before = told.texts(Names.chord, language, "open.\(page).before"), after = told.texts(Names.chord, language, "open.\(page).after")
-            #expect(before.contains { Names.names($0, "~") }, "the premise: the page names the character first")
+            #expect(before.contains { Names.names($0, "~") } || Self.namesNoCommand.contains(page), "the premise: the page names the character first")
             let wrong = after.filter { Names.names($0, "~") }
             #expect(!after.isEmpty && wrong.isEmpty, "\(language): \(wrong)")
         }

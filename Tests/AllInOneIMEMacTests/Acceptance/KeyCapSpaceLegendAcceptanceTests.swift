@@ -73,13 +73,13 @@ struct KeyCapSpaceLegendAcceptanceTests {
         expect(KeyCap.spaceSymbol == "\u{2423}", "the symbol is \(KeyCap.spaceSymbol)")
         expect(KeyCap.spaceSymbol.unicodeScalars.map(\.value) == [0x2423], "the symbol is U+2423")
         expect(KeyCap.smallestWordSize == 8, "the smallest word size is \(KeyCap.smallestWordSize)")
-        for keySize in [18, 20, 22, 26, 34, 52, 60] as [CGFloat] {
+        for keySize in [18, 20, 22, 26, 34, 52, 60, 72] as [CGFloat] {
             for word in words {
                 let size = KeyCap.legendPointSize(word, keySize: keySize)
                 let legend = KeyCap.spaceLegend(word, keySize: keySize)
                 let wanted = size >= 8 ? word : "\u{2423}"
                 expect(legend == wanted, "\(word) at \(keySize) (\(size) pt): \(legend), wanted \(wanted)")
-                if keySize == 52 || keySize == 60 {
+                if keySize >= 52 {
                     expect(legend == word, "\(word) at \(keySize) keeps its word, got \(legend)")
                 }
                 if keySize <= 26 {

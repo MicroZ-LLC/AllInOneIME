@@ -11,7 +11,7 @@ You want the rest of the sentence suggested as you write.
 ## How to use it
 
 1. Turn it on in **Settings → Typing → Autocomplete (Beta)**. It is off by default. If you are not signed in to AllInOneIME, the switch asks you to sign in, and then it is on.
-2. Pause while you write. The rest of the sentence shows in gray.
+2. Pause while you write. The rest of the sentence shows in pale violet.
 3. Press `Tab` to take it, or keep typing to ignore it.
 
 ## Answers that show by themselves
