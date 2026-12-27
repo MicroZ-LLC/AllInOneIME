@@ -1,4 +1,5 @@
 @testable import AllInOneIMEMac
+import CoreGraphics
 import Foundation
 
 protocol MountsBefore {}
@@ -63,3 +64,13 @@ extension CardBefore where Self == MagicKeyLayout {
 }
 
 extension MagicKeyLayout: CardBefore {}
+
+protocol PostedKeysBefore {}
+
+extension PostedKeysBefore where Self == PostedKeys {
+    @discardableResult
+    static func reconnectApps(isSelected: () -> Bool, mayPost: () -> Bool, flags: CGEventFlags,
+                              post: (CGEvent) -> Void) -> Bool { false }
+}
+
+extension PostedKeys: PostedKeysBefore {}
