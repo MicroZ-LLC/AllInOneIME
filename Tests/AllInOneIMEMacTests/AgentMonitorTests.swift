@@ -126,6 +126,7 @@ struct AgentMonitorTests {
         #expect(report["opened"] == "com.apple.Notes window app. terminal." && report["shown"] == "com.apple.Notes aaaaaaa1: Which Friday?", "\(report)")
         #expect(report["toldAgain"] == "", "the same reply is told twice: \(report)")
         #expect(report["afterTheAnswer"] == "done: See you on Friday." && report["timedOut"] == nil, "what follows its answer isn't told: \(report)")
+        #expect(report["toldOnceDoneToo"] == "", "the same reply is told once more when Claude Code calls the task done: \(report)")
     }
 
     @Test func aQuestionForAMessageBoxGoesInAndWhatFollowsIsToldAndShown() throws {
@@ -661,6 +662,13 @@ enum AgentMonitorHarness {
             say(ids[0], "See you on Friday.", turn: "t2", state: "done", with: [prompt])
             poll(monitor, untilTold: 1)
             round.say("afterTheAnswer", bodies)
+            told = []
+            say(ids[1], "Which Monday?", turn: "t5")
+            poll(monitor, untilTold: 1)
+            told = []
+            say(ids[1], "Which Monday?", turn: "t5", state: "done")
+            pollQuietly(monitor)
+            round.say("toldOnceDoneToo", titles)
         }
 
         static func questionForABox() {
