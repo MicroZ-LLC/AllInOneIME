@@ -167,6 +167,7 @@ extension CandidatePanel {
         let (nextFrame, side) = placement(at: anchor)
         view.side = side
         setFrame(nextFrame, display: true)
+        onPresent?()
     }
 
     var staysOnScreen: Bool {

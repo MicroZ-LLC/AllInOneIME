@@ -68,7 +68,15 @@ public enum BesideLayout {
         let size = CGSize(width: min(wanted.width, list.width), height: wanted.height)
         let under = CGRect(origin: CGPoint(x: list.minX, y: list.minY - gap - size.height), size: size)
         let over = CGRect(origin: CGPoint(x: list.minX, y: list.maxY + gap), size: size)
-        return [under, over].first { visible.contains($0) && !$0.intersects(kept.command) && kept.leavesCaretsLineClear($0) }
+        return ([under, over] + atSides(size, of: list, beside: kept, visible: visible)).first { visible.contains($0) && !$0.intersects(kept.command) && kept.leavesCaretsLineClear($0) }
+    }
+
+    private static func atSides(_ size: CGSize, of list: CGRect, beside kept: Kept, visible: CGRect) -> [CGRect] {
+        let right = list.maxX + gap, left = list.minX - gap - size.width
+        let outerFirst = list.midX < kept.command.midX ? [left, right] : [right, left]
+        let levels = [list.maxY - size.height, list.minY].map { min(max($0, visible.minY), visible.maxY - size.height) }
+        let clearOfCaret = [kept.caret.minY - caretGap - size.height, kept.caret.maxY + caretGap]
+        return outerFirst.flatMap { x in (levels + clearOfCaret).map { CGRect(origin: CGPoint(x: x, y: $0), size: size) } }
     }
 
     public static func image(_ size: CGSize, inset: CGFloat, list: CGRect, beside kept: Kept, visible: CGRect) -> (image: CGSize, frame: CGRect)? {

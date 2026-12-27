@@ -41,10 +41,25 @@ struct BesideLayoutTests {
         #expect(placed?.minY == list.maxY + 8, "\(String(describing: placed))")
     }
 
-    @Test func aPreviewThatWouldCoverTheCaretsLineIsNotShown() {
+    @Test func aPreviewWithoutRoomUnderTheListIsAtItsOuterSide() {
+        let command = CGRect(x: 100, y: 180, width: 600, height: 200), list = Self.list(beside: command).frame
+        let onRight = BesideLayout.preview(of: list, beside: Self.kept(command), visible: Self.screen) { _ in CGSize(width: 280, height: 270) }
+        #expect(onRight == CGRect(x: 1036, y: 110, width: 280, height: 270), "\(String(describing: onRight))")
+        let far = CGRect(x: 820, y: 180, width: 600, height: 200), listOnLeft = Self.list(beside: far).frame
+        let onLeft = BesideLayout.preview(of: listOnLeft, beside: Self.kept(far), visible: Self.screen) { _ in CGSize(width: 280, height: 270) }
+        #expect(onLeft == CGRect(x: 204, y: 110, width: 280, height: 270), "\(String(describing: onLeft))")
+    }
+
+    @Test func aPreviewWithRoomNowhereIsNotShown() {
+        let command = CGRect(x: 100, y: 180, width: 600, height: 200), list = Self.list(beside: command).frame
+        let placed = BesideLayout.preview(of: list, beside: Self.kept(command), visible: Self.screen) { _ in CGSize(width: 280, height: 600) }
+        #expect(placed == nil, "\(String(describing: placed))")
+    }
+
+    @Test func aPreviewNeverCoversTheCaretsLine() {
         let command = CGRect(x: 100, y: 204, width: 600, height: 90), list = CGRect(x: 708, y: 204, width: 320, height: 640)
         let placed = BesideLayout.preview(of: list, beside: Self.kept(command, above: true), visible: Self.screen) { _ in CGSize(width: 200, height: 100) }
-        #expect(placed == nil, "\(String(describing: placed))")
+        #expect(placed == CGRect(x: 1036, y: 744, width: 200, height: 100), "\(String(describing: placed))")
     }
 
     @Test func withNoRoomBesideOrUnderItIsOverTheCaretNotOnIt() {
