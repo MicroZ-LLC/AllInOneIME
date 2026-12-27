@@ -807,18 +807,15 @@ struct SettingsView: View {
             }
             .settingsRow(.inputLanguages, shown: model.spot)
             .disabled(!model.canSave)
-            Group {
-                ForEach(LanguagePack.catalog) { pack in packRow(pack) }
-                CodeInputRow(model: model)
-                if Features.voiceInput { VoiceInputRows(model: model) }
-            }
-            .disabled(!model.canSave)
             ForEach(model.config.inputs.filter { Self.hasOptions($0, model.config) }, id: \.self) { input in
                 InputLinkRow(input: input, config: model.config) { openLanguage(input) }
             }
             Group {
+                ForEach(LanguagePack.catalog) { pack in packRow(pack) }
+                CodeInputRow(model: model)
                 switchKeyRow
                 CandidatePanelRows(model: model, rows: .layout)
+                if Features.voiceInput { VoiceInputRows(model: model) }
             }
             .disabled(!model.canSave)
         } header: {
