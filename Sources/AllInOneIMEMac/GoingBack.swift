@@ -44,7 +44,7 @@ public struct GoingBack<Element> {
         for tab in tabs where isChosen(tab) == false && !isUsedMeanwhile() { press(tab) }
         let isInField = await takesFocus(within: timeForField)
         if !isUsedMeanwhile() { arrived(isInField) }
-        guard isInField, await keepsFocus(for: timeToKeep, retaken: { arrived(true) }) else { return raised ? .window : .app }
+        guard isInField, await keepsFocus(for: timeToKeep, isBack: { arrived(true) }) else { return raised ? .window : .app }
         return .field
     }
 
@@ -59,15 +59,17 @@ public struct GoingBack<Element> {
         }
     }
 
-    private func keepsFocus(for time: TimeInterval, retaken: () -> Void) async -> Bool {
+    private func keepsFocus(for time: TimeInterval, isBack: () -> Void) async -> Bool {
         let end = now() + time
         var timesLost = 0
         while now() < end, isInFront(), !isUsedMeanwhile() {
             await pause(Self.shortestPause)
-            guard !hasFocus(), await staysLostWithoutUse() else { continue }
-            timesLost += 1
-            guard timesLost <= Self.mostAsks, await takesFocus(within: Self.timeToRetake) else { return false }
-            if !isUsedMeanwhile() { retaken() }
+            guard !hasFocus() else { continue }
+            if await staysLostWithoutUse() {
+                timesLost += 1
+                guard timesLost <= Self.mostAsks, await takesFocus(within: Self.timeToRetake) else { return false }
+            }
+            if hasFocus(), isInFront(), !isUsedMeanwhile() { isBack() }
         }
         return true
     }

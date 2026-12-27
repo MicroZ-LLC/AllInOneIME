@@ -19,7 +19,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var putIn: [String]
     private var titles: [String: String] = [:]
     private var openSessions: [String: AgentSession] = [:]
-    private var forItsBox: [String: String] = [:]
+    private var markForItsBox: [String: Int] = [:]
     private var timer: Timer?
     private var forgetting: Timer?
     private var polling = false
@@ -157,7 +157,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func goesInItsBox(_ reply: String, of session: AgentSession) async -> Bool {
         let id = session.shortID
         guard keeper.shown[id] != nil else { return false }
-        guard let told = watch.tasks.first(where: { $0.id == id })?.toldTurn else { return forItsBox[id].map { $0 == reply } ?? true }
+        guard let told = watch.tasks.first(where: { $0.id == id })?.toldTurn else { return markForItsBox[id].map { $0 == reply.hashValue } ?? true }
         return await session.hasGoneOn(after: told) != true && keeper.shown[id] != nil
     }
 
@@ -302,8 +302,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func ended(_ task: AgentWatch.Task, _ session: AgentSession) async {
         let title = session.endedTitle(asked: task.prompt)
         let reply = await session.lastReply()
-        forItsBox = forItsBox.filter { keeper.shown[$0.key] != nil }
-        forItsBox[task.id] = reply
+        markForItsBox = markForItsBox.filter { keeper.shown[$0.key] != nil }
+        markForItsBox[task.id] = reply?.hashValue
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
         case .settled: break
         case .waiting:

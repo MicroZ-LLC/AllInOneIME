@@ -21,13 +21,19 @@ struct GoingBackTests {
         var searches = 0
         var pauses: [TimeInterval] = []
         var losesFocusAt: [TimeInterval] = []
+        var regainsFocusAfter: TimeInterval?
+        private var regainsFocusAt: TimeInterval?
         var leavesFrontAt: TimeInterval?
         var arrivals: [(isInField: Bool, asks: Int, time: TimeInterval)] = []
 
         private func loseFocus() {
-            guard let next = losesFocusAt.first, time >= next else { return }
-            losesFocusAt.removeFirst()
-            takesFocusAtAsk = asks + 1
+            if let next = losesFocusAt.first, time >= next {
+                losesFocusAt.removeFirst()
+                takesFocusAtAsk = asks + 1
+                regainsFocusAt = regainsFocusAfter.map { time + $0 }
+            }
+            guard let regained = regainsFocusAt, time >= regained else { return }
+            (takesFocusAtAsk, regainsFocusAt) = (asks, nil)
         }
 
         private var isUsed: Bool { usedAfter.map { steps.count >= $0 } ?? usedAt.map { time >= $0 } ?? false }
@@ -99,6 +105,16 @@ struct GoingBackTests {
         #expect(await window.goBack(timeForField: 0) == .window)
         #expect(await gone.goBack() == .window)
         #expect([app, window, gone].map { $0.arrivals.map(\.isInField) } == [[true, true], [false], [false]])
+    }
+
+    @Test func aFocusThatComesBackByItselfIsArrivedAtAgainUnlessTheUserMovedIt() async {
+        let (blinked, moved) = (App(), App())
+        (blinked.losesFocusAt, blinked.regainsFocusAfter) = ([1, 2], 0.3)
+        #expect(await blinked.goBack(timeToKeep: 4) == .field)
+        #expect(blinked.asks == 1 && blinked.arrivals.map(\.isInField) == [true, true, true])
+        (moved.losesFocusAt, moved.regainsFocusAfter, moved.usedAt) = ([1], 0.3, 1.2)
+        #expect(await moved.goBack(timeToKeep: 4) == .field)
+        #expect(moved.asks == 1 && moved.arrivals.count == 1)
     }
 
     @Test func whatIsNotReachedOrLeftAgainIsNotArrivedAt() async {
