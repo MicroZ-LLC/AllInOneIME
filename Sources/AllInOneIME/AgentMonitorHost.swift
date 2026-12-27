@@ -1,3 +1,4 @@
+import AllInOneIMECore
 import AppKit
 import UserNotifications
 
@@ -14,18 +15,25 @@ struct AgentMonitorHost {
         }
     }
     var openTerminal: @Sendable (_ command: [String], _ directory: String?,
-                                 _ isOver: @escaping @Sendable () -> Bool) async throws -> Bool = { command, directory, isOver in
-        try await withCheckedThrowingContinuation { ended in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try TerminalLauncher.launch(command, name: "claude-open", directory: directory, unless: isOver) { ended.resume(returning: $0) }
-                } catch {
-                    ended.resume(throwing: error)
-                }
-            }
-        }
+                                 _ isOver: @escaping @Sendable () -> Bool) async throws -> Bool = {
+        try await AgentMonitor.openTerminal($0, in: $1, unless: $2)
     }
     var now: @MainActor () -> Date = { Date() }
     var forgetsOldEvery: TimeInterval = 3600
     var timeForResult = AgentResultAtCaret.timeForResult
+}
+
+extension AgentMonitor {
+    enum AgentError: Error, LocalizedError {
+        case notStarted(String)
+        case failed(String)
+
+        var errorDescription: String? {
+            switch self {
+            case let .notStarted(output):
+                return tr("Claude Code 没能在后台开始：", "Claude Code didn't start in the background: ") + output
+            case let .failed(message): return message
+            }
+        }
+    }
 }

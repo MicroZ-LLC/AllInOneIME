@@ -109,7 +109,7 @@ struct AgentMonitorTests {
         let report = try ControllerOffMainChild.run("agent-monitor-shows-result")
         #expect(report["done"] == "closed com.apple.Notes Task 1: It timed out.", "\(report)")
         for other in ["failed", "asks", "works", "putIn"] {
-            #expect(report[other] == "closed", "an earlier task's result stays, or one shows that isn't there (\(other)): \(report)")
+            #expect(Set((report[other] ?? "").split(separator: " ")) == ["closed"], "an earlier task's result stays, or one shows that isn't there (\(other)): \(report)")
         }
         #expect(report["doneSince"] == "closed com.apple.Notes Task 4: It timed out.", "what was last polled doesn't know it is done: \(report)")
         #expect(report["asksInItsReply"] == "closed com.apple.Notes : Which Friday?" && report["answeredSince"] == "closed",

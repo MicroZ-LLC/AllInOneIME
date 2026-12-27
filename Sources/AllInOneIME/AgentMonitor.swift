@@ -212,6 +212,18 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    nonisolated static func openTerminal(_ command: [String], in directory: String?, unless isOver: @escaping @Sendable () -> Bool) async throws -> Bool {
+        try await withCheckedThrowingContinuation { ended in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try TerminalLauncher.launch(command, name: "claude-open", directory: directory, unless: isOver) { ended.resume(returning: $0) }
+                } catch {
+                    ended.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     private func schedule() {
         guard timer == nil, !watch.isEmpty else { return }
         timer = Timer.scheduledTimer(withTimeInterval: currentInterval, repeats: false) { [weak self] _ in
@@ -396,19 +408,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound])
-    }
-
-    enum AgentError: Error, LocalizedError {
-        case notStarted(String)
-        case failed(String)
-
-        var errorDescription: String? {
-            switch self {
-            case let .notStarted(output):
-                return tr("Claude Code 没能在后台开始：", "Claude Code didn't start in the background: ") + output
-            case let .failed(message): return message
-            }
-        }
     }
 
     nonisolated static func run(_ executable: String, _ arguments: [String],
