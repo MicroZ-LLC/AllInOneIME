@@ -226,11 +226,20 @@ enum HandoffChild {
         let way = arguments[0]
         let argv = Array(arguments.dropFirst(2))
         let prompt = ProcessInfo.processInfo.environment["HANDOFF_PROMPT"] ?? ""
-        let services = way == "launch" ? nil : SessionServices.mac
+        let services = way.hasPrefix("launch") ? nil : SessionServices.mac
         for turn in 1...Int(arguments[1])! {
             do {
                 switch way {
                 case "launch": try TerminalLauncher.launch(argv)
+                case "launch-after-one-given-up":
+                    let (givenUp, name) = (DispatchSemaphore(value: 0), "given-up-\(UUID().uuidString)")
+                    try TerminalLauncher.launch(argv, name: name, unless: { true }, ended: { if !$0 { givenUp.signal() } })
+                    guard givenUp.wait(timeout: .now() + 20) == .success else { fatalError("it went to Terminal") }
+                    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AllInOneIME")
+                    guard try !FileManager.default.contentsOfDirectory(atPath: folder.path).contains(where: { $0.hasPrefix(name) }) else {
+                        fatalError("its script stays")
+                    }
+                    try TerminalLauncher.launch(argv)
                 case "continue": try services!.continueInAgent(argv, prompt)
                 case "terminal": try services!.runInTerminal(argv, prompt)
                 default: fatalError("unknown way \(way)")

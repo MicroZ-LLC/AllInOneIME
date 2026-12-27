@@ -72,6 +72,8 @@ struct AgentMonitorTests {
         #expect(report["opened"] == "\(slack) field. com.apple.Notes window field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap window field. terminal.",
                 "Terminal is for a question of Claude's, an app that is gone and a place nobody knows; a chat still shown isn't opened anew: \(report)")
         #expect(report["answeredSince"] == "com.apple.Notes window field.", "the panel knows it was answered, what was last polled doesn't: \(report)")
+        #expect(report["toldItIsDone"] == "com.apple.Notes window field." && report["toldItWaits"] == "terminal.",
+                "a notification leads where it said, whatever was last polled: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
@@ -108,6 +110,8 @@ struct AgentMonitorTests {
         #expect(report["lost"] == "closed", "it shows in another chat than the one it was asked in: \(report)")
         #expect(report["hidden"] == "closed com.apple.Notes ann@example.com: Ask ann@example.com.", "\(report)")
         #expect(report["worksAgain"] == "closed", "the answer before last shows as the result: \(report)")
+        #expect(report["stillAmongTheLast"] == "Ask ann@example.com." && report["noLongerAmongThem"] == "Ask [EMAIL_1].",
+                "what was hidden is kept for longer than the last 30 tasks: \(report)")
     }
 
     @Test func terminalDoesNotOpenOverWhatTheUserWentOnTo() throws {
@@ -116,6 +120,7 @@ struct AgentMonitorTests {
         #expect(report["clicking"] == "", "Terminal comes in front of what the user is at now: \(report)")
         #expect(report["asked"] == "terminal." && report["askedThenClicking"] == "", "\(report)")
         #expect(report["askedThenAnotherTask"] == "com.apple.Notes window app.", "the first task's Terminal covers where the second was asked: \(report)")
+        #expect(report["clickingAsItOpens"] == "", "Terminal comes in front of what was clicked while it was opening: \(report)")
         #expect(report["stillWatching"] == "0", "\(report)")
     }
 
@@ -433,7 +438,7 @@ enum AgentMonitorHarness {
         static func open(_ ids: [String], with spots: AgentSpots,
                          by going: @escaping @MainActor (AgentMonitor, String) -> Void = { $0.open($1) }) -> String {
             var terminal = host
-            terminal.openTerminal = { _, _ in step("terminal.") }
+            terminal.openTerminal = opensTerminal {}
             let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
             steps.withLock { $0 = [] }
             AgentReturnRound.wait {
@@ -468,6 +473,8 @@ enum AgentMonitorHarness {
             mark(asked, in: spots)
             round.say("opened", open(ids, with: spots))
             round.say("answeredSince", open(["aaaaaaa3"], with: spots) { $0.goBack(to: $1) })
+            round.say("toldItIsDone", open(["aaaaaaa3"], with: spots) { $0.follow($1, goesBack: true) })
+            round.say("toldItWaits", open(["aaaaaaa3"], with: spots) { $0.follow($1, goesBack: false) })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
@@ -587,6 +594,23 @@ enum AgentMonitorHarness {
                 list(sessions.map { $0.name == "again" ? AgentSession(id: $0.shortID, sessionId: $0.sessionId, name: "again", state: "working") : $0 })
                 now += 60
             }
+            mark([("aaaaaaa4", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            mark((1..<AgentTaskList.limit).map { ("later\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
+            AgentReturnRound.say("stillAmongTheLast", spots.restore("Ask [EMAIL_1].", of: "aaaaaaa4"))
+            mark([("oneMore", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            AgentReturnRound.say("noLongerAmongThem", spots.restore("Ask [EMAIL_1].", of: "aaaaaaa4"))
+        }
+
+        static func opensTerminal(_ meanwhile: @escaping @Sendable () -> Void) -> @Sendable (
+            [String], String?, @escaping @Sendable () -> Bool
+        ) async throws -> Bool {
+            let steps = steps
+            return { _, _, isOver in
+                meanwhile()
+                if isOver() { return false }
+                steps.withLock { $0.append("terminal.") }
+                return true
+            }
         }
 
         static func terminalMeanwhile() {
@@ -599,11 +623,14 @@ enum AgentMonitorHarness {
             end([("aaaaaaa1", "done")])
             let (asked, answers) = (home.appendingPathComponent("asked"), home.appendingPathComponent("answers"))
             var terminal = host
-            terminal.openTerminal = { _, _ in step("terminal.") }
+            let (presses, clicksAsItOpens) = (presses, Locked(initialState: false))
+            terminal.openTerminal = opensTerminal {
+                if clicksAsItOpens.withLock({ $0 }) { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) }
+            }
             let spots = spots()
             mark([("aaaaaaa2", AgentSpot(app: "com.apple.Notes"))], in: spots)
             let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
-            func open(_ key: String, by going: (AgentMonitor, String) -> Void = { $0.goBack(to: $1) }, meanwhile: () -> Void = {}) {
+            func open(_ key: String, by going: @MainActor (AgentMonitor, String) -> Void = { $0.goBack(to: $1) }, meanwhile: () -> Void = {}) {
                 steps.withLock { $0 = [] }
                 for file in [asked, answers] { try? FileManager.default.removeItem(at: file) }
                 going(monitor, "aaaaaaa1")
@@ -618,6 +645,8 @@ enum AgentMonitorHarness {
             open("asked", by: { $0.openInTerminal($1) })
             open("askedThenClicking", by: { $0.openInTerminal($1) }, meanwhile: { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) })
             open("askedThenAnotherTask", by: { $0.openInTerminal($1) }, meanwhile: { spots.goBack(to: "aaaaaaa2") { _ in } })
+            clicksAsItOpens.withLock { $0 = true }
+            open("clickingAsItOpens", by: { $0.openInTerminal($1) })
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 

@@ -38,7 +38,8 @@ enum AgentResultAtCaret {
 
         @MainActor
         init?(in app: String) {
-            guard let active = AllInOneIMEInputController.activeController, active.activeApp == app else { return nil }
+            guard let active = AllInOneIMEInputController.activeController, active.activeApp == app,
+                  !active.session.passwordFieldAwaited else { return nil }
             (controller, session) = (active, active.fieldSession)
         }
 
