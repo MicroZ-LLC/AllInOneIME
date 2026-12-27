@@ -28,7 +28,10 @@ extension AllInOneIMEInputController {
         let context = fieldReading.context(in: target) { session.fieldWants(forModifiers: change, given: $0) }
         let before = composer.input
         let response = withKeptDraftHeld { session.handle(.modifiers(change, context)) }
-        if composer.input != before { takeFieldIfUntold() }
+        if composer.input != before, !KeyGuard.shared.isAttached(self) {
+            takeFieldIfUntold()
+            KeyGuard.shared.handedOver(event)
+        }
         apply(response.outputs, client: client)
         if response.handled { Self.modifiersTaken.take(at: event.timestamp) }
         return response.handled

@@ -27,7 +27,7 @@ final class KeyGuard {
         didSet { publish() }
     }
 
-    func attach(_ owner: AnyObject, wantsKeys: @escaping () -> Bool, handler: @escaping (CGEvent) -> Bool?) {
+    func attach(_ owner: AnyObject, sameField: Bool = false, wantsKeys: @escaping () -> Bool, handler: @escaping (CGEvent) -> Bool?) {
         guard !disabled else { return }
         self.owner = owner
         self.handler = handler
@@ -37,7 +37,7 @@ final class KeyGuard {
             KeyGuard.shared.publish()
         }
         let wanted = presenting || wantsKeys()
-        keyTap.state.withLock { $0.attach(wantsKeys: wanted) }
+        keyTap.state.withLock { sameField ? $0.handOff(wantsKeys: wanted) : $0.attach(wantsKeys: wanted) }
         publish()
         focusMayMove()
         if tap != nil { keyTap.enable() } else { makeTap() }
