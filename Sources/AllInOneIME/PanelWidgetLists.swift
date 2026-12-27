@@ -216,13 +216,12 @@ struct TasksWidget: View {
 
     private func task(_ row: AgentTaskRow) -> some View {
         let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
-        let line = row.returns?.line ?? row.reply
         return Button { panel.click { panel.open(row) } } label: {
-            StatusRow(title: row.title, progress: row.progress, ago: ago, line: line)
+            StatusRow(title: row.title, progress: row.progress, isCutShort: row.isCutShort, ago: ago, line: row.line)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, line].compactMap { $0 }
+        .accessibilityLabel([row.title, row.isCutShort ? nil : FloatingPanel.progressName(row.progress), ago, row.line].compactMap { $0 }
             .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
@@ -265,12 +264,13 @@ struct ScriptRunsWidget: View {
 struct StatusRow: View {
     let title: String
     let progress: AgentSession.Progress
+    var isCutShort = false
     let ago: String?
     let line: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 9) {
-            StatusRing(progress: progress).padding(.top, 1)
+            StatusRing(progress: progress, isCutShort: isCutShort).padding(.top, 1)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
@@ -286,9 +286,10 @@ struct StatusRow: View {
 
 struct StatusRing: View {
     let progress: AgentSession.Progress
+    var isCutShort = false
 
     var body: some View {
-        let color = Color(nsColor: CommandIcons.icon(for: progress).color)
+        let color = Color(nsColor: (isCutShort ? CommandIcons.cutShort : CommandIcons.icon(for: progress)).color)
         ZStack {
             switch progress {
             case .working:
@@ -297,7 +298,7 @@ struct StatusRing: View {
                     .rotationEffect(.degrees(-90))
             case .done:
                 Circle().fill(color)
-                Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
+                Image(systemName: isCutShort ? "xmark" : "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
             case .needsYou:
                 Circle().fill(color)
                 Image(systemName: "exclamationmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black.opacity(0.75))
