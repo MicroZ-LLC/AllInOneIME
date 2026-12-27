@@ -7795,49 +7795,49 @@
         }
       }
     },
-    "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → About." : {
-      "comment" : "AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「关于」。",
+    "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → General." : {
+      "comment" : "AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「通用」。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME installiert Updates jetzt selbst, während du nicht tippst. Abschalten: Einstellungen → Über."
+            "value" : "AllInOneIME installiert Updates jetzt selbst, während du nicht tippst. Abschalten: Einstellungen → Allgemein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME ahora instala sus actualizaciones solo, mientras no escribes. Para desactivarlo: Ajustes → Acerca de."
+            "value" : "AllInOneIME ahora instala sus actualizaciones solo, mientras no escribes. Para desactivarlo: Ajustes → General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME installe désormais ses mises à jour tout seul, pendant que vous ne tapez pas. Pour désactiver : Réglages → À propos."
+            "value" : "AllInOneIME installe désormais ses mises à jour tout seul, pendant que vous ne tapez pas. Pour désactiver : Réglages → Général."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIMEは今後、入力していないときに自動でアップデートをインストールします。オフにするには：設定 →「情報」。"
+            "value" : "AllInOneIMEは今後、入力していないときに自動でアップデートをインストールします。オフにするには：設定 →「一般」。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME는 이제 입력하지 않을 때 업데이트를 자동으로 설치합니다. 끄려면: 설정 → 정보."
+            "value" : "AllInOneIME는 이제 입력하지 않을 때 업데이트를 자동으로 설치합니다. 끄려면: 설정 → 일반."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agora o AllInOneIME instala as atualizações sozinho, enquanto você não está digitando. Para desativar: Ajustes → Sobre."
+            "value" : "Agora o AllInOneIME instala as atualizações sozinho, enquanto você não está digitando. Para desativar: Ajustes → Geral."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 以後會在你不打字的時候自行安裝更新。想關閉：設定 →「關於」。"
+            "value" : "AllInOneIME 以後會在你不打字的時候自行安裝更新。想關閉：設定 →「一般」。"
           }
         }
       }
@@ -7889,49 +7889,49 @@
         }
       }
     },
-    "AllInOneIME updated itself to %@. Release notes: Settings → About." : {
-      "comment" : "AllInOneIME 已自动更新到 %@。更新内容：设置 →「关于」。",
+    "AllInOneIME updated itself to %@. Release notes: Settings → General." : {
+      "comment" : "AllInOneIME 已自动更新到 %@。更新内容：设置 →「通用」。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME hat sich auf %@ aktualisiert. Versionshinweise: Einstellungen → Über."
+            "value" : "AllInOneIME hat sich auf %@ aktualisiert. Versionshinweise: Einstellungen → Allgemein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME se ha actualizado solo a %@. Notas de la versión: Ajustes → Acerca de."
+            "value" : "AllInOneIME se ha actualizado solo a %@. Notas de la versión: Ajustes → General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME s’est mis à jour vers %@. Notes de version : Réglages → À propos."
+            "value" : "AllInOneIME s’est mis à jour vers %@. Notes de version : Réglages → Général."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIMEが%@に自動アップデートされました。リリースノート：設定 →「情報」。"
+            "value" : "AllInOneIMEが%@に自動アップデートされました。リリースノート：設定 →「一般」。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME가 %@(으)로 자동 업데이트되었습니다. 릴리스 노트: 설정 → 정보."
+            "value" : "AllInOneIME가 %@(으)로 자동 업데이트되었습니다. 릴리스 노트: 설정 → 일반."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O AllInOneIME se atualizou sozinho para %@. Notas da versão: Ajustes → Sobre."
+            "value" : "O AllInOneIME se atualizou sozinho para %@. Notas da versão: Ajustes → Geral."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 已自動更新到 %@。版本說明：設定 →「關於」。"
+            "value" : "AllInOneIME 已自動更新到 %@。版本說明：設定 →「一般」。"
           }
         }
       }
@@ -13719,49 +13719,49 @@
         }
       }
     },
-    "Click to see why in Settings → About." : {
-      "comment" : "点这里在 设置 →「关于」里看原因。",
+    "Click to see why in Settings → General." : {
+      "comment" : "点这里在 设置 →「通用」里看原因。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke, um unter Einstellungen → Über den Grund zu sehen."
+            "value" : "Klicke, um unter Einstellungen → Allgemein den Grund zu sehen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz clic para ver el motivo en Ajustes → Acerca de."
+            "value" : "Haz clic para ver el motivo en Ajustes → General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez pour voir pourquoi dans Réglages → À propos."
+            "value" : "Cliquez pour voir pourquoi dans Réglages → Général."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリックすると、設定 →「情報」で理由を確認できます。"
+            "value" : "クリックすると、設定 →「一般」で理由を確認できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "클릭하면 설정 → 정보에서 이유를 볼 수 있습니다."
+            "value" : "클릭하면 설정 → 일반에서 이유를 볼 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clique para ver o motivo em Ajustes → Sobre."
+            "value" : "Clique para ver o motivo em Ajustes → Geral."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按一下以在設定 → 關於中查看原因。"
+            "value" : "按一下以在設定 → 一般中查看原因。"
           }
         }
       }

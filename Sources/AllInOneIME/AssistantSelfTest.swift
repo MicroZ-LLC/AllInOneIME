@@ -419,13 +419,13 @@ extension SelfTest {
         model.spot = .suggestions
         let hidden = shown(.commands)
         model.spot = .appInserts
-        let found = shown(.commands)
+        let revealed = shown(.commands)
         model.spot = nil
         check(has(clipboard, tr("保留最近 50 条", "Keep the last 50")) && has(clipboard, tr("恢复默认", "Restore Default"))
               && has(iCloud, tr("学到的词：不同步", "Learned words: not synced")),
               "The clipboard history's 50 and iCloud's learned words off, each shown with Restore Default")
         check(!hidden.contains(SettingsSpot.suggestionsInsert.title) && !hidden.contains(SettingsSpot.appInserts.title)
-              && has(hidden, SettingsSpot.suggestions.title) && has(found, SettingsSpot.appInserts.title),
+              && has(hidden, SettingsSpot.suggestions.title) && has(revealed, SettingsSpot.appInserts.title),
               "Plugins: Suggestions there, Insert and In these apps not; the search shows the one it finds")
 
         model.config = saved

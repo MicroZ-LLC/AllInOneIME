@@ -92,13 +92,13 @@ public final class AutomaticUpdater<Staged> {
     public func takeNotice() -> String? {
         if let version = defaults.string(forKey: AutomaticUpdateKeys.updated) {
             defaults.removeObject(forKey: AutomaticUpdateKeys.updated)
-            return tr("AllInOneIME 已自动更新到 \(version)。更新内容：设置 →「关于」。",
-                      "AllInOneIME updated itself to \(version). Release notes: Settings → About.")
+            return tr("AllInOneIME 已自动更新到 \(version)。更新内容：设置 →「通用」。",
+                      "AllInOneIME updated itself to \(version). Release notes: Settings → General.")
         }
         guard enabled, inPlace(), told == nil else { return nil }
         defaults.set(now(), forKey: AutomaticUpdateKeys.told)
-        return tr("AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「关于」。",
-                  "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → About.")
+        return tr("AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「通用」。",
+                  "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → General.")
     }
 
     public func tellAgain() {

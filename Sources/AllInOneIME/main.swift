@@ -36,10 +36,10 @@ let usage = """
                         is allowed to this Mac only, for a test server
       --version         print this bundle's version
       --check-update [--manifest-url URL] [--key BASE64]
-                        check for a new version as Settings → About does (signed update-v2.json); plain
+                        check for a new version as Settings → General does (signed update-v2.json); plain
                         http is allowed to this Mac only, for a test server
       --install-update [--manifest-url URL] [--key BASE64] [--target-dir DIR] [--detach]
-                        download, verify and install the update as About's Update button does; with
+                        download, verify and install the update as General's Update button does; with
                         --target-dir, into DIR/Input Methods and DIR/Applications (a test install:
                         nothing is registered, the user's apps are left alone)
       --add-source URL [--path FOLDER] [--branch BRANCH] [--pin TAG-OR-COMMIT]

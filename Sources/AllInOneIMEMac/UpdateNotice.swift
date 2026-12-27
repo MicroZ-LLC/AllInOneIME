@@ -28,7 +28,7 @@ public struct UpdateNotice: Equatable, Sendable {
 
     public static func failed(_ version: String) -> UpdateNotice {
         UpdateNotice(kind: .failed, version: version, title: tr("没能更新到 \(version)", "Couldn't update to \(version)"),
-                     body: tr("点这里在 设置 →「关于」里看原因。", "Click to see why in Settings → About."))
+                     body: tr("点这里在 设置 →「通用」里看原因。", "Click to see why in Settings → General."))
     }
 
     public static func summary(of manifest: UpdateManifest, language: String) -> String? {

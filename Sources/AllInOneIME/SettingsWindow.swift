@@ -1240,6 +1240,7 @@ struct SettingsView: View {
 
     @ViewBuilder func languageOptions(_ language: Language) -> some View {
         Section {
+            if language == .chinese { ChineseTypingRows(model: model) }
             if let pack = LanguagePack.for(language) {
                 if !packs.isInstalled(pack) {
                     Label(tr("语言包下载完以后才能打\(pack.name.text(chinese: true))。", "\(pack.name.en) can be typed once its language pack has downloaded."),
@@ -1250,7 +1251,6 @@ struct SettingsView: View {
             }
             switch language {
             case .chinese:
-                ChineseTypingRows(model: model)
                 Toggle(isOn: Binding(get: { !model.config.fuzzyPinyin.isEmpty },
                                      set: { model.setFuzzyPinyin($0 ? SettingsModel.fuzzyDefaults : []) })) {
                     titled(.fuzzyPinyin)
