@@ -81,15 +81,16 @@ public struct MagicKeyBurst {
 
     public init(from old: [Key], to new: [Key], changed: Bool, calm: Bool, effect: Effect = .stardust, reach: CGFloat = 350,
                 seed: UInt64 = .random(in: .min ... .max)) {
-        (self.old, self.new, self.changed, self.calm, self.effect) = (Self.staying(of: old, on: new), new, changed, calm, effect)
+        let staying = Self.staying(of: old, on: new)
+        (self.old, self.new, self.changed, self.calm, self.effect) = (staying, new, changed, calm, effect)
         self.reach = max(reach, 0)
-        let gathers = changed && effect == .stardust, still = calm || self.old.isEmpty || new.isEmpty
+        let gathers = changed && effect == .stardust, still = calm || staying.isEmpty || new.isEmpty
         let later = Double(max(new.count - 1, 0)) * Self.keyStep
         keysLightFirst = calm || gathers || new.count < 2 ? 0 : later + 0.12
         keysLandAfter = calm || !gathers ? 0 : later
         var random = LightRandom(seed: seed)
         dust = still || effect != .stardust ? [] : (0..<Self.grainCount).map { _ in
-            StarDust(from: self.old, to: new, landingStep: changed ? Self.keyStep : 0, random: &random)
+            StarDust(from: staying, to: new, landingStep: changed ? Self.keyStep : 0, random: &random)
         }
         sparks = still || effect == .stardust ? [] : (0..<Self.sparkCount).map { _ in LightSpark(random: &random) }
     }
