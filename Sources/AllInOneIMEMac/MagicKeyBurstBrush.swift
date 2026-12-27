@@ -90,7 +90,7 @@ struct MagicKeyBurstBrush {
         context.drawLinearGradient(reveal, start: start, end: ending, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         context.endTransparencyLayer()
         context.restoreGState()
-        drawTip(at: CGPoint(x: start.x + length * beam.run * 0.9, y: start.y), strength: beam.strength * strength * (1 - beam.run) * 0.7, in: context)
+        drawTip(at: CGPoint(x: start.x + length * beam.run * 0.9, y: start.y), strength: beam.strength * strength * (1 - beam.run) * 0.25, in: context)
     }
 
     private func drawTip(at point: CGPoint, strength: Double, in context: CGContext) {

@@ -84,7 +84,7 @@ extension MagicKeyBurst {
         let strength = 1 - Ease.inOut(together - Self.beamLeaves - 0.6)
         guard together > Self.beamLeaves, strength > 0.004 else { return nil }
         let front = plate.maxX + CGFloat(Ease.out((together - Self.beamLeaves) / 0.75)) * beamLength
-        return Sweep(front: front, stops: Self.stops([(-36, 1), (0, 0)], strength))
+        return Sweep(front: front, stops: Self.stops([(10, 1), (46, 0)], strength))
     }
 
     private static func stops(_ shape: [(CGFloat, Double)], _ strength: Double) -> [Sweep.Stop] {
