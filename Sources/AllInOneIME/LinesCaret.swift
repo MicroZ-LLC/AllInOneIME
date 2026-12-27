@@ -43,10 +43,26 @@ struct LinesCaret {
 
     func follow() {
         let started = ProcessInfo.processInfo.systemUptime
+        if UserDefaults.standard.bool(forKey: "linesTrace") { trace(since: started) }
         Task { @MainActor in
             let ending = await ending(since: started)
             let waited = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
             log.notice("text with line breaks: \(ending.rawValue, privacy: .public) (\(waited, privacy: .public) ms)")
+        }
+    }
+
+    private func trace(since started: TimeInterval) {
+        let access = Self.access
+        Task { @MainActor in
+            for look in 0..<40 {
+                let caret = client.selectedRange(), read = max(0, caret.location == NSNotFound ? 0 : caret.location + breaks + 2 - start)
+                let text = client.attributedSubstring(from: NSRange(location: start, length: read))?.string
+                    ?? client.attributedSubstring(from: NSRange(location: start, length: max(0, caret.location - start)))?.string
+                let told = await toldCaret(access)
+                let waited = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
+                log.notice("lines trace \(look, privacy: .public) \(waited, privacy: .public) ms: start \(start, privacy: .public), \(length, privacy: .public) units, \(breaks, privacy: .public) breaks; caret \(caret.location, privacy: .public)+\(caret.length, privacy: .public), Accessibility \(told ?? -1, privacy: .public), text \(text?.debugDescription ?? "nil", privacy: .public)")
+                try? await Task.sleep(for: .milliseconds(5))
+            }
         }
     }
 
