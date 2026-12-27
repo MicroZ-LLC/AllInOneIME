@@ -335,7 +335,7 @@ suggestions use, and puts in the one you choose.
   the command, as ⌃V appended the clipboard before: lines made one, up to 2000 characters; `@note` keeps them, up to
   20000. The list stands beside the command's panel, on its right, so what you typed stays in view: Esc closes the list
   alone, and typing on closes it too. More of a row shows under the list. Without room on the right the list is on the
-  left, or else under the panel. `@reply` takes the row as the message to answer. ⌘V in a command is still a direct paste of the clipboard, in every app.
+  left, or else under the panel; where a screen has no room for both, it shows alone. `@reply` takes the row as the message to answer. ⌘V in a command is still a direct paste of the clipboard, in every app.
 - **Images (0.6.8.2):** an image you copy (a screenshot, Copy Image) is kept too, a row of its own with a thumbnail, its
   size and how large it is ("Image 1280 × 720 · 2.4 MB · 2 min ago"). ⏎ pastes it: it goes on the clipboard, the app's
   own paste key is pressed for you (⌘V in an app, ⌃V in a terminal or a code editor, where Claude Code takes an image),

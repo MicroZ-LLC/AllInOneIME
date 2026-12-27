@@ -972,6 +972,7 @@ private enum LayoutChild {
             beside(at: high, "below the caret")
             beside(at: low, "above the caret")
             besideNearTheBottom()
+            besideACommandThatFillsTheScreen()
         }
 
         private static func besideNearTheBottom() {
@@ -988,6 +989,33 @@ private enum LayoutChild {
             guard let stays = kept.frame else { return expect(false, "near the bottom: the command's panel is kept") }
             expect(panel.frame.height > stays.height && (panel.frame.minY >= anchor.maxY || panel.frame.maxY <= anchor.minY),
                    "near the bottom: the taller list leaves the caret's line clear: \(panel.frame) / \(anchor)")
+            panel.hide()
+        }
+
+        private static func besideACommandThatFillsTheScreen() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            var command = column((1...80).map { "answer \($0)" })
+            command.input = PanelModel.Input(text: "@improve", caret: 8)
+            panel.show(command, anchor: high)
+            panel.setFrame(NSRect(x: screen.minX, y: screen.minY, width: screen.width - 40, height: panel.frame.height), display: false)
+            panel.show(command, anchor: high)
+            let alone = panel.frame
+            expect(alone.width >= screen.width - 40 && alone.height > screen.height - 120, "no room at all: the command fills the screen: \(alone)")
+            var list = column(["gamma", "beta"])
+            list.commandPanel = command
+            for time in ["opened", "shown again"] {
+                panel.show(list, anchor: high)
+                expect(!kept.isShown && !kept.panel.isVisible, "no room at all, \(time): the list stands alone, over no command")
+                expect(screen.contains(panel.frame) && panel.view.model.rows.count == 2, "no room at all, \(time): on the screen: \(panel.frame)")
+                expect(panel.shows(list, anchor: high), "no room at all, \(time): shown as it would be shown again")
+            }
+            panel.show(column(["Translate"]), anchor: high)
+            var small = column(["gamma"])
+            small.commandPanel = column(["Translate"])
+            panel.hide()
+            panel.show(column(["Translate"]), anchor: high)
+            panel.show(small, anchor: high)
+            expect(kept.isShown, "room again: the command stays beside the list")
             panel.hide()
         }
 

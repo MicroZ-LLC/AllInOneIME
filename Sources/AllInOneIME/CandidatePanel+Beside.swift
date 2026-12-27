@@ -15,6 +15,7 @@ final class KeptCommandPanel {
         return panel
     }()
     private(set) var isShown = false
+    private(set) var gaveWay = false
 
     private var caret = NSRect.zero
     private var replaced: PanelModel?
@@ -46,7 +47,13 @@ final class KeptCommandPanel {
         isShown = true
     }
 
+    func giveWay() {
+        hide()
+        gaveWay = true
+    }
+
     func hide() {
+        gaveWay = false
         guard isShown else { return }
         isShown = false
         replaced = nil
@@ -87,7 +94,7 @@ extension CandidatePanel {
     }
 
     func keepCommandPanel(_ model: PanelModel, anchor: NSRect, appearing: Bool) -> Bool {
-        guard var command = model.commandPanel else { return false }
+        guard var command = model.commandPanel, !KeptCommandPanel.shared.gaveWay else { return false }
         if command.detail == model.detail { command.detail = nil }
         let kept = KeptCommandPanel.shared, opens = !kept.isShown
         kept.show(command, replacing: appearing ? nil : view, screenHeight: Self.screen(for: anchor)?.visibleFrame.height, appearance: appearance)
@@ -101,10 +108,17 @@ extension CandidatePanel {
     }
 
     private func fitBesideCommand(at anchor: NSRect) {
-        guard let beside = commandToStandBeside(at: anchor) else { return }
-        let room = BesideLayout.roomWhereNothingFits(view.contentSize, beside: beside.kept, commandIsAboveCaret: beside.side == .above,
-                                                     visible: beside.visible)
-        if let room { view.screenHeight = room + 2 * CandidateView.Metrics.screenMargin }
+        guard let room = roomWhereNothingFits(at: anchor) else { return }
+        let fullHeight = view.screenHeight
+        view.screenHeight = room + 2 * CandidateView.Metrics.screenMargin
+        guard roomWhereNothingFits(at: anchor) != nil else { return }
+        view.screenHeight = fullHeight
+        KeptCommandPanel.shared.giveWay()
+    }
+
+    private func roomWhereNothingFits(at anchor: NSRect) -> CGFloat? {
+        guard let (kept, side, visible) = commandToStandBeside(at: anchor) else { return nil }
+        return BesideLayout.roomWhereNothingFits(view.contentSize, beside: kept, commandIsAboveCaret: side == .above, visible: visible)
     }
 
     private func commandToStandBeside(at anchor: NSRect) -> (kept: BesideLayout.Kept, side: Side, visible: NSRect)? {
