@@ -86,7 +86,7 @@ enum AgentSpotAccess {
         return AgentFieldAccess.pane(of: FieldRead(field: field, told: true, place: FocusedField.place(of: element)), in: app)
     }
 
-    private static func isInFront(_ app: String) -> Bool {
+    static func isInFront(_ app: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains(where: \.isActive)
     }
 

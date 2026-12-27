@@ -112,10 +112,7 @@ final class AgentSpots {
 
     func goBack(to id: String, showing result: Task<AgentResult?, Never>? = nil,
                 otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
-        visit?.end()
-        readers.hideResult()
-        let trip = Trip(id: id, visit: AgentSpotVisit(readers), result: result, otherwise: otherwise)
-        visit = trip.visit
+        let trip = Trip(id: id, visit: startVisit(), result: result, otherwise: otherwise)
         guard let spot = spot(of: id) else { return trip.endElsewhere() }
         guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, on: trip)) }
         let isOnScreen = readers.isOnScreen
@@ -129,6 +126,22 @@ final class AgentSpots {
             let anew = AgentSpot(app: spot.app, pane: spot.pane, field: spot.field)
             self.readers.openLink(chat, spot.app, self.going(to: anew, on: trip))
         }
+    }
+
+    func goElsewhere(_ going: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
+        let visit = startVisit()
+        Task {
+            await going(visit)
+            visit.end()
+        }
+    }
+
+    private func startVisit() -> AgentSpotVisit {
+        visit?.end()
+        readers.hideResult()
+        let started = AgentSpotVisit(readers)
+        visit = started
+        return started
     }
 
     private struct Trip: Sendable {

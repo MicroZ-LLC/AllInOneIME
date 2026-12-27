@@ -257,7 +257,7 @@ final class AgentReturnKeeper {
         guard !readers.secureInput() else { return lookAgainSoon() }
         let access = readers
         let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
-            (await access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
+            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
         }.value
         guard writing != .notNow else { return lookAgainSoon() }
         let wrote = writing == .taken

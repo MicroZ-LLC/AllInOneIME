@@ -160,7 +160,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func openInTerminal(_ id: String) {
-        Task { await openInTerminal(id, on: nil) }
+        guard let spots else {
+            Task { await openInTerminal(id, on: nil) }
+            return
+        }
+        spots.goElsewhere { await self.openInTerminal(id, on: $0) }
     }
 
     private func openInTerminal(_ id: String, on visit: AgentSpotVisit?) async {
@@ -197,6 +201,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func lookFromNowOn() {
         waitingLooks = 0
+        if let looksNext, looksNext.timeIntervalSinceNow <= currentInterval { return }
         timer?.invalidate()
         timer = nil
         schedule()

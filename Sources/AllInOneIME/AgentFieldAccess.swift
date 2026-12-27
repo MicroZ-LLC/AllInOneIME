@@ -12,6 +12,7 @@ struct AgentFieldReaders: Sendable {
     var end: @Sendable (FieldIdentity, _ told: Int) -> Int = { AgentFieldAccess.end(of: $0, told: $1) }
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    var isInFront: @Sendable (_ app: String) -> Bool = { AgentSpotAccess.isInFront($0) }
     var composing: @MainActor () -> Bool = {
         AllInOneIMEInputController.activeController?.composer.isComposing == true || DraftKeeper.shared.keepsDraftOfAppInFront
     }
@@ -28,11 +29,10 @@ struct AgentFieldReaders: Sendable {
 
     enum Writing { case taken, refused, notNow }
 
-    func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) async -> Writing {
-        let front = await frontmost()
+    func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) -> Writing {
         guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
               [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }),
-              !(seen.inFront || front == seen.app) || !wasUsed(since: start) else { return .notNow }
+              !(seen.inFront || isInFront(seen.app)) || !wasUsed(since: start) else { return .notNow }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 

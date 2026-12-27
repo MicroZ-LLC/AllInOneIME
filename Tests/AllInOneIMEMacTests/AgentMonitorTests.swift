@@ -114,6 +114,8 @@ struct AgentMonitorTests {
         let report = try ControllerOffMainChild.run("agent-monitor-terminal")
         #expect(report["nothingElse"] == "terminal.", "\(report)")
         #expect(report["clicking"] == "", "Terminal comes in front of what the user is at now: \(report)")
+        #expect(report["asked"] == "terminal." && report["askedThenClicking"] == "", "\(report)")
+        #expect(report["askedThenAnotherTask"] == "com.apple.Notes window app.", "the first task's Terminal covers where the second was asked: \(report)")
         #expect(report["stillWatching"] == "0", "\(report)")
     }
 
@@ -146,7 +148,7 @@ struct AgentMonitorTests {
 
     @Test func aNewTaskIsLookedAtSoonWhileAnOlderOneWaits() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-soon")
-        #expect(report["whileAllWait"] == "later" && report["afterANewTask"] == "soon" && report["onceListed"] == "later soon", "a new task is told minutes late: \(report)")
+        #expect(report["whileAllWait"] == "later" && report["afterANewTask"] == "soon" && report["afterOneMore"] == "at the same time" && report["onceListed"] == "later soon", "a new task is told minutes late: \(report)")
     }
 
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
@@ -597,11 +599,13 @@ enum AgentMonitorHarness {
             let (asked, answers) = (home.appendingPathComponent("asked"), home.appendingPathComponent("answers"))
             var terminal = host
             terminal.openTerminal = { _, _ in step("terminal.") }
-            let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots())
-            func open(_ key: String, meanwhile: () -> Void) {
+            let spots = spots()
+            mark([("aaaaaaa2", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
+            func open(_ key: String, by going: (AgentMonitor, String) -> Void = { $0.goBack(to: $1) }, meanwhile: () -> Void = {}) {
                 steps.withLock { $0 = [] }
                 for file in [asked, answers] { try? FileManager.default.removeItem(at: file) }
-                monitor.goBack(to: "aaaaaaa1")
+                going(monitor, "aaaaaaa1")
                 AgentReturnRound.wait { while !FileManager.default.fileExists(atPath: asked.path) { try? await Task.sleep(for: .milliseconds(5)) } }
                 meanwhile()
                 FileManager.default.createFile(atPath: answers.path, contents: nil)
@@ -610,6 +614,9 @@ enum AgentMonitorHarness {
             }
             open("nothingElse") {}
             open("clicking") { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) }
+            open("asked", by: { $0.openInTerminal($1) })
+            open("askedThenClicking", by: { $0.openInTerminal($1) }, meanwhile: { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) })
+            open("askedThenAnotherTask", by: { $0.openInTerminal($1) }, meanwhile: { spots.goBack(to: "aaaaaaa2") { _ in } })
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 
@@ -704,7 +711,11 @@ enum AgentMonitorHarness {
             AgentReturnRound.say("whileAllWait", next())
             start(["aaaaaaa2"], with: monitor)
             AgentReturnRound.say("afterANewTask", next())
-            end([("aaaaaaa1", "blocked"), ("aaaaaaa2", "blocked")])
+            let due = monitor.looksNext
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            start(["aaaaaaa4"], with: monitor)
+            AgentReturnRound.say("afterOneMore", monitor.looksNext == due ? "at the same time" : "later")
+            end([("aaaaaaa1", "blocked"), ("aaaaaaa2", "blocked"), ("aaaaaaa4", "blocked")])
             pollQuietly(monitor)
             AgentReturnRound.wait { _ = try? await monitor.list() }
             let listed = next()
