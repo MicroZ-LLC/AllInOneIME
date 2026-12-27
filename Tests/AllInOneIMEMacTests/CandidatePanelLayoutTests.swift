@@ -973,6 +973,7 @@ private enum LayoutChild {
             beside(at: low, "above the caret")
             besideNearTheBottom()
             besideACommandThatFillsTheScreen()
+            besideOnceTheCaretMovesToWhereBothFit()
         }
 
         private static func besideNearTheBottom() {
@@ -1017,6 +1018,36 @@ private enum LayoutChild {
             panel.show(small, anchor: high)
             expect(kept.isShown, "room again: the command stays beside the list")
             panel.hide()
+        }
+
+        private static func besideOnceTheCaretMovesToWhereBothFit() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            func height(_ model: PanelModel) -> CGFloat {
+                panel.show(model, anchor: high)
+                defer { panel.hide() }
+                return panel.frame.height
+            }
+            func answers(_ count: Int) -> PanelModel { column((1...count).map { "answer \($0)" }) }
+            var list = column(["gamma", "beta"])
+            let listHeight = height(list), row = (height(answers(9)) - height(answers(5))) / 4
+            let count = Int((screen.height - 36 - listHeight - height(answers(1))) / row) + 1
+            let command = answers(count), slack = screen.height - 32 - height(command)
+            let top = NSRect(x: screen.midX, y: screen.maxY - 20, width: 1, height: 20)
+            let middle = top.offsetBy(dx: 0, dy: -(slack / 2).rounded(.down))
+            panel.show(command, anchor: middle)
+            panel.setFrame(NSRect(x: screen.minX, y: screen.minY, width: screen.width - 40, height: panel.frame.height), display: false)
+            panel.show(command, anchor: middle)
+            list.commandPanel = command
+            panel.show(list, anchor: middle)
+            expect(!kept.isShown && panel.shows(list, anchor: middle), "too little room over and under the command: the list alone: \(panel.frame)")
+            expect(!panel.shows(list, anchor: top), "the caret moved: to be shown again")
+            panel.show(list, anchor: top)
+            guard let stays = kept.frame else { return expect(false, "the caret moved to where both fit: the command is back") }
+            expect(kept.panel.isVisible && !panel.frame.intersects(stays) && screen.contains(panel.frame), "both fit: \(panel.frame) / \(stays)")
+            expect(kept.panel.view.model.footer == command.footer && kept.panel.view.model.rows == command.rows, "the command back as it was")
+            panel.show(list, anchor: middle)
+            panel.hide()
+            expect(kept.gaveWayAt == nil && kept.panel.view.model == PanelModel(), "hidden while it stood alone: nothing typed is kept")
         }
 
         private static func inputLine(_ panel: CandidatePanel) -> CGFloat? {
