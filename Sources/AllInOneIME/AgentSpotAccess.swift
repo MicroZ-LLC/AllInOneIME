@@ -14,7 +14,7 @@ enum AgentSpotAccess {
     private static let timeToFindBox: TimeInterval = 0.4
     private static let timeBeforeSearch: TimeInterval = 0.4
     private static let timeForChat: TimeInterval = 6
-    private static let timeToKeepInChat: TimeInterval = 3
+    private static let timeToKeepInChat: TimeInterval = 5
     private static let timeForField: TimeInterval = 1
     private static let doubleClick: TimeInterval = 0.5
 

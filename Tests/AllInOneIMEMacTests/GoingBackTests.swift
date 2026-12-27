@@ -146,10 +146,17 @@ struct GoingBackTests {
         #expect(unwatched.asks == 1 && unwatched.time < 1)
     }
 
+    @Test func aClickThatIsKnownOnlyHalfASecondLaterKeepsTheFocusItMoved() async {
+        let app = App()
+        (app.losesFocusAt, app.usedAt) = ([1], 1.5)
+        #expect(await app.goBack(timeToKeep: 5) == .field)
+        #expect(app.asks == 1 && app.time < 2)
+    }
+
     @Test func anAppThatKeepsTakingTheFocusAwayIsLeftAloneInTheEnd() async {
         let app = App()
-        app.losesFocusAt = [0.5, 1, 1.5, 2, 2.5]
-        #expect(await app.goBack(timeToKeep: 4) == .window)
+        app.losesFocusAt = [0.5, 1.5, 2.5, 3.5, 4.5]
+        #expect(await app.goBack(timeToKeep: 5) == .window)
         #expect(app.asks == 4)
     }
 

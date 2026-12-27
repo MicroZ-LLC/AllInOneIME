@@ -7,6 +7,7 @@ public struct GoingBack<Element> {
     private static var shortestPause: TimeInterval { 0.1 }
     private static var mostAsks: Int { 3 }
     private static var timeToRetake: TimeInterval { 1 }
+    private static var timeUntilUseIsKnown: TimeInterval { 0.6 }
 
     public var isInFront: () -> Bool
     public var isUsedMeanwhile: () -> Bool
@@ -52,14 +53,20 @@ public struct GoingBack<Element> {
 
     private func keepsFocus(for time: TimeInterval) async -> Bool {
         let end = now() + time
-        var timesTaken = 0
+        var timesLost = 0
         while now() < end, isInFront(), !isUsedMeanwhile() {
             await pause(Self.shortestPause)
-            guard !hasFocus(), isInFront(), !isUsedMeanwhile() else { continue }
-            timesTaken += 1
-            guard timesTaken <= Self.mostAsks, await takesFocus(within: Self.timeToRetake) else { return false }
+            guard !hasFocus(), await staysLostWithoutUse() else { continue }
+            timesLost += 1
+            guard timesLost <= Self.mostAsks, await takesFocus(within: Self.timeToRetake) else { return false }
         }
         return true
+    }
+
+    private func staysLostWithoutUse() async -> Bool {
+        let isLeft = { !isInFront() || isUsedMeanwhile() }
+        let isBack = await comesTrue(within: Self.timeUntilUseIsKnown, unless: isLeft, hasFocus)
+        return !isBack && !isLeft()
     }
 
     private func comesTrue(within time: TimeInterval, unless isOver: () -> Bool = { false }, _ done: () -> Bool) async -> Bool {
