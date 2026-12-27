@@ -20,6 +20,8 @@ final class KeptCommandPanel {
     struct Place: Equatable {
         var anchor: NSRect
         var visible: NSRect?
+        var command: PanelModel?
+        var rows: Int
     }
 
     private var caret = NSRect.zero
@@ -58,12 +60,13 @@ final class KeptCommandPanel {
     }
 
     func readOn(in view: CandidateView) {
-        guard let readBackTo, view.model == replaced else { return }
-        view.scrollRows(to: readBackTo)
+        guard let scrolled = panel.view.scrolled, view.model == replaced else { return }
+        view.scrollRows(to: scrolled)
     }
 
     func giveWay(at place: Place) {
         gaveWayAt = place
+        readBackTo = panel.view.scrolled
         takeDown()
     }
 
@@ -90,7 +93,7 @@ extension PanelModel {
     func withHints(of old: PanelModel) -> PanelModel {
         var model = self
         (model.footer, model.hints, model.note, model.detail) = (old.footer, old.hints, old.note, old.detail)
-        (model.status, model.statusIcon) = (old.status, old.statusIcon)
+        if case .hint = old.status, status == .none { (model.status, model.statusIcon) = (old.status, old.statusIcon) }
         return model
     }
 }
@@ -118,7 +121,7 @@ extension CandidatePanel {
     }
 
     func keepCommandPanel(_ model: PanelModel, anchor: NSRect, appearing: Bool) -> Bool {
-        guard var command = model.commandPanel, KeptCommandPanel.shared.gaveWayAt != Self.place(at: anchor) else { return false }
+        guard var command = model.commandPanel, KeptCommandPanel.shared.gaveWayAt != Self.place(of: model, at: anchor) else { return false }
         if command.detail == model.detail { command.detail = nil }
         let kept = KeptCommandPanel.shared, opens = !kept.isShown
         kept.show(command, replacing: appearing ? nil : view, screenHeight: Self.screen(for: anchor)?.visibleFrame.height, appearance: appearance)
@@ -137,11 +140,11 @@ extension CandidatePanel {
         view.screenHeight = room + 2 * CandidateView.Metrics.screenMargin
         guard roomWhereNothingFits(at: anchor) != nil else { return }
         view.screenHeight = fullHeight
-        KeptCommandPanel.shared.giveWay(at: Self.place(at: anchor))
+        KeptCommandPanel.shared.giveWay(at: Self.place(of: view.model, at: anchor))
     }
 
-    private static func place(at anchor: NSRect) -> KeptCommandPanel.Place {
-        KeptCommandPanel.Place(anchor: anchor, visible: screen(for: anchor)?.visibleFrame)
+    private static func place(of list: PanelModel, at anchor: NSRect) -> KeptCommandPanel.Place {
+        KeptCommandPanel.Place(anchor: anchor, visible: screen(for: anchor)?.visibleFrame, command: list.commandPanel, rows: list.rows.count)
     }
 
     private func roomWhereNothingFits(at anchor: NSRect) -> CGFloat? {
@@ -178,7 +181,7 @@ extension CandidatePanel {
 
     func commandPanelStays(at anchor: NSRect) -> Bool {
         let kept = KeptCommandPanel.shared
-        guard let shown = kept.frame else { return kept.gaveWayAt.map { $0 == Self.place(at: anchor) } ?? true }
+        guard let shown = kept.frame else { return kept.gaveWayAt.map { $0 == Self.place(of: view.model, at: anchor) } ?? true }
         return shown == placement(of: kept.panel.view, at: anchor).frame
     }
 

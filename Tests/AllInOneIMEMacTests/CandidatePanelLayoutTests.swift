@@ -975,6 +975,7 @@ private enum LayoutChild {
             besideACommandThatFillsTheScreen()
             besideOnceTheCaretMovesToWhereBothFit()
             besideAConversationReadBack()
+            besideACommandThatMovesOn()
         }
 
         private static func besideNearTheBottom() {
@@ -1049,7 +1050,7 @@ private enum LayoutChild {
             panel.show(list, anchor: middle)
             expect(!kept.isShown, "back to where they don't both fit: the list alone")
             panel.show(list, anchor: top)
-            kept.giveWay(at: KeptCommandPanel.Place(anchor: top, visible: screen.insetBy(dx: 0, dy: 100)))
+            kept.giveWay(at: KeptCommandPanel.Place(anchor: top, visible: screen.insetBy(dx: 0, dy: 100), command: command, rows: 2))
             expect(!kept.isShown, "set up: alone, as on a smaller display")
             NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
             RunLoop.main.run(until: Date().addingTimeInterval(1))
@@ -1062,8 +1063,30 @@ private enum LayoutChild {
             expect(kept.panel.view.screenHeight == screen.height && kept.frame == commandPlaced, "the command is as tall as this display lets it")
             expect(panel.frame == placed, "the display shrank under the list: back on it whole: \(panel.frame) / \(placed)")
             panel.show(list, anchor: middle)
+            list.commandPanel = column(["Translate"])
+            expect(!panel.shows(list, anchor: middle), "the command changed: to be shown again")
+            panel.show(list, anchor: middle)
+            expect(kept.frame.map { !$0.intersects(panel.frame) } ?? false, "the command got shorter where the caret was: it is back")
+            list.commandPanel = command
+            panel.show(list, anchor: middle)
+            expect(!kept.isShown, "as tall as before: the list alone")
             panel.hide()
             expect(kept.gaveWayAt == nil && kept.panel.view.model == PanelModel(), "hidden while it stood alone: nothing typed is kept")
+        }
+
+        private static func besideACommandThatMovesOn() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            for (before, now, shown) in [(PanelModel.Status.hint("Tap ⌥"), PanelModel.Status.none, PanelModel.Status.hint("Tap ⌥")),
+                                         (.loading("Asking…"), .none, .none), (.loading("Asking…"), .error("Offline"), .error("Offline"))] {
+                var command = column(["Translate"]), list = column(["gamma"])
+                command.status = before
+                panel.show(command, anchor: high)
+                command.status = now
+                list.commandPanel = command
+                panel.show(list, anchor: high)
+                expect(kept.panel.view.model.status == shown, "\(before), then \(now): \(kept.panel.view.model.status)")
+                panel.hide()
+            }
         }
 
         private static func besideAConversationReadBack() {
@@ -1077,6 +1100,11 @@ private enum LayoutChild {
             expect(kept.isShown && kept.panel.view.rowsShift == read, "a conversation read back: it stays there: \(kept.panel.view.rowsShift) / \(read)")
             panel.show(talk, anchor: high)
             expect(panel.view.rowsShift == read && read < panel.view.overflow, "closed: still there: \(panel.view.rowsShift) / \(read)")
+            panel.show(list, anchor: high)
+            kept.panel.view.scrollRows(by: -100)
+            let further = kept.panel.view.rowsShift
+            panel.show(talk, anchor: high)
+            expect(further < read && panel.view.rowsShift == further, "read further beside the list, then closed: there: \(panel.view.rowsShift) / \(further)")
             panel.hide()
         }
 

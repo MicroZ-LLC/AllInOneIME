@@ -22,8 +22,8 @@ These features do not depend on the app in front:
 - Typing in every input language (pinyin and the other inputs), candidates, Shift to switch the language.
 - The `@` list and the commands that need no context: `@translate`, `@improve` and `@question` on what you type,
   `@open`, `@note`, `@reminder`, a sum (`@3*7`), an address, your own commands, snippets and script extensions.
-- Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, not yet in a
-  real app.
+- Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and
+  tried once on screen in a trial build, not app by app.
 - Translate as You Type.
 - A screenshot or copied text pasted with ⌃V into `@reply` or `@question`.
 
