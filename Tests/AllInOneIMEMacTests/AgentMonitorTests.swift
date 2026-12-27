@@ -117,6 +117,16 @@ struct AgentMonitorTests {
         #expect(report["stillWatching"] == "0", "\(report)")
     }
 
+    @Test func aReplyThatIsAQuestionIsAResultToo() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-replied")
+        #expect(report["wrote"] == "Could we meet on Friday?" && report["toldOfIt"] == "" && report["saved"] == "0",
+                "the draft doesn't go back into its message box: \(report)")
+        #expect(report["told"] == "replied: Could we meet on Friday?,needs you: Terminal" && report["leadBack"] == "true,false",
+                "a prompt of Claude Code's is answered in Terminal, a reply is read where it was asked for: \(report)")
+        #expect(report["opened"] == "com.apple.Notes window app. terminal.", "\(report)")
+        #expect(report["shown"] == "com.apple.Notes aaaaaaa2: Could we meet on Friday?", "\(report)")
+    }
+
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-forgets")
         #expect(report["saved"] == "2" && report["savedSameDay"] == "2", "forgotten too early: \(report)")
@@ -156,6 +166,7 @@ enum AgentMonitorHarness {
             told.map { content in
                 if content.title.hasPrefix(tr("Claude 完成了：", "Claude is done: ")) { return "done" }
                 if content.title.hasPrefix(tr("Claude 在等你：", "Claude needs you: ")) { return "needs you" }
+                if content.title.hasPrefix(tr("Claude 回复了：", "Claude replied: ")) { return "replied" }
                 return content.title.hasPrefix(tr("Claude 没做完：", "Claude didn't finish: ")) ? "cut short" : content.title
             }.joined(separator: ",")
         }
@@ -176,6 +187,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-shows-result": showsResult()
             case "agent-monitor-shows-it-now": showsItAsItIsNow()
             case "agent-monitor-terminal": terminalMeanwhile()
+            case "agent-monitor-replied": repliedWithAQuestion()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
             case "agent-monitor-off-for-a-day": offForADay()
@@ -575,6 +587,39 @@ enum AgentMonitorHarness {
             open("nothingElse") {}
             open("clicking") { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) }
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
+        }
+
+        static func repliedWithAQuestion() {
+            let round = AgentReturnRound.self
+            func end(_ tasks: [(id: String, status: String)]) {
+                let answer = #"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Could we meet on Friday?"}]}}"#
+                let transcripts = ClaudeAgents.projectsRoot.appendingPathComponent("agent", isDirectory: true)
+                for (id, _) in tasks { try? Data(answer.utf8).write(to: transcripts.appendingPathComponent(id + ".jsonl")) }
+                let sessions = tasks.map { AgentSession(id: $0.id, sessionId: $0.id, status: $0.status, state: "blocked") }
+                try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+            }
+            let (keeper, box) = keeperOfOneBox()
+            guard let monitor = asked("aaaaaaa1", with: keeper) else { return round.say("place", "none") }
+            end([("aaaaaaa1", "idle")])
+            monitor.poll()
+            round.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
+            round.say("wrote", box.text("A"))
+            round.say("toldOfIt", titles)
+            round.say("saved", savedTasks.count)
+            let elsewhere = [("aaaaaaa2", "idle"), ("aaaaaaa3", "waiting")]
+            let other = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            start(elsewhere.map(\.0), with: other)
+            end(elsewhere)
+            poll(other, untilTold: 2)
+            told.sort { ($0.userInfo["agent"] as? String ?? "") < ($1.userInfo["agent"] as? String ?? "") }
+            let inTerminal = tr("点这里在终端里继续", "Click to go on in Terminal")
+            round.say("told", zip(titles.components(separatedBy: ","), told).map { "\($0): \($1.body == inTerminal ? "Terminal" : $1.body)" }.joined(separator: ","))
+            round.say("leadBack", leadToChat)
+            let spots = spots()
+            mark(elsewhere.map { ($0.0, AgentSpot(app: "com.apple.Notes")) }, in: spots)
+            round.say("opened", open(elsewhere.map(\.0), with: spots))
+            round.wait { while !results.withLock({ $0.contains { $0 != "closed" } }) { try? await Task.sleep(for: .milliseconds(5)) } }
+            round.say("shown", results.withLock { $0.filter { $0 != "closed" }.joined(separator: " ") })
         }
 
         static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {

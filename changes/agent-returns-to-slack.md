@@ -13,7 +13,9 @@ guide: commands/agent, commands/tasks
   of them is empty or long. In each group the tasks waiting for your answer come first, then the ones still working.
 - Click a task there, or press `⏎` on it in `@tasks`, to go back to where you asked it: in Slack the chat, in
   other apps the window, tab and text field, as far as the app allows. It used to open in Terminal;
-  that is in the panel's right-click menu now, and still what happens when Claude waits for your answer.
+  that is in the panel's right-click menu now, and still what happens when Claude stops at a prompt, such as a permission.
+  A reply that is a question, such as “Could we meet on Friday?”, is a result like any other: it goes back into its Slack box, or
+  shows beside the caret.
 - A click on the notification that a task is done leads back there too. It used to open Terminal.
 - Once you are back, the result of a finished task shows in a small box beside the caret, not put in yet: `⏎` puts it in, `Esc`
   closes it, and typing on closes it too. A result that is in its Slack box already isn't shown again.
@@ -26,7 +28,8 @@ guide: commands/agent, commands/tasks
   其中一组空着或很长时也一样。每一组里，等你回答的排最前，然后是还在做的。
 - 在面板里点一条任务，或在 `@tasks` 里按 `⏎`，会回到当初交代它的地方：Slack 里是那个对话，别的 App 里是窗口、
   标签页和输入框，App 让做到哪一步就到哪一步。以前是在终端里打开；
-  现在这一项在面板的右键菜单里，Claude 在等你回答时仍在终端里打开。
+  现在这一项在面板的右键菜单里；Claude 停下来等你选择或批准权限时，仍在终端里打开。
+  回复本身是一句问话时，比如“周五能见面吗？”，和别的结果一样：放回 Slack 的消息框，或显示在光标旁。
 - 点“Claude 完成了”的通知，也会回到那里，以前是打开终端。
 - 回去之后，做完的任务会在光标旁的小框里显示结果，还没放进去：按 `⏎` 放进去，按 `Esc` 收起，接着打字也会收起。
   已经放回 Slack 消息框的结果不会再显示一次。

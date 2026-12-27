@@ -307,7 +307,7 @@ struct StatusRing: View {
             case .done:
                 Circle().fill(color)
                 Image(systemName: isCutShort ? "xmark" : "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
-            case .needsYou:
+            case .needsYou, .replied:
                 Circle().fill(color)
                 Image(systemName: "exclamationmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black.opacity(0.75))
             }
@@ -336,7 +336,7 @@ extension FloatingPanel {
         var running = 0, waiting = 0
         if case let .list(rows) = tasks {
             running = rows.filter { $0.progress == .working }.count
-            waiting = rows.filter { $0.progress == .needsYou }.count
+            waiting = rows.filter { $0.progress.waitsForYou }.count
         }
         return DashboardText.counts(reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
                                     language: UIText.language)
@@ -369,7 +369,7 @@ extension FloatingPanel {
         switch progress {
         case .working: return tr("进行中", "running")
         case .done: return tr("完成了", "done")
-        case .needsYou: return tr("在等你", "waiting for you")
+        case .needsYou, .replied: return tr("在等你", "waiting for you")
         }
     }
 }
