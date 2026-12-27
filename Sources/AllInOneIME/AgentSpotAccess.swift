@@ -16,7 +16,6 @@ enum AgentSpotAccess {
     private static let timeForChat: TimeInterval = 6
     private static let timeToKeepInChat: TimeInterval = 5
     private static let timeForField: TimeInterval = 1
-    private static let doubleClick: TimeInterval = 0.5
 
     static func surroundings(of spot: AgentSpot) -> Surroundings? {
         guard isReadable(spot.app) else { return nil }
@@ -34,11 +33,11 @@ enum AgentSpotAccess {
         isReadable(spot.app) && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
     }
 
-    static func goBack(to spot: AgentSpot, clicked: TimeInterval) async -> Reached {
+    static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit) async -> Reached {
         let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
         let surroundings = readable ? spot.surroundings : nil
         return await GoingBack<AXUIElement>(
-            isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { isUsed(since: clicked + doubleClick) }, raise: raise, isChosen: isChosen,
+            isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { visit.isOver }, raise: raise, isChosen: isChosen,
             press: { AXUIElementPerformAction($0, kAXPressAction as CFString) }, hasFocus: { hasFocus(spot) },
             askForFocus: { askForFocus(spot, searches: ProcessInfo.processInfo.systemUptime - start > timeBeforeSearch) },
             now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
@@ -75,10 +74,6 @@ enum AgentSpotAccess {
     private static func pane(of field: FieldIdentity, in app: String) -> AgentPane {
         guard let element = element(field) else { return .unknown }
         return AgentFieldAccess.pane(of: FieldRead(field: field, told: true, place: FocusedField.place(of: element)), in: app)
-    }
-
-    private static func isUsed(since start: TimeInterval) -> Bool {
-        RecentInput.shared.used([.press, .key], within: ProcessInfo.processInfo.systemUptime - start)
     }
 
     private static func isInFront(_ app: String) -> Bool {

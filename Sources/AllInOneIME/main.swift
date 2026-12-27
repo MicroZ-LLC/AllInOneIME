@@ -145,7 +145,7 @@ func runServer(showSettings: Bool = false, showStart: Bool = false) -> Never {
         sharedConverter.questionSessionsFollow(LiveConfig.current)
     }
     WeekStatsShared.keepOwnCommands()
-    MainActor.assumeIsolated { TranslateModeShared.watchApps() }
+    MainActor.assumeIsolated { TranslateModeShared.watchApps(); LaunchReconnect.schedule() }
     MainActor.assumeIsolated { QuestionHistoryStore.finishForgetAtLaunch(); ICloudSyncController.shared.start() }
     MainActor.assumeIsolated { ClipboardHistoryShared.start(settled: { LiveConfig.latest.settled }); MagicChordStatus.shared.recheckAtStart() }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {

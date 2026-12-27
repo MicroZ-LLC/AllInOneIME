@@ -68,13 +68,23 @@ struct AgentMonitorTests {
 
     @Test func aTaskGoesBackToWhereItWasAskedAlsoAfterARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-goes-back")
-        let slack = "slack://channel?team=T024BE7LD&id=D024BE91L"
+        let slack = "com.tinyspeck.slackmacgap opens slack://channel?team=T024BE7LD&id=D024BE91L"
         #expect(report["opened"] == "\(slack) field. com.apple.Notes window field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap window field. terminal.",
                 "Terminal is for a question of Claude's, an app that is gone and a place nobody knows; a chat still shown isn't opened anew: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
         #expect(report["listed"] == "30 none", "\(report)")
+    }
+
+    @Test func aChatFoundLateIsNotOpenedOverWhatTheUserDoesMeanwhile() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-moves-on")
+        #expect(report["nothingElse"] == "com.tinyspeck.slackmacgap opens slack://channel?team=T024BE7LD&id=C024BE91L&thread_ts=1766700000.000100 app.",
+                "\(report)")
+        #expect(report["anotherTask"] == "com.apple.Notes window app.", "the first task's chat covers the second's: \(report)")
+        #expect(report["typing"] == "" && report["clicking"] == "", "Slack comes in front of what the user is at now: \(report)")
+        #expect(report["doubleClick"] == report["nothingElse"], "a double click on a task doesn't open its chat: \(report)")
+        #expect(report["stillWatching"] == "0", "clicks are still listened to once the way back is over: \(report)")
     }
 
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
@@ -132,6 +142,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-late": tooLateForItsBox()
             case "agent-monitor-put": putInAtOnce()
             case "agent-monitor-goes-back": goesBack()
+            case "agent-monitor-moves-on": movesOn()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
             case "agent-monitor-off-for-a-day": offForADay()
@@ -313,18 +324,23 @@ enum AgentMonitorHarness {
         }
 
         static let steps = Locked(initialState: [String]())
+        static let presses = Locked(initialState: [AgentSpotVisit.Press]())
         static func step(_ step: String) { steps.withLock { $0.append(step) } }
 
-        static let stillShown = AgentPane.thread("C024BE91L-1766700000.000100", in: "T024BE7LD")
+        nonisolated static let stillShown = AgentPane.thread("C024BE91L-1766700000.000100", in: "T024BE7LD")
 
-        static func spots() -> AgentSpots {
-            let (steps, stillShown) = (steps, stillShown)
-            return AgentSpots(AgentSpotReaders(frontmost: { nil }, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: { $0.pane == stillShown }, openLink: { link, done in
-                step(link.absoluteString)
+        static func spots(isOnScreen: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane == stillShown },
+                          lastKey: @escaping @Sendable () -> TimeInterval = { 0 }) -> AgentSpots {
+            let (steps, presses) = (steps, presses)
+            return AgentSpots(AgentSpotReaders(frontmost: { nil }, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: isOnScreen, openLink: { link, app, done in
+                step("\(app) opens \(link.absoluteString)")
                 done(true)
             }, openApp: { app, done in
                 step(app)
                 done(app != "com.example.gone")
+            }, lastInput: { (lastKey(), 0) }, watchPresses: { note in
+                presses.withLock { $0.append(note) }
+                return { presses.withLock { _ = $0.popLast() } }
             }, goBack: { spot, _ in
                 steps.withLock { $0.append((spot.surroundings == nil ? "" : "window ") + (spot.field == nil ? "app." : "field.")) }
                 return .app
@@ -375,6 +391,34 @@ enum AgentMonitorHarness {
             round.say("afterDamage", Self.spots().ids.sorted().joined(separator: ","))
             mark((1...30).map { ("newer\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
             round.say("listed", "\(spots.ids.count) \(spots.app(of: "aaaaaaa1") ?? "none")")
+        }
+
+        static func movesOn() {
+            let (isLookedFor, isFound, lastKey) = (Locked(initialState: false), DispatchSemaphore(value: 0), Locked(initialState: 0.0))
+            let spots = spots(isOnScreen: { _ in
+                isLookedFor.withLock { $0 = true }
+                isFound.wait()
+                return false
+            }, lastKey: { lastKey.withLock { $0 } })
+            mark([("aaaaaaa1", AgentSpot(app: AgentReturnRound.slack, pane: stillShown)), ("aaaaaaa2", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            func open(_ key: String, meanwhile: () -> Void) {
+                steps.withLock { $0 = [] }
+                isLookedFor.withLock { $0 = false }
+                spots.goBack(to: "aaaaaaa1") { step("terminal.") }
+                AgentReturnRound.wait { while !isLookedFor.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) } }
+                meanwhile()
+                isFound.signal()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+                AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
+            }
+            open("nothingElse") {}
+            open("anotherTask") { spots.goBack(to: "aaaaaaa2") {} }
+            open("typing") { lastKey.withLock { $0 = ProcessInfo.processInfo.systemUptime } }
+            lastKey.withLock { $0 = 0 }
+            func press(_ clicks: Int) { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, clicks) }
+            open("clicking") { press(1) }
+            open("doubleClick") { press(2) }
+            AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 
         static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {
