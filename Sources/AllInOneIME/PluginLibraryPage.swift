@@ -207,7 +207,7 @@ struct PluginLibraryPage<Suggestions: View, Extensions: View>: View {
                         if tile == .add, model.canSave { actions.add() }
                     }
                     CommandsBelowTiles(model: model, contents: contents, tab: tab, query: words, add: actions.add, extensions: extensions)
-                    if tab == .plugins, !searching { suggestions() }
+                    if tab == .plugins, !searching { suggestions().id(CommandsBlock.suggestions) }
                 }
                 .padding(.bottom, 20)
                 .onGeometryChange(for: Int.self) { PluginShelfGrid.columns(width: $0.size.width) } action: { columns = $0 }
@@ -236,8 +236,8 @@ struct PluginLibraryPage<Suggestions: View, Extensions: View>: View {
     }
 
     private func reveal(_ proxy: ScrollViewProxy) {
-        if let spot = model.spot, [.scriptExtensions, .extensionSources, .suggestions, .suggestionsInsert, .appInserts].contains(spot) {
-            DispatchQueue.main.async { proxy.scrollTo(spot, anchor: .top) }
+        if let spot = model.spot, let block = CommandsBlock(spot) {
+            DispatchQueue.main.async { proxy.scrollTo(block, anchor: spot == .extensionSources ? .bottom : .top) }
         } else if let tile = model.commandsPlace.picked(searching: searching) {
             CommandTiles.reveal(tile, proxy)
         }

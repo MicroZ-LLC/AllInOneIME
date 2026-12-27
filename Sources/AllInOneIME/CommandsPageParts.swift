@@ -38,6 +38,18 @@ struct CommandsProblems: View {
     }
 }
 
+enum CommandsBlock: Hashable {
+    case suggestions, extensions
+
+    init?(_ spot: SettingsSpot) {
+        switch spot {
+        case .suggestions, .suggestionsInsert, .appInserts: self = .suggestions
+        case .scriptExtensions, .extensionSources: self = .extensions
+        default: return nil
+        }
+    }
+}
+
 struct CommandsBelowTiles<Extensions: View>: View {
     @ObservedObject var model: SettingsModel
     let contents: CommandsContents
@@ -70,7 +82,7 @@ struct CommandsBelowTiles<Extensions: View>: View {
             } else {
                 OwnCommandsFooter(config: model.config)
             }
-            extensions("")
+            extensions("").id(CommandsBlock.extensions)
         }
     }
 
