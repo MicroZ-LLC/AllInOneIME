@@ -91,6 +91,11 @@ final class AgentReturnKeeper {
 
     func holds(_ id: String) -> Bool { returns.ids.contains(id) }
 
+    func letGo(_ id: String) {
+        returns.letGo(id)
+        (fields[id], repliesAsTold[id], shown[id]) = (nil, nil, nil)
+    }
+
     func show(_ hidden: Redaction, inReplyOf id: String) { self.hidden[id] = hidden }
 
     func ended(_ id: String, reply: String?, succeeded: Bool) async -> Outcome {

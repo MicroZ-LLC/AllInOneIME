@@ -118,13 +118,24 @@ struct AgentMonitorTests {
     }
 
     @Test func aReplyThatIsAQuestionIsAResultToo() throws {
-        let report = try ControllerOffMainChild.run("agent-monitor-replied")
-        #expect(report["wrote"] == "Could we meet on Friday?" && report["toldOfIt"] == "" && report["saved"] == "0",
-                "the draft doesn't go back into its message box: \(report)")
-        #expect(report["told"] == "replied: Could we meet on Friday?,needs you: Terminal" && report["leadBack"] == "true,false",
+        let report = try ControllerOffMainChild.run("agent-monitor-question")
+        #expect(report["told"] == "done: Which Friday?,needs you: Terminal" && report["leadBack"] == "true,false",
                 "a prompt of Claude Code's is answered in Terminal, a reply is read where it was asked for: \(report)")
-        #expect(report["opened"] == "com.apple.Notes window app. terminal.", "\(report)")
-        #expect(report["shown"] == "com.apple.Notes aaaaaaa2: Could we meet on Friday?", "\(report)")
+        #expect(report["opened"] == "com.apple.Notes window app. terminal." && report["shown"] == "com.apple.Notes aaaaaaa1: Which Friday?", "\(report)")
+        #expect(report["toldAgain"] == "", "the same reply is told twice: \(report)")
+        #expect(report["afterTheAnswer"] == "done: See you on Friday." && report["timedOut"] == nil, "what follows its answer isn't told: \(report)")
+    }
+
+    @Test func aQuestionForAMessageBoxGoesInAndWhatFollowsIsToldAndShown() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-question-in-box")
+        #expect(report["wrote"] == "Which Friday?" && report["toldOfIt"] == "" && report["onTheWay"] == "0",
+                "the draft doesn't go back into its message box: \(report)")
+        #expect(report["afterRestart"] == "untold putIn", "\(report)")
+        #expect(report["afterTheAnswer"] == "done: See you on Friday." && report["shownLater"] == "none 0",
+                "what follows is neither told nor shown beside the caret: \(report)")
+        #expect(report["waitingAnswered"] == "done: See you on Friday. let go", "the question still goes in after its answer: \(report)")
+        #expect(report["waiting"] == "done" && report["waitingAfterRestart"] == "done: Which Friday?" && report["timedOut"] == nil,
+                "a question still waiting for its box is lost with a restart: \(report)")
     }
 
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
@@ -166,7 +177,6 @@ enum AgentMonitorHarness {
             told.map { content in
                 if content.title.hasPrefix(tr("Claude 完成了：", "Claude is done: ")) { return "done" }
                 if content.title.hasPrefix(tr("Claude 在等你：", "Claude needs you: ")) { return "needs you" }
-                if content.title.hasPrefix(tr("Claude 回复了：", "Claude replied: ")) { return "replied" }
                 return content.title.hasPrefix(tr("Claude 没做完：", "Claude didn't finish: ")) ? "cut short" : content.title
             }.joined(separator: ",")
         }
@@ -187,7 +197,8 @@ enum AgentMonitorHarness {
             case "agent-monitor-shows-result": showsResult()
             case "agent-monitor-shows-it-now": showsItAsItIsNow()
             case "agent-monitor-terminal": terminalMeanwhile()
-            case "agent-monitor-replied": repliedWithAQuestion()
+            case "agent-monitor-question": repliedWithAQuestion()
+            case "agent-monitor-question-in-box": questionForABox()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
             case "agent-monitor-off-for-a-day": offForADay()
@@ -589,37 +600,85 @@ enum AgentMonitorHarness {
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 
-        static func repliedWithAQuestion() {
-            let round = AgentReturnRound.self
-            func end(_ tasks: [(id: String, status: String)]) {
-                let answer = #"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Could we meet on Friday?"}]}}"#
-                let transcripts = ClaudeAgents.projectsRoot.appendingPathComponent("agent", isDirectory: true)
-                for (id, _) in tasks { try? Data(answer.utf8).write(to: transcripts.appendingPathComponent(id + ".jsonl")) }
-                let sessions = tasks.map { AgentSession(id: $0.id, sessionId: $0.id, status: $0.status, state: "blocked") }
-                try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
-            }
-            let (keeper, box) = keeperOfOneBox()
-            guard let monitor = asked("aaaaaaa1", with: keeper) else { return round.say("place", "none") }
-            end([("aaaaaaa1", "idle")])
+        static func say(_ id: String, _ text: String, turn: String, state: String = "blocked", status: String = "idle", with others: [AgentSession] = []) {
+            let answer = #"{"type":"assistant","uuid":"TURN","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"TEXT"}]}}"#
+            end([], reply: "")
+            try? Data(answer.replacingOccurrences(of: "TURN", with: turn).replacingOccurrences(of: "TEXT", with: text).utf8)
+                .write(to: ClaudeAgents.projectsRoot.appendingPathComponent("agent/\(id).jsonl"))
+            let sessions = [AgentSession(id: id, sessionId: id, status: status, state: state)] + others
+            try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+        }
+
+        static func pollQuietly(_ monitor: AgentMonitor) {
             monitor.poll()
-            round.wait { while !savedTasks.isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
-            round.say("wrote", box.text("A"))
-            round.say("toldOfIt", titles)
-            round.say("saved", savedTasks.count)
-            let elsewhere = [("aaaaaaa2", "idle"), ("aaaaaaa3", "waiting")]
-            let other = AgentMonitor(host: host, keeper: AgentReturnKeeper())
-            start(elsewhere.map(\.0), with: other)
-            end(elsewhere)
-            poll(other, untilTold: 2)
-            told.sort { ($0.userInfo["agent"] as? String ?? "") < ($1.userInfo["agent"] as? String ?? "") }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+        }
+
+        static var bodies: String {
             let inTerminal = tr("点这里在终端里继续", "Click to go on in Terminal")
-            round.say("told", zip(titles.components(separatedBy: ","), told).map { "\($0): \($1.body == inTerminal ? "Terminal" : $1.body)" }.joined(separator: ","))
+            guard !told.isEmpty else { return "" }
+            return zip(titles.components(separatedBy: ","), told).map { "\($0): \($1.body == inTerminal ? "Terminal" : $1.body)" }.joined(separator: ",")
+        }
+
+        static func repliedWithAQuestion() {
+            let (round, ids) = (AgentReturnRound.self, ["aaaaaaa1", "aaaaaaa2"])
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            start(ids, with: monitor)
+            let prompt = AgentSession(id: ids[1], sessionId: ids[1], status: "waiting", state: "blocked")
+            say(ids[0], "Which Friday?", turn: "t1", with: [prompt])
+            poll(monitor, untilTold: 2)
+            told.sort { ($0.userInfo["agent"] as? String ?? "") < ($1.userInfo["agent"] as? String ?? "") }
+            round.say("told", bodies)
             round.say("leadBack", leadToChat)
             let spots = spots()
-            mark(elsewhere.map { ($0.0, AgentSpot(app: "com.apple.Notes")) }, in: spots)
-            round.say("opened", open(elsewhere.map(\.0), with: spots))
+            mark(ids.map { ($0, AgentSpot(app: "com.apple.Notes")) }, in: spots)
+            round.say("opened", open(ids, with: spots))
             round.wait { while !results.withLock({ $0.contains { $0 != "closed" } }) { try? await Task.sleep(for: .milliseconds(5)) } }
             round.say("shown", results.withLock { $0.filter { $0 != "closed" }.joined(separator: " ") })
+            told = []
+            pollQuietly(monitor)
+            round.say("toldAgain", titles)
+            say(ids[0], "See you on Friday.", turn: "t2", state: "done", with: [prompt])
+            poll(monitor, untilTold: 1)
+            round.say("afterTheAnswer", bodies)
+        }
+
+        static func questionForABox() {
+            let (round, id) = (AgentReturnRound.self, "aaaaaaa1")
+            func onTheWay() -> Int { saved["agentResultsOnTheirWay"].flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) }?.tasks.count ?? 0 }
+            func putIn() -> Int { saved["agentResultsPutIn"].flatMap { try? JSONDecoder().decode([String].self, from: $0) }?.count ?? 0 }
+            let (keeper, box) = keeperOfOneBox()
+            guard let monitor = asked(id, with: keeper) else { return round.say("place", "none") }
+            say(id, "Which Friday?", turn: "t1")
+            monitor.poll()
+            round.wait { while putIn() == 0 { try? await Task.sleep(for: .milliseconds(20)) } }
+            round.say("wrote", box.text("A"))
+            pollQuietly(monitor)
+            round.say("toldOfIt", titles)
+            round.say("onTheWay", onTheWay())
+            let later = AgentReturnKeeper()
+            let restarted = AgentMonitor(host: host, keeper: later)
+            pollQuietly(restarted)
+            round.say("afterRestart", "\(titles.isEmpty ? "untold" : titles) \(later.shown[id] == .putIn ? "putIn" : "none")")
+            say(id, "See you on Friday.", turn: "t2", state: "done")
+            poll(restarted, untilTold: 1)
+            round.say("afterTheAnswer", bodies)
+            round.say("shownLater", "\(later.shown[id] == nil ? "none" : "putIn") \(putIn())")
+            (told, saved) = ([], [:])
+            let waiting = AgentReturnKeeper()
+            waiting.readers.frontmost = { "com.apple.Safari" }
+            waiting.readers.read = { _, _, _ in nil }
+            guard let kept = asked("aaaaaaa2", with: waiting) else { return round.say("place", "none") }
+            say("aaaaaaa2", "Which Friday?", turn: "t3")
+            poll(kept, untilTold: 1)
+            round.say("waiting", titles)
+            told = []
+            poll(AgentMonitor(host: host, keeper: AgentReturnKeeper()), untilTold: 1)
+            round.say("waitingAfterRestart", bodies)
+            told = []
+            say("aaaaaaa2", "See you on Friday.", turn: "t4", state: "done")
+            poll(kept, untilTold: 1)
+            round.say("waitingAnswered", "\(bodies) \(waiting.holds("aaaaaaa2") ? "held" : "let go")")
         }
 
         static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {
