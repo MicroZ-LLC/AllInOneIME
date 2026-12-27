@@ -106,7 +106,7 @@ struct DashboardSources {
             },
             monitorWatching: { AgentMonitor.shared.isWatching },
             prompt: { AgentMonitor.shared.prompt(for: $0) },
-            openAgent: { AgentMonitor.shared.goBack(to: $0) },
+            openAgent: { AgentMonitor.shared.open($0) },
             defaults: Platform.current.defaults,
             now: { Date() })
     }

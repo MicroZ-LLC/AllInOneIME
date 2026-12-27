@@ -75,6 +75,7 @@ struct AgentMonitorTests {
         #expect(report["toldItIsDone"] == "com.apple.Notes window field." && report["toldItWaits"] == "terminal.",
                 "a notification leads where it said, whatever was last polled: \(report)")
         #expect(report["stopsSince"] == "com.apple.Notes window field. terminal.", "a prompt that came after the list isn't led to: \(report)")
+        #expect(report["goesOnSince"] == "com.apple.Notes window field.", "Terminal opens for a prompt that is answered by now: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
@@ -110,6 +111,8 @@ struct AgentMonitorTests {
         for underway in ["wentOnUnderway", "finishedUnderway"] {
             #expect(report[underway] == "closed com.example.slow : See you on Friday.", "what shows on arrival is what it was on leaving (\(underway)): \(report)")
         }
+        #expect(report["worksAsItIsRead"] == "closed" && report["answersAsItIsRead"] == "closed com.example.slow : Or on Monday.",
+                "what is written while the reply is read shows, or is lost: \(report)")
         for underway in ["stopsUnderway", "stopsWithNoFieldFound"] {
             #expect(report[underway] == "com.example.slow window app. terminal." && report["timedOut"] == nil,
                     "a prompt that came on the way isn't led to (\(underway)): \(report)")
@@ -205,7 +208,11 @@ enum AgentMonitorHarness {
         static var fewestSaved = Int.max
         static var accepts = true
         static var held: [@MainActor () -> Void] = []
-        static var now = Date()
+        static var ahead: TimeInterval = 0
+        static var now: Date {
+            get { Date().addingTimeInterval(ahead) }
+            set { ahead = newValue.timeIntervalSinceNow }
+        }
         static var moments: [[String: Data]] = []
         static var told: [UNNotificationContent] = []
         static let host = AgentMonitorHost(load: { saved[$0] }, store: { data, key in
@@ -522,6 +529,10 @@ enum AgentMonitorHarness {
             }
             round.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
             round.say("stopsSince", steps.withLock { $0.joined(separator: " ") })
+            round.say("goesOnSince", open(["aaaaaaa3"], with: spots) { monitor, id in
+                turns("done")
+                monitor.open(id)
+            })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
@@ -640,6 +651,36 @@ enum AgentMonitorHarness {
                 }
                 AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
                 AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
+            }
+            goesOnAsItIsRead { show($0, $1, isShown: $2, from: $3) }
+        }
+
+        static func goesOnAsItIsRead(_ show: (_ key: String, _ id: String, _ isShown: Bool, _ going: @escaping @MainActor (AgentMonitor, String) -> Void) -> Void) {
+            let (id, transcript) = ("aaaaaaa7", ClaudeAgents.projectsRoot.appendingPathComponent("agent/aaaaaaa7.jsonl"))
+            let (sessions, later) = (home.appendingPathComponent("sessions.json"), home.appendingPathComponent("later", isDirectory: true))
+            guard install("""
+                #!/bin/sh
+                cat "$HOME/sessions.json"
+                if [ -d "$HOME/later" ]; then
+                    cat "$HOME/later/transcript" > "\(transcript.path)"
+                    cat "$HOME/later/sessions" > "$HOME/sessions.json"
+                    rm -r "$HOME/later"
+                fi
+                """) else { return AgentReturnRound.say("claude", "none") }
+            for (key, state) in [("worksAsItIsRead", "working"), ("answersAsItIsRead", "done")] {
+                say(id, "See you on Friday.", turn: "t1", state: "done")
+                show(key, id, state == "done") { monitor, id in
+                    monitor.goBack(to: id)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        say(id, "Or on Monday.", turn: "t2", state: state)
+                        try? FileManager.default.createDirectory(at: later, withIntermediateDirectories: true)
+                        try? FileManager.default.copyItem(at: transcript, to: later.appendingPathComponent("transcript"))
+                        try? FileManager.default.copyItem(at: sessions, to: later.appendingPathComponent("sessions"))
+                        say(id, "See you on Friday.", turn: "t1", state: "done")
+                        failures.withLock { $0.popLast() }?(true)
+                    }
+                }
             }
         }
 

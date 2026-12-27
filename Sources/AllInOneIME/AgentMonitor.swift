@@ -119,7 +119,13 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func open(_ id: String) {
         let progress = listing?.sessions.first { $0.shortID == id }?.progress
-        if progress?.isAnsweredInTerminal == true { openInTerminal(id) } else { goBack(to: id) }
+        guard progress?.isAnsweredInTerminal == true, let spots else { return goBack(to: id) }
+        spots.goElsewhere { visit in
+            let session = await self.current(id, by: self.deadline)?.session
+            guard !visit.isOver else { return }
+            guard session?.progress.isAnsweredInTerminal ?? true else { return self.goBack(to: id) }
+            await self.openInTerminal(id, on: visit, as: session)
+        }
     }
 
     func follow(_ id: String, goesBack: Bool) {
@@ -141,28 +147,30 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func look(at id: String, by deadline: TimeInterval) async -> AgentSpots.Found {
         let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
-        guard var session = await current(id, by: deadline) else { return AgentSpots.Found() }
-        guard session.progress == .done else { return AgentSpots.Found(asksInTerminal: session.progress.isAnsweredInTerminal) }
-        if goesInItsBox {
-            guard let told, await session.hasGoneOn(after: told) == true, let now = await current(id, by: deadline) else { return AgentSpots.Found() }
-            session = now
+        while let (session, asked) = await current(id, by: deadline) {
+            guard session.progress == .done else { return AgentSpots.Found(asksInTerminal: session.progress.isAnsweredInTerminal) }
+            if goesInItsBox {
+                guard let told, await session.hasGoneOn(after: told) == true else { return AgentSpots.Found() }
+            }
+            guard !session.isCutShort, let reply = await session.lastReply() else { return AgentSpots.Found() }
+            guard await session.isUnchanged(since: asked) else { continue }
+            guard ProcessInfo.processInfo.systemUptime < deadline else { return AgentSpots.Found() }
+            let restored = [session.name ?? prompt(for: id) ?? "", reply].map { spots?.restore($0, of: id) ?? $0 }
+            return AgentSpots.Found(result: AgentResult(title: restored[0], text: restored[1]))
         }
-        guard session.progress == .done, !session.isCutShort, let reply = await session.lastReply(),
-              ProcessInfo.processInfo.systemUptime < deadline else { return AgentSpots.Found() }
-        let restored = [session.name ?? prompt(for: id) ?? "", reply].map { spots?.restore($0, of: id) ?? $0 }
-        return AgentSpots.Found(result: AgentResult(title: restored[0], text: restored[1]))
+        return AgentSpots.Found()
     }
 
-    private func current(_ id: String, by deadline: TimeInterval) async -> AgentSession? {
+    private func current(_ id: String, by deadline: TimeInterval) async -> (session: AgentSession, asked: Date)? {
         let asked = host.now()
         if let listing, asked.timeIntervalSince(listing.asked) < Self.staysTrue,
            let session = listing.sessions.first(where: { $0.shortID == id && $0.progress == .done }),
-           await session.isUnchanged(since: listing.asked) { return session }
+           await session.isUnchanged(since: listing.asked) { return (session, listing.asked) }
         let (program, left) = (await claude, deadline - ProcessInfo.processInfo.systemUptime)
         guard left > 0, let output = try? await Self.run(program, ClaudeAgents.listArguments, timeout: left) else { return nil }
         let sessions = await ClaudeAgents.currentSessions(from: output)
         listing = (sessions, asked)
-        return sessions.first { $0.shortID == id }
+        return sessions.first { $0.shortID == id }.map { ($0, asked) }
     }
 
     func openInTerminal(_ id: String) {
@@ -173,12 +181,14 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         spots.goElsewhere { await self.openInTerminal(id, on: $0) }
     }
 
-    private func openInTerminal(_ id: String, on visit: AgentSpotVisit?) async {
+    private func openInTerminal(_ id: String, on visit: AgentSpotVisit?, as known: AgentSession? = nil) async {
         lookOftenAgain()
         let program = await claude
-        let sessions = (try? await Self.run(program, ClaudeAgents.listArguments))
-            .map { ClaudeAgents.sessions(from: Data($0.utf8)) } ?? []
-        let session = sessions.first { $0.shortID == id || $0.sessionId.hasPrefix(id) }
+        var session = known
+        if session == nil {
+            let sessions = (try? await Self.run(program, ClaudeAgents.listArguments)).map { ClaudeAgents.sessions(from: Data($0.utf8)) } ?? []
+            session = sessions.first { $0.shortID == id || $0.sessionId.hasPrefix(id) }
+        }
         let running = session?.pid.map { kill(pid_t($0), 0) == 0 } ?? true
         let (arguments, directory) = session.map { ClaudeAgents.openArguments($0, isRunning: running) } ?? (["attach", id], nil)
         do {
