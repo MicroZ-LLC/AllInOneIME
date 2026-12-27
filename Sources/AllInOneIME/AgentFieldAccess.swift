@@ -47,7 +47,7 @@ struct AgentFieldReaders: Sendable {
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 
-    private static let answerStaysTrue: TimeInterval = 0.5
+    static let answerStaysTrue: TimeInterval = 0.5
 
     func wasUsed(since start: TimeInterval) -> Bool { usedWithin(ProcessInfo.processInfo.systemUptime - start) }
 

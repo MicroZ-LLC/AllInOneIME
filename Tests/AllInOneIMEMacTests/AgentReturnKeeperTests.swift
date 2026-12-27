@@ -814,7 +814,7 @@ enum AgentReturnHarness {
             } }
             boxes.typeAfterNextText("") {
                 answered.withLock { $0 = true }
-                if isLetGo { DispatchQueue.main.sync { MainActor.assumeIsolated { keeper.letGo("task") } } } else { Thread.sleep(forTimeInterval: 0.3) }
+                if isLetGo { DispatchQueue.main.sync { MainActor.assumeIsolated { keeper.letGo("task") } } } else { Thread.sleep(forTimeInterval: AgentFieldReaders.answerStaysTrue + 0.1) }
             }
             end()
             say("asked", asked.withLock { $0 })
