@@ -80,7 +80,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
         watch.add(AgentWatch.Task(id: id, prompt: AgentPlace.question(in: prompt)))
         save()
-        schedule()
+        lookFromNowOn()
         NotificationCenter.default.post(name: .allInOneIMEAgentStarted, object: self, userInfo: ["id": id])
         log.notice("background task \(id, privacy: .public) started")
         return id
@@ -113,7 +113,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     var looksNext: Date? { timer?.fireDate }
 
-    var isWatching: Bool { looksNext != nil && currentInterval == Self.interval }
+    var isWatching: Bool { timer != nil && currentInterval == Self.interval }
 
     func prompt(for id: String) -> String? { watch.tasks.first { $0.id == id }?.prompt }
 
@@ -236,8 +236,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func lookOftenAgain() {
-        guard waitingLooks > 0 else { return }
+        if waitingLooks > 0 { lookFromNowOn() }
+    }
+
+    private func lookFromNowOn() {
         waitingLooks = 0
+        if let looksNext, looksNext.timeIntervalSinceNow <= currentInterval { return }
         timer?.invalidate()
         timer = nil
         schedule()
@@ -409,34 +413,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound])
-    }
-
-    nonisolated static func run(_ executable: String, _ arguments: [String],
-                                in directory: URL = FileManager.default.homeDirectoryForCurrentUser,
-                                timeout: TimeInterval = 30) async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global().async {
-                guard let url = CommandRunner.resolve(executable, path: ShellEnvironment.current["PATH"]) else {
-                    continuation.resume(throwing: AgentError.failed(tr("找不到 claude 命令", "The claude command isn't installed")))
-                    return
-                }
-                let result: ProcessOutput.Result
-                do {
-                    result = try ProcessOutput.run(url, arguments, environment: ShellEnvironment.current,
-                                                   directory: directory, timeout: timeout)
-                } catch {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                let text = String(decoding: result.output, as: UTF8.self)
-                guard result.status == 0 else {
-                    let message = String(decoding: result.errors.isEmpty ? result.output : result.errors, as: UTF8.self)
-                    continuation.resume(throwing: AgentError.failed(String(message.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))))
-                    return
-                }
-                continuation.resume(returning: text)
-            }
-        }
     }
 }
 
