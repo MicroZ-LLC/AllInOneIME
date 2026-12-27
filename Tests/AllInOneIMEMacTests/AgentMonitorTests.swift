@@ -370,8 +370,7 @@ enum AgentMonitorHarness {
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
-            var damaged = kept
-            damaged[0]["app"] = 1
+            let damaged = kept.map { $0["id"] as? String == "aaaaaaa1" ? $0.merging(["app": 1]) { $1 } : $0 }
             saved["agentSpots"] = try? JSONSerialization.data(withJSONObject: damaged)
             round.say("afterDamage", Self.spots().ids.sorted().joined(separator: ","))
             mark((1...30).map { ("newer\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
