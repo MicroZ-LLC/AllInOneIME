@@ -48,6 +48,8 @@ public enum PanelLight {
 
     public static let hover = (dark: 0.09, light: 0.05)
 
+    public static let shareUnderTitle = 0.5
+
     public static let glide = 0.19
     public static let pulse = 0.45
     public static let arrival = (strength: 0.8, duration: 0.7)
@@ -64,6 +66,7 @@ public enum PanelLight {
         public static let suggesting = Reach(strength: 0.15, length: 0.6)
         public static let amongText = Reach(strength: 0.35, length: 0.38)
         public static let beforeHint = Reach(strength: 0.12, length: 0.38)
+        public static let beforeTitle = Reach(strength: 0.8, length: 0.62)
     }
 
     public enum AfterCaret: Sendable {

@@ -66,7 +66,7 @@ struct TasksWidget: View {
             }
             .font(.system(size: 11)).panelInk(.quiet)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, StatusMark.width + 9)
+            .padding(.leading, StatusMark.width + StatusMark.gap)
             .panelRow()
         }
         .buttonStyle(.plain)

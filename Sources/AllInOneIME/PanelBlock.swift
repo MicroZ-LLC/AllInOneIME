@@ -93,11 +93,11 @@ struct PanelRowShape: ViewModifier {
 
 struct PanelInk: ViewModifier {
     enum Tone {
-        case plain, quiet, waiting, done, failed
+        case plain, quiet, besideLight, waiting, done, failed
 
         var block: PanelBlockInk? {
             switch self {
-            case .plain, .quiet: nil
+            case .plain, .quiet, .besideLight: nil
             case .waiting: .waiting
             case .done: .done
             case .failed: .failed
@@ -116,8 +116,10 @@ struct PanelInk: ViewModifier {
     }
 
     private var color: Color {
-        guard let block = tone.block else { return tone == .plain ? .primary : .panelQuiet }
-        return Color(nsColor: NSColor(block.onBlocks(dark: scheme == .dark)))
+        let dark = scheme == .dark
+        if let block = tone.block { return Color(nsColor: NSColor(block.onBlocks(dark: dark))) }
+        if tone == .besideLight, CandidateView.seesThrough { return Color(nsColor: NSColor(PanelBlockGround.heading(dark: dark))) }
+        return tone == .plain ? .primary : .panelQuiet
     }
 
     private var chosenColor: Color {

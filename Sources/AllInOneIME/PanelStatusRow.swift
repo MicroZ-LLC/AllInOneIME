@@ -13,11 +13,11 @@ struct StatusRow: View {
     var goesBack = false
 
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: StatusMark.gap) {
             StatusMark(mark: mark)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.system(size: 13, weight: .medium)).panelInk(.plain).lineLimit(1)
-                if let line { Text(line).font(.system(size: 11)).panelInk(asksForYou ? .waiting : .quiet).lineLimit(1) }
+                if let line { Text(line).font(.system(size: 11)).panelInk(lineInk).lineLimit(1) }
             }
             Spacer(minLength: 4)
             if let ago { Text(ago).font(.system(size: 11)).panelInk(.quiet).lineLimit(1).layoutPriority(1) }
@@ -26,7 +26,13 @@ struct StatusRow: View {
         .panelRow()
     }
 
-    private var asksForYou: Bool { mark == .needsYou || mark == .arrived }
+    private var lineInk: PanelInk.Tone {
+        switch mark {
+        case .needsYou, .arrived: .waiting
+        case .coming: .besideLight
+        case .working, .done, .cutShort: .quiet
+        }
+    }
 }
 
 extension StatusRow.Mark {
@@ -48,6 +54,7 @@ struct StatusMark: View {
     @Environment(\.rowIsChosen) private var chosen
     @Environment(\.colorScheme) private var scheme
     static let width: CGFloat = 18
+    static let gap: CGFloat = 9
 
     var body: some View {
         shape.frame(width: Self.width, height: 20).accessibilityHidden(true)
@@ -106,11 +113,15 @@ struct CaretLight: NSViewRepresentable {
 }
 
 final class CaretLightView: NSView {
-    private let light = PanelLightView(frame: .zero)
+    private let light = PanelLightView(frame: .zero), fade = CAGradientLayer()
     var ground = PanelLight.Ground.dark { didSet { if ground != oldValue { needsLayout = true } } }
 
     init() {
         super.init(frame: .zero)
+        wantsLayer = true
+        layer?.mask = fade
+        (fade.startPoint, fade.endPoint) = (CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5))
+        fade.colors = [1, 1, PanelLight.shareUnderTitle].map { CGColor(gray: 0, alpha: $0) }
         addSubview(light)
         light.displayOptionsChanged = { [weak self] in self?.needsLayout = true }
     }
@@ -128,6 +139,16 @@ final class CaretLightView: NSView {
         guard !light.isHidden else { return light.still() }
         let caret = CGRect(origin: CGPoint(x: (StatusMark.width - CaretLight.caret.width) / 2, y: (bounds.height - CaretLight.caret.height) / 2),
                            size: CaretLight.caret)
-        light.show(PanelLightView.Place(caret: caret, reach: .amongText, ground: ground), in: bounds, typed: "", moves: !CandidateView.reducesMotion)
+        fadeWhereTheTitleBegins(from: caret.maxX)
+        light.show(PanelLightView.Place(caret: caret, reach: .beforeTitle, ground: ground), in: bounds, typed: "", moves: !CandidateView.reducesMotion)
+    }
+
+    private func fadeWhereTheTitleBegins(from caret: CGFloat) {
+        let title = StatusMark.width + StatusMark.gap, width = max(bounds.width, 1)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fade.frame = bounds
+        fade.locations = [0, (caret + title) / 2 / width, title / width].map { NSNumber(value: $0) }
+        CATransaction.commit()
     }
 }
