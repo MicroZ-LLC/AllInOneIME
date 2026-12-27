@@ -6,35 +6,40 @@ import SwiftUI
 extension SettingsView {
     @ViewBuilder var generalSections: some View {
         InputSourceStepSection(status: .shared)
-        appearanceSection
-        ICloudSyncSection(model: model)
-        Section {
+        BlockSection {
+            appearanceSection
+            ICloudSyncSection(model: model)
+        }
+        BlockSection {
             UpdateLinkRow(updates: .shared, model: model) { leave(to: .updates) }
-            troubleshootRow
             SettingsLinkRow(title: SettingsPage.week.title, note: nil) { leave(to: .week) }
             SettingsLinkRow(title: SettingsPage.advanced.title, note: nil) { leave(to: .advanced) }
             SettingsLinkRow(title: SettingsPage.about.title, note: nil, value: Self.version) { leave(to: .about) }
+            troubleshootRow
         }
     }
 
     @ViewBuilder var advancedSections: some View {
-        Section { actionKeyRow }.disabled(!model.canSave)
-        typeOutSection
-        typingSection
+        BlockSection {
+            actionKeyRow.disabled(!model.canSave)
+            typeOutRows
+            useSelectionRow
+            filesRows
+        }
         PreviousAppSettingsSection(model: model)
-        filesSection
     }
 
     private var troubleshootRow: some View {
         LabeledContent {
             HStack(spacing: 8) {
+                if assistant.issues.isEmpty { TroubleshootSummary(assistant: assistant) }
                 ReportIssueButton(config: model.config)
-                Button(tr("检查一下", "Check")) { troubleshooting = true }
+                Button(tr("检查", "Check")) { troubleshooting = true }
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HelpTitle(title: tr("哪里不对？", "Something wrong?"), help: Self.troubleshootHelp)
-                TroubleshootSummary(assistant: assistant)
+                if !assistant.issues.isEmpty { TroubleshootSummary(assistant: assistant) }
             }
         }
         .settingsRow(.troubleshoot, standingIn: [.reportIssue], shown: model.spot)
@@ -47,7 +52,7 @@ extension SettingsView {
     }
 
     var versionSection: some View {
-        Section {
+        BlockSection {
             VStack(spacing: 10) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 Text("AllInOneIME").font(.title2).bold()
@@ -62,7 +67,7 @@ extension SettingsView {
             .padding(.vertical, 12)
             HStack(spacing: 18) {
                 ForEach(Self.links, id: \.address) { link in
-                    if let url = URL(string: link.address) { Link(link.title, destination: url) }
+                    if let url = URL(string: link.address) { Link(link.title, destination: url).foregroundStyle(Color.settingsAccent) }
                 }
                 Spacer()
             }
@@ -76,89 +81,82 @@ extension SettingsView {
          (tr("源代码", "Source code"), "https://github.com/MicroZ-LLC/AllInOneIME")]
     }
 
-    @ViewBuilder var filesSection: some View {
-        Section {
-            let path = (model.configURL.path as NSString).abbreviatingWithTildeInPath
-            LabeledContent {
-                HStack(spacing: 8) {
-                    Button(SettingsSpot.rimeFolder.title) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user) }
-                        .help(SettingsSpot.rimeFolder.note ?? "")
-                    Button(tr("打开", "Open")) { NSWorkspace.shared.openWithoutWaiting(model.configURL) }
-                }
-            } label: {
-                titled(SettingsSpot.configFile.title, path)
+    @ViewBuilder private var filesRows: some View {
+        let open = tr("打开", "Open"), applies = tr("改完立即生效，不用重启。", "Changes apply right away, with no restart.")
+        LabeledContent {
+            Button(open) { NSWorkspace.shared.openWithoutWaiting(model.configURL) }.accessibilityLabel(open + " " + SettingsSpot.configFile.title)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                explained(SettingsSpot.configFile.title, applies)
+                Text((model.configURL.path as NSString).abbreviatingWithTildeInPath).font(BlockLayout.note).foregroundStyle(Color.quietText)
+                    .lineLimit(1).truncationMode(.middle)
             }
-            .settingsRow(.configFile, shown: model.spot)
-            if let saveError = model.saveError {
-                Text(saveError).foregroundStyle(.red)
-            }
-        } header: {
-            SectionTitle(tr("文件", "Files"), icon: CommandIcons.advanced)
-        } footer: {
-            Text(tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."))
-                .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .settingsRow(.configFile, shown: model.spot)
+        if let saveError = model.saveError { Text(saveError).foregroundStyle(Color.errorText) }
+        LabeledContent {
+            Button(open) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user) }.accessibilityLabel(open + " " + SettingsSpot.rimeFolder.title)
+        } label: {
+            titled(.rimeFolder)
+        }
+        .settingsRow(.rimeFolder, shown: model.spot)
     }
 
-    @ViewBuilder var typingSection: some View {
+    @ViewBuilder private var useSelectionRow: some View {
         if !model.config.useSelection {
-            Section {
-                RestoreDefaultRow(title: SettingsSpot.useSelection.title + tr("：", ": ") + tr("关", "Off"),
-                                  note: RestoreDefaultRow.defaultIs(tr("开", "On"))) {
-                    model.config.useSelection = true
-                }
-                .settingsRow(.useSelection, shown: model.spot)
+            RestoreDefaultRow(title: SettingsSpot.useSelection.title + tr("：", ": ") + tr("关", "Off"),
+                              note: RestoreDefaultRow.defaultIs(tr("开", "On"))) {
+                model.config.useSelection = true
             }
+            .settingsRow(.useSelection, shown: model.spot)
             .disabled(!model.canSave)
         }
     }
 
     @ViewBuilder var appearanceSection: some View {
-        Section {
-            Toggle(isOn: Binding(get: { model.config.menuBarIcon }, set: { model.setMenuBarIcon($0) })) {
-                titled(.menuBarIcon)
-            }
-            .settingsRow(.menuBarIcon, shown: model.spot)
-            .disabled(!model.canSave)
-            Picker(SettingsSpot.interfaceLanguage.title,
-                   selection: Binding(get: { InterfaceLanguage.code(forSetting: model.config.uiLanguage, shipped: UIText.shipped) },
-                                      set: { model.setUILanguage($0.map(InterfaceLanguage.setting(for:))) })) {
-                Text(tr("跟随系统", "Follow the system")).tag(String?.none)
-                Divider()
-                ForEach(UIText.shipped, id: \.self) { code in
-                    Text(InterfaceLanguage.name(code)).tag(String?.some(code))
-                }
-            }
-            .pickerStyle(.menu)
-            .settingsRow(.interfaceLanguage, shown: model.spot)
+        BlockToggle(isOn: Binding(get: { model.config.menuBarIcon }, set: { model.setMenuBarIcon($0) })) {
+            titled(.menuBarIcon)
         }
+        .settingsRow(.menuBarIcon, shown: model.spot)
+        .disabled(!model.canSave)
+        BlockPicker(SettingsSpot.interfaceLanguage.title,
+                    selection: Binding(get: { InterfaceLanguage.code(forSetting: model.config.uiLanguage, shipped: UIText.shipped) },
+                                       set: { model.setUILanguage($0.map(InterfaceLanguage.setting(for:))) })) {
+            Text(tr("跟随系统", "Follow the system")).tag(String?.none)
+            Divider()
+            ForEach(UIText.shipped, id: \.self) { code in
+                Text(InterfaceLanguage.name(code)).tag(String?.some(code))
+            }
+        }
+        .settingsRow(.interfaceLanguage, shown: model.spot)
     }
 
-    @ViewBuilder var typeOutSection: some View {
-        Section {
-            Toggle(isOn: $model.config.typeOut) {
+    @ViewBuilder private var typeOutRows: some View {
+        Group {
+            BlockToggle(isOn: $model.config.typeOut) {
                 titled(.typeOut)
             }
             .settingsRow(.typeOut, shown: model.spot)
             if model.config.typeOut {
-                LabeledContent(tr("打字速度", "Typing speed")) {
-                    HStack(spacing: 8) {
-                        Text(tr("慢", "Slow")).font(.caption).foregroundStyle(.secondary)
-                        Slider(value: Binding(get: { TypeOut.position(of: model.config.typeOutRate) },
-                                              set: { model.config.typeOutRate = Self.roundedRate(TypeOut.rate(at: $0)) }))
-                            .frame(width: 180)
-                        Text(tr("快", "Fast")).font(.caption).foregroundStyle(.secondary)
-                        Text(Self.rateLabel(model.config.typeOutRate)).monospacedDigit().frame(minWidth: 92, alignment: .trailing)
-                    }
-                }
-                Toggle(tr("忽快忽慢（像真人打字）", "Speed up and slow down (like a person)"), isOn: $model.config.typeOutVaries)
-                Toggle(isOn: $model.config.typeOutMistakes) {
+                LabeledContent(tr("打字速度", "Typing speed")) { typeOutSpeed }
+                BlockToggle(tr("忽快忽慢（像真人打字）", "Speed up and slow down (like a person)"), isOn: $model.config.typeOutVaries)
+                BlockToggle(isOn: $model.config.typeOutMistakes) {
                     explained(tr("偶尔打错再改", "Make occasional typos and fix them"), Self.typoNote)
                 }
             }
         }
         .disabled(!model.canSave)
+    }
+
+    private var typeOutSpeed: some View {
+        HStack(spacing: 8) {
+            Text(tr("慢", "Slow")).font(BlockLayout.note).foregroundStyle(.secondary)
+            Slider(value: Binding(get: { TypeOut.position(of: model.config.typeOutRate) },
+                                  set: { model.config.typeOutRate = Self.roundedRate(TypeOut.rate(at: $0)) }))
+                .frame(width: 180)
+            Text(tr("快", "Fast")).font(BlockLayout.note).foregroundStyle(.secondary)
+            Text(Self.rateLabel(model.config.typeOutRate)).monospacedDigit().frame(minWidth: 92, alignment: .trailing)
+        }
     }
 
     static var typoNote: String {
@@ -180,7 +178,7 @@ struct UpdateLinkRow: View {
         switch updates.state {
         case let .available(manifest): return UpdateText.available(manifest.version)
         case .downloading, .installing: return tr("正在更新…", "Updating…")
-        case .failed: return tr("没有成功", "Didn't finish")
+        case .failed: return tr("更新没有成功", "Update didn't finish")
         case .idle, .upToDate, .checking, .needsNewerSystem: return standing
         }
     }
@@ -195,8 +193,8 @@ struct InstallIDSection: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        Section {
-            Toggle(isOn: $model.config.sendsInstallID) {
+        BlockSection {
+            BlockToggle(isOn: $model.config.sendsInstallID) {
                 titled(.installID)
             }
             .settingsRow(.installID, shown: model.spot)

@@ -33,14 +33,14 @@ extension SettingsView {
                 languageOptions(language).disabled(personalDictionaries.isWorking)
             }
             if language == .chinese {
-                Section { SettingsLinkRow(title: SettingsPage.words.title, note: wordsNote) { leave(to: .words) } }
+                BlockSection { SettingsLinkRow(title: SettingsPage.words.title, note: wordsNote) { leave(to: .words) } }
                 if model.shows(.textReplacements) { TextReplacementsSection(model: model) }
             }
         }
     }
 
     @ViewBuilder var fuzzyPinyinRows: some View {
-        Toggle(isOn: Binding(get: { !model.config.fuzzyPinyin.isEmpty },
+        BlockToggle(isOn: Binding(get: { !model.config.fuzzyPinyin.isEmpty },
                              set: { model.setFuzzyPinyin($0 ? SettingsModel.fuzzyDefaults : []) })) {
             titled(.fuzzyPinyin)
         }
@@ -59,7 +59,7 @@ extension SettingsView {
             Label(tr("Rime 用户目录里有你自己的 \(FuzzyPinyin.fileName)，没有改动它，模糊音和字形没有生效。",
                      "The Rime user folder has your own \(FuzzyPinyin.fileName): it was left as is, so fuzzy pinyin and the characters aren't applied."),
                   systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(.orange)
+                .font(BlockLayout.note).foregroundStyle(Color.warningText)
         }
     }
 

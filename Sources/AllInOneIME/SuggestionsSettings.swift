@@ -5,8 +5,8 @@ struct SuggestionsSection: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { model.config.suggestions != false }, set: { model.setSuggestions($0) })) {
+        BlockSection {
+            BlockToggle(isOn: Binding(get: { model.config.suggestions != false }, set: { model.setSuggestions($0) })) {
                 titled(.suggestions)
             }
             .settingsRow(.suggestions, shown: model.spot)
@@ -15,8 +15,6 @@ struct SuggestionsSection: View {
                     .settingsRow(.suggestionsInsert, shown: model.spot)
             }
             if model.shows(.appInserts) { AppInsertsList(model: model) }
-        } header: {
-            SectionTitle(tr("建议", "Suggestions"), icon: SettingsPage.commands.icon)
         }
         .disabled(!model.canSave)
     }
@@ -30,7 +28,7 @@ struct SuggestionsInsertPicker: View {
             RestoreDefaultRow(title: SettingsSpot.suggestionsInsert.title + tr("：", ": ") + kept.label,
                               note: SuggestionsInsert.notOffered) { model.setSuggestionsInsert(nil) }
         } else {
-            Picker(selection: Binding(get: { model.config.suggestionsInsert }, set: { model.setSuggestionsInsert($0) })) {
+            BlockPicker(selection: Binding(get: { model.config.suggestionsInsert }, set: { model.setSuggestionsInsert($0) })) {
                 Text(tr("默认", "Default")).tag(SuggestionsInsert?.none)
                 ForEach(SuggestionsInsert.offered, id: \.self) { insert in Text(insert.label).tag(SuggestionsInsert?.some(insert)) }
             } label: {

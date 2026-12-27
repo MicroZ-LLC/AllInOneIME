@@ -123,7 +123,7 @@ extension SettingsSpot {
         case .fuzzyPinyin: return tr("分不清的音两种拼法都能打出来，比如 zh 和 z：打 zi 也有「之」", "Sounds you don't tell apart typed either way, e.g. zh and z: zi also offers 之")
         case .personalDictionaries: return tr("UTF-8 Rime .dict.yaml，最多 32 MiB", "UTF-8 Rime .dict.yaml, up to 32 MiB")
         case .textReplacements: return TextReplacementsSection.note
-        case .autocomplete: return tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
+        case .autocomplete: return tr("停一下，光标后出现浅紫色的字，按 Tab 接受", "Pause, and the rest of the sentence shows in violet after the caret; Tab takes it")
         case .suggestions:
             return tr("插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
                       "Plugins' completions and Code's keywords and snippets, a few rows under the caret; Tab inserts.")
@@ -196,7 +196,7 @@ extension SettingsSpot {
         case .aiCommands: return "AI 命令 ai commands @improve @translate improve translate prompt preset polish rewrite style 润色 翻译 改写 风格 提示词 预设"
         case .improveTranslates: return "improve translate restore default 润色 翻译 恢复默认"
         case .jargonList: return "jargon terms team 黑话 术语 团队"
-        case .autocomplete: return "autocomplete continue ghost gray tab cloud sign in 续写 灰字 云 登录"
+        case .autocomplete: return "autocomplete continue ghost gray violet tab cloud sign in 续写 灰字 浅紫色 云 登录"
         case .suggestions: return "suggestions completions plugins # issues github code snippets 建议 补全 插件"
         case .suggestionsInsert: return "insert id title link 插入 标题 链接"
         case .appInserts: return "apps per-app insert off 每个 应用 插入 关闭"
@@ -356,7 +356,7 @@ extension View {
     func settingsRow(_ spot: SettingsSpot, shown: SettingsSpot?) -> some View {
         id(spot).overlay {
             if shown?.row == spot {
-                RoundedRectangle(cornerRadius: 8).stroke(Color.accentColor, lineWidth: 2.5).padding(-4)
+                RoundedRectangle(cornerRadius: 8).stroke(Color.settingsAccent, lineWidth: 2.5).padding(-4)
                     .allowsHitTesting(false)
             }
         }

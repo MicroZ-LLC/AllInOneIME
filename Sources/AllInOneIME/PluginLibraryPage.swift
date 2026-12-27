@@ -85,9 +85,10 @@ struct PluginLibraryPage<Extensions: View>: View {
             banners
             CommandsProblems(model: model)
             stageView(contents, tile, compact: compact).fixedSize(horizontal: false, vertical: true)
+            if !searching { ScriptsLinkBlock(model: model, whenUpdates: true, open: actions.scripts) }
             tilesArea(contents, chosen: tile, compact: compact)
         }
-        .padding(.horizontal, 24).padding(.top, compact ? 10 : 12)
+        .padding(.horizontal, 24).padding(.top, 12)
     }
 
     @ViewBuilder private func stageView(_ contents: CommandsContents, _ tile: CommandShelf.Tile?, compact: Bool) -> some View {
@@ -139,7 +140,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             if !searching { PluginFilterMenu(filter: $filter, count: contents.pluginCount, categories: contents.categories) }
             searchField
         }
-        .frame(height: 32)
+        .frame(height: BlockLayout.titleHeight)
     }
 
     private var searchField: some View {
@@ -178,7 +179,7 @@ struct PluginLibraryPage<Extensions: View>: View {
                     }
                     CommandsBelowTiles(model: model, contents: contents, query: words, actions: actions, extensions: extensions)
                 }
-                .padding(.bottom, 20)
+                .padding(.bottom, BlockLayout.page.bottom)
                 .onGeometryChange(for: Int.self) { PluginShelfGrid.columns(width: $0.size.width) } action: { columns = $0 }
                 .onGeometryChange(for: Bool.self) { $0.frame(in: .named(CommandsLayout.space)).minY < -0.5 } action: { scrolled = $0 }
             }

@@ -62,22 +62,21 @@ struct AIChosenRow: View {
     let change: () -> Void
 
     var body: some View {
-        Button(action: change) {
-            HStack(spacing: 12) {
-                AILogoTile(choice: choice, size: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(choice.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
-                    Text(choice.detail(status)).font(.callout).foregroundStyle(status.isProblem ? Color.orange : Color.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Text(tr("更换 ▾", "Change ▾")).foregroundStyle(Color.accentColor).fontWeight(.medium)
+        HStack(spacing: 16) {
+            AILogoTile(choice: choice, size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(choice.name).font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary).lineLimit(1)
+                Text(choice.detail(status)).font(.system(size: 13)).foregroundStyle(status.isProblem ? Color.warningText : Color.quietText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            .accessibilityHidden(true)
+            Spacer(minLength: 8)
+            Button(tr("更换", "Change"), action: change).controlSize(.large).fixedSize()
+                .accessibilityLabel(tr("更换 AI", "Change the AI") + tr("：", ": ") + choice.name + tr("，", ", ", key: "ai.label.separator") + status.text)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(tr("更换 AI", "Change the AI") + tr("：", ": ") + choice.name + tr("，", ", ", key: "ai.label.separator") + status.text)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, minHeight: 104)
+        .blockGround(lit: true)
     }
 }
 
@@ -139,7 +138,7 @@ struct AIChoicesHeader: View {
             Text(SettingsSpot.provider.title).font(.system(size: 14, weight: .semibold))
             Spacer()
             Button(tr("取消", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
-                .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                .buttonStyle(.plain).foregroundStyle(Color.settingsAccent)
         }
     }
 }
@@ -195,21 +194,21 @@ struct AIChoiceCard: View {
                     Text(choice.name).font(.system(size: 13, weight: .medium)).foregroundStyle(.primary)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     let caption = Self.caption(status, chosen: chosen)
-                    Text(caption.text).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
-                        .foregroundStyle(caption.tone == .inUse ? Color.accentColor : Color.secondary)
+                    Text(caption.text).font(BlockLayout.note).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(caption.tone == .inUse ? Color.settingsAccent : Color.secondary)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.04)))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(chosen ? Color.accentColor : Color.primary.opacity(0.14), lineWidth: chosen ? 2 : 1)
+                    .strokeBorder(chosen ? Color.settingsAccent : Color.primary.opacity(0.14), lineWidth: chosen ? 2 : 1)
             }
             .background {
                 if chosen {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.accentColor.opacity(0.18), lineWidth: 3).padding(-2)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.settingsAccent.opacity(0.18), lineWidth: 3).padding(-2)
                 }
             }
             .contentShape(Rectangle())

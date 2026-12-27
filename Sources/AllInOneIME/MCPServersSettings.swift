@@ -9,7 +9,7 @@ struct MCPServersSection: View {
     @State private var keptShown: Set<String> = []
 
     var body: some View {
-        Section {
+        BlockSection {
             if !MCPServers.supports(agent) {
                 Text(tr("\(agent.displayName) 的会话暂时不能用 MCP 服务器。", "\(agent.displayName)'s session can't use MCP servers yet."))
                     .font(.callout).foregroundStyle(.secondary)
@@ -41,7 +41,7 @@ struct MCPServersSection: View {
             checkedTools[servers[$0].name] != nil || keptShown.contains(servers[$0].name)
         })
         ForEach(rows.shown(servers), id: \.name) { server in
-            Toggle(isOn: checked(server)) {
+            BlockToggle(isOn: checked(server)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(server.name)
                     Text(lister.note(server.name, checked: checkedTools[server.name] != nil))

@@ -3,15 +3,22 @@ import AllInOneIMEMac
 import SwiftUI
 
 extension SettingsView {
+    private var usesTemperature: Bool { model.config.provider == .bedrock || model.config.provider == .apple }
+
+    private var effort: String? { model.config.provider.needsKey ? model.providerSettings(model.config.provider).effort : nil }
+
+    private var defaultEffort: String? { ProviderSettings.defaults(for: model.config.provider).effort }
+
+    var changesRequest: Bool {
+        let defaults = Config.default
+        return model.config.maxTokens != defaults.maxTokens || model.config.timeoutSeconds != defaults.timeoutSeconds
+            || (usesTemperature && model.config.temperature != defaults.temperature) || (effort != nil && effort != defaultEffort)
+    }
+
     @ViewBuilder var requestSection: some View {
         let defaults = Config.default
-        let usesTemperature = model.config.provider == .bedrock || model.config.provider == .apple
-        let effort = model.config.provider.needsKey ? model.providerSettings(model.config.provider).effort : nil
-        let defaultEffort = ProviderSettings.defaults(for: model.config.provider).effort
-        let shows = model.config.maxTokens != defaults.maxTokens || model.config.timeoutSeconds != defaults.timeoutSeconds
-            || (usesTemperature && model.config.temperature != defaults.temperature) || (effort != nil && effort != defaultEffort)
-        if shows {
-            Section {
+        if changesRequest {
+            BlockSection {
                 if model.config.maxTokens != defaults.maxTokens {
                     RestoreDefaultRow(title: tr("最多输出 \(model.config.maxTokens) tokens", "Up to \(model.config.maxTokens) output tokens"),
                                       note: RestoreDefaultRow.defaultIs("\(defaults.maxTokens)")) { model.config.maxTokens = defaults.maxTokens }

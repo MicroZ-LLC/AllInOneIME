@@ -6,8 +6,8 @@ struct TextReplacementsSection: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        Section {
-            Toggle(isOn: $model.config.textReplacements) {
+        BlockSection {
+            BlockToggle(isOn: $model.config.textReplacements) {
                 explained(Self.title, Self.note)
             }
             .settingsRow(.textReplacements, shown: model.spot)

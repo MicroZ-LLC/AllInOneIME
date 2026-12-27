@@ -16,7 +16,7 @@ struct RecentQuestionsRow: View {
     var body: some View {
         HStack {
             Text(status)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(BlockLayout.note).foregroundStyle(.secondary)
             Spacer()
             Button(tr("忘掉（\(model.recentQuestions)）", "Forget (\(model.recentQuestions))")) { model.clearRecentQuestions() }
                 .disabled(model.recentQuestions == 0)

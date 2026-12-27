@@ -26,7 +26,7 @@ struct CandidatePanelRows: View {
     }
 
     private var keyHintsRow: some View {
-        Toggle(isOn: $model.config.keyHints) {
+        BlockToggle(isOn: $model.config.keyHints) {
             titled(.keyHints)
         }
         .settingsRow(.keyHints, shown: model.spot)

@@ -31,12 +31,12 @@ struct CodeInputRow: View {
                 Label(tr("\(CodingLanguagePack.title(of: language)) 的语言包还没安装：装好以后才能切到代码。",
                          "The \(CodingLanguagePack.title(of: language)) pack isn't installed: Code can be typed once it is."),
                       systemImage: "arrow.down.circle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(BlockLayout.note).foregroundStyle(Color.warningText)
             }
             if model.config.suggestions == false {
                 Label(tr("建议关着，代码输入不会列出什么。", "Suggestions are off, so Code shows no rows."),
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(BlockLayout.note).foregroundStyle(Color.warningText)
             }
         }
         if let picked = packs.picked { pickedPack(picked) }
@@ -74,8 +74,8 @@ struct CodeOptions: View {
 
     var body: some View {
         if let language = model.config.codingLanguage {
-            Section {
-                Picker(selection: Binding(get: { language }, set: { CodeInputSettings.pick($0, model: model) })) {
+            BlockSection {
+                BlockPicker(selection: Binding(get: { language }, set: { CodeInputSettings.pick($0, model: model) })) {
                     ForEach(CodingLanguagePack.choices(model.config, installed: packs.installed), id: \.language) { offered in
                         Text(offered.title + (packs.installed.contains { $0.language == offered.language }
                                               ? "" : tr("（下载语言包）", " (downloads a language pack)")))
@@ -110,10 +110,10 @@ struct CodingPacksSections: View {
     }
 
     @ViewBuilder private var installedSection: some View {
-        Section {
+        BlockSection {
             Text(tr("代码输入只用它的编程语言的包；其他的留着，换成它们时就能用。",
                     "Code uses the pack of its coding language; the others stay installed for when you pick theirs."))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(BlockLayout.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 .confirmationDialog(packToDelete.map { tr("移除 \($0.title) 编程语言包？", "Remove the \($0.title) coding pack?") } ?? "",
                                     isPresented: Binding(get: { packToDelete != nil }, set: { if !$0 { packToDelete = nil } })) {
                     Button(tr("移除", "Remove"), role: .destructive) {
@@ -136,12 +136,12 @@ struct CodingPacksSections: View {
                         Text(pack.title).fontWeight(.medium)
                         Text(tr("\(pack.version) · \(pack.keywords.count) 个关键字 · \(pack.snippets.count) 个代码片段",
                                 "\(pack.version) · \(pack.keywords.count) keywords · \(pack.snippets.count) snippets"))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(BlockLayout.note).foregroundStyle(.secondary)
                         Spacer()
                         Button(tr("移除…", "Remove…")) { packToDelete = pack }
                     }
                     if case let .failed(message) = packs.states[pack.language] {
-                        Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                        Label(message, systemImage: "exclamationmark.triangle").font(BlockLayout.note).foregroundStyle(Color.warningText)
                             .padding(.leading, 28)
                     }
                 }
@@ -164,7 +164,7 @@ struct CodingPacksSections: View {
 
     @ViewBuilder private var librarySection: some View {
         let host = LanguagePackLibrary.defaultBaseURL.host ?? "languages.allinoneime.com"
-        Section {
+        BlockSection {
             if let offered = packs.offered {
                 HStack {
                     Text(tr("可下载", "Available")).font(.headline)
@@ -175,7 +175,7 @@ struct CodingPacksSections: View {
                 ForEach(offered, id: \.language) { entry in libraryRow(entry) }
                 if offered.isEmpty {
                     Text(tr("语言库里暂时没有这个版本能用的编程语言包。", "The library has no coding packs for this version yet."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(BlockLayout.note).foregroundStyle(.secondary)
                 }
             } else {
                 HStack {
@@ -185,11 +185,11 @@ struct CodingPacksSections: View {
             }
             if let error = packs.offerError {
                 Label(tr("没能取得语言库的列表：", "Couldn't get the library's list: ") + error, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(BlockLayout.note).foregroundStyle(Color.warningText)
             }
             Text(tr("语言包来自语言库，下载后逐个核对签名的索引；只有你点了才会联网（\(host)）。",
                     "Packs come from the language library, each checked against its signed index; it's fetched only when you ask (\(host))."))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(BlockLayout.note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } header: {
             SectionTitle(tr("编程语言库", "Coding Language Library"), icon: CodeInputSettings.icon)
         }
@@ -202,13 +202,13 @@ struct CodingPacksSections: View {
                 Image(systemName: "curlybraces").foregroundStyle(.secondary).frame(width: 20)
                 Text(entry.title).fontWeight(.medium)
                 Text("\(entry.version) · \(ByteCountFormatter.string(fromByteCount: entry.size, countStyle: .file))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(BlockLayout.note).foregroundStyle(.secondary)
                 Spacer()
                 libraryButton(entry)
             }
             if case let .failed(message) = packs.states[entry.language] {
                 Label(tr("没有下载成功：", "Didn't download: ") + message, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange).padding(.leading, 28)
+                    .font(BlockLayout.note).foregroundStyle(Color.warningText).padding(.leading, 28)
             }
         }
     }

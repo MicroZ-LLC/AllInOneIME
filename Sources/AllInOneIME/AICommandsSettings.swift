@@ -22,10 +22,10 @@ struct AICommandsList: View {
                 Text(row.summary).foregroundStyle(.secondary).lineLimit(1)
                 Spacer()
                 if let preset = row.preset, preset.deleted {
-                    Text(tr("已移除", "Removed")).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("已移除", "Removed")).font(BlockLayout.note).foregroundStyle(.secondary)
                     Button(tr("加回来", "Add Back")) { model.store.setPresetDeleted(preset.preset, false) }
                 } else if row.preset != nil {
-                    Text(tr("预设", "Preset")).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("预设", "Preset")).font(BlockLayout.note).foregroundStyle(.secondary)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
                 }
             }
@@ -33,11 +33,11 @@ struct AICommandsList: View {
             .opacity(row.preset?.deleted == true ? 0.55 : 1)
             .contentShape(Rectangle())
             .onTapGesture { if row.preset?.deleted != true { edit(row) } }
-            .listRowBackground(open == row.id ? Color.accentColor.opacity(0.12) : nil)
+            .blockRowTint(open == row.id ? Color.settingsAccent.opacity(0.12) : nil)
             if open == row.id { editor(row) }
         }
         Button(tr("＋ 新的 AI 命令", "＋ New AI Command")) { edit(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
-            .buttonStyle(.link)
+            .buttonStyle(.plain).foregroundStyle(Color.settingsAccent)
             .onAppear {
                 if open == nil, let id = model.route.aiCommand ?? Self.openedForImage, let row = rows.first(where: { $0.id == id }) { edit(row) }
             }
@@ -65,7 +65,7 @@ struct AICommandsList: View {
             Text(tr("提示词", "Prompt")).foregroundStyle(.secondary)
             TextEditor(text: $prompt).font(.body).frame(minHeight: 110)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
-            if let problem { Text(problem).font(.caption).foregroundStyle(.orange) }
+            if let problem { Text(problem).font(BlockLayout.note).foregroundStyle(Color.warningText) }
             HStack {
                 if let preset = row.preset, preset.edited {
                     Button(tr("恢复默认", "Restore Default")) {

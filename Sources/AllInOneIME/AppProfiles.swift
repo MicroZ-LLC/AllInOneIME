@@ -168,7 +168,7 @@ struct PreviousAppSettingsSection: View {
     var body: some View {
         let rows = model.previousAppSettings
         if !rows.isEmpty {
-            Section {
+            BlockSection {
                 ForEach(rows, id: \.app) { row in
                     HStack(alignment: .firstTextBaseline) {
                         Image(nsImage: AppNames.icon(for: row.app, size: 20)).accessibilityHidden(true)
@@ -181,7 +181,7 @@ struct PreviousAppSettingsSection: View {
                 SectionTitle(SettingsSpot.previousAppSettings.title, icon: CandidateView.Icon(symbol: "square.grid.2x2.fill", color: .systemIndigo))
                     .settingsRow(.previousAppSettings, shown: model.spot)
             } footer: {
-                Text(SettingsSpot.previousNote).font(.caption).foregroundStyle(.secondary)
+                Text(SettingsSpot.previousNote).font(BlockLayout.note).foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             .disabled(!model.canSave)

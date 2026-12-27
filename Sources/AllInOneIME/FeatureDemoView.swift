@@ -204,16 +204,20 @@ private struct HideSensitiveDemo: View {
     let time: TimeInterval
 
     var body: some View {
-        let hidden = time > 1.3 && time < 4.4
+        let back = time > 3.9
         VStack(alignment: .leading, spacing: 5) {
             caption(tr("你写的", "What you write"))
-            line(tr("回复 ", "Reply to "), hidden: hidden, tr("，周五见", ", see you Friday"))
-            if time > 2.3 {
+            line(tr("回复 ", "Reply to "), hidden: false, tr("，周五见", ", see you Friday"))
+            if time > 1.2 {
                 VStack(alignment: .leading, spacing: 5) {
-                    caption(hidden ? tr("AI 看到的", "What the AI sees") : tr("放回你这里的", "What you get back"))
-                    line(tr("你好 ", "Hi "), hidden: hidden, tr("，周五见！", ", see you Friday!"))
+                    caption(back ? tr("放回你这里的", "What you get back") : tr("发给 AI 的", "Sent to the AI"))
+                    if back {
+                        line(tr("你好 ", "Hi "), hidden: false, tr("，周五见！", ", see you Friday!"))
+                    } else {
+                        line(tr("回复 ", "Reply to "), hidden: true, tr("，周五见", ", see you Friday"))
+                    }
                 }
-                .padding(.top, 5).opacity(FeatureDemo.share(time, from: 2.3, to: 2.7))
+                .padding(.top, 5).opacity(FeatureDemo.share(time, from: 1.2, to: 1.6))
             }
         }
         .font(.system(size: 13))

@@ -62,21 +62,20 @@ struct CommandTiles: View {
                 LightTile(look.icon, size: tileSize).opacity(look.faded ? 0.5 : 1)
                     .overlay(alignment: .topTrailing) { TileBadge(badge: look.badge) }
                 Text(look.title).font(.callout).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if !look.nameBelow.isEmpty { Text(look.nameBelow).font(.caption).lineLimit(1).foregroundStyle(Color.quietText) }
             }
             .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
-            .background(isChosen ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(isChosen ? Color.settingsAccent.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 if isChosen, focused {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.settingsAccent, lineWidth: 2)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .help([look.title, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
+        .help([look.title, look.nameBelow, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
         .id(tile.id)
         .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
             .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))

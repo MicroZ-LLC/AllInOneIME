@@ -160,7 +160,7 @@ extension AllInOneIMEInputController {
         autocomplete.state = shown.on ? .on : .off
         autocomplete.isEnabled = config != nil && shown.available
         autocomplete.toolTip = AutocompleteSwitch.store.metrics.summary(language: UIText.language)
-            ?? tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it")
+            ?? tr("停一下，光标后出现浅紫色的字，按 Tab 接受", "Pause, and the rest of the sentence shows in violet after the caret; Tab takes it")
         items.append(autocomplete)
         for line in AutocompleteSwitch.lineItems(shown, config ?? .default) {
             if line.action == nil { line.tag = Self.autocompleteDestinationTag } else { line.target = self }

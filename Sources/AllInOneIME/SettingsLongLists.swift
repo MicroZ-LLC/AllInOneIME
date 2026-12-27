@@ -46,7 +46,7 @@ struct OwnCommandStage: View {
         let name = command.shownName(trigger: model.config.commandPrefix)
         CommandStageFrame(icon: IconToken.custom(command), title: title, name: name, compact: compact) {
             StageMainButton(tr("编辑…", "Edit…"), of: title, action: edit).disabled(!model.canSave)
-            Button(tr("移除…", "Remove…"), action: remove).buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
+            Button(tr("移除…", "Remove…"), action: remove).disabled(!model.canSave)
                 .accessibilityLabel(tr("移除…", "Remove…") + " " + title)
         } right: {
             ScrollView {
@@ -55,9 +55,9 @@ struct OwnCommandStage: View {
                     StillExample(name: command.type == .suggestions ? command.prefix ?? "" : name, sample: CommandExample.of(command), lines: compact ? 2 : 3)
                     warnings
                 }
-                .padding(.bottom, 12).padding(.trailing, 10)
+                .padding(.trailing, 10)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 170)
         } facts: {
             StageFacts(symbol: "person", left: UIText.customKind(command), right: tr("你自己的命令", "Your own command"))
         }

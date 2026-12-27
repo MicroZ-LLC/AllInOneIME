@@ -13,9 +13,7 @@ extension SettingsView {
                         MagicKeyCard(model: model)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) { blocks }
                     }
-                    .padding(EdgeInsets(top: 12, leading: 24, bottom: 24, trailing: 24))
-                    .frame(maxWidth: 760, alignment: .leading)
-                    .frame(maxWidth: .infinity)
+                    .modifier(SettingsPageFrame())
                 }
             }
         }
@@ -30,7 +28,7 @@ extension SettingsView {
             loadErrorSection
             ProblemBanners(assistant: assistant, page: .common)
             ChangeCard(assistant: assistant)
-            if showsPackRows { Section { packRows }.disabled(!model.canSave) }
+            if showsPackRows { BlockSection { packRows }.disabled(!model.canSave) }
         }
         .modifier(FormInPage())
     }
@@ -44,12 +42,23 @@ extension SettingsView {
             }
         }
         CandidateLayoutBlock(model: model) { leave(to: .candidates) }.settingsRow(.candidateLayout, shown: model.spot)
-        AutocompleteBlock(model: model, signIn: AnyView(signInButtons(choosing: false).controlSize(.small))) { leave(to: .autocomplete) }
+        AutocompleteBlock(model: model, signIn: AnyView(blockSignIn)) { leave(to: .autocomplete) }
             .settingsRow(.autocomplete, shown: model.spot)
         if Features.voiceInput {
             VoiceBlock(model: model) { leave(to: .voice) }.settingsRow(.voiceInput, shown: model.spot)
         }
         ClipboardBlock(model: model) { leave(to: .clipboard) }.settingsRow(.clipboardHistory, shown: model.spot)
+    }
+
+    @ViewBuilder private var blockSignIn: some View {
+        let title = tr("登录", "Sign In")
+        if model.accountBusy {
+            ProgressView().controlSize(.small)
+        } else if HostedService.googleEnabled {
+            Menu(title) { signInButtons(choosing: false) }.controlSize(.small)
+        } else {
+            Button(title) { model.signInAtTheSwitch() }.controlSize(.small)
+        }
     }
 
     private var inputNames: String {
@@ -132,7 +141,7 @@ struct AutocompleteBlock: View {
                 .disabled(!model.canSwitchAutocomplete || !model.canSave)
         } content: {
             if let reason = state.reason {
-                BlockNote(text: AutocompleteSwitch.words.reason(reason), color: .warningText)
+                BlockNote(text: reason == .signIn ? tr("要先登录", "Sign in first") : AutocompleteSwitch.words.reason(reason), color: .warningText)
                 if reason == .signIn { signIn.fixedSize() }
             } else {
                 BlockNote(text: destination)
@@ -162,8 +171,7 @@ struct VoiceBlock: View {
     }
 
     private var standing: some View {
-        BlockNote(text: VoiceInput.isSupported ? tr("在这台 Mac 上识别，不上传", "Recognized on this Mac, never uploaded")
-            : tr("需要 macOS 26 或更新版本。", "Needs macOS 26 or later."))
+        BlockNote(text: VoiceInputText.standing)
     }
 
     @ViewBuilder private var nextStep: some View {
