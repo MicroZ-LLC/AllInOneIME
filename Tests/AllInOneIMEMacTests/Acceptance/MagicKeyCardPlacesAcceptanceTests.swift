@@ -55,7 +55,7 @@ struct MagicKeyCardPlacesAcceptanceTests {
     func theBigKeyIsAsFarFromTheBlocksLeftEdgeAsChangeIsFromItsRight(_ card: Card) throws {
         let places = try Self.places(card), left = places.key.minX - places.row.minX, right = places.row.maxX - places.change.maxX
         #expect(left >= 12 && abs(left - right) <= 0.5, "the key is \(left) from the block's left edge, Change \(right) from its right")
-        #expect(abs(places.drawn - places.key.minX) <= 1.5, "the key is drawn from \(places.drawn), it begins at \(places.key.minX)")
+        #expect(abs(places.drawn - places.key.minX) <= 1, "the key's face is drawn from \(places.drawn), it begins at \(places.key.minX)")
     }
 
     @Test(arguments: cards)

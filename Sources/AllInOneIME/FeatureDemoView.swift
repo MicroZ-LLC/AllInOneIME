@@ -109,7 +109,7 @@ private struct MagicKeyDemo: View {
     var body: some View {
         let words = tr(" 明天见", " 明天见", key: "demo.magicKey.words"), result = "See you tomorrow"
         let command = "translate" + words, done = time >= 4.3
-        let share = FeatureDemo.share(time, from: 1, to: 2.8), chord = UIText.magicChord, trigger = chord == nil ? UIText.commandTrigger : ""
+        let share = FeatureDemo.share(time, from: 1, to: 2.8), chord = UIText.magicChord, trigger = UIText.commandPrefix
         VStack(alignment: .leading, spacing: 10) {
             DemoField {
                 Text(done ? result : time < 0.45 ? "" : trigger + FeatureDemo.typed(command, share))

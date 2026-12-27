@@ -230,17 +230,29 @@ enum NamesChild {
 
     static func variants() {
         let cli = model { ($0.ai, $0.improveTranslates) = (.cli(.claude), true) }
-        MCPServerLister.withSample(cli) { show("page.ai.cli", SettingsView(model: cli, page: .ai, assistant: AssistantModel())) }
+        MCPServerLister.withSample(cli) {
+            show("page.ai.cli", SettingsView(model: cli, page: .ai, assistant: AssistantModel()))
+            show("page.connection.cli", SettingsView(model: cli, page: .connection, assistant: AssistantModel()))
+        }
         let improve = model { $0.improveTranslates = true }
         show("page.aiCommands.improve", SettingsView(model: improve, page: .aiCommands, assistant: AssistantModel()))
         let caps = model { $0.switchKey = .capsLock }
         show("page.inputs.caps", SettingsView(model: caps, page: .inputs, assistant: AssistantModel()))
+        everyExtension()
         let insert = model { $0.suggestionsInsert = .id }
         show("page.scripts.insert", SettingsView(model: insert, page: .scripts, assistant: AssistantModel()))
         WeekStatsShared.use(WeekStatsSamples.store(in: home.appendingPathComponent("week-\(UUID().uuidString)")), icons: WeekStatsSamples.icon)
         show("page.week", SettingsView(model: insert, page: .week, assistant: AssistantModel()))
         WeekStatsShared.use(WeekStatsStore(applicationSupportDirectory: home.appendingPathComponent("no-week-\(UUID().uuidString)")))
         show("page.week.empty", SettingsView(model: insert, page: .week, assistant: AssistantModel()))
+    }
+
+    static func everyExtension() {
+        let model = model()
+        model.expandedLists = []
+        let window = window(SettingsView(model: model, page: .scripts, assistant: AssistantModel()), visible: true)
+        press(language == "en" ? "Show all " : "显示全部 ", in: window, then: "page.scripts.all")
+        close(window)
     }
 
     static func commands() {

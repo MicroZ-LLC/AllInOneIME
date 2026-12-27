@@ -46,13 +46,22 @@ extension NamesChild {
             guard let text = words(node).first(where: { !$0.isEmpty }), [title, name].contains(text) else { return nil }
             return (ax(node, "accessibilityFrame") as? NSValue).map { (text, $0.rectValue) }
         }
-        let left = texts.map(\.place.minX).min() ?? 0
-        return texts.filter { $0.place.minX < left + 1 }.sorted { $0.place.minY > $1.place.minY }.map(\.text)
+        guard let shown = texts.filter({ $0.text == title }).max(by: { $0.place.minY < $1.place.minY })?.place else { return ["no title: " + title] }
+        return texts.filter { $0.place.minY < shown.maxY && $0.place.maxY > shown.minY }.sorted { $0.place.minX < $1.place.minX }.map(\.text)
     }
 
-    static func spoken(_ title: String, in window: NSWindow) -> [String] {
-        nodes([window]).filter { role($0) == .button }.compactMap { words($0).first { !$0.isEmpty } }
-            .filter { label in label == title || [", ", "，"].contains { label.hasPrefix(title + $0) } }
+    static func buttons(_ title: String, in window: NSWindow) -> [(label: String, tooltip: String)] {
+        nodes([window]).filter { role($0) == .button }.compactMap { node in
+            guard let label = words(node).first(where: { !$0.isEmpty }),
+                  label == title || [", ", "，"].contains(where: { label.hasPrefix(title + $0) }) else { return nil }
+            return (label, ax(node, "accessibilityHelp") as? String ?? "")
+        }
+    }
+
+    static func spoken(_ title: String, in window: NSWindow) -> [String] { buttons(title, in: window).map(\.label) }
+
+    static func tooltip(_ title: String, in window: NSWindow) -> [String] {
+        buttons(title, in: window).flatMap { $0.tooltip.components(separatedBy: "\n") }
     }
 
     static func sidebar(of window: NSWindow) -> [String] {
@@ -84,6 +93,7 @@ extension NamesChild {
         inOrder("titles.\(tile.id).tile", lines(ofTile: tile.id, in: shelf))
         inOrder("titles.\(tile.id).stage", heading(look.title, look.name, in: window))
         inOrder("titles.\(tile.id).spoken", spoken(look.title, in: window))
+        inOrder("titles.\(tile.id).tooltip", tooltip(look.title, in: window))
     }
 
     static func looksOfATile() {
@@ -100,6 +110,7 @@ extension NamesChild {
             inOrder("looks.\(name).tile", lines(ofTile: tile.id, in: shelf))
             inOrder("looks.\(name).stage", heading(title, below, in: card))
             inOrder("looks.\(name).spoken", spoken(title, in: tiles))
+            inOrder("looks.\(name).tooltip", tooltip(title, in: tiles))
             [tiles, card].forEach(close)
         }
     }
