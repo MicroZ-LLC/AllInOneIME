@@ -6,9 +6,10 @@ struct MagicKeyCardWiringAcceptanceTests {
 
     @Test func theBigKeysHaveTheSameHeightInBothStates() throws {
         let card = try Self.card()
-        #expect(card.contains("KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)"))
-        #expect(card.contains("MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)"))
-        #expect(card.contains("keySize: MagicKeyLayout.cardKeyHeight"))
+        let key = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var bigKey", in: card)))
+        #expect(key.contains("KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)"), "\(key)")
+        #expect(key.contains("MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)"), "\(key)")
+        for change in [".padding(", ".frame(", ".scaleEffect("] { #expect(!key.contains(change), "a state's key gets another size by \(change): \(key)") }
     }
 
     @Test func noSixtyPointKeyAndNoLiteralKeyHeightsRemain() throws {
