@@ -144,6 +144,9 @@ public final class SettingsRingView: NSView {
     public func still() {
         moves = false
         settle()
+        [stage, pill, label, ring, flash, gear].forEach { $0.removeAllAnimations() }
+        stopFollowing()
+        reach = fullReach
     }
 
     private func color(dark: Bool) {
