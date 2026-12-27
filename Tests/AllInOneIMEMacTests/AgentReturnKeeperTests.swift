@@ -178,10 +178,11 @@ struct AgentReturnKeeperTests {
         #expect(report["back"] == "" && report["watching"] == "false", "it goes into the chat the typing began in: \(report)")
     }
 
-    @Test(arguments: ["agent-let-go-while-asked", "agent-let-go-at-last"])
-    func aReplyLetGoWhileItsBoxIsLookedAtDoesNotGoIn(way: String) throws {
+    @Test(arguments: [("agent-let-go-at-last", ""), ("agent-overtaken-at-last", "task")])
+    func aReplyOvertakenWhileItsBoxIsLookedAtDoesNotGoIn(way: String, overtaken: String) throws {
         let report = try ControllerOffMainChild.run(way)
         #expect(report["asked"] == "true" && report["written"] == "" && report["outcome"] == "settled", "a question goes in after its answer: \(report)")
+        #expect(report["overtaken"] == overtaken, "\(report)")
         #expect(report["listed"] == "none" && report["watching"] == "false" && report["timedOut"] == nil, "\(report)")
     }
 
@@ -448,7 +449,7 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             switch way {
             case "agent-behind": behind()
-            case "agent-let-go-while-asked", "agent-let-go-at-last": letGo(atLast: way == "agent-let-go-at-last")
+            case "agent-let-go-at-last", "agent-overtaken-at-last": overtaken(isLetGo: way == "agent-let-go-at-last")
             case "agent-lines": lines()
             case "agent-other-chat": otherChat()
             case "agent-address-ahead": addressAhead()
@@ -764,20 +765,21 @@ enum AgentReturnHarness {
             say("caret", boxes.caret("A"))
         }
 
-        static func letGo(atLast: Bool) {
-            let asked = Locked(initialState: false)
-            keeper.isStillTheLastWord = { id in
-                if atLast {
-                    boxes.typeAfterNextText("") { DispatchQueue.main.sync { MainActor.assumeIsolated { keeper.letGo(id) } } }
-                } else {
-                    try? await Task.sleep(for: .milliseconds(20))
-                    keeper.letGo(id)
-                }
+        static func overtaken(isLetGo: Bool) {
+            let (asked, answered) = (Locked(initialState: false), Locked(initialState: false))
+            var overtaken = ""
+            keeper.overtaken = { overtaken += $0 }
+            keeper.asksIfTheLastWord = { _ in {
                 asked.withLock { $0 = true }
-                return true
+                return isLetGo || !answered.withLock { $0 }
+            } }
+            boxes.typeAfterNextText("") {
+                answered.withLock { $0 = true }
+                if isLetGo { DispatchQueue.main.sync { MainActor.assumeIsolated { keeper.letGo("task") } } }
             }
             end()
             say("asked", asked.withLock { $0 })
+            say("overtaken", overtaken)
             say("written", boxes.written)
         }
 

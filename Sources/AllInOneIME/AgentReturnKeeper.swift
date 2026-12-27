@@ -12,7 +12,8 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
-    var isStillTheLastWord: @MainActor (_ id: String) async -> Bool? = { _ in true }
+    var asksIfTheLastWord: @MainActor (_ id: String) -> @Sendable () -> Bool? = { _ in { true } }
+    var overtaken: @MainActor (_ id: String) -> Void = { _ in }
     private(set) var shown: [String: AgentTaskReturn] = [:] {
         didSet {
             if shown != oldValue { NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: self) }
@@ -251,12 +252,17 @@ final class AgentReturnKeeper {
             return
         }
         let start = ProcessInfo.processInfo.systemUptime
-        guard let isTheLastWord = await isStillTheLastWord(draft.id) else { return }
-        guard isTheLastWord else { return letGo(draft.id) }
-        guard holds(draft.id) else { return }
         guard !readers.secureInput() else { return lookAgainSoon() }
         let (writing, hasFocus) = await write(draft, in: seen, at: start)
-        guard writing != .notNow else { return lookAgainSoon() }
+        switch writing {
+        case .notNow: return lookAgainSoon()
+        case .untold: return
+        case .overtaken where holds(draft.id):
+            letGo(draft.id)
+            return overtaken(draft.id)
+        case .overtaken: return
+        case .taken, .refused: break
+        }
         let wrote = writing == .taken
         returns.put(draft, wrote: wrote, seen: false)
         if wrote {
@@ -267,9 +273,10 @@ final class AgentReturnKeeper {
     }
 
     private func write(_ draft: AgentReturns.Draft, in seen: Seen, at start: TimeInterval) async -> (AgentFieldReaders.Writing, hasFocus: Bool) {
-        let access = readers
+        let (access, isTheLastWord) = (readers, asksIfTheLastWord(draft.id))
         let writing = Task.detached(priority: .userInitiated) {
-            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), hasFocus: access.hasFocus(seen.field, in: seen.told.app))
+            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start, isTheLastWord: isTheLastWord),
+             hasFocus: access.hasFocus(seen.field, in: seen.told.app))
         }
         putting = (draft.id, writing)
         defer { putting = nil }

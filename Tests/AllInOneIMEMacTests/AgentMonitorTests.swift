@@ -140,6 +140,7 @@ struct AgentMonitorTests {
                 "the draft doesn't go back into its message box: \(report)")
         #expect(report["afterRestart"] == "untold putIn", "\(report)")
         #expect(report["openedBeforeTheAnswer"] == "", "a question that is in its box is shown beside the caret too: \(report)")
+        #expect(report["openedWhileItWorksOn"] == "", "the question shows as the answer to its answer: \(report)")
         #expect(report["openedBeforeItIsTold"]?.hasSuffix(": See you on Friday.") == true, "the question in the box hides what follows: \(report)")
         #expect(report["afterTheAnswer"] == "done: See you on Friday." && report["shownLater"] == "none 0",
                 "what follows is neither told nor shown beside the caret: \(report)")
@@ -724,15 +725,20 @@ enum AgentMonitorHarness {
             round.say("afterRestart", "\(titles.isEmpty ? "untold" : titles) \(later.shown[id] == .putIn ? "putIn" : "none")")
             let spots = spots()
             mark([(id, AgentSpot(app: round.slack))], in: spots)
-            func opened() -> String {
+            func opened(isShown: Bool = false, once: @escaping @MainActor () -> Void = {}) -> String {
                 results.withLock { $0 = [] }
-                _ = open([id], with: spots) { $0.goBack(to: $1) }
-                RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+                _ = open([id], with: spots) { monitor, id in
+                    once()
+                    monitor.goBack(to: id)
+                }
+                if isShown { round.wait { while results.withLock({ $0.count < 2 }) { try? await Task.sleep(for: .milliseconds(5)) } } }
+                RunLoop.main.run(until: Date().addingTimeInterval(isShown ? 0.1 : 0.7))
                 return results.withLock { $0.filter { $0 != "closed" }.joined(separator: " ") }
             }
             round.say("openedBeforeTheAnswer", opened())
+            round.say("openedWhileItWorksOn", opened { answer(id) })
             say(id, "See you on Friday.", turn: "t2", state: "done")
-            round.say("openedBeforeItIsTold", opened())
+            round.say("openedBeforeItIsTold", opened(isShown: true))
             poll(restarted, untilTold: 1)
             round.say("afterTheAnswer", bodies)
             round.say("shownLater", "\(later.shown[id] == nil ? "none" : "putIn") \(putIn())")
@@ -753,6 +759,16 @@ enum AgentMonitorHarness {
             round.say("waitingAnswered", "\(bodies) \(waiting.holds("aaaaaaa2") ? "held" : "let go")")
         }
 
+        static func answer(_ id: String) {
+            let answer = "\n" + #"{"type":"user","uuid":"u1","message":{"content":"The next one"}}"#
+            guard let handle = try? FileHandle(forWritingTo: ClaudeAgents.projectsRoot.appendingPathComponent("agent/\(id).jsonl")) else { return }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(answer.utf8))
+            try? handle.close()
+            let sessions = [AgentSession(id: id, sessionId: id, status: "busy", state: "working")]
+            try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+        }
+
         static func answeredFirst() {
             let round = AgentReturnRound.self
             func whileFull(_ id: String) -> (AgentReturnKeeper, AgentBoxes, AgentMonitor)? {
@@ -766,13 +782,7 @@ enum AgentMonitorHarness {
             }
             guard let (keeper, box, monitor) = whileFull("aaaaaaa1") else { return round.say("place", "none") }
             round.say("whileTheBoxHoldsText", "\(titles): \(box.text("A"))")
-            let file = ClaudeAgents.projectsRoot.appendingPathComponent("agent/aaaaaaa1.jsonl")
-            let answer = "\n" + #"{"type":"user","uuid":"u1","message":{"content":"The next one"}}"#
-            if let handle = try? FileHandle(forWritingTo: file) {
-                _ = try? handle.seekToEnd()
-                try? handle.write(contentsOf: Data(answer.utf8))
-                try? handle.close()
-            }
+            answer("aaaaaaa1")
             box.set("A", round.ann)
             round.wait { for _ in 0..<3 { await keeper.look() } }
             round.say("onceItIsEmpty", "\(box.text("A")): \(keeper.holds("aaaaaaa1") ? "held" : "let go")")

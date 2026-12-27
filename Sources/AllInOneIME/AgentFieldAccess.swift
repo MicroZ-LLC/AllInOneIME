@@ -26,12 +26,15 @@ struct AgentFieldReaders: Sendable {
 
     func hasFocus(_ field: FieldIdentity, in app: String) -> Bool { focused(app) == field }
 
-    enum Writing { case taken, refused, notNow }
+    enum Writing { case taken, refused, notNow, untold, overtaken }
 
-    func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) -> Writing {
+    func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval,
+                     isTheLastWord: @Sendable () -> Bool? = { true }) -> Writing {
         guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }), !wasUsed(since: start),
-              !Task.isCancelled else { return .notNow }
+              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }) else { return .notNow }
+        guard let isTheLastWord = isTheLastWord() else { return .untold }
+        guard isTheLastWord else { return .overtaken }
+        guard !wasUsed(since: start), !Task.isCancelled else { return .notNow }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 
