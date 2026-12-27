@@ -11,6 +11,7 @@ enum AgentSpotAccess {
     }
 
     private static let timeToRead: TimeInterval = 0.7
+    private static let triesToTellChat = 3
     private static let timeToFindBox: TimeInterval = 0.4
     private static let timeBeforeSearch: TimeInterval = 0.4
     private static let timeForChat: TimeInterval = 6
@@ -29,6 +30,12 @@ enum AgentSpotAccess {
         ChosenTabs(in: AXTree(deadline: ProcessInfo.processInfo.systemUptime + timeToRead)) { isChosen($0) == true }
     }
 
+    static func isStillInItsChat(_ spot: AgentSpot) -> Bool {
+        guard isReadable(spot.app), let field = spot.field else { return false }
+        let told = (0..<triesToTellChat).lazy.map { _ in pane(of: field, in: spot.app) }.first { $0 != .unknown }
+        return told == spot.pane
+    }
+
     static func isOnScreen(_ spot: AgentSpot) -> Bool {
         isReadable(spot.app) && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
     }
@@ -37,9 +44,10 @@ enum AgentSpotAccess {
         let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
         let surroundings = readable ? spot.surroundings : nil
         return await GoingBack<AXUIElement>(
-            isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { visit.isOver }, raise: raise, isChosen: isChosen,
+            isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { visit.isOver }, stepsToRaise: stepsToRaise, isChosen: isChosen,
             press: { AXUIElementPerformAction($0, kAXPressAction as CFString) }, hasFocus: { hasFocus(spot) },
-            askForFocus: { askForFocus(spot, searches: ProcessInfo.processInfo.systemUptime - start > timeBeforeSearch) },
+            findField: { field(of: spot, searches: ProcessInfo.processInfo.systemUptime - start > timeBeforeSearch) },
+            focus: { _ = set($0, kAXFocusedAttribute, kCFBooleanTrue) },
             now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
         ).go(to: surroundings?.window, tabs: surroundings?.tabs ?? [], timeForField: readable ? timeToLook(for: spot) : 0,
              timeToKeep: spot.pane == .unknown ? 0 : timeToKeepInChat)
@@ -58,11 +66,9 @@ enum AgentSpotAccess {
         return spot.pane == .unknown ? focused == spot.field : pane(of: focused, in: spot.app) == spot.pane
     }
 
-    private static func askForFocus(_ spot: AgentSpot, searches: Bool) -> Bool {
+    private static func field(of spot: AgentSpot, searches: Bool) -> AXUIElement? {
         let known = spot.pane == .unknown || isOnScreen(spot) ? spot.field.flatMap(element) : nil
-        guard let field = known ?? (searches ? box(of: spot) : nil) else { return false }
-        AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-        return true
+        return known ?? (searches ? box(of: spot) : nil)
     }
 
     private static func box(of spot: AgentSpot) -> AXUIElement? {
@@ -80,17 +86,22 @@ enum AgentSpotAccess {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains(where: \.isActive)
     }
 
-    private static func raise(_ window: AXUIElement) -> Bool {
-        if value(of: window, kAXMinimizedAttribute) as? Bool == true {
-            AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
-        }
-        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
-        guard AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success else { return false }
-        var process: pid_t = 0
-        if AXUIElementGetPid(window, &process) == .success, NSRunningApplication(processIdentifier: process)?.isActive == false,
-           let application = FocusedField.application(process) {
-            AXUIElementSetAttributeValue(application, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        }
+    private static func stepsToRaise(_ window: AXUIElement) -> [() -> Bool] {
+        let isMinimized = value(of: window, kAXMinimizedAttribute) as? Bool == true
+        return (isMinimized ? [{ set(window, kAXMinimizedAttribute, kCFBooleanFalse) }] : []) + [
+            { set(window, kAXMainAttribute, kCFBooleanTrue) },
+            { AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success },
+            {
+                var process: pid_t = 0
+                guard AXUIElementGetPid(window, &process) == .success, NSRunningApplication(processIdentifier: process)?.isActive == false,
+                      let application = FocusedField.application(process) else { return true }
+                return set(application, kAXFrontmostAttribute, kCFBooleanTrue)
+            },
+        ]
+    }
+
+    private static func set(_ element: AXUIElement, _ attribute: String, _ value: CFBoolean) -> Bool {
+        AXUIElementSetAttributeValue(element, attribute as CFString, value)
         return true
     }
 

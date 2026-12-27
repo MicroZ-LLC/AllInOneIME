@@ -59,6 +59,8 @@ struct FixtureTree: AccessibilityTree {
             switch pair[0] {
             case "dom": node.classes = pair[1]
             case "id": node.strings["AXDOMIdentifier"] = pair[1]
+            case "titled": node.strings[kAXTitleAttribute] = pair[1]
+            case "described": node.strings[kAXDescriptionAttribute] = pair[1]
             default:
                 if let (name, letter) = names[pair[0]], let text = text(pair[1], letter: letter, index: index) {
                     node.strings[name] = text

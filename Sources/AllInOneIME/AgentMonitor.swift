@@ -126,7 +126,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func open(_ id: String) {
         let progress = seen?.first { $0.shortID == id }?.progress
-        guard let spots, progress?.isAnsweredInTerminal != true else { return openInTerminal(id) }
+        if progress?.isAnsweredInTerminal == true { openInTerminal(id) } else { goBack(to: id) }
+    }
+
+    func goBack(to id: String) {
+        guard let spots else { return openInTerminal(id) }
         spots.goBack(to: id) { self.openInTerminal(id) }
     }
 

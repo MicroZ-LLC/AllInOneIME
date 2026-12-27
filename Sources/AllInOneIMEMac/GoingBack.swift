@@ -11,24 +11,27 @@ public struct GoingBack<Element> {
 
     public var isInFront: () -> Bool
     public var isUsedMeanwhile: () -> Bool
-    public var raise: (Element) -> Bool
+    public var stepsToRaise: (Element) -> [() -> Bool]
     public var isChosen: (Element) -> Bool?
     public var press: (Element) -> Void
     public var hasFocus: () -> Bool
-    public var askForFocus: () -> Bool
+    public var findField: () -> Element?
+    public var focus: (Element) -> Void
     public var now: () -> TimeInterval
     public var pause: (TimeInterval) async -> Void
 
-    public init(isInFront: @escaping () -> Bool, isUsedMeanwhile: @escaping () -> Bool, raise: @escaping (Element) -> Bool,
-                isChosen: @escaping (Element) -> Bool?, press: @escaping (Element) -> Void, hasFocus: @escaping () -> Bool,
-                askForFocus: @escaping () -> Bool, now: @escaping () -> TimeInterval, pause: @escaping (TimeInterval) async -> Void) {
+    public init(isInFront: @escaping () -> Bool, isUsedMeanwhile: @escaping () -> Bool,
+                stepsToRaise: @escaping (Element) -> [() -> Bool], isChosen: @escaping (Element) -> Bool?,
+                press: @escaping (Element) -> Void, hasFocus: @escaping () -> Bool, findField: @escaping () -> Element?,
+                focus: @escaping (Element) -> Void, now: @escaping () -> TimeInterval, pause: @escaping (TimeInterval) async -> Void) {
         self.isInFront = isInFront
         self.isUsedMeanwhile = isUsedMeanwhile
-        self.raise = raise
+        self.stepsToRaise = stepsToRaise
         self.isChosen = isChosen
         self.press = press
         self.hasFocus = hasFocus
-        self.askForFocus = askForFocus
+        self.findField = findField
+        self.focus = focus
         self.now = now
         self.pause = pause
     }
@@ -36,7 +39,7 @@ public struct GoingBack<Element> {
     public func go(to window: Element?, tabs: [Element], timeForField: TimeInterval, timeToKeep: TimeInterval = 0) async -> Reached {
         guard await comesTrue(within: Self.timeForApp, isInFront) else { return .nowhere }
         guard !isUsedMeanwhile() else { return .app }
-        let raised = window.map(raise) ?? false
+        let raised = window.map { stepsToRaise($0).allSatisfy { !isUsedMeanwhile() && $0() } } ?? false
         for tab in tabs where isChosen(tab) == false && !isUsedMeanwhile() { press(tab) }
         guard await takesFocus(within: timeForField), await keepsFocus(for: timeToKeep) else { return raised ? .window : .app }
         return .field
@@ -46,7 +49,9 @@ public struct GoingBack<Element> {
         var asks = 0
         return await comesTrue(within: time, unless: isUsedMeanwhile) {
             if hasFocus() { return true }
-            if asks < Self.mostAsks, !isUsedMeanwhile(), askForFocus() { asks += 1 }
+            guard asks < Self.mostAsks, !isUsedMeanwhile(), let field = findField(), !isUsedMeanwhile() else { return false }
+            focus(field)
+            asks += 1
             return false
         }
     }

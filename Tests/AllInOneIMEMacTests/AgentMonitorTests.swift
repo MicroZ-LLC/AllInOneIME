@@ -71,10 +71,13 @@ struct AgentMonitorTests {
         let slack = "com.tinyspeck.slackmacgap opens slack://channel?team=T024BE7LD&id=D024BE91L"
         #expect(report["opened"] == "\(slack) field. com.apple.Notes window field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap window field. terminal.",
                 "Terminal is for a question of Claude's, an app that is gone and a place nobody knows; a chat still shown isn't opened anew: \(report)")
+        #expect(report["answeredSince"] == "com.apple.Notes window field.", "the panel knows it was answered, what was last polled doesn't: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
         #expect(report["listed"] == "30 none", "\(report)")
+        #expect(report["chatSwitched"] == "com.tinyspeck.slackmacgap window field." && report["chatSwitchedAfterRestart"] == "com.tinyspeck.slackmacgap app.",
+                "its box showed another chat before it was asked, so the one typing began in isn't where it was asked: \(report)")
     }
 
     @Test func aChatFoundLateIsNotOpenedOverWhatTheUserDoesMeanwhile() throws {
@@ -84,6 +87,9 @@ struct AgentMonitorTests {
         #expect(report["anotherTask"] == "com.apple.Notes window app.", "the first task's chat covers the second's: \(report)")
         #expect(report["typing"] == "" && report["clicking"] == "", "Slack comes in front of what the user is at now: \(report)")
         #expect(report["doubleClick"] == report["nothingElse"], "a double click on a task doesn't open its chat: \(report)")
+        #expect(report["failed"] == "com.example.slow terminal.", "\(report)")
+        #expect(report["failedLate"] == "com.example.slow com.apple.Notes window app." && report["failedUnnoticed"] == "com.example.slow",
+                "Terminal opens over what the user went on to: \(report)")
         #expect(report["stillWatching"] == "0", "clicks are still listened to once the way back is over: \(report)")
     }
 
@@ -329,14 +335,19 @@ enum AgentMonitorHarness {
 
         nonisolated static let stillShown = AgentPane.thread("C024BE91L-1766700000.000100", in: "T024BE7LD")
 
+        nonisolated static let slow = "com.example.slow"
+        static let failures = Locked(initialState: [@MainActor @Sendable (Bool) -> Void]())
+
         static func spots(isOnScreen: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane == stillShown },
+                          isStillInItsChat: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane != .unknown },
                           lastKey: @escaping @Sendable () -> TimeInterval = { 0 }) -> AgentSpots {
             let (steps, presses) = (steps, presses)
-            return AgentSpots(AgentSpotReaders(frontmost: { nil }, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: isOnScreen, openLink: { link, app, done in
+            return AgentSpots(AgentSpotReaders(frontmost: { nil }, isStillInItsChat: isStillInItsChat, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: isOnScreen, openLink: { link, app, done in
                 step("\(app) opens \(link.absoluteString)")
                 done(true)
             }, openApp: { app, done in
                 step(app)
+                if app == slow { return failures.withLock { $0.append(done) } }
                 done(app != "com.example.gone")
             }, lastInput: { (lastKey(), 0) }, watchPresses: { note in
                 presses.withLock { $0.append(note) }
@@ -347,7 +358,8 @@ enum AgentMonitorHarness {
             }, load: { saved["agentSpots"] }, store: { saved["agentSpots"] = $0 }))
         }
 
-        static func open(_ ids: [String], with spots: AgentSpots) -> String {
+        static func open(_ ids: [String], with spots: AgentSpots,
+                         by going: @escaping @MainActor (AgentMonitor, String) -> Void = { $0.open($1) }) -> String {
             var terminal = host
             terminal.openTerminal = { _, _ in step("terminal.") }
             let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
@@ -355,7 +367,7 @@ enum AgentMonitorHarness {
             AgentReturnRound.wait {
                 _ = try? await monitor.list()
                 for (count, id) in ids.enumerated() {
-                    monitor.open(id)
+                    going(monitor, id)
                     while steps.withLock({ $0.filter { $0.hasSuffix(".") }.count }) == count { try? await Task.sleep(for: .milliseconds(5)) }
                 }
             }
@@ -383,6 +395,7 @@ enum AgentMonitorHarness {
             let spots = spots()
             mark(asked, in: spots)
             round.say("opened", open(ids, with: spots))
+            round.say("answeredSince", open(["aaaaaaa3"], with: spots) { $0.goBack(to: $1) })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
@@ -391,6 +404,10 @@ enum AgentMonitorHarness {
             round.say("afterDamage", Self.spots().ids.sorted().joined(separator: ","))
             mark((1...30).map { ("newer\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
             round.say("listed", "\(spots.ids.count) \(spots.app(of: "aaaaaaa1") ?? "none")")
+            let switched = Self.spots(isStillInItsChat: { _ in false })
+            mark(Array(asked.prefix(1)), in: switched)
+            round.say("chatSwitched", open(["aaaaaaa1"], with: switched))
+            round.say("chatSwitchedAfterRestart", open(["aaaaaaa1"], with: Self.spots()))
         }
 
         static func movesOn() {
@@ -400,7 +417,8 @@ enum AgentMonitorHarness {
                 isFound.wait()
                 return false
             }, lastKey: { lastKey.withLock { $0 } })
-            mark([("aaaaaaa1", AgentSpot(app: AgentReturnRound.slack, pane: stillShown)), ("aaaaaaa2", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            mark([("aaaaaaa1", AgentSpot(app: AgentReturnRound.slack, pane: stillShown)), ("aaaaaaa2", AgentSpot(app: "com.apple.Notes")),
+                  ("aaaaaaa3", AgentSpot(app: slow))], in: spots)
             func open(_ key: String, meanwhile: () -> Void) {
                 steps.withLock { $0 = [] }
                 isLookedFor.withLock { $0 = false }
@@ -418,6 +436,17 @@ enum AgentMonitorHarness {
             func press(_ clicks: Int) { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, clicks) }
             open("clicking") { press(1) }
             open("doubleClick") { press(2) }
+            func fail(_ key: String, meanwhile: () -> Void) {
+                steps.withLock { $0 = [] }
+                spots.goBack(to: "aaaaaaa3") { step("terminal.") }
+                meanwhile()
+                failures.withLock { $0.popLast() }?(false)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
+            }
+            fail("failed") {}
+            fail("failedLate") { spots.goBack(to: "aaaaaaa2") {} }
+            fail("failedUnnoticed") { press(1) }
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 
