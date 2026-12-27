@@ -139,6 +139,8 @@ struct AgentMonitorTests {
         #expect(report["wrote"] == "Which Friday?" && report["toldOfIt"] == "" && report["onTheWay"] == "0",
                 "the draft doesn't go back into its message box: \(report)")
         #expect(report["afterRestart"] == "untold putIn", "\(report)")
+        #expect(report["openedBeforeTheAnswer"] == "", "a question that is in its box is shown beside the caret too: \(report)")
+        #expect(report["openedBeforeItIsTold"]?.hasSuffix(": See you on Friday.") == true, "the question in the box hides what follows: \(report)")
         #expect(report["afterTheAnswer"] == "done: See you on Friday." && report["shownLater"] == "none 0",
                 "what follows is neither told nor shown beside the caret: \(report)")
         #expect(report["waitingAnswered"] == "done: See you on Friday. let go", "the question still goes in after its answer: \(report)")
@@ -720,7 +722,17 @@ enum AgentMonitorHarness {
             let restarted = AgentMonitor(host: host, keeper: later)
             pollQuietly(restarted)
             round.say("afterRestart", "\(titles.isEmpty ? "untold" : titles) \(later.shown[id] == .putIn ? "putIn" : "none")")
+            let spots = spots()
+            mark([(id, AgentSpot(app: round.slack))], in: spots)
+            func opened() -> String {
+                results.withLock { $0 = [] }
+                _ = open([id], with: spots) { $0.goBack(to: $1) }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+                return results.withLock { $0.filter { $0 != "closed" }.joined(separator: " ") }
+            }
+            round.say("openedBeforeTheAnswer", opened())
             say(id, "See you on Friday.", turn: "t2", state: "done")
+            round.say("openedBeforeItIsTold", opened())
             poll(restarted, untilTold: 1)
             round.say("afterTheAnswer", bodies)
             round.say("shownLater", "\(later.shown[id] == nil ? "none" : "putIn") \(putIn())")

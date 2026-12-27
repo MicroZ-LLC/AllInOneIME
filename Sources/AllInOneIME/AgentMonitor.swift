@@ -76,7 +76,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         super.init()
         keeper.recall(putIn: putIn)
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
-        keeper.isStillTheLastWord = { [weak self] id in await self?.isStillTheLastWord(id) ?? true }
+        keeper.isStillTheLastWord = { [weak self] id in
+            guard let self else { return true }
+            return await self.isStillTheLastWord(id)
+        }
         store(watch, Self.key)
         store(onTheirWay, Self.resultsKey)
         forgetOldInTime()
@@ -159,7 +162,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func result(of id: String) async -> AgentResult? {
-        guard keeper.shown[id] == nil, let session = await finished(id) else { return nil }
+        let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
+        guard !goesInItsBox || told != nil, let session = await finished(id) else { return nil }
+        if goesInItsBox, let told, await Self.hasGoneOn(session, after: told) != true { return nil }
         let title = session.name ?? prompt(for: id) ?? ""
         guard let reply = await Task.detached(operation: { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }).value
         else { return nil }
