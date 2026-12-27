@@ -95,6 +95,8 @@ enum PanelWidgetsStateChild {
 
 // MARK: - PanelWidgetsStateTests' child (in place of main.swift's dispatch)
 
+import SwiftUI
+
 final class Hold { var on = true }
 struct Unreadable: LocalizedError { var errorDescription: String? { "The list couldn't be read" } }
 

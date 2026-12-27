@@ -55,6 +55,7 @@ struct PanelSettingsGear: View {
             .onHover { hovering = $0 }
             .accessibilityLabel(PanelAccessibility.settingsLabel)
             .help(PanelAccessibility.settingsLabel)
+            .padding(.leading, look.seesThrough && hovering ? SettingsRing.side - SettingsRingView.openWidth(CandidateView.settingsWord) : 0)
     }
 }
 
@@ -83,20 +84,12 @@ private struct RingGear: View {
 
     var body: some View {
         let word = CandidateView.settingsWord, size = SettingsRingView.size(for: word)
-        Color.clear.frame(width: SettingsRing.side, height: SettingsRing.side)
+        Color.clear.frame(width: open ? SettingsRingView.openWidth(word) : SettingsRing.side, height: SettingsRing.side)
             .overlay(alignment: .trailing) {
                 RingPicture(word: word, dark: scheme == .dark, moves: moves, open: open, pressed: pressed)
                     .frame(width: size.width, height: size.height).offset(x: SettingsRing.room).allowsHitTesting(false)
             }
-            .contentShape(OpenButton(width: open ? SettingsRingView.openWidth(word) : SettingsRing.side))
-    }
-}
-
-private struct OpenButton: Shape {
-    let width: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        Path(roundedRect: CGRect(x: rect.maxX - width, y: rect.minY, width: width, height: rect.height), cornerRadius: rect.height / 2)
+            .contentShape(Capsule())
     }
 }
 
