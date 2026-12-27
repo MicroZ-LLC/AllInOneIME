@@ -166,6 +166,9 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   Electron apps (and WeChat, and apps built like Chrome under a name of their own, such as Lark) and terminals are kept
   from them with marked text during the key.
 - **Paste.** Clipboard history pastes an image with ⌃V in terminals and code editors, ⌘V elsewhere.
+- **Text of several lines** (a row of clipboard history, an AI's answer, a snippet with no caret mark) goes into Slack,
+  Chrome and other Chromium or Electron apps as one paste, and your clipboard is put back after; into VS Code and
+  editors like it as one change, which one ⌘Z takes out.
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 

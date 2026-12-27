@@ -198,6 +198,7 @@ enum SelectionReplacedHarness {
         static func run(_ way: String) {
             let name = String(way.dropFirst("replace-".count))
             OffMain.make()
+            SecureInput.probe = { nil }
             OffMain.controller.chromiumApp = { $0 != "com.apple.TextEdit" }
             if let app = after("untold-", name) { return untold(app) }
             if name == "starting" { return starting() }
