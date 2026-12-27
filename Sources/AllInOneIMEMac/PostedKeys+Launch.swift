@@ -7,7 +7,7 @@ extension PostedKeys {
     @discardableResult
     public static func reconnectApps(isSelected: () -> Bool, mayPost: () -> Bool, flags: CGEventFlags,
                                      post: (CGEvent) -> Void) -> Bool {
-        let anyHeld = flags.rawValue & Key.held != 0
+        let anyHeld = flags.rawValue & (Key.held | CGEventFlags.maskSecondaryFn.rawValue) != 0
         guard !anyHeld, isSelected(), mayPost(), let event = eventTypingNothing(flags: flags) else { return false }
         post(event)
         return true

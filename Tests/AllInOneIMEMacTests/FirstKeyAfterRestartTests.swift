@@ -50,7 +50,7 @@ struct FirstKeyAfterRestartTests {
         #expect(Self.posted(allowed: false).isEmpty)
     }
 
-    @Test(arguments: [CGEventFlags.maskShift, .maskControl, .maskAlternate, .maskCommand])
+    @Test(arguments: [CGEventFlags.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskSecondaryFn])
     func aHeldModifierIsLeftToItsOwnRelease(_ held: CGEventFlags) {
         #expect(Self.posted(flags: held).isEmpty)
     }
