@@ -97,6 +97,8 @@ enum FocusedField {
 
     static func process(of app: String?) -> pid_t? { running(app)?.processIdentifier }
 
+    static func application(_ pid: pid_t) -> AXUIElement? { isOwn(pid) ? nil : AXUIElementCreateApplication(pid) }
+
     private static func running(_ app: String?) -> NSRunningApplication? {
         guard let app, !app.isEmpty else { return nil }
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: app)
