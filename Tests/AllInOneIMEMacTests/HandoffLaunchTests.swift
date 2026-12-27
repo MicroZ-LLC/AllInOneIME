@@ -44,6 +44,13 @@ import Testing
         #expect(started.names.filter { $0.hasPrefix("CLAUDE_CODE_") && !Self.settings.contains($0) }.sorted() == [])
     }
 
+    @Test func whatTheUserWentOnFromNeverGoesToTerminal() throws {
+        let home = try HandoffChild.makeHome()
+        let handoffs = try HandoffChild.handOff("launch-after-one-given-up", [home.program("my-agent")], in: home)
+        let left = try FileManager.default.contentsOfDirectory(atPath: home.temporary.appendingPathComponent("AllInOneIME").path)
+        #expect(left == handoffs.scripts.map(\.lastPathComponent) && left.count == 1, "it went there, or its script stays: \(handoffs.scripts) \(left)")
+    }
+
     @Test func theUsersConfigurationReachesTheStartedAgentUnchanged() throws {
         let started = try Self.started.get()
         for (name, value) in Self.configuration.sorted(by: { $0.key < $1.key }) {

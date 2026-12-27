@@ -116,6 +116,7 @@ struct AgentMonitorTests {
         #expect(report["clicking"] == "", "Terminal comes in front of what the user is at now: \(report)")
         #expect(report["asked"] == "terminal." && report["askedThenClicking"] == "", "\(report)")
         #expect(report["askedThenAnotherTask"] == "com.apple.Notes window app.", "the first task's Terminal covers where the second was asked: \(report)")
+        #expect(report["clickingAsItOpens"] == "", "Terminal comes in front of what was clicked while it was opening: \(report)")
         #expect(report["stillWatching"] == "0", "\(report)")
     }
 
@@ -433,7 +434,7 @@ enum AgentMonitorHarness {
         static func open(_ ids: [String], with spots: AgentSpots,
                          by going: @escaping @MainActor (AgentMonitor, String) -> Void = { $0.open($1) }) -> String {
             var terminal = host
-            terminal.openTerminal = { _, _ in step("terminal.") }
+            terminal.openTerminal = opensTerminal {}
             let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
             steps.withLock { $0 = [] }
             AgentReturnRound.wait {
@@ -589,6 +590,18 @@ enum AgentMonitorHarness {
             }
         }
 
+        static func opensTerminal(_ meanwhile: @escaping @Sendable () -> Void) -> @Sendable (
+            [String], String?, @escaping @Sendable () -> Bool
+        ) async throws -> Bool {
+            let steps = steps
+            return { _, _, isOver in
+                meanwhile()
+                if isOver() { return false }
+                steps.withLock { $0.append("terminal.") }
+                return true
+            }
+        }
+
         static func terminalMeanwhile() {
             guard install("""
                 #!/bin/sh
@@ -599,7 +612,10 @@ enum AgentMonitorHarness {
             end([("aaaaaaa1", "done")])
             let (asked, answers) = (home.appendingPathComponent("asked"), home.appendingPathComponent("answers"))
             var terminal = host
-            terminal.openTerminal = { _, _ in step("terminal.") }
+            let (presses, clicksAsItOpens) = (presses, Locked(initialState: false))
+            terminal.openTerminal = opensTerminal {
+                if clicksAsItOpens.withLock({ $0 }) { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) }
+            }
             let spots = spots()
             mark([("aaaaaaa2", AgentSpot(app: "com.apple.Notes"))], in: spots)
             let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
@@ -618,6 +634,8 @@ enum AgentMonitorHarness {
             open("asked", by: { $0.openInTerminal($1) })
             open("askedThenClicking", by: { $0.openInTerminal($1) }, meanwhile: { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) })
             open("askedThenAnotherTask", by: { $0.openInTerminal($1) }, meanwhile: { spots.goBack(to: "aaaaaaa2") { _ in } })
+            clicksAsItOpens.withLock { $0 = true }
+            open("clickingAsItOpens", by: { $0.openInTerminal($1) })
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 

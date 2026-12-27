@@ -38,7 +38,9 @@ enum TerminalLauncher {
         }
     }
 
-    static func launch(_ argv: [String], name: String = "command", directory: String? = nil, promptFile: URL? = nil) throws {
+    static func launch(_ argv: [String], name: String = "command", directory: String? = nil, promptFile: URL? = nil,
+                       unless isOver: @escaping @Sendable () -> Bool = { false },
+                       ended: @escaping @Sendable (_ opened: Bool) -> Void = { _ in }) throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AllInOneIME", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let base = folder.appendingPathComponent("\(name)-\(UUID().uuidString)")
@@ -69,10 +71,17 @@ enum TerminalLauncher {
         DispatchQueue.global().async {
             defer { try? FileManager.default.removeItem(at: marker) }
             if !shellAnswered { try? write(path: ShellEnvironment.path) }
-            if runWhenReady(scriptURL, marker: marker) { return }
+            let giveUp: @Sendable () -> Void = {
+                try? FileManager.default.removeItem(at: scriptURL)
+                ended(false)
+            }
+            if isOver() { return giveUp() }
+            if runWhenReady(scriptURL, marker: marker) { return ended(true) }
             DispatchQueue.main.async {
+                if isOver() { return DispatchQueue.global().async(execute: giveUp) }
                 let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
                 NSWorkspace.shared.open([scriptURL], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
+                ended(true)
             }
         }
     }

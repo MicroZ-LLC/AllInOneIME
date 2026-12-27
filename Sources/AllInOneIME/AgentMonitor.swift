@@ -15,8 +15,17 @@ struct AgentMonitorHost {
             DispatchQueue.main.async { MainActor.assumeIsolated { accepted() } }
         }
     }
-    var openTerminal: @MainActor (_ command: [String], _ directory: String?) throws -> Void = {
-        try TerminalLauncher.launch($0, name: "claude-open", directory: $1)
+    var openTerminal: @Sendable (_ command: [String], _ directory: String?,
+                                 _ isOver: @escaping @Sendable () -> Bool) async throws -> Bool = { command, directory, isOver in
+        try await withCheckedThrowingContinuation { ended in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try TerminalLauncher.launch(command, name: "claude-open", directory: directory, unless: isOver) { ended.resume(returning: $0) }
+                } catch {
+                    ended.resume(throwing: error)
+                }
+            }
+        }
     }
     var now: @MainActor () -> Date = { Date() }
     var forgetsOldEvery: TimeInterval = 3600
@@ -174,14 +183,13 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         let program = await claude
         let sessions = (try? await Self.run(program, ClaudeAgents.listArguments))
             .map { ClaudeAgents.sessions(from: Data($0.utf8)) } ?? []
-        guard visit?.isOver != true else {
-            return log.notice("background task \(id, privacy: .public): used meanwhile, Terminal isn't opened")
-        }
         let session = sessions.first { $0.shortID == id || $0.sessionId.hasPrefix(id) }
         let running = session?.pid.map { kill(pid_t($0), 0) == 0 } ?? true
         let (arguments, directory) = session.map { ClaudeAgents.openArguments($0, isRunning: running) } ?? (["attach", id], nil)
         do {
-            try host.openTerminal([program] + arguments, directory)
+            guard try await host.openTerminal([program] + arguments, directory, { visit?.isOver == true }) else {
+                return log.notice("background task \(id, privacy: .public): used meanwhile, Terminal isn't opened")
+            }
             log.notice("background task \(id, privacy: .public) opened (\(running ? "attach" : "resume", privacy: .public))")
         } catch {
             log.error("could not open background task \(id, privacy: .public): \(String(describing: error), privacy: .public)")
@@ -240,12 +248,12 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func isStillTheLastWord(_ id: String) async -> Bool {
         guard let told = watch.tasks.first(where: { $0.id == id })?.toldTurn, let session = openSessions[id] else { return true }
-        guard await Self.hasGoneOn(session, after: told) else { return true }
+        guard await Self.hasGoneOn(session, after: told) == true else { return true }
         if watch.tasks.first(where: { $0.id == id })?.toldTurn == told { forget(id) }
         return false
     }
 
-    private nonisolated static func hasGoneOn(_ session: AgentSession, after turn: String) async -> Bool {
+    private nonisolated static func hasGoneOn(_ session: AgentSession, after turn: String) async -> Bool? {
         await Task.detached { ClaudeAgents.hasGoneOn(session, after: turn) }.value
     }
 
