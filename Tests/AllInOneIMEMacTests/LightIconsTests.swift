@@ -72,7 +72,7 @@ struct LightIconsTests {
                 }
                 let rep = NSBitmapImageRep(cgImage: image)
                 func at(_ x: Int, _ y: Int) -> [Double] {
-                    guard let drawn = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return [0, 0, 0] }
+                    guard let drawn = rep.colorAt(x: x, y: y) else { return [0, 0, 0] }
                     return [drawn.redComponent, drawn.greenComponent, drawn.blueComponent].map(Double.init)
                 }
                 let ground = at(rep.pixelsWide / 2, 10), ink = parts(look.ink)
