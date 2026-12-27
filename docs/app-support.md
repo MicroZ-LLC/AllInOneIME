@@ -156,7 +156,9 @@ An app can have its own form, or Off, under Settings → More Settings → Sugge
 An app has two settings of its own: what a suggestion row inserts there (or Off), and No AI (Settings → More Settings →
 Privacy → "Apps without AI"). The input menu's "This App" has both. The input method also learns, per app, on this Mac:
 
-- the input a field starts in (not in terminals or remote desktops);
+- the input a field starts in (not in terminals or remote desktops). Where an app starts in another input than the
+  others do (WeChat's Chinese, or one it learned), a needless switch before typing is told by the caret, at most three
+  times per app: by design, tested in a simulated app, not yet on screen;
 - whether the field takes a result in place of the selection;
 - whether the field can take a typo back (Type results out; typos are never made in terminals or in fields that do not
   tell the caret);
