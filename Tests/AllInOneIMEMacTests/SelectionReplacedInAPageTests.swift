@@ -58,17 +58,17 @@ struct SelectionReplacedInAPageTests {
         #expect(report["asked"] == "3", "asked again after an answer, or not at all: \(report)")
     }
 
-    @Test(arguments: ["", "ok "])
+    @Test(arguments: ["", "ok ", "top\n\nok "])
     func theCaretComesAfterARowOfHistoryWithLineBreaks(_ before: String) throws {
         let report = try ControllerOffMainChild.run("replace-history-\(before)")
         #expect(report["shown"] == "true", "clipboard history didn't open: \(report)")
-        #expect(report["typedOn"] == before + "alpha one|beta two|gamma threex", "\(report)")
+        #expect(report["typedOn"] == before.replacingOccurrences(of: "\n", with: "|") + "alpha one|beta two|gamma threex", "\(report)")
     }
 
-    @Test(arguments: apps + ["com.microsoft.VSCode"], ["key", "click"])
+    @Test(arguments: apps, ["key", "click"])
     func aResultWithLineBreaksGoesInAsItIsAndTheCaretComesAfterIt(_ app: String, _ by: String) throws {
         let report = try ControllerOffMainChild.run("replace-lines-\(by)-\(app)")
-        #expect(report["typedOn"] == "ok if a {|    b|}x", "\(report)")
+        #expect(report["typedOn"] == "ok if a {|    b||}x", "\(report)")
     }
 
     @Test func aCodeEditorTakesOneLineBackInOneUndo() throws {
@@ -77,15 +77,20 @@ struct SelectionReplacedInAPageTests {
         #expect(report["undoSteps"] == "1", "undone word by word: \(report)")
     }
 
-    @Test func aSnippetsCaretMarkIsNotPastedOver() throws {
+    @Test func textWithLineBreaksIsNeverOneChangeInAnAppWithATerminal() throws {
+        let report = try ControllerOffMainChild.run("replace-lines-key-com.microsoft.VSCode")
+        #expect(report["linesCommittedOverAMark"] == "false", "VS Code's terminal runs the first line by itself: \(report)")
+    }
+
+    @Test func aSnippetsCaretMarkIsLeftToItsOwnMove() throws {
         let report = try ControllerOffMainChild.run("replace-caretmark")
-        #expect(report["pasted"] == "false", "pasted, so its caret can't be placed: \(report)")
+        #expect(report["moved"] == "false", "\(report)")
         #expect(report["typedOn"] == "ok onex|two", "\(report)")
     }
 
-    @Test func aRowOfHistoryIsInsertedWhereTheClipboardCannotBeKept() throws {
-        let report = try ControllerOffMainChild.run("replace-history-unkept")
-        #expect(report["text"] == "alpha one|beta two|gamma three", "\(report)")
+    @Test func aKeyPressedFirstKeepsTheCaretWhereItIs() throws {
+        let report = try ControllerOffMainChild.run("replace-pressed")
+        #expect(report["moved"] == "false", "the caret jumped while typing went on: \(report)")
     }
 
     @Test func aSelectionThatMovedMeanwhileIsStillReplacedWhereItWas() throws {
@@ -113,6 +118,24 @@ enum SelectionReplacedHarness {
     }
     """#
 
+    static let withoutLinesCaret = #"""
+
+    struct LinesCaretAccess {
+        struct Told {
+            let text: String
+            let caret: Int
+        }
+        var focused: @Sendable (String, Bool) -> FieldIdentity? = { _, _ in nil }
+        var told: @Sendable (FieldIdentity) -> Told? = { _ in nil }
+        var moveCaret: @Sendable (FieldIdentity, Int) -> Void = { _, _ in }
+        var wasPressed: @Sendable (TimeInterval) -> Bool = { _ in false }
+    }
+
+    enum LinesCaret {
+        @MainActor static var access = LinesCaretAccess()
+    }
+    """#
+
     static let swift = #"""
     import AllInOneIMECore
     import AppKit
@@ -129,6 +152,8 @@ enum SelectionReplacedHarness {
         var marked: NSRange?
         var undoSteps = 0
         var takesCaretFromEmptyMark = false
+        var linesCommittedOverAMark = false
+        var caretMoved = false
 
         init(app: String, text: String, selection: NSRange) {
             (self.app, self.text, self.selection) = (app, text, selection)
@@ -143,18 +168,31 @@ enum SelectionReplacedHarness {
             let range = asked ? replacementRange : marked ?? selection
             let typed = marked == nil
             undoSteps = typed ? inserted.split(separator: " ").count : 1
+            if !typed, inserted.contains(where: \.isNewline) { linesCommittedOverAMark = true }
             marked = nil
             let indents = typed && app == "com.microsoft.VSCode"
             let landed = indents ? inserted.replacingOccurrences(of: "\n", with: "\n    ") : inserted
             text = (text as NSString).replacingCharacters(in: range, with: landed)
             selection = NSRange(location: range.location + (landed as NSString).length, length: 0)
-            if typed, app == "com.tinyspeck.slackmacgap" { selection.location -= inserted.filter(\.isNewline).count }
+            if typed, app == "com.tinyspeck.slackmacgap" {
+                selection.location = location(told: toldOffset(of: selection.location) - inserted.filter(\.isNewline).count) ?? selection.location
+            }
             if asked, selectsWhatItsRangeTook { selection = NSRange(location: range.location, length: (inserted as NSString).length) }
         }
-        func paste(_ pasted: String) {
-            text = (text as NSString).replacingCharacters(in: selection, with: pasted)
-            selection = NSRange(location: selection.location + (pasted as NSString).length, length: 0)
+        func toldOffset(of location: Int) -> Int {
+            guard app == "com.tinyspeck.slackmacgap" else { return location }
+            let lines = (text as NSString).substring(to: location).components(separatedBy: "\n")
+            return lines.dropLast().reduce((lines.last! as NSString).length) { $0 + max(1, ($1 as NSString).length) }
         }
+        var toldText: String {
+            guard app == "com.tinyspeck.slackmacgap" else { return text }
+            return text.components(separatedBy: "\n").filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+        func takeToldOffset(_ offset: Int) {
+            caretMoved = true
+            if let location = location(told: offset) { selection = NSRange(location: location, length: 0) }
+        }
+        func location(told offset: Int) -> Int? { (0...length16).last { toldOffset(of: $0) == offset } }
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
             let marking = (string as? NSAttributedString)?.string ?? string as? String ?? ""
             let asked = replacementRange.location != NSNotFound && !marksOverItsSelection
@@ -205,6 +243,7 @@ enum SelectionReplacedHarness {
             if let before = after("history-", name) { return history(before) }
             if name == "line" { return line() }
             if name == "caretmark" { return caretMark() }
+            if name == "pressed" { return lines("com.tinyspeck.slackmacgap", marking: false, pressed: true) }
             if let app = after("lines-key-", name) { return lines(app, marking: true) }
             if let app = after("lines-click-", name) { return lines(app, marking: false) }
             let byKey = after("bykey-", name)
@@ -273,53 +312,40 @@ enum SelectionReplacedHarness {
         static func caretMark() {
             let field = SelectingField(app: "com.google.Chrome", text: "ok ", selection: NSRange(location: 3, length: 0))
             field.takesCaretFromEmptyMark = true
-            var pasted = false
-            OffMain.controller.services.clipboardHistory = ClipboardHistoryServices(canPassPasteKey: { true })
-            OffMain.controller.canPasteInTerminal = { true }
-            OffMain.controller.pasteInTerminal = { _ in
-                pasted = true
-                return true
-            }
+            tellCaret(of: field)
             OffMain.controller.perform([.commit("one\ntwo"), .moveCaret(back: 4)], client: field)
             OffMain.pump(0.3)
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
-            OffMain.say("pasted", pasted)
+            OffMain.say("moved", field.caretMoved)
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
         }
 
-        static func lines(_ app: String, marking: Bool) {
+        static func lines(_ app: String, marking: Bool, pressed: Bool = false) {
             let field = SelectingField(app: app, text: "ok ", selection: NSRange(location: 3, length: 0))
             let controller = OffMain.controller!
-            controller.services.clipboardHistory = ClipboardHistoryServices(canPassPasteKey: { true })
-            controller.canPasteInTerminal = { true }
-            controller.pasteInTerminal = { text in
-                field.paste(text)
-                return true
-            }
+            tellCaret(of: field, pressed: pressed)
             if marking, app != "com.apple.TextEdit" {
-                _ = controller.commitText("if a {\n    b\n}", marking: true, pastedOver: false, in: field)
+                _ = controller.commitText("if a {\n    b\n\n}", marking: true, pastedOver: false, in: field)
             } else {
-                controller.perform([.commit("if a {\n    b\n}")], client: field)
+                controller.perform([.commit("if a {\n    b\n\n}")], client: field)
             }
-            OffMain.pump(0.3)
+            OffMain.pump(0.6)
+            OffMain.say("moved", field.caretMoved)
+            OffMain.say("linesCommittedOverAMark", field.linesCommittedOverAMark)
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
         }
 
         static func history(_ name: String) {
-            let lines = "alpha one\nbeta two\ngamma three", kept = name != "unkept"
-            let field = SelectingField(app: "com.tinyspeck.slackmacgap", text: kept ? name : "", selection: NSRange(location: 0, length: 0))
+            let lines = "alpha one\nbeta two\ngamma three"
+            let field = SelectingField(app: "com.tinyspeck.slackmacgap", text: name, selection: NSRange(location: 0, length: 0))
             field.selection.location = field.length16
             let controller = OffMain.controller!
             controller.passwordField = { false }
             controller.services.clipboardHistory = ClipboardHistoryServices(
                 state: { .recording }, items: { [ClipboardHistoryItem(text: lines, copiedAt: Date())] }, canPassPasteKey: { true })
             controller.peekClipboard = { .text(lines) }
-            controller.canPasteInTerminal = { true }
-            controller.pasteInTerminal = { text in
-                if kept { field.paste(text) }
-                return kept
-            }
+            tellCaret(of: field)
             controller.clientOverride = field
             controller.activateServer(field)
             OffMain.pump(0.3)
@@ -331,6 +357,16 @@ enum SelectionReplacedHarness {
             OffMain.say("text", field.text.replacingOccurrences(of: "\n", with: "|"))
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
+        }
+
+        static func tellCaret(of field: SelectingField, pressed: Bool = false) {
+            nonisolated(unsafe) let field = field
+            LinesCaret.access.focused = { _, _ in FieldIdentity(element: "field" as CFString) }
+            LinesCaret.access.wasPressed = { _ in pressed }
+            LinesCaret.access.told = { _ in
+                DispatchQueue.main.sync { LinesCaretAccess.Told(text: field.toldText, caret: field.toldOffset(of: field.selection.location)) }
+            }
+            LinesCaret.access.moveCaret = { _, offset in DispatchQueue.main.sync { field.takeToldOffset(offset) } }
         }
 
         static func tellSelection(of field: SelectingField) {

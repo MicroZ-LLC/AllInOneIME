@@ -91,8 +91,6 @@ extension AllInOneIMEInputController {
             }
         } else if let target, let end = untoldSelectionEnd(in: target, key: false) {
             return putInAfter(text, end: end, marking: marking, in: target)
-        } else if !movesCaret, let target, pastesLines(text, marking: marking, in: target) {
-            return false
         } else if let target, putsAsOneChange(text, marking: marking, in: target) {
             return false
         } else if marking, let target, text.utf16.count < 2 {
@@ -102,6 +100,7 @@ extension AllInOneIMEInputController {
                 log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
             }
             insert(text, into: target)
+            if !movesCaret, let target { placeCaretAfterLines(of: text, in: target) }
         }
         return false
     }

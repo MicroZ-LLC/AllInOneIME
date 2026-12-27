@@ -169,9 +169,12 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   Electron apps (and WeChat, and apps built like Chrome under a name of their own, such as Lark) and terminals are kept
   from them with marked text during the key.
 - **Paste.** Clipboard history pastes an image with ⌃V in terminals and code editors, ⌘V elsewhere.
-- **Text of several lines** (a row of clipboard history, an AI's answer, a snippet with no caret mark) goes into Slack,
-  Chrome and other Chromium or Electron apps as one paste, and your clipboard is put back after; into VS Code and
-  editors like it as one change, which one ⌘Z takes out.
+- **Text of several lines** (a row of clipboard history, an AI's answer) goes in as typed text. Slack leaves the caret
+  short of its end, so AllInOneIME moves it there (with Accessibility allowed), unless you press a key or click first.
+  Put at the end of a line with another line below, the caret lands at the start of that next line.
+- **VS Code and editors like it** take a result put in place of the selection, or one line of text, as one change, which
+  one ⌘Z takes out. Several lines put at the caret are typed in, so the editor may indent them, and its terminal never
+  runs a line by itself.
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 

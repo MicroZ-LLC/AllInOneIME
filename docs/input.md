@@ -319,9 +319,7 @@ suggestions use, and puts in the one you choose.
   than one line or with a tab (a Makefile line, cells copied from a spreadsheet) goes in as one paste (with
   Accessibility allowed, and Paste from Other Apps set to Allow so that your clipboard can be put back), never typed in,
   so the shell neither runs a line nor completes on a tab; without them, on one line with tabs as spaces, and your
-  clipboard is left alone. In Slack, Chrome and other apps built on Chromium or Electron, text of several lines goes in
-  as one paste too, on the same two conditions, so that the caret ends after it; without them it is typed in, and the
-  caret may stop short of its end. Code editors such as VS Code take it as one change instead. The
+  clipboard is left alone. The
   same when your clipboard holds a copy from another device (Universal Clipboard) or one its app is slow to hand over:
   typing never waits for it.
 - **The keys stay with the panel, in every app (0.6.8.1):** with Accessibility allowed, the input method takes the keys
