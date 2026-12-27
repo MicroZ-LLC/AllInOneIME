@@ -70,17 +70,16 @@ enum TerminalLauncher {
         DispatchQueue.global().async {
             defer { try? FileManager.default.removeItem(at: marker) }
             if !shellAnswered { try? write(path: ShellEnvironment.path) }
-            let giveUp: @Sendable () -> Void = {
+            if isOver?() == true {
                 try? FileManager.default.removeItem(at: scriptURL)
                 ended?(false)
+                return
             }
-            if isOver?() == true { return giveUp() }
             if runWhenReady(scriptURL, marker: marker) {
                 ended?(true)
                 return
             }
             DispatchQueue.main.async {
-                if isOver?() == true { return DispatchQueue.global().async(execute: giveUp) }
                 let terminal = URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
                 NSWorkspace.shared.open([scriptURL], withApplicationAt: terminal, configuration: NSWorkspace.OpenConfiguration())
                 ended?(true)
