@@ -123,6 +123,15 @@ extension AllInOneIMEInputController {
         }
     }
 
+    @MainActor
+    func typeLate(_ event: CGEvent) {
+        let now = ProcessInfo.processInfo.systemUptime, pressed = KeyTapState.pressed(eventTime: event.timestamp, now: now)
+        guard let client = client(), let key = NSEvent(cgEvent: event), Self.typesText(key), !RecentInput.shared.used([.press], within: now - pressed) else { return }
+        commitRow()
+        guard !answeredOnce(key, { handleNewKeyDown(key, client: client) }) else { return }
+        client.insertText(key.characters ?? "", replacementRange: Self.notFound)
+    }
+
     static func typesText(_ event: NSEvent) -> Bool {
         guard event.modifierFlags.isDisjoint(with: [.command, .control]), let characters = event.characters, !characters.isEmpty else {
             return false

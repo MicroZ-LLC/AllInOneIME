@@ -115,7 +115,7 @@ final class KeyGuard {
     fileprivate func answer(_ event: CGEvent, generation: UInt64, turn: MainTurn) -> Bool {
         guard turn.begin() else { return false }
         let taken = answer(event, generation: generation)
-        guard turn.end(taken: taken), !taken, isField(generation), KeyTapState.typesText(event) else { return taken }
+        guard turn.end(taken: taken), !taken, KeyTapState.typesText(event), keyTap.state.withLock({ $0.mayTypeLate(generation) }) else { return taken }
         (owner as? AllInOneIMEInputController)?.typeLate(event)
         return true
     }
