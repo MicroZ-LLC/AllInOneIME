@@ -50,7 +50,7 @@ struct MagicKeyStage<Keys: View>: View {
     @ViewBuilder let keys: Keys
 
     var body: some View {
-        keys.environment(\.keyDrops, show.drops).background { Anchor(view: show.anchor) }
+        keys.environment(\.keyDrops, show.drops).environment(\.keyChangesInBurst, true).background { Anchor(view: show.anchor) }
     }
 
     private struct Anchor: NSViewRepresentable {

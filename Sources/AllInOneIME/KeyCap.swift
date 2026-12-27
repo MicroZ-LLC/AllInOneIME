@@ -16,6 +16,7 @@ struct KeyCap: View, Animatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.keyDrops) private var drops
     @Environment(\.keyIndex) private var index
+    @Environment(\.keyChangesInBurst) private var changesInBurst
 
     static let chosenDepth: CGFloat = 1.5
     static let ring = (width: CGFloat(2), gap: CGFloat(1))
@@ -107,12 +108,16 @@ struct KeyCap: View, Animatable {
             KeyLegends(symbol: symbol, keySize: size, width: keyWidth, alone: alone, ink: ink, accent: mark, weight: weight)
                 .opacity(drops != nil ? 0 : dimmed ? 0.35 : 1)
                 .id(symbol)
-                .transition(reduceMotion ? .opacity
-                                         : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
-                                                       removal: .offset(y: size * 0.4).combined(with: .opacity)))
+                .transition(legendChange)
         }
         .frame(width: keyWidth, height: size)
         .clipShape(shape)
+    }
+
+    private var legendChange: AnyTransition {
+        if changesInBurst { return .identity }
+        if reduceMotion { return .opacity }
+        return .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity), removal: .offset(y: size * 0.4).combined(with: .opacity))
     }
 
     private var weight: NSFont.Weight { Self.weight(size: size, displayScale: displayScale) }
@@ -257,7 +262,16 @@ private struct KeyIndex: EnvironmentKey {
     static let defaultValue = 0
 }
 
+private struct KeyChangesInBurst: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var keyChangesInBurst: Bool {
+        get { self[KeyChangesInBurst.self] }
+        set { self[KeyChangesInBurst.self] = newValue }
+    }
+
     var keyDrops: [CGFloat]? {
         get { self[KeyDrops.self] }
         set { self[KeyDrops.self] = newValue }

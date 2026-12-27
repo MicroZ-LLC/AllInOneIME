@@ -32,7 +32,6 @@ struct MagicKeyCard: View {
             if !canSave { open = false }
         }
         .onChange(of: face) { old, new in
-            if case .verdict = dialog.stage { return }
             show.play(from: old, to: new)
         }
         .onDisappear { show.stop() }

@@ -21,7 +21,7 @@ struct MagicKeyBurstTests {
     }
 
     @Test func itStartsOnTheOldLegendAndEndsAtRestOnTheNewOne() {
-        for burst in Self.every() {
+        for burst in Self.every() where burst.changed || !burst.calm {
             #expect(burst.oldLegend(0, at: 0).opacity > 0.99 && burst.newLegend(0, at: 0).opacity < 0.01)
             #expect(burst.streaks(at: 0).isEmpty && burst.streaks(at: burst.duration).isEmpty)
             for index in burst.new.indices {
@@ -64,13 +64,21 @@ struct MagicKeyBurstTests {
         #expect(burst.plateRings(at: 0.3)[0].strength > 0.9)
     }
 
+    @Test func aCalmClickKeepsTheLegendInPlace() {
+        let burst = Self.burst(calm: true)
+        for time in stride(from: 0, through: burst.duration, by: 0.05) {
+            #expect(burst.oldLegend(0, at: time).opacity == 0 && burst.newLegend(0, at: time).opacity == 1)
+        }
+        #expect(burst.newLegend(0, at: 0.25).heat > 0.5 && burst.newLegend(0, at: burst.duration).heat < 0.01)
+    }
+
     @Test func anEmptyLegendStillPlays() {
         let blank = [MagicKeyBurst.Key(cap: Self.single[0].cap, legend: CGMutablePath())]
         #expect(!Self.burst(from: blank, to: blank).streaks(at: 0.5).isEmpty)
         #expect(Self.burst(from: [], to: []).streaks(at: 0.5).isEmpty)
     }
 
-    @MainActor @Test(arguments: [true, false]) func aFrameIsDrawnFastAndInItsRoom(dark: Bool) throws {
+    @MainActor @Test(arguments: [true, false]) func aFrameIsDrawnInItsRoom(dark: Bool) throws {
         let view = MagicKeyBurstView(over: NSView(), dark: dark) { _ in }
         for burst in Self.every() {
             let size = burst.plate.insetBy(dx: -MagicKeyBurstView.room, dy: -MagicKeyBurstView.room).size
@@ -83,9 +91,19 @@ struct MagicKeyBurstTests {
                 context.clear(CGRect(x: -MagicKeyBurstView.room, y: -MagicKeyBurstView.room, width: size.width, height: size.height))
                 slowest = max(slowest, ContinuousClock().measure { view.draw(burst, at: time, strength: 1, legends: true, in: context) })
                 #expect(!Self.isBlank(context), "nothing is drawn at \(time)")
+                #expect(Self.brightestAtTheEdge(context) < 16, "the light is cut off at \(time)")
             }
             #expect(slowest < .milliseconds(200), "a frame took \(slowest)")
         }
+    }
+
+    static func brightestAtTheEdge(_ context: CGContext) -> UInt8 {
+        guard let data = context.data else { return .max }
+        let bytes = UnsafeRawBufferPointer(start: data, count: context.bytesPerRow * context.height)
+        func alpha(_ x: Int, _ y: Int) -> UInt8 { bytes[y * context.bytesPerRow + x * 4 + 3] }
+        let rows = (0..<context.width).map { max(alpha($0, 0), alpha($0, context.height - 1)) }
+        let columns = (0..<context.height).map { max(alpha(0, $0), alpha(context.width - 1, $0)) }
+        return (rows + columns).max() ?? .max
     }
 
     static func isBlank(_ context: CGContext) -> Bool {

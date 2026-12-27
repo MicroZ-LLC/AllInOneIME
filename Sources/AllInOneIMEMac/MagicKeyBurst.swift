@@ -48,6 +48,7 @@ public struct MagicKeyBurst {
 
     public let old: [Key]
     public let new: [Key]
+    public let changed: Bool
     public let calm: Bool
     let keysLightFirst: Double
     let keysLandAfter: Double
@@ -58,7 +59,7 @@ public struct MagicKeyBurst {
     private static let grainCount = 700
 
     public init(from old: [Key], to new: [Key], changed: Bool, calm: Bool, seed: UInt64 = .random(in: .min ... .max)) {
-        (self.old, self.new, self.calm) = (old, new, calm)
+        (self.old, self.new, self.changed, self.calm) = (old, new, changed, calm)
         let later = Double(max(new.count - 1, 0)) * Self.keyStep
         keysLightFirst = calm || changed || new.count < 2 ? 0 : later + 0.12
         keysLandAfter = calm || !changed ? 0 : later
@@ -73,13 +74,13 @@ public struct MagicKeyBurst {
     var plate: CGRect { new.map(\.cap).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -MagicKeyLayout.platePadding, dy: -MagicKeyLayout.platePadding) }
 
     public func oldLegend(_ index: Int, at time: Double) -> Glimpse {
-        if calm { return Glimpse(opacity: 1 - Ease.inOut(time / 0.3)) }
+        if calm { return Glimpse(opacity: changed ? 1 - Ease.inOut(time / 0.3) : 0) }
         let heat = keysLightFirst > 0 ? Ease.bump(time - Double(index) * Self.keyStep, 0, 0.1, 0.9) : Ease.bump(time, 0, 0.1, 0.7)
         return Glimpse(opacity: 1 - Ease.inOut((time - keysLightFirst - 0.08) / 0.2), heat: heat, drop: drop(index, at: time))
     }
 
     public func newLegend(_ index: Int, at time: Double) -> Glimpse {
-        if calm { return Glimpse(opacity: Ease.inOut((time - 0.1) / 0.35), heat: 0.6 * Ease.bump(time, 0, 0.25, 0.9)) }
+        if calm { return Glimpse(opacity: changed ? Ease.inOut((time - 0.1) / 0.35) : 1, heat: 0.6 * Ease.bump(time, 0, 0.25, 0.9)) }
         let landing = time - keysLightFirst - landingDelay(index)
         return Glimpse(opacity: Ease.inOut((landing - Self.gather) / 0.24), heat: Ease.bump(landing, 1.05, 1.25, 1.9), drop: drop(index, at: time))
     }
