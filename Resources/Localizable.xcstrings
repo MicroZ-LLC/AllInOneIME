@@ -18358,6 +18358,53 @@
         }
       }
     },
+    "Each script is an @ command named after its file (weekly-report.sh → @weeklyreport); see docs/extensions.md." : {
+      "comment" : "每个脚本是一个 @ 命令，名字取自文件名（weekly-report.sh → @weeklyreport），写法见 docs/extensions.md。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Skript ist ein @-Befehl, benannt nach seiner Datei (weekly-report.sh → @weeklyreport); siehe docs/extensions.md."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada script es un comando @ con el nombre de su archivo (weekly-report.sh → @weeklyreport); consulta docs/extensions.md."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque script est une commande @ nommée d’après son fichier (weekly-report.sh → @weeklyreport) ; voir docs/extensions.md."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各スクリプトはファイル名から名付けられた @ コマンドです（weekly-report.sh → @weeklyreport）。詳しくは docs/extensions.md を参照してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "각 스크립트는 파일 이름을 딴 @ 명령입니다(weekly-report.sh → @weeklyreport). docs/extensions.md를 참고하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada script é um comando @ com o nome do seu arquivo (weekly-report.sh → @weeklyreport); veja docs/extensions.md."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個腳本是一個 @ 指令，名字取自檔名（weekly-report.sh → @weeklyreport），寫法見 docs/extensions.md。"
+          }
+        }
+      }
+    },
     "Edit" : {
       "comment" : "编辑",
       "extractionState" : "stale",
@@ -24767,6 +24814,53 @@
         }
       }
     },
+    "macOS also switches the input source on fn. In System Settings → Keyboard, set it to “Do Nothing”." : {
+      "comment" : "macOS 按 fn 也会切换输入法。请到 系统设置 → 键盘，把它改成「不执行任何操作」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS wechselt mit fn auch die Eingabequelle. Wähle dafür unter Systemeinstellungen → Tastatur „Keine Aktion“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también cambia la fuente de entrada con fn. En Ajustes del Sistema → Teclado, elige “No hacer nada”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS change aussi de source d’entrée avec fn. Dans Réglages Système → Clavier, choisissez « Ne rien faire »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSもfnで入力ソースを切り替えます。システム設定 → キーボードで「何もしない」にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn으로 입력 소스를 바꿉니다. 시스템 설정 → 키보드에서 “안 함”으로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também troca a fonte de entrada com fn. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada”."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按 fn 也會切換輸入方式。請到 系統設定 → 鍵盤，把它改成「不執行任何動作」。"
+          }
+        }
+      }
+    },
     "Look Up" : {
       "comment" : "查询",
       "extractionState" : "stale",
@@ -26228,6 +26322,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要更新版本的 AllInOneIME"
+          }
+        }
+      }
+    },
+    "Needs an fn key that macOS sees; some external keyboards don't send it. If another app also listens for fn (WeChat does by default), both record: turn its shortcut off." : {
+      "comment" : "需要 macOS 收得到的 fn 键，有些外接键盘不把它发给 Mac。微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braucht eine fn-Taste, die macOS erkennt; manche externen Tastaturen senden sie nicht. Wenn eine andere App auch auf fn hört (WeChat standardmäßig), nehmen beide auf: Schalte dort den Kurzbefehl aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita una tecla fn que macOS detecte; algunos teclados externos no la envían. Si otra app también escucha fn (WeChat lo hace por omisión), graban las dos: desactiva su atajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite une touche fn que macOS reçoit ; certains claviers externes ne l’envoient pas. Si une autre app écoute aussi fn (WeChat le fait par défaut), les deux enregistrent : désactivez son raccourci."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSが認識できるfnキーが必要です。外付けキーボードにはfnを送らないものがあります。ほかのアプリもfnを監視していると（WeChatは初期設定でそうです）両方で録音されます。そのアプリでショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 인식하는 fn 키가 필요합니다. 일부 외장 키보드는 fn을 보내지 않습니다. 다른 앱도 fn을 감지하면(WeChat은 기본으로 그렇습니다) 양쪽에서 녹음됩니다. 그 앱에서 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precisa de uma tecla fn que o macOS reconheça; alguns teclados externos não a enviam. Se outro app também detecta fn (o WeChat faz isso por padrão), os dois gravam: desative o atalho dele."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 macOS 收得到的 fn 鍵，有些外接鍵盤不把它傳給 Mac。微信等 App 也在聽 fn 時會一起錄音：在那個 App 裡關掉它的快速鍵。"
           }
         }
       }
@@ -29864,6 +30005,53 @@
         }
       }
     },
+    "Once set to “Do Nothing”, the fn (🌐) key no longer switches input sources: ⌃Space does (Keyboard Shortcuts… → Input Sources → “Select the previous input source”)." : {
+      "comment" : "改成「不执行任何操作」以后，fn（🌐）键不再切换输入法，改用 ⌃空格 切换（键盘快捷键… → 输入法 →「选择上一个输入法」）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit „Keine Aktion“ wechselt die fn-Taste (🌐) nicht mehr die Eingabequelle: Das macht ⌃Leertaste (Tastaturkurzbefehle … → Eingabequellen → „Vorherige Eingabequelle auswählen“)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con “No hacer nada”, la tecla fn (🌐) ya no cambia la fuente de entrada: lo hace ⌃Espacio (Funciones rápidas de teclado… → Fuentes de entrada → “Seleccionar la fuente de entrada anterior”)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec « Ne rien faire », la touche fn (🌐) ne change plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「何もしない」にすると、fn（🌐）キーでは入力ソースが切り替わらなくなるので、⌃スペースで切り替えます（キーボードショートカット… → 入力ソース → 「前の入力ソースを選択」）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“안 함”으로 바꾸면 fn(🌐) 키로는 더 이상 입력 소스가 바뀌지 않으니 ⌃스페이스로 바꾸세요(키보드 단축키… → 입력 소스 → “이전 입력 소스 선택”)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com “Não Fazer Nada”, a tecla fn (🌐) deixa de trocar a fonte de entrada: ⌃Espaço faz isso (Atalhos de Teclado… → Fontes de Entrada → “Selecionar a fonte de entrada anterior”)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成「不執行任何動作」以後，fn（🌐）鍵不再切換輸入方式，改用 ⌃空白鍵 切換（鍵盤快速鍵… → 輸入方式 →「選擇上一個輸入方式」）。"
+          }
+        }
+      }
+    },
     "One emoji" : {
       "comment" : "一个表情符号",
       "localizations" : {
@@ -32238,6 +32426,53 @@
         }
       }
     },
+    "Pause, and the rest of the sentence shows in violet after the caret; Tab takes it" : {
+      "comment" : "停一下，光标后出现浅紫色的字，按 Tab 接受",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz innehalten: Der Rest des Satzes erscheint violett hinter der Einfügemarke, Tab übernimmt ihn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una pausa y el resto de la frase aparece en violeta tras el cursor; Tab lo acepta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquez une pause : la suite de la phrase s’affiche en violet après le curseur, Tab l’accepte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し手を止めると、文の続きがカーソルの後ろに薄紫色で出ます。Tab で採用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 멈추면 문장의 나머지가 커서 뒤에 연보라색으로 나오고, Tab으로 수락합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça uma pausa e o resto da frase aparece em violeta após o cursor; Tab aceita"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停一下，游標後出現淺紫色的字，按 Tab 接受"
+          }
+        }
+      }
+    },
     "Pause, then press Tab to take it" : {
       "comment" : "停一下，按 Tab 接受灰字",
       "localizations" : {
@@ -32281,6 +32516,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停一下，按 Tab 接受灰字"
+          }
+        }
+      }
+    },
+    "Pause, then press Tab to take the violet text" : {
+      "comment" : "停一下，按 Tab 接受浅紫色的字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz innehalten, dann den violetten Text mit Tab übernehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una pausa y pulsa Tab para aceptar el texto violeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquez une pause, puis appuyez sur Tab pour accepter le texte violet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し手を止めて、Tab で薄紫色の文字を採用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 멈춘 다음 Tab을 눌러 연보라색 글자를 수락하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça uma pausa e pressione Tab para aceitar o texto violeta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停一下，按 Tab 接受淺紫色的字"
           }
         }
       }
@@ -39918,6 +40200,53 @@
         }
       }
     },
+    "Sent to the AI" : {
+      "comment" : "发给 AI 的",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An die KI gesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que se envía a la IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyé à l’IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIに送る内容"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI에 보내는 내용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado à IA"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳給 AI 的"
+          }
+        }
+      }
+    },
     "Sent only when you press ⏎. The result shows only here." : {
       "comment" : "按 ⏎ 才会发出；结果只显示在这里。",
       "localizations" : {
@@ -40872,6 +41201,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雙拼方案"
+          }
+        }
+      }
+    },
+    "Sign in first" : {
+      "comment" : "要先登录",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuerst anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous d’abord"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にサインインが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 로그인하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie a sessão primeiro"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要先登入"
           }
         }
       }
@@ -48525,6 +48901,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可以更新"
+          }
+        }
+      }
+    },
+    "Update didn't finish" : {
+      "comment" : "更新没有成功",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update nicht abgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La actualización no terminó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour non terminée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートが完了しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 완료하지 못함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A atualização não terminou"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新沒有成功"
           }
         }
       }
