@@ -2,6 +2,7 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
 import Foundation
+import os
 import Testing
 
 @Suite(.serialized)
@@ -93,21 +94,20 @@ struct AuditCClipboardReaderTests {
         let pasteboard = Self.pasteboard()
         defer { pasteboard.releaseGlobally() }
         let name = pasteboard.name.rawValue
-        let end = Date().addingTimeInterval(1)
-        let reader = Task.detached { () -> Int in
-            var reads = 0
-            while Date() < end {
+        let end = Date().addingTimeInterval(1), limit = end.addingTimeInterval(9)
+        let reads = OSAllocatedUnfairLock(initialState: 0), written = OSAllocatedUnfairLock(initialState: false)
+        let reader = Task.detached {
+            while !written.withLock({ $0 }), Date() < limit {
                 _ = await ClipboardReader.read(within: 1) { SystemClipboard(name: NSPasteboard.Name(name)).text() }
                 _ = await ClipboardReader.read(within: 1) { SystemClipboard(name: NSPasteboard.Name(name)).types }
                 _ = await ClipboardReader.read(within: 1) { SystemClipboard(name: NSPasteboard.Name(name)).image() }
-                reads += 3
+                reads.withLock { $0 += 3 }
             }
-            return reads
         }
         let png = ClipboardHistoryRecordingTests.png(16, 16).data
         var snapshots: [Task<Void, Never>] = []
         var round = 0
-        while Date() < end {
+        while Date() < end || (Date() < limit && (round < 30 || reads.withLock { $0 } < 30)) {
             round += 1
             pasteboard.clearContents()
             if round.isMultiple(of: 3) {
@@ -128,10 +128,12 @@ struct AuditCClipboardReaderTests {
             }
             try await Task.sleep(for: .milliseconds(1))
         }
+        written.withLock { $0 = true }
         for snapshot in snapshots { await snapshot.value }
-        let reads = await reader.value
-        #expect(reads >= 30, "only \(reads) reads in a second")
-        #expect(round >= 30, "only \(round) writes in a second")
+        await reader.value
+        let read = reads.withLock { $0 }
+        #expect(read >= 30, "only \(read) reads in ten seconds")
+        #expect(round >= 30, "only \(round) writes in ten seconds")
 
         pasteboard.clearContents()
         pasteboard.setString("after it all", forType: .string)

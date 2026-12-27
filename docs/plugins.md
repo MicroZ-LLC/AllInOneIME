@@ -24,8 +24,8 @@ A folder in `~/.config/allinoneime/plugins/<name>/`:
   ```
   `type` is `script` (JavaScript, below), `prompt` (an AI instruction in `prompt`, like a custom command) or
   `link` (a web address opened in the browser, below).
-  `icon` (an SF Symbol name) and `color` (`blue`, `green`, … or `#RRGGBB`) draw it: a light ground in that colour with a
-  darker glyph, in dark mode a dim ground with a light one.
+  `icon` (an SF Symbol name) and `color` (`blue`, `green`, … or `#RRGGBB`) draw it: a thin line in that colour (darker
+  in the light look, lighter in the dark one) on the small glass tile every command has.
   Two more, both optional and ignored by apps before 0.7.9, are for the plugin library's page:
   ```json
   { "category": "lookup",

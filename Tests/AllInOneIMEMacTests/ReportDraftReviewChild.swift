@@ -29,13 +29,13 @@ enum ReportDraftReviewChild {
             config.appProfiles = ["com.example.bank": AppProfile(noAI: true)]
             write(config, to: home.appendingPathComponent("config.json"))
             let draft = SettingsReportDraft.shared
+            SecureInput.probe = { nil }
             for (name, app) in [("noAI", "com.example.bank"), ("allowed", "com.example.notes")] {
                 draft.start(config: config, frontApp: app)
-                say("\(name)Asked", draft.isWriting)
+                say("\(name)Ready", draft.canSend)
                 say("\(name)Facts", draft.report?.facts.joined(separator: "|") ?? "none")
                 draft.cancel()
             }
-            say("secureInput", SecureInput.isOn)
         }
 
         /// Settings' sheet with words of the user's, its service a stand-in that fails, says the day is full, then takes it:

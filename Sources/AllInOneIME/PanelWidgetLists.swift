@@ -1,5 +1,4 @@
 import AllInOneIMECore
-import AppKit
 import SwiftUI
 
 struct RemindersWidget: View {
@@ -7,14 +6,8 @@ struct RemindersWidget: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        WidgetCard(title: tr("提醒事项", "Reminders"), icon: CommandIcons.icon(for: .reminder)) {
-            if case let .list(items) = panel.reminders, !items.isEmpty {
-                Text(verbatim: items.count >= FloatingPanel.reminderReadLimit ? "\(items.count)+" : "\(items.count)")
-                    .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
-                    .accessibilityHidden(true)
-            }
-        } content: {
-            VStack(alignment: .leading, spacing: 7) { rows }
+        PanelBlock(title: tr("提醒事项", "Reminders"), symbol: "bookmark") {
+            VStack(alignment: .leading, spacing: 0) { rows }
         }
     }
 
@@ -25,16 +18,14 @@ struct RemindersWidget: View {
             WidgetLine(text: tr("正在读取…", "Loading…"))
         case .notDetermined:
             WidgetLine(text: tr("要列出提醒事项，需要你允许 AllInOneIME 读取。", "To list your reminders, AllInOneIME needs your permission."))
-            Button(tr("允许读取提醒事项", "Allow Access to Reminders")) { panel.requestReminderAccess() }
-                .buttonStyle(.link).font(.system(size: 12))
+            WidgetLink(text: tr("允许读取提醒事项", "Allow Access to Reminders")) { panel.requestReminderAccess() }
         case .denied:
             WidgetLine(text: tr("没有读取提醒事项的权限", "No access to Reminders"))
-            Button(tr("打开系统设置", "Open System Settings")) { panel.openReminderSettings() }
-                .buttonStyle(.link).font(.system(size: 12))
+            WidgetLink(text: tr("打开系统设置", "Open System Settings")) { panel.openReminderSettings() }
         case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true).blockText()
         case let .list(items) where items.isEmpty:
-            WidgetLine(text: FloatingPanel.emptyLine(.reminders, trigger: panel.commandTrigger))
+            EmptyListLine(list: .reminders, panel: panel)
         case let .list(items):
             ForEach(items.prefix(FloatingPanel.remindersShown), id: \.id) { reminder in row(reminder) }
             if items.count > FloatingPanel.remindersShown {
@@ -42,6 +33,7 @@ struct RemindersWidget: View {
                 Button { panel.openReminders() } label: {
                     Text(items.count >= FloatingPanel.reminderReadLimit ? tr("还有更多…", "More…") : tr("还有 \(more) 个…", "\(more) more…"))
                         .font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
+                        .padding(.leading, 26).padding(.top, 3).blockText()
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
@@ -61,20 +53,21 @@ struct RemindersWidget: View {
             Button { panel.click { panel.openReminders() } } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(reminder.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                        .foregroundStyle(done ? Color.panelQuiet : Color.primary)
+                        .panelInk(done ? .quiet : .plain)
                     if let due {
                         Text(due).font(.system(size: 11)).lineLimit(1)
-                            .foregroundStyle(reminder.overdue ? Color.panelError : Color.panelQuiet)
+                            .panelInk(reminder.overdue ? .failed : .quiet)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .help([reminder.title, due].compactMap(\.self).joined(separator: "\n"))
             .accessibilityLabel(reminder.title + (due.map { tr("，", ", ", key: "panel.clauseSeparator") + $0 } ?? ""))
             .accessibilityHint(tr("打开提醒事项", "Opens Reminders"))
         }
-        .rowHover()
+        .panelRow()
         .swipeable(.reminder(reminder.id), in: panel, scheme: scheme)
     }
 }
@@ -83,17 +76,10 @@ struct CheckCircle: View {
     let done: Bool
 
     var body: some View {
-        ZStack {
-            if done {
-                Circle().fill(Color.accentColor)
-                Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
-            } else {
-                Circle().strokeBorder(Color.primary.opacity(0.4), lineWidth: 1.5)
-            }
-        }
-        .frame(width: 17, height: 17)
-        .padding(.top, 1)
-        .contentShape(Rectangle())
+        Image(systemName: done ? "checkmark.circle.fill" : "circle")
+            .font(.system(size: 14, weight: .medium)).panelInk(done ? .done : .quiet)
+            .frame(width: StatusMark.width, height: 17)
+            .contentShape(Rectangle())
     }
 }
 
@@ -102,17 +88,10 @@ struct NotesWidget: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        WidgetCard(title: tr("笔记", "Notes", key: "panel.notes"), icon: CommandIcons.icon(for: .note)) {
-            VStack(alignment: .leading, spacing: 6) {
-                if panel.notes.isEmpty {
-                    WidgetLine(text: FloatingPanel.emptyLine(.notes, trigger: panel.commandTrigger))
-                }
+        PanelBlock(title: tr("笔记", "Notes", key: "panel.notes"), symbol: "note.text") {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(panel.notes) { note in row(note) }
             }
-            .padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 10)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .background { paper }
-            .environment(\.colorScheme, .light)
         }
     }
 
@@ -120,113 +99,17 @@ struct NotesWidget: View {
         let title = note.title.isEmpty ? tr("（无标题）", "(Untitled)") : note.title
         return Button { panel.click { panel.open(note) } } label: {
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13, weight: .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.system(size: 13, weight: .medium)).panelInk(.plain).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Text(RelativeTime.ago(note.saved, now: panel.now, language: UIText.language, style: .short))
-                    .font(.system(size: 10.5)).foregroundStyle(Color.black.opacity(0.65)).lineLimit(1)
+                    .font(.system(size: 11)).panelInk(.quiet).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .rowHover()
+            .panelRow()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityHint(FloatingPanelView.openHint(note.id))
-        .swipeable(.note(note.id), in: panel, scheme: .light)
-    }
-
-    private var paper: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        let dim = scheme == .dark ? 0.86 : 1.0
-        return shape
-            .fill(LinearGradient(colors: [Color(red: 1.0 * dim, green: 0.95 * dim, blue: 0.64 * dim),
-                                          Color(red: 0.99 * dim, green: 0.89 * dim, blue: 0.5 * dim)],
-                                 startPoint: .top, endPoint: .bottom))
-            .overlay(alignment: .top) {
-                Rectangle().fill(Color(red: 0.93 * dim, green: 0.8 * dim, blue: 0.33 * dim).opacity(0.55)).frame(height: 6)
-            }
-            .clipShape(shape)
-            .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
-    }
-}
-
-struct TasksWidget: View {
-    @ObservedObject var panel: FloatingPanel
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        WidgetCard(title: tr("Claude 任务", "Claude Tasks"), icon: CommandIcons.icon(for: .agent)) {
-            VStack(alignment: .leading, spacing: 7) { rows }
-        }
-    }
-
-    @ViewBuilder
-    private var rows: some View {
-        switch panel.tasks {
-        case .loading:
-            WidgetLine(text: tr("正在读取…", "Loading…"))
-        case .notInstalled:
-            WidgetLine(text: tr("没有安装 Claude Code（找不到 claude 命令）", "Claude Code isn't installed (no claude command)"))
-        case let .failed(text):
-            Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).lineLimit(3)
-        case let .list(rows) where rows.isEmpty:
-            WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger))
-        case let .list(rows):
-            let shown = AgentTaskList.matching(rows, panel.taskQuery)
-            if rows.count > AgentTaskList.shown { search }
-            if shown.isEmpty {
-                WidgetLine(text: tr("没有匹配的任务", "No matching tasks"))
-            } else if shown.count > AgentTaskList.shown {
-                ScrollView(.vertical) {
-                    VStack(alignment: .leading, spacing: 7) { groups(shown) }
-                }
-                .frame(height: CGFloat(AgentTaskList.shown) * 40 + headingsHeight(shown))
-            } else {
-                groups(shown)
-            }
-        }
-    }
-
-    private func headingsHeight(_ rows: [AgentTaskRow]) -> CGFloat {
-        CGFloat(AgentTaskList.groups(rows).count { $0.title != nil }) * 21
-    }
-
-    private func groups(_ rows: [AgentTaskRow]) -> some View {
-        ForEach(AgentTaskList.groups(rows)) { group in
-            if let title = group.title {
-                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet).accessibilityAddTraits(.isHeader)
-            }
-            ForEach(group.rows) { row in task(row) }
-        }
-    }
-
-    private var search: some View {
-        HStack(spacing: 4) {
-            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(Color.panelQuiet)
-            TextField(tr("搜索任务", "Search tasks"), text: $panel.taskQuery)
-                .textFieldStyle(.plain).font(.system(size: 12))
-            if !panel.taskQuery.isEmpty {
-                Button { panel.taskQuery = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(Color.panelQuiet)
-                    .accessibilityLabel(tr("清除搜索", "Clear the search"))
-            }
-        }
-        .padding(.horizontal, 8).padding(.vertical, 5)
-        .background(Color.primary.opacity(scheme == .dark ? 0.1 : 0.06), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
-    }
-
-    private func task(_ row: AgentTaskRow) -> some View {
-        let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
-        let line = row.returns?.line ?? row.reply
-        return Button { panel.click { panel.open(row) } } label: {
-            StatusRow(title: row.title, progress: row.progress, ago: ago, line: line)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([row.title, FloatingPanel.progressName(row.progress), ago, line].compactMap { $0 }
-            .joined(separator: tr("，", ", ", key: "panel.clauseSeparator")))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(tr("在终端里打开", "Opens it in Terminal"))
-        .swipeable(.task(row.id), in: panel, scheme: scheme)
+        .swipeable(.note(note.id), in: panel, scheme: scheme)
     }
 }
 
@@ -235,8 +118,8 @@ struct ScriptRunsWidget: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        WidgetCard(title: tr("后台命令", "Background Commands"), icon: CommandIcons.scripts) {
-            VStack(alignment: .leading, spacing: 7) {
+        PanelBlock(title: tr("后台命令", "Background Commands"), symbol: "terminal") {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(panel.scriptRuns) { run in row(run) }
             }
         }
@@ -250,7 +133,7 @@ struct ScriptRunsWidget: View {
             return run.output?.headline
         }()
         return Button { panel.click { ScriptTasks.shared.openResult(run.id) } } label: {
-            StatusRow(title: run.command.title, progress: progress, ago: ago, line: line)
+            StatusRow(title: run.command.title, mark: StatusRow.Mark(progress), ago: ago, line: line)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -262,80 +145,59 @@ struct ScriptRunsWidget: View {
     }
 }
 
-struct StatusRow: View {
-    let title: String
-    let progress: AgentSession.Progress
-    let ago: String?
-    let line: String?
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            StatusRing(progress: progress).padding(.top, 1)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                    Spacer(minLength: 6)
-                    if let ago { Text(ago).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(1).layoutPriority(1) }
-                }
-                if let line { Text(line).font(.system(size: 11)).foregroundStyle(Color.panelQuiet).lineLimit(1) }
-            }
-        }
-        .rowHover()
-    }
-}
-
-struct StatusRing: View {
-    let progress: AgentSession.Progress
-
-    var body: some View {
-        let color = Color(nsColor: CommandIcons.icon(for: progress).color)
-        ZStack {
-            switch progress {
-            case .working:
-                Circle().stroke(color.opacity(0.25), lineWidth: 2.5)
-                Circle().trim(from: 0, to: 0.7).stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            case .done:
-                Circle().fill(color)
-                Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white)
-            case .needsYou:
-                Circle().fill(color)
-                Image(systemName: "exclamationmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black.opacity(0.75))
-            }
-        }
-        .frame(width: 16, height: 16)
-        .padding(1)
-        .accessibilityHidden(true)
-    }
-}
-
 struct WidgetLine: View {
     let text: String
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).fixedSize(horizontal: false, vertical: true).blockText()
     }
 }
 
+struct WidgetLink: View {
+    let text: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(.system(size: 12)).foregroundStyle(Color(nsColor: .linkColor))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.plain).blockText()
+    }
+}
+
+struct EmptyListLine: View {
+    let list: FloatingPanel.EmptyList
+    @ObservedObject var panel: FloatingPanel
+
+    var body: some View { WidgetLine(text: FloatingPanel.emptyLine(list, trigger: panel.commandTrigger)) }
+}
+
+struct CommandHintLine: View {
+    let text: String
+    @ObservedObject var panel: FloatingPanel
+
+    var body: some View { WidgetLine(text: UIText.triggered(text, trigger: panel.commandTrigger)) }
+}
+
 extension FloatingPanel {
-    var counts: String {
-        var reminderCount = 0, more = false
-        if case let .list(items) = reminders {
-            reminderCount = items.count
-            more = items.count >= Self.reminderReadLimit
-        }
-        var running = 0, waiting = 0
-        if case let .list(rows) = tasks {
-            running = rows.filter { $0.progress == .working }.count
-            waiting = rows.filter { $0.progress == .needsYou }.count
-        }
-        return DashboardText.counts(reminders: reminderCount, moreReminders: more, running: running, waiting: waiting,
-                                    language: UIText.language)
+    var reminderCount: String {
+        guard case let .list(items) = reminders else { return "" }
+        return DashboardText.counts(reminders: items.count, moreReminders: items.count >= Self.reminderReadLimit, running: 0, language: UIText.language)
     }
 
     func due(_ reminder: RemindersBridge.Reminder) -> String? {
         guard reminder.due != nil else { return nil }
         return UIText.when(ReminderDraft(title: reminder.title, due: reminder.due, hasTime: reminder.hasTime), now: now)
+    }
+
+    var headline: (first: String, then: String) {
+        guard case let .list(rows) = tasks else { return ("AllInOneIME", "") }
+        let waiting = rows.filter { $0.progress == .needsYou || ($0.progress == .done && $0.returns?.stage == .waiting) }.count
+        let running = rows.filter { $0.progress == .working }.count
+        let said = [DashboardText.counts(reminders: 0, running: 0, waiting: waiting, language: UIText.language),
+                    DashboardText.counts(reminders: 0, running: running, language: UIText.language)].filter { !$0.isEmpty }
+        return (said.first ?? "AllInOneIME", said.dropFirst().first ?? "")
     }
 
     static func completeLabel(_ title: String) -> String {

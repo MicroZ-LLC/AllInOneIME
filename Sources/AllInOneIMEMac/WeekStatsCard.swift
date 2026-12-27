@@ -219,7 +219,8 @@ public struct WeekStatsCard: @unchecked Sendable {
     }
 
     private func drawIcon(_ token: IconToken, in frame: CGRect, _ palette: Palette) {
-        let color = Self.color(token.color)
+        let look = IconLook(token.color, dark: palette.dark, on: [PanelGround.gray(palette.dark ? 0.137 : 0.984)])
+        look.drawTile(in: frame)
         let fallback = token.fallback.appleSymbol
         var name = fallback
         switch token.glyph {
@@ -228,45 +229,19 @@ public struct WeekStatsCard: @unchecked Sendable {
         case let .symbol(symbol, _):
             if NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil { name = symbol }
         case let .emoji(emoji, _):
-            let glyph = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8)])
+            let glyph = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * IconLook.emojiShare)])
             let size = glyph.size()
             glyph.draw(at: CGPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
             return
         case .image, .item:
             break
         }
-        color.withAlphaComponent(palette.dark ? 0.26 : 0.15).setFill()
-        NSBezierPath(roundedRect: frame, xRadius: frame.width * 0.28, yRadius: frame.height * 0.28).fill()
-        var ink = color
-        if let rgb = color.usingColorSpace(.sRGB) {
-            ink = (palette.dark ? rgb.blended(withFraction: 0.15, of: .white) : rgb.blended(withFraction: 0.22, of: .black)) ?? rgb
-        }
-        guard let image = symbol(name, size: frame.height * 0.52, weight: .semibold, color: ink)
-                ?? symbol("command", size: frame.height * 0.52, weight: .semibold, color: ink) else { return }
+        let ink = NSColor(srgbRed: look.ink.red, green: look.ink.green, blue: look.ink.blue, alpha: 1), points = frame.height * IconLook.symbolShare
+        guard let image = symbol(IconLook.lineSymbol(name), size: points, weight: .medium, color: ink)
+                ?? symbol("command", size: points, weight: .medium, color: ink) else { return }
         let size = image.size
         image.draw(in: CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    }
-
-    public static func color(_ color: IconToken.Color) -> NSColor {
-        switch color {
-        case .red: return .systemRed
-        case .orange: return .systemOrange
-        case .yellow: return .systemYellow
-        case .green: return .systemGreen
-        case .mint: return .systemMint
-        case .teal: return .systemTeal
-        case .cyan: return .systemCyan
-        case .blue: return .systemBlue
-        case .indigo: return .systemIndigo
-        case .purple: return .systemPurple
-        case .pink: return .systemPink
-        case .brown: return .systemBrown
-        case .gray: return .systemGray
-        case let .grayscale(white): return NSColor(white: CGFloat(white), alpha: 1)
-        case let .rgb(red, green, blue):
-            return NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
-        }
     }
 
     private func drawSources(_ rect: CGRect, _ palette: Palette) {

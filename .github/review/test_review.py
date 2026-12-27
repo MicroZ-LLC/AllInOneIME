@@ -15,6 +15,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -282,6 +283,83 @@ class ReviewerFailures(unittest.TestCase):
         self.assertIn("Claude Code", str(caught.exception))
 
 
+class Scope(unittest.TestCase):
+    """What each reviewer may reach: the checkout, never the home folder around it."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.release = Path(tmp.name).resolve() / "releases/1.2.3"
+        (self.release / "bin").mkdir(parents=True)
+        (self.release / "bin/codex").touch()
+        self.link = Path(tmp.name) / "codex"
+        self.link.symlink_to(self.release / "bin/codex")
+
+    def call(self, name, platform="darwin", **env):
+        module = load()
+        seen = {}
+
+        def run(cmd, **kwargs):
+            seen.update(cmd=cmd, **kwargs)
+            if name == "codex":
+                Path(cmd[cmd.index("--output-last-message") + 1]).write_text(json.dumps(REVIEWED))
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"structured_output": REVIEWED}), "")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(module.subprocess, "run", run), \
+                mock.patch.object(module, "sh", lambda *a, **k: "/Xcode/Developer\n"), \
+                mock.patch.object(module.sys, "platform", platform), \
+                mock.patch.object(module.shutil, "which", lambda name: self.link), \
+                mock.patch.dict(os.environ, {"PATH": "/usr/bin", "GH_TOKEN": "t", "RUNNER_TRACKING_ID": "job", **env}):
+            getattr(module, name)("prompt", Path(tmp))
+        self.root = str(module.ROOT)
+        return seen
+
+    def test_codex_reads_only_the_system_itself_and_the_checkout(self):
+        cmd = self.call("codex")["cmd"]
+        settings = dict(cmd[i + 1].split("=", 1) for i, part in enumerate(cmd) if part == "-c")
+        self.assertEqual(settings["default_permissions"], '"review"')
+        self.assertEqual(settings["permissions.review.filesystem"],
+                         f'{{":workspace_roots"={{"."="read"}}, ":minimal"="read", "{self.release}"="read", '
+                         '"/tmp"="deny", "/private/tmp"="deny"}')
+        self.assertEqual(cmd[0], str(self.release / "bin/codex"))
+        self.assertEqual(settings["permissions.review.network.enabled"], "false")
+        self.assertEqual(cmd[cmd.index("-C") + 1], self.root)
+        self.assertIn("--ignore-user-config", cmd)
+        for flag in ("--sandbox", "-s", "--add-dir", "--dangerously-bypass-approvals-and-sandbox"):
+            self.assertNotIn(flag, cmd)
+
+    def test_codex_elsewhere_opens_only_the_folder_it_is_in(self):
+        home = self.release.parents[1]
+        for name in ("bin", ".local/bin", ".codex/bin"):
+            (home / name).mkdir(parents=True)
+            self.link = home / name / "codex"
+            self.link.touch()
+            scope = " ".join(self.call("codex")["cmd"])
+            self.assertIn(f'"{home / name}"="read"', scope)
+            self.assertNotIn(f'"{(home / name).parent}"=', scope)
+
+    def test_codex_gets_a_git_that_works_without_the_home_folder(self):
+        env = self.call("codex")["env"]
+        self.assertEqual(env["PATH"], "/Xcode/Developer/usr/bin:/usr/bin")
+        self.assertEqual(env["GIT_CONFIG_GLOBAL"], os.devnull)
+        self.assertEqual(self.call("codex", platform="linux")["env"]["PATH"], "/usr/bin")
+
+    def test_claude_is_restricted_to_reading_files_of_the_checkout(self):
+        seen = self.call("claude")
+        cmd = seen["cmd"]
+        self.assertIn("--restricted", cmd)
+        self.assertIn("--strict-mcp-config", cmd)
+        self.assertEqual(cmd[cmd.index("--tools") + 1], "Read,Grep,Glob")
+        self.assertFalse([part for part in cmd if "Bash" in part or part in ("--add-dir", "--settings")])
+        self.assertEqual(str(seen["cwd"]), self.root)
+
+    def test_the_runner_can_find_a_reviewer_that_a_cancelled_job_left(self):
+        for name in ("codex", "claude"):
+            env = self.call(name)["env"]
+            self.assertEqual(env["RUNNER_TRACKING_ID"], "job")
+            self.assertNotIn("GH_TOKEN", env)
+
+
 class Prompt(unittest.TestCase):
     def bug_fix_passage(self):
         text = " ".join(PATH.with_name("prompt.md").read_text(encoding="utf-8").split())
@@ -358,6 +436,19 @@ class PromptAtTheBase(TemporaryCheckout):
                 prompt = self.prompt(base, head)
                 self.assertTrue(prompt.startswith("BASE PROMPT: review strictly.\n"), prompt[:80])
                 self.assertNotIn("UNCOMMITTED PROMPT", prompt)
+
+    def test_the_reviewer_is_told_who_wrote_which_file(self):
+        before = self.commit(self.NAME, "THE FIXED PROMPT\n")
+        head = self.commit("Tests/Acceptance/One.swift", "one\n")
+        self.assertRegex(self.prompt(before, head),
+                         r"### Commits, newest first\n\n```\n\w+ test: .+\n\nTests/Acceptance/One.swift\n```")
+
+    def test_a_long_diff_is_whole_in_a_file_of_the_checkout(self):
+        before = self.commit(self.NAME, "THE FIXED PROMPT\n")
+        head = self.commit("long.txt", "".join(f"line {i}\n" for i in range(30_000)))
+        name = re.search(r"the whole diff is in the file (.+)\]", self.prompt(before, head)).group(1)
+        self.assertTrue(self.module.in_checkout(Path(name)))
+        self.assertIn("+line 29999\n", Path(name).read_text())
 
     def test_a_prompt_missing_at_the_base_is_an_error(self):
         base = self.commit("file.txt", "one\n")

@@ -13,6 +13,7 @@ You typed something quickly and want it clearer or more polite, without switchin
 1. At the start of a line, type `@` and then your draft.
 2. Press `↓` to **Improve**, then `⏎`. Or type `@improve` and the draft, then `⏎`.
 3. You get three versions: natural, more formal and shorter. Row `0` is your original.
+   Versions worded the same are listed once, so a very short draft may get fewer.
 4. Press a digit to insert that row, or move to it with `↓` and press `⇧⏎`.
 
 ## See what changed
