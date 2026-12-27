@@ -109,6 +109,11 @@ struct AgentMonitorTests {
         }
     }
 
+    @Test func aResultIsNotWaitedForTwiceWhenClaudeCodeDoesNotAnswer() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-no-answer")
+        #expect(report["waited"] == "once" && report["timedOut"] == nil, "the box could show long after the click: \(report)")
+    }
+
     @Test func theResultShownIsTheTasksAsItIsNow() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-shows-it-now")
         #expect(report["notAmongTheNewest"] == "closed com.apple.Notes old: Ask [EMAIL_1].", "the panel lists more than nine: \(report)")
@@ -232,6 +237,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-shows-result": showsResult()
             case "agent-monitor-shows-it-now": showsItAsItIsNow()
             case "agent-monitor-terminal": terminalMeanwhile()
+            case "agent-monitor-no-answer": noAnswer()
             case "agent-monitor-question": repliedWithAQuestion()
             case "agent-monitor-question-in-box": questionForABox()
             case "agent-monitor-answered-first": answeredFirst()
@@ -650,6 +656,21 @@ enum AgentMonitorHarness {
                 steps.withLock { $0.append("terminal.") }
                 return true
             }
+        }
+
+        static func noAnswer() {
+            end([("aaaaaaa1", "done")])
+            guard install("#!/bin/sh\nexec sleep 30") else { return AgentReturnRound.say("claude", "none") }
+            var impatient = host
+            impatient.timeForResult = 2
+            let spots = spots()
+            mark([("aaaaaaa1", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            let monitor = AgentMonitor(host: impatient, keeper: AgentReturnKeeper(), spots: spots)
+            let start = ProcessInfo.processInfo.systemUptime
+            monitor.goBack(to: "aaaaaaa1")
+            AgentReturnRound.wait { while presses.withLock({ !$0.isEmpty }) { try? await Task.sleep(for: .milliseconds(20)) } }
+            let waited = ProcessInfo.processInfo.systemUptime - start
+            AgentReturnRound.say("waited", waited < 1.5 ? "not at all" : waited < 3.5 ? "once" : "twice")
         }
 
         static func terminalMeanwhile() {

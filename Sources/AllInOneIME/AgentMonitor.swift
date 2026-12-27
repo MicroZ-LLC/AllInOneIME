@@ -3,34 +3,6 @@ import AllInOneIMEMac
 import AppKit
 import UserNotifications
 
-struct AgentMonitorHost {
-    var load: @MainActor (_ key: String) -> Data? = { UserDefaults.standard.data(forKey: $0) }
-    var store: @MainActor (Data, _ key: String) -> Void = { UserDefaults.standard.set($0, forKey: $1) }
-    var askToNotify: @MainActor () -> Void = {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-    var notify: @MainActor (UNNotificationRequest, _ accepted: @escaping @MainActor () -> Void) -> Void = { request, accepted in
-        UNUserNotificationCenter.current().add(request) { @Sendable error in
-            guard error == nil else { return log.error("a notification about a background task wasn't accepted") }
-            DispatchQueue.main.async { MainActor.assumeIsolated { accepted() } }
-        }
-    }
-    var openTerminal: @Sendable (_ command: [String], _ directory: String?,
-                                 _ isOver: @escaping @Sendable () -> Bool) async throws -> Bool = { command, directory, isOver in
-        try await withCheckedThrowingContinuation { ended in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try TerminalLauncher.launch(command, name: "claude-open", directory: directory, unless: isOver) { ended.resume(returning: $0) }
-                } catch {
-                    ended.resume(throwing: error)
-                }
-            }
-        }
-    }
-    var now: @MainActor () -> Date = { Date() }
-    var forgetsOldEvery: TimeInterval = 3600
-}
-
 @MainActor
 final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AgentMonitor(host: AgentMonitorHost(), keeper: .shared, spots: .shared)
@@ -53,7 +25,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var isUnanswered = false
     static let interval: TimeInterval = 8
     private static let staysTrue: TimeInterval = 10
-    private static let timeForResult: TimeInterval = 5
     private var waitingLooks = 0
     private var currentInterval: TimeInterval {
         guard !watch.isEmpty, watch.allWaiting else { return Self.interval }
@@ -157,19 +128,22 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func goBack(to id: String) {
         guard let spots else { return openInTerminal(id) }
-        let onLeaving = Task { await result(of: id) }
+        let onLeaving = Task { await result(of: id, by: deadline) }
         let onArrival: AgentSpots.ResultNow = {
+            let deadline = self.deadline
             _ = await onLeaving.value
-            return await self.result(of: id)
+            return await self.result(of: id, by: deadline)
         }
         spots.goBack(to: id, showing: onArrival) { await self.openInTerminal(id, on: $0) }
     }
 
-    private func result(of id: String) async -> AgentResult? {
+    private var deadline: TimeInterval { ProcessInfo.processInfo.systemUptime + host.timeForResult }
+
+    private func result(of id: String, by deadline: TimeInterval) async -> AgentResult? {
         let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
-        guard !goesInItsBox || told != nil, var session = await finished(id) else { return nil }
+        guard !goesInItsBox || told != nil, var session = await finished(id, by: deadline) else { return nil }
         if goesInItsBox, let told {
-            guard await session.hasGoneOn(after: told) == true, let now = await finished(id) else { return nil }
+            guard await session.hasGoneOn(after: told) == true, let now = await finished(id, by: deadline) else { return nil }
             session = now
         }
         return await result(of: id, in: session)
@@ -182,12 +156,13 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         return AgentResult(title: restored[0], text: restored[1])
     }
 
-    private func finished(_ id: String) async -> AgentSession? {
+    private func finished(_ id: String, by deadline: TimeInterval) async -> AgentSession? {
         let isFinished = { (session: AgentSession) in session.shortID == id && session.progress == .done && !session.isCutShort }
         let asked = host.now()
         if let listing, asked.timeIntervalSince(listing.asked) < Self.staysTrue, let session = listing.sessions.first(where: isFinished),
            await session.isUnchanged(since: listing.asked) { return session }
-        guard let output = try? await Self.run(await claude, ClaudeAgents.listArguments, timeout: Self.timeForResult) else { return nil }
+        let (program, left) = (await claude, deadline - ProcessInfo.processInfo.systemUptime)
+        guard left > 0, let output = try? await Self.run(program, ClaudeAgents.listArguments, timeout: left) else { return nil }
         let sessions = await ClaudeAgents.currentSessions(from: output)
         listing = (sessions, asked)
         return sessions.first(where: isFinished)
