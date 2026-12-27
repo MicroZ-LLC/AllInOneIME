@@ -18,12 +18,10 @@ struct RemindersWidget: View {
             WidgetLine(text: tr("正在读取…", "Loading…"))
         case .notDetermined:
             WidgetLine(text: tr("要列出提醒事项，需要你允许 AllInOneIME 读取。", "To list your reminders, AllInOneIME needs your permission."))
-            Button(tr("允许读取提醒事项", "Allow Access to Reminders")) { panel.requestReminderAccess() }
-                .buttonStyle(.link).font(.system(size: 12)).multilineTextAlignment(.leading).blockText()
+            WidgetLink(text: tr("允许读取提醒事项", "Allow Access to Reminders")) { panel.requestReminderAccess() }
         case .denied:
             WidgetLine(text: tr("没有读取提醒事项的权限", "No access to Reminders"))
-            Button(tr("打开系统设置", "Open System Settings")) { panel.openReminderSettings() }
-                .buttonStyle(.link).font(.system(size: 12)).multilineTextAlignment(.leading).blockText()
+            WidgetLink(text: tr("打开系统设置", "Open System Settings")) { panel.openReminderSettings() }
         case let .failed(text):
             Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true).blockText()
         case let .list(items) where items.isEmpty:
@@ -152,6 +150,19 @@ struct WidgetLine: View {
 
     var body: some View {
         Text(text).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).fixedSize(horizontal: false, vertical: true).blockText()
+    }
+}
+
+struct WidgetLink: View {
+    let text: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(.system(size: 12)).foregroundStyle(Color(nsColor: .linkColor))
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.plain).blockText()
     }
 }
 

@@ -79,11 +79,7 @@ struct FloatingPanelView: View {
             }
             AutocompleteWidget(panel: panel).fixedSize(horizontal: false, vertical: true)
             if !panel.scriptRuns.isEmpty { ScriptRunsWidget(panel: panel).fixedSize(horizontal: false, vertical: true) }
-            HStack(spacing: Self.gap) {
-                if let week = panel.weekStats { WeekWidget(panel: panel, row: week) } else { Spacer(minLength: 0) }
-                PanelSettingsGear(panel: panel)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            WeekAndSettings(panel: panel, gap: Self.gap).fixedSize(horizontal: false, vertical: true)
         }
         .frame(width: Self.gridWidth)
     }

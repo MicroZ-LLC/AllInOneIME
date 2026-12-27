@@ -2,24 +2,54 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import SwiftUI
 
-struct PanelSettingsGear: View {
-    let panel: FloatingPanel
-    @State private var hovering = false
-    @State private var look = Look()
-
-    private struct Look {
-        var seesThrough = CandidateView.seesThrough
-        var moves = !CandidateView.reducesMotion
-    }
+struct WeekAndSettings: View {
+    @ObservedObject var panel: FloatingPanel
+    let gap: CGFloat
+    @State private var pointing = false
+    @State private var look = GearLook()
 
     private static let displayOptions = NSWorkspace.shared.notificationCenter
         .publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
 
     var body: some View {
+        HStack(spacing: gap) {
+            if let week = panel.weekStats {
+                WeekWidget(panel: panel, row: week).mask { besidePill }
+            } else {
+                Spacer(minLength: 0)
+            }
+            PanelSettingsGear(panel: panel, look: look, hovering: $pointing)
+        }
+        .onReceive(Self.displayOptions) { _ in look = GearLook() }
+    }
+
+    private var besidePill: some View {
+        let open = pointing && look.seesThrough, (x1, y1, x2, y2) = SettingsRing.easing
+        let covered = SettingsRingView.openWidth(CandidateView.settingsWord) - SettingsRing.side - gap
+        return HStack(spacing: 0) {
+            Rectangle()
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: open ? SettingsRing.fade : 0)
+            Color.clear.frame(width: open ? covered : 0)
+        }
+        .animation(look.moves ? .timingCurve(x1, y1, x2, y2, duration: SettingsRing.opening) : nil, value: open)
+    }
+}
+
+@MainActor
+struct GearLook {
+    var seesThrough = CandidateView.seesThrough
+    var moves = !CandidateView.reducesMotion
+}
+
+struct PanelSettingsGear: View {
+    let panel: FloatingPanel
+    let look: GearLook
+    @Binding var hovering: Bool
+
+    var body: some View {
         Button(PanelAccessibility.settingsLabel) { panel.click { SettingsWindow.shared.show(activating: true) } }
             .buttonStyle(GearStyle(ring: look.seesThrough, moves: look.moves, open: hovering))
             .onHover { hovering = $0 }
-            .onReceive(Self.displayOptions) { _ in look = Look() }
             .accessibilityLabel(PanelAccessibility.settingsLabel)
             .help(PanelAccessibility.settingsLabel)
     }

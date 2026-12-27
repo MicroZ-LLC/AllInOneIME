@@ -11,9 +11,14 @@ public final class SettingsRingView: NSView {
     private var displayOptions: DisplayOptionEvents?
     public var displayOptionsChanged: (@MainActor () -> Void)?
     public private(set) var isOpen = false
+    public private(set) var reach: CGFloat = 0 { didSet { if reach != oldValue { reachChanged?() } } }
+    public var reachChanged: (@MainActor () -> Void)?
+    private var following: (link: CADisplayLink, end: CFTimeInterval)?
 
-    private static let picture = SettingsRing.picture()
-    private static let easing = CAMediaTimingFunction(controlPoints: 0.32, 0.72, 0, 1)
+    private static let pictures = (dark: SettingsRing.picture(SettingsRing.flashColor(dark: true)),
+                                   light: SettingsRing.picture(SettingsRing.flashColor(dark: false)))
+    private static let easing = CAMediaTimingFunction(controlPoints: Float(SettingsRing.easing.0), Float(SettingsRing.easing.1),
+                                                      Float(SettingsRing.easing.2), Float(SettingsRing.easing.3))
     private static let calm = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
 
     override public init(frame: NSRect) {
@@ -27,8 +32,7 @@ public final class SettingsRingView: NSView {
         (gear.startPoint, gear.endPoint) = (CGPoint(x: 0.25, y: 1), CGPoint(x: 0.6, y: 0))
         gear.mask = gearShape
         gearShape.contentsGravity = .resizeAspect
-        ringShape.contents = Self.picture
-        flash.contents = Self.picture
+        ringShape.contents = Self.pictures.dark
         flash.opacity = 0
         ring.mask = ringShape
         swell.mask = wave
@@ -74,6 +78,7 @@ public final class SettingsRingView: NSView {
         color(dark: dark)
         arrange()
         CATransaction.commit()
+        if following == nil { reach = fullReach }
         if appears { flowForAWhile() }
         stillUnlessMoving()
     }
@@ -91,8 +96,32 @@ public final class SettingsRingView: NSView {
         CATransaction.setAnimationTimingFunction(Self.easing)
         stretch()
         CATransaction.commit()
+        followPill()
         guard moves else { return }
         if open { flow(for: nil) } else { flowForAWhile() }
+    }
+
+    private var fullReach: CGFloat { isOpen ? Self.openWidth(text) - SettingsRing.side : 0 }
+
+    private func followPill() {
+        stopFollowing()
+        guard moves, window != nil else { return reach = fullReach }
+        let link = displayLink(target: self, selector: #selector(pillMoved))
+        following = (link, CACurrentMediaTime() + SettingsRing.opening)
+        link.add(to: .main, forMode: .common)
+    }
+
+    @objc private func pillMoved(_ link: CADisplayLink) {
+        guard let end = following?.end, CACurrentMediaTime() < end else {
+            stopFollowing()
+            return reach = fullReach
+        }
+        reach = max((pill.presentation() ?? pill).bounds.width - SettingsRing.side, 0)
+    }
+
+    private func stopFollowing() {
+        following?.link.invalidate()
+        following = nil
     }
 
     public func press() {
@@ -113,6 +142,7 @@ public final class SettingsRingView: NSView {
     private func color(dark: Bool) {
         flow.colors = SettingsRing.colors(dark: dark).map { $0.cgColor() }
         gear.colors = SettingsRing.metal(dark: dark).map { $0.cgColor() }
+        flash.contents = dark ? Self.pictures.dark : Self.pictures.light
         let ground = SettingsRing.pill(dark: dark)
         pill.backgroundColor = ground.color.cgColor(ground.alpha)
         label.contentsScale = scale
@@ -190,7 +220,9 @@ public final class SettingsRingView: NSView {
 
     override public func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window == nil { settle() }
+        guard window == nil else { return }
+        stopFollowing()
+        settle()
     }
 
     private static func angle(of layer: CALayer) -> CGFloat {

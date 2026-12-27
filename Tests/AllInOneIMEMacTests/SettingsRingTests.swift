@@ -55,6 +55,7 @@ struct SettingsRingTests {
         ring.show("Settings", dark: false, moves: true)
         ring.open(true)
         #expect(ring.isOpen && ring.isMoving)
+        #expect(ring.reach == SettingsRingView.openWidth("Settings") - SettingsRing.side)
         ring.still()
         #expect(!ring.isMoving)
     }

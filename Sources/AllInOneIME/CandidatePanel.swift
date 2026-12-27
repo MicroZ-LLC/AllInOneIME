@@ -887,7 +887,7 @@ final class CandidateView: NSView {
         }
         if let candidatesFrame { drawPills(in: candidatesFrame, dark: dark) }
 
-        if showsFooter { drawFooter(dark: dark) }
+        if showsFooter { drawFooterBesideSettings(dark: dark) }
 
         Self.drawEdge(in: bounds, dark: dark)
     }

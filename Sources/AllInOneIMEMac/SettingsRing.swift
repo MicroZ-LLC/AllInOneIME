@@ -11,7 +11,9 @@ public enum SettingsRing {
     static let labelLead: CGFloat = 11
     static let pixels = 3.0
 
-    static let opening = 0.55
+    public static let opening = 0.55
+    public static let easing = (0.32, 0.72, 0.0, 1.0)
+    public static let fade: CGFloat = 18
     static let turn = (calm: 27.0, open: 7.0)
     static let swell = (calm: 18.0, open: 5.0)
     static let brightness = (calm: Float(0.85), open: Float(1))
@@ -45,16 +47,18 @@ public enum SettingsRing {
 
     static func ink(dark: Bool) -> PanelLight.RGB { PanelLight.RGB(hex: dark ? 0xECEBF4 : 0x24253A) }
 
-    static func pill(dark: Bool) -> (color: PanelLight.RGB, alpha: Double) { (PanelGround.gray(dark ? 0.19 : 0.985), 0.95) }
+    static func pill(dark: Bool) -> (color: PanelLight.RGB, alpha: Double) { (PanelGround.gray(1), dark ? 0.1 : 0.6) }
 
     static func metal(dark: Bool) -> [PanelLight.RGB] {
         (dark ? [0xE6E6EC, 0xC4C4CC, 0x9A9AA4, 0xD8D8DF, 0xA2A2AC] : [0x7D7E92, 0x5C5D70, 0x4B4C60, 0x77788C, 0x3D3E50]).map { PanelLight.RGB(hex: $0) }
     }
 
-    static func picture() -> CGImage? {
+    static func flashColor(dark: Bool) -> PanelLight.RGB { dark ? PanelGround.gray(1) : PanelLight.RGB(hex: 0x5B52E6) }
+
+    static func picture(_ color: PanelLight.RGB) -> CGImage? {
         let across = Int((side + 2 * room) * pixels), middle = Double(across) / 2
         return PanelLightPictures.picture(across, across) { column, row in
-            (PanelGround.gray(1), line(hypot(Double(column) + 0.5 - middle, Double(row) + 0.5 - middle) / pixels))
+            (color, line(hypot(Double(column) + 0.5 - middle, Double(row) + 0.5 - middle) / pixels))
         }
     }
 }
