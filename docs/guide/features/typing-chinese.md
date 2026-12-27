@@ -46,6 +46,12 @@ You typed `womingtiandao` while the input was English.
 
 This works with full pinyin, on your Mac, without AI. English words such as “banana” get no such row.
 
+## An app that starts in Chinese by itself
+
+WeChat starts in Chinese when you have Chinese added. Any other app does too, once you have switched to Chinese before typing in two of its text fields in a row.
+
+You do not need `Shift` there first. If you tap it out of habit, the input goes to English and a line by the caret tells you so. Tap `Shift` again to go back. Each app tells you at most three times.
+
 ## Spaces between Chinese and English
 
 1. Type the space yourself three times in a row, as in 我们用 Bedrock.
