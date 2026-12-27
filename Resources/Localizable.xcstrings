@@ -29485,49 +29485,49 @@
         }
       }
     },
-    "Nothing to list, only some counts and conversations' languages are kept" : {
-      "comment" : "没有单独列出的，只记着一些次数和对话里用的语言",
+    "Nothing to list, only some counts or conversations' languages are kept" : {
+      "comment" : "没有单独列出的，只记着一些次数或对话里用的语言",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts aufzulisten, nur einige Zählungen und die Sprachen von Unterhaltungen sind gespeichert"
+            "value" : "Nichts aufzulisten, nur einige Zählungen oder die Sprachen von Unterhaltungen sind gespeichert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada que mostrar, solo se guardan algunos recuentos y los idiomas de las conversaciones"
+            "value" : "Nada que mostrar, solo se guardan algunos recuentos o los idiomas de las conversaciones"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien à lister, seuls quelques compteurs et les langues des conversations sont conservés"
+            "value" : "Rien à lister, seuls quelques compteurs ou les langues des conversations sont conservés"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一覧に出す項目はなく、いくつかの回数と会話で使った言語だけを保存しています"
+            "value" : "一覧に出す項目はなく、いくつかの回数または会話で使った言語だけを保存しています"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "목록에 표시할 항목은 없고, 일부 횟수와 대화에서 쓴 언어만 저장되어 있습니다"
+            "value" : "목록에 표시할 항목은 없고, 일부 횟수나 대화에서 쓴 언어만 저장되어 있습니다"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada a listar, só algumas contagens e os idiomas das conversas estão guardados"
+            "value" : "Nada a listar, só algumas contagens ou os idiomas das conversas estão guardados"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有單獨列出的，只記著一些次數和對話裡用的語言"
+            "value" : "沒有單獨列出的，只記著一些次數或對話裡用的語言"
           }
         }
       }
