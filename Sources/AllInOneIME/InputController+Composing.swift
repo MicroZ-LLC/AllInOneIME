@@ -54,6 +54,10 @@ extension AllInOneIMEInputController {
             }
         } else if composes {
             let end = untoldSelectionEnd(in: target, key: true)
+            if end != nil, CodeEditors.contains(target.bundleIdentifier()) {
+                log.notice("a key that composes beside a selection a code editor doesn't tell: nothing marked, the selection kept")
+                return
+            }
             if end != nil { untoldSelection.markedAfter = true }
             markRow(" ", replacing: end, in: target, for: "a key that composes", takenOut: true)
         } else {
@@ -157,7 +161,7 @@ extension AllInOneIMEInputController {
                 return putInAfterKey(text, range: range, in: target)
             }
             let replaced = marked == nil ? Self.replacedSelection(text, range: range, in: target) : nil
-            target.insertText(text, replacementRange: range)
+            insertInPlace(text, of: range, in: target)
             if marking {
                 let what = "a key that puts a result in place of the selection, or after it, at the caret"
                 markRow(" ", replacing: nil, in: target, for: what, takenOut: true)
@@ -194,6 +198,13 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
+    private func insertInPlace(_ text: String, of range: NSRange, in target: IMKTextInput) {
+        target.insertText(text, replacementRange: range)
+        guard range.location != NSNotFound, let app = target.bundleIdentifier(), chromiumApp(app), !FieldInfo(app: app).tellsNoField else { return }
+        ResultCaret.placeAfter(text, in: app, wakesTree: wakesTree(app))
+    }
+
+    @MainActor
     private func putInAfterKey(_ text: String, range: NSRange, in target: IMKTextInput) -> Bool {
         guard !text.isEmpty else { return clearDuringKey(range, in: target, atCaret: false) }
         guard range.location == NSNotFound else { return clearDuringKey(range, in: target, atCaret: false, then: text) }
@@ -219,7 +230,7 @@ extension AllInOneIMEInputController {
         if let result {
             let at = keeps || range.length == 0 ? range : Self.notFound
             afterReplace?.append { controller in
-                target.insertText(result, replacementRange: at)
+                controller.insertInPlace(result, of: at, in: target)
                 if let replaced { controller.learnIfNotReplaced(result, replaced, in: target) }
             }
         }

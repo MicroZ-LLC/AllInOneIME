@@ -19,14 +19,13 @@ struct PanelLightPictures: @unchecked Sendable {
     }
 
     private static func beam(on ground: PanelLight.Ground, random: inout LightRandom) -> CGImage? {
-        let light = PanelBeam(), near = ground.near, far = ground.far
+        let light = PanelBeam()
         let columns = Int((PanelBeam.lead + PanelBeam.length) * pixels), rows = Int(PanelBeam.height * pixels)
         return picture(columns, rows) { column, row in
             let x = Double(column) / pixels - PanelBeam.lead, y = Double(row) / pixels - PanelBeam.height / 2
             let smooth = light.brightness(x: x, y: y)
             let grained = smooth * Double.random(in: 0.83...1.17, using: &random)
-            let start = ground == .page ? min(max((x + 12) / 26, 0), 1) : 1
-            return (blend(near, far, min(max(x, 0) / 85, 1)), min(grained, 0.96) * ground.share * start * start)
+            return (ground.tint(at: x), min(grained, 0.96) * ground.share(at: x))
         }
     }
 
