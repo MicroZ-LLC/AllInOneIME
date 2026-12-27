@@ -49,8 +49,8 @@ struct LightIconsTests {
                         if drawn.farthest < asked * 0.8 { failures.append("\(color) dark=\(dark) chosen=\(chosen): the glyph's contrast is \(drawn.farthest), not \(asked)") }
                     }
                 }
-                let plain = CandidateView.Icon(symbol: "translate", color: .systemBlue).lightTone(dark: false)
-                if plain != IconToken.Color.blue.tone(dark: false) { failures.append("systemBlue isn't the blue tone: \(plain)") }
+                let plain = CandidateView.Icon(symbol: "translate", color: .systemBlue).token
+                if plain != .blue { failures.append("systemBlue isn't blue: \(plain)") }
                 print(failures.isEmpty ? "LIGHT ICONS PASS" : failures.joined(separator: "\n"))
                 exit(failures.isEmpty ? 0 : 1)
             }

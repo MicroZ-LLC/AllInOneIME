@@ -401,8 +401,6 @@ extension NSColor {
 extension CandidateView.Icon {
     var token: IconToken.Color { tone ?? Self.token(of: color) }
 
-    func lightTone(dark: Bool) -> IconTone { token.tone(dark: dark) }
-
     private static func token(of color: NSColor) -> IconToken.Color {
         if let name = IconToken.Color.names.first(where: { IconToken.Color.named($0).map(NSColor.icon) == color }) {
             return IconToken.Color.named(name) ?? .gray
