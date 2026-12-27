@@ -50,7 +50,7 @@ struct PanelSettingsGear: View {
     @Binding var hovering: Bool
 
     var body: some View {
-        Button(PanelAccessibility.settingsLabel) { panel.click(open) }
+        Button(PanelAccessibility.settingsLabel) { panel.click { open() } }
             .buttonStyle(GearStyle(ring: look.seesThrough, moves: look.moves, open: hovering))
             .onHover { hovering = $0 }
             .accessibilityLabel(PanelAccessibility.settingsLabel)
