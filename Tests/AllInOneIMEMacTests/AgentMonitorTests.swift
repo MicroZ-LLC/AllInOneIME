@@ -128,6 +128,14 @@ struct AgentMonitorTests {
         #expect(report["foundTooLate"] == "closed", "\(report)")
     }
 
+    @Test func whatChangesWhileATaskIsLookedUpCounts() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-overtaken")
+        #expect(report["olderAnswersLast"] == "com.apple.Notes window app." && report["timedOut"] == nil,
+                "Terminal opens for a prompt a newer look found answered: \(report)")
+        #expect(report["boxGivenUp"] == "com.example.slow window app. com.example.slow : It timed out.",
+                "the result goes neither in its box nor beside the caret: \(report)")
+    }
+
     @Test func theResultShownIsTheTasksAsItIsNow() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-shows-it-now")
         #expect(report["notAmongTheNewest"] == "closed com.apple.Notes old: Ask [EMAIL_1].", "the panel lists more than nine: \(report)")
@@ -257,6 +265,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-shows-it-now": showsItAsItIsNow()
             case "agent-monitor-terminal": terminalMeanwhile()
             case "agent-monitor-no-answer": noAnswer()
+            case "agent-monitor-overtaken": overtaken()
             case "agent-monitor-question": repliedWithAQuestion()
             case "agent-monitor-question-in-box": questionForABox()
             case "agent-monitor-answered-first": answeredFirst()
@@ -784,6 +793,54 @@ enum AgentMonitorHarness {
             AgentReturnRound.wait { while presses.withLock({ !$0.isEmpty }) { try? await Task.sleep(for: .milliseconds(20)) } }
             let waited = ProcessInfo.processInfo.systemUptime - start
             AgentReturnRound.say("waited", waited < 1.5 ? "not at all" : waited < 3.5 ? "once" : "twice")
+        }
+
+        static func overtaken() {
+            let (round, keeper) = (AgentReturnRound.self, AgentReturnKeeper())
+            guard let place = AgentPlace(app: round.slack, place: round.ann, pane: .chat("D024BE91L", in: "T024BE7LD")), install("""
+                #!/bin/sh
+                cp "$HOME/sessions.json" "$HOME/seen$$"
+                if mv "$HOME/hold" "$HOME/held" 2>/dev/null; then
+                    while [ ! -f "$HOME/goOn" ]; do sleep 0.02; done
+                    rm "$HOME/goOn" "$HOME/held"
+                fi
+                cat "$HOME/seen$$"
+                """) else { return round.say("place", "none") }
+            func touch(_ name: String) { _ = FileManager.default.createFile(atPath: home.appendingPathComponent(name).path, contents: nil) }
+            keeper.interval = 60
+            keeper.readers.secureInput = { false }
+            keeper.readers.frontmost = { "com.apple.Safari" }
+            keeper.readers.read = { _, _, _ in nil }
+            let (spots, held) = (spots(), home.appendingPathComponent("held").path)
+            mark([("aaaaaaa1", AgentSpot(app: "com.apple.Notes")), ("aaaaaaa2", AgentSpot(app: slow))], in: spots)
+            var terminal = host
+            terminal.openTerminal = opensTerminal {}
+            let monitor = AgentMonitor(host: terminal, keeper: keeper, spots: spots)
+            func finish(_ key: String, meanwhile: () -> Void) {
+                round.wait { while !FileManager.default.fileExists(atPath: held) { try? await Task.sleep(for: .milliseconds(5)) } }
+                meanwhile()
+                touch("goOn")
+                round.wait { while !steps.withLock({ $0.contains { $0.hasSuffix(".") } }) { try? await Task.sleep(for: .milliseconds(5)) } }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+                round.say(key, (steps.withLock { $0 } + results.withLock { $0.filter { $0 != "closed" } }).joined(separator: " "))
+                steps.withLock { $0 = [] }
+                results.withLock { $0 = [] }
+            }
+            end([("aaaaaaa1", "blocked")])
+            touch("hold")
+            monitor.open("aaaaaaa1", asksInTerminal: true)
+            finish("olderAnswersLast") {
+                end([("aaaaaaa1", "working")])
+                round.wait { _ = try? await monitor.list() }
+            }
+            end([("aaaaaaa2", "done")])
+            keeper.began("aaaaaaa2", at: place, in: FieldIdentity(element: "A" as CFString))
+            monitor.goBack(to: "aaaaaaa2")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            end([("aaaaaaa2", "done")])
+            touch("hold")
+            failures.withLock { $0.popLast() }?(true)
+            finish("boxGivenUp") { keeper.letGo("aaaaaaa2") }
         }
 
         static func terminalMeanwhile() {

@@ -142,12 +142,13 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func look(at id: String, by deadline: TimeInterval) async -> AgentSpots.Found {
-        let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
         let nothing = AgentSpots.Found(asksInTerminal: false)
         while let (session, asked) = await current(id, by: deadline) {
             guard session.progress == .done else { return AgentSpots.Found(asksInTerminal: session.progress.isAnsweredInTerminal) }
-            if goesInItsBox {
-                guard let told, await session.hasGoneOn(after: told) == true else { return nothing }
+            if keeper.shown[id] != nil {
+                let told = watch.tasks.first { $0.id == id }?.toldTurn
+                let hasGoneOn = if let told { await session.hasGoneOn(after: told) } else { Bool?.none }
+                guard hasGoneOn == true || keeper.shown[id] == nil else { return nothing }
             }
             guard !session.isCutShort, let reply = await session.lastReply() else { return nothing }
             guard await session.isUnchanged(since: asked) else { continue }
@@ -177,7 +178,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         guard left > 0, let output = try? await Self.run(program, ClaudeAgents.listArguments, timeout: left) else { return nil }
         let sessions = await ClaudeAgents.currentSessions(from: output)
         keep(sessions, asked: asked)
-        return sessions.first { $0.shortID == id }.map { ($0, asked) }
+        guard let listing else { return nil }
+        return listing.sessions.first { $0.shortID == id }.map { ($0, listing.asked) }
     }
 
     func openInTerminal(_ id: String) {
