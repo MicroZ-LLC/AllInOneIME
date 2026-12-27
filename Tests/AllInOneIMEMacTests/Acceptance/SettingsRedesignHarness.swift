@@ -45,6 +45,15 @@ extension NamesChild {
         }
     }
 
+    static func baseURL(_ url: String?, found: Bool = false) -> SettingsModel {
+        let model = model { config in
+            config.ai = .provider(.anthropic)
+            config.anthropic.baseURL = url
+        }
+        if found { model.spot = .baseURL }
+        return model
+    }
+
     static func everyPage() {
         tell("spots.all", SettingsSpot.allCases.map(\.rawValue))
         let model = everySetting(.provider(.anthropic))
@@ -52,6 +61,8 @@ extension NamesChild {
             look(page.rawValue, SettingsView(model: model, page: page, inputTab: .language(.chinese), assistant: AssistantModel()))
         }
         look("language.code", SettingsView(model: model, page: .language, inputTab: .code, assistant: AssistantModel()))
+        look("connection.ownBaseURL", SettingsView(model: baseURL("https://relay.example.com/v1"), page: .connection, assistant: AssistantModel()))
+        look("connection.foundBaseURL", SettingsView(model: baseURL(nil, found: true), page: .connection, assistant: AssistantModel()))
         look("connection.bedrock", SettingsView(model: everySetting(.provider(.bedrock)), page: .connection, assistant: AssistantModel()))
         let cli = everySetting(.cli(.claude))
         MCPServerLister.withSample(cli) { look("connection.cli", SettingsView(model: cli, page: .connection, assistant: AssistantModel())) }
@@ -92,6 +103,14 @@ extension NamesChild {
         }
     }
 
+    static func withItsLanguagePacks() {
+        var facts = Doctor.Facts()
+        (facts.config, facts.accessibility) = (LiveConfig.current, .denied)
+        for pack in LanguagePack.catalog { facts.packs[pack.language] = .installed }
+        let told = facts
+        DoctorSession.probe = { _ in told }
+    }
+
     static func promises() {
         for (name, checks, sends) in [("both", true, true), ("noID", true, false), ("off", false, true)] {
             let model = atDefaults { ($0.checkForUpdates, $0.sendsInstallID) = (checks, sends) }
@@ -102,6 +121,7 @@ extension NamesChild {
                 config.voiceInput = on
                 config.clipboardHistory = on ? nil : false
             }
+            withItsLanguagePacks()
             let window = window(SettingsView(model: model, page: .common, assistant: AssistantModel()))
             pump(1)
             _ = settled(window)

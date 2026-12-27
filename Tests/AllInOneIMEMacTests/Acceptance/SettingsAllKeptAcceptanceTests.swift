@@ -37,7 +37,8 @@ struct SettingsAllKeptAcceptanceTests {
         Kept("model", "connection", "Model", "模型"),
         Kept("apiKey", "connection", "API key", "API key"),
         Kept("awsProfile", "connection.bedrock", "AWS Profile", "AWS profile"),
-        Kept("baseURL", "connection", "Base URL", "Base URL"),
+        Kept("baseURL", "connection.ownBaseURL", "Base URL", "Base URL"),
+        Kept("baseURL", "connection.foundBaseURL", "Base URL", "Base URL"),
         Kept("testConnection", "connection", "Test Connection", "测试连接"),
         Kept("mcpServers", "connection.cli", "MCP Servers", "MCP 服务器"),
         Kept("aiCommands", "aiCommands", "weekly", "weekly"),
@@ -79,6 +80,11 @@ struct SettingsAllKeptAcceptanceTests {
     @Test func theTableHasEverySetting() throws {
         let spots = try Redesign.texts("spots.all", "en")
         #expect(Set(spots) == Set(Self.kept.map(\.spot)), "\(Set(spots).symmetricDifference(Self.kept.map(\.spot)))")
+    }
+
+    @Test(arguments: SettingsNames.languages)
+    func theConnectionOffersMoreWhileNoBaseURLIsSet(_ language: String) throws {
+        #expect(try Redesign.texts("drawn.connection", language).contains(Words("More…", "更多…").text(language)))
     }
 
     @Test(arguments: kept, SettingsNames.languages)
