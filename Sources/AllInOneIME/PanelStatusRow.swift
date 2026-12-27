@@ -85,20 +85,33 @@ struct StatusMark: View {
 }
 
 private struct WorkingRing: View {
-    @State private var turning = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             Circle().stroke(lineWidth: 2).opacity(0.25)
-            Circle().trim(from: 0, to: 0.3).stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .rotationEffect(.degrees(turning ? 270 : -90))
+            if reduceMotion { WorkingArc(turned: false) } else { TurningArc() }
         }
         .panelInk(.quiet)
         .frame(width: 13, height: 13)
-        .onAppear {
-            guard !CandidateView.reducesMotion else { return }
-            withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { turning = true }
-        }
+    }
+}
+
+private struct WorkingArc: View {
+    let turned: Bool
+
+    var body: some View {
+        Circle().trim(from: 0, to: 0.3).stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .rotationEffect(.degrees(turned ? 270 : -90))
+    }
+}
+
+private struct TurningArc: View {
+    @State private var turned = false
+
+    var body: some View {
+        WorkingArc(turned: turned)
+            .onAppear { withAnimation(.linear(duration: 1.1).repeatForever(autoreverses: false)) { turned = true } }
     }
 }
 
