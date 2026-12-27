@@ -140,6 +140,7 @@ public struct KeyTapState: Sendable {
         let tapped = Self.shiftKeys.contains(keyCode) && held == 0 && shiftAlone
         shiftAlone = Self.shiftKeys.contains(keyCode) && held == CGEventFlags.maskShift.rawValue
         guard attached, !noTextField, tapped || keyCode == Self.capsLock else { return }
+        switchesOnTheWay.removeAll { $0.until <= now }
         switchesOnTheWay.append((pressed, now + Self.switchLimit))
     }
 
