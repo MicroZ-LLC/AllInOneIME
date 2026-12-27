@@ -2056,44 +2056,6 @@ final class AuthPresenter: NSObject, ASWebAuthenticationPresentationContextProvi
     }
 }
 
-struct IconTile: View {
-    let icon: CandidateView.Icon
-    var size: CGFloat = 20
-
-    var body: some View {
-        if let path = icon.image, let image = CommandIcons.image(path) {
-            Image(nsImage: image).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
-        } else if let emoji = icon.emoji {
-            Text(emoji).font(.system(size: size * 0.8)).frame(width: size, height: size).accessibilityHidden(true)
-        } else {
-            tile
-        }
-    }
-
-    private var tile: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-        return Image(systemName: icon.symbol)
-            .resizable()
-            .symbolRenderingMode(.monochrome)
-            .fontWeight(.semibold)
-            .scaledToFit()
-            .foregroundStyle(.white)
-            .frame(width: size * 0.7, height: size * 0.58)
-            .shadow(color: .black.opacity(0.15), radius: 0.5, y: 0.5)
-            .frame(width: size, height: size)
-            .background {
-                ZStack {
-                    shape.fill(Color(nsColor: icon.color))
-                    shape.fill(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0), .black.opacity(0.08)],
-                                              startPoint: .top, endPoint: .bottom))
-                }
-            }
-            .overlay(shape.strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
-            .accessibilityHidden(true)
-    }
-}
-
 struct RestoreDefaultRow: View {
     let title: String
     var note: String? = nil
