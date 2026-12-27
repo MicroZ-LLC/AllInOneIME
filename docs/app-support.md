@@ -200,10 +200,13 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   conversation. Without Accessibility only the app comes to the front; a Slack conversation you asked in while the input method
   still had that permission opens too, without the caret being set (by code).
 - **The result beside the caret** once you are back at a finished task's place: in every app where AllInOneIME types, when a
-  text field has the caret. It shows within two seconds or not at all, and not when you typed or clicked meanwhile, when a
-  password is asked for, or when the result went back into its Slack box by itself. `⏎` and `Tab` put it in the way text from
-  the clipboard history goes in. In a terminal several lines are pasted, so that nothing runs by itself. By code and automatic
-  tests so far; not run on screen yet.
+  text field has the caret. It shows as soon as Claude Code says the task is done, after a few seconds at most, and not when
+  you typed or clicked meanwhile, when a password is asked for, or when the result went back into its Slack box by itself or
+  still waits for that box. When the input method could tell the Slack chat you asked in, it shows only there. Otherwise, as
+  when a window or file is closed or an app doesn't tell its chats apart, it shows wherever the caret is in that app; nothing
+  goes in before you press a key.
+  `⏎` and `Tab` put it in the way text from the clipboard history goes in. In a terminal several lines are pasted, so that
+  nothing runs by itself. By code and automatic tests so far; not run on screen yet.
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open

@@ -15,6 +15,8 @@ enum AgentResultAtCaret {
         controller.showAgentResult(result)
     }
 
+    static func hide() { AllInOneIMEInputController.activeController?.hideAgentResult() }
+
     private static func settledField(in app: String, unless isOver: () -> Bool) async -> AllInOneIMEInputController? {
         let start = ProcessInfo.processInfo.systemUptime
         var (last, since) = (Field?.none, start)
@@ -47,6 +49,13 @@ extension AllInOneIMEInputController {
     func showAgentResult(_ result: AgentResult) {
         guard !isTypingOut, pendingReplace == nil else { return }
         commitRow()
+        TranslateModeShared.listOpen = false
         apply(session.showAgentResult(result), client: nil)
+    }
+
+    @MainActor
+    func hideAgentResult() {
+        guard session.agentResultShown else { return }
+        apply(session.hideAgentResult(), client: nil)
     }
 }

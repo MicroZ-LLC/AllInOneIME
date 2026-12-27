@@ -1,6 +1,7 @@
 import AllInOneIMECore
 import AllInOneIMEMac
 import AppKit
+import os
 
 struct AgentSpot: Sendable {
     let app: String
@@ -27,12 +28,13 @@ struct AgentSpotReaders: Sendable {
     }
     var lastInput: @Sendable () -> (key: TimeInterval, press: TimeInterval) = { (RecentInput.shared.last(.key), RecentInput.shared.last(.press)) }
     var watchPresses: @MainActor @Sendable (_ note: @escaping AgentSpotVisit.Press) -> @MainActor @Sendable () -> Void = { AgentSpotVisit.watchPresses($0) }
-    var goBack: @Sendable (AgentSpot, AgentSpotVisit, _ arrived: @Sendable () async -> Void) async -> AgentSpotAccess.Reached = {
+    var goBack: @Sendable (AgentSpot, AgentSpotVisit, _ arrived: @Sendable (_ isInField: Bool) -> Void) async -> AgentSpotAccess.Reached = {
         await AgentSpotAccess.goBack(to: $0, on: $1, arrived: $2)
     }
     var showResult: @MainActor @Sendable (AgentResult, _ app: String, AgentSpotVisit) async -> Void = { result, app, visit in
         await AgentResultAtCaret.show(result, in: app) { visit.isOver }
     }
+    var hideResult: @MainActor @Sendable () -> Void = { AgentResultAtCaret.hide() }
     var load: @MainActor @Sendable () -> Data? = { UserDefaults.standard.data(forKey: AgentSpots.key) }
     var store: @MainActor @Sendable (Data) -> Void = { UserDefaults.standard.set($0, forKey: AgentSpots.key) }
 }
@@ -62,6 +64,7 @@ final class AgentSpots {
     private let readers: AgentSpotReaders
     private var marked: [Marked]
     private var visit: AgentSpotVisit?
+    private var hidden: [(id: String, values: Redaction)] = []
 
     init(_ readers: AgentSpotReaders) {
         self.readers = readers
@@ -74,6 +77,12 @@ final class AgentSpots {
     func app(of id: String) -> String? { spot(of: id)?.app }
 
     private func spot(of id: String) -> AgentSpot? { marked.last { $0.id == id }?.spot }
+
+    func keep(_ values: Redaction, hiddenFrom id: String) {
+        hidden = (hidden.filter { $0.id != id } + [(id: id, values: values)]).suffix(AgentTaskList.limit)
+    }
+
+    func restore(_ reply: String, of id: String) -> String { hidden.last { $0.id == id }?.values.restore(reply) ?? reply }
 
     func mark(typedBy controller: AllInOneIMEInputController?) -> @Sendable (_ id: String) -> Void {
         guard let app = controller?.activeApp ?? readers.frontmost(), !FocusedField.isOwn(app: app) else { return { _ in } }
@@ -104,6 +113,7 @@ final class AgentSpots {
     func goBack(to id: String, showing result: Task<AgentResult?, Never>? = nil,
                 otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
         visit?.end()
+        readers.hideResult()
         let trip = Trip(id: id, visit: AgentSpotVisit(readers), result: result, otherwise: otherwise)
         visit = trip.visit
         guard let spot = spot(of: id) else { return trip.endElsewhere() }
@@ -138,13 +148,19 @@ final class AgentSpots {
 
     private func going(to spot: AgentSpot, on trip: Trip) -> @MainActor @Sendable (_ opened: Bool) -> Void {
         let (goBack, showResult, visit) = (readers.goBack, readers.showResult, trip.visit)
+        let showing = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
         return { opened in
             guard opened else { return visit.isOver ? visit.end() : trip.endElsewhere() }
             Task.detached(priority: .userInitiated) {
-                let reached = await goBack(spot, visit) {
-                    guard let result = await trip.result?.value, !visit.isOver else { return }
-                    await showResult(result, spot.app, visit)
+                let reached = await goBack(spot, visit) { isInField in
+                    guard isInField || spot.pane == .unknown else { return }
+                    let task = Task {
+                        guard let result = await trip.result?.value, !visit.isOver else { return }
+                        await showResult(result, spot.app, visit)
+                    }
+                    showing.withLock { $0 = task }
                 }
+                await showing.withLock { $0 }?.value
                 await visit.end()
                 log.notice("background task \(trip.id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }

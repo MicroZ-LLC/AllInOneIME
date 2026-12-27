@@ -786,7 +786,7 @@ final class AllInOneIMEInputController: IMKInputController {
 
     @MainActor
     func showPanel(_ client: IMKTextInput?) {
-        showPanel(composer.wantsPanel ? session.panelModel() : nil, client)
+        showPanel(session.shownPanel(), client)
     }
 
     @MainActor

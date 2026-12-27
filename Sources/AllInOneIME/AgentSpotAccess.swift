@@ -40,7 +40,7 @@ enum AgentSpotAccess {
         isReadable(spot.app) && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
     }
 
-    static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit, arrived: @Sendable () async -> Void) async -> Reached {
+    static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit, arrived: @Sendable (_ isInField: Bool) -> Void) async -> Reached {
         let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
         let surroundings = readable ? spot.surroundings : nil
         return await GoingBack<AXUIElement>(

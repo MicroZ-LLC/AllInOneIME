@@ -13,6 +13,8 @@ struct AgentResultAtCaretTests {
         #expect(report["fieldComesLate"] == "\(text), typed nothing", "the field had the focus anew while it waited: \(report)")
         #expect(report["return"] == "nothing, typed \(text)", "\(report)")
         #expect(report["typedOn"] == "nothing, typed \(text)!", "\(report)")
+        #expect(report["translating"] == "\(text), typed \(text)!", "Translate as You Type's button takes its place, and Return still puts it in: \(report)")
+        #expect(report["closed"] == "nothing, typed \(text)!", "\(report)")
         #expect(report["left"] == "nothing, typed \(text)!", "\(report)")
         #expect(report["timedOut"] == nil, "\(report)")
     }
@@ -51,21 +53,27 @@ enum AgentResultHarness {
             say("back")
             OffMain.press("\u{1B}", code: 53, into: field)
             say("escape")
-            let looks = Locked(initialState: 0)
-            show(in: field.app) {
-                guard looks.withLock({ $0 += 1; return $0 }) == 3 else { return false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                 MainActor.assumeIsolated {
                     controller.deactivateServer(field)
                     controller.activateServer(field)
                 }
-                return false
             }
+            show(in: field.app)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
             say("fieldComesLate")
             OffMain.press("\r", code: 36, into: field)
             say("return")
             show(in: field.app)
             OffMain.press("!", code: 18, into: field)
             say("typedOn")
+            controller.perform(controller.composer.setTranslateMode(TranslateMode.Session(target: .english)), client: field)
+            show(in: field.app)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            say("translating")
+            AgentResultAtCaret.hide()
+            say("closed")
+            controller.perform(controller.composer.setTranslateMode(nil), client: field)
             show(in: field.app)
             controller.deactivateServer(field)
             say("left")

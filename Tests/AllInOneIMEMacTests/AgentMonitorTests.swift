@@ -95,9 +95,19 @@ struct AgentMonitorTests {
 
     @Test func whatClaudeAnsweredIsShownOnceBackUnlessItWentInByItself() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-shows-result")
-        #expect(report["done"] == "com.apple.Notes Task 1: It timed out.", "\(report)")
-        for other in ["failed", "asks", "works", "putIn"] { #expect(report[other] == "", "\(other): \(report)") }
-        #expect(report["doneSince"] == "com.apple.Notes Task 4: It timed out.", "what was last polled doesn't know it is done: \(report)")
+        #expect(report["done"] == "closed com.apple.Notes Task 1: It timed out.", "\(report)")
+        for other in ["failed", "asks", "works", "putIn"] {
+            #expect(report[other] == "closed", "an earlier task's result stays, or one shows that isn't there (\(other)): \(report)")
+        }
+        #expect(report["doneSince"] == "closed com.apple.Notes Task 4: It timed out.", "what was last polled doesn't know it is done: \(report)")
+    }
+
+    @Test func theResultShownIsTheTasksAsItIsNow() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-shows-it-now")
+        #expect(report["notAmongTheNewest"] == "closed com.apple.Notes old: Ask [EMAIL_1].", "the panel lists more than nine: \(report)")
+        #expect(report["lost"] == "closed", "it shows in another chat than the one it was asked in: \(report)")
+        #expect(report["hidden"] == "closed com.apple.Notes hidden: Ask ann@example.com.", "\(report)")
+        #expect(report["worksAgain"] == "closed", "the answer before last shows as the result: \(report)")
     }
 
     @Test func terminalDoesNotOpenOverWhatTheUserWentOnTo() throws {
@@ -164,6 +174,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-goes-back": goesBack()
             case "agent-monitor-moves-on": movesOn()
             case "agent-monitor-shows-result": showsResult()
+            case "agent-monitor-shows-it-now": showsItAsItIsNow()
             case "agent-monitor-terminal": terminalMeanwhile()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
@@ -191,11 +202,11 @@ enum AgentMonitorHarness {
                                                   attributes: [.posixPermissions: 0o700])
         }
 
-        static func end(_ states: [(id: String, state: String)]) {
+        static func end(_ states: [(id: String, state: String)], reply: String = "It timed out.") {
             let transcripts = ClaudeAgents.projectsRoot.appendingPathComponent("agent", isDirectory: true)
             try? FileManager.default.createDirectory(at: transcripts, withIntermediateDirectories: true)
-            let reply = #"{"type":"assistant","message":{"content":[{"type":"text","text":"It timed out."}]}}"#
-            for (id, _) in states { try? Data(reply.utf8).write(to: transcripts.appendingPathComponent(id + ".jsonl")) }
+            let line = #"{"type":"assistant","message":{"content":[{"type":"text","text":"REPLY"}]}}"#.replacingOccurrences(of: "REPLY", with: reply)
+            for (id, _) in states { try? Data(line.utf8).write(to: transcripts.appendingPathComponent(id + ".jsonl")) }
             let sessions = states.map { AgentSession(id: $0.id, sessionId: $0.id, state: $0.state) }
             try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
         }
@@ -371,10 +382,12 @@ enum AgentMonitorHarness {
                 return { presses.withLock { _ = $0.popLast() } }
             }, goBack: { spot, _, arrived in
                 steps.withLock { $0.append((spot.surroundings == nil ? "" : "window ") + (spot.field == nil ? "app." : "field.")) }
-                await arrived()
+                arrived(false)
                 return .app
             }, showResult: { result, app, _ in
                 results.withLock { $0.append("\(app) \(result.title): \(result.text)") }
+            }, hideResult: {
+                results.withLock { $0.append("closed") }
             }, load: { saved["agentSpots"] }, store: { saved["agentSpots"] = $0 }))
         }
 
@@ -487,7 +500,7 @@ enum AgentMonitorHarness {
             func show(_ key: String, _ id: String, isShown: Bool, from going: @escaping @MainActor (AgentMonitor, String) -> Void = { $0.goBack(to: $1) }) {
                 results.withLock { $0 = [] }
                 _ = open([id], with: spots, by: going)
-                if isShown { AgentReturnRound.wait { while results.withLock({ $0.isEmpty }) { try? await Task.sleep(for: .milliseconds(5)) } } }
+                if isShown { AgentReturnRound.wait { while results.withLock({ $0.count < 2 }) { try? await Task.sleep(for: .milliseconds(5)) } } }
                 RunLoop.main.run(until: Date().addingTimeInterval(isShown ? 0.1 : 0.7))
                 AgentReturnRound.say(key, results.withLock { $0.joined(separator: " ") })
             }
@@ -496,6 +509,44 @@ enum AgentMonitorHarness {
             show("doneSince", "aaaaaaa4", isShown: true) { monitor, id in
                 list(sessions.map { $0.shortID == id ? AgentSession(id: id, sessionId: id, name: "Task 4", state: "done") : $0 })
                 monitor.goBack(to: id)
+            }
+        }
+
+        static func showsItAsItIsNow() {
+            let states = ["old", "again", "lost", "hidden"]
+            let sessions = states.enumerated().map { number, name in
+                AgentSession(id: "aaaaaaa\(number + 1)", sessionId: "aaaaaaa\(number + 1)", name: name, state: "done", startedAt: 1000 + Double(number))
+            }
+            end(sessions.map { ($0.shortID, "done") }, reply: "Ask [EMAIL_1].")
+            func list(_ sessions: [AgentSession]) {
+                try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+            }
+            let newer = (1...9).map { AgentSession(id: "newer\($0)", sessionId: "newer\($0)", state: "done", startedAt: 2000 + Double($0)) }
+            let spots = spots()
+            mark(sessions.map {
+                ($0.shortID, AgentSpot(app: $0.name == "lost" ? AgentReturnRound.slack : "com.apple.Notes",
+                                       pane: $0.name == "lost" ? .chat("D024BE91L", in: "T024BE7LD") : .unknown))
+            }, in: spots)
+            if let values = Redaction(RedactionSettings(enabled: true), known: [.init(kind: .email, number: 1, value: "ann@example.com")]) {
+                spots.keep(values, hiddenFrom: "aaaaaaa4")
+            }
+            func show(_ key: String, _ id: String, meanwhile: @escaping @MainActor () -> Void = {}) {
+                results.withLock { $0 = [] }
+                _ = open([id], with: spots) { monitor, id in
+                    meanwhile()
+                    monitor.goBack(to: id)
+                }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+                AgentReturnRound.say(key, results.withLock { $0.joined(separator: " ") })
+            }
+            list(newer + sessions)
+            show("notAmongTheNewest", "aaaaaaa1")
+            list(sessions)
+            show("lost", "aaaaaaa3")
+            show("hidden", "aaaaaaa4")
+            show("worksAgain", "aaaaaaa2") {
+                list(sessions.map { $0.name == "again" ? AgentSession(id: $0.shortID, sessionId: $0.sessionId, name: "again", state: "working") : $0 })
+                now += 60
             }
         }
 

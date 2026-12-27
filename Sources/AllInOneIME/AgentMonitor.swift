@@ -42,12 +42,17 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var polling = false
     private var isUnanswered = false
     static let interval: TimeInterval = 8
+    private static let staysTrue: TimeInterval = 10
+    private static let timeForResult: TimeInterval = 5
     private var waitingLooks = 0
     private var currentInterval: TimeInterval {
         guard !watch.isEmpty, watch.allWaiting else { return Self.interval }
         return waitingLooks < 5 ? 60 : 300
     }
-    private var seen: [AgentSession]?
+    private var seen: [AgentSession]? {
+        didSet { seenAt = host.now() }
+    }
+    private var seenAt = Date.distantPast
     private var replies = AgentReplyCache()
     static let listed = 9
     var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) || onTheirWay.tasks.contains { keeper.holds($0.id) } }
@@ -135,15 +140,17 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func result(of id: String) async -> AgentResult? {
-        if finished(id) == nil { _ = try? await list() }
-        guard keeper.shown[id] == nil, let session = finished(id) else { return nil }
+        guard keeper.shown[id] == nil, let session = await finished(id) else { return nil }
         let title = session.name ?? prompt(for: id) ?? ""
         return await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
-            .map { AgentResult(title: title, text: $0) }
+            .map { AgentResult(title: title, text: spots?.restore($0, of: id) ?? $0) }
     }
 
-    private func finished(_ id: String) -> AgentSession? {
-        seen?.first { $0.shortID == id && $0.progress == .done && !$0.isCutShort }
+    private func finished(_ id: String) async -> AgentSession? {
+        let isFinished = { (session: AgentSession) in session.shortID == id && session.progress == .done && !session.isCutShort }
+        if host.now().timeIntervalSince(seenAt) < Self.staysTrue, let session = seen?.first(where: isFinished) { return session }
+        guard let output = try? await Self.run(claude, ClaudeAgents.listArguments, timeout: Self.timeForResult) else { return nil }
+        return await ClaudeAgents.currentSessions(from: output).first(where: isFinished)
     }
 
     func openInTerminal(_ id: String) {
