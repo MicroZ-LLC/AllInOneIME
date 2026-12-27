@@ -90,7 +90,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         let asked = host.now()
         let output = try await Self.run(await claude, ClaudeAgents.listArguments)
         let all = await ClaudeAgents.currentSessions(from: output)
-        listing = (all, asked)
+        keep(all, asked: asked)
         let sessions = newest(all)
         let known = replies.known
         let read = await Task.detached(priority: .userInitiated) { AgentReplyCache.readChanged(sessions, known: known) }.value
@@ -124,7 +124,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func open(_ id: String, asksInTerminal: Bool) {
         guard asksInTerminal, let spots else { return goBack(to: id) }
         spots.goElsewhere { visit in
-            let session = await self.current(id, by: ProcessInfo.processInfo.systemUptime + self.host.timeForResult)?.session
+            let session = await self.listedAnew(id, by: ProcessInfo.processInfo.systemUptime + self.host.timeForResult)?.session
             guard !visit.isOver else { return }
             guard session?.progress.isAnsweredInTerminal ?? true else { return self.goBack(to: id) }
             await self.openInTerminal(id, on: visit, as: session)
@@ -163,10 +163,20 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         if let listing, asked.timeIntervalSince(listing.asked) < Self.staysTrue,
            let session = listing.sessions.first(where: { $0.shortID == id && $0.progress == .done }),
            await session.isUnchanged(since: listing.asked) { return (session, listing.asked) }
+        return await listedAnew(id, by: deadline)
+    }
+
+    private func keep(_ sessions: [AgentSession], asked: Date) {
+        if let listing, listing.asked > asked, listing.asked <= host.now() { return }
+        listing = (sessions, asked)
+    }
+
+    private func listedAnew(_ id: String, by deadline: TimeInterval) async -> (session: AgentSession, asked: Date)? {
+        let asked = host.now()
         let (program, left) = (await claude, deadline - ProcessInfo.processInfo.systemUptime)
         guard left > 0, let output = try? await Self.run(program, ClaudeAgents.listArguments, timeout: left) else { return nil }
         let sessions = await ClaudeAgents.currentSessions(from: output)
-        listing = (sessions, asked)
+        keep(sessions, asked: asked)
         return sessions.first { $0.shortID == id }.map { ($0, asked) }
     }
 
@@ -232,7 +242,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             self.isUnanswered = output == nil
             guard let output else { return }
             let sessions = await ClaudeAgents.currentSessions(from: output, watchedBy: self.watch)
-            (self.seen, self.listing) = (self.newest(sessions), (sessions, asked))
+            self.seen = self.newest(sessions)
+            self.keep(sessions, asked: asked)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             let events = self.watch.update(with: sessions)
             self.keepOnTheirWay(events)

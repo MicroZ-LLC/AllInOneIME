@@ -537,7 +537,8 @@ enum AgentMonitorHarness {
                 monitor.open(id)
             })
             round.say("asksInThePanel", open(["aaaaaaa3"], with: spots) { monitor, id in
-                turns("blocked")
+                let asks = ids.map { AgentSession(id: $0, sessionId: $0, state: $0 == id ? "blocked" : "done") }
+                try? JSONEncoder().encode(asks).write(to: home.appendingPathComponent("sessions.json"))
                 monitor.open(id, asksInTerminal: true)
             })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
@@ -854,8 +855,9 @@ enum AgentMonitorHarness {
             round.say("leadBack", leadToChat)
             let spots = spots()
             mark(ids.map { ($0, AgentSpot(app: "com.apple.Notes")) }, in: spots)
-            round.say("opened", open(ids, with: spots))
+            let first = open([ids[0]], with: spots)
             round.wait { while !results.withLock({ $0.contains { $0 != "closed" } }) { try? await Task.sleep(for: .milliseconds(5)) } }
+            round.say("opened", first + " " + open([ids[1]], with: spots))
             round.say("shown", results.withLock { $0.filter { $0 != "closed" }.joined(separator: " ") })
             told = []
             pollQuietly(monitor)
