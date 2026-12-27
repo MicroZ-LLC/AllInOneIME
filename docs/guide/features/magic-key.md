@@ -15,6 +15,8 @@ description: The key that opens the commands, and how to change it.
 3. Or click **Recommended** to use `⌥Space`.
 4. Press a combination anywhere, even right after a word. The commands open.
 
+When the key changes, its symbol scatters into stardust and gathers into the new one. Click the big key to see it again.
+
 ## Open the last AI result again
 
 You left the field and want the answer back. You have 10 minutes.

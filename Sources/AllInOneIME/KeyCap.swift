@@ -14,6 +14,8 @@ struct KeyCap: View, Animatable {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.keyDrops) private var drops
+    @Environment(\.keyIndex) private var index
 
     static let chosenDepth: CGFloat = 1.5
     static let ring = (width: CGFloat(2), gap: CGFloat(1))
@@ -87,11 +89,13 @@ struct KeyCap: View, Animatable {
                     .opacity(mark)
             }
         }
-        .offset(y: down)
+        .offset(y: down + drop)
         .animation(.spring(response: 0.18, dampingFraction: 0.8), value: symbol)
     }
 
     private var dark: Bool { scheme == .dark }
+
+    private var drop: CGFloat { drops.flatMap { $0.indices.contains(index) ? $0[index] : nil } ?? 0 }
 
     private func face(_ shape: RoundedRectangle) -> some View {
         ZStack {
@@ -101,7 +105,7 @@ struct KeyCap: View, Animatable {
                                                   endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 0.75)
             }
             KeyLegends(symbol: symbol, keySize: size, width: keyWidth, alone: alone, ink: ink, accent: mark, weight: weight)
-                .opacity(dimmed ? 0.35 : 1)
+                .opacity(drops != nil ? 0 : dimmed ? 0.35 : 1)
                 .id(symbol)
                 .transition(reduceMotion ? .opacity
                                          : .asymmetric(insertion: .offset(y: -size * 0.4).combined(with: .opacity),
@@ -111,7 +115,9 @@ struct KeyCap: View, Animatable {
         .clipShape(shape)
     }
 
-    private var weight: NSFont.Weight { size * displayScale >= 100 ? .light : .regular }
+    private var weight: NSFont.Weight { Self.weight(size: size, displayScale: displayScale) }
+
+    static func weight(size: CGFloat, displayScale: CGFloat) -> NSFont.Weight { size * displayScale >= 100 ? .light : .regular }
 
     private var faceColors: [Color] {
         let lift = hovering ? (dark ? 0.035 : 0.02) : 0
@@ -192,6 +198,13 @@ private struct KeyLegends: View {
 }
 
 enum KeyLegend {
+    static func alone(_ symbol: String, keySize: CGFloat, width: CGFloat, weight: NSFont.Weight) -> Path {
+        guard symbol.count == 1 else {
+            return outline(symbol, size: KeyCap.wordLegendPointSize(symbol, keySize: keySize, width: width), weight: KeyCap.wordLegendWeight)
+        }
+        return outline(symbol, size: keySize * 0.6 * MagicKeyNames.scale(symbol, alone: true), weight: weight, onLine: MagicKeyNames.onLine(symbol))
+    }
+
     static func outline(_ text: String, size: CGFloat, weight: NSFont.Weight, onLine: Bool = false) -> Path {
         if text == KeyCap.spaceSymbol, !onLine, let vector = vectorBox(size: size, weight: weight) { return vector }
         let font = drawingFont(for: text, size: size, weight: weight)
@@ -233,6 +246,26 @@ enum KeyLegend {
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
         if CTFontGetGlyphsForCharacters(font, characters, &glyphs, characters.count) { return font }
         return CTFontCreateForString(font, text as CFString, CFRange(location: 0, length: characters.count))
+    }
+}
+
+private struct KeyDrops: EnvironmentKey {
+    static let defaultValue: [CGFloat]? = nil
+}
+
+private struct KeyIndex: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    var keyDrops: [CGFloat]? {
+        get { self[KeyDrops.self] }
+        set { self[KeyDrops.self] = newValue }
+    }
+
+    var keyIndex: Int {
+        get { self[KeyIndex.self] }
+        set { self[KeyIndex.self] = newValue }
     }
 }
 

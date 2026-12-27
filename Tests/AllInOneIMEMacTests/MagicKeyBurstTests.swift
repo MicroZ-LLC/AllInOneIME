@@ -1,0 +1,95 @@
+import AppKit
+import Testing
+@testable import AllInOneIMEMac
+
+struct MagicKeyBurstTests {
+    static func key(_ left: CGFloat, width: CGFloat = 52) -> MagicKeyBurst.Key {
+        MagicKeyBurst.Key(cap: CGRect(x: left, y: 7, width: width, height: 52),
+                          legend: CGPath(ellipseIn: CGRect(x: -10, y: -6, width: 20, height: 12), transform: nil))
+    }
+
+    static let single = [key(7)]
+    static let chord = [key(7), key(67, width: 156)]
+
+    static func burst(from old: [MagicKeyBurst.Key] = single, to new: [MagicKeyBurst.Key] = single, changed: Bool = false, calm: Bool = false) -> MagicKeyBurst {
+        MagicKeyBurst(from: old, to: new, changed: changed, calm: calm, seed: 7)
+    }
+
+    static func every() -> [MagicKeyBurst] {
+        [burst(), burst(changed: true), burst(from: chord, to: chord), burst(to: chord, changed: true), burst(from: chord, changed: true),
+         burst(calm: true), burst(to: chord, changed: true, calm: true)]
+    }
+
+    @Test func itStartsOnTheOldLegendAndEndsAtRestOnTheNewOne() {
+        for burst in Self.every() {
+            #expect(burst.oldLegend(0, at: 0).opacity > 0.99 && burst.newLegend(0, at: 0).opacity < 0.01)
+            #expect(burst.streaks(at: 0).isEmpty && burst.streaks(at: burst.duration).isEmpty)
+            for index in burst.new.indices {
+                let end = burst.newLegend(index, at: burst.duration)
+                #expect(end.opacity > 0.99 && end.heat < 0.01 && abs(end.drop) < 0.05)
+                #expect(burst.capRing(index, at: burst.duration).strength < 0.01)
+            }
+            #expect(burst.plateRings(at: burst.duration).allSatisfy { $0.strength < 0.01 })
+        }
+    }
+
+    @Test func aClickedCombinationLightsItsKeysOneByOneAndThenScatters() {
+        let burst = Self.burst(from: Self.chord, to: Self.chord)
+        #expect(burst.capRing(0, at: 0.1).strength > 0.9 && burst.capRing(1, at: 0.1).strength < 0.01)
+        #expect(burst.capRing(1, at: 0.27).strength > 0.9)
+        #expect(burst.streaks(at: 0.27).isEmpty && !burst.streaks(at: 0.8).isEmpty)
+    }
+
+    @Test func aNewCombinationLandsKeyByKey() {
+        let burst = Self.burst(to: Self.chord, changed: true)
+        #expect(!burst.streaks(at: 0.3).isEmpty)
+        let first = burst.newLegend(0, at: 1.2).opacity, second = burst.newLegend(1, at: 1.2).opacity
+        #expect(first > 0.8 && second < 0.1)
+    }
+
+    @Test func theDustCirclesThePlateAndGathersOnTheNewKeys() {
+        let burst = Self.burst(to: Self.chord, changed: true)
+        let circling = burst.streaks(at: 0.68).filter { !burst.plate.contains($0.to) }
+        #expect(circling.count > 350)
+        let gathered = burst.streaks(at: 1.33).filter { streak in burst.new.contains { $0.cap.contains(streak.to) } }
+        #expect(gathered.count > 200)
+    }
+
+    @Test func reducedMotionOnlyGlows() {
+        let burst = Self.burst(to: Self.chord, changed: true, calm: true)
+        for time in stride(from: 0, through: burst.duration, by: 0.05) {
+            #expect(burst.streaks(at: time).isEmpty && burst.drop(0, at: time) == 0 && burst.aura(at: time) == 0)
+            #expect(burst.plateRings(at: time).allSatisfy { $0.spread == 0 })
+        }
+        #expect(burst.plateRings(at: 0.3)[0].strength > 0.9)
+    }
+
+    @Test func anEmptyLegendStillPlays() {
+        let blank = [MagicKeyBurst.Key(cap: Self.single[0].cap, legend: CGMutablePath())]
+        #expect(!Self.burst(from: blank, to: blank).streaks(at: 0.5).isEmpty)
+        #expect(Self.burst(from: [], to: []).streaks(at: 0.5).isEmpty)
+    }
+
+    @MainActor @Test(arguments: [true, false]) func aFrameIsDrawnFastAndInItsRoom(dark: Bool) throws {
+        let view = MagicKeyBurstView(over: NSView(), dark: dark) { _ in }
+        for burst in Self.every() {
+            let size = burst.plate.insetBy(dx: -MagicKeyBurstView.room, dy: -MagicKeyBurstView.room).size
+            let context = try #require(CGContext(data: nil, width: Int(size.width * 2), height: Int(size.height * 2), bitsPerComponent: 8, bytesPerRow: 0,
+                                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.scaleBy(x: 2, y: 2)
+            context.translateBy(x: MagicKeyBurstView.room, y: MagicKeyBurstView.room)
+            var slowest = Duration.zero
+            for time in stride(from: 0, to: burst.duration, by: 0.1) {
+                context.clear(CGRect(x: -MagicKeyBurstView.room, y: -MagicKeyBurstView.room, width: size.width, height: size.height))
+                slowest = max(slowest, ContinuousClock().measure { view.draw(burst, at: time, strength: 1, legends: true, in: context) })
+                #expect(!Self.isBlank(context), "nothing is drawn at \(time)")
+            }
+            #expect(slowest < .milliseconds(200), "a frame took \(slowest)")
+        }
+    }
+
+    static func isBlank(_ context: CGContext) -> Bool {
+        guard let data = context.data else { return true }
+        return UnsafeRawBufferPointer(start: data, count: context.bytesPerRow * context.height).allSatisfy { $0 == 0 }
+    }
+}
