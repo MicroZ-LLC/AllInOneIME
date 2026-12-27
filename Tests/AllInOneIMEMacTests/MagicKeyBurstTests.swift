@@ -8,8 +8,8 @@ struct MagicKeyBurstTests {
                           legend: CGPath(ellipseIn: CGRect(x: -10, y: -6, width: 20, height: 12), transform: nil))
     }
 
-    static let single = [key(7)]
-    static let chord = [key(7), key(67, width: 156)]
+    static var single: [MagicKeyBurst.Key] { [key(7)] }
+    static var chord: [MagicKeyBurst.Key] { [key(7), key(67, width: 156)] }
 
     static func burst(from old: [MagicKeyBurst.Key] = single, to new: [MagicKeyBurst.Key] = single, changed: Bool = false, calm: Bool = false) -> MagicKeyBurst {
         MagicKeyBurst(from: old, to: new, changed: changed, calm: calm, seed: 7)

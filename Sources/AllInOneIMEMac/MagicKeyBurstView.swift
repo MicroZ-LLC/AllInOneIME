@@ -130,7 +130,7 @@ public final class MagicKeyBurstView: NSView {
             context.setLineWidth(line.width * thickness)
             context.replacePathWithStrokedPath()
             context.clip()
-            context.drawConicGradient(colors, center: CGPoint(x: box.midX, y: box.midY), angle: ring.turn * 2 * .pi)
+            CGContextDrawConicGradient(context, colors, CGPoint(x: box.midX, y: box.midY), ring.turn * 2 * .pi)
             context.restoreGState()
         }
     }
