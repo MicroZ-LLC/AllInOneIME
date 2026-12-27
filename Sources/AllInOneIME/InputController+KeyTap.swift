@@ -73,11 +73,12 @@ extension AllInOneIMEInputController {
     @MainActor
     func handedOver(_ event: NSEvent) {
         RecentInput.shared.handedOver(event)
-        if KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) } else { takeUntoldField() }
+        if KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) } else { takeFieldIfUntold() }
     }
 
     @MainActor
-    private func takeUntoldField() {
+    func takeFieldIfUntold() {
+        guard !KeyGuard.shared.isAttached(self) else { return }
         Self.activeController = self
         attachKeyGuard()
     }
