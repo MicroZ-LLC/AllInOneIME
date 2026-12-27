@@ -10,12 +10,12 @@ struct MagicKeyBurstBrush {
         var strength: Double
     }
 
-    private static let ringLines = glow(width: 28, bend: 2, faint: 0.012, bright: 0.05) + [Line(width: 1.8, strength: 1)]
-    private static let rippleLines = glow(width: 44, bend: 1.7, faint: 0.025, bright: 0.075)
+    private static let ringLines = glow(16, width: 28, bend: 2, faint: 0.012, bright: 0.05) + [Line(width: 1.8, strength: 1)]
+    private static let rippleLines = glow(10, width: 44, bend: 1.7, faint: 0.04, bright: 0.12)
 
-    private static func glow(width: Double, bend: Double, faint: Double, bright: Double) -> [Line] {
-        (0..<16).map { step in
-            let way = Double(step) / 15
+    private static func glow(_ count: Int, width: Double, bend: Double, faint: Double, bright: Double) -> [Line] {
+        (0..<count).map { step in
+            let way = Double(step) / Double(count - 1)
             return Line(width: CGFloat(1.5 + width * pow(1 - way, bend)), strength: faint + bright * way * way)
         }
     }
