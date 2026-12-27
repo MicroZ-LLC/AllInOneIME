@@ -198,7 +198,9 @@ enum ControllerOffMainChild {
         try (AgentReturnHarness.swift + AgentMonitorHarness.swift + AgentResultHarness.swift).write(to: agents, atomically: true, encoding: .utf8)
         let replacing = scratch.appendingPathComponent("SelectionReplaced.swift")
         let placesResultCaret = fm.fileExists(atPath: sources.appendingPathComponent("ResultCaret.swift").path)
-        try (SelectionReplacedHarness.swift + (placesResultCaret ? "" : SelectionReplacedHarness.withoutResultCaret)).write(to: replacing, atomically: true, encoding: .utf8)
+        let placesLinesCaret = fm.fileExists(atPath: sources.appendingPathComponent("LinesCaret.swift").path)
+        try (SelectionReplacedHarness.swift + (placesResultCaret ? "" : SelectionReplacedHarness.withoutResultCaret)
+            + (placesLinesCaret ? "" : SelectionReplacedHarness.withoutLinesCaret)).write(to: replacing, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in
