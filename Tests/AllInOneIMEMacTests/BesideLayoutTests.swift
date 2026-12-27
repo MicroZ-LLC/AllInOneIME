@@ -57,6 +57,14 @@ struct BesideLayoutTests {
         #expect(BesideLayout.roomWhereNothingFits(shorter, beside: kept, commandIsAboveCaret: false, visible: screen) == nil)
     }
 
+    @Test func aListTooTallForEitherSideOfTheCaretsLineIsShorterBesideTheCommandToo() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 700), size = CGSize(width: 320, height: 400)
+        let kept = BesideLayout.Kept(command: CGRect(x: 100, y: 246, width: 600, height: 90), caret: CGRect(x: 120, y: 340, width: 1, height: 20))
+        let room = try #require(BesideLayout.roomWhereNothingFits(size, beside: kept, commandIsAboveCaret: false, visible: screen))
+        let placed = BesideLayout.list(CGSize(width: 320, height: room), beside: kept, commandIsAboveCaret: false, visible: screen)
+        #expect(room == 336 && placed.edge == .right && placed.frame == CGRect(x: 708, y: 0, width: 320, height: 336), "\(room) \(placed)")
+    }
+
     @Test func withoutRoomOnTheRightItStandsOnTheLeft() {
         let command = CGRect(x: 800, y: 400, width: 600, height: 240), placed = Self.list(beside: command)
         #expect(placed.edge == .left && placed.frame.maxX == command.minX - 8, "\(placed)")

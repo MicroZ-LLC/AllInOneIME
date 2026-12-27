@@ -48,9 +48,11 @@ public enum BesideLayout {
 
     public static func roomWhereNothingFits(_ size: CGSize, beside kept: Kept, commandIsAboveCaret: Bool, visible: CGRect) -> CGFloat? {
         let (frame, edge) = list(size, beside: kept, commandIsAboveCaret: commandIsAboveCaret, visible: visible)
-        guard edge == .below || edge == .above, frame.intersects(kept.command) || !kept.leavesCaretsLineClear(frame) else { return nil }
-        let under = min(kept.command.minY, kept.caret.minY) - gap - visible.minY
-        let over = visible.maxY - max(kept.command.maxY, kept.caret.maxY) - gap
+        guard frame.intersects(kept.command) || !kept.leavesCaretsLineClear(frame) else { return nil }
+        let isAtSide = edge == .right || edge == .left
+        let bottom = isAtSide ? kept.caret.minY - caretGap : min(kept.command.minY, kept.caret.minY) - gap
+        let top = isAtSide ? kept.caret.maxY + caretGap : max(kept.command.maxY, kept.caret.maxY) + gap
+        let under = bottom - visible.minY, over = visible.maxY - top
         return max(under, over).rounded(.down)
     }
 

@@ -1025,6 +1025,7 @@ private enum LayoutChild {
             panel.show(list, anchor: anchor)
             panel.hide()
             expect(!kept.isShown && !kept.panel.isVisible, "\(place), hidden: both go")
+            expect(kept.panel.view.model == PanelModel(), "\(place), hidden: nothing typed is kept")
         }
     }
 

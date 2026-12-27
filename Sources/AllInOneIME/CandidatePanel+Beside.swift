@@ -52,6 +52,7 @@ final class KeptCommandPanel {
         replaced = nil
         panel.view.panelHidden()
         _ = CandidateView.chatLook?.mouse(panel.view, nil)
+        panel.view.model = PanelModel()
         panel.view.motionShown(false)
         panel.view.minimumWidth = 0
         panel.orderOut(nil)
