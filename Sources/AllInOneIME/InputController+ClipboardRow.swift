@@ -51,6 +51,19 @@ extension AllInOneIMEInputController {
         return true
     }
 
+    @MainActor
+    func replacesAsOneChange(_ range: NSRange, with text: String, in target: IMKTextInput) -> Bool {
+        guard undoesTypedTextByWord(target), target.selectedRange() == range else { return false }
+        return !Composer.actsInTerminal(text) || !holdsOnlyItsSelection(range, in: target)
+    }
+
+    @MainActor
+    private func holdsOnlyItsSelection(_ range: NSRange, in target: IMKTextInput) -> Bool {
+        guard range.location == 0 else { return false }
+        let beyond = target.attributedSubstring(from: NSRange(location: 0, length: range.length + 1))
+        return beyond.map { $0.length <= range.length } ?? true
+    }
+
     static func moveCaret(_ outputs: [SessionOutput]) -> Bool {
         outputs.contains { if case .moveCaret = $0 { true } else { false } }
     }

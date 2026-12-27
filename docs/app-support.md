@@ -173,8 +173,8 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   short of its end, so AllInOneIME moves it there (with Accessibility allowed), unless you press a key or click first.
   Put at the end of a line with another line below, the caret lands at the start of that next line.
 - **VS Code and editors like it** take a result put in place of the selection, or one line of text, as one change, which
-  one ⌘Z takes out. Several lines put at the caret are typed in, so the editor may indent them, and its terminal never
-  runs a line by itself.
+  one ⌘Z takes out. Several lines put at the caret, or in place of everything the field holds, are typed in, so the
+  editor may indent them, and its terminal never runs a line by itself.
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 

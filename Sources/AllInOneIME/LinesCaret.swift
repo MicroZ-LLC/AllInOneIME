@@ -15,7 +15,7 @@ struct LinesCaretAccess: Sendable {
 
 @MainActor
 struct LinesCaret {
-    enum Place { case unknown, after, short }
+    enum Place: Equatable { case unknown, after, short(by: Int) }
 
     static var access = LinesCaretAccess()
 
@@ -43,26 +43,10 @@ struct LinesCaret {
 
     func follow() {
         let started = ProcessInfo.processInfo.systemUptime
-        if UserDefaults.standard.bool(forKey: "linesTrace") { trace(since: started) }
         Task { @MainActor in
             let result = await ending(since: started)
             let waited = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
             log.notice("text with line breaks: \(result.rawValue, privacy: .public) (\(waited, privacy: .public) ms)")
-        }
-    }
-
-    private func trace(since started: TimeInterval) {
-        let access = Self.access
-        Task { @MainActor in
-            for look in 0..<40 {
-                let caret = client.selectedRange(), read = max(0, caret.location == NSNotFound ? 0 : caret.location + breaks + 2 - start)
-                let text = client.attributedSubstring(from: NSRange(location: start, length: read))?.string
-                    ?? client.attributedSubstring(from: NSRange(location: start, length: max(0, caret.location - start)))?.string
-                let told = await toldCaret(access)
-                let waited = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
-                log.notice("lines trace \(look, privacy: .public) \(waited, privacy: .public) ms: start \(start, privacy: .public), \(length, privacy: .public) units, \(breaks, privacy: .public) breaks; caret \(caret.location, privacy: .public)+\(caret.length, privacy: .public), Accessibility \(told ?? -1, privacy: .public), text \(text?.debugDescription ?? "nil", privacy: .public)")
-                try? await Task.sleep(for: .milliseconds(5))
-            }
         }
     }
 
@@ -77,7 +61,7 @@ struct LinesCaret {
             switch place() {
             case .unknown: continue
             case .after: return hasMoved ? .moved : .notShort
-            case .short:
+            case let .short(missing):
                 guard !hasMoved else { continue }
                 let told = await toldCaret(access)
                 guard let told, told == lastTold else {
@@ -85,7 +69,7 @@ struct LinesCaret {
                     continue
                 }
                 guard isSameField(), !access.wasPressed(started) else { return .pressed }
-                await moveCaret(to: told + breaks, access)
+                await moveCaret(to: told + missing, access)
                 hasMoved = true
             }
         }
@@ -94,11 +78,21 @@ struct LinesCaret {
 
     func place() -> Place {
         let caret = client.selectedRange(), wanted = Self.withoutBreaks(inserted)
-        guard caret.length == 0, caret.location != NSNotFound, let asTyped = letters(within: length) else { return .unknown }
+        guard breaks > 0, caret.length == 0, caret.location != NSNotFound, let asTyped = letters(within: length) else { return .unknown }
         guard asTyped != wanted else { return caret.location == start + length ? .after : .unknown }
-        let end = start + length + breaks
-        guard letters(within: length + breaks) == wanted else { return .unknown }
-        return caret.location == end ? .after : (start + 1..<end).contains(caret.location) ? .short : .unknown
+        guard let whole = (length + 1...length + breaks).first(where: { letters(within: $0) == wanted }) else { return .unknown }
+        guard caret.location < start + whole else { return .after }
+        guard caret.location > start, let missing = missing(from: caret.location, to: start + whole) else { return .unknown }
+        return .short(by: missing)
+    }
+
+    private func missing(from caret: Int, to end: Int) -> Int? {
+        guard let rest = client.attributedSubstring(from: NSRange(location: caret - 1, length: end - caret + 1))?.string else { return nil }
+        let isOnEmptyLine = rest.first?.isNewline == true
+        let lines = rest.dropFirst().split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        let emptyLinesPassed = stride(from: 2, to: lines.count - 1, by: 2).count(where: { lines[$0].isEmpty })
+        let startsPassingOne = isOnEmptyLine && lines.count > 1 && lines[0].isEmpty
+        return lines.reduce(emptyLinesPassed + (startsPassingOne ? 1 : 0)) { $0 + $1.utf16.count }
     }
 
     private func letters(within length: Int) -> String? {

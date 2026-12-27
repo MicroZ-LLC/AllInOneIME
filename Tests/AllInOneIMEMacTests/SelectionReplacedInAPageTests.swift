@@ -77,7 +77,7 @@ struct SelectionReplacedInAPageTests {
         #expect(report["undoSteps"] == "1", "undone word by word: \(report)")
     }
 
-    @Test(arguments: [("empty", "one|twox"), ("blankfirst", "top||abcx"), ("shortlines", "aa||ax"), ("shortest", "ok |ax")])
+    @Test(arguments: [("empty", "one|twox"), ("blankfirst", "|abc|dex"), ("blankbelow", "top||abcx"), ("shortlines", "aa||ax"), ("shortest", "ok |ax")])
     func theCaretComesAfterLines(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-\(way)")
         #expect(report["typedOn"] == typedOn, "\(report)")
@@ -86,6 +86,13 @@ struct SelectionReplacedInAPageTests {
     @Test func textWithLineBreaksIsNeverOneChangeInAnAppWithATerminal() throws {
         let report = try ControllerOffMainChild.run("replace-lines-key-com.microsoft.VSCode")
         #expect(report["linesCommittedOverAMark"] == "false", "VS Code's terminal runs the first line by itself: \(report)")
+    }
+
+    @Test(arguments: [("terminal", "false"), ("editor", "true")], ["", "-bykey"])
+    func linesInPlaceOfASelectionAreOneChangeOnlyInAnEditor(_ field: (name: String, oneChange: String), _ way: String) throws {
+        let report = try ControllerOffMainChild.run("replace-\(field.name)\(way)")
+        #expect(report["linesCommittedOverAMark"] == field.oneChange, "VS Code's terminal runs the first line by itself: \(report)")
+        #expect(report["text"]?.contains("one") == true, "\(report)")
     }
 
     @Test func aSnippetsCaretMarkIsLeftToItsOwnMove() throws {
@@ -174,10 +181,12 @@ enum SelectionReplacedHarness {
             marked = nil
             let indents = typed && app == "com.microsoft.VSCode"
             let landed = indents ? inserted.replacingOccurrences(of: "\n", with: "\n    ") : inserted
+            let toldStart = toldToTheInputMethod(NSRange(location: range.location, length: 0)).location
             text = (text as NSString).replacingCharacters(in: range, with: landed)
             selection = NSRange(location: range.location + (landed as NSString).length, length: 0)
             if typed, app == "com.tinyspeck.slackmacgap" {
-                selection.location = location(told: toldOffset(of: selection.location) - inserted.filter(\.isNewline).count) ?? selection.location
+                let short = toldStart + (inserted as NSString).length
+                selection.location = (0...length16).last { toldToTheInputMethod(NSRange(location: $0, length: 0)).location <= short } ?? 0
             }
             if asked, selectsWhatItsRangeTook { selection = NSRange(location: range.location, length: (inserted as NSString).length) }
         }
@@ -186,10 +195,18 @@ enum SelectionReplacedHarness {
             let lines = (text as NSString).substring(to: location).components(separatedBy: "\n")
             return lines.dropLast().reduce((lines.last! as NSString).length) { $0 + max(1, ($1 as NSString).length) }
         }
+        var textToldToTheInputMethod: String {
+            guard app == "com.tinyspeck.slackmacgap" else { return text }
+            let leading = text.prefix { $0.isNewline }.prefix(1)
+            return leading + text.dropFirst(leading.count).replacingOccurrences(of: "\n", with: "\n\n")
+        }
         func toldToTheInputMethod(_ range: NSRange) -> NSRange {
             guard app == "com.tinyspeck.slackmacgap", range.location != NSNotFound else { return range }
-            let start = (text as NSString).substring(to: range.location), selected = (text as NSString).substring(with: range)
-            return NSRange(location: range.location + start.filter(\.isNewline).count, length: range.length + selected.filter(\.isNewline).count)
+            func told(_ location: Int) -> Int {
+                let breaks = (text as NSString).substring(to: location).filter(\.isNewline).count
+                return location + breaks - (text.hasPrefix("\n") && location > 0 ? 1 : 0)
+            }
+            return NSRange(location: told(range.location), length: told(NSMaxRange(range)) - told(range.location))
         }
         func held(_ told: NSRange) -> NSRange {
             guard app == "com.tinyspeck.slackmacgap" else { return told }
@@ -216,7 +233,7 @@ enum SelectionReplacedHarness {
         func selectedRange() -> NSRange { toldToTheInputMethod(selection) }
         func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
-            let told = app == "com.tinyspeck.slackmacgap" ? text.replacingOccurrences(of: "\n", with: "\n\n") : text
+            let told = textToldToTheInputMethod
             guard tellsItsText, range.location != NSNotFound, NSMaxRange(range) <= (told as NSString).length else { return nil }
             return NSAttributedString(string: (told as NSString).substring(with: range))
         }
@@ -256,7 +273,12 @@ enum SelectionReplacedHarness {
             if name == "line" { return line() }
             if name == "caretmark" { return caretMark() }
             if name == "empty" { return lines(slack, marking: false, "one\ntwo", before: "") }
-            if name == "blankfirst" { return lines(slack, marking: false, "\nabc", before: "top\n") }
+            if name == "blankfirst" { return lines(slack, marking: false, "\nabc\nde", before: "") }
+            if name == "blankbelow" { return lines(slack, marking: false, "\nabc", before: "top\n") }
+            if name == "terminal" { return overSelection("", "", byKey: false) }
+            if name == "terminal-bykey" { return overSelection("", "", byKey: true) }
+            if name == "editor" { return overSelection("ok ", " then", byKey: false) }
+            if name == "editor-bykey" { return overSelection("ok ", " then", byKey: true) }
             if name == "shortlines" { return lines(slack, marking: false, "a\n\na", before: "a") }
             if name == "shortest" { return lines(slack, marking: false, "\na") }
             if name == "pressed" { return lines(slack, marking: false, pressed: true) }
@@ -351,6 +373,20 @@ enum SelectionReplacedHarness {
             OffMain.say("linesCommittedOverAMark", field.linesCommittedOverAMark)
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
+        }
+
+        static func overSelection(_ before: String, _ after: String, byKey: Bool) {
+            let selected = NSRange(location: (before as NSString).length, length: 4), result = "one\ntwo"
+            let field = SelectingField(app: "com.microsoft.VSCode", text: before + "echo" + after, selection: selected)
+            if byKey {
+                OffMain.controller.replaceRange(result, range: selected.location..<NSMaxRange(selected), in: field, duringKey: true, marking: true)
+            } else {
+                let selection = Composer.Selection(text: "echo", range: selected.location..<NSMaxRange(selected))
+                OffMain.controller.perform([.replaceSelection(result, selection)], client: field)
+            }
+            OffMain.pump(0.8)
+            OffMain.say("text", field.text.replacingOccurrences(of: "\n", with: "|"))
+            OffMain.say("linesCommittedOverAMark", field.linesCommittedOverAMark)
         }
 
         static func history(_ name: String) {

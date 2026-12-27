@@ -202,7 +202,7 @@ extension AllInOneIMEInputController {
 
     @MainActor
     private func insertInPlace(_ text: String, of range: NSRange, in target: IMKTextInput) {
-        if undoesTypedTextByWord(target), !text.isEmpty, range.length > 0, target.selectedRange() == range {
+        if !text.isEmpty, range.length > 0, replacesAsOneChange(range, with: text, in: target) {
             markRow(" ", replacing: range, in: target, for: "a result in place of a code editor's selection", thenPutting: text)
             return commitRow()
         }
@@ -236,7 +236,7 @@ extension AllInOneIMEInputController {
         let read = there.flatMap { $0.isEmpty ? nil : $0 }
         let keeps = result != nil && read.map { ($0 as NSString).length == range.length } == true
         let replaced = keeps ? result.flatMap { Self.replacedSelection($0, range: range, in: target) } : nil
-        if keeps, let result, undoesTypedTextByWord(target), target.selectedRange() == range {
+        if keeps, let result, replacesAsOneChange(range, with: result, in: target) {
             markRow(" ", replacing: range, in: target, for: "a key that puts a result in place of a code editor's selection", thenPutting: result)
             if let replaced { learnIfNotReplaced(result, replaced, in: target) }
             return false
