@@ -24,6 +24,7 @@ public struct KeyTapState: Sendable {
     public var chord: (keyCode: Int64, flags: UInt64)?
     public private(set) var takenKeys: Set<Int64> = []
     public private(set) var mainBehind = false
+    private var commandWentOn = false
     public private(set) var noTextField = false
     public private(set) var focusEpoch: UInt64 = 0
     public private(set) var handOverAwaited = false
@@ -89,15 +90,15 @@ public struct KeyTapState: Sendable {
         }
         let modifiers = flags & Self.held
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
-        let chord = (wantsKeys || !noTextField) && (self.chord.map { keyCode == $0.keyCode && modifiers == $0.flags } ?? false)
+        let chord = (wantsKeys || !noTextField) && isChord(keyCode, flags)
         guard wantsKeys || controlV || chord else {
-            passed(flags: flags)
+            keyWentOn(flags: flags)
             return .pass
         }
         guard mainBehind else { return .askMain }
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
         guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else {
-            passed(flags: flags)
+            keyWentOn(flags: flags)
             return .pass
         }
         took(keyCode: keyCode)
@@ -112,6 +113,11 @@ public struct KeyTapState: Sendable {
         }
         passed(flags: flags)
         return .pass
+    }
+
+    private mutating func keyWentOn(flags: UInt64) {
+        if mainBehind, flags & CGEventFlags.maskCommand.rawValue != 0 { commandWentOn = true }
+        passed(flags: flags)
     }
 
     public mutating func passed(flags: UInt64) {
@@ -144,6 +150,29 @@ public struct KeyTapState: Sendable {
         return false
     }
 
+    public mutating func answered(late standing: MainTurn.Standing, keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
+        let answer: Bool? = switch standing {
+        case .ended(let taken): taken
+        case .running: nil
+        case .neverBegun: Self.typesText(keyCode: keyCode, flags: flags) && !isChord(keyCode, flags) ? false : nil
+        }
+        return answered(answer, keyCode: keyCode, flags: flags, at: now)
+    }
+
+    private func isChord(_ keyCode: Int64, _ flags: UInt64) -> Bool {
+        chord.map { keyCode == $0.keyCode && flags & Self.held == $0.flags } ?? false
+    }
+
+    public func mayTypeLate(_ asked: UInt64) -> Bool { attached && generation == asked && !commandWentOn }
+
+    public static func typesText(_ event: CGEvent) -> Bool {
+        typesText(keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags.rawValue)
+    }
+
+    static func typesText(keyCode: Int64, flags: UInt64) -> Bool {
+        flags & CGEventFlags([.maskCommand, .maskControl, .maskAlternate, .maskSecondaryFn]).rawValue == 0 && !waitingKeys.contains(keyCode)
+    }
+
     public mutating func handedOver(keyCode: Int64, flags: UInt64 = 0) {
         guard !Self.isShortcut(flags), let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
         onTheWay.removeSubrange(...index)
@@ -171,7 +200,7 @@ public struct KeyTapState: Sendable {
 
     private static let longestDelay: TimeInterval = 1
 
-    public mutating func mainDidNotAnswer() { mainBehind = true }
+    public mutating func mainDidNotAnswer() { (mainBehind, commandWentOn) = (true, false) }
 
     public mutating func mainAnswers() { mainBehind = false }
 }
