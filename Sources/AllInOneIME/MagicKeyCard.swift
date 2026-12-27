@@ -77,7 +77,7 @@ struct MagicKeyCard: View {
     private var bigKey: some View {
         Button { show.play(face) } label: {
             MagicKeyStage(show: show) {
-                Group {
+                ZStack {
                     if let chord {
                         MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)
                     } else {
