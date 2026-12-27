@@ -61,7 +61,7 @@ struct HelpMark: View {
         }
         .onDisappear { hover.leave() }
         .accessibilityLabel(tr("\(help.title)是做什么的", "What \(help.title) does"))
-        .accessibilityHint([help.line, help.note].compactMap { $0 }.joined(separator: " "))
+        .accessibilityHint(help.line)
     }
 }
 

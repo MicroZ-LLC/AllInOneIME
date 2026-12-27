@@ -8,7 +8,7 @@ enum FeatureDemo: String, CaseIterable {
     static let size = CGSize(width: 296, height: 166)
     static let rest: TimeInterval = 1.2
 
-    @MainActor var plays: TimeInterval {
+    var plays: TimeInterval {
         switch self {
         case .magicKey: return 5.4
         case .autocomplete: return AutocompleteExampleText.current.timeline.length - AutocompleteExampleTimeline.rest
@@ -18,7 +18,7 @@ enum FeatureDemo: String, CaseIterable {
         }
     }
 
-    @MainActor var still: TimeInterval {
+    var still: TimeInterval {
         switch self {
         case .magicKey: return 3.4
         case .autocomplete: return AutocompleteExampleText.current.timeline.pressStarts - 0.1
@@ -28,11 +28,11 @@ enum FeatureDemo: String, CaseIterable {
         }
     }
 
-    @MainActor func time(after elapsed: TimeInterval) -> TimeInterval {
+    func time(after elapsed: TimeInterval) -> TimeInterval {
         min(max(elapsed, 0).truncatingRemainder(dividingBy: plays + Self.rest), plays)
     }
 
-    @MainActor var line: String {
+    var line: String {
         switch self {
         case .magicKey:
             guard let chord = UIText.magicChord.map({ MagicChord.name($0, language: UIText.language) }) else {

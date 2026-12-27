@@ -379,8 +379,7 @@ extension SelfTest {
             ("icloud learned words", .iCloudSync, .general), ("codename", .wordsToHide, .privacy),
             ("raycast", .scriptExtensions, .scripts), ("trust its updates", .extensionSources, .scripts),
             ("insert id", .suggestionsInsert, .scripts), ("per-app insert", .appInserts, .scripts),
-            ("app profiles", .previousAppSettings, .advanced),
-            ("microphone", .voiceInput, .common), ("听写", .voiceInput, .common)]
+            ("app profiles", .previousAppSettings, .advanced), ("microphone", .voiceInput, .common), ("听写", .voiceInput, .common)]
         let missed = found.filter { query, spot, page in
             !SettingsSpot.search(query, trigger: "@", config: previous).contains(spot) || spot.page != page
         }.map(\.0)
@@ -693,23 +692,23 @@ extension SelfTest {
         close(window)
 
         model.config.maxTokens = 3000
-        let ai = open(SettingsView(model: model, page: .ai, assistant: assistant))
+        let ai = open(SettingsView(model: model, page: .ai, assistant: assistant)), connection = open(SettingsView(model: model, page: .connection))
         _ = pump(timeout: 1) { false }
-        let onAI = texts(ai)
+        let (onAI, onConnection) = (texts(ai), texts(connection))
         let keyFinding = assistant.issues.first { SettingsPage.of($0.element.area) == .ai }?.element
         check(keyFinding.map { onAI.contains($0.title) } == true && onAI.contains(tr("添加密钥…", "Add Key…")),
               "AI's problem on its banner, its button Add Key… (\(keyFinding?.title ?? "-"))")
-        check(onAI.contains(tr("最多输出 3000 tokens", "Up to 3000 output tokens")) && onAI.contains(tr("恢复默认", "Restore Default"))
-              && !onAI.contains(tr("超时 15 秒", "Timeout 15 s")),
+        check(onConnection.contains(tr("最多输出 3000 tokens", "Up to 3000 output tokens")) && onConnection.contains(tr("恢复默认", "Restore Default"))
+              && !onConnection.contains(tr("超时 15 秒", "Timeout 15 s")),
               "the output tokens set otherwise show with Restore Default; the timeout at its default doesn't show")
-        let restore = nodes(ai).first {
+        let restore = nodes(connection).first {
             ax($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
                 && [ax($0, "accessibilityLabel"), ax($0, "accessibilityTitle")].contains { $0 as? String == tr("恢复默认", "Restore Default") }
         }
         _ = restore?.perform(NSSelectorFromString("accessibilityPerformPress"))
         _ = pump(timeout: 1) { model.config.maxTokens == Config.default.maxTokens }
         check(model.config.maxTokens == Config.default.maxTokens, "Restore Default puts the default back (\(model.config.maxTokens))")
-        close(ai)
+        [ai, connection].forEach(close)
         testSimplifiedPages(model) { page in
             let window = open(SettingsView(model: model, page: page, assistant: assistant), height: 900)
             _ = pump(timeout: 1) { false }

@@ -106,7 +106,7 @@ extension SelfTest {
         for chinese in [false, true] {
             UIText.choice = chinese ? "zh" : "en"
             let image = snapshotDirectory.appendingPathComponent("settings-commands-sources\(chinese ? "-zh" : "").png")
-            SettingsImage.render(model, page: .commands, to: image) { _ = pump(timeout: $0) { false } }
+            SettingsImage.render(model, page: .scripts, to: image) { _ = pump(timeout: $0) { false } }
             check(fm.fileExists(atPath: image.path), "Custom Commands shows the source with its update (\(image.lastPathComponent))")
         }
         UIText.choice = "en"

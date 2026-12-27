@@ -57,10 +57,10 @@ extension SelfTest {
             updates.lastResult = result
             let url = snapshotDirectory.appendingPathComponent("settings-about-update-\(name).png")
             try? FileManager.default.removeItem(at: url)
-            SettingsImage.render(model, page: .general, to: url) { _ = pump(timeout: $0) { false } }
+            SettingsImage.render(model, page: .updates, to: url) { _ = pump(timeout: $0) { false } }
             if FileManager.default.fileExists(atPath: url.path) { rendered += 1 }
         }
-        check(rendered == states.count, "the General page's Updates card renders in each state (\(rendered)/\(states.count))")
+        check(rendered == states.count, "Software Update renders in each state (\(rendered)/\(states.count))")
         let status = InputSourceStatus.shared
         let needed = status.needsAdding
         status.needsAdding = true
@@ -76,7 +76,7 @@ extension SelfTest {
         updates.lastResult = nil
         let off = snapshotDirectory.appendingPathComponent("settings-about-update-not-checking.png")
         try? FileManager.default.removeItem(at: off)
-        SettingsImage.render(model, page: .general, to: off) { _ = pump(timeout: $0) { false } }
+        SettingsImage.render(model, page: .updates, to: off) { _ = pump(timeout: $0) { false } }
         check(FileManager.default.fileExists(atPath: off.path), "…and with checking off")
         check(Config.default.checkForUpdates, "checking for updates is on by default")
         testInstallingSetting(model, snapshotDirectory: snapshotDirectory)
@@ -88,7 +88,7 @@ extension SelfTest {
         (model.config.checkForUpdates, model.config.installsUpdates) = (true, false)
         let manual = snapshotDirectory.appendingPathComponent("settings-about-update-not-installing.png")
         try? FileManager.default.removeItem(at: manual)
-        SettingsImage.render(model, page: .general, to: manual) { _ = pump(timeout: $0) { false } }
-        check(FileManager.default.fileExists(atPath: manual.path), "the General page renders with installing updates off")
+        SettingsImage.render(model, page: .updates, to: manual) { _ = pump(timeout: $0) { false } }
+        check(FileManager.default.fileExists(atPath: manual.path), "Software Update renders with installing updates off")
     }
 }

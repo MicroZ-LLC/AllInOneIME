@@ -159,8 +159,8 @@ extension SelfTest {
             let preview = SettingsModel(configURL: Config.defaultURL, persists: false)
             preview.config.setOrder([Language.chinese, .english])
             preview.config.appProfiles = AppProfileSamples.profiles
-            for (page, suffix) in [(SettingsPage.commands, ""), (.privacy, "-privacy"), (.general, "-general")] {
-                preview.spot = page == .commands ? .appInserts : nil
+            for (page, suffix) in [(SettingsPage.scripts, ""), (.privacy, "-privacy"), (.advanced, "-general")] {
+                preview.spot = page == .scripts ? .appInserts : nil
                 let url = snapshotDirectory.appendingPathComponent("\(name)\(suffix).png")
                 SettingsImage.render(preview, page: page, to: url) { seconds in _ = pump(timeout: seconds) { false } }
                 check(FileManager.default.fileExists(atPath: url.path), "the per-app settings rendered on \(page.rawValue) (\(language))")

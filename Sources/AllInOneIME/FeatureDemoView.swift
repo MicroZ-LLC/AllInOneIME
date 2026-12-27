@@ -177,7 +177,8 @@ private struct VoiceDemo: View {
     private func height(_ index: Int) -> CGFloat {
         guard speaking else { return 4 }
         let place = Double(index)
-        return 6 + 24 * abs(sin(time * 5.1 + place * 1.3) * sin(time * 2.3 + place * 0.6))
+        let fast: Double = sin(time * 5.1 + place * 1.3), slow: Double = sin(time * 2.3 + place * 0.6)
+        return CGFloat(6 + 24 * abs(fast * slow))
     }
 }
 

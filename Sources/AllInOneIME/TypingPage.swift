@@ -12,7 +12,6 @@ extension SettingsView {
                         if hasTypingNotices { typingNotices }
                         MagicKeyCard(model: model)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) { blocks }
-                            .disabled(!model.canSave)
                     }
                     .padding(EdgeInsets(top: 12, leading: 24, bottom: 24, trailing: 24))
                     .frame(maxWidth: 760, alignment: .leading)
@@ -116,6 +115,7 @@ struct CandidateLayoutBlock: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .disabled(!model.canSave)
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
@@ -129,7 +129,7 @@ struct AutocompleteBlock: View {
         let state = model.autocompleteState
         SettingsBlock(symbol: "text.cursor", title: SettingsSpot.autocomplete.title, help: SettingsSpot.autocomplete.help) {
             BlockSwitch(title: SettingsSpot.autocomplete.title, isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) }))
-                .disabled(!model.canSwitchAutocomplete)
+                .disabled(!model.canSwitchAutocomplete || !model.canSave)
         } content: {
             if let reason = state.reason {
                 BlockNote(text: AutocompleteSwitch.words.reason(reason), color: .warningText)
@@ -154,7 +154,7 @@ struct VoiceBlock: View {
 
     var body: some View {
         SettingsBlock(symbol: "mic", title: SettingsSpot.voiceInput.title, help: SettingsSpot.voiceInput.help) {
-            BlockSwitch(title: SettingsSpot.voiceInput.title, isOn: $model.config.voiceInput)
+            BlockSwitch(title: SettingsSpot.voiceInput.title, isOn: $model.config.voiceInput).disabled(!model.canSave)
         } content: {
             if model.config.voiceInput, VoiceInput.isSupported { nextStep } else { standing }
             BlockMore(title: SettingsSpot.voiceInput.title, open: more)
@@ -194,6 +194,7 @@ struct ClipboardBlock: View {
         let title = SettingsSpot.clipboardHistory.title
         SettingsBlock(symbol: "doc.on.clipboard", title: title, help: SettingsSpot.clipboardHistory.help) {
             BlockSwitch(title: title, isOn: Binding(get: { model.config.clipboardHistoryOn }, set: { model.setClipboardHistory($0) }))
+                .disabled(!model.canSave)
         } content: {
             if model.config.clipboardHistoryOn, access != .allowed {
                 BlockNote(text: tr("没在记录：还没允许粘贴", "Not recording: pasting isn't allowed yet"), color: .warningText)

@@ -11693,53 +11693,6 @@
         }
       }
     },
-    "Can we push the deadline to" : {
-      "comment" : "这周五晚上我们",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Können wir den Termin auf"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Podemos mover la entrega al"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Peut-on repousser la date à"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "金曜の夜、みんなで"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이번 금요일 저녁에 같이"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Podemos adiar o prazo para"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這週五晚上我們"
-          }
-        }
-      }
-    },
     "Can't open AllInOneIME Settings" : {
       "comment" : "打不开 AllInOneIME 设置",
       "localizations" : {
@@ -53572,6 +53525,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AllInOneIME 連續幾次一啟動就當機，中文輸入已暫時停用，其他語言照常輸入。更新 AllInOneIME，或在 設定 → 打字 裡按「重試」。"
+          }
+        }
+      }
+    },
+    "More settings for %@" : {
+      "comment" : "%@的更多设置",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Einstellungen für „%@“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más ajustes de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres réglages : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のその他の設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 추가 설정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais ajustes de %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的更多設定"
           }
         }
       }

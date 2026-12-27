@@ -62,9 +62,7 @@ extension SettingsView {
     @ViewBuilder private var aiSections: some View {
         TitleSection(page: page, help: FeatureHelp(title: page.title, line: SettingsSpot.providerNote(cli: model.config.ai.agent != nil)))
         providerSection
-        if !showsConnectionInline {
-            Section { SettingsLinkRow(title: SettingsPage.connection.title, note: nil, value: modelInUse) { leave(to: .connection) } }
-        }
+        Section { SettingsLinkRow(title: SettingsPage.connection.title, note: nil, value: modelInUse) { leave(to: .connection) } }
     }
 
     private var modelInUse: String? {
@@ -77,7 +75,7 @@ extension SettingsView {
     }
 
     @ViewBuilder private var connectionSections: some View {
-        Section { connectionRows }.disabled(!model.canSave)
+        Section { connectionRows }.disabled(!model.canSave).onAppear { model.aiPageShown() }
         if let agent = model.config.questionSessionAgent {
             MCPServersSection(model: model, agent: agent).settingsRow(.mcpServers, shown: model.spot)
         }

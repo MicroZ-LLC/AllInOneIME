@@ -42,7 +42,7 @@ struct PluginLibraryPageTests {
     @Test func settingsSearchFindsEveryBuiltInAndTheLibrary() throws {
         let lines = try lines()
         #expect(lines.contains("SEARCH missing=[] library=true"), "\(lines)")
-        #expect(lines.contains("ADDON true plugins 命令 › 插件 › @imessage"), "\(lines)")
+        #expect(lines.contains("ADDON true plugins 命令 › @imessage"), "\(lines)")
     }
 
     static let childSource = #"""

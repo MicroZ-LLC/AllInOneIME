@@ -24,6 +24,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
 
+    var listsScripts: Bool { self == .commands || self == .scripts }
+
     var sidebarPage: SettingsPage { parent?.sidebarPage ?? self }
 
     var title: String {

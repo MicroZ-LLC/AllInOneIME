@@ -252,31 +252,31 @@ enum SettingsPageImages {
         model.config.maxTokens = 3000
         model.config.redaction.phones = false
         model.config.suggestionsInsert = .id
-        render(.ai, "restore-default")
+        render(.connection, "restore-default")
         render(.privacy, "restore-default-privacy")
-        render(.commands, "restore-default-insert", spot: .suggestionsInsert)
+        render(.scripts, "restore-default-insert", spot: .suggestionsInsert)
         model.config.clipboardHistoryLimit = 50
         model.config.iCloudSync.learnedWords = false
         model.config.notifiesUpdates = false
-        render(.common, "restore-default-common")
+        render(.clipboard, "restore-default-common")
         model.config.useSelection = false
-        render(.general, "restore-default-general")
+        render(.advanced, "restore-default-general")
         model.config = saved
         model.config.appProfiles = [:]
         model.config.extensionSources = []
         model.config.redaction.enabled = false
-        render(.commands, "suggestions-folded", spot: .suggestions)
+        render(.scripts, "suggestions-folded", spot: .suggestions)
         render(.commands, "commands-folded")
         render(.privacy, "privacy-not-hiding")
         model.config = saved
         model.config.suggestionsInsert = .markdownLink
-        render(.commands, "insert-markdown-link", spot: .suggestionsInsert)
+        render(.scripts, "insert-markdown-link", spot: .suggestionsInsert)
         model.config = saved
         model.config.switchKey = .capsLock
-        render(.common, "common-caps-lock")
+        render(.inputs, "common-caps-lock")
         model.config = saved
         model.config.ai = .cli(.claude)
-        MCPServerLister.withSample(model) { render(.ai, "ai-claude-code") }
+        MCPServerLister.withSample(model) { render(.connection, "ai-claude-code") }
         model.config = saved
         let troubled = SelfTest.sampleAssistant(rig, fine: shownChecks.contains("fine"), noAccessibility: shownChecks.contains("noax"))
         troubled.showsFine = shownChecks.contains("open")
@@ -297,7 +297,7 @@ enum SettingsPageImages {
         model.showKeys([.openai: .keychain, .anthropic: .none, .gemini: .none], endings: [.openai: "a1b2"])
         for (shown, sheet, name) in [(Provider.openai, nil, "key-saved"), (.gemini, nil, "key-missing"), (.bedrock, Provider.gemini, "key-sheet")] {
             model.config.ai = .provider(shown)
-            SettingsImage.render(model, page: .ai, keySheet: sheet, to: output.appendingPathComponent("settings-provider-\(name).png"),
+            SettingsImage.render(model, page: .connection, keySheet: sheet, to: output.appendingPathComponent("settings-provider-\(name).png"),
                                  appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         (model.config.provider, model.config.questionBackend) = (provider, cli)
