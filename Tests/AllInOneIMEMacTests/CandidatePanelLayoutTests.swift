@@ -974,6 +974,7 @@ private enum LayoutChild {
             besideNearTheBottom()
             besideACommandThatFillsTheScreen()
             besideOnceTheCaretMovesToWhereBothFit()
+            besideAConversationReadBack()
         }
 
         private static func besideNearTheBottom() {
@@ -1046,8 +1047,26 @@ private enum LayoutChild {
             expect(kept.panel.isVisible && !panel.frame.intersects(stays) && screen.contains(panel.frame), "both fit: \(panel.frame) / \(stays)")
             expect(kept.panel.view.model.footer == command.footer && kept.panel.view.model.rows == command.rows, "the command back as it was")
             panel.show(list, anchor: middle)
+            expect(!kept.isShown, "back to where they don't both fit: the list alone")
+            panel.placeBothPanels(at: top)
+            expect(kept.frame.map { !$0.intersects(panel.frame) } ?? false, "placed again on a display with room: the command is back")
+            panel.show(list, anchor: middle)
             panel.hide()
             expect(kept.gaveWayAt == nil && kept.panel.view.model == PanelModel(), "hidden while it stood alone: nothing typed is kept")
+        }
+
+        private static func besideAConversationReadBack() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared, talk = chat(rounds: 40)
+            panel.show(talk, anchor: high)
+            panel.view.scrollRows(by: -300)
+            let read = panel.view.rowsShift
+            var list = column(["gamma", "beta"])
+            list.commandPanel = talk
+            panel.show(list, anchor: high)
+            expect(kept.isShown && kept.panel.view.rowsShift == read, "a conversation read back: it stays there: \(kept.panel.view.rowsShift) / \(read)")
+            panel.show(talk, anchor: high)
+            expect(panel.view.rowsShift == read && read < panel.view.overflow, "closed: still there: \(panel.view.rowsShift) / \(read)")
+            panel.hide()
         }
 
         private static func inputLine(_ panel: CandidatePanel) -> CGFloat? {

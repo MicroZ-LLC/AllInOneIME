@@ -24,6 +24,7 @@ final class KeptCommandPanel {
 
     private var caret = NSRect.zero
     private var replaced: PanelModel?
+    private var readBackTo: CGFloat?
 
     var frame: NSRect? { isShown ? panel.frame : nil }
     var kept: BesideLayout.Kept? { frame.map { BesideLayout.Kept(command: $0, caret: caret) } }
@@ -35,8 +36,11 @@ final class KeptCommandPanel {
             panel.view.minimumWidth = old?.contentSize.width ?? 0
             panel.view.keptFooter = old?.showsFooter ?? true
             replaced = old?.model
+            readBackTo = old?.scrolled
         }
+        let opens = !isShown
         panel.view.model = replaced.map { model.withHints(of: $0) } ?? model
+        if opens, let readBackTo { panel.view.scrollRows(to: readBackTo) }
         panel.view.motionShown(true)
     }
 
@@ -53,6 +57,11 @@ final class KeptCommandPanel {
         gaveWayAt = nil
     }
 
+    func readOn(in view: CandidateView) {
+        guard let readBackTo, view.model == replaced else { return }
+        view.scrollRows(to: readBackTo)
+    }
+
     func giveWay(at place: Place) {
         gaveWayAt = place
         takeDown()
@@ -62,6 +71,7 @@ final class KeptCommandPanel {
         guard isShown || gaveWayAt != nil else { return }
         gaveWayAt = nil
         replaced = nil
+        readBackTo = nil
         panel.view.model = PanelModel()
         panel.view.minimumWidth = 0
         takeDown()
@@ -86,6 +96,8 @@ extension PanelModel {
 }
 
 extension CandidateView {
+    func scrollRows(to offset: CGFloat) { scrollRows(by: offset - (scrolled ?? rowsShift)) }
+
     func dimmedWhenKept(_ alpha: CGFloat, _ draw: () -> Void) {
         guard keptFooter != nil, let context = NSGraphicsContext.current?.cgContext else { return draw() }
         context.saveGState()
@@ -150,6 +162,7 @@ extension CandidatePanel {
 
     func placeBothPanels(at anchor: NSRect) {
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
+        if KeptCommandPanel.shared.gaveWayAt != nil { _ = keepCommandPanel(view.model, anchor: anchor, appearing: false) }
         fitBesideCommand(at: anchor)
         let (nextFrame, side) = placement(at: anchor)
         if KeptCommandPanel.shared.isShown { placeCommandPanel(at: anchor) }
@@ -170,7 +183,10 @@ extension CandidatePanel {
 
     func settleCommandPanel(opened: Bool) {
         let kept = KeptCommandPanel.shared
-        guard view.model.commandPanel != nil else { return kept.hide() }
+        guard view.model.commandPanel != nil else {
+            kept.readOn(in: view)
+            return kept.hide()
+        }
         kept.panel.alphaValue = alphaValue
         if opened, alphaValue > 0, let command = kept.frame { slideOut(from: command) }
     }
