@@ -26,7 +26,7 @@ final class CandidatePanel: NSPanel {
     let view: CandidateView
     private var pendingHide: DispatchWorkItem?
     private var hiddenPresentation: (alpha: CGFloat, ignoresMouseEvents: Bool)?
-    private var placed: (side: Side, anchor: NSRect)?
+    private(set) var placed: (side: Side, anchor: NSRect)?
 
     var isShowing: Bool { isVisible && pendingHide == nil }
 
@@ -100,7 +100,8 @@ final class CandidatePanel: NSPanel {
         pendingHide?.cancel()
         pendingHide = nil
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
-        view.minimumWidth = appearing || model.holdsOnlyChip ? 0 : frame.width
+        view.minimumWidth = keptWidth(for: model, appearing: appearing)
+        let opensBeside = keepCommandPanel(model, anchor: anchor, appearing: appearing)
         view.model = model
         view.motionShown(true)
         let (nextFrame, side) = placement(at: anchor)
@@ -119,6 +120,7 @@ final class CandidatePanel: NSPanel {
         }
         if appearing, restoreLostAlpha() { Self.log.fault("candidate box not on screen: alpha 0; made visible again") }
         if appearing, alphaValue > 0 { animateAppearance(from: side) }
+        settleCommandPanel(opened: opensBeside)
         Self.publishKeys?(false)
         onPresent?()
         if appearing { checkPresence() }
@@ -163,6 +165,7 @@ final class CandidatePanel: NSPanel {
     func hide() {
         guard isShowing else { return }
         placed = nil
+        KeptCommandPanel.shared.hide()
         view.minimumWidth = 0
         view.panelHidden()
         _ = CandidateView.chatLook?.mouse(view, nil)
@@ -347,13 +350,6 @@ final class CandidatePanel: NSPanel {
         let alpha = (window[kCGWindowAlpha as String] as? NSNumber).map { CGFloat($0.doubleValue) } ?? 1
         let top = NSScreen.screens.first?.frame.maxY ?? rect.maxY
         return .window(onScreen: onScreen, alpha: alpha, frame: NSRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height))
-    }
-
-    private func placement(at anchor: NSRect) -> (frame: NSRect, side: Side) {
-        let size = view.contentSize
-        let kept = placed.flatMap { Self.onTheSameLine($0.anchor, anchor) ? $0.side : nil }
-        let (origin, side) = Self.placement(for: size, anchor: anchor, textInset: view.textInset, keeping: kept)
-        return (NSRect(origin: origin, size: size), side)
     }
 
     static func placement(for size: NSSize, anchor rawAnchor: NSRect, textInset: CGFloat = CandidateView.Metrics.textInsetX,

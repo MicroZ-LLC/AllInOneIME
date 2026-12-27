@@ -14,6 +14,13 @@ You need something you copied a while ago.
 2. Type a few letters to filter, or choose with `↓`.
 3. Press `⏎` to put it in.
 
+## Use it in a command
+
+1. While you type a command, such as `@improve`, press `⌃V`. The list shows on the right, and what you typed stays in view.
+2. Choose with `↓` and press `⏎`. The item goes into the command.
+
+`Esc` closes the list alone. Typing on closes it too.
+
 ## Paste it clean
 
 1. Press `⌃V`. If an item has Markdown formatting or a link with tracking parameters, the bottom line says `⌥ remove formatting` or `⌥ remove tracking`.

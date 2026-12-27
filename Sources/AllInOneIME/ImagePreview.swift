@@ -64,7 +64,7 @@ final class ImagePreview {
         }
         if let index, let text = texts[index] { return applyText(text, row: index, panel: panel, screen: screen) }
         let state = ImagePreviewLayout.Panel(frame: panel.frame, hovered: index, chosen: nil, visible: screen.visibleFrame,
-                                             scale: screen.backingScaleFactor)
+                                             scale: screen.backingScaleFactor, command: KeptCommandPanel.shared.frame)
         var files: [Int: (file: URL, thumbnail: String)] = [:]
         let next = ImagePreviewLayout.shown(state, inset: CandidateView.Metrics.padding) { index in
             guard let path = Self.thumbnail(of: model, index), let kept = keptImage(path), let row = rowFrame(index, in: panel) else { return nil }

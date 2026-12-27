@@ -36,6 +36,10 @@ struct CandidatePanelLayoutTests {
         try LayoutChild.run("handoff")
     }
 
+    @Test func aListOpenedInACommandStandsBesideItAndTheCommandStaysPut() throws {
+        try LayoutChild.run("beside")
+    }
+
     @Test func aFooterOfOnlyItsDetailStillShows() throws {
         try LayoutChild.run("detail")
     }
@@ -963,6 +967,39 @@ private enum LayoutChild {
         }
     }
 
+    extension Layout {
+        static func beside() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared, anchor = high
+            var command = column(["Add to Reminders", "Translate"])
+            command.input = PanelModel.Input(text: "@reminder tomorrow at 3", caret: 23)
+            panel.show(command, anchor: anchor)
+            let alone = panel.frame
+            expect(!kept.isShown, "no list: one panel")
+
+            var quiet = command
+            (quiet.highlighted, quiet.footer) = (nil, "")
+            var list = column(["gamma", "beta"])
+            list.commandPanel = quiet
+            panel.show(list, anchor: anchor)
+            guard let stays = kept.frame else { return expect(false, "the command's panel is kept") }
+            expect(kept.panel.isVisible && kept.panel.view.model.input == command.input, "what was typed is still shown")
+            expect(stays.minX == alone.minX && stays.maxY == alone.maxY && stays.width == alone.width, "it didn't move: \(stays) / \(alone)")
+            expect(!panel.frame.intersects(stays), "the list isn't over it: \(panel.frame) / \(stays)")
+            expect(panel.view.model.rows.map(\.text) == ["gamma", "beta"], "the panel with the keys is the list")
+            let first = panel.frame
+            list.highlighted = 1
+            panel.show(list, anchor: anchor)
+            expect(panel.frame == first && kept.frame == stays, "choosing a row moves neither")
+            expect(panel.shows(list, anchor: anchor), "shown as it would be shown again")
+
+            panel.show(command, anchor: anchor)
+            expect(!kept.isShown && !kept.panel.isVisible && panel.frame == alone, "closed: the command where it was: \(panel.frame) / \(alone)")
+            panel.show(list, anchor: anchor)
+            panel.hide()
+            expect(!kept.isShown && !kept.panel.isVisible, "hidden: both go")
+        }
+    }
+
     @main struct LayoutMain {
         @MainActor static func main() {
             let scenario = CommandLine.arguments.dropFirst().first ?? ""
@@ -980,6 +1017,7 @@ private enum LayoutChild {
             case "conversation": Layout.conversation()
             case "handoff": Layout.handoff()
             case "detail": Layout.detail()
+            case "beside": Layout.beside()
             case "tall": Layout.tall()
             case "accessibility": Layout.accessibility()
             case "bars": Layout.bars()

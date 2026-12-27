@@ -18,10 +18,16 @@ extension ImagePreview {
         let count = panel.view.model.rows.count
         guard let row = rowFrame(index, in: panel) else { return hide() }
         var text: TextShown?
-        let frame = TextPreviewLayout.frame(panel: panel.frame, rowTop: row.maxY, visible: screen.visibleFrame) { width in
+        let measured: (CGFloat) -> CGSize = { width in
             let made = Self.preview(of: full, width: width)
             text = made
             return made.size
+        }
+        let frame: CGRect?
+        if let command = KeptCommandPanel.shared.frame {
+            frame = BesideLayout.preview(of: panel.frame, command: command, visible: screen.visibleFrame, size: measured)
+        } else {
+            frame = TextPreviewLayout.frame(panel: panel.frame, rowTop: row.maxY, visible: screen.visibleFrame, size: measured)
         }
         guard let frame, let text else {
             tell("row \(index + 1) of \(count): text, no room beside the panel")
