@@ -92,14 +92,13 @@ public struct KeyTapState: Sendable {
         let controlV = keyCode == Self.v && modifiers == CGEventFlags.maskControl.rawValue
         let chord = (wantsKeys || !noTextField) && isChord(keyCode, flags)
         guard wantsKeys || controlV || chord else {
-            passed(flags: flags)
+            keyWentOn(flags: flags)
             return .pass
         }
         guard mainBehind else { return .askMain }
         let commandV = keyCode == Self.v && modifiers == CGEventFlags.maskCommand.rawValue && !suggestionOnly
         guard controlV || commandV || chord || (modifiers == 0 && Self.panelKeys.contains(keyCode)) else {
-            if modifiers & CGEventFlags.maskCommand.rawValue != 0 { commandWentOn = true }
-            passed(flags: flags)
+            keyWentOn(flags: flags)
             return .pass
         }
         took(keyCode: keyCode)
@@ -114,6 +113,11 @@ public struct KeyTapState: Sendable {
         }
         passed(flags: flags)
         return .pass
+    }
+
+    private mutating func keyWentOn(flags: UInt64) {
+        if mainBehind, flags & CGEventFlags.maskCommand.rawValue != 0 { commandWentOn = true }
+        passed(flags: flags)
     }
 
     public mutating func passed(flags: UInt64) {

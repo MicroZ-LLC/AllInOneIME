@@ -1,3 +1,4 @@
+import Foundation
 import os
 
 public final class MainTurn: Sendable {
@@ -12,6 +13,7 @@ public final class MainTurn: Sendable {
         var leftAlone = false
     }
 
+    public let askedAt = ProcessInfo.processInfo.systemUptime
     private let state = OSAllocatedUnfairLock(initialState: State())
 
     public init() {}

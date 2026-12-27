@@ -116,7 +116,7 @@ final class KeyGuard {
         guard turn.begin() else { return false }
         let taken = answer(event, generation: generation)
         guard turn.end(taken: taken), !taken, KeyTapState.typesText(event), keyTap.state.withLock({ $0.mayTypeLate(generation) }) else { return taken }
-        (owner as? AllInOneIMEInputController)?.typeLate(event)
+        (owner as? AllInOneIMEInputController)?.typeLate(event, askedAt: turn.askedAt)
         return true
     }
 

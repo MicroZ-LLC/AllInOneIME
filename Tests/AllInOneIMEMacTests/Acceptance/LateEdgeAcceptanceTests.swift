@@ -41,4 +41,20 @@ struct LateEdgeAcceptanceTests {
         expectTyped("Say hel", "selected", in: report)
         expectTyped("Say hell", "alone", in: report)
     }
+
+    @Test func aLetterRefusedLateIsNotPutInOverWhatAClickSelectedSince() throws {
+        let report = try ControllerOffMainChild.run("tap-late-click")
+        for click in ["longAgo", "beforeTheLimit", "justNow"] { expectTyped("Say hel", click, in: report) }
+    }
+
+    @Test func aLetterRefusedLateIsTypedWithoutAClickSinceHoweverLongTheMainThreadWasHeld() throws {
+        let report = try ControllerOffMainChild.run("tap-late-no-click")
+        for click in ["none", "beforeTheLetter", "beforeTheLetterShort"] { expectTyped("Say hell", click, in: report) }
+    }
+
+    @Test func aLetterThatClosesTheSuggestionIsNotPutInOverWhatCommandASelectedSince() throws {
+        let report = try ControllerOffMainChild.run("tap-late-closing")
+        expectTyped("Say hel", "selected", in: report)
+        expectTyped("Say helb", "alone", in: report)
+    }
 }

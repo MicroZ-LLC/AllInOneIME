@@ -17,7 +17,7 @@ enum LateEdgeHarness {
             case "tap-late-doubled-suggestion": doubledThroughASuggestion()
             case "tap-late-function-key": functionKey()
             case "tap-late-select-all": beforeSelectAll()
-            default: exit(3)
+            default: LateClicks.run(way)
             }
         }
 
@@ -146,15 +146,16 @@ enum LateEdgeHarness {
                 afterASuggestion(l, typed: KeyOrder.typed, rest: KeyOrder.rest, way) { LateLetters.press([l], way) }
             }
             LateLetters.say("selected", refused) { way in
-                let text = afterASuggestion(l, typed: KeyOrder.typed, rest: KeyOrder.rest, way) { pressThenSelectAll() }
+                let text = afterASuggestion(l, typed: KeyOrder.typed, rest: KeyOrder.rest, way) { pressThenSelectAll(l) }
                 return log.count("selected") == 1 ? text : "\(text), ⌘A not left to the app"
             }
         }
 
-        static func pressThenSelectAll() {
-            let held = LateLetters.pressed, (letter, shortcut) = (l, selectAll)
+        static func pressThenSelectAll(_ letter: LatePress) {
+            let held = LateLetters.pressed, shortcut = selectAll
             onTheTap {
                 send(letter, handedOverAfter: 0)
+                if !keyTap.state.withLock({ $0.wantsKeys }) { log.add("closed") }
                 if !LateLetters.keptAtTap(shortcut) {
                     KeyOrder.page.selection = NSRange(location: 0, length: KeyOrder.page.document.length)
                     log.add("selected")
