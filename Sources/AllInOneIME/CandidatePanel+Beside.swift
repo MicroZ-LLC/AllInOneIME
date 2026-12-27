@@ -102,7 +102,9 @@ extension CandidateView {
         guard keptFooter != nil, let context = NSGraphicsContext.current?.cgContext else { return draw() }
         context.saveGState()
         context.setAlpha(alpha)
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
         draw()
+        context.endTransparencyLayer()
         context.restoreGState()
     }
 }
