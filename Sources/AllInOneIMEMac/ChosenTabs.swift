@@ -3,7 +3,6 @@ import Foundation
 
 public struct ChosenTabs<Tree: AccessibilityTree> {
     private static var levels: Int { 60 }
-    private static var depth: Int { 10 }
     private static var tab: String { "AXTabButton" }
 
     private let tree: Tree
@@ -18,7 +17,7 @@ public struct ChosenTabs<Tree: AccessibilityTree> {
     }
 
     public mutating func inWindow(_ window: Tree.Element) -> [Tree.Element] {
-        let tabs = chosen(under: window, depth: 0)
+        let tabs = chosen(under: window)
         return missedSome ? [] : onlyOne(of: tabs)
     }
 
@@ -43,12 +42,12 @@ public struct ChosenTabs<Tree: AccessibilityTree> {
 
     private mutating func chosen(beside element: Tree.Element, in parent: Tree.Element) -> [Tree.Element] {
         var tabs: [Tree.Element] = []
-        for child in children(of: parent) where !tree.same(child, element) { tabs += chosen(under: child, depth: 0) }
+        for child in children(of: parent) where !tree.same(child, element) { tabs += chosen(under: child) }
         return tabs
     }
 
-    private mutating func chosen(under element: Tree.Element, depth: Int) -> [Tree.Element] {
-        guard depth < Self.depth, !missedSome else { return [] }
+    private mutating func chosen(under element: Tree.Element) -> [Tree.Element] {
+        guard !missedSome else { return [] }
         guard elementsLeft > 0, !tree.timeUp else {
             missedSome = true
             return []
@@ -58,7 +57,7 @@ public struct ChosenTabs<Tree: AccessibilityTree> {
         if told[kAXSubroleAttribute] == Self.tab { return isChosen(element) ? [element] : [] }
         if told[kAXRoleAttribute] == webAreaRole { return [] }
         var tabs: [Tree.Element] = []
-        for child in children(of: element) { tabs += chosen(under: child, depth: depth + 1) }
+        for child in children(of: element) { tabs += chosen(under: child) }
         return tabs
     }
 

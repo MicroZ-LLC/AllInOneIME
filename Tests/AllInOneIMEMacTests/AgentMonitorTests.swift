@@ -71,6 +71,7 @@ struct AgentMonitorTests {
         let slack = "com.tinyspeck.slackmacgap opens slack://channel?team=T024BE7LD&id=D024BE91L"
         #expect(report["opened"] == "\(slack) field. com.apple.Notes window field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap window field. terminal.",
                 "Terminal is for a question of Claude's, an app that is gone and a place nobody knows; a chat still shown isn't opened anew: \(report)")
+        #expect(report["answeredSince"] == "com.apple.Notes window field.", "the panel knows it was answered, what was last polled doesn't: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
@@ -354,7 +355,8 @@ enum AgentMonitorHarness {
             }, load: { saved["agentSpots"] }, store: { saved["agentSpots"] = $0 }))
         }
 
-        static func open(_ ids: [String], with spots: AgentSpots) -> String {
+        static func open(_ ids: [String], with spots: AgentSpots,
+                         by going: @escaping @MainActor (AgentMonitor, String) -> Void = { $0.open($1) }) -> String {
             var terminal = host
             terminal.openTerminal = { _, _ in step("terminal.") }
             let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
@@ -362,7 +364,7 @@ enum AgentMonitorHarness {
             AgentReturnRound.wait {
                 _ = try? await monitor.list()
                 for (count, id) in ids.enumerated() {
-                    monitor.open(id)
+                    going(monitor, id)
                     while steps.withLock({ $0.filter { $0.hasSuffix(".") }.count }) == count { try? await Task.sleep(for: .milliseconds(5)) }
                 }
             }
@@ -390,6 +392,7 @@ enum AgentMonitorHarness {
             let spots = spots()
             mark(asked, in: spots)
             round.say("opened", open(ids, with: spots))
+            round.say("answeredSince", open(["aaaaaaa3"], with: spots) { $0.goBack(to: $1) })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))

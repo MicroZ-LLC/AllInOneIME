@@ -194,8 +194,8 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   a thread), Chrome 159, Safari, VS Code and TextEdit, also with the window minimized, hidden or in full screen; the other apps by
   code. When the tab or the window was closed, only the app comes to the front, with whatever it shows. In VS Code, Source
   Control's message box comes back without the caret if you chose another view in the side bar meanwhile. After a restart of the
-  input method the app is left, and in Slack the conversation. Without Accessibility only the app comes to the front, in Slack
-  too (by code).
+  input method the app is left, and in Slack the conversation. Without Accessibility only the app comes to the front; a Slack
+  conversation you asked in while the input method still had that permission opens too, without the caret being set (by code).
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open

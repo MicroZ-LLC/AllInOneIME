@@ -88,6 +88,18 @@ struct ChosenTabsTests {
         #expect(try Self.inPages(of: Self.editor, ["left"], elements: 5) == ["left"])
     }
 
+    @Test func aTabDeepInTheWindowCountsAsWell() {
+        let deep = (1...20).map { String(repeating: "  ", count: $0) + "AXGroup" }.joined(separator: "\n")
+        let tree = FixtureTree("""
+        AXWindow
+          AXRadioButton/AXTabButton id=shallow
+        \(deep)
+        \(String(repeating: "  ", count: 21))AXRadioButton/AXTabButton id=deep
+        """)
+        #expect(Self.inWindow(tree, ["shallow", "deep"]).isEmpty)
+        #expect(Self.inWindow(tree, ["deep"]) == ["deep"])
+    }
+
     @Test func theSameInAWindow() {
         #expect((1...7).allSatisfy { Self.inWindow(Self.browser, ["mail"], elements: $0).isEmpty })
         #expect(Self.inWindow(Self.browser, ["mail"], elements: 8) == ["mail"])
