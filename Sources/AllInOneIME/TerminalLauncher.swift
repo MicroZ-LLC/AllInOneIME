@@ -89,12 +89,11 @@ enum TerminalLauncher {
     private static func runWhenReady(_ script: URL, marker: URL) -> Bool {
         let terminalRunning = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Terminal").isEmpty == false
         let open = terminalRunning
-            ? ["tell application \"Terminal\"", "activate", "do script \"\"", "return id of front window", "end tell"]
+            ? ["tell application \"Terminal\"", "activate", "do script \"\"", "return {id of front window, tty of selected tab of front window}", "end tell"]
             : ["tell application \"Terminal\"", "activate",
                "repeat 50 times", "if (count of windows) > 0 then exit repeat", "delay 0.1", "end repeat",
-               "if (count of windows) = 0 then do script \"\"", "activate", "return id of front window", "end tell"]
-        guard let window = osascript(open), let windowID = Int(window) else { return false }
-        let tab = "selected tab of window id \(windowID)"
+               "if (count of windows) = 0 then do script \"\"", "activate", "return {id of front window, tty of selected tab of front window}", "end tell"]
+        guard let tab = osascript(open).flatMap(openedTab) else { return false }
         let started = Date()
         while Date().timeIntervalSince(started) < 8 {
             Thread.sleep(forTimeInterval: 0.2)
@@ -119,6 +118,13 @@ enum TerminalLauncher {
         for _ in 0..<50 where !FileManager.default.fileExists(atPath: marker.path) { Thread.sleep(forTimeInterval: 0.1) }
         if !FileManager.default.fileExists(atPath: marker.path) { log.error("Terminal didn't run the command in time") }
         return true
+    }
+
+    private static func openedTab(_ told: String) -> String? {
+        let parts = told.components(separatedBy: ", ")
+        guard let windowID = Int(parts[0]) else { return nil }
+        guard parts.count == 2, parts[1].hasPrefix("/dev/") else { return "(selected tab of window id \(windowID))" }
+        return "(first tab of window id \(windowID) whose tty is \"\(parts[1])\")"
     }
 
     private static func osascript(_ lines: [String]) -> String? {
