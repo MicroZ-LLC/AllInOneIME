@@ -27,5 +27,5 @@ struct AgentMonitorHost {
     }
     var now: @MainActor () -> Date = { Date() }
     var forgetsOldEvery: TimeInterval = 3600
-    var timeForResult: TimeInterval = 5
+    var timeForResult = AgentResultAtCaret.timeForResult
 }

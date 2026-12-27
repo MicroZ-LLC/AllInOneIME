@@ -134,6 +134,7 @@ struct AgentMonitorTests {
                 "Terminal opens for a prompt a newer look found answered: \(report)")
         #expect(report["boxGivenUp"] == "com.example.slow window app. com.example.slow : It timed out.",
                 "the result goes neither in its box nor beside the caret: \(report)")
+        #expect(report["toldLate"] == "", "a prompt a newer look found answered is told: \(report)")
     }
 
     @Test func theResultShownIsTheTasksAsItIsNow() throws {
@@ -815,11 +816,17 @@ enum AgentMonitorHarness {
             mark([("aaaaaaa1", AgentSpot(app: "com.apple.Notes")), ("aaaaaaa2", AgentSpot(app: slow))], in: spots)
             var terminal = host
             terminal.openTerminal = opensTerminal {}
+            var awaited = AgentWatch()
+            awaited.add(AgentWatch.Task(id: "aaaaaaa3", prompt: "ask"))
+            saved["agentWatch"] = try? JSONEncoder().encode(awaited)
             let monitor = AgentMonitor(host: terminal, keeper: keeper, spots: spots)
-            func finish(_ key: String, meanwhile: () -> Void) {
+            func whileHeld(_ meanwhile: () -> Void) {
                 round.wait { while !FileManager.default.fileExists(atPath: held) { try? await Task.sleep(for: .milliseconds(5)) } }
                 meanwhile()
                 touch("goOn")
+            }
+            func finish(_ key: String, meanwhile: () -> Void) {
+                whileHeld(meanwhile)
                 round.wait { while !steps.withLock({ $0.contains { $0.hasSuffix(".") } }) { try? await Task.sleep(for: .milliseconds(5)) } }
                 RunLoop.main.run(until: Date().addingTimeInterval(0.7))
                 round.say(key, (steps.withLock { $0 } + results.withLock { $0.filter { $0 != "closed" } }).joined(separator: " "))
@@ -841,6 +848,15 @@ enum AgentMonitorHarness {
             touch("hold")
             failures.withLock { $0.popLast() }?(true)
             finish("boxGivenUp") { keeper.letGo("aaaaaaa2") }
+            end([("aaaaaaa3", "blocked")])
+            touch("hold")
+            monitor.poll()
+            whileHeld {
+                end([("aaaaaaa3", "working")])
+                round.wait { _ = try? await monitor.list() }
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+            round.say("toldLate", titles)
         }
 
         static func terminalMeanwhile() {
