@@ -42,8 +42,13 @@ public struct IconLook: Equatable, Sendable {
         return PanelGround.layer(glass.color, glass.alpha, over: [panel]).first.map { Layer(color: $0, alpha: 1) } ?? glass
     }
 
+    private static func rows(dark: Bool, seesThrough: Bool) -> [RGB] {
+        let plain = PanelGround.behindText(dark: dark, seesThrough: seesThrough)
+        return plain + PanelGround.layer(PanelGround.gray(dark ? 1 : 0), dark ? PanelLight.hover.dark : PanelLight.hover.light, over: plain)
+    }
+
     public static func inPanel(_ color: IconToken.Color, dark: Bool, chosen: Bool, seesThrough: Bool, strong: Bool) -> IconLook {
-        guard chosen else { return IconLook(color, dark: dark, on: PanelGround.behindText(dark: dark, seesThrough: seesThrough), strong: strong) }
+        guard chosen else { return IconLook(color, dark: dark, on: rows(dark: dark, seesThrough: seesThrough), strong: strong) }
         let tile = dark ? glass(dark: false) : restingLightTile(seesThrough: seesThrough)
         return IconLook(color, dark: false, ground: tile, on: [PanelLight.chosenFill(dark: dark, strong: strong)], strong: strong)
     }

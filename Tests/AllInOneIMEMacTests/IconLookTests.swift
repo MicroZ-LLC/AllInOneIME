@@ -6,9 +6,12 @@ struct IconLookTests {
     private static let colors = (IconToken.Color.names + ["#000000", "#FFFFFF", "#FFEB3B", "#0A84FF"]).compactMap { IconToken.Color.named($0) }
 
     @Test(arguments: [true, false], [true, false]) func everyIconReadsOnItsTileInThePanel(dark: Bool, chosen: Bool) {
+        let hover = dark ? PanelLight.hover.dark : PanelLight.hover.light
         for (strong, color) in [true, false].flatMap({ strong in Self.colors.map { (strong, $0) } }) {
-            let backgrounds = chosen ? [PanelLight.chosenFill(dark: dark, strong: strong)] : PanelGround.behindText(dark: dark, seesThrough: true)
-            let look = IconLook.inPanel(color, dark: dark, chosen: chosen, seesThrough: true, strong: strong)
+            let plain = PanelGround.behindText(dark: dark, seesThrough: !strong)
+            let backgrounds = chosen ? [PanelLight.chosenFill(dark: dark, strong: strong)]
+                : plain + PanelGround.layer(PanelGround.gray(dark ? 1 : 0), hover, over: plain)
+            let look = IconLook.inPanel(color, dark: dark, chosen: chosen, seesThrough: !strong, strong: strong)
             for tile in PanelGround.layer(look.ground.color, look.ground.alpha, over: backgrounds) {
                 #expect(MagicKeyPalette.contrast(look.ink, tile) >= 3, "\(color) dark \(dark) chosen \(chosen) strong \(strong)")
             }
