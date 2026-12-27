@@ -15,7 +15,6 @@ public final class SettingsRingView: NSView {
     private static let picture = SettingsRing.picture()
     private static let easing = CAMediaTimingFunction(controlPoints: 0.32, 0.72, 0, 1)
     private static let calm = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
-    private static let font = NSFont.systemFont(ofSize: 12, weight: .medium)
 
     override public init(frame: NSRect) {
         super.init(frame: frame)
@@ -52,7 +51,7 @@ public final class SettingsRingView: NSView {
     public var isMoving: Bool { settling != nil || flow.animation(forKey: "turn") != nil }
 
     public static func openWidth(_ label: String) -> CGFloat {
-        SettingsRing.labelLead + size(of: label).width + SettingsRing.labelGap + SettingsRing.side
+        SettingsRing.labelLead + SettingsRingWord.size(label).width + SettingsRing.labelGap + SettingsRing.side
     }
 
     public static func size(for label: String) -> CGSize {
@@ -68,7 +67,7 @@ public final class SettingsRingView: NSView {
     public func show(_ label: String, dark: Bool, moves: Bool) {
         let scale = window?.backingScaleFactor ?? 2, appears = self.dark == nil
         self.moves = moves
-        guard text != label || self.dark != dark || self.scale != scale else { return moves ? () : still() }
+        guard text != label || self.dark != dark || self.scale != scale else { return stillUnlessMoving() }
         (text, self.dark, self.scale) = (label, dark, scale)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -76,6 +75,11 @@ public final class SettingsRingView: NSView {
         arrange()
         CATransaction.commit()
         if appears { flowForAWhile() }
+        stillUnlessMoving()
+    }
+
+    private func stillUnlessMoving() {
+        if !moves { still() }
     }
 
     public func open(_ open: Bool) {
@@ -112,7 +116,7 @@ public final class SettingsRingView: NSView {
         let ground = SettingsRing.pill(dark: dark)
         pill.backgroundColor = ground.color.cgColor(ground.alpha)
         label.contentsScale = scale
-        label.contents = Self.drawn(text, dark: dark).layerContents(forContentsScale: scale)
+        label.contents = SettingsRingWord.picture(text, dark: dark).layerContents(forContentsScale: scale)
         let look = NSImage.SymbolConfiguration(pointSize: SettingsRing.gear, weight: .medium)
         let symbol = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: nil)?.withSymbolConfiguration(look)
         gearShape.contentsScale = scale
@@ -135,7 +139,7 @@ public final class SettingsRingView: NSView {
         gearShape.frame = gear.bounds
         pill.position = CGPoint(x: middle.x + side / 2, y: middle.y)
         pill.cornerRadius = side / 2
-        let words = Self.size(of: text)
+        let words = SettingsRingWord.size(text)
         label.frame = CGRect(x: -(side + SettingsRing.labelGap + words.width), y: ((side - words.height) / 2).rounded(), width: words.width, height: words.height)
         stretch()
     }
@@ -191,22 +195,5 @@ public final class SettingsRingView: NSView {
 
     private static func angle(of layer: CALayer) -> CGFloat {
         (layer.presentation() ?? layer).value(forKeyPath: "transform.rotation.z") as? CGFloat ?? 0
-    }
-
-    private static func words(_ label: String, dark: Bool) -> NSAttributedString {
-        let ink = SettingsRing.ink(dark: dark).cgColor()
-        return NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: NSColor(cgColor: ink) ?? .labelColor])
-    }
-
-    private static func size(of label: String) -> CGSize {
-        let size = words(label, dark: true).size()
-        return CGSize(width: ceil(size.width), height: ceil(size.height))
-    }
-
-    private static func drawn(_ label: String, dark: Bool) -> NSImage {
-        NSImage(size: size(of: label), flipped: false) { _ in
-            words(label, dark: dark).draw(at: .zero)
-            return true
-        }
     }
 }

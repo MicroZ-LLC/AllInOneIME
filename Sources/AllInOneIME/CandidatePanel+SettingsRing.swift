@@ -13,6 +13,7 @@ extension CandidateView {
         guard shown, settingsFrame != nil else {
             if showsRing { needsDisplay = true }
             ringView?.removeFromSuperview()
+            hoveredSettings = false
             return
         }
         let ring = ringView ?? addRing()

@@ -45,7 +45,7 @@ public enum SettingsRing {
 
     static func ink(dark: Bool) -> PanelLight.RGB { PanelLight.RGB(hex: dark ? 0xECEBF4 : 0x24253A) }
 
-    static func pill(dark: Bool) -> (color: PanelLight.RGB, alpha: Double) { (PanelGround.gray(1), dark ? 0.08 : 0.6) }
+    static func pill(dark: Bool) -> (color: PanelLight.RGB, alpha: Double) { (PanelGround.gray(dark ? 0.19 : 0.985), 0.95) }
 
     static func metal(dark: Bool) -> [PanelLight.RGB] {
         (dark ? [0xE6E6EC, 0xC4C4CC, 0x9A9AA4, 0xD8D8DF, 0xA2A2AC] : [0x7D7E92, 0x5C5D70, 0x4B4C60, 0x77788C, 0x3D3E50]).map { PanelLight.RGB(hex: $0) }
