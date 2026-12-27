@@ -26,6 +26,7 @@ final class AgentReturnKeeper {
     private var caretsToPlace: [PutIn] = []
     private var looking: Task<Void, Never>?
     private var lookingAgain: Task<Void, Never>?
+    private var looksUntold = 0
     private var putting: (id: String, writing: Task<(AgentFieldReaders.Writing, hasFocus: Bool), Never>)?
     private var timer: Timer?
     private var keysTyped = 0
@@ -254,9 +255,12 @@ final class AgentReturnKeeper {
         let start = ProcessInfo.processInfo.systemUptime
         guard !readers.secureInput() else { return lookAgainSoon() }
         let (writing, hasFocus) = await write(draft, in: seen, at: start)
+        looksUntold = writing == .untold ? looksUntold + 1 : 0
         switch writing {
         case .notNow: return lookAgainSoon()
-        case .untold: return
+        case .untold:
+            if looksUntold < Self.mostLooksUntold { lookAgainSoon() }
+            return
         case .overtaken where holds(draft.id):
             letGo(draft.id)
             return overtaken(draft.id)
@@ -284,6 +288,7 @@ final class AgentReturnKeeper {
     }
 
     static let quiet: TimeInterval = 0.5
+    private static let mostLooksUntold = 10
 
     private func lookAgainSoon() {
         guard lookingAgain == nil else { return }

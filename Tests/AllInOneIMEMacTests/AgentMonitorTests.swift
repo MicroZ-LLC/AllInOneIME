@@ -97,6 +97,7 @@ struct AgentMonitorTests {
                 "Terminal opens over what the user went on to: \(report)")
         #expect(report["asksUnderway"] == "com.example.wandering window app. terminal." && report["timedOut"] == nil,
                 "a prompt waits until the field is found: \(report)")
+        #expect(report["looksAtOnce"] == "1", "an older look can be answered after a newer one: \(report)")
         #expect(report["stillWatching"] == "0", "clicks are still listened to once the way back is over: \(report)")
     }
 
@@ -591,10 +592,18 @@ enum AgentMonitorHarness {
             fail("failedLate") { spots.goBack(to: "aaaaaaa2") { _ in } }
             fail("failedUnnoticed") { press(1) }
             steps.withLock { $0 = [] }
-            spots.goBack(to: "aaaaaaa4", onLeaving: { AgentSpots.Found(asksInTerminal: true) }) { _ in step("terminal.") }
+            let (finds, looking, atOnce) = (Locked(initialState: [nil, true]), Locked(initialState: 0), Locked(initialState: 0))
+            spots.goBack(to: "aaaaaaa4", looking: { _ in
+                let count = looking.withLock { $0 += 1; return $0 }
+                atOnce.withLock { $0 = max($0, count) }
+                try? await Task.sleep(for: .milliseconds(50))
+                looking.withLock { $0 -= 1 }
+                return AgentSpots.Found(asksInTerminal: finds.withLock { $0.popLast() ?? nil })
+            }, otherwise: { _ in step("terminal.") })
             AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
             AgentReturnRound.say("asksUnderway", steps.withLock { $0.joined(separator: " ") })
-            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            AgentReturnRound.say("looksAtOnce", atOnce.withLock { $0 })
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 
@@ -970,7 +979,7 @@ enum AgentMonitorHarness {
             round.wait { for _ in 0..<3 { await open.look() } }
             round.say("whenNobodyCanTell", "\(free.text("A")): \(open.holds("aaaaaaa2") ? "held" : "let go")")
             try? FileManager.default.moveItem(at: aside, to: unanswered)
-            round.wait { for _ in 0..<3 { await open.look() } }
+            round.wait { while free.text("A").isEmpty { try? await Task.sleep(for: .milliseconds(20)) } }
             round.say("whenNotAnswered", free.text("A"))
             guard let (late, full, unreachable) = whileFull("aaaaaaa3"), install("#!/bin/sh\nexit 1\n") else { return round.say("place", "none") }
             now = Date().addingTimeInterval(25 * 3600)

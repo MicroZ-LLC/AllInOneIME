@@ -124,7 +124,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func open(_ id: String, asksInTerminal: Bool) {
         guard asksInTerminal, let spots else { return goBack(to: id) }
         spots.goElsewhere { visit in
-            let session = await self.current(id, by: self.deadline)?.session
+            let session = await self.current(id, by: ProcessInfo.processInfo.systemUptime + self.host.timeForResult)?.session
             guard !visit.isOver else { return }
             guard session?.progress.isAnsweredInTerminal ?? true else { return self.goBack(to: id) }
             await self.openInTerminal(id, on: visit, as: session)
@@ -137,16 +137,9 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func goBack(to id: String) {
         guard let spots else { return openInTerminal(id) }
-        let onLeaving = Task { await look(at: id, by: deadline) }
-        let onArrival: AgentSpots.Look = {
-            let deadline = self.deadline
-            _ = await onLeaving.value
-            return await self.look(at: id, by: deadline)
-        }
-        spots.goBack(to: id, onLeaving: { await onLeaving.value }, onArrival: onArrival) { await self.openInTerminal(id, on: $0) }
+        let timeForResult = host.timeForResult
+        spots.goBack(to: id, looking: { await self.look(at: id, by: $0 + timeForResult) }, otherwise: { await self.openInTerminal(id, on: $0) })
     }
-
-    private var deadline: TimeInterval { ProcessInfo.processInfo.systemUptime + host.timeForResult }
 
     private func look(at id: String, by deadline: TimeInterval) async -> AgentSpots.Found {
         let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
