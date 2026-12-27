@@ -188,6 +188,31 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   Accessibility which chat a box belongs to. It is put there only while the box is empty, and never sent. A task asked in a
   thread comes back to that thread. Elsewhere (Slack's search and a message being edited too), and without Accessibility, a
   notification says the task is done (by code; writing to Slack's box from behind was tried in Slack 4.53).
+- **Going back to where a background `@agent` task was asked** (a click on it in the menu bar panel, or `⏎` in `@tasks`) works
+  from every app, as far as the app lets the input method see. The app comes to the front, then through Accessibility the same
+  window, its tab and the text field, when they are still there. In Slack the conversation or thread opens, with the caret in
+  its box. In browsers and the other chat apps it stops at the window and its tab: they don't tell whose chat a box belongs to.
+  Chrome and Safari then put the caret back into the page's box themselves. Run on screen on 2026-12-26 in Slack (direct
+  messages and a thread), Chrome 159, Safari, VS Code and TextEdit, also with the window minimized, hidden or in full screen;
+  the other apps by code. When the tab or the window was closed, only the app comes to the front, with whatever it shows. A tab
+  is chosen again only where the window is named after it (a browser's tabs) or, inside a page, what holds the text field is (a
+  file's tab in VS Code); any other tab is left as it is, so Source Control's message box in VS Code doesn't come back if you
+  chose another view in the side bar meanwhile (by code). If Slack's box went to another conversation between typing `@agent`
+  and `⏎`, only Slack's window comes to the front. After a restart of the input method the app is left, and in Slack the
+  conversation. Without Accessibility only the app comes to the front; a Slack conversation you asked in while the input method
+  still had that permission opens too, without the caret being set (by code).
+- **The result beside the caret** once you are back at a finished task's place: in every app where AllInOneIME types, when a
+  text field has the caret. It shows as soon as Claude Code says the task is done, after a few seconds at most, and not when
+  you typed or clicked meanwhile, when a password is asked for, or when the result went back into its Slack box by itself or
+  still waits for that box. When the input method could tell the Slack chat you asked in, it shows only there. Otherwise, as
+  when a window or file is closed or an app doesn't tell its chats apart, it shows wherever the caret is in that app; nothing
+  goes in before you press a key.
+  `⏎` and `Tab` put it in the way text from the clipboard history goes in. In a terminal several lines are pasted, so that
+  nothing runs by itself. Run on screen on 2026-12-27 in TextEdit, Chrome 159, VS Code and Slack (a direct message and a thread,
+  where the result went into its box and no small box showed), and in TextEdit and Slack after a restart of the input method too;
+  in Teams (its web page in Chrome) and Lark 8.12.7 with the same chat still open. The other apps by code. In Teams and Lark another
+  chat opened meanwhile stays open: the small box shows there. A page that puts another text field in the place of the one you asked in, as a web chat may when you
+  open another chat, gets the small box at that field: look where you are before you press `⏎`.
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open
