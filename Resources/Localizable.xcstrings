@@ -29485,53 +29485,6 @@
         }
       }
     },
-    "Only some counts or conversations' languages are kept" : {
-      "comment" : "只记着一些次数或对话里用的语言",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur einige Zählungen oder die Sprachen von Unterhaltungen sind gespeichert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo se guardan algunos recuentos o los idiomas de las conversaciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seuls quelques compteurs ou les langues des conversations sont conservés"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "いくつかの回数または会話で使った言語だけを保存しています"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "일부 횟수나 대화에서 쓴 언어만 저장되어 있습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Só algumas contagens ou os idiomas das conversas estão guardados"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只記著一些次數或對話裡用的語言"
-          }
-        }
-      }
-    },
     "Nothing loaded: " : {
       "comment" : "没有加载：",
       "localizations" : {
@@ -30520,6 +30473,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還差一步：把 AllInOneIME 加入輸入法"
+          }
+        }
+      }
+    },
+    "Only some counts or conversations' languages are kept" : {
+      "comment" : "只记着一些次数或对话里用的语言",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur einige Zählungen oder die Sprachen von Unterhaltungen sind gespeichert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se guardan algunos recuentos o los idiomas de las conversaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls quelques compteurs ou les langues des conversations sont conservés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いくつかの回数または会話で使った言語だけを保存しています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 횟수나 대화에서 쓴 언어만 저장되어 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só algumas contagens ou os idiomas das conversas estão guardados"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只記著一些次數或對話裡用的語言"
           }
         }
       }
