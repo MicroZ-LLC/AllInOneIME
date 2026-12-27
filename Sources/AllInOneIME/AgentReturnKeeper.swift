@@ -12,7 +12,8 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
-    var isStillTheLastWord: @MainActor (_ id: String) async -> Bool = { _ in true }
+    var asksIfTheLastWord: @MainActor (_ id: String) -> (@Sendable () -> Bool?)? = { _ in nil }
+    var overtaken: @MainActor (_ id: String) -> Void = { _ in }
     private(set) var shown: [String: AgentTaskReturn] = [:] {
         didSet {
             if shown != oldValue { NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: self) }
@@ -21,11 +22,12 @@ final class AgentReturnKeeper {
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
     private var asked: [String: Asked] = [:]
-    private var hidden: [String: Redaction] = [:]
     private var repliesAsTold: [String: String] = [:]
     private var caretsToPlace: [PutIn] = []
     private var looking: Task<Void, Never>?
     private var lookingAgain: Task<Void, Never>?
+    private var looksUntold = 0
+    private var putting: (id: String, writing: Task<(AgentFieldReaders.Writing, hasFocus: Bool), Never>)?
     private var timer: Timer?
     private var keysTyped = 0
     private var lastReturn = -TimeInterval.infinity
@@ -94,14 +96,12 @@ final class AgentReturnKeeper {
 
     func letGo(_ id: String) {
         returns.letGo(id)
+        if putting?.id == id { putting?.writing.cancel() }
         (fields[id], repliesAsTold[id], shown[id]) = (nil, nil, nil)
     }
 
-    func show(_ hidden: Redaction, inReplyOf id: String) { self.hidden[id] = hidden }
-
     func ended(_ id: String, reply: String?, succeeded: Bool) async -> Outcome {
-        let hidden = hidden.removeValue(forKey: id)
-        guard returns.ended(id, reply: reply.map { hidden?.restore($0) ?? $0 }, succeeded: succeeded) else {
+        guard returns.ended(id, reply: reply.map { AgentSpots.shared.restore($0, of: id) }, succeeded: succeeded) else {
             forgetOthers()
             return .notKept
         }
@@ -253,13 +253,20 @@ final class AgentReturnKeeper {
             return
         }
         let start = ProcessInfo.processInfo.systemUptime
-        guard await isStillTheLastWord(draft.id) else { return letGo(draft.id) }
         guard !readers.secureInput() else { return lookAgainSoon() }
-        let access = readers
-        let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
-            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
-        }.value
-        guard writing != .notNow else { return lookAgainSoon() }
+        let (writing, hasFocus) = await write(draft, in: seen, at: start)
+        looksUntold = writing == .untold ? looksUntold + 1 : 0
+        switch writing {
+        case .notNow: return lookAgainSoon()
+        case .untold:
+            if looksUntold < Self.mostLooksUntold { lookAgainSoon() }
+            return
+        case .overtaken where holds(draft.id):
+            letGo(draft.id)
+            return overtaken(draft.id)
+        case .overtaken: return
+        case .taken, .refused: break
+        }
         let wrote = writing == .taken
         returns.put(draft, wrote: wrote, seen: false)
         if wrote {
@@ -269,7 +276,19 @@ final class AgentReturnKeeper {
         log.notice("task \(draft.id, privacy: .public): its result \(wrote ? "put in its box" : "not taken by its box", privacy: .public) (\(draft.text.count, privacy: .public) chars, \(told.inFront ? "in front" : "behind", privacy: .public), \(self.returns.isPut(draft.id) ? "seen there" : "not seen there", privacy: .public))")
     }
 
+    private func write(_ draft: AgentReturns.Draft, in seen: Seen, at start: TimeInterval) async -> (AgentFieldReaders.Writing, hasFocus: Bool) {
+        let (access, isTheLastWord) = (readers, asksIfTheLastWord(draft.id))
+        let writing = Task.detached(priority: .userInitiated) {
+            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start, asking: isTheLastWord),
+             hasFocus: access.hasFocus(seen.field, in: seen.told.app))
+        }
+        putting = (draft.id, writing)
+        defer { putting = nil }
+        return await writing.value
+    }
+
     static let quiet: TimeInterval = 0.5
+    private static let mostLooksUntold = 10
 
     private func lookAgainSoon() {
         guard lookingAgain == nil else { return }
@@ -319,7 +338,6 @@ final class AgentReturnKeeper {
         fields = fields.filter { returns.ids.contains($0.key) }
         asked = asked.filter { returns.ids.contains($0.value.id ?? $0.key) }
         repliesAsTold = repliesAsTold.filter { returns.ids.contains($0.key) }
-        hidden = hidden.filter { returns.ids.contains($0.key) }
         caretsToPlace.removeAll { !fields.values.contains($0.field) }
         guard returns.isEmpty else { return }
         timer?.invalidate()

@@ -12,7 +12,6 @@ struct AgentFieldReaders: Sendable {
     var end: @Sendable (FieldIdentity, _ told: Int) -> Int = { AgentFieldAccess.end(of: $0, told: $1) }
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
     var frontmost: @MainActor () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
-    var isInFront: @Sendable (_ app: String) -> Bool = { AgentSpotAccess.isInFront($0) }
     var composing: @MainActor () -> Bool = {
         AllInOneIMEInputController.activeController?.composer.isComposing == true || DraftKeeper.shared.keepsDraftOfAppInFront
     }
@@ -20,21 +19,35 @@ struct AgentFieldReaders: Sendable {
         AllInOneIMEInputController.activeController?.composer.isComposing == true || CandidatePanel.shared.isShowing
     }
     var secureInput: @MainActor () -> Bool = { SecureInput.isOn }
-    var usedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.wasLastUsed([.button, .key], within: $0) }
-    var pressedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.wasLastUsed([.press, .key], within: $0) }
+    var usedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.used([.button, .key], within: $0) }
+    var pressedWithin: @Sendable (_ seconds: TimeInterval) -> Bool = { RecentInput.shared.used([.press, .key], within: $0) }
     var now: @MainActor () -> Date = { Date() }
     var filled: @MainActor () -> Void = { AllInOneIMEInputController.activeController?.received(.textPutInWithoutKey) }
 
     func hasFocus(_ field: FieldIdentity, in app: String) -> Bool { focused(app) == field }
 
-    enum Writing { case taken, refused, notNow }
+    enum Writing { case taken, refused, notNow, untold, overtaken }
 
-    func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) -> Writing {
-        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }),
-              !(seen.inFront || isInFront(seen.app)) || !wasUsed(since: start) else { return .notNow }
+    func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval,
+                     asking isTheLastWord: (@Sendable () -> Bool?)? = nil) -> Writing {
+        func isEmpty(_ text: String?) -> Bool { text.map(AgentField.isEmpty) == true }
+        func isFreeInItsChat() -> Bool {
+            guard let now = read(field, seen.app, seen.inFront) else { return false }
+            return now.place == seen.place && now.pane == seen.pane && !now.secure && isEmpty(now.text)
+        }
+        guard isFreeInItsChat() else { return .notNow }
+        let asked = ProcessInfo.processInfo.systemUptime
+        if let isTheLastWord {
+            guard let answer = isTheLastWord() else { return .untold }
+            guard answer else { return .overtaken }
+            guard isFreeInItsChat() else { return .notNow }
+        }
+        guard isEmpty(text(field)), !wasUsed(since: start), !Task.isCancelled else { return .notNow }
+        guard isTheLastWord == nil || ProcessInfo.processInfo.systemUptime - asked < Self.answerStaysTrue else { return .untold }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
+
+    static let answerStaysTrue: TimeInterval = 0.5
 
     func wasUsed(since start: TimeInterval) -> Bool { usedWithin(ProcessInfo.processInfo.systemUptime - start) }
 

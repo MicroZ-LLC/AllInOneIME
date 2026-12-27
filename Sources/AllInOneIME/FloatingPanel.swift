@@ -57,7 +57,7 @@ struct DashboardSources {
         -> [String: AgentReplyCache.Read]
     var monitorWatching: @MainActor () -> Bool
     var prompt: @MainActor (_ id: String) -> String?
-    var openAgent: @MainActor (_ id: String) -> Void
+    var openAgent: @MainActor (_ task: AgentTaskRow) -> Void
     var openAgentInTerminal: @MainActor (_ id: String) -> Void = { AgentMonitor.shared.openInTerminal($0) }
     var returns: @MainActor (_ id: String) -> AgentTaskReturn? = { AgentReturnKeeper.shared.shown[$0] }
     var askedIn: @MainActor (_ id: String) -> String? = { AgentSpots.shared.app(of: $0) }
@@ -106,7 +106,7 @@ struct DashboardSources {
             },
             monitorWatching: { AgentMonitor.shared.isWatching },
             prompt: { AgentMonitor.shared.prompt(for: $0) },
-            openAgent: { AgentMonitor.shared.goBack(to: $0) },
+            openAgent: { AgentMonitor.shared.open($0.id, asksInTerminal: $0.progress.isAnsweredInTerminal) },
             defaults: Platform.current.defaults,
             now: { Date() })
     }

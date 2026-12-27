@@ -73,7 +73,7 @@ final class PanelStandIns {
             },
             monitorWatching: { self.monitorWatching },
             prompt: { _ in nil },
-            openAgent: { self.openedAgents.append($0) },
+            openAgent: { self.openedAgents.append($0.id) },
             defaults: defaults,
             now: { self.now })
         sources.openAgentInTerminal = { self.openedInTerminal.append($0) }
