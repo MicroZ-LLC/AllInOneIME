@@ -14,6 +14,7 @@ public final class SettingsRingView: NSView {
     public private(set) var reach: CGFloat = 0 { didSet { if reach != oldValue { reachChanged?() } } }
     public var reachChanged: (@MainActor () -> Void)?
     private var following: CADisplayLink?
+    private var arriving: DispatchWorkItem?
 
     private static let pictures = (dark: SettingsRing.picture(SettingsRing.flashColor(dark: true)),
                                    light: SettingsRing.picture(SettingsRing.flashColor(dark: false)))
@@ -109,18 +110,23 @@ public final class SettingsRingView: NSView {
         let link = displayLink(target: self, selector: #selector(pillMoved))
         following = link
         link.add(to: .main, forMode: .common)
-        DispatchQueue.main.asyncAfter(deadline: .now() + SettingsRing.opening) { [weak self, weak link] in
-            guard let self, let link, self.following === link else { return }
-            self.stopFollowing()
-            self.reach = self.fullReach
-        }
+        let arrival = DispatchWorkItem { [weak self] in self?.pillArrived() }
+        arriving = arrival
+        DispatchQueue.main.asyncAfter(deadline: .now() + SettingsRing.opening, execute: arrival)
     }
 
     @objc private func pillMoved(_ link: CADisplayLink) {
         reach = max((pill.presentation() ?? pill).bounds.width - SettingsRing.side, 0)
     }
 
+    private func pillArrived() {
+        stopFollowing()
+        reach = fullReach
+    }
+
     private func stopFollowing() {
+        arriving?.cancel()
+        arriving = nil
         following?.invalidate()
         following = nil
     }
