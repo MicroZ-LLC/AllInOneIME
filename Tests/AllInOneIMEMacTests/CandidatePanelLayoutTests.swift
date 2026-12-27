@@ -1050,7 +1050,7 @@ private enum LayoutChild {
             panel.show(list, anchor: middle)
             expect(!kept.isShown, "back to where they don't both fit: the list alone")
             panel.show(list, anchor: top)
-            kept.giveWay(at: KeptCommandPanel.Place(anchor: top, visible: screen.insetBy(dx: 0, dy: 100)))
+            kept.giveWay(at: KeptCommandPanel.Place(anchor: top, visible: screen.insetBy(dx: 0, dy: 100), command: command, rows: 2))
             expect(!kept.isShown, "set up: alone, as on a smaller display")
             NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
             RunLoop.main.run(until: Date().addingTimeInterval(1))
@@ -1063,6 +1063,13 @@ private enum LayoutChild {
             expect(kept.panel.view.screenHeight == screen.height && kept.frame == commandPlaced, "the command is as tall as this display lets it")
             expect(panel.frame == placed, "the display shrank under the list: back on it whole: \(panel.frame) / \(placed)")
             panel.show(list, anchor: middle)
+            list.commandPanel = column(["Translate"])
+            expect(!panel.shows(list, anchor: middle), "the command changed: to be shown again")
+            panel.show(list, anchor: middle)
+            expect(kept.frame.map { !$0.intersects(panel.frame) } ?? false, "the command got shorter where the caret was: it is back")
+            list.commandPanel = command
+            panel.show(list, anchor: middle)
+            expect(!kept.isShown, "as tall as before: the list alone")
             panel.hide()
             expect(kept.gaveWayAt == nil && kept.panel.view.model == PanelModel(), "hidden while it stood alone: nothing typed is kept")
         }
