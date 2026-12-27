@@ -15,7 +15,7 @@ extension FloatingPanel {
 
     func open(_ task: AgentTaskRow) {
         sources.openAgent(task)
-        if task.goesBack { closeDropDown() }
+        if task.askedIn != nil { closeDropDown() }
     }
 
     func openInTerminal(_ task: AgentTaskRow) {

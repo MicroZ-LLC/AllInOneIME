@@ -211,11 +211,14 @@ final class AgentSpots {
             Task.detached(priority: .userInitiated) {
                 let reached = await goBack(spot, visit) { isInField in
                     guard isInField || spot.pane == .unknown else { return }
-                    let task = Task {
-                        guard !visit.isOver else { return }
-                        await showResult(resultNow, spot, visit)
+                    showing.withLock { shown in
+                        let before = shown
+                        shown = Task {
+                            await before?.value
+                            guard !visit.isOver else { return }
+                            await showResult(resultNow, spot, visit)
+                        }
                     }
-                    showing.withLock { $0 = task }
                 }
                 await showing.withLock { $0 }?.value
                 await leaving.value

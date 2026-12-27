@@ -30,14 +30,16 @@ struct AgentFieldReaders: Sendable {
 
     func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval,
                      asking isTheLastWord: (@Sendable () -> Bool?)? = nil) -> Writing {
+        func isEmpty(_ text: String?) -> Bool { text.map(AgentField.isEmpty) == true }
+        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
+              isEmpty(now.text) else { return .notNow }
         let asked = ProcessInfo.processInfo.systemUptime
         if let isTheLastWord {
             guard let answer = isTheLastWord() else { return .untold }
             guard answer else { return .overtaken }
         }
-        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }), !wasUsed(since: start), !Task.isCancelled,
-              isTheLastWord == nil || ProcessInfo.processInfo.systemUptime - asked < Self.answerStaysTrue else { return .notNow }
+        guard isEmpty(text(field)), !wasUsed(since: start), !Task.isCancelled else { return .notNow }
+        guard isTheLastWord == nil || ProcessInfo.processInfo.systemUptime - asked < Self.answerStaysTrue else { return .untold }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 

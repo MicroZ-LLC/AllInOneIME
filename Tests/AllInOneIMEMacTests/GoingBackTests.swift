@@ -89,16 +89,16 @@ struct GoingBackTests {
         #expect(app.steps == ["raise window", "press mail", "press notes", "focus"])
     }
 
-    @Test func itSaysOnceThatItIsThereBeforeItKeepsTheFocus() async {
+    @Test func itSaysThatItIsThereBeforeItKeepsTheFocusAndEachTimeItGotItBack() async {
         let app = App()
         app.losesFocusAt = [2]
         #expect(await app.goBack(timeToKeep: 5) == .field)
-        #expect(app.arrivals.map(\.asks) == [1] && (app.arrivals.first?.time ?? 5) < 1 && app.asks == 2)
+        #expect(app.arrivals.map(\.asks) == [1, 2] && (app.arrivals.first?.time ?? 5) < 1 && app.asks == 2)
         let (window, gone) = (App(), App())
         gone.stillThere = false
         #expect(await window.goBack(timeForField: 0) == .window)
         #expect(await gone.goBack() == .window)
-        #expect([app, window, gone].map { $0.arrivals.map(\.isInField) } == [[true], [false], [false]])
+        #expect([app, window, gone].map { $0.arrivals.map(\.isInField) } == [[true, true], [false], [false]])
     }
 
     @Test func whatIsNotReachedOrLeftAgainIsNotArrivedAt() async {
