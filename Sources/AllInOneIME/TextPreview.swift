@@ -18,10 +18,16 @@ extension ImagePreview {
         let count = panel.view.model.rows.count
         guard let row = rowFrame(index, in: panel) else { return hide() }
         var text: TextShown?
-        let frame = TextPreviewLayout.frame(panel: panel.frame, rowTop: row.maxY, visible: screen.visibleFrame) { width in
+        let measured: (CGFloat) -> CGSize = { width in
             let made = Self.preview(of: full, width: width)
             text = made
             return made.size
+        }
+        let frame: CGRect?
+        if let kept = KeptCommandPanel.shared.kept {
+            frame = BesideLayout.preview(of: panel.frame, beside: kept, visible: screen.visibleFrame, size: measured)
+        } else {
+            frame = TextPreviewLayout.frame(panel: panel.frame, rowTop: row.maxY, visible: screen.visibleFrame, size: measured)
         }
         guard let frame, let text else {
             tell("row \(index + 1) of \(count): text, no room beside the panel")
@@ -30,8 +36,8 @@ extension ImagePreview {
         let appearing = shown == nil && textShown == nil
         (shown, textShown) = (nil, (index, frame))
         view.show(text: text)
-        tell("row \(index + 1) of \(count): text, \(text.fitted.lines) lines drawn\(text.fitted.cut ? ", cut" : ""), on the panel's "
-             + "\(frame.minX >= panel.frame.maxX ? "right" : "left") at \(Int(frame.width)) × \(Int(frame.height)) pt")
+        tell("row \(index + 1) of \(count): text, \(text.fitted.lines) lines drawn\(text.fitted.cut ? ", cut" : ""), "
+             + "\(BesideLayout.direction(of: frame, from: panel.frame)) at \(Int(frame.width)) × \(Int(frame.height)) pt")
         place(frame, beside: panel, appearing: appearing)
     }
 
