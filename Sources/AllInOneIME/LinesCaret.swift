@@ -45,9 +45,9 @@ struct LinesCaret {
         let started = ProcessInfo.processInfo.systemUptime
         if UserDefaults.standard.bool(forKey: "linesTrace") { trace(since: started) }
         Task { @MainActor in
-            let ending = await ending(since: started)
+            let result = await ending(since: started)
             let waited = Int((ProcessInfo.processInfo.systemUptime - started) * 1000)
-            log.notice("text with line breaks: \(ending.rawValue, privacy: .public) (\(waited, privacy: .public) ms)")
+            log.notice("text with line breaks: \(result.rawValue, privacy: .public) (\(waited, privacy: .public) ms)")
         }
     }
 
