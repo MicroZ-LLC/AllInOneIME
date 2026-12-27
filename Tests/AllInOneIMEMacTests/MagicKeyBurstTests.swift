@@ -3,13 +3,16 @@ import Testing
 @testable import AllInOneIMEMac
 
 struct MagicKeyBurstTests {
-    static func key(_ left: CGFloat, width: CGFloat = 52) -> MagicKeyBurst.Key {
-        MagicKeyBurst.Key(cap: CGRect(x: left, y: 7, width: width, height: 52),
+    static let side = MagicKeyLayout.cardKeyHeight
+    static let edge = MagicKeyLayout.platePadding
+
+    static func key(_ left: CGFloat, width: CGFloat = side) -> MagicKeyBurst.Key {
+        MagicKeyBurst.Key(cap: CGRect(x: left, y: edge, width: width, height: side),
                           legend: CGPath(ellipseIn: CGRect(x: -10, y: -6, width: 20, height: 12), transform: nil))
     }
 
-    static var single: [MagicKeyBurst.Key] { [key(7)] }
-    static var chord: [MagicKeyBurst.Key] { [key(7), key(67, width: 156)] }
+    static var single: [MagicKeyBurst.Key] { [key(edge)] }
+    static var chord: [MagicKeyBurst.Key] { [key(edge), key(edge + side + 8, width: side * 3)] }
 
     static func burst(from old: [MagicKeyBurst.Key] = single, to new: [MagicKeyBurst.Key] = single, changed: Bool = false, calm: Bool = false,
                       effect: MagicKeyBurst.Effect = .stardust) -> MagicKeyBurst {
