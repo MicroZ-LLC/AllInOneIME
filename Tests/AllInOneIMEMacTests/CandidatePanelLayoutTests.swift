@@ -1100,6 +1100,11 @@ private enum LayoutChild {
             expect(kept.isShown && kept.panel.view.rowsShift == read, "a conversation read back: it stays there: \(kept.panel.view.rowsShift) / \(read)")
             panel.show(talk, anchor: high)
             expect(panel.view.rowsShift == read && read < panel.view.overflow, "closed: still there: \(panel.view.rowsShift) / \(read)")
+            panel.show(list, anchor: high)
+            kept.panel.view.scrollRows(by: -100)
+            let further = kept.panel.view.rowsShift
+            panel.show(talk, anchor: high)
+            expect(further < read && panel.view.rowsShift == further, "read further beside the list, then closed: there: \(panel.view.rowsShift) / \(further)")
             panel.hide()
         }
 

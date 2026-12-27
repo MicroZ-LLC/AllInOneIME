@@ -60,12 +60,13 @@ final class KeptCommandPanel {
     }
 
     func readOn(in view: CandidateView) {
-        guard let readBackTo, view.model == replaced else { return }
-        view.scrollRows(to: readBackTo)
+        guard let scrolled = panel.view.scrolled, view.model == replaced else { return }
+        view.scrollRows(to: scrolled)
     }
 
     func giveWay(at place: Place) {
         gaveWayAt = place
+        readBackTo = panel.view.scrolled
         takeDown()
     }
 
