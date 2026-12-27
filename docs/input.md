@@ -328,7 +328,7 @@ suggestions use, and puts in the one you choose.
   Electron and terminals are kept from them by marked text during the key instead (macOS asks for Accessibility once,
   the first time that's needed).
   Suggestion rows work the same way. With Accessibility allowed, if the input method takes more than half a second
-  to answer, the app won't receive that key. Until the input method responds, it still intercepts ⌃V, ⌘V while a
+  to answer, a letter is still typed, but a panel key or a shortcut doesn't reach the app. Until the input method responds, it still intercepts ⌃V, ⌘V while a
   panel, suggestion or command draft is active, and the panel keys listed above when pressed on their own. Typing and
   shortcuts like ⌘Tab go through.
 - **In a command:** ⌃V after `@improve ` (or any command) shows the history too, and the row you choose is appended to
