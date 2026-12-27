@@ -228,8 +228,8 @@ something, never naming them.
 
 - **Where an app starts is learned.** Switch the input with Shift before typing anything in a field, to the same input
   in two fields of an app in a row, and that app's text fields start in it from then on; it says so once ("Slack starts
-  in English from now on"). Only such switches count, never one in the middle of typing; Code counts like a language.
-  Learning never changes the default input (the first chip). To change what an app learned, do the same with another
+  in English from now on"), until you type on, and not right after the line about a needless Shift.
+  Only such switches count, never one in the middle of typing; Code counts like a language. Learning never changes the default input (the first chip). To change what an app learned, do the same with another
   input; to forget it, the input menu's This App shows "Starts in English (learned)" with Forget, as does Settings →
   More Settings → Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
 - **A needless Shift is told.** When an app starts in another input than the others do (one it learned, or Chinese in
