@@ -139,6 +139,13 @@ extension View {
 private struct PlacedView: NSViewRepresentable {
     let view: NSView
 
-    func makeNSView(context: Context) -> NSView { view }
-    func updateNSView(_ view: NSView, context: Context) {}
+    func makeNSView(context: Context) -> NSView {
+        let place = NSView()
+        view.frame = place.bounds
+        view.autoresizingMask = [.width, .height]
+        place.addSubview(view)
+        return place
+    }
+
+    func updateNSView(_ place: NSView, context: Context) {}
 }

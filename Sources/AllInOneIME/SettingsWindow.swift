@@ -1544,7 +1544,7 @@ struct SettingsView: View {
                     ChangeCard(assistant: assistant)
                     pageContent
                 }
-                .formStyle(.grouped).magicKeyStage()
+                .formStyle(.grouped)
                 .scrollContentBackground(.hidden)
                 .background(Color(nsColor: .textBackgroundColor))
                 .onAppear { scroll(proxy) }
@@ -1554,7 +1554,7 @@ struct SettingsView: View {
             }
             }
         }
-        .navigationSplitViewStyle(.balanced)
+        .navigationSplitViewStyle(.balanced).magicKeyStage()
         .frame(minWidth: 760, idealWidth: 860, minHeight: 480, idealHeight: 720)
         .sheet(item: $commandEdit) { edit in
             CommandEditor(edit: edit, others: model.otherCommands(than: edit.original),
