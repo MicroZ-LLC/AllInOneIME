@@ -6,6 +6,8 @@ import QuartzCore
 @MainActor
 final class KeptCommandPanel {
     static let shared = KeptCommandPanel()
+    nonisolated static let rowsAlpha: CGFloat = 0.62
+    nonisolated static let footerAlpha: CGFloat = 0.45
 
     private(set) lazy var panel: CandidatePanel = {
         let panel = CandidatePanel()
@@ -15,6 +17,7 @@ final class KeptCommandPanel {
     private(set) var isShown = false
 
     private var caret = NSRect.zero
+    private var replaced: PanelModel?
 
     var frame: NSRect? { isShown ? panel.frame : nil }
     var kept: BesideLayout.Kept? { frame.map { BesideLayout.Kept(command: $0, caret: caret) } }
@@ -25,8 +28,9 @@ final class KeptCommandPanel {
         if !isShown {
             panel.view.minimumWidth = old?.contentSize.width ?? 0
             panel.view.keptFooter = old?.showsFooter ?? true
+            replaced = old?.model
         }
-        panel.view.model = model
+        panel.view.model = replaced.map { model.withFooter(of: $0) } ?? model
         panel.view.motionShown(true)
     }
 
@@ -45,11 +49,30 @@ final class KeptCommandPanel {
     func hide() {
         guard isShown else { return }
         isShown = false
+        replaced = nil
         panel.view.panelHidden()
         _ = CandidateView.chatLook?.mouse(panel.view, nil)
         panel.view.motionShown(false)
         panel.view.minimumWidth = 0
         panel.orderOut(nil)
+    }
+}
+
+extension PanelModel {
+    func withFooter(of old: PanelModel) -> PanelModel {
+        var model = self
+        (model.footer, model.hints, model.note, model.detail) = (old.footer, old.hints, old.note, old.detail)
+        return model
+    }
+}
+
+extension CandidateView {
+    func dimmedWhenKept(_ alpha: CGFloat, _ draw: () -> Void) {
+        guard keptFooter != nil, let context = NSGraphicsContext.current?.cgContext else { return draw() }
+        context.saveGState()
+        context.setAlpha(alpha)
+        draw()
+        context.restoreGState()
     }
 }
 

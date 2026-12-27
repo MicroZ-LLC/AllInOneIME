@@ -8,7 +8,7 @@ extension CandidateView {
         static let gap: CGFloat = 8
     }
 
-    var showsSettingsButton: Bool { model.showsSettings && model.chat == nil && keptFooter == nil }
+    var showsSettingsButton: Bool { model.showsSettings && model.chat == nil }
 
     var showsFooter: Bool { keptFooter == true || hasFooterContent }
 
@@ -36,13 +36,13 @@ extension CandidateView {
     func isOnSettings(_ point: NSPoint) -> Bool { settingsFrame?.contains(point) ?? false }
 
     func settingsMouseDown(_ event: NSEvent) -> Bool {
-        guard isOnSettings(convert(event.locationInWindow, from: nil)) else { return false }
+        guard keptFooter == nil, isOnSettings(convert(event.locationInWindow, from: nil)) else { return false }
         pointer.settingsClicked()
         return true
     }
 
     var settingsButton: (frame: NSRect, press: @MainActor @Sendable () -> Void)? {
-        settingsFrame.map { ($0, { @MainActor [weak self] in self?.pointer.settingsClicked() }) }
+        keptFooter != nil ? nil : settingsFrame.map { ($0, { @MainActor [weak self] in self?.pointer.settingsClicked() }) }
     }
 
     func drawSettingsButton(dark: Bool) {
@@ -65,7 +65,7 @@ extension CandidateView {
             settingsToolTip = nil
             return
         }
-        let frame = settingsFrame
+        let frame = keptFooter == nil ? settingsFrame : nil
         if frame != nil { window?.allowsToolTipsWhenApplicationIsInactive = true }
         guard frame != settingsToolTip?.frame else { return }
         if let old = settingsToolTip { removeToolTip(old.tag) }

@@ -1010,6 +1010,7 @@ private enum LayoutChild {
             panel.show(list, anchor: anchor)
             guard let stays = kept.frame else { return expect(false, "\(place): the command's panel is kept") }
             expect(kept.panel.isVisible && kept.panel.view.model.input == command.input, "\(place): what was typed is still shown")
+            expect(kept.panel.view.model.footer == command.footer, "\(place): its footer stays, dimmed")
             expect(stays == alone && inputLine(kept.panel) == line, "\(place): it didn't move: \(stays) / \(alone)")
             expect(!panel.frame.intersects(stays) && !panel.frame.intersects(anchor), "\(place): the list covers neither: \(panel.frame) / \(stays)")
             expect(panel.view.model.rows.map(\.text) == ["gamma", "beta"], "\(place): the panel with the keys is the list")

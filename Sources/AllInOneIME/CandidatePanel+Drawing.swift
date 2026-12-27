@@ -38,8 +38,10 @@ extension CandidateView {
     func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         guard !layout.frame.isEmpty else { return }
         let chosen = index == model.highlighted
-        Self.onChosenBlock(chosen) { drawRowContent(row, index: index, layout: layout, dark: dark && !chosen) }
-        if layout.header { growth(index).drawLeading { drawHeaderRule(layout) } }
+        dimmedWhenKept(KeptCommandPanel.rowsAlpha) {
+            Self.onChosenBlock(chosen) { drawRowContent(row, index: index, layout: layout, dark: dark && !chosen) }
+            if layout.header { growth(index).drawLeading { drawHeaderRule(layout) } }
+        }
     }
 
     private func drawHeaderRule(_ layout: RowLayout) {
@@ -148,6 +150,10 @@ extension CandidateView {
 
     func drawFooter(dark: Bool) {
         guard hasFooterContent else { return }
+        dimmedWhenKept(KeptCommandPanel.footerAlpha) { drawFooterContent(dark: dark) }
+    }
+
+    private func drawFooterContent(dark: Bool) {
         let inset = Metrics.padding + Metrics.rowInsetX
         Self.hairline(y: footerY, from: inset, to: bounds.width - inset)
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
