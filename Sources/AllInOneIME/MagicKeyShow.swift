@@ -73,7 +73,7 @@ struct MagicKeyWords<Words: View>: View {
         words.overlay {
             if let sweeps = show.moment?.sweeps, !sweeps.isEmpty {
                 GeometryReader { place in
-                    Color.magicKey(MagicKeyPalette.litText)
+                    Color.magicKey { MagicKeyPalette.litText(dark: $0) }
                         .mask { words.environment(\.isLightOnWords, true) }
                         .mask {
                             ZStack {
@@ -82,7 +82,7 @@ struct MagicKeyWords<Words: View>: View {
                                 }
                             }
                         }
-                        .shadow(color: scheme == .dark ? Color.magicKey(MagicKeyPalette.litTextGlow) : .clear, radius: 4)
+                        .shadow(color: scheme == .dark ? Color.magicKey { MagicKeyPalette.litTextGlow(dark: $0) } : .clear, radius: 4)
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
