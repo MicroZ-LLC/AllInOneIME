@@ -107,6 +107,17 @@ struct SelectionReplacedInAPageTests {
         #expect(report["moved"] == "false", "the caret jumped while typing went on: \(report)")
     }
 
+    @Test func aKeyTheSystemHasNotCountedYetKeepsTheCaretToo() throws {
+        let report = try ControllerOffMainChild.run("replace-typedearly")
+        #expect(report["moved"] == "false", "the caret jumped while typing went on: \(report)")
+    }
+
+    @Test func theKeyThatPutsTheTextInIsNoTypingAfterIt() throws {
+        let report = try ControllerOffMainChild.run("replace-accepted")
+        #expect(report["moved"] == "true", "\(report)")
+        #expect(report["typedOn"] == "ok if a {|    b||}x", "\(report)")
+    }
+
     @Test func aSelectionThatMovedMeanwhileIsStillReplacedWhereItWas() throws {
         let report = try ControllerOffMainChild.run("replace-moved")
         #expect(report["replaced"] == "ok 我想吃饭 then", "\(report)")
@@ -289,6 +300,8 @@ enum SelectionReplacedHarness {
             if name == "editor-bykey" { return overSelection("ok ", " then", byKey: true) }
             if name == "shortlines" { return lines(slack, marking: false, "a\n\na", before: "a") }
             if name == "shortest" { return lines(slack, marking: false, "\na") }
+            if name == "typedearly" { return lines(slack, marking: false, keyRecorded: .afterwards) }
+            if name == "accepted" { return lines(slack, marking: false, keyRecorded: .before) }
             if name == "pressed" { return lines(slack, marking: false, pressed: true) }
             if let app = after("lines-key-", name) { return lines(app, marking: true) }
             if let app = after("lines-click-", name) { return lines(app, marking: false) }
@@ -366,16 +379,22 @@ enum SelectionReplacedHarness {
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
         }
 
+        enum KeyRecorded { case before, afterwards }
+
         static func lines(_ app: String, marking: Bool, _ text: String = "if a {\n    b\n\n}", before: String = "ok ",
-                          pressed: Bool = false, looksBeforeItSettles: Int = 0) {
+                          pressed: Bool = false, looksBeforeItSettles: Int = 0, keyRecorded: KeyRecorded? = nil) {
             let field = SelectingField(app: app, text: before, selection: NSRange(location: (before as NSString).length, length: 0))
             let controller = OffMain.controller!
+            let recordedPress = LinesCaret.access.wasPressed
             tellCaret(of: field, pressed: pressed)
+            if keyRecorded != nil { LinesCaret.access.wasPressed = recordedPress }
+            if keyRecorded == .before { RecentInput.shared.seen(.key) }
             if marking, app != "com.apple.TextEdit" {
                 _ = controller.commitText(text, marking: true, pastedOver: false, in: field)
             } else {
                 controller.perform([.commit(text)], client: field)
             }
+            if keyRecorded == .afterwards { RecentInput.shared.seen(.key) }
             field.looksBeforeItSettles = looksBeforeItSettles
             OffMain.pump(0.6)
             OffMain.say("moved", field.caretMoved)
