@@ -68,7 +68,6 @@ public struct KeyTapState: Sendable {
         (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         onTheWay.removeAll()
-        switchesOnTheWay.removeAll()
         mainBehind = false
         focusMayMove()
     }
@@ -78,7 +77,6 @@ public struct KeyTapState: Sendable {
         (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         onTheWay.removeAll()
-        switchesOnTheWay.removeAll()
         focusMayMove()
     }
 
