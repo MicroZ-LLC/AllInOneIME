@@ -50,7 +50,7 @@ This works with full pinyin, on your Mac, without AI. English words such as “b
 
 WeChat starts in Chinese when you have Chinese added. Any other app does too, once you have switched to Chinese before typing in two of its text fields in a row.
 
-You do not need `Shift` there first. If you tap it out of habit, the input goes to English and a line by the caret tells you so. Tap `Shift` again to go back. Each app tells you at most three times.
+You do not need `Shift` there first. If you tap it out of habit, the input goes to English and a line by the caret tells you so. With just Chinese and English added, tap `Shift` again to go back. Each app tells you at most three times.
 
 ## Spaces between Chinese and English
 
