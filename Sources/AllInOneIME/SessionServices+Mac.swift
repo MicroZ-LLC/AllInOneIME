@@ -139,12 +139,7 @@ extension SessionServices {
             MainActor.assumeIsolated { AgentReturnKeeper.shared.keep(place, typedBy: AllInOneIMEInputController.activeController) }
         }
         services.showInAgentReply = { id, hidden in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    AgentReturnKeeper.shared.show(hidden, inReplyOf: id)
-                    AgentSpots.shared.keep(hidden, hiddenFrom: id)
-                }
-            }
+            DispatchQueue.main.async { MainActor.assumeIsolated { AgentSpots.shared.keep(hidden, hiddenFrom: id) } }
         }
         services.listAgents = { try await AgentMonitor.shared.list() }
         services.lastAgents = { MainActor.assumeIsolated { AgentMonitor.shared.lastListed } }

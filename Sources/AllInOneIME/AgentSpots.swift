@@ -31,7 +31,7 @@ struct AgentSpotReaders: Sendable {
     var goBack: @Sendable (AgentSpot, AgentSpotVisit, _ arrived: @Sendable (_ isInField: Bool) -> Void) async -> AgentSpotAccess.Reached = {
         await AgentSpotAccess.goBack(to: $0, on: $1, arrived: $2)
     }
-    var showResult: @MainActor @Sendable (AgentResult, AgentSpot, AgentSpotVisit) async -> Void = { result, spot, visit in
+    var showResult: @MainActor @Sendable (@escaping AgentSpots.ResultNow, AgentSpot, AgentSpotVisit) async -> Void = { result, spot, visit in
         await AgentResultAtCaret.show(result, in: spot.app, where: { AgentSpotAccess.isInItsChat(spot) }, unless: { visit.isOver })
     }
     var hideResult: @MainActor @Sendable () -> Void = { AgentResultAtCaret.hide() }
@@ -41,6 +41,14 @@ struct AgentSpotReaders: Sendable {
 
 @MainActor
 final class AgentSpots {
+    typealias ResultNow = @MainActor @Sendable () async -> AgentResult?
+    typealias Look = @MainActor @Sendable (_ asked: TimeInterval) async -> Found
+
+    struct Found: Sendable {
+        var result: AgentResult?
+        var goesOnInTerminal: Bool?
+    }
+
     static let shared = AgentSpots(AgentSpotReaders())
     nonisolated static let key = "agentSpots"
 
@@ -113,9 +121,9 @@ final class AgentSpots {
         NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: self)
     }
 
-    func goBack(to id: String, showing result: Task<AgentResult?, Never>? = nil,
+    func goBack(to id: String, looking look: @escaping Look = { _ in Found() },
                 otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
-        let trip = Trip(id: id, visit: startVisit(), result: result, otherwise: otherwise)
+        let trip = Trip(id: id, visit: startVisit(), looking: look, otherwise: otherwise)
         guard let spot = spot(of: id) else { return trip.endElsewhere() }
         guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, on: trip)) }
         let isOnScreen = readers.isOnScreen
@@ -147,13 +155,34 @@ final class AgentSpots {
         return started
     }
 
-    private struct Trip: Sendable {
+    @MainActor
+    private final class Trip {
         let id: String
         let visit: AgentSpotVisit
-        let result: Task<AgentResult?, Never>?
+        let onLeaving: Task<Found, Never>
         let otherwise: @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void
+        var hasArrived = false
+        private let look: Look
+        private var lastLook: Task<Found, Never>
 
-        @MainActor
+        init(id: String, visit: AgentSpotVisit, looking look: @escaping Look,
+             otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
+            let asked = ProcessInfo.processInfo.systemUptime
+            (self.id, self.visit, self.look, self.otherwise) = (id, visit, look, otherwise)
+            onLeaving = Task { await look(asked) }
+            lastLook = onLeaving
+        }
+
+        func lookAgain() async -> Found {
+            let (look, before, asked) = (look, lastLook, ProcessInfo.processInfo.systemUptime)
+            let next = Task {
+                _ = await before.value
+                return await look(asked)
+            }
+            lastLook = next
+            return await next.value
+        }
+
         func endElsewhere() {
             Task {
                 await otherwise(visit)
@@ -162,21 +191,38 @@ final class AgentSpots {
         }
     }
 
+    private func resultNow(of trip: Trip, askedOnLeaving: Bool = false) async -> AgentResult? {
+        let found = await trip.lookAgain()
+        guard !trip.visit.isOver else { return nil }
+        if found.goesOnInTerminal ?? askedOnLeaving { goElsewhere(trip.otherwise) }
+        return found.result
+    }
+
     private func going(to spot: AgentSpot, on trip: Trip) -> @MainActor @Sendable (_ opened: Bool) -> Void {
         let (goBack, showResult, visit) = (readers.goBack, readers.showResult, trip.visit)
         let showing = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
+        let resultNow: ResultNow = {
+            trip.hasArrived = true
+            return await self.resultNow(of: trip)
+        }
         return { opened in
             guard opened else { return visit.isOver ? visit.end() : trip.endElsewhere() }
+            let leaving = Task { if await trip.onLeaving.value.goesOnInTerminal == true { _ = await self.resultNow(of: trip, askedOnLeaving: true) } }
             Task.detached(priority: .userInitiated) {
                 let reached = await goBack(spot, visit) { isInField in
                     guard isInField || spot.pane == .unknown else { return }
-                    let task = Task {
-                        guard let result = await trip.result?.value, !visit.isOver else { return }
-                        await showResult(result, spot, visit)
+                    showing.withLock { shown in
+                        let before = shown
+                        shown = Task {
+                            await before?.value
+                            guard !visit.isOver else { return }
+                            await showResult(resultNow, spot, visit)
+                        }
                     }
-                    showing.withLock { $0 = task }
                 }
                 await showing.withLock { $0 }?.value
+                await leaving.value
+                if await !trip.hasArrived, !visit.isOver { _ = await resultNow() }
                 await visit.end()
                 log.notice("background task \(trip.id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }

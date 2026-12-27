@@ -38,7 +38,7 @@ struct PanelWidgetsStateTests {
         #expect(report["spots.inTerminal"] == "true", "Open in Terminal does something else: \(report["output"] ?? "")")
         #expect(report["spots.opened"] == "true", "a click doesn't go back: \(report["output"] ?? "")")
         #expect(report["spots.outOfTheWay"] == "true", "the panel stays over the place it led to: \(report["output"] ?? "")")
-        #expect(report["spots.answered"] == "true", "a question of Claude's isn't shown where it is answered: \(report["output"] ?? "")")
+        #expect(report["spots.answered"] == "true", "a click on a question of Claude's doesn't open it, or the panel stays in its way: \(report["output"] ?? "")")
     }
 
     @Test func aFailedTaskDoesNotLookDone() throws {
@@ -368,9 +368,9 @@ MainActor.assumeIsolated {
         return asks != nil
     }
     asks.map(grouped.open)
-    say("spots.answered", asks != nil && returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4", "asks"] && grouped.isShowing)
+    say("spots.answered", asks != nil && returning.openedAgents == ["asks"] && returning.openedInTerminal == ["a1b2c3d4"] && !grouped.isShowing)
     asked.map(grouped.open)
-    say("spots.opened", returning.openedAgents == ["a1b2c3d4"] && returning.openedInTerminal.count == 2)
+    say("spots.opened", returning.openedAgents == ["asks", "a1b2c3d4"] && returning.openedInTerminal.count == 1)
     say("spots.outOfTheWay", !grouped.isShowing)
 
     let busy = standIns()
