@@ -49,8 +49,10 @@ struct LightIconsTests {
                         if drawn.farthest < asked * 0.8 { failures.append("\(color) dark=\(dark) chosen=\(chosen): the glyph's contrast is \(drawn.farthest), not \(asked)") }
                     }
                 }
-                let plain = CandidateView.Icon(symbol: "translate", color: .systemBlue).lightTone(dark: false)
-                if plain != IconToken.Color.blue.tone(dark: false) { failures.append("systemBlue isn't the blue tone: \(plain)") }
+                let pages: [(NSColor, IconToken.Color)] = [(.systemBlue, .blue), (.systemTeal, .teal), (.systemIndigo, .indigo), (.systemGray, .gray)]
+                for (system, color) in pages where CandidateView.Icon(symbol: "keyboard.fill", color: system).token != color {
+                    failures.append("\(system) isn't \(color)")
+                }
                 print(failures.isEmpty ? "LIGHT ICONS PASS" : failures.joined(separator: "\n"))
                 exit(failures.isEmpty ? 0 : 1)
             }
