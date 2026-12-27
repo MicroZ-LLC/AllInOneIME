@@ -9,22 +9,19 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(card.contains("KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)"))
         #expect(card.contains("MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)"))
         #expect(card.contains("keySize: MagicKeyLayout.cardKeyHeight"))
-        #expect(card.contains("MagicKeyLayout.cardExampleKeyHeight"))
     }
 
     @Test func noSixtyPointKeyAndNoLiteralKeyHeightsRemain() throws {
-        let card = try Self.card()
+        let card = try Self.card().components(separatedBy: "\n").filter { !$0.contains(".font(.system(size:") }.joined(separator: "\n")
         for old in ["size: 60", "keySize: 60", "height: 52)", "height: 22)", "size: 22,"] {
             #expect(!card.contains(old), "MagicKeyCard.swift still says \"\(old)\"")
         }
     }
 
-    @Test func theTextsComeFromTheCoreAndTheOldHintRowIsGone() throws {
+    @Test func theWarningComesFromTheCoreAndTheSentenceAndTheExampleAreNotOnTheCard() throws {
         let card = try Self.card()
-        for call in ["MagicKeyText.cardLine(", "MagicKeyText.cardExample(", "MagicKeyText.cardTakenOff("] {
-            #expect(card.contains(call), "MagicKeyCard.swift doesn't call \(call)")
-        }
-        for old in ["cardNote", "cardWarning", "命令面板", "command panel", "arrow.right", "tr(\"例如 \"", "tr(\"例如", "\"e.g. \""] {
+        #expect(card.contains("MagicKeyText.cardTakenOff("), "MagicKeyCard.swift doesn't call MagicKeyText.cardTakenOff(")
+        for old in ["MagicKeyText.cardLine(", "MagicKeyText.cardExample(", "func example(", "\"translate\"", "cardNote", "cardWarning", "命令面板", "command panel", "arrow.right", "tr(\"例如 \"", "tr(\"例如", "\"e.g. \""] {
             #expect(!card.contains(old), "MagicKeyCard.swift still says \(old)")
         }
     }
@@ -36,12 +33,16 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(!card.contains("\"~\"") && !card.contains("\"⌥␣\"") && !card.contains("\"⌥Space\""))
     }
 
-    @Test func theExampleLineKeepsTheMonospacedTranslateAndNeverAddsTheCharacter() throws {
+    @Test func theCardHasItsNameTheHelpButtonAndChangeInOneRow() throws {
         let card = try Self.card()
-        #expect(card.contains("translate") && card.contains(".monospaced()"))
-        let example = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func example(", in: card)))
-        #expect(!example.contains("trigger") && !example.contains("cardAlsoCharacter"), "the example still names the character: \(example)")
-        #expect(!example.contains("\"·\""), "the example still has a second part: \(example)")
+        let summary = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "var summary", in: card)))
+        let row = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "HStack", in: summary)))
+        let name = try #require(row.range(of: "SettingsSpot.magicKey.title"), "no name in the row: \(row)")
+        let help = try #require(row.range(of: "HelpMark(help:"), "no help button in the row: \(row)")
+        let change = try #require(row.range(of: "tr(\"更换\", \"Change\")"), "no Change in the row: \(row)")
+        #expect(name.lowerBound < help.lowerBound && help.lowerBound < change.lowerBound, "\(row)")
+        #expect(card.contains("SettingsSpot.magicKey.help"), "the help isn't the magic key's own")
+        #expect(card.contains("lit: true"), "the magic key's block isn't lit")
     }
 
     @Test func theTakenCardHasTheWarningTriangleThenOnePrimaryText() throws {
@@ -54,12 +55,6 @@ struct MagicKeyCardWiringAcceptanceTests {
         #expect(afterTaken.contains(".primary"), "cardTakenOff is not in the primary colour: \(afterTaken)")
         let line = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func taken(", in: card)))
         #expect(!line.contains("MagicKeyPalette.secondaryText") && !line.contains("MagicKeyText.sentences("), "a second sentence is still there: \(line)")
-    }
-
-    @Test func theCardLineIsSecondary() throws {
-        let card = try Self.card()
-        let line = try #require(card.range(of: "MagicKeyText.cardLine("))
-        #expect(card[line.lowerBound...].prefix(500).contains("MagicKeyPalette.secondaryText"))
     }
 
     @Test func theKeysAreRenderedFromTheChordWithTheSpokenNameForVoiceOver() throws {

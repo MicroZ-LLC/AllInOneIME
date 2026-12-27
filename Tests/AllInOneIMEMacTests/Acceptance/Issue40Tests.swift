@@ -190,7 +190,7 @@ enum Issue40Child {
             say("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
             exit(3)
         }
-        SettingsWindow.shared.show(page: .ai)
+        SettingsWindow.shared.show(page: .connection)
         find(until: Date().addingTimeInterval(20))
     }
 
@@ -212,7 +212,7 @@ enum Issue40Child {
             }
         }
         guard Date() < deadline else {
-            say("FAIL no field shows \"\(before)\" on the AI page; fields: \(allTextFields().map { "\"\($0.stringValue)\"" })")
+            say("FAIL no field shows \"\(before)\" on the Model and Connection page; fields: \(allTextFields().map { "\"\($0.stringValue)\"" })")
             exit(3)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { find(until: deadline) } }

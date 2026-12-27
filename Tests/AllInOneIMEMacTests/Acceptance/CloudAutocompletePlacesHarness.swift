@@ -78,6 +78,7 @@ enum PlacesChild {
             return mirror.children.flatMap { strings($0.value, depth + 1) }
         }
         if let text = value as? Text { return [strings(text, 0).joined()] }
+        if let note = value as? BlockNote { return [note.text] }
         let mirror = Mirror(reflecting: value)
         guard depth < 80, mirror.displayStyle != .class else { return [] }
         return mirror.children.flatMap { texts($0.value, depth + 1) }
@@ -85,9 +86,12 @@ enum PlacesChild {
 
     static func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
-    static func toggle(_ model: SettingsModel) -> String {
-        let form = Form { SettingsView(model: model, page: .common).autocompleteSection }.formStyle(.grouped)
-        let host = NSHostingView(rootView: form.frame(width: 600, height: 400))
+    static func block(_ model: SettingsModel) -> AutocompleteBlock {
+        AutocompleteBlock(model: model, signIn: AnyView(SettingsView(model: model, page: .common).signInButtons(choosing: false))) {}
+    }
+
+    static func toggle(_ view: some View) -> String {
+        let host = NSHostingView(rootView: view.frame(width: 600, height: 400))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 600, height: 400), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
@@ -128,9 +132,13 @@ enum PlacesChild {
         panel.setAutocomplete(nil)
         emit("\(key).cardSwitch", "\(panel.autocomplete) \(panel.autocompleteAvailable)")
         emit("\(key).card", texts(AutocompleteWidget(panel: panel).body).joined(separator: "\u{1E}"))
-        emit("\(key).commonSwitch", toggle(model))
-        emit("\(key).common", texts(SettingsView(model: model, page: .common).autocompleteSection).joined(separator: "\u{1E}"))
+        let section = SettingsView(model: model, page: .autocomplete).autocompleteSection
+        emit("\(key).blockSwitch", toggle(block(model)))
+        emit("\(key).block", texts(block(model).body).joined(separator: "\u{1E}"))
+        emit("\(key).pageSwitch", toggle(Form { section }.formStyle(.grouped)))
+        emit("\(key).page", texts(section).joined(separator: "\u{1E}"))
         emit("\(key).ai", texts(SettingsView(model: model, page: .ai).pageContent).joined(separator: "\u{1E}"))
+        emit("\(key).connection", texts(SettingsView(model: model, page: .connection).pageContent).joined(separator: "\u{1E}"))
         emit("\(key).privacy", texts(PrivacySection(model: model).body).joined(separator: "\u{1E}"))
     }
 

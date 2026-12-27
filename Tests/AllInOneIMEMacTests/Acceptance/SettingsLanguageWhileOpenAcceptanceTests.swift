@@ -6,8 +6,8 @@ struct SettingsLanguageWhileOpenAcceptanceTests {
 
     static let ways = ["sync", "shownAgain", "page"]
     static let changes = [("en", "zh-Hans"), ("zh-Hans", "en")]
-    static let pages = ["en": ["Common", "AI", "Commands", "Privacy", "General"],
-                        "zh-Hans": ["常用", "AI", "命令库", "隐私", "通用"]]
+    static let pages = ["en": ["Typing", "AI", "Commands", "Privacy", "General"],
+                        "zh-Hans": ["打字", "AI", "命令", "隐私", "通用"]]
 
     @Test(arguments: ways)
     func theSidebarNamesItsPagesInTheNewLanguageAtOnce(_ way: String) throws {

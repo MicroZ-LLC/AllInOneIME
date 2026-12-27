@@ -27,14 +27,12 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         #expect(popover.contains("MagicKeyLayout.problemFontSize"))
     }
 
-    @Test func theCardTextsGoThroughChordInlineTextWithTheSpokenLabelAndTheTakenCardHasTheOffText() throws {
+    @Test func theCardsWarningGoesThroughChordInlineTextWithTheSpokenLabelAndHasTheOffText() throws {
         let card = try Self.source("MagicKeyCard.swift")
         #expect(card.contains("ChordInlineText.text("))
         #expect(card.contains("ChordInlineText.spoken("))
         #expect(card.contains("accessibilityLabel(ChordInlineText.spoken("), "the VoiceOver label is not ChordInlineText.spoken")
         #expect(card.contains("MagicKeyText.cardTakenOff("))
-        let line = try Self.window(card, around: "MagicKeyText.cardLine(", before: 200, after: 400)
-        #expect(line.contains("ChordInlineText.text("), "the card line is not drawn through ChordInlineText: \(line)")
         let taken = try Self.window(card, around: "MagicKeyText.cardTakenOff(", before: 200, after: 700)
         #expect(taken.contains("ChordInlineText.text("), "the taken text is not drawn through ChordInlineText: \(taken)")
     }
@@ -55,15 +53,9 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
             for old in [".foregroundStyle(.secondary)", ".foregroundColor(.secondary)", ".foregroundStyle(Color.secondary)"] {
                 #expect(!text.contains(old), "\(name) still says \(old)")
             }
-            #expect(text.contains("Color.magicKey(MagicKeyPalette.secondaryText)"), "\(name) never uses the palette's secondary text")
         }
-    }
-
-    @Test func theCardsSecondaryTextsUseThePalette() throws {
-        let card = try Self.source("MagicKeyCard.swift")
-        let example = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "func example(", in: card)))
-        #expect(Self.occurrences(of: #"MagicKeyPalette\.secondaryText"#, in: example).count >= 1, "the e.g. text: \(example)")
-        #expect(!example.contains(".secondary)"), "\(example)")
+        let popover = try Self.source("MagicKeyPopover.swift")
+        #expect(popover.contains("Color.magicKey(MagicKeyPalette.secondaryText)"), "the popover never uses the palette's secondary text")
     }
 
     @Test func theRecorderFieldHasNoPlainSecondary() throws {

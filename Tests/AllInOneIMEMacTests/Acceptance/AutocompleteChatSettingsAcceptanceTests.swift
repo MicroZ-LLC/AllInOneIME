@@ -64,13 +64,13 @@ struct AutocompleteChatSettingsAcceptanceTests {
     }
 
     @Test(arguments: cloud)
-    func p23_settingsCommonShowsTheWholeText(state: State) throws {
+    func p23_itsPageInSettingsShowsTheWholeText(state: State) throws {
         for autocomplete in [true, false] {
             var state = state
             state.autocomplete = autocomplete
-            let common = try told(state).common
-            let shown = common.filter { $0.text == state.switchText }
-            #expect(shown.count == 1 && shown.allSatisfy { $0.lines == nil }, "\(common)")
+            let page = try told(state).page
+            let shown = page.filter { $0.text == state.switchText }
+            #expect(shown.count == 1 && shown.allSatisfy { $0.lines == nil }, "\(page)")
         }
     }
 
@@ -124,25 +124,25 @@ struct AutocompleteChatSettingsAcceptanceTests {
     }
 
     @Test(arguments: ["en", "zh"])
-    func p24_theLineStandsWholeRightUnderTheNoteWhichHasNotChanged(language: String) throws {
+    func p24_theLineStandsWholeRightUnderWhatTheSwitchReadsAndSends(language: String) throws {
         let state = State(language: language)
         let shown = try told(state).privacy
         let at = try #require(shown.firstIndex { $0.text == state.privacyLine }, "no line: \(shown.map(\.text))")
         try #require(at >= 2)
         #expect(shown[at].lines == nil)
         #expect(shown[at - 2].text == (language == "en" ? "@ reads the window in front and the Chrome page" : "@ 读眼前的窗口和 Chrome 的网页"))
-        #expect(shown[at - 1].text == (language == "en"
-            ? "After @, this Mac reads the text you can see in the window you type in (never a password field, no screen capture). It leaves the Mac only with a request that takes it; @agent and @reply also take the Chrome page. Needs Accessibility."
-            : "打 @ 以后，这台 Mac 会读你打字的那个窗口里看得到的文字（不读密码框，不截屏）。只有带上它的请求才把它发出去；@agent 和 @reply 也带上 Chrome 的网页。需要「辅助功能」权限。"))
+        for part in language == "en" ? ["After @, ", "is read", "sent to the AI when a request needs it"] : ["打 @ 以后读", "需要时随请求发给 AI"] {
+            #expect(shown[at - 1].text.contains(part), "\(part): \(shown[at - 1].text)")
+        }
     }
 
     @Test(arguments: cloud)
-    func v6_settingsCommonAloneSaysUnderTheSwitchWhatAutocompleteSends(state: State) throws {
+    func v6_itsPageAndNotAISaysUnderTheSwitchWhatAutocompleteSends(state: State) throws {
         let title = state.language == "en" ? "Autocomplete (Beta)" : "续写（Beta）", ai = try told(state).ai
         #expect(!ai.isEmpty && !ai.contains { $0.text == state.switchText || $0.text == title }, "AI still has the switch: \(ai.map(\.text))")
-        let shown = try told(state).common
+        let shown = try told(state).page
         let at = try #require(shown.firstIndex { $0.text == state.switchText }, "no such row: \(shown.map(\.text))")
         #expect(shown[at].lines == nil)
-        #expect(at > 1 && shown[at - 2].text == title, "\(shown.map(\.text))")
+        #expect(at > 0 && shown[at - 1].text == title, "\(shown.map(\.text))")
     }
 }

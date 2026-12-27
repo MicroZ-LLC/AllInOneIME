@@ -5,38 +5,13 @@ import Testing
 
 @Suite(.serialized, .removesItsScratch)
 struct CommonOrderAcceptanceTests {
-    @Test func theMagicKeyIsFirstAndTypingSecondWithNoRequestField() throws {
+    @Test func typingHasTheSettingsOfItsBlocksAndNoOthers() throws {
         let report = try CommonOrderChild.report.get()
-        let sections = try #require(report["SECTIONS"], "the child didn't list Common's sections").split(separator: ",").map(String.init)
-        let cases = try #require(report["CASES"], "the child didn't list CommonSection's cases").split(separator: ",").map(String.init)
-        #expect(!cases.contains("request"), "CommonSection still has a request field: \(cases)")
-        #expect(cases.contains("magicKey"), "CommonSection has no magicKey: \(cases)")
-        try #require(sections.count >= 2, "commonSections has fewer than two sections: \(sections)")
-        #expect(sections[0] == "magicKey", "Common's first section is \(sections[0]), not the magic key: \(sections)")
-        #expect(sections[1] == "input", "Common's second section is \(sections[1]), not typing: \(sections)")
-        for section in cases {
-            let times = sections.filter { $0 == section }.count
-            #expect(times == 1, "\(section) is in commonSections \(times) times: \(sections)")
-        }
-        #expect(sections.count == cases.count, "commonSections \(sections) isn't CommonSection's cases \(cases), each once")
+        let rows = try #require(report["COMMON_SPOTS"], "the child didn't list the first page's settings").split(separator: ",").map(String.init)
+        #expect(Set(rows) == CommonOrderChild.blocks && rows.count == CommonOrderChild.blocks.count, "the first page has \(rows)")
     }
 
-    @Test func theRestFollowInTheirOrder() throws {
-        let report = try CommonOrderChild.report.get()
-        let sections = try #require(report["SECTIONS"], "the child didn't list Common's sections").split(separator: ",").map(String.init)
-        #expect(sections == CommonOrderChild.order, "Common's sections are \(sections), not \(CommonOrderChild.order)")
-    }
-
-    @Test func theCommonPageIsDrawnFromThatList() throws {
-        let sources = CommonOrderChild.repository.appendingPathComponent("Sources/AllInOneIME")
-        let files = try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "swift" }
-        let code = try files.map { Self.withoutLineComments(try String(contentsOf: $0, encoding: .utf8)) }.joined(separator: "\n")
-        #expect(code.range(of: #"ForEach\([^)]*commonSections"#, options: .regularExpression) != nil,
-                "no ForEach over commonSections in Sources/AllInOneIME: the Common page isn't drawn from the list")
-    }
-
-    @Test func theSearchFindsTheMagicKeyOnCommon() throws {
+    @Test func theSearchFindsTheMagicKeyOnTheFirstPage() throws {
         let report = try CommonOrderChild.report.get()
         for (interface, query) in CommonOrderChild.searches {
             for trigger in CommonOrderChild.triggers {
@@ -46,9 +21,9 @@ struct CommonOrderAcceptanceTests {
                 #expect(found.first == "magicKey", "\"\(query)\" (\(interface), trigger \(trigger)) finds \(found), not the magic key first")
             }
         }
-        #expect(report["SPOT_PAGE"] == "common", "the magic key's row is on \(report["SPOT_PAGE"] ?? "no page"), not Common")
+        #expect(report["SPOT_PAGE"] == "common", "the magic key's row is on \(report["SPOT_PAGE"] ?? "no page"), not the first page")
         let commonRows = report["COMMON_SPOTS"]?.split(separator: ",").map(String.init) ?? []
-        #expect(commonRows.contains("magicKey"), "Common's rows \(commonRows) don't include the magic key")
+        #expect(commonRows.contains("magicKey"), "the first page's rows \(commonRows) don't include the magic key")
     }
 
     @Test func theCommandTriggerKeyRoundTrips() throws {
@@ -73,31 +48,12 @@ struct CommonOrderAcceptanceTests {
         let written = Data(#"{"commandTrigger": "~"}"#.utf8)
         #expect(try JSONDecoder().decode(Config.self, from: written).commandTrigger == "~", "a file's commandTrigger isn't read")
     }
-
-    static func withoutLineComments(_ source: String) -> String {
-        source.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
-            var inString = false, escaped = false
-            var previous: Character?
-            for index in line.indices {
-                let char = line[index]
-                if inString {
-                    if escaped { escaped = false } else if char == "\\" { escaped = true } else if char == "\"" { inString = false }
-                } else if char == "\"" {
-                    inString = true
-                } else if char == "/", previous == "/" {
-                    return String(line[..<line.index(before: index)])
-                }
-                previous = char
-            }
-            return String(line)
-        }.joined(separator: "\n")
-    }
 }
 
 private enum CommonOrderChild {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
-    static let order = ["magicKey", "input", "commands", "clipboard", "autocomplete"]
+    static let blocks: Set = ["magicKey", "candidateLayout", "autocomplete", "voiceInput", "clipboardHistory"]
     static let searches: [(interface: String, query: String)] = [("en", "magic key"), ("zh", "魔法键")]
     static let triggers = ["@", "~"]
 
@@ -157,8 +113,7 @@ private enum CommonOrderChild {
                                                executable: executable, timeout: 900)
         guard swift.status == 0 else {
             let errors = Set(swift.output.split(separator: "\n").filter { $0.contains("error:") }).sorted()
-            throw Failure(description: "compiling Sources/AllInOneIME with the harness (CommonSection, "
-                          + "SettingsPage.commonSections):\n\(errors.joined(separator: "\n"))")
+            throw Failure(description: "compiling Sources/AllInOneIME with the harness:\n\(errors.joined(separator: "\n"))")
         }
         return executable
     }
@@ -174,8 +129,6 @@ MainActor.assumeIsolated {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
         exit(3)
     }
-    print("SECTIONS\t\(SettingsPage.commonSections.map { "\($0)" }.joined(separator: ","))")
-    print("CASES\t\(CommonSection.allCases.map { "\($0)" }.joined(separator: ","))")
     print("SPOT_PAGE\t\(SettingsSpot.magicKey.page.rawValue)")
     print("COMMON_SPOTS\t\(SettingsPage.common.spots.map(\.rawValue).joined(separator: ","))")
     for argument in arguments {

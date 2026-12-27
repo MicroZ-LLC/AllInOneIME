@@ -186,7 +186,7 @@ enum Issue73Child {
         // SwiftUI builds the views' accessibility (their pop-up buttons) for an assistive app only, which says so with
         // `AXEnhancedUserInterface` on the app: set on this process's own, as AssistantSelfTest does.
         _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
-        SettingsWindow.shared.show(page: .common)
+        SettingsWindow.shared.show(page: .inputs)
         find(until: Date().addingTimeInterval(20))
     }
 
@@ -215,7 +215,7 @@ enum Issue73Child {
 
     static func shown() -> String { layoutPicker().flatMap(value).map { id($0) } ?? "nothing" }
 
-    /// French's row on Common, which opens French's page; Common has no Keyboard layout picker of its own.
+    /// French's row on Input languages, which opens French's page; Input languages has no Keyboard layout picker of its own.
     static func openFrench() {
         let rows = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.filter {
             role($0) == NSAccessibility.Role.button.rawValue && ax($0, "accessibilityLabel") as? String == "French"

@@ -53,7 +53,7 @@ extension OnlyOneChild {
                     let model = try rig(home, character: "~", chord: chord).model
                     UIText.choice = language
                     MagicChordStatus.shared.check = takers.isEmpty ? nil : .taken(takers)
-                    let sentence = takers.isEmpty ? MagicKeyText.cardLine(chord: chord, trigger: "~", language: UIText.language)
+                    let sentence = takers.isEmpty ? nil
                         : MagicKeyText.cardTakenOff(chord: MagicChord.recommended, takers: takers, language: UIText.language)
                     place("\(language).\(state).\(Int(width))", model, sentence, width: width)
                 }
@@ -62,18 +62,19 @@ extension OnlyOneChild {
         UIText.choice = "en"
     }
 
-    static func place(_ name: String, _ model: SettingsModel, _ sentence: String, width: CGFloat) {
-        let form = Form {
+    static func place(_ name: String, _ model: SettingsModel, _ sentence: String?, width: CGFloat) {
+        let page = VStack(spacing: 12) {
             MagicKeyCard(model: model)
-            Section { Color.black.frame(height: 4).accessibilityElement().accessibilityLabel("row") }
-        }.formStyle(.grouped)
-        let window = host(form, size: NSSize(width: width, height: 300))
+            Color.black.frame(height: 4).accessibilityElement().accessibilityLabel("row")
+            Spacer()
+        }.padding(24).background(Color.white)
+        let window = host(page, size: NSSize(width: width, height: 300))
         defer { window.close() }
         let all = window.contentView.map { nodes($0) } ?? []
-        let spoken = ChordInlineText.spoken(sentence, language: UIText.language)
+        let spoken = sentence.map { ChordInlineText.spoken($0, language: UIText.language) }
         let parts: [(String, NSObject?)] = [
             ("key", field(window)), ("change", all.first { words($0).contains(tr("更换", "Change")) }), ("row", all.first { words($0).contains("row") }),
-            ("words", all.last { words($0).contains { $0.contains(spoken) } }),
+            ("words", spoken.flatMap { said in all.last { words($0).contains { $0.contains(said) } } }),
         ]
         var found: [String: NSRect] = [:]
         for (part, node) in parts {
@@ -81,12 +82,12 @@ extension OnlyOneChild {
             found[part] = place
             emit("\(name).\(part)", NSStringFromRect(place))
         }
-        guard let key = found["key"], let row = found["row"], let drawing = Drawing(window) else { return }
-        let plate = drawing.lines(in: NSRect(x: row.minX - 6, y: key.midY, width: 126, height: 1), over: 12)
-        let beside = NSRect(x: key.maxX + 4, y: key.minY - 12, width: row.maxX - key.maxX, height: key.height + 24)
+        guard let key = found["key"], let row = found["row"], let change = found["change"], let drawing = Drawing(window) else { return }
+        let plate = drawing.lines(in: NSRect(x: row.minX + 4, y: key.midY, width: 116, height: 1), over: 12)
+        let beside = NSRect(x: key.maxX + 4, y: key.minY - 12, width: change.maxX - key.maxX, height: key.height + 24)
         emit("\(name).plate", plate.first.map { "\($0.minX)" } ?? "nothing drawn")
         emit("\(name).lines", drawing.lines(in: beside, over: 60).map(NSStringFromRect).joined(separator: "|"))
-        emit("\(name).needs", "\(ChordInlineText.width(sentence, fontSize: MagicKeyCard.calloutSize))")
+        if let sentence { emit("\(name).needs", "\(ChordInlineText.width(sentence, fontSize: MagicKeyCard.calloutSize))") }
     }
 }
 """#

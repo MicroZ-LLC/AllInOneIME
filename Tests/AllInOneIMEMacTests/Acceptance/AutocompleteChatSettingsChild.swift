@@ -15,7 +15,7 @@ enum AutocompleteChatSettingsChild {
     }
 
     struct Told: Codable {
-        var common: [Shown] = []
+        var page: [Shown] = []
         var card: [Shown] = []
         var privacy: [Shown] = []
         var ai: [Shown] = []
@@ -83,7 +83,7 @@ enum AutocompleteChatSettingsChild {
     struct ChatTold: Codable {
         struct Shown: Codable { var text: String; var lines: Int? }
         struct Item: Codable { var title: String; var enabled: Bool; var destination: Bool }
-        var common: [Shown] = [], card: [Shown] = [], privacy: [Shown] = [], ai: [Shown] = []
+        var page: [Shown] = [], card: [Shown] = [], privacy: [Shown] = [], ai: [Shown] = []
         var menu: [Item] = []
         var afterChange = ""
     }
@@ -91,6 +91,7 @@ enum AutocompleteChatSettingsChild {
     func texts(in view: Any, lines: Int? = nil, depth: Int = 0) -> [ChatTold.Shown] {
         guard depth < 60 else { return [] }
         if let text = view as? Text { return words(of: text).map { [ChatTold.Shown(text: $0, lines: lines)] } ?? [] }
+        if let row = view as? HelpTitle { return [ChatTold.Shown(text: row.title, lines: lines)] }
         let mirror = Mirror(reflecting: view)
         guard mirror.displayStyle != .class else { return [] }
         var lines = lines
@@ -152,9 +153,9 @@ enum AutocompleteChatSettingsChild {
                             let model = SettingsModel(configURL: Config.defaultURL, persists: false)
                             model.account = signedIn
                             var one = ChatTold()
-                            one.common = texts(in: SettingsView(model: model).autocompleteSection)
+                            one.page = texts(in: SettingsView(model: model, page: .autocomplete).autocompleteSection)
                             one.privacy = texts(in: PrivacySection(model: model).body)
-                            one.ai = texts(in: SettingsView(model: model, page: .ai).pageContent)
+                            one.ai = [SettingsPage.ai, .connection].flatMap { texts(in: SettingsView(model: model, page: $0).pageContent) }
                             let panel = FloatingPanel(sources: .live)
                             panel.setAutocomplete(nil)
                             one.card = texts(in: AutocompleteWidget(panel: panel).body)

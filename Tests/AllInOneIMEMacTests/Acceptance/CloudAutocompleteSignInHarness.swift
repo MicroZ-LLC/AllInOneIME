@@ -135,7 +135,7 @@ final class Shown {
 
 struct WatchedSection: View {
     @ObservedObject var model: SettingsModel
-    var body: some View { Form { SettingsView(model: model, page: .common).autocompleteSection }.formStyle(.grouped) }
+    var body: some View { Form { SettingsView(model: model, page: .autocomplete).autocompleteSection }.formStyle(.grouped) }
 }
 
 @MainActor

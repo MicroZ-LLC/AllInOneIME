@@ -37,8 +37,8 @@ enum SettingsNames {
     static let at = Case(name: "at", stored: "@")
     static let languages = ["en", "zh-Hans"]
 
-    static let runs: (pages: Result<Output, Error>, shift: Result<Output, Error>) = {
-        let child = Result { try compile() }, ways = languages + ["shift"]
+    static let runs: (pages: Result<Output, Error>, shift: Result<Output, Error>, redesign: Result<Output, Error>) = {
+        let child = Result { try compile() }, ways = languages + ["shift"] + languages.map { "redesign-" + $0 }
         let told = OSAllocatedUnfairLock(initialState: [String: Result<Output, Error>]())
         DispatchQueue.concurrentPerform(iterations: ways.count) { index in
             let result = child.flatMap { executable in Result { try run(executable, ways[index]) } }
@@ -47,12 +47,16 @@ enum SettingsNames {
         func result(_ way: String) -> Result<Output, Error> {
             told.withLock { $0[way] } ?? .failure(MagicKeyNamed.Failure(description: "the child never took its way \(way)"))
         }
-        return (result(languages[0]).flatMap { english in result(languages[1]).map(english.joined) }, result("shift"))
+        func both(_ start: String) -> Result<Output, Error> {
+            result(start + languages[0]).flatMap { english in result(start + languages[1]).map(english.joined) }
+        }
+        return (both(""), result("shift"), both("redesign-"))
     }()
 
     private static func compile() throws -> URL {
         let harness = MagicKeyNamedHarness.shared + SettingsNamesSamples.swift + SettingsNamesHarness.swift + ShiftWhileRecordingHarness.swift
             + SettingsNamesPartsHarness.swift + SettingsTitlesHarness.swift + SettingsAddMenusHarness.swift + SettingsFivePagesHarness.swift
+            + SettingsRedesignHarness.swift
         return try MagicKeyNamed.compile("AllInOneIME", harness: harness, until: "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n")
     }
 

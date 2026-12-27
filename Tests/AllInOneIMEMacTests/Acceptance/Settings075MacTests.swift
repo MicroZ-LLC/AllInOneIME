@@ -9,16 +9,16 @@ struct Settings075MacTests {
     static let interfaces = ["en", "zh"]
     static let aiCommands = ["improveTranslates", "jargonList", "outputLanguages", "questionContinueIn",
                              "rememberQuestions"]
-    static func page(_ row: String) -> String { row == "outputLanguages" ? "common" : "aiCommands" }
-    static let commandsRows = ["customCommands", "agent", "notes", "plugins", "scriptExtensions", "extensionSources"]
+    static let commandsRows = ["customCommands": "commands", "agent": "commands", "notes": "commands", "plugins": "commands",
+                               "scriptExtensions": "scripts", "extensionSources": "scripts"]
 
     @Test func theAICommandsRowsAreOnTheAICommandsPage() throws {
-        let report = try Settings075Child.run((Self.aiCommands + Self.commandsRows).map { Ask(.plain, "en", "page:" + $0) })
+        let report = try Settings075Child.run((Self.aiCommands + Self.commandsRows.keys.sorted()).map { Ask(.plain, "en", "page:" + $0) })
         for row in Self.aiCommands {
-            #expect(report.page(row) == Self.page(row), "\(row) is on \(report.page(row) ?? "no page"): \(report)")
+            #expect(report.page(row) == "aiCommands", "\(row) is on \(report.page(row) ?? "no page"): \(report)")
         }
-        for row in Self.commandsRows {
-            #expect(report.page(row) == "commands", "\(row) is on \(report.page(row) ?? "no page"): \(report)")
+        for (row, page) in Self.commandsRows {
+            #expect(report.page(row) == page, "\(row) is on \(report.page(row) ?? "no page"): \(report)")
         }
     }
 
@@ -34,13 +34,13 @@ struct Settings075MacTests {
         for interface in Self.interfaces {
             for row in Self.aiCommands {
                 let found = report.found(Ask(variant(row), interface, "title:" + row))
-                #expect(found?.contains(.init(row, Self.page(row))) == true, "\(interface): searching \(row)'s title lists \(found ?? []): \(report)")
+                #expect(found?.contains(.init(row, "aiCommands")) == true, "\(interface): searching \(row)'s title lists \(found ?? []): \(report)")
             }
             for (command, rows) in [("@improve", ["improveTranslates"]), ("@translate", ["outputLanguages"]),
                                     ("@question", ["questionContinueIn", "rememberQuestions"])] {
                 let found = report.found(Ask(command == "@improve" ? .improveOn : .jargon, interface, command))
                 for row in rows {
-                    #expect(found?.contains(.init(row, Self.page(row))) == true, "\(interface): searching \(command) lists \(found ?? []): \(report)")
+                    #expect(found?.contains(.init(row, "aiCommands")) == true, "\(interface): searching \(command) lists \(found ?? []): \(report)")
                 }
             }
         }
@@ -70,7 +70,7 @@ struct Settings075MacTests {
             if ask.variant == .plain {
                 #expect(rows.isEmpty, "\(ask): on, it has no row: \(found)")
             } else {
-                #expect(rows == [.init("useSelection", "general")], "\(ask): \(found)")
+                #expect(rows == [.init("useSelection", "advanced")], "\(ask): \(found)")
             }
         }
     }

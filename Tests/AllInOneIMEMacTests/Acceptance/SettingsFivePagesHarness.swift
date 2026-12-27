@@ -11,11 +11,9 @@ extension NamesChild {
 
     static func hiddenAtDefault() {
         let hidden: [(spot: SettingsSpot, page: SettingsPage, change: (inout Config) -> Void)] = [
-            (.actionKey, .common, { $0.actionKey = .optionTap }),
             (.textReplacements, .language, { $0.textReplacements = false }),
-            (.typeOut, .general, { $0.typeOut = true }),
-            (.suggestionsInsert, .commands, { $0.suggestionsInsert = .title }),
-            (.appInserts, .commands, { config in
+            (.suggestionsInsert, .scripts, { $0.suggestionsInsert = .title }),
+            (.appInserts, .scripts, { config in
                 var profile = AppProfile()
                 profile.insertChoice = .insert(.title)
                 config.appProfiles["com.example.editor"] = profile
@@ -29,6 +27,7 @@ extension NamesChild {
                 show("hidden.\(spot.rawValue).\(state)", SettingsView(model: model, page: page, inputTab: chinese, assistant: AssistantModel()))
             }
         }
+        show("defaults.advanced", SettingsView(model: atDefaults(), page: .advanced, assistant: AssistantModel()))
     }
 
     static func press(_ start: String, in window: NSWindow, then place: String) {
@@ -51,7 +50,7 @@ extension NamesChild {
         press(language == "en" ? "This Week" : "本周", in: general, then: "walk.week")
         press(back, in: general, then: "walk.week.back")
         close(general)
-        for page in [SettingsPage.aiCommands, .agent, .notes] {
+        for page in SettingsPage.allCases where page.parent != nil && ![.language, .words, .week].contains(page) {
             let nested = window(SettingsView(model: atDefaults(), page: page, assistant: AssistantModel()), visible: true)
             tell("walk.\(page.rawValue)", settled(nested))
             press(back, in: nested, then: "walk.\(page.rawValue).back")

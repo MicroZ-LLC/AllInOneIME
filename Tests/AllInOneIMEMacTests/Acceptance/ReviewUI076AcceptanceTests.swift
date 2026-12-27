@@ -50,28 +50,29 @@ struct ReviewUI076AcceptanceTests {
 
     @Test func outputAndInputLanguageMenuItemsOpenSettingsAtTheirRow() throws {
         let report = try ReviewUI076AppChild.report.get()
-        #expect(report["21_OUTPUT_PAGE"] == "common", "Translate to must live on Common")
-        #expect(report["21_INPUT_PAGE"] == "common", "Input languages must live on Common")
-        #expect(report["21_COMMON_HAS_OUTPUT"] == "1")
+        #expect(report["21_OUTPUT_PAGE"] == "aiCommands", "Translate to must live on AI commands")
+        #expect(report["21_INPUT_PAGE"] == "inputs", "Input languages must live on their own page inside Typing")
+        #expect(report["21_AICOMMANDS_HAS_OUTPUT"] == "1")
+        #expect(report["21_COMMON_HAS_OUTPUT"] == "0", "Translate to should no longer be listed on Typing")
         #expect(report["21_AI_HAS_OUTPUT"] == "0", "Translate to should no longer be listed on AI")
-        #expect(report["21_COMMON_HAS_INPUT"] == "1")
+        #expect(report["21_INPUTS_HAS_INPUT"] == "1")
 
         for lang in ["en", "zh"] {
             #expect(report["21_\(lang)_ADD_OUTPUT_ACTION"] == "showPreferences:")
             #expect(report["21_\(lang)_ADD_OUTPUT_OBJ"] == "outputLanguages",
                     "Add or Reorder Languages… should carry only the SettingsSpot raw value (\(lang))")
-            #expect(report["21_\(lang)_ADD_OUTPUT_RESOLVED_PAGE"] == "common")
+            #expect(report["21_\(lang)_ADD_OUTPUT_RESOLVED_PAGE"] == "aiCommands")
             #expect(report["21_\(lang)_UNWRAP_OK"] == "1", "menuItem(from:) must unwrap both NSMenuItem and IMK info dict")
             #expect(report["21_\(lang)_ADD_INPUT_ACTION"] == "showPreferences:")
             #expect(report["21_\(lang)_ADD_INPUT_OBJ"] == "inputLanguages",
                     "Add Languages… should carry only the SettingsSpot raw value (\(lang))")
-            #expect(report["21_\(lang)_ADD_INPUT_RESOLVED_PAGE"] == "common")
+            #expect(report["21_\(lang)_ADD_INPUT_RESOLVED_PAGE"] == "inputs")
             #expect(report["21_\(lang)_SETTINGS_OBJ_NIL"] == "1", "Settings… carries no spot")
         }
 
-        #expect(report["21_SHOW_OUTPUT_PAGE"] == "common", "showPreferences(addOutput) must open Common")
+        #expect(report["21_SHOW_OUTPUT_PAGE"] == "aiCommands", "showPreferences(addOutput) must open AI commands")
         #expect(report["21_SHOW_OUTPUT_SPOT"] == "outputLanguages", "showPreferences(addOutput) must target outputLanguages")
-        #expect(report["21_SHOW_INPUT_PAGE"] == "common", "showPreferences(addInput) must open Common")
+        #expect(report["21_SHOW_INPUT_PAGE"] == "inputs", "showPreferences(addInput) must open Input languages")
         #expect(report["21_SHOW_INPUT_SPOT"] == "inputLanguages", "showPreferences(addInput) must target inputLanguages")
     }
 
@@ -223,7 +224,7 @@ struct ReviewUI076AcceptanceTests {
 
             let aiHeader = try #require(report["24_\(lang)_AI_HEADER_TEXT"])
             #expect(aiHeader.contains(cliNote),
-                    "Settings → AI header must display the CLI note when a CLI is chosen (\(lang)); got:\n\(aiHeader)")
+                    "Settings → AI must have the CLI note behind its title's ⓘ when a CLI is chosen (\(lang)); got:\n\(aiHeader)")
 
             #expect(report["24_\(lang)_NOFAST_FASTCONFIG_NIL"] == "1")
         }

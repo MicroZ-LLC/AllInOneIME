@@ -62,7 +62,8 @@ enum NamesChild {
     }
 
     static func words(_ node: NSObject) -> [String] {
-        ["accessibilityLabel", "accessibilityTitle", "accessibilityValue", "accessibilityHelp", "accessibilityPlaceholderValue"].compactMap { key in
+        ["accessibilityLabel", "accessibilityTitle", "accessibilityValue", "accessibilityHelp", "accessibilityHint",
+         "accessibilityPlaceholderValue"].compactMap { key in
             let value = ax(node, key)
             return value as? String ?? (value as? NSAttributedString)?.string
         }
@@ -233,10 +234,9 @@ enum NamesChild {
         let improve = model { $0.improveTranslates = true }
         show("page.aiCommands.improve", SettingsView(model: improve, page: .aiCommands, assistant: AssistantModel()))
         let caps = model { $0.switchKey = .capsLock }
-        caps.point(at: .actionKey)
-        show("page.common.caps", SettingsView(model: caps, page: .common, assistant: AssistantModel()))
+        show("page.inputs.caps", SettingsView(model: caps, page: .inputs, assistant: AssistantModel()))
         let insert = model { $0.suggestionsInsert = .id }
-        show("page.commands.insert", SettingsView(model: insert, page: .commands, assistant: AssistantModel()))
+        show("page.scripts.insert", SettingsView(model: insert, page: .scripts, assistant: AssistantModel()))
         WeekStatsShared.use(WeekStatsSamples.store(in: home.appendingPathComponent("week-\(UUID().uuidString)")), icons: WeekStatsSamples.icon)
         show("page.week", SettingsView(model: insert, page: .week, assistant: AssistantModel()))
         WeekStatsShared.use(WeekStatsStore(applicationSupportDirectory: home.appendingPathComponent("no-week-\(UUID().uuidString)")))
@@ -247,12 +247,8 @@ enum NamesChild {
         let model = model { $0.setAddon("imessage", installed: false) }
         CommandsShown.forImage = CommandsShown()
         let window = window(SettingsView(model: model, page: .commands, assistant: AssistantModel()), NSSize(width: 900, height: 2600))
-        var last: [String] = []
-        for tab in CommandShelf.Tab.allCases {
-            model.commandsPlace.open(tab)
-            last = settled(window, after: last)
-            tell("commands.\(tab.rawValue)", last)
-        }
+        var last = settled(window)
+        tell("commands.list", last)
         let builtins = ["improve", "translate", "question", "agent", "note", "reply", "tasks", "js"].map(CommandShelf.Tile.builtin)
         let plugins = ["calculator", "define", "stock", "people", "projects", "team", "xe", "rates"].map(CommandShelf.Tile.plugin)
         let others: [CommandShelf.Tile] = [.addon("imessage"), .unloaded("broken-plugin"), .own("weekly"), .own("lunch"), .own("tickets"), .refused(0), .add]

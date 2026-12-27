@@ -19,9 +19,9 @@ struct MagicKeyCardPlacesAcceptanceTests {
         var key: NSRect
         var plate: CGFloat
         var change: NSRect
-        var words: NSRect
+        var words: NSRect?
         var lines: [NSRect]
-        var needs: CGFloat
+        var needs: CGFloat?
 
         var text: NSRect { lines.dropFirst().reduce(lines[0]) { $0.union($1) } }
     }
@@ -39,14 +39,15 @@ struct MagicKeyCardPlacesAcceptanceTests {
         }
         let lines = try part("lines").components(separatedBy: "|").map(NSRectFromString)
         return Places(row: NSRectFromString(try part("row")), key: NSRectFromString(try part("key")), plate: try number("plate"),
-                      change: NSRectFromString(try part("change")), words: NSRectFromString(try part("words")), lines: lines, needs: try number("needs"))
+                      change: NSRectFromString(try part("change")), words: told["\(card.name).words"].map(NSRectFromString), lines: lines,
+                      needs: card.state == "taken" ? try number("needs") : nil)
     }
 
     @Test(arguments: cards)
-    func theBigKeyBeginsAtTheLeftEdgeOfTheRow(_ card: Card) throws {
-        let places = try Self.places(card), edge = places.row.minX
-        #expect(abs(places.key.minX - edge) <= 0.5, "the key begins at \(places.key.minX), the row at \(edge)")
-        #expect(abs(places.plate - edge) <= 1, "the key is drawn from \(places.plate), the row begins at \(edge)")
+    func theBigKeyIsAsFarFromTheBlocksLeftEdgeAsChangeIsFromItsRight(_ card: Card) throws {
+        let places = try Self.places(card), left = places.key.minX - places.row.minX, right = places.row.maxX - places.change.maxX
+        #expect(left >= 12 && abs(left - right) <= 0.5, "the key is \(left) from the block's left edge, Change \(right) from its right")
+        #expect(abs(places.plate - places.key.minX) <= 1, "the key is drawn from \(places.plate), it begins at \(places.key.minX)")
     }
 
     @Test(arguments: cards)
@@ -57,11 +58,14 @@ struct MagicKeyCardPlacesAcceptanceTests {
     }
 
     @Test(arguments: cards)
-    func everyLineOfTheTextEndsAtTheRightEdgeOfTheRow(_ card: Card) throws {
-        let places = try Self.places(card), edge = places.row.maxX
-        #expect(abs(places.change.maxX - edge) <= 0.5, "Change ends at \(places.change.maxX), the row at \(edge)")
-        #expect(abs(places.words.maxX - edge) <= 0.5, "the text below ends at \(places.words.maxX), the row at \(edge)")
-        for line in places.lines { #expect((-0.5...4).contains(edge - line.maxX), "a line ends at \(line.maxX), the row at \(edge): \(places.lines)") }
+    func theWarningBeginsUnderTheNameAndEndsBeforeChangeDoes(_ card: Card) throws {
+        let places = try Self.places(card), first = try #require(places.lines.first)
+        #expect((places.words != nil) == (card.state == "taken"), "a line stands under the name: \(String(describing: places.words))")
+        for line in places.lines.dropFirst() {
+            #expect(line.maxX <= places.change.maxX + 0.5, "a line ends at \(line.maxX), Change at \(places.change.maxX): \(places.lines)")
+        }
+        guard places.lines.count > 1 else { return }
+        #expect(abs(places.lines[1].minX - first.minX) <= 4, "the warning begins at \(places.lines[1].minX), the name at \(first.minX)")
     }
 
     @Test(arguments: cards)
@@ -78,10 +82,13 @@ struct MagicKeyCardPlacesAcceptanceTests {
 
     @Test(arguments: cards)
     func theTextIsWholeAndALongLineGoesOnBelow(_ card: Card) throws {
-        let places = try Self.places(card), below = places.lines.dropFirst(), taken = card.state == "taken", wraps = taken && card.width == 620
-        #expect(places.lines.count == (card.state == "character" || taken && !wraps ? 2 : 3), "\(places.lines)")
-        let first = try #require(below.first)
-        let shown = taken ? below.map(\.width).reduce(0, +) - 20 : first.width
-        #expect(shown >= places.needs - 12, "the text needs \(places.needs) points and has \(shown): \(places.lines)")
+        let places = try Self.places(card), below = places.lines.dropFirst()
+        guard let needs = places.needs else {
+            #expect(below.isEmpty, "more than the name, the help button and Change: \(places.lines)")
+            return
+        }
+        #expect((1...2).contains(below.count), "\(places.lines)")
+        let shown = below.map(\.width).reduce(0, +) - 20
+        #expect(shown >= needs - 12, "the text needs \(needs) points and has \(shown): \(places.lines)")
     }
 }

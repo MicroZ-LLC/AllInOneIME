@@ -24,9 +24,8 @@ struct MagicKeyCapsWiringAcceptanceTests {
 
     @Test func theCardDrawsItsKeysFromTheChord() throws {
         let card = try Self.source("MagicKeyCard.swift")
-        #expect(Self.count(of: "MagicKeyCaps(chord:", in: card) >= 2, "\(Self.count(of: "MagicKeyCaps(chord:", in: card)) uses")
+        #expect(Self.count(of: "MagicKeyCaps(chord:", in: card) >= 1, "\(Self.count(of: "MagicKeyCaps(chord:", in: card)) uses")
         #expect(card.contains("MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)"))
-        #expect(card.contains("MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardExampleKeyHeight)"))
     }
 
     @Test func theRecorderFieldDrawsItsKeysFromTheChord() throws {

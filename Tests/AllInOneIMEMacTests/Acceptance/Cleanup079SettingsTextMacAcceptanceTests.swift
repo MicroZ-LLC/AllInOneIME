@@ -64,8 +64,8 @@ struct Cleanup079SettingsTextMacAcceptanceTests {
         T.expectHasNot(source, "Commands and features", "SettingsPages.swift")
         T.expectHasNot(source, "命令与功能", "SettingsPages.swift")
         try T.expectNoLiveKey("Commands and features")
-        T.expectHas(source, "outputLanguagesRow", "SettingsPages.swift")
-        T.expectHas(source, "case .commands", "SettingsPages.swift")
+        T.expectHasNot(try T.source("Sources/AllInOneIME/TypingPage.swift"), "Commands and features", "TypingPage.swift")
+        T.expectHas(try T.source("Sources/AllInOneIME/SettingsWindow.swift"), "outputLanguagesRow", "SettingsWindow.swift")
     }
 
     @Test func r6_3_removedCandidatesSaysItsNameOnce() throws {
