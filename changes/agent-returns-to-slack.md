@@ -14,6 +14,7 @@ guide: commands/agent, commands/tasks
 - Click a task there, or press `⏎` on it in `@tasks`, to go back to where you asked it: in Slack the chat, in
   other apps the window, tab and text field, as far as the app allows. It used to open in Terminal;
   that is in the panel's right-click menu now, and still what happens when Claude waits for your answer.
+- A click on the notification that a task is done leads back there too. It used to open Terminal.
 - Once you are back, the result of a finished task shows in a small box beside the caret, not put in yet: `⏎` puts it in, `Esc`
   closes it, and typing on closes it too. A result that is in its Slack box already isn't shown again.
 
@@ -26,5 +27,6 @@ guide: commands/agent, commands/tasks
 - 在面板里点一条任务，或在 `@tasks` 里按 `⏎`，会回到当初交代它的地方：Slack 里是那个对话，别的 App 里是窗口、
   标签页和输入框，App 让做到哪一步就到哪一步。以前是在终端里打开；
   现在这一项在面板的右键菜单里，Claude 在等你回答时仍在终端里打开。
+- 点“Claude 完成了”的通知，也会回到那里，以前是打开终端。
 - 回去之后，做完的任务会在光标旁的小框里显示结果，还没放进去：按 `⏎` 放进去，按 `Esc` 收起，接着打字也会收起。
   已经放回 Slack 消息框的结果不会再显示一次。

@@ -212,7 +212,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             let events = self.watch.update(with: sessions)
             self.keepOnTheirWay(events)
             for case let .needsYou(task, session) in events {
-                self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt),
+                self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt), goesBack: false,
                             body: tr("点这里在终端里继续", "Click to go on in Terminal"))
             }
             for case let .done(task, session) in events { await self.ended(task, session) }
@@ -234,7 +234,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
         case .settled: break
         case .waiting:
-            notify(id: task.id, title: title, goesBack: true,
+            notify(id: task.id, title: title,
                    body: tr("点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
                             "Click to go to the chat you asked in; the result goes into its box once that is empty"))
         case .notKept:
@@ -285,7 +285,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         reply.map { String($0.prefix(240)) } ?? tr("点这里查看", "Click to see it")
     }
 
-    private func notify(id: String, title: String, goesBack: Bool = false, body: String, accepted: @escaping @MainActor () -> Void = {}) {
+    private func notify(id: String, title: String, goesBack: Bool = true, body: String, accepted: @escaping @MainActor () -> Void = {}) {
         let content = UNMutableNotificationContent()
         content.title = String(title.prefix(120))
         content.body = body

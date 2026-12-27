@@ -23,7 +23,7 @@ struct AgentMonitorTests {
         #expect(report["holdsUpdatesOff"] == "true", "an update's restart takes the results from their boxes: \(report)")
         #expect(report["afterRestart"] == "2" && report["toldAfterRestart"] == "done,done", "\(report)")
         #expect(report["leadToChat"] == "true,true", "a click on \u{201C}it waits for its box\u{201D} opens Terminal: \(report)")
-        #expect(report["leadToChatAfterRestart"] == "false,false", "a click on the result itself opens the chat: \(report)")
+        #expect(report["leadToChatAfterRestart"] == "true,true", "a click on the result itself opens Terminal: \(report)")
         #expect(report["afterQuittingAnywhere"] == "2", "each of them once, wherever the saving was cut off: \(report)")
     }
 
