@@ -29,10 +29,10 @@ struct AgentFieldReaders: Sendable {
     enum Writing { case taken, refused, notNow }
 
     func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval) async -> Writing {
-        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }) else { return .notNow }
         let front = await frontmost()
-        guard !(seen.inFront || front == seen.app) || !wasUsed(since: start) else { return .notNow }
+        guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
+              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }),
+              !(seen.inFront || front == seen.app) || !wasUsed(since: start) else { return .notNow }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
 

@@ -420,8 +420,8 @@ enum AgentMonitorHarness {
                 steps.withLock { $0.append((spot.surroundings == nil ? "" : "window ") + (spot.field == nil ? "app." : "field.")) }
                 arrived(false)
                 return .app
-            }, showResult: { result, app, _ in
-                results.withLock { $0.append("\(app) \(result.title): \(result.text)") }
+            }, showResult: { result, spot, _ in
+                results.withLock { $0.append("\(spot.app) \(result.title): \(result.text)") }
             }, hideResult: {
                 results.withLock { $0.append("closed") }
             }, load: { saved["agentSpots"] }, store: { saved["agentSpots"] = $0 }))

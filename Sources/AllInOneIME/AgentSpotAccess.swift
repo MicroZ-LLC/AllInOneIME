@@ -40,6 +40,10 @@ enum AgentSpotAccess {
         isReadable(spot.app) && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
     }
 
+    static func isInItsChat(_ spot: AgentSpot) -> Bool {
+        spot.pane == .unknown || (0..<triesToTellChat).contains { _ in hasFocus(spot) }
+    }
+
     static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit, arrived: @Sendable (_ isInField: Bool) -> Void) async -> Reached {
         let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
         let surroundings = readable ? spot.surroundings : nil

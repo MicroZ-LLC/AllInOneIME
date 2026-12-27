@@ -8,22 +8,24 @@ enum AgentResultAtCaret {
     private static let timeToSettle: TimeInterval = 0.25
     private static let pause: Duration = .milliseconds(50)
 
-    static func show(_ result: AgentResult, in app: String, unless isOver: @Sendable () -> Bool) async {
-        guard let controller = await settledField(in: app, unless: isOver) else {
-            return log.notice("a background task's result isn't shown: no field to put it in, or used meanwhile")
+    static func show(_ result: AgentResult, in app: String, where isThere: @escaping @Sendable () -> Bool = { true },
+                     unless isOver: @Sendable () -> Bool) async {
+        guard let field = await settledField(in: app, unless: isOver), await Task.detached(operation: isThere).value,
+              !isOver(), field == Field(in: app) else {
+            return log.notice("a background task's result isn't shown: no field to put it in, another chat, or used meanwhile")
         }
-        controller.showAgentResult(result)
+        field.controller.showAgentResult(result)
     }
 
     static func hide() { AllInOneIMEInputController.activeController?.hideAgentResult() }
 
-    private static func settledField(in app: String, unless isOver: () -> Bool) async -> AllInOneIMEInputController? {
+    private static func settledField(in app: String, unless isOver: () -> Bool) async -> Field? {
         let start = ProcessInfo.processInfo.systemUptime
         var (last, since) = (Field?.none, start)
         while !isOver() {
             let (field, now) = (Field(in: app), ProcessInfo.processInfo.systemUptime)
             if field != last { (last, since) = (field, now) }
-            if let field, now - since >= timeToSettle { return field.controller }
+            if let field, now - since >= timeToSettle { return field }
             guard now - start < timeForField else { return nil }
             try? await Task.sleep(for: pause)
         }

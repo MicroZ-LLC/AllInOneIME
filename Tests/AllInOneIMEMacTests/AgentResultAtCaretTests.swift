@@ -8,6 +8,8 @@ struct AgentResultAtCaretTests {
         let (text, nothing) = ("Could we make it next Wednesday?", "nothing, typed nothing")
         #expect(report["elsewhere"] == nothing, "it shows in an app it wasn't asked in: \(report)")
         #expect(report["usedMeanwhile"] == nothing, "it shows over what the user went on to: \(report)")
+        #expect(report["inAnotherChat"] == nothing, "it shows in a chat it wasn't asked in: \(report)")
+        #expect(report["leftMeanwhile"] == nothing, "it shows in the field the user went to while the chat was looked at: \(report)")
         #expect(report["back"] == "\(text), typed nothing", "\(report)")
         #expect(report["escape"] == nothing, "\(report)")
         #expect(report["fieldComesLate"] == "\(text), typed nothing", "the field had the focus anew while it waited: \(report)")
@@ -29,9 +31,14 @@ enum AgentResultHarness {
         static let field = OffMainField()
         static var controller: AllInOneIMEInputController { OffMain.controller }
 
-        static func show(in app: String, unless isOver: @escaping @Sendable () -> Bool = { false }) {
+        static func show(in app: String, where isThere: @escaping @Sendable () -> Bool = { true }, unless isOver: @escaping @Sendable () -> Bool = { false }) {
             let result = AgentResult(title: "Decline and propose Wednesday", text: "Could we make it next Wednesday?")
-            AgentReturnRound.wait { await AgentResultAtCaret.show(result, in: app, unless: isOver) }
+            AgentReturnRound.wait { await AgentResultAtCaret.show(result, in: app, where: isThere, unless: isOver) }
+        }
+
+        static func refocus() {
+            controller.deactivateServer(field)
+            controller.activateServer(field)
         }
 
         static func say(_ key: String) {
@@ -47,17 +54,21 @@ enum AgentResultHarness {
             controller.activateServer(field)
             show(in: "com.example.elsewhere")
             say("elsewhere")
-            show(in: field.app) { true }
+            show(in: field.app, unless: { true })
             say("usedMeanwhile")
+            show(in: field.app, where: { false })
+            say("inAnotherChat")
+            show(in: field.app, where: {
+                DispatchQueue.main.sync { MainActor.assumeIsolated { refocus() } }
+                return true
+            })
+            say("leftMeanwhile")
             show(in: field.app)
             say("back")
             OffMain.press("\u{1B}", code: 53, into: field)
             say("escape")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                MainActor.assumeIsolated {
-                    controller.deactivateServer(field)
-                    controller.activateServer(field)
-                }
+                MainActor.assumeIsolated { refocus() }
             }
             show(in: field.app)
             RunLoop.main.run(until: Date().addingTimeInterval(0.2))

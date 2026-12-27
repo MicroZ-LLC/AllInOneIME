@@ -31,8 +31,8 @@ struct AgentSpotReaders: Sendable {
     var goBack: @Sendable (AgentSpot, AgentSpotVisit, _ arrived: @Sendable (_ isInField: Bool) -> Void) async -> AgentSpotAccess.Reached = {
         await AgentSpotAccess.goBack(to: $0, on: $1, arrived: $2)
     }
-    var showResult: @MainActor @Sendable (AgentResult, _ app: String, AgentSpotVisit) async -> Void = { result, app, visit in
-        await AgentResultAtCaret.show(result, in: app) { visit.isOver }
+    var showResult: @MainActor @Sendable (AgentResult, AgentSpot, AgentSpotVisit) async -> Void = { result, spot, visit in
+        await AgentResultAtCaret.show(result, in: spot.app, where: { AgentSpotAccess.isInItsChat(spot) }, unless: { visit.isOver })
     }
     var hideResult: @MainActor @Sendable () -> Void = { AgentResultAtCaret.hide() }
     var load: @MainActor @Sendable () -> Data? = { UserDefaults.standard.data(forKey: AgentSpots.key) }
@@ -156,7 +156,7 @@ final class AgentSpots {
                     guard isInField || spot.pane == .unknown else { return }
                     let task = Task {
                         guard let result = await trip.result?.value, !visit.isOver else { return }
-                        await showResult(result, spot.app, visit)
+                        await showResult(result, spot, visit)
                     }
                     showing.withLock { $0 = task }
                 }

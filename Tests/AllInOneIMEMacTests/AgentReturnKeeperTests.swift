@@ -212,6 +212,7 @@ struct AgentReturnKeeperTests {
         #expect(report["bothEmpty"] == "taken", "\(report)")
         #expect(report["firstUnreadable"] == "notNow" && report["firstWithWords"] == "notNow", "the user's words are written over: \(report)")
         #expect(report["lastUnreadable"] == "notNow" && report["lastWithWords"] == "notNow", "\(report)")
+        #expect(report["draftBackMeanwhile"] == "notNow", "a draft Slack brings back while the app in front is asked for is written over: \(report)")
     }
 
     @Test func aSelectionNoTextCanHaveIsNotRead() throws {
@@ -551,6 +552,12 @@ enum AgentReturnHarness {
                                                text: { _ in last }, write: { _, _ in true }, usedWithin: { _ in false })
                 wait { say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0)) }
             }
+            let empty = AgentField(app: slack, place: ann, text: "", inFront: false)
+            let (full, isBack) = (AgentField(app: slack, place: ann, text: "my own words", inFront: false), OSAllocatedUnfairLock(initialState: false))
+            let access = AgentFieldReaders(read: { _, _, _ in isBack.withLock { $0 } ? full : empty },
+                                           text: { _ in isBack.withLock { $0 } ? full.text : empty.text }, write: { _, _ in true },
+                                           frontmost: { isBack.withLock { $0 = true; return nil } }, usedWithin: { _ in false })
+            wait { say("draftBackMeanwhile", await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: empty, at: 0)) }
             let ranges = [CFRange(location: 3, length: 2), CFRange(location: -1, length: 2), CFRange(location: 3, length: -1),
                           CFRange(location: .max, length: 1)]
             say("selections", ranges.map { range in AgentFieldAccess.selected(from: range).map { "\($0)" } ?? "none" }.joined(separator: ","))
