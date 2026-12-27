@@ -170,6 +170,10 @@ extension CandidatePanel {
         setFrame(nextFrame, display: true)
     }
 
+    func staysOnScreen(at anchor: NSRect) -> Bool {
+        NSScreen.screens.contains { $0.frame.intersects(frame) } && commandPanelStays(at: anchor)
+    }
+
     func commandPanelStays(at anchor: NSRect) -> Bool {
         let kept = KeptCommandPanel.shared
         guard let shown = kept.frame else { return kept.gaveWayAt.map { $0 == Self.place(at: anchor) } ?? true }

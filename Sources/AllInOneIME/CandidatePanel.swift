@@ -214,8 +214,8 @@ final class CandidatePanel: NSPanel {
     }
 
     private func moveOntoScreen() {
-        guard let anchor = placed?.anchor, !NSScreen.screens.isEmpty, !NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) else { return }
-        Self.log.notice("candidate box on no screen: placed again for its caret")
+        guard let anchor = placed?.anchor, !NSScreen.screens.isEmpty, !staysOnScreen(at: anchor) else { return }
+        Self.log.notice("candidate box on no screen, or its command's panel out of place: placed again for its caret")
         placeBothPanels(at: anchor)
     }
 
