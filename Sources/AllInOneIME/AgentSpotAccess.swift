@@ -40,7 +40,7 @@ enum AgentSpotAccess {
         isReadable(spot.app) && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
     }
 
-    static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit) async -> Reached {
+    static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit, arrived: @Sendable () async -> Void) async -> Reached {
         let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
         let surroundings = readable ? spot.surroundings : nil
         return await GoingBack<AXUIElement>(
@@ -50,7 +50,7 @@ enum AgentSpotAccess {
             focus: { _ = set($0, kAXFocusedAttribute, kCFBooleanTrue) },
             now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
         ).go(to: surroundings?.window, tabs: surroundings?.tabs ?? [], timeForField: readable ? timeToLook(for: spot) : 0,
-             timeToKeep: spot.pane == .unknown ? 0 : timeToKeepInChat)
+             timeToKeep: spot.pane == .unknown ? 0 : timeToKeepInChat, arrived: arrived)
     }
 
     private static func isReadable(_ app: String) -> Bool { AXIsProcessTrusted() && !FocusedField.isOwn(app: app) }

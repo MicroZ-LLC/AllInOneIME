@@ -402,6 +402,7 @@ enum AgentReturnHarness {
 
         static func run(_ way: String) {
             if way.hasPrefix("agent-monitor") { return AgentMonitorRound.run(way) }
+            if way == "agent-result" { return AgentResultRound.run() }
             if way == "agent-folder" { return start(refusing: "*/" + FileManager.default.homeDirectoryForCurrentUser.lastPathComponent) }
             if way == "agent-untrusted" { return start(refusing: "*") }
             let (boxes, pressed, lastUse, lastPress) = (boxes, pressed, lastUse, lastPress)

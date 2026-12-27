@@ -27,7 +27,12 @@ struct AgentSpotReaders: Sendable {
     }
     var lastInput: @Sendable () -> (key: TimeInterval, press: TimeInterval) = { (RecentInput.shared.last(.key), RecentInput.shared.last(.press)) }
     var watchPresses: @MainActor @Sendable (_ note: @escaping AgentSpotVisit.Press) -> @MainActor @Sendable () -> Void = { AgentSpotVisit.watchPresses($0) }
-    var goBack: @Sendable (AgentSpot, AgentSpotVisit) async -> AgentSpotAccess.Reached = { await AgentSpotAccess.goBack(to: $0, on: $1) }
+    var goBack: @Sendable (AgentSpot, AgentSpotVisit, _ arrived: @Sendable () async -> Void) async -> AgentSpotAccess.Reached = {
+        await AgentSpotAccess.goBack(to: $0, on: $1, arrived: $2)
+    }
+    var showResult: @MainActor @Sendable (AgentResult, _ app: String, AgentSpotVisit) async -> Void = { result, app, visit in
+        await AgentResultAtCaret.show(result, in: app) { visit.isOver }
+    }
     var load: @MainActor @Sendable () -> Data? = { UserDefaults.standard.data(forKey: AgentSpots.key) }
     var store: @MainActor @Sendable (Data) -> Void = { UserDefaults.standard.set($0, forKey: AgentSpots.key) }
 }
@@ -96,39 +101,52 @@ final class AgentSpots {
         NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: self)
     }
 
-    func goBack(to id: String, otherwise: @escaping @MainActor @Sendable () -> Void) {
+    func goBack(to id: String, showing result: Task<AgentResult?, Never>? = nil,
+                otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
         visit?.end()
-        visit = nil
-        guard let spot = spot(of: id) else { return otherwise() }
-        let visit = AgentSpotVisit(readers)
-        self.visit = visit
-        guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, id, on: visit, otherwise)) }
+        let trip = Trip(id: id, visit: AgentSpotVisit(readers), result: result, otherwise: otherwise)
+        visit = trip.visit
+        guard let spot = spot(of: id) else { return trip.endElsewhere() }
+        guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, on: trip)) }
         let isOnScreen = readers.isOnScreen
         Task {
             let onScreen = await Task.detached(priority: .userInitiated) { isOnScreen(spot) }.value
-            guard !visit.isOver else {
+            guard !trip.visit.isOver else {
                 log.notice("background task \(id, privacy: .public): used meanwhile, its chat isn't opened")
-                return visit.end()
+                return trip.visit.end()
             }
-            if onScreen { return self.readers.openApp(spot.app, self.going(to: spot, id, on: visit, otherwise)) }
+            if onScreen { return self.readers.openApp(spot.app, self.going(to: spot, on: trip)) }
             let anew = AgentSpot(app: spot.app, pane: spot.pane, field: spot.field)
-            self.readers.openLink(chat, spot.app, self.going(to: anew, id, on: visit, otherwise))
+            self.readers.openLink(chat, spot.app, self.going(to: anew, on: trip))
         }
     }
 
-    private func going(to spot: AgentSpot, _ id: String, on visit: AgentSpotVisit,
-                       _ otherwise: @escaping @MainActor @Sendable () -> Void) -> @MainActor @Sendable (_ opened: Bool) -> Void {
-        let goBack = readers.goBack
-        return { opened in
-            guard opened else {
-                let isLeft = visit.isOver
+    private struct Trip: Sendable {
+        let id: String
+        let visit: AgentSpotVisit
+        let result: Task<AgentResult?, Never>?
+        let otherwise: @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void
+
+        @MainActor
+        func endElsewhere() {
+            Task {
+                await otherwise(visit)
                 visit.end()
-                return isLeft ? () : otherwise()
             }
+        }
+    }
+
+    private func going(to spot: AgentSpot, on trip: Trip) -> @MainActor @Sendable (_ opened: Bool) -> Void {
+        let (goBack, showResult, visit) = (readers.goBack, readers.showResult, trip.visit)
+        return { opened in
+            guard opened else { return visit.isOver ? visit.end() : trip.endElsewhere() }
             Task.detached(priority: .userInitiated) {
-                let reached = await goBack(spot, visit)
+                let reached = await goBack(spot, visit) {
+                    guard let result = await trip.result?.value, !visit.isOver else { return }
+                    await showResult(result, spot.app, visit)
+                }
                 await visit.end()
-                log.notice("background task \(id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
+                log.notice("background task \(trip.id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }
         }
     }

@@ -16,6 +16,7 @@ You handed something to Claude Code with `@agent` and want to know how it is goi
    In each group the ones waiting for your answer come first, then the ones still working.
 3. Press `⏎` to go back to where you asked it, or `⌘C` to copy its reply.
    Slack opens the chat; other apps come to the front with their window, tab and text field where they can.
+   When the task is done, its result then shows beside the caret. Press `⏎` to put it in or `Esc` to close it. Typing on closes it too.
    A task that waits for your answer opens in Terminal, and so does one the input method doesn't know the place of, such as an old one.
 
 ## Tips

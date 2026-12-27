@@ -93,6 +93,20 @@ struct AgentMonitorTests {
         #expect(report["stillWatching"] == "0", "clicks are still listened to once the way back is over: \(report)")
     }
 
+    @Test func whatClaudeAnsweredIsShownOnceBackUnlessItWentInByItself() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-shows-result")
+        #expect(report["done"] == "com.apple.Notes Task 1: It timed out.", "\(report)")
+        for other in ["failed", "asks", "works", "putIn"] { #expect(report[other] == "", "\(other): \(report)") }
+        #expect(report["doneSince"] == "com.apple.Notes Task 4: It timed out.", "what was last polled doesn't know it is done: \(report)")
+    }
+
+    @Test func terminalDoesNotOpenOverWhatTheUserWentOnTo() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-terminal")
+        #expect(report["nothingElse"] == "terminal.", "\(report)")
+        #expect(report["clicking"] == "", "Terminal comes in front of what the user is at now: \(report)")
+        #expect(report["stillWatching"] == "0", "\(report)")
+    }
+
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-forgets")
         #expect(report["saved"] == "2" && report["savedSameDay"] == "2", "forgotten too early: \(report)")
@@ -149,6 +163,8 @@ enum AgentMonitorHarness {
             case "agent-monitor-put": putInAtOnce()
             case "agent-monitor-goes-back": goesBack()
             case "agent-monitor-moves-on": movesOn()
+            case "agent-monitor-shows-result": showsResult()
+            case "agent-monitor-terminal": terminalMeanwhile()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
             case "agent-monitor-off-for-a-day": offForADay()
@@ -331,6 +347,7 @@ enum AgentMonitorHarness {
 
         static let steps = Locked(initialState: [String]())
         static let presses = Locked(initialState: [AgentSpotVisit.Press]())
+        static let results = Locked(initialState: [String]())
         static func step(_ step: String) { steps.withLock { $0.append(step) } }
 
         nonisolated static let stillShown = AgentPane.thread("C024BE91L-1766700000.000100", in: "T024BE7LD")
@@ -341,7 +358,7 @@ enum AgentMonitorHarness {
         static func spots(isOnScreen: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane == stillShown },
                           isStillInItsChat: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane != .unknown },
                           lastKey: @escaping @Sendable () -> TimeInterval = { 0 }) -> AgentSpots {
-            let (steps, presses) = (steps, presses)
+            let (steps, presses, results) = (steps, presses, results)
             return AgentSpots(AgentSpotReaders(frontmost: { nil }, isStillInItsChat: isStillInItsChat, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: isOnScreen, openLink: { link, app, done in
                 step("\(app) opens \(link.absoluteString)")
                 done(true)
@@ -352,9 +369,12 @@ enum AgentMonitorHarness {
             }, lastInput: { (lastKey(), 0) }, watchPresses: { note in
                 presses.withLock { $0.append(note) }
                 return { presses.withLock { _ = $0.popLast() } }
-            }, goBack: { spot, _ in
+            }, goBack: { spot, _, arrived in
                 steps.withLock { $0.append((spot.surroundings == nil ? "" : "window ") + (spot.field == nil ? "app." : "field.")) }
+                await arrived()
                 return .app
+            }, showResult: { result, app, _ in
+                results.withLock { $0.append("\(app) \(result.title): \(result.text)") }
             }, load: { saved["agentSpots"] }, store: { saved["agentSpots"] = $0 }))
         }
 
@@ -422,7 +442,7 @@ enum AgentMonitorHarness {
             func open(_ key: String, meanwhile: () -> Void) {
                 steps.withLock { $0 = [] }
                 isLookedFor.withLock { $0 = false }
-                spots.goBack(to: "aaaaaaa1") { step("terminal.") }
+                spots.goBack(to: "aaaaaaa1") { _ in step("terminal.") }
                 AgentReturnRound.wait { while !isLookedFor.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) } }
                 meanwhile()
                 isFound.signal()
@@ -430,7 +450,7 @@ enum AgentMonitorHarness {
                 AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
             }
             open("nothingElse") {}
-            open("anotherTask") { spots.goBack(to: "aaaaaaa2") {} }
+            open("anotherTask") { spots.goBack(to: "aaaaaaa2") { _ in } }
             open("typing") { lastKey.withLock { $0 = ProcessInfo.processInfo.systemUptime } }
             lastKey.withLock { $0 = 0 }
             func press(_ clicks: Int) { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, clicks) }
@@ -438,15 +458,71 @@ enum AgentMonitorHarness {
             open("doubleClick") { press(2) }
             func fail(_ key: String, meanwhile: () -> Void) {
                 steps.withLock { $0 = [] }
-                spots.goBack(to: "aaaaaaa3") { step("terminal.") }
+                spots.goBack(to: "aaaaaaa3") { _ in step("terminal.") }
                 meanwhile()
                 failures.withLock { $0.popLast() }?(false)
                 RunLoop.main.run(until: Date().addingTimeInterval(0.1))
                 AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
             }
             fail("failed") {}
-            fail("failedLate") { spots.goBack(to: "aaaaaaa2") {} }
+            fail("failedLate") { spots.goBack(to: "aaaaaaa2") { _ in } }
             fail("failedUnnoticed") { press(1) }
+            AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
+        }
+
+        static func showsResult() {
+            let states = ["done", "failed", "blocked", "working", "done"]
+            let sessions = states.enumerated().map { number, state in
+                AgentSession(id: "aaaaaaa\(number + 1)", sessionId: "aaaaaaa\(number + 1)", name: "Task \(number + 1)", state: state)
+            }
+            let ids = sessions.map(\.shortID)
+            end(ids.map { ($0, "done") })
+            func list(_ sessions: [AgentSession]) {
+                try? JSONEncoder().encode(sessions).write(to: home.appendingPathComponent("sessions.json"))
+            }
+            list(sessions)
+            saved["agentResultsPutIn"] = try? JSONEncoder().encode(["aaaaaaa5"])
+            let spots = spots()
+            mark(ids.map { ($0, AgentSpot(app: $0 == "aaaaaaa5" ? AgentReturnRound.slack : "com.apple.Notes")) }, in: spots)
+            func show(_ key: String, _ id: String, isShown: Bool, from going: @escaping @MainActor (AgentMonitor, String) -> Void = { $0.goBack(to: $1) }) {
+                results.withLock { $0 = [] }
+                _ = open([id], with: spots, by: going)
+                if isShown { AgentReturnRound.wait { while results.withLock({ $0.isEmpty }) { try? await Task.sleep(for: .milliseconds(5)) } } }
+                RunLoop.main.run(until: Date().addingTimeInterval(isShown ? 0.1 : 0.7))
+                AgentReturnRound.say(key, results.withLock { $0.joined(separator: " ") })
+            }
+            show("done", "aaaaaaa1", isShown: true)
+            for (key, id) in zip(["failed", "asks", "works", "putIn"], ids.dropFirst()) { show(key, id, isShown: false) }
+            show("doneSince", "aaaaaaa4", isShown: true) { monitor, id in
+                list(sessions.map { $0.shortID == id ? AgentSession(id: id, sessionId: id, name: "Task 4", state: "done") : $0 })
+                monitor.goBack(to: id)
+            }
+        }
+
+        static func terminalMeanwhile() {
+            guard install("""
+                #!/bin/sh
+                echo asked >> "$HOME/asked"
+                while [ ! -f "$HOME/answers" ]; do sleep 0.02; done
+                cat "$HOME/sessions.json"
+                """) else { return AgentReturnRound.say("claude", "none") }
+            end([("aaaaaaa1", "done")])
+            let (asked, answers) = (home.appendingPathComponent("asked"), home.appendingPathComponent("answers"))
+            var terminal = host
+            terminal.openTerminal = { _, _ in step("terminal.") }
+            let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots())
+            func open(_ key: String, meanwhile: () -> Void) {
+                steps.withLock { $0 = [] }
+                for file in [asked, answers] { try? FileManager.default.removeItem(at: file) }
+                monitor.goBack(to: "aaaaaaa1")
+                AgentReturnRound.wait { while !FileManager.default.fileExists(atPath: asked.path) { try? await Task.sleep(for: .milliseconds(5)) } }
+                meanwhile()
+                FileManager.default.createFile(atPath: answers.path, contents: nil)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+                AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
+            }
+            open("nothingElse") {}
+            open("clicking") { presses.withLock { $0.last }?(ProcessInfo.processInfo.systemUptime, 1) }
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 

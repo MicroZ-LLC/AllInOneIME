@@ -22,6 +22,7 @@ struct GoingBackTests {
         var pauses: [TimeInterval] = []
         var losesFocusAt: [TimeInterval] = []
         var leavesFrontAt: TimeInterval?
+        var arrivals: [(asks: Int, time: TimeInterval)] = []
 
         private func loseFocus() {
             guard let next = losesFocusAt.first, time >= next else { return }
@@ -75,7 +76,7 @@ struct GoingBackTests {
                     self.pauses.append($0)
                     self.time += $0
                 }
-            ).go(to: window, tabs: tabs, timeForField: timeForField, timeToKeep: timeToKeep)
+            ).go(to: window, tabs: tabs, timeForField: timeForField, timeToKeep: timeToKeep) { self.arrivals.append((self.asks, self.time)) }
         }
     }
 
@@ -84,6 +85,23 @@ struct GoingBackTests {
         app.comesToFrontAtLook = 3
         #expect(await app.goBack(tabs: ["mail", "notes"]) == .field)
         #expect(app.steps == ["raise window", "press mail", "press notes", "focus"])
+    }
+
+    @Test func itSaysOnceThatItIsThereBeforeItKeepsTheFocus() async {
+        let app = App()
+        app.losesFocusAt = [2]
+        #expect(await app.goBack(timeToKeep: 5) == .field)
+        #expect(app.arrivals.count == 1 && app.arrivals.first?.asks == 1 && (app.arrivals.first?.time ?? 5) < 1 && app.asks == 2)
+        let window = App()
+        #expect(await window.goBack(timeForField: 0) == .window && window.arrivals.count == 1)
+    }
+
+    @Test func whatIsNotReachedOrLeftAgainIsNotArrivedAt() async {
+        let (behind, used) = (App(), App())
+        behind.comesToFrontAtLook = nil
+        used.usedAfter = 1
+        #expect(await behind.goBack() == .nowhere && behind.arrivals.isEmpty)
+        #expect(await used.goBack() != .nowhere && used.arrivals.isEmpty)
     }
 
     @Test func aTabThatIsChosenOrGoneIsLeftAlone() async {
