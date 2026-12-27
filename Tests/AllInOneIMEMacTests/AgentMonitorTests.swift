@@ -74,6 +74,7 @@ struct AgentMonitorTests {
         #expect(report["answeredSince"] == "com.apple.Notes window field.", "the panel knows it was answered, what was last polled doesn't: \(report)")
         #expect(report["toldItIsDone"] == "com.apple.Notes window field." && report["toldItWaits"] == "terminal.",
                 "a notification leads where it said, whatever was last polled: \(report)")
+        #expect(report["stopsSince"] == "com.apple.Notes window field. terminal.", "a prompt that came after the list isn't led to: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
@@ -112,6 +113,7 @@ struct AgentMonitorTests {
     @Test func aResultIsNotWaitedForTwiceWhenClaudeCodeDoesNotAnswer() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-no-answer")
         #expect(report["waited"] == "once" && report["timedOut"] == nil, "the box could show long after the click: \(report)")
+        #expect(report["foundTooLate"] == "closed", "\(report)")
     }
 
     @Test func theResultShownIsTheTasksAsItIsNow() throws {
@@ -498,9 +500,19 @@ enum AgentMonitorHarness {
             let spots = spots()
             mark(asked, in: spots)
             round.say("opened", open(ids, with: spots))
-            round.say("answeredSince", open(["aaaaaaa3"], with: spots) { $0.goBack(to: $1) })
+            func turns(_ state: String) { end(ids.map { ($0, $0 == "aaaaaaa3" ? state : "done") }) }
+            round.say("answeredSince", open(["aaaaaaa3"], with: spots) { monitor, id in
+                turns("working")
+                monitor.goBack(to: id)
+            })
             round.say("toldItIsDone", open(["aaaaaaa3"], with: spots) { $0.follow($1, goesBack: true) })
             round.say("toldItWaits", open(["aaaaaaa3"], with: spots) { $0.follow($1, goesBack: false) })
+            _ = open(["aaaaaaa3"], with: spots) { monitor, id in
+                turns("blocked")
+                monitor.open(id)
+            }
+            round.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
+            round.say("stopsSince", steps.withLock { $0.joined(separator: " ") })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
@@ -660,11 +672,18 @@ enum AgentMonitorHarness {
 
         static func noAnswer() {
             end([("aaaaaaa1", "done")])
-            guard install("#!/bin/sh\nexec sleep 30") else { return AgentReturnRound.say("claude", "none") }
             var impatient = host
-            impatient.timeForResult = 2
+            impatient.timeForResult = 0
             let spots = spots()
             mark([("aaaaaaa1", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            let tooLate = AgentMonitor(host: impatient, keeper: AgentReturnKeeper(), spots: spots)
+            now = Date().addingTimeInterval(1)
+            AgentReturnRound.wait { _ = try? await tooLate.list() }
+            tooLate.goBack(to: "aaaaaaa1")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.7))
+            AgentReturnRound.say("foundTooLate", results.withLock { $0.joined(separator: " ") })
+            guard install("#!/bin/sh\nexec sleep 30") else { return AgentReturnRound.say("claude", "none") }
+            impatient.timeForResult = 2
             let monitor = AgentMonitor(host: impatient, keeper: AgentReturnKeeper(), spots: spots)
             let start = ProcessInfo.processInfo.systemUptime
             monitor.goBack(to: "aaaaaaa1")

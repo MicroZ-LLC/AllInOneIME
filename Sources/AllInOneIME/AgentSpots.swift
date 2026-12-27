@@ -115,9 +115,9 @@ final class AgentSpots {
         NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: self)
     }
 
-    func goBack(to id: String, showing result: ResultNow? = nil,
+    func goBack(to id: String, showing result: ResultNow? = nil, unlessAsking asksInTerminal: (@MainActor @Sendable () async -> Bool)? = nil,
                 otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
-        let trip = Trip(id: id, visit: startVisit(), result: result, otherwise: otherwise)
+        let trip = Trip(id: id, visit: startVisit(), result: result, asksInTerminal: asksInTerminal, otherwise: otherwise)
         guard let spot = spot(of: id) else { return trip.endElsewhere() }
         guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, on: trip)) }
         let isOnScreen = readers.isOnScreen
@@ -153,6 +153,7 @@ final class AgentSpots {
         let id: String
         let visit: AgentSpotVisit
         let result: ResultNow?
+        let asksInTerminal: (@MainActor @Sendable () async -> Bool)?
         let otherwise: @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void
 
         @MainActor
@@ -178,7 +179,11 @@ final class AgentSpots {
                     }
                     showing.withLock { $0 = task }
                 }
-                await showing.withLock { $0 }?.value
+                if await trip.asksInTerminal?() == true, !visit.isOver {
+                    await trip.otherwise(visit)
+                } else {
+                    await showing.withLock { $0 }?.value
+                }
                 await visit.end()
                 log.notice("background task \(trip.id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }
