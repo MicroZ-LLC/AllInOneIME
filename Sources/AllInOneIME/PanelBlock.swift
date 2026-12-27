@@ -10,7 +10,7 @@ struct PanelBlock<Accessory: View, Content: View>: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 HStack(spacing: 6) {
                     Image(systemName: symbol).font(.system(size: 11, weight: .medium)).frame(width: 18).accessibilityHidden(true)
@@ -19,13 +19,14 @@ struct PanelBlock<Accessory: View, Content: View>: View {
                 .foregroundStyle(heading)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
+                .layoutPriority(2)
                 Spacer(minLength: 4)
                 accessory
             }
             .padding(.horizontal, PanelRowShape.inset)
             content
         }
-        .padding(.horizontal, 6).padding(.top, 9).padding(.bottom, 6)
+        .padding(.horizontal, 6).padding(.top, 7).padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .panelBlock(ground, scheme)
     }
@@ -83,7 +84,7 @@ struct PanelRowShape: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         content
             .environment(\.rowIsChosen, hovering)
-            .padding(.horizontal, Self.inset).padding(.vertical, 5)
+            .padding(.horizontal, Self.inset).padding(.vertical, 3)
             .background { if hovering { shape.fill(Color(nsColor: NSColor(PanelInk.chosenGround(scheme)))) } }
             .contentShape(Rectangle())
             .onHover { hovering = $0 }

@@ -30,10 +30,11 @@ struct FloatingPanelView: View {
     static var behind: (image: NSImage, origin: CGPoint)?
 
     static let cornerRadius: CGFloat = 26
-    static let gap: CGFloat = 8
+    static let gap: CGFloat = 6
     static let padding: CGFloat = 12
+    static let bottomPadding: CGFloat = 16
     static let gridWidth: CGFloat = 364
-    static let narrowColumn = (gridWidth - gap) / 2
+    static let narrowColumn = gridWidth
     static let width = gridWidth + 2 * padding
 
     private static let shadowRoom: CGFloat = 6
@@ -48,7 +49,7 @@ struct FloatingPanelView: View {
                 .measured()
             ScrollView(.vertical) {
                 cards
-                    .padding([.horizontal, .bottom], Self.padding).padding(.top, Self.shadowRoom)
+                    .padding(.horizontal, Self.padding).padding(.top, Self.shadowRoom).padding(.bottom, Self.bottomPadding)
                     .measured()
             }
             .scrollIndicators(.automatic)
@@ -72,15 +73,13 @@ struct FloatingPanelView: View {
     private var cards: some View {
         VStack(alignment: .leading, spacing: Self.gap) {
             TasksWidget(panel: panel).fixedSize(horizontal: false, vertical: true)
-            if !panel.scriptRuns.isEmpty { ScriptRunsWidget(panel: panel).fixedSize(horizontal: false, vertical: true) }
             row {
                 RemindersWidget(panel: panel)
                 if !panel.notes.isEmpty { NotesWidget(panel: panel) }
             }
-            row {
-                AutocompleteWidget(panel: panel)
-                if let week = panel.weekStats { WeekWidget(panel: panel, row: week) }
-            }
+            if let week = panel.weekStats { WeekWidget(panel: panel, row: week).fixedSize(horizontal: false, vertical: true) }
+            AutocompleteWidget(panel: panel).fixedSize(horizontal: false, vertical: true)
+            if !panel.scriptRuns.isEmpty { ScriptRunsWidget(panel: panel).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(width: Self.gridWidth)
     }

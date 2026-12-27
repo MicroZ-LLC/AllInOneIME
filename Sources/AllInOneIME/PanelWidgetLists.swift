@@ -27,7 +27,7 @@ struct RemindersWidget: View {
         case let .failed(text):
             Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).fixedSize(horizontal: false, vertical: true).blockText()
         case let .list(items) where items.isEmpty:
-            WidgetLine(text: FloatingPanel.emptyLine(.reminders, trigger: panel.commandTrigger))
+            EmptyListLine(list: .reminders, panel: panel)
         case let .list(items):
             ForEach(items.prefix(FloatingPanel.remindersShown), id: \.id) { reminder in row(reminder) }
             if items.count > FloatingPanel.remindersShown {
@@ -152,6 +152,20 @@ struct WidgetLine: View {
     var body: some View {
         Text(text).font(.system(size: 12)).foregroundStyle(Color.panelQuiet).fixedSize(horizontal: false, vertical: true).blockText()
     }
+}
+
+struct EmptyListLine: View {
+    let list: FloatingPanel.EmptyList
+    @ObservedObject var panel: FloatingPanel
+
+    var body: some View { WidgetLine(text: FloatingPanel.emptyLine(list, trigger: panel.commandTrigger)) }
+}
+
+struct CommandHintLine: View {
+    let text: String
+    @ObservedObject var panel: FloatingPanel
+
+    var body: some View { WidgetLine(text: UIText.triggered(text, trigger: panel.commandTrigger)) }
 }
 
 extension FloatingPanel {

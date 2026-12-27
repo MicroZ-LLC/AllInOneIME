@@ -25,7 +25,7 @@ struct TasksWidget: View {
         case let .failed(text):
             one { Text(text).font(.system(size: 11)).foregroundStyle(Color.panelError).lineLimit(3).blockText() }
         case let .list(rows) where rows.isEmpty:
-            one { WidgetLine(text: FloatingPanel.emptyLine(.tasks, trigger: panel.commandTrigger)) }
+            one { EmptyListLine(list: .tasks, panel: panel) }
         case let .list(rows):
             let groups = AgentTaskList.groups(rows, matching: panel.taskQuery)
             if rows.count > AgentTaskList.shown || !panel.taskQuery.isEmpty { search }
@@ -51,8 +51,7 @@ struct TasksWidget: View {
     }
 
     private func empty(_ group: AgentTaskList.Group) -> some View {
-        let line = group.emptyLine(agentRunsInBackground: LiveConfig.current.agentRunsInBackground)
-        return WidgetLine(text: UIText.triggered(line, trigger: panel.commandTrigger))
+        CommandHintLine(text: group.emptyLine(agentRunsInBackground: LiveConfig.current.agentRunsInBackground), panel: panel)
     }
 
     private func inTerminal(_ row: AgentTaskRow) -> PanelRowAction {
