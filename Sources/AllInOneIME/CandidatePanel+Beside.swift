@@ -30,7 +30,7 @@ final class KeptCommandPanel {
             panel.view.keptFooter = old?.showsFooter ?? true
             replaced = old?.model
         }
-        panel.view.model = replaced.map { model.withFooter(of: $0) } ?? model
+        panel.view.model = replaced.map { model.withHints(of: $0) } ?? model
         panel.view.motionShown(true)
     }
 
@@ -59,9 +59,10 @@ final class KeptCommandPanel {
 }
 
 extension PanelModel {
-    func withFooter(of old: PanelModel) -> PanelModel {
+    func withHints(of old: PanelModel) -> PanelModel {
         var model = self
         (model.footer, model.hints, model.note, model.detail) = (old.footer, old.hints, old.note, old.detail)
+        (model.status, model.statusIcon) = (old.status, old.statusIcon)
         return model
     }
 }

@@ -876,7 +876,7 @@ final class CandidateView: NSView {
         chatLook?.drawMarks(self, dark: dark)
 
         if let statusFrame, let status = statusString() {
-            status.draw(with: statusFrame, options: [.usesLineFragmentOrigin, .usesFontLeading])
+            dimmedWhenKept(KeptCommandPanel.rowsAlpha) { status.draw(with: statusFrame, options: [.usesLineFragmentOrigin, .usesFontLeading]) }
         }
         if let candidatesFrame { drawPills(in: candidatesFrame, dark: dark) }
 
