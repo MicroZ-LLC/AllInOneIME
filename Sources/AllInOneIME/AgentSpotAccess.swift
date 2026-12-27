@@ -40,7 +40,11 @@ enum AgentSpotAccess {
         isReadable(spot.app) && spot.pane != .unknown && spot.field.map { pane(of: $0, in: spot.app) } == spot.pane
     }
 
-    static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit) async -> Reached {
+    static func isInItsChat(_ spot: AgentSpot) -> Bool {
+        spot.pane == .unknown || (0..<triesToTellChat).contains { _ in hasFocus(spot) }
+    }
+
+    static func goBack(to spot: AgentSpot, on visit: AgentSpotVisit, arrived: @Sendable (_ isInField: Bool) -> Void) async -> Reached {
         let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
         let surroundings = readable ? spot.surroundings : nil
         return await GoingBack<AXUIElement>(
@@ -50,7 +54,7 @@ enum AgentSpotAccess {
             focus: { _ = set($0, kAXFocusedAttribute, kCFBooleanTrue) },
             now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
         ).go(to: surroundings?.window, tabs: surroundings?.tabs ?? [], timeForField: readable ? timeToLook(for: spot) : 0,
-             timeToKeep: spot.pane == .unknown ? 0 : timeToKeepInChat)
+             timeToKeep: spot.pane == .unknown ? 0 : timeToKeepInChat, arrived: arrived)
     }
 
     private static func isReadable(_ app: String) -> Bool { AXIsProcessTrusted() && !FocusedField.isOwn(app: app) }
@@ -82,7 +86,7 @@ enum AgentSpotAccess {
         return AgentFieldAccess.pane(of: FieldRead(field: field, told: true, place: FocusedField.place(of: element)), in: app)
     }
 
-    private static func isInFront(_ app: String) -> Bool {
+    static func isInFront(_ app: String) -> Bool {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains(where: \.isActive)
     }
 

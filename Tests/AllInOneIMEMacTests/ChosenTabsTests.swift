@@ -4,7 +4,7 @@ import Testing
 
 struct ChosenTabsTests {
     private static var browser: FixtureTree { FixtureTree("""
-    AXWindow
+    AXWindow titled=Notes
       AXGroup
         AXWebArea
           AXGroup
@@ -18,11 +18,11 @@ struct ChosenTabsTests {
               AXTextArea titled=Comment <== FOCUSED
       AXGroup
         AXTabGroup
-          AXRadioButton/AXTabButton id=mail
-          AXRadioButton/AXTabButton id=notes
+          AXRadioButton/AXTabButton id=mail titled=Mail
+          AXRadioButton/AXTabButton id=notes titled=Notes
       AXWebArea
         AXTabGroup
-          AXRadioButton/AXTabButton id=anotherPage
+          AXRadioButton/AXTabButton id=anotherPage titled=Notes
     """) }
 
     private static var editor: FixtureTree { FixtureTree("""
@@ -86,7 +86,38 @@ struct ChosenTabsTests {
 
     @Test func whereSeveralAreChosenNobodyKnowsWhichHoldsTheField() throws {
         #expect(try Self.inPages(of: Self.editor, ["left", "right"]).isEmpty)
-        #expect(Self.inWindow(Self.browser, ["mail", "notes"]).isEmpty)
+        var tree = Self.browser
+        for tab in tree.nodes.indices where Self.ids([tab], in: tree) == ["mail"] { tree.set(kAXTitleAttribute, of: tab, to: "Notes") }
+        #expect(Self.inWindow(tree, ["mail", "notes"]).isEmpty)
+    }
+
+    @Test(arguments: [("Notes", "Notes", true), ("Notes - Browser", "Notes", true), ("Notes – Browser", "Notes - Playing - 120 MB", true),
+                      ("Work — Notes", "Notes", true), ("Q3 - Notes - Browser", "Q3 - Notes", true), ("Notes", "Format", false),
+                      ("Notes of today", "Notes", false), ("", "Notes", false), ("Notes", "", false)])
+    func theWindowsTabIsTheOneItIsNamedAfter(window: String, tab: String, isTheOne: Bool) {
+        var tree = FixtureTree("""
+        AXWindow
+          AXTabGroup
+            AXRadioButton/AXTabButton id=tab
+          AXTextArea <== FOCUSED
+        """)
+        tree.set(kAXTitleAttribute, of: 0, to: window)
+        tree.set(kAXTitleAttribute, of: 2, to: tab)
+        #expect(Self.inWindow(tree, ["tab"]) == (isTheOne ? ["tab"] : []))
+    }
+
+    @Test func theTabsOfAnInspectorAreLeftAlone() {
+        let tree = FixtureTree("""
+        AXWindow titled=Notes
+          AXTabGroup
+            AXRadioButton/AXTabButton id=notes titled=Notes
+          AXTextArea <== FOCUSED
+          AXGroup
+            AXTabGroup
+              AXRadioButton/AXTabButton id=format titled=Format
+              AXRadioButton/AXTabButton id=document titled=Document
+        """)
+        #expect(Self.inWindow(tree, ["notes", "format"]) == ["notes"] && Self.inWindow(tree, ["format"]).isEmpty)
     }
 
     @Test func aWindowWithoutTabsHasNone() throws {
@@ -112,17 +143,17 @@ struct ChosenTabsTests {
     @Test func aTabDeepInTheWindowCountsAsWell() {
         let deep = (1...20).map { String(repeating: "  ", count: $0) + "AXGroup" }.joined(separator: "\n")
         let tree = FixtureTree("""
-        AXWindow
-          AXRadioButton/AXTabButton id=shallow
+        AXWindow titled=Notes
+          AXRadioButton/AXTabButton id=shallow titled=Notes
         \(deep)
-        \(String(repeating: "  ", count: 21))AXRadioButton/AXTabButton id=deep
+        \(String(repeating: "  ", count: 21))AXRadioButton/AXTabButton id=deep titled=Notes
         """)
         #expect(Self.inWindow(tree, ["shallow", "deep"]).isEmpty)
         #expect(Self.inWindow(tree, ["deep"]) == ["deep"])
     }
 
     @Test func theSameInAWindow() {
-        #expect((1...7).allSatisfy { Self.inWindow(Self.browser, ["mail"], elements: $0).isEmpty })
-        #expect(Self.inWindow(Self.browser, ["mail"], elements: 8) == ["mail"])
+        #expect((1...7).allSatisfy { Self.inWindow(Self.browser, ["notes"], elements: $0).isEmpty })
+        #expect(Self.inWindow(Self.browser, ["notes"], elements: 8) == ["notes"])
     }
 }

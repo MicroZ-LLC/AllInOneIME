@@ -36,12 +36,15 @@ public struct GoingBack<Element> {
         self.pause = pause
     }
 
-    public func go(to window: Element?, tabs: [Element], timeForField: TimeInterval, timeToKeep: TimeInterval = 0) async -> Reached {
+    public func go(to window: Element?, tabs: [Element], timeForField: TimeInterval, timeToKeep: TimeInterval = 0,
+                   arrived: (_ isInField: Bool) -> Void = { _ in }) async -> Reached {
         guard await comesTrue(within: Self.timeForApp, isInFront) else { return .nowhere }
         guard !isUsedMeanwhile() else { return .app }
         let raised = window.map { stepsToRaise($0).allSatisfy { !isUsedMeanwhile() && $0() } } ?? false
         for tab in tabs where isChosen(tab) == false && !isUsedMeanwhile() { press(tab) }
-        guard await takesFocus(within: timeForField), await keepsFocus(for: timeToKeep) else { return raised ? .window : .app }
+        let isInField = await takesFocus(within: timeForField)
+        if !isUsedMeanwhile() { arrived(isInField) }
+        guard isInField, await keepsFocus(for: timeToKeep) else { return raised ? .window : .app }
         return .field
     }
 
