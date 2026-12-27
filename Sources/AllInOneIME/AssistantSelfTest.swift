@@ -390,7 +390,6 @@ extension SelfTest {
         let allTucked = SettingsSpot.allCases.filter { $0.isTucked(more) } == SettingsSpot.allCases.filter(tucked.contains)
         more.suggestionsInsert = .title
         let everywhere = !SettingsSpot.suggestionsInsert.isTucked(more)
-        more.suggestionsInsert = nil
         more.appProfiles = ["com.apple.mail": AppProfile(suggestionsInsert: .titleAndLink)]
         check(allTucked && everywhere && !SettingsSpot.appInserts.isTucked(more),
               "five rarely changed settings hidden by default; Insert shows once set, In these apps once an app has its own")

@@ -241,7 +241,6 @@ enum SettingsPageImages {
         func render(_ page: SettingsPage, _ name: String, spot: SettingsSpot? = nil, assistant: AssistantModel = fine, query: String = "",
                     troubleshoot: Bool = false) {
             model.spot = spot
-            defer { model.spot = nil }
             SettingsImage.render(model, page: page, assistant: assistant, query: query, troubleshoot: troubleshoot,
                                  to: output.appendingPathComponent("settings-\(name).png"),
                                  appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }

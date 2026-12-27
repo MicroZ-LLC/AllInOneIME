@@ -39,6 +39,30 @@ extension SettingsView {
         }
     }
 
+    @ViewBuilder var fuzzyPinyinRows: some View {
+        Toggle(isOn: Binding(get: { !model.config.fuzzyPinyin.isEmpty },
+                             set: { model.setFuzzyPinyin($0 ? SettingsModel.fuzzyDefaults : []) })) {
+            titled(.fuzzyPinyin)
+        }
+        .settingsRow(.fuzzyPinyin, shown: model.spot)
+        if !model.config.fuzzyPinyin.isEmpty {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 8) {
+                ForEach(FuzzyPinyin.pairs) { pair in
+                    Toggle(pair.label, isOn: Binding(get: { model.config.fuzzyPinyin.contains(pair.id) },
+                                                     set: { model.setFuzzy(pair.id, on: $0) }))
+                        .toggleStyle(.checkbox)
+                        .font(.system(.body, design: .monospaced))
+                }
+            }
+        }
+        if model.fuzzyBlocked {
+            Label(tr("Rime 用户目录里有你自己的 \(FuzzyPinyin.fileName)，没有改动它，模糊音和字形没有生效。",
+                     "The Rime user folder has your own \(FuzzyPinyin.fileName): it was left as is, so fuzzy pinyin and the characters aren't applied."),
+                  systemImage: "exclamationmark.triangle")
+                .font(.caption).foregroundStyle(.orange)
+        }
+    }
+
     @ViewBuilder var wordsSections: some View {
         let typesChinese = model.config.inputLanguages.contains(.chinese)
         if typesChinese {

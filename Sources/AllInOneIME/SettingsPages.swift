@@ -61,6 +61,10 @@ extension SettingsModel {
         if untucked != shown { untucked = shown }
     }
 
+    func setFuzzy(_ id: String, on: Bool) {
+        setFuzzyPinyin(on ? config.fuzzyPinyin + [id] : config.fuzzyPinyin.filter { $0 != id })
+    }
+
     func keepShown(_ spot: SettingsSpot?) {
         if let spot, !untucked.contains(spot) { untucked.insert(spot) }
     }
