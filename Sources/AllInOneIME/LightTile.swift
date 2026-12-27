@@ -13,6 +13,10 @@ struct LightTile: View {
         self.size = size
     }
 
+    init(_ icon: CandidateView.Icon, size: CGFloat) {
+        self.init(IconToken(.symbol(icon.symbol, fallback: .settings), color: icon.token), size: size)
+    }
+
     var body: some View {
         shown.frame(width: size, height: size).accessibilityHidden(true)
             .task(id: picturePath) { await loadPicture() }

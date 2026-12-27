@@ -117,7 +117,7 @@ struct GroupTitle: View {
             HStack(spacing: 8) {
                 BackButton(page: group.parent ?? .more,
                            label: group.parent == .commands ? BackButton.toCommands : tr("返回更多设置", "Back to More Settings"), action: back)
-                IconTile(icon: group.icon, size: 22)
+                LightTile(group.icon, size: 22)
                 Text(group.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
                 Spacer()
             }
@@ -150,7 +150,7 @@ struct MoreSettingsIndex: View {
                 let worst = issues.filter { SettingsPage.of($0.area) == group }.map(\.status).min()
                 Button { open(group) } label: {
                     HStack(spacing: 10) {
-                        IconTile(icon: group.icon, size: 26)
+                        LightTile(group.icon, size: 26)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(group.title).foregroundStyle(.primary)
                             Text(shown.map(\.title).joined(separator: tr("、", ", ")))
