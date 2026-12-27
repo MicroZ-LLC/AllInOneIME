@@ -85,8 +85,8 @@ struct CloudAutocompletePlacesAcceptanceTests {
         let ai = try Self.texts("\(language).\(state.name).ai"), title = try #require(Self.title[language])
         #expect(!ai.isEmpty)
         for text in [Self.near, Self.messages, Self.signIn, Self.again, Self.usedUp] {
-            let text = try #require(text[language])
-            #expect(!ai.contains { $0.contains(text) }, "AI says \(text): \(ai)")
+            let words = try #require(text[language])
+            #expect(!ai.contains { $0.contains(words) }, "AI says \(words): \(ai)")
         }
         #expect(!ai.contains(title), "AI still has the switch: \(ai)")
     }

@@ -160,7 +160,8 @@ struct Settings120MacTests {
             #expect(!report.shown(.englishOnly).contains(row), "with English alone, \(row) is shown")
         }
         #expect(report.count(.fresh, "language") == 4, "\(report)")
-        #expect(report.shown(.englishOnly).filter { Self.place[$0] == "language" } == ["codingLanguage"],
+        let inputRows = report.shown(.englishOnly).filter { Self.place[$0] == "language" }
+        #expect(inputRows == ["codingLanguage"],
                 "with English alone, an input's page shows \(report.shown(.englishOnly).sorted())")
         #expect(report.count(.englishOnly, "common") == 7, "with English alone, Common shows \(report.countText(.englishOnly, "common")): \(report)")
         for ask in asks.dropFirst(2) {

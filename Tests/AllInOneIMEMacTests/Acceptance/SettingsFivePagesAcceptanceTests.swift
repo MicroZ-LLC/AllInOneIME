@@ -124,8 +124,8 @@ struct SettingsFivePagesAcceptanceTests {
         let moved = [
             ("page.aiCommands", "page.ai", Words("Your terms for @improve", "@improve 用的词表")),
             ("page.aiCommands", "page.ai", Words("@question with nothing after it lists your last ", "@question 后面不打字就列出最近 ")),
-            ("page.general", "page.privacy", installID),
-            ("page.common", "page.ai", autocomplete),
+            ("page.general", "page.privacy", Self.installID),
+            ("page.common", "page.ai", Self.autocomplete),
             ("page.common", "page.general", Words("Candidate layout", "候选排列")),
             ("page.words", "page.language", Words("UTF-8 Rime .dict.yaml", "UTF-8 Rime .dict.yaml")),
         ]
