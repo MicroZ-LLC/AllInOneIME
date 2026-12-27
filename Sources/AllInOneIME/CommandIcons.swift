@@ -65,13 +65,15 @@ extension CandidateView {
         var color: NSColor
         var dark: Bool
         var cutOut: Bool
+        var weight: NSFont.Weight
     }
     private static var symbols: [SymbolKey: NSImage] = [:]
 
-    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, cutOut: Bool = false) -> NSImage? {
-        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, cutOut: cutOut)
+    static func symbol(_ name: String, pointSize: CGFloat, color: NSColor, dark: Bool, cutOut: Bool = false,
+                       weight: NSFont.Weight = .semibold) -> NSImage? {
+        let key = SymbolKey(name: name, pointSize: pointSize, color: color, dark: dark, cutOut: cutOut, weight: weight)
         if let image = symbols[key] { return image }
-        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
+        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
             .applying(cutOut ? .preferringMonochrome() : NSImage.SymbolConfiguration(paletteColors: [color]))
         guard let plain = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
             return nil
@@ -398,7 +400,9 @@ extension NSColor {
 }
 
 extension CandidateView.Icon {
-    func lightTone(dark: Bool) -> IconTone { (tone ?? Self.token(of: color)).tone(dark: dark) }
+    var token: IconToken.Color { tone ?? Self.token(of: color) }
+
+    func lightTone(dark: Bool) -> IconTone { token.tone(dark: dark) }
 
     private static func token(of color: NSColor) -> IconToken.Color {
         if let name = IconToken.Color.names.first(where: { IconToken.Color.named($0).map(NSColor.icon) == color }) {
