@@ -859,7 +859,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
                     titled(SettingsSpot.inputLanguages.title,
-                           UIText.inputLanguagesHelp(model.config.switchKey, switches: model.config.inputs.count > 1))
+                           UIText.inputLanguagesHelp(model.config))
                     Spacer()
                 }
                 HStack(spacing: 6) {
@@ -922,7 +922,7 @@ struct SettingsView: View {
                 .disabled(full || LanguagePack.for(language).map(isDownloading) ?? false)
             }
             if !missing.isEmpty { Divider() }
-            Text(tr("更多输入语言即将支持", "More input languages are coming"))
+            MoreInputLanguages()
             if !codeAdded {
                 Divider()
                 Section(tr("代码", "Code")) {
