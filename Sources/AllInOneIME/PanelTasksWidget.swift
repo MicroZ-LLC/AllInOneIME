@@ -45,7 +45,7 @@ struct TasksWidget: View {
                 if group.rows.isEmpty { empty(group) }
                 let folded = opened.contains(group.kind) ? 0 : group.rows.count - group.shown
                 ForEach(group.rows.dropLast(folded)) { row in task(row) }
-                if folded > 0 { more(folded, of: group.kind) }
+                if folded > 0 { more(folded, of: group.kind) } else if group.rows.count > group.shown { less(of: group.kind) }
             }
         }
     }
@@ -64,12 +64,13 @@ struct TasksWidget: View {
                 Text(tr("还有 \(count) 个…", "\(count) more…"))
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).accessibilityHidden(true)
             }
-            .font(.system(size: 11)).panelInk(.quiet)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, StatusMark.width + StatusMark.gap)
-            .panelRow()
+            .unfolding()
         }
         .buttonStyle(.plain)
+    }
+
+    private func less(of kind: AgentTaskList.Group.Kind) -> some View {
+        Button { panel.click { opened.remove(kind) } } label: { Text(tr("收起 ▴", "Show less ▴")).unfolding() }.buttonStyle(.plain)
     }
 
     private var search: some View {
@@ -89,9 +90,9 @@ struct TasksWidget: View {
 
     private func task(_ row: AgentTaskRow) -> some View {
         let ago = row.started.map { RelativeTime.ago($0, now: panel.now, language: UIText.language, style: .short) }
-        let hint = row.goesBack ? tr("回到交代它的地方", "Goes back to where you asked") : tr("在终端里打开", "Opens it in Terminal")
+        let hint = row.leadsBack ? tr("回到交代它的地方", "Goes back to where you asked") : tr("在终端里打开", "Opens it in Terminal")
         return Button { panel.click { panel.open(row) } } label: {
-            StatusRow(title: row.title, mark: StatusRow.Mark(row), ago: ago, line: row.line, goesBack: row.goesBack)
+            StatusRow(title: row.title, mark: StatusRow.Mark(row), ago: ago, line: row.line, goesBack: row.leadsBack)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -101,5 +102,18 @@ struct TasksWidget: View {
         .accessibilityHint(hint)
         .help(hint)
         .swipeable(.task(row.id), in: panel, scheme: scheme, also: row.goesBack ? inTerminal(row) : nil)
+    }
+}
+
+extension AgentTaskRow {
+    var leadsBack: Bool { goesBack && (progress != .done || reply != nil || returns != nil) }
+}
+
+private extension View {
+    func unfolding() -> some View {
+        font(.system(size: 11)).panelInk(.quiet)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, StatusMark.width + StatusMark.gap)
+            .panelRow()
     }
 }

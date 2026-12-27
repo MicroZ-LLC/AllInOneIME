@@ -20,7 +20,7 @@ struct WeekWidget: View {
                     if let percent = row.percent { trend(percent) }
                     ViewThatFits(in: .horizontal) {
                         Sparkline(values: row.days.map(Double.init), color: Color(nsColor: NSColor(PanelLight.suggestion)))
-                            .frame(minWidth: 30, idealWidth: 30, maxWidth: 72).frame(height: 20)
+                            .frame(minWidth: 20, idealWidth: 20, maxWidth: 72).frame(height: 20)
                         Color.clear.frame(width: 0, height: 20)
                     }
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.panelQuiet)
