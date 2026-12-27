@@ -170,8 +170,8 @@ extension CandidatePanel {
         setFrame(nextFrame, display: true)
     }
 
-    func staysOnScreen(at anchor: NSRect) -> Bool {
-        NSScreen.screens.contains { $0.frame.intersects(frame) } && commandPanelStays(at: anchor)
+    var staysOnScreen: Bool {
+        view.model.commandPanel == nil && NSScreen.screens.contains { $0.frame.intersects(frame) }
     }
 
     func commandPanelStays(at anchor: NSRect) -> Bool {

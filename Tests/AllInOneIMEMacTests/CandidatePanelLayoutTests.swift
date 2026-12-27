@@ -1054,6 +1054,11 @@ private enum LayoutChild {
             NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
             RunLoop.main.run(until: Date().addingTimeInterval(1))
             expect(kept.frame.map { !$0.intersects(panel.frame) } ?? false, "the display grew: the command is back")
+            let placed = panel.frame
+            panel.setFrameOrigin(NSPoint(x: screen.maxX - 30, y: placed.minY))
+            NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            expect(panel.frame == placed, "the display shrank under the list: back on it whole: \(panel.frame) / \(placed)")
             panel.show(list, anchor: middle)
             panel.hide()
             expect(kept.gaveWayAt == nil && kept.panel.view.model == PanelModel(), "hidden while it stood alone: nothing typed is kept")
