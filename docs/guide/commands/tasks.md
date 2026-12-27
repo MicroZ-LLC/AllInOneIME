@@ -18,7 +18,7 @@ You handed something to Claude Code with `@agent` and want to know how it is goi
    Slack opens the chat; other apps come to the front with their window, tab and text field where they can.
    When the task is done, its result then shows beside the caret. Press `⏎` to put it in or `Esc` to close it. Typing on closes it too.
    A task that stopped at a prompt of Claude Code's, such as a permission, opens in Terminal, and so does one the input method doesn't know the place of, such as an old one.
-   A reply that is a question is a result too, as it may be the text you asked for. If Claude is asking you something, right-click the task in the menu bar panel to answer in Terminal. You're told again when Claude has answered.
+   A reply that is a question is a result too, as it may be the text you asked for. If Claude is asking you something, right-click the task in the menu bar panel to answer in Terminal. If Claude Code waits for that answer, you're told again once it has replied.
 
 ## Tips
 

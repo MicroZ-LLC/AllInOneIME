@@ -138,9 +138,15 @@ struct AgentMonitorTests {
                 "a question still waiting for its box is lost with a restart: \(report)")
     }
 
+    @Test func aQuestionAnsweredBeforeItWentInIsNotPutInItsBox() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-answered-first")
+        #expect(report["whileTheBoxHoldsText"] == "done: my own" && report["onceItIsEmpty"] == ": let go" && report["leftToTell"] == "0", "a question goes in after its answer: \(report)")
+        #expect(report["whenNotAnswered"] == "Which Friday?" && report["timedOut"] == nil, "a question nobody answered yet doesn't go in: \(report)")
+    }
+
     @Test func aNewTaskIsLookedAtSoonWhileAnOlderOneWaits() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-soon")
-        #expect(report["whileAllWait"] == "later" && report["afterANewTask"] == "soon", "a new task is told minutes late: \(report)")
+        #expect(report["whileAllWait"] == "later" && report["afterANewTask"] == "soon" && report["onceListed"] == "later soon", "a new task is told minutes late: \(report)")
     }
 
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
@@ -205,6 +211,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-question": repliedWithAQuestion()
             case "agent-monitor-question-in-box": questionForABox()
             case "agent-monitor-soon": looksSoon()
+            case "agent-monitor-answered-first": answeredFirst()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
             case "agent-monitor-off-for-a-day": offForADay()
@@ -697,6 +704,44 @@ enum AgentMonitorHarness {
             AgentReturnRound.say("whileAllWait", next())
             start(["aaaaaaa2"], with: monitor)
             AgentReturnRound.say("afterANewTask", next())
+            end([("aaaaaaa1", "blocked"), ("aaaaaaa2", "blocked")])
+            pollQuietly(monitor)
+            AgentReturnRound.wait { _ = try? await monitor.list() }
+            let listed = next()
+            start(["aaaaaaa3"], with: monitor)
+            AgentReturnRound.say("onceListed", "\(listed) \(next())")
+        }
+
+        static func answeredFirst() {
+            let round = AgentReturnRound.self
+            func whileFull(_ id: String) -> (AgentReturnKeeper, AgentBoxes, AgentMonitor)? {
+                let (keeper, box) = keeperOfOneBox()
+                guard let monitor = asked(id, with: keeper) else { return nil }
+                box.set("A", round.ann, text: "my own")
+                say(id, "Which Friday?", turn: "t1")
+                told = []
+                poll(monitor, untilTold: 1)
+                return (keeper, box, monitor)
+            }
+            guard let (keeper, box, monitor) = whileFull("aaaaaaa1") else { return round.say("place", "none") }
+            round.say("whileTheBoxHoldsText", "\(titles): \(box.text("A"))")
+            let file = ClaudeAgents.projectsRoot.appendingPathComponent("agent/aaaaaaa1.jsonl")
+            let answer = "\n" + #"{"type":"user","uuid":"u1","message":{"content":"The next one"}}"#
+            if let handle = try? FileHandle(forWritingTo: file) {
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: Data(answer.utf8))
+                try? handle.close()
+            }
+            box.set("A", round.ann)
+            round.wait { for _ in 0..<3 { await keeper.look() } }
+            round.say("onceItIsEmpty", "\(box.text("A")): \(keeper.holds("aaaaaaa1") ? "held" : "let go")")
+            let untold = saved["agentResultsOnTheirWay"].flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) }
+            round.say("leftToTell", untold?.tasks.count ?? -1)
+            guard let (open, free, other) = whileFull("aaaaaaa2") else { return round.say("place", "none") }
+            free.set("A", round.ann)
+            round.wait { for _ in 0..<3 { await open.look() } }
+            round.say("whenNotAnswered", free.text("A"))
+            withExtendedLifetime((monitor, other)) {}
         }
 
         static func keeperOfOneBox() -> (AgentReturnKeeper, AgentBoxes) {

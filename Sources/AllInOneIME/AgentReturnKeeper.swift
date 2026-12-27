@@ -12,6 +12,7 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
+    var isStillTheLastWord: @MainActor (_ id: String) async -> Bool = { _ in true }
     private(set) var shown: [String: AgentTaskReturn] = [:] {
         didSet {
             if shown != oldValue { NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: self) }
@@ -251,8 +252,9 @@ final class AgentReturnKeeper {
             if mayChange, told.text.map(AgentField.isEmpty) == true { lookAgainSoon() }
             return
         }
-        guard !readers.secureInput() else { return lookAgainSoon() }
         let start = ProcessInfo.processInfo.systemUptime
+        guard await isStillTheLastWord(draft.id) else { return letGo(draft.id) }
+        guard !readers.secureInput() else { return lookAgainSoon() }
         let access = readers
         let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
             (await access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))

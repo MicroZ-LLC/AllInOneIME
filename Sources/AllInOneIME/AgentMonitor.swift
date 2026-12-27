@@ -37,6 +37,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private var onTheirWay = AgentWatch()
     private var putIn: [String]
     private var titles: [String: String] = [:]
+    private var openSessions: [String: AgentSession] = [:]
     private var timer: Timer?
     private var forgetting: Timer?
     private var polling = false
@@ -66,6 +67,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         super.init()
         keeper.recall(putIn: putIn)
         keeper.settled = { [weak self] id, notPutIn in self?.settled(id, notPutIn: notPutIn) }
+        keeper.isStillTheLastWord = { [weak self] id in await self?.isStillTheLastWord(id) ?? true }
         store(watch, Self.key)
         store(onTheirWay, Self.resultsKey)
         forgetOldInTime()
@@ -96,8 +98,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
         watch.add(AgentWatch.Task(id: id, prompt: AgentPlace.question(in: prompt)))
         save()
-        lookOftenAgain()
-        schedule()
+        lookFromNowOn()
         NotificationCenter.default.post(name: .allInOneIMEAgentStarted, object: self, userInfo: ["id": id])
         log.notice("background task \(id, privacy: .public) started")
         return id
@@ -191,7 +192,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func lookOftenAgain() {
-        guard waitingLooks > 0 else { return }
+        if waitingLooks > 0 { lookFromNowOn() }
+    }
+
+    private func lookFromNowOn() {
         waitingLooks = 0
         timer?.invalidate()
         timer = nil
@@ -213,7 +217,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             let sessions = await ClaudeAgents.currentSessions(from: output)
             self.seen = self.newest(sessions)
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
-            let events = await self.untold(self.watch.update(with: sessions))
+            let events = self.watch.update(with: sessions)
             self.keepOnTheirWay(events)
             for case let .needsYou(task, session) in events {
                 self.notify(id: task.id, title: tr("Claude 在等你：", "Claude needs you: ") + (session.name ?? task.prompt), goesBack: false,
@@ -224,14 +228,15 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private func untold(_ events: [AgentWatch.Event]) async -> [AgentWatch.Event] {
-        var untold: [AgentWatch.Event] = []
-        for event in events {
-            if case let .done(task, session) = event, let told = task.toldTurn,
-               await Task.detached(operation: { ClaudeAgents.lastTurn(of: session) }).value == told { continue }
-            untold.append(event)
-        }
-        return untold
+    private func isStillTheLastWord(_ id: String) async -> Bool {
+        guard let told = watch.tasks.first(where: { $0.id == id })?.toldTurn, let session = openSessions[id] else { return true }
+        guard await Self.hasGoneOn(session, after: told) else { return true }
+        if watch.tasks.first(where: { $0.id == id })?.toldTurn == told { forget(id) }
+        return false
+    }
+
+    private nonisolated static func hasGoneOn(_ session: AgentSession, after turn: String) async -> Bool {
+        await Task.detached { ClaudeAgents.hasGoneOn(session, after: turn) }.value
     }
 
     private func keepOnTheirWay(_ events: [AgentWatch.Event]) {
@@ -239,12 +244,17 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             onTheirWay.tasks.removeAll { $0.id == task.id }
             onTheirWay.add(task)
             titles[task.id] = session.endedTitle(asked: task.prompt)
+            openSessions[task.id] = session.openTurn == nil ? nil : session
         }
         save()
     }
 
     private func ended(_ task: AgentWatch.Task, _ session: AgentSession) async {
-        if task.toldTurn != nil {
+        if let told = task.toldTurn {
+            guard await Self.hasGoneOn(session, after: told) else {
+                if keeper.shown[task.id]?.stage != .waiting { forget(task.id) }
+                return
+            }
             keeper.letGo(task.id)
             save(putIn: putIn.filter { $0 != task.id })
         }
@@ -278,7 +288,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func forget(_ id: String) {
-        titles[id] = nil
+        (titles[id], openSessions[id]) = (nil, nil)
         guard onTheirWay.tasks.contains(where: { $0.id == id }) else { return }
         onTheirWay.tasks.removeAll { $0.id == id }
         save()
