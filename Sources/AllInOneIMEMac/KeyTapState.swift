@@ -23,6 +23,7 @@ public struct KeyTapState: Sendable {
     }
 
     public private(set) var generation: UInt64 = 0
+    public private(set) var field: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
     public var takesOption = false
@@ -57,12 +58,14 @@ public struct KeyTapState: Sendable {
 
     public mutating func handOff(wantsKeys: Bool) {
         guard attached else { return attach(wantsKeys: wantsKeys) }
+        field &+= 1
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
         focusMayMove()
     }
 
     public mutating func attach(wantsKeys: Bool = false) {
         generation &+= 1
+        field &+= 1
         attached = true
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
         (takesOption, takenOptions) = (false, [])
