@@ -80,7 +80,7 @@ struct LearnedSheet: View {
             .scrollContentBackground(.hidden)
             HStack {
                 Button(tr("全部忘掉", "Forget All")) { model.forgetAllLearned() }
-                    .disabled(model.learnedCount == 0 && !model.weekStatsKept)
+                    .disabled(model.learnedCount == 0 && !model.weekStatsKept && !LearnedShared.store.keepsAnything)
                 Spacer()
                 Button(tr("完成", "Done"), action: done).keyboardShortcut(.defaultAction)
             }
