@@ -528,9 +528,7 @@ final class CandidateView: NSView {
     private(set) var hoveredChip: ChipPart? {
         didSet { if hoveredChip != oldValue { needsDisplay = true } }
     }
-    private(set) var hoveredHandoff: Int? {
-        didSet { if hoveredHandoff != oldValue { needsDisplay = true } }
-    }
+    private(set) var hoveredHandoff: Int? { didSet { if hoveredHandoff != oldValue { needsDisplay = true } } }
     var hoveredSettings = false { didSet { if hoveredSettings != oldValue { needsDisplay = true } } }
     var settingsToolTip: (tag: NSView.ToolTipTag, frame: NSRect)?
     private(set) var chipFrames: (source: NSRect, arrow: NSRect, target: NSRect, whole: NSRect)?
