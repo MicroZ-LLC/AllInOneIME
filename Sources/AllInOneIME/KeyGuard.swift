@@ -45,7 +45,9 @@ final class KeyGuard {
 
     func isAttached(_ owner: AnyObject) -> Bool { disabled || self.owner === owner }
 
-    func handedOver(_ event: NSEvent) { keyTap.handedOver(Int64(event.keyCode), flags: UInt64(event.modifierFlags.rawValue)) }
+    func handedOver(_ event: NSEvent) {
+        keyTap.handedOver(Int64(event.keyCode), flags: UInt64(event.modifierFlags.rawValue), pressedAt: event.timestamp)
+    }
 
     func detach(_ owner: AnyObject) {
         guard self.owner === owner else { return }
@@ -228,9 +230,9 @@ private final class KeyTap: @unchecked Sendable {
         }
     }
 
-    func handedOver(_ keyCode: Int64, flags: UInt64) {
+    func handedOver(_ keyCode: Int64, flags: UInt64, pressedAt pressed: TimeInterval) {
         let awaited = state.withLock { state in
-            state.handedOver(keyCode: keyCode, flags: flags)
+            state.handedOver(keyCode: keyCode, flags: flags, pressedAt: pressed)
             return state.handOverAwaited
         }
         if awaited { handOver.signal() }
@@ -282,9 +284,12 @@ private final class KeyTap: @unchecked Sendable {
 
     private func takes(modifier event: CGEvent) -> Bool {
         let code = event.getIntegerValueField(.keyboardEventKeycode), flags = event.flags.rawValue
+        let now = ProcessInfo.processInfo.systemUptime, pressed = KeyTapState.pressed(eventTime: event.timestamp, now: now)
         let (route, release, generation) = state.withLock { state -> (KeyTapState.Route, Bool, UInt64) in
             let release = state.takenOptions.contains(code)
-            return (state.routeModifier(keyCode: code, flags: flags), release, state.generation)
+            let route = state.routeModifier(keyCode: code, flags: flags)
+            state.modifierWentOn(keyCode: code, flags: flags, pressedAt: pressed, at: now)
+            return (route, release, state.generation)
         }
         guard route == .askMain else { return false }
         let answer = answerFromMain(event, generation: generation)

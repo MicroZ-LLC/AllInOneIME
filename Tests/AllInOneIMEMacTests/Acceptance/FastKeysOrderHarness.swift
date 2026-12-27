@@ -1,5 +1,5 @@
 enum FastKeysOrderHarness {
-    static let swift = tap + "\n" + FastKeysLeftToTheAppHarness.swift + "\n" + FastKeysHeldKeyHarness.swift + "\n" + LateLetterHarness.swift + "\n" + LateEdgeHarness.swift + "\n" + LateClickHarness.swift
+    static let swift = tap + "\n" + FastKeysLeftToTheAppHarness.swift + "\n" + FastKeysHeldKeyHarness.swift + "\n" + LateLetterHarness.swift + "\n" + LateEdgeHarness.swift + "\n" + LateClickHarness.swift + "\n" + SwitchTapHarness.swift + "\n" + TwoControllersHarness.swift
 
     private static let tap = #"""
 
@@ -97,6 +97,8 @@ enum FastKeysOrderHarness {
             case "tap-order-behind-shortcut": behindAShortcut()
             case let name where name.hasPrefix("tap-box-"): EmptiedBox.run(name)
             case let name where name.hasPrefix("tap-late-"): LateLetters.run(name)
+            case let name where name.hasPrefix("tap-switch-"): SwitchTaps.run(name)
+            case let name where name.hasPrefix("tap-two-"): TwoControllers.run(name)
             default: exit(3)
             }
         }
