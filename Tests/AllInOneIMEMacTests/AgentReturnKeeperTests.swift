@@ -178,6 +178,11 @@ struct AgentReturnKeeperTests {
         #expect(report["back"] == "" && report["watching"] == "false", "it goes into the chat the typing began in: \(report)")
     }
 
+    @Test func typingInAnotherAppDoesNotHoldTheResultBack() throws {
+        let report = try ControllerOffMainChild.run("agent-typing-elsewhere")
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
+    }
+
     @Test func aKeyWhoseTextTheBoxDoesNotTellYetKeepsTheBoxForTheUser() throws {
         let report = try ControllerOffMainChild.run("agent-late-key")
         #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
@@ -441,6 +446,7 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             switch way {
             case "agent-behind": behind()
+            case "agent-typing-elsewhere": typingElsewhere()
             case "agent-lines": lines()
             case "agent-other-chat": otherChat()
             case "agent-address-ahead": addressAhead()
@@ -543,7 +549,7 @@ enum AgentReturnHarness {
                 let now = AgentField(app: slack, place: ann, text: first, inFront: true)
                 let access = AgentFieldReaders(read: { _, _, _ in now },
                                                text: { _ in last }, write: { _, _ in true }, usedWithin: { _ in false })
-                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0))
+                wait { say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0)) }
             }
             let ranges = [CFRange(location: 3, length: 2), CFRange(location: -1, length: 2), CFRange(location: 3, length: -1),
                           CFRange(location: .max, length: 1)]
@@ -754,6 +760,14 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             say("afterReturn", boxes.written)
             say("caret", boxes.caret("A"))
+        }
+
+        static func typingElsewhere() {
+            front = "com.apple.Safari"
+            pressed.withLock { $0 = true }
+            end()
+            say("written", boxes.written)
+            pressed.withLock { $0 = false }
         }
 
         static func lines() {

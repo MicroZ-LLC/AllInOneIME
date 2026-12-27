@@ -250,7 +250,7 @@ final class AgentReturnKeeper {
         let start = ProcessInfo.processInfo.systemUptime
         let access = readers
         let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
-            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
+            (await access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start), access.hasFocus(seen.field, in: told.app))
         }.value
         guard writing != .notNow else { return lookAgainSoon() }
         let wrote = writing == .taken

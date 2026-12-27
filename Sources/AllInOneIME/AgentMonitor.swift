@@ -142,8 +142,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func result(of id: String) async -> AgentResult? {
         guard keeper.shown[id] == nil, let session = await finished(id) else { return nil }
         let title = session.name ?? prompt(for: id) ?? ""
-        return await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
-            .map { AgentResult(title: title, text: spots?.restore($0, of: id) ?? $0) }
+        guard let reply = await Task.detached(operation: { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }).value
+        else { return nil }
+        let restored = [title, reply].map { spots?.restore($0, of: id) ?? $0 }
+        return AgentResult(title: restored[0], text: restored[1])
     }
 
     private func finished(_ id: String) async -> AgentSession? {

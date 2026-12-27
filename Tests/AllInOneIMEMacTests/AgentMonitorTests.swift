@@ -106,7 +106,7 @@ struct AgentMonitorTests {
         let report = try ControllerOffMainChild.run("agent-monitor-shows-it-now")
         #expect(report["notAmongTheNewest"] == "closed com.apple.Notes old: Ask [EMAIL_1].", "the panel lists more than nine: \(report)")
         #expect(report["lost"] == "closed", "it shows in another chat than the one it was asked in: \(report)")
-        #expect(report["hidden"] == "closed com.apple.Notes hidden: Ask ann@example.com.", "\(report)")
+        #expect(report["hidden"] == "closed com.apple.Notes ann@example.com: Ask ann@example.com.", "\(report)")
         #expect(report["worksAgain"] == "closed", "the answer before last shows as the result: \(report)")
     }
 
@@ -513,7 +513,7 @@ enum AgentMonitorHarness {
         }
 
         static func showsItAsItIsNow() {
-            let states = ["old", "again", "lost", "hidden"]
+            let states = ["old", "again", "lost", "[EMAIL_1]"]
             let sessions = states.enumerated().map { number, name in
                 AgentSession(id: "aaaaaaa\(number + 1)", sessionId: "aaaaaaa\(number + 1)", name: name, state: "done", startedAt: 1000 + Double(number))
             }
