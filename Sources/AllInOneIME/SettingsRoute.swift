@@ -35,7 +35,7 @@ extension SettingsView {
 extension SettingsSpot {
     var commandsTab: CommandShelf.Tab? {
         switch self {
-        case .plugins: return .plugins
+        case .plugins, .suggestions, .suggestionsInsert, .appInserts: return .plugins
         case .customCommands, .scriptExtensions, .extensionSources: return .mine
         default: return nil
         }
@@ -57,5 +57,5 @@ struct BackButton: View {
         .accessibilityLabel(label)
     }
 
-    static var toCommands: String { tr("返回命令库", "Back to Commands") }
+    static func to(_ page: SettingsPage) -> String { tr("返回\(page.title)", "Back to \(page.title)") }
 }

@@ -3,7 +3,6 @@ import SwiftUI
 
 struct SuggestionsSection: View {
     @ObservedObject var model: SettingsModel
-    @State private var more = SettingsDisclosure()
 
     var body: some View {
         Section {
@@ -11,26 +10,15 @@ struct SuggestionsSection: View {
                 titled(.suggestions)
             }
             .settingsRow(.suggestions, shown: model.spot)
-            DisclosureGroup(isExpanded: Binding(get: { more.isExpanded(opensByItself: Self.opensByItself(model.config, spot: model.spot)) },
-                                                set: { more.click($0) })) {
+            if model.shows(.suggestionsInsert) {
                 SuggestionsInsertPicker(model: model)
                     .settingsRow(.suggestionsInsert, shown: model.spot)
-                AppInsertsList(model: model)
-            } label: {
-                Text(tr("更多…", "More…", key: "settings.more"))
             }
-            .disclosureGroupStyle(RowDisclosureStyle())
+            if model.shows(.appInserts) { AppInsertsList(model: model) }
         } header: {
-            SectionTitle(tr("建议", "Suggestions"), icon: SettingsPage.suggestions.icon)
+            SectionTitle(tr("建议", "Suggestions"), icon: SettingsPage.commands.icon)
         }
         .disabled(!model.canSave)
-        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened).receive(on: RunLoop.main)) { _ in more.reset() }
-        .onChange(of: model.spot, initial: true) { if model.spot == .suggestionsInsert || model.spot == .appInserts { more.reset() } }
-    }
-
-    static func opensByItself(_ config: Config, spot: SettingsSpot?) -> Bool {
-        config.suggestionsInsert != nil || config.appProfiles.values.contains { $0.insertChoice != nil }
-            || spot == .suggestionsInsert || spot == .appInserts
     }
 }
 

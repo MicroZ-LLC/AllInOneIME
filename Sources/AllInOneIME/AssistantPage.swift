@@ -640,7 +640,7 @@ struct TroubleshootSheet: View {
             }
         } header: {
             HStack(spacing: 8) {
-                SectionTitle(SettingsSpot.troubleshoot.title, icon: SettingsPage.about.icon)
+                SectionTitle(SettingsSpot.troubleshoot.title, icon: SettingsPage.general.icon)
                 if assistant.checking {
                     ProgressView().controlSize(.small).padding(.top, 6)
                 }

@@ -397,7 +397,7 @@ enum SelfTest {
         UIText.choice = "zh"
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         model.config.actionKey = .enter
-        let host = NSHostingView(rootView: SettingsView(model: model, page: .inputAndKeys))
+        let host = NSHostingView(rootView: SettingsView(model: model, page: .general))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
@@ -1789,8 +1789,8 @@ enum SelfTest {
         snapshot("1c-pinyin-horizontal-long", in: snapshotDirectory)
         let layout = ["candidate layout", "横排"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(layout.allSatisfy { $0 == .candidateLayout } && SettingsSpot.candidateLayout.page == .common
-              && !SettingsPage.inputAndKeys.matches("横排") && !SettingsPage.advanced.matches("横排"),
-              "searching for the candidate layout finds its row on Common, not in Input and keys or Advanced (\(layout))")
+              && !SettingsPage.language.matches("横排") && !SettingsPage.general.matches("横排"),
+              "searching for the candidate layout finds its row on Common, not in a language's page or General (\(layout))")
         let agents = ["后台 通知", "claude tasks"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(agents.allSatisfy { $0 == .agent } && SettingsSpot.agent.page == .commands && !SettingsPage.common.matches("kiro"),
               "searching for the agents or Claude Code's background finds @agent's row in Commands (\(agents))")

@@ -92,7 +92,7 @@ fi
   **With title and link** (`{arg} {title} {url}` in chat apps); **Advanced** has the templates as `insert` writes them.
 - Rows, keys, the rows you picked first, the list's cache (`~/Library/Caches/AllInOneIME/suggestions/`, readable only by
   you, deleted with the command), back-off and pause are a plugin's. It's yours: no switch to turn on, it's on while it
-  exists; the **Suggestions** switch (Settings → More Settings → Suggestions, the input menu) applies. The editor shows
+  exists; the **Suggestions** switch (Settings → Commands → Plugins, the input menu) applies. The editor shows
   how it's doing (last updated, items, last error) and Refresh Now, and so does its row in Settings → Commands → My
   Commands.
 - Its name is a custom command's as before: letters only, and no other custom command, built-in command or plugin may
@@ -142,7 +142,7 @@ Nothing is ever replaced by itself: a space or a punctuation mark after
 the shortcut does what it always does. Only shortcuts of letters are offered (none with digits, spaces or marks), and
 only where the input method gets the letters as you type them (not where the app takes the keys itself, such as secure
 input). It works in terminals too. The list is read as you start typing, so a change in System Settings shows from the next
-word, no restart. Turn them off in Settings → More Settings → Input and keys → Chinese → Text Replacements (`textReplacements`),
+word, no restart. Turn them off in Settings → Common → Chinese → Text Replacements (`textReplacements`; hidden while it is on: search Settings for it),
 for instance when a shortcut of yours is a syllable you type (`wo`), whose full text would push the second candidate
 down. Both remain: snippets are AllInOneIME's own, with placeholders, typed after `@`; Text Replacements are the Mac's,
 plain text, and sync through iCloud as macOS syncs them.

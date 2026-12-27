@@ -132,6 +132,8 @@ private struct SettingsSidebarSplitItem: NSViewRepresentable {
 }
 
 struct SettingsSidebarSearch: View {
+    static var prompt: String { tr("搜索，或说想改什么", "Search or say a change") }
+
     @ObservedObject var sidebar: SettingsSidebarModel
     let submit: () -> Void
     let move: (Int) -> KeyPress.Result
@@ -147,10 +149,10 @@ struct SettingsSidebarSearch: View {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField("", text: $sidebar.query)
                 .textFieldStyle(.plain)
-                .accessibilityLabel(tr("搜索设置…", "Search settings…"))
+                .accessibilityLabel(Self.prompt)
                 .overlay(alignment: .leading) {
                     if sidebar.query.isEmpty, !composing {
-                        Text(tr("搜索设置…", "Search settings…")).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1)
+                        Text(Self.prompt).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
@@ -196,8 +198,8 @@ struct SettingsSidebarSearch: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(tr("搜索设置…", "Search settings…"))
-        .accessibilityLabel(tr("搜索设置…", "Search settings…"))
+        .help(Self.prompt)
+        .accessibilityLabel(Self.prompt)
     }
 }
 
@@ -276,13 +278,9 @@ struct SettingsSidebarRow: View {
             .accessibilityLabel(spokenLabel)
     }
 
-    @ViewBuilder private var icon: some View {
-        if page == .about {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26).accessibilityHidden(true)
-        } else {
-            Image(systemName: page.outlineSymbol).font(.system(size: 15, weight: .medium)).foregroundStyle(ink)
-                .frame(width: 26, height: 24).accessibilityHidden(true)
-        }
+    private var icon: some View {
+        Image(systemName: page.outlineSymbol).font(.system(size: 15, weight: .medium)).foregroundStyle(ink)
+            .frame(width: 26, height: 24).accessibilityHidden(true)
     }
 
     private func dot(_ status: Doctor.Status) -> some View {

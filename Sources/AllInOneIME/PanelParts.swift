@@ -123,7 +123,7 @@ struct PanelUpdateNotice: View {
     let panel: FloatingPanel
 
     var body: some View {
-        Button { panel.click { SettingsWindow.shared.show(page: .about, activating: true) } } label: {
+        Button { panel.click { SettingsWindow.shared.show(page: .general, spot: .updates, activating: true) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
                 Text(UpdateText.available(update.version)).font(.system(size: 12)).lineLimit(1)
@@ -133,6 +133,6 @@ struct PanelUpdateNotice: View {
             .rowHover()
         }
         .buttonStyle(.plain)
-        .accessibilityHint(tr("打开设置里的「关于」", "Opens Settings → About"))
+        .accessibilityHint(tr("打开设置里的「通用」", "Opens Settings → General"))
     }
 }

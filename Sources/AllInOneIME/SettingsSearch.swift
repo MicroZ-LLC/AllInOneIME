@@ -4,22 +4,18 @@ import SwiftUI
 extension SettingsSpot {
     var page: SettingsPage {
         switch self {
-        case .inputLanguages, .pinyinScheme, .chineseCharacters, .switchKey, .candidateLayout,
-             .magicKey, .outputLanguages, .clipboardHistory, .autocomplete:
+        case .inputLanguages, .switchKey, .candidateLayout, .magicKey, .actionKey, .outputLanguages, .clipboardHistory, .autocomplete:
             return .common
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements, .englishWords, .codingLanguage, .actionKey:
-            return .inputAndKeys
-        case .suggestions, .suggestionsInsert, .appInserts: return .suggestions
-        case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned, .installID:
-            return .privacy
-        case .menuBarIcon, .interfaceLanguage, .iCloudSync, .keyHints: return .interface
-        case .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
-        case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection,
-             .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions:
-            return .ai
-        case .customCommands, .agent, .notes, .plugins, .scriptExtensions, .extensionSources:
+        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .textReplacements, .codingLanguage: return .language
+        case .personalDictionaries, .englishWords, .removedCandidates: return .words
+        case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection: return .ai
+        case .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions: return .aiCommands
+        case .suggestions, .suggestionsInsert, .appInserts, .customCommands, .agent, .notes, .plugins, .scriptExtensions, .extensionSources:
             return .commands
-        case .updates, .troubleshoot, .reportIssue: return .about
+        case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned: return .privacy
+        case .menuBarIcon, .interfaceLanguage, .keyHints, .iCloudSync, .updates, .installID, .typeOut, .useSelection,
+             .previousAppSettings, .configFile, .rimeFolder, .troubleshoot, .reportIssue:
+            return .general
         }
     }
 
@@ -31,14 +27,30 @@ extension SettingsSpot {
         }
     }
 
-    var row: SettingsSpot { self }
+    var row: SettingsSpot {
+        switch self {
+        case .learnEnglishWords: return .learned
+        case .rimeFolder: return .configFile
+        default: return self
+        }
+    }
 
     var chip: Input? {
         switch self {
-        case .fuzzyPinyin, .personalDictionaries, .removedCandidates, .textReplacements: return .language(.chinese)
-        case .englishWords: return .language(.english)
+        case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .textReplacements: return .language(.chinese)
         case .codingLanguage: return .code
         default: return nil
+        }
+    }
+
+    func isTucked(_ config: Config) -> Bool {
+        switch self {
+        case .actionKey: return config.actionKey == Config.default.actionKey
+        case .textReplacements: return config.textReplacements
+        case .typeOut: return !config.typeOut
+        case .suggestionsInsert: return config.suggestionsInsert == nil
+        case .appInserts: return !config.appProfiles.values.contains { $0.insertChoice != nil }
+        default: return false
         }
     }
 

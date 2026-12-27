@@ -74,7 +74,7 @@ enum PanelShowcase {
         try? Config.default.write(to: config)
         SettingsModel.looksUpKeys = false
         let menus: [(page: SettingsPage, item: String, file: String, setUp: (SettingsModel) -> Void)] = [
-            (.interface, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
+            (.general, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
             (.notes, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
              { $0.config.notes = NoteSettings(destination: .folder, folder: "~/Vault/Inbox") }),
         ]
@@ -238,8 +238,10 @@ enum SettingsPageImages {
         let fine = SelfTest.sampleAssistant(rig, fine: true)
         fine.dismissPreview()
         model.sessionAvailability = [.claude: .ready, .codex: .ready, .antigravity: .signedOut, .kiro: .ready]
-        func render(_ page: SettingsPage, _ name: String, assistant: AssistantModel = fine, query: String = "",
+        func render(_ page: SettingsPage, _ name: String, spot: SettingsSpot? = nil, assistant: AssistantModel = fine, query: String = "",
                     troubleshoot: Bool = false) {
+            model.spot = spot
+            defer { model.spot = nil }
             SettingsImage.render(model, page: page, assistant: assistant, query: query, troubleshoot: troubleshoot,
                                  to: output.appendingPathComponent("settings-\(name).png"),
                                  appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
@@ -253,24 +255,23 @@ enum SettingsPageImages {
         model.config.suggestionsInsert = .id
         render(.ai, "restore-default")
         render(.privacy, "restore-default-privacy")
-        render(.suggestions, "restore-default-insert")
+        render(.commands, "restore-default-insert", spot: .suggestionsInsert)
         model.config.clipboardHistoryLimit = 50
         model.config.iCloudSync.learnedWords = false
         model.config.notifiesUpdates = false
-        for (page, name) in [(SettingsPage.common, "restore-default-common"), (.interface, "restore-default-interface")] { render(page, name) }
-        render(.about, "restore-default-about")
+        render(.common, "restore-default-common")
         model.config.useSelection = false
-        render(.advanced, "restore-default-advanced")
+        render(.general, "restore-default-general")
         model.config = saved
         model.config.appProfiles = [:]
         model.config.extensionSources = []
         model.config.redaction.enabled = false
-        render(.suggestions, "suggestions-folded")
+        render(.commands, "suggestions-folded", spot: .suggestions)
         render(.commands, "commands-folded")
         render(.privacy, "privacy-not-hiding")
         model.config = saved
         model.config.suggestionsInsert = .markdownLink
-        render(.suggestions, "insert-markdown-link")
+        render(.commands, "insert-markdown-link", spot: .suggestionsInsert)
         model.config = saved
         model.config.switchKey = .capsLock
         render(.common, "common-caps-lock")
@@ -283,7 +284,7 @@ enum SettingsPageImages {
         render(.common, "search", assistant: troubled, query: troubled.request)
         troubled.dismissPreview()
         render(.ai, "problem", assistant: troubled)
-        render(.about, "troubleshoot", assistant: troubled, troubleshoot: true)
+        render(.general, "troubleshoot", assistant: troubled, troubleshoot: true)
         rig.restore()
         SettingsImage.render(model, page: .privacy, assistant: fine, learned: true, to: output.appendingPathComponent("settings-learned.png"),
                              appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
@@ -303,7 +304,7 @@ enum SettingsPageImages {
         (model.config.provider, model.config.questionBackend) = (provider, cli)
         AWSProfileSamples.render(model, to: output, appearance: dark ? .darkAqua : .aqua)
         for input in model.config.inputs {
-            SettingsImage.render(model, page: .inputAndKeys, inputTab: input,
+            SettingsImage.render(model, page: .language, inputTab: input,
                                  to: output.appendingPathComponent("settings-input-\(input.rawValue).png"),
                                  appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }

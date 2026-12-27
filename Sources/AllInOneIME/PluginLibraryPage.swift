@@ -2,10 +2,11 @@ import AllInOneIMECore
 import AllInOneIMEMac
 import SwiftUI
 
-struct PluginLibraryPage<Extensions: View>: View {
+struct PluginLibraryPage<Suggestions: View, Extensions: View>: View {
     @ObservedObject var model: SettingsModel
     let actions: CommandActions
     let banners: AnyView?
+    @ViewBuilder let suggestions: () -> Suggestions
     @ViewBuilder let extensions: (String) -> Extensions
     @StateObject private var stage: PluginStageModel
     @State private var query: String
@@ -17,8 +18,9 @@ struct PluginLibraryPage<Extensions: View>: View {
     @State private var picked: CommandShelf.Tab
     @FocusState private var focus: CommandsFocus?
 
-    init(model: SettingsModel, actions: CommandActions, banners: AnyView?, @ViewBuilder extensions: @escaping (String) -> Extensions) {
-        (self.model, self.actions, self.banners, self.extensions) = (model, actions, banners, extensions)
+    init(model: SettingsModel, actions: CommandActions, banners: AnyView?, @ViewBuilder suggestions: @escaping () -> Suggestions,
+         @ViewBuilder extensions: @escaping (String) -> Extensions) {
+        (self.model, self.actions, self.banners, self.suggestions, self.extensions) = (model, actions, banners, suggestions, extensions)
         let shown = CommandsShown.forImage
         _query = State(initialValue: shown.query)
         _picked = State(initialValue: model.commandsPlace.tab)
@@ -205,6 +207,7 @@ struct PluginLibraryPage<Extensions: View>: View {
                         if tile == .add, model.canSave { actions.add() }
                     }
                     CommandsBelowTiles(model: model, contents: contents, tab: tab, query: words, add: actions.add, extensions: extensions)
+                    if tab == .plugins, !searching { suggestions() }
                 }
                 .padding(.bottom, 20)
                 .onGeometryChange(for: Int.self) { PluginShelfGrid.columns(width: $0.size.width) } action: { columns = $0 }
@@ -232,7 +235,7 @@ struct PluginLibraryPage<Extensions: View>: View {
     }
 
     private func reveal(_ proxy: ScrollViewProxy) {
-        if let spot = model.spot, spot == .scriptExtensions || spot == .extensionSources {
+        if let spot = model.spot, [.scriptExtensions, .extensionSources, .suggestions, .suggestionsInsert, .appInserts].contains(spot) {
             DispatchQueue.main.async { proxy.scrollTo(spot, anchor: .top) }
         } else if let tile = model.commandsPlace.picked(searching: searching) {
             CommandTiles.reveal(tile, proxy)

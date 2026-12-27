@@ -51,7 +51,7 @@ This works with full pinyin, on your Mac, without AI. English words such as “b
 1. Type the space yourself three times in a row, as in 我们用 Bedrock.
 2. AllInOneIME tells you once. From then on it adds the space as you pick words.
 
-To stop, press ⌫ back over the added space and type the rest again, two times in a row. Or forget it in **Settings → More Settings → Privacy → Learned…**.
+To stop, press ⌫ back over the added space and type the rest again, two times in a row. Or forget it in **Settings → Privacy → Learned…**.
 
 ## Chinese is off for now?
 

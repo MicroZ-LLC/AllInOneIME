@@ -78,31 +78,13 @@ struct PrivacySection: View {
             .focused($nameFocused)
             .onSubmit(commitName)
             .onChange(of: nameFocused) { if !nameFocused { commitName() } }
-            Toggle(isOn: $model.config.learnsEnglishWords) {
-                titled(.learnEnglishWords)
-            }
-            .settingsRow(.learnEnglishWords, shown: model.spot)
             LearnedRow(model: model)
         } header: {
             SectionTitle(tr("记住和学习", "Remembered and Learned"), icon: SettingsPage.privacy.icon)
         }
         .disabled(!model.canSave)
-        .onChange(of: model.config.learnsEnglishWords) { model.save() }
         .onDisappear(perform: commitName)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification).receive(on: RunLoop.main)) { _ in commitName() }
-        Section {
-            Toggle(isOn: $model.config.sendsInstallID) {
-                titled(.installID)
-            }
-            .settingsRow(.installID, shown: model.spot)
-        } header: {
-            SectionTitle(tr("发给 allinoneime.com 的内容", "What Goes to allinoneime.com"), icon: SettingsPage.privacy.icon)
-        }
-        .disabled(!model.canSave)
-        .onChange(of: model.config.sendsInstallID) {
-            model.save()
-            if !model.config.sendsInstallID { UpdateController.shared.forgetInstallID() }
-        }
     }
 
     private func commitName() {

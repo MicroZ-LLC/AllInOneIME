@@ -19,4 +19,4 @@ You want your notes, reminders and tasks in one place.
 ## Tips
 
 - Taking a row off does not delete it from Notes or Reminders.
-- Hide the icon in **Settings → More Settings → Interface and sync**.
+- Hide the icon in **Settings → General**.

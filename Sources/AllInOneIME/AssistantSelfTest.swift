@@ -375,24 +375,25 @@ extension SelfTest {
         var previous = saved
         previous.appProfiles = ["com.apple.mail": AppProfile(typeOut: true)]
         let found: [(String, SettingsSpot, SettingsPage)] = [
-            ("横排", .candidateLayout, .common), ("keep", .clipboardHistory, .common), ("notify", .updates, .about),
-            ("icloud learned words", .iCloudSync, .interface), ("codename", .wordsToHide, .privacy),
+            ("横排", .candidateLayout, .common), ("keep", .clipboardHistory, .common), ("notify", .updates, .general),
+            ("icloud learned words", .iCloudSync, .general), ("codename", .wordsToHide, .privacy),
             ("raycast", .scriptExtensions, .commands), ("trust its updates", .extensionSources, .commands),
-            ("insert id", .suggestionsInsert, .suggestions), ("per-app insert", .appInserts, .suggestions),
-            ("app profiles", .previousAppSettings, .advanced)]
+            ("insert id", .suggestionsInsert, .commands), ("per-app insert", .appInserts, .commands),
+            ("app profiles", .previousAppSettings, .general)]
         let missed = found.filter { query, spot, page in
             !SettingsSpot.search(query, trigger: "@", config: previous).contains(spot) || spot.page != page
         }.map(\.0)
         check(missed.isEmpty, "the search finds what moved or was folded, each on its page (missed: \(missed))")
 
         var more = Config.default
-        let foldedMore = !SuggestionsSection.opensByItself(more, spot: nil) && SuggestionsSection.opensByItself(more, spot: .appInserts)
+        let tucked: [SettingsSpot] = [.actionKey, .textReplacements, .typeOut, .suggestionsInsert, .appInserts]
+        let allTucked = SettingsSpot.allCases.filter { $0.isTucked(more) } == SettingsSpot.allCases.filter(tucked.contains)
         more.suggestionsInsert = .title
-        let everywhere = SuggestionsSection.opensByItself(more, spot: nil)
+        let everywhere = !SettingsSpot.suggestionsInsert.isTucked(more)
         more.suggestionsInsert = nil
         more.appProfiles = ["com.apple.mail": AppProfile(suggestionsInsert: .titleAndLink)]
-        check(foldedMore && everywhere && SuggestionsSection.opensByItself(more, spot: nil),
-              "Suggestions' More… folded by default; open with Insert set, an app with its own, or the search pointing into it")
+        check(allTucked && everywhere && !SettingsSpot.appInserts.isTucked(more),
+              "five rarely changed settings hidden by default; Insert shows once set, In these apps once an app has its own")
         var source = Config.default
         source.extensionSources = [ExtensionSource(url: "git@git.example.com:you/tools.git")]
         let fresh = Config.default
@@ -403,10 +404,10 @@ extension SelfTest {
               "Commands' Folders and sources… folded by default; open with a source, an error, or the search pointing into it")
 
         model.config = previous
-        let common = shown(.common), advanced = shown(.advanced)
-        check(has(common, SettingsSpot.candidateLayout.title) && !has(advanced, SettingsSpot.candidateLayout.title)
-              && has(advanced, SettingsSpot.previousAppSettings.title),
-              "the candidate layout on Common, not Advanced; the previous per-app settings on Advanced")
+        let common = shown(.common), general = shown(.general)
+        check(has(common, SettingsSpot.candidateLayout.title) && !has(general, SettingsSpot.candidateLayout.title)
+              && has(general, SettingsSpot.previousAppSettings.title),
+              "the candidate layout on Common, not General; the previous per-app settings on General")
 
         model.config = saved
         model.config.clipboardHistoryLimit = 50
@@ -414,30 +415,30 @@ extension SelfTest {
         model.spot = .clipboardHistory
         let clipboard = shown(.common)
         model.spot = .iCloudSync
-        let iCloud = shown(.interface)
+        let iCloud = shown(.general)
         model.spot = .suggestions
-        let folded = shown(.suggestions)
+        let hidden = shown(.commands)
         model.spot = .appInserts
-        let unfolded = shown(.suggestions)
+        let found = shown(.commands)
         model.spot = nil
         check(has(clipboard, tr("保留最近 50 条", "Keep the last 50")) && has(clipboard, tr("恢复默认", "Restore Default"))
               && has(iCloud, tr("学到的词：不同步", "Learned words: not synced")),
               "The clipboard history's 50 and iCloud's learned words off, each shown with Restore Default")
-        check(!folded.contains(SettingsSpot.suggestionsInsert.title) && !folded.contains(SettingsSpot.appInserts.title)
-              && has(folded, tr("更多…", "More…", key: "settings.more")) && has(unfolded, SettingsSpot.appInserts.title),
-              "Suggestions: Insert and In these apps under More…, folded; the search opens it")
+        check(!hidden.contains(SettingsSpot.suggestionsInsert.title) && !hidden.contains(SettingsSpot.appInserts.title)
+              && has(hidden, SettingsSpot.suggestions.title) && has(found, SettingsSpot.appInserts.title),
+              "Plugins: Suggestions there, Insert and In these apps not; the search shows the one it finds")
 
         model.config = saved
         model.config.notifiesUpdates = false
         model.spot = .updates
-        let updates = shown(.about)
+        let updates = shown(.general)
         model.spot = .reportIssue
-        let links = shown(.about)
+        let links = shown(.general)
         model.spot = nil
         check(has(updates, tr("有新版本时通知我：关", "Notify me when a new version is out: Off"))
               && [tr("网站", "Website"), tr("使用说明", "Documentation"), tr("更新日志", "Changelog"), tr("源代码", "Source code")]
                   .allSatisfy { has(links, $0) },
-              "About: a new version's notification turned off shows with Restore Default; the four links")
+              "General: a new version's notification turned off shows with Restore Default; the four links")
 
         model.config = saved
         model.config.redaction.enabled = false
@@ -622,14 +623,13 @@ extension SelfTest {
         let rig = AssistantRig(snapshotDirectory, name: "assistant-page.json", config: start)
         rig.facts = troubledFacts
         defer { rig.restore() }
-        let pages: [SettingsPage] = [.common, .ai, .week, .commands, .more, .about]
-        check(SettingsPage.sidebar == pages && SettingsView.firstPage == .common && SettingsPage.groups.allSatisfy { $0.parent == .more }
-              && SettingsPage(rawValue: "general") == nil && SettingsPage(rawValue: "input") == nil,
-              "six pages in the sidebar, in order, Settings opening on Common, More Settings' groups not in the sidebar, "
-              + "no General or Input page (\(SettingsPage.sidebar.map(\.rawValue)))")
+        let pages: [SettingsPage] = [.common, .ai, .commands, .privacy, .general]
+        check(SettingsPage.sidebar == pages && SettingsView.firstPage == .common
+              && SettingsPage.allCases.allSatisfy { pages.contains($0.sidebarPage) && pages.contains($0) == ($0.parent == nil) },
+              "five pages in the sidebar, in order, Settings opening on Common, every other page under one of them (\(SettingsPage.sidebar.map(\.rawValue)))")
         check(SettingsSpot.search("doctor", trigger: "@", config: start).first == .troubleshoot
               && SettingsSpot.search("诊断", trigger: "@", config: start).first == .troubleshoot,
-              "searching for doctor or 诊断 finds About → Troubleshoot")
+              "searching for doctor or 诊断 finds General → Troubleshoot")
 
         func enhanced(_ on: Bool) {
             _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: on as NSNumber, with: "AXEnhancedUserInterface")
@@ -675,10 +675,10 @@ extension SelfTest {
         let order = titles.compactMap { title in rows.firstIndex { $0.hasPrefix(title) } }
         check(order.count == pages.count && order == order.sorted() && !rows.contains(tr("助手", "Assistant"))
               && !rows.contains(tr("按 App 设置", "Apps")),
-              "the sidebar has the six pages in order, no Assistant or Apps (\(rows))")
+              "the sidebar has the five pages in order, no Assistant or Apps (\(rows))")
         check(shown.contains(SettingsSpot.inputLanguages.title) && shown.contains(SettingsSpot.outputLanguages.title)
-              && SettingsSpot.inputLanguages.page == .common && SettingsSpot.fuzzyPinyin.page == .inputAndKeys,
-              "Settings opens on Common: the input languages and Translate to there; fuzzy pinyin in Input and keys")
+              && SettingsSpot.inputLanguages.page == .common && SettingsSpot.fuzzyPinyin.page == .language,
+              "Settings opens on Common: the input languages and Translate to there; fuzzy pinyin in Chinese's page")
         check(rig.probed >= 1 && !assistant.findings.isEmpty && rig.tested == 0 && assistant.connectionTests == 0,
               "its probes ran as it opened (\(rig.probed)), never the connection test")
         let common = assistant.issues.filter { SettingsPage.of($0.element.area) == .common }.map(\.element)

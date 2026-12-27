@@ -1,0 +1,83 @@
+import AllInOneIMECore
+import SwiftUI
+
+extension SettingsView {
+    static func hasOptions(_ input: Input, _ config: Config) -> Bool {
+        input != .language(.english) || LanguagePack.for(.english) != nil || !config.inputLanguages.contains(.chinese)
+    }
+
+    var shownInput: Input {
+        model.spot?.chip ?? openChip ?? chipShown ?? model.config.inputs.first { Self.hasOptions($0, model.config) } ?? .language(.chinese)
+    }
+
+    func openLanguage(_ input: Input) {
+        openChip = input
+        leave(to: input == .language(.english) ? .words : .language)
+    }
+
+    func leaveRemovedLanguage() {
+        if page == .language, !model.config.inputs.contains(shownInput) { leave(to: .common) }
+    }
+
+    func leaveWords() {
+        guard model.config.inputLanguages.contains(.chinese) else { return leave(to: .common) }
+        openLanguage(.language(.chinese))
+    }
+
+    @ViewBuilder func inputOptions(_ input: Input) -> some View {
+        switch input {
+        case .code:
+            CodeOptions(model: model)
+        case let .language(language):
+            if language != .english || LanguagePack.for(language) != nil {
+                languageOptions(language).disabled(personalDictionaries.isWorking)
+            }
+            if language == .chinese {
+                Section { SettingsLinkRow(title: SettingsPage.words.title, note: wordsNote) { leave(to: .words) } }
+                if model.shows(.textReplacements) { TextReplacementsSection(model: model) }
+            }
+        }
+    }
+
+    @ViewBuilder var wordsSections: some View {
+        let typesChinese = model.config.inputLanguages.contains(.chinese)
+        if typesChinese {
+            PersonalDictionariesSection(model: model, dictionaries: personalDictionaries)
+        }
+        if SettingsSpot.englishWords.isShown(model.config) { EnglishWordsSection(model: model) }
+        if typesChinese { RemovedCandidatesSection(model: model) }
+    }
+
+    private var wordsNote: String {
+        SettingsPage.words.spots.filter { $0.isShown(model.config) }.map(\.title).joined(separator: tr("、", ", "))
+    }
+}
+
+struct InputLinkRow: View {
+    let input: Input
+    let config: Config
+    let open: () -> Void
+
+    var body: some View {
+        SettingsLinkRow(title: Self.title(input, config), note: Self.note(input, config), open: open)
+    }
+
+    static func title(_ input: Input, _ config: Config) -> String {
+        switch input {
+        case .code: return SettingsSpot.codingLanguage.title
+        case let .language(language): return SessionText.inputName(language, language: UIText.language, chinese: config.typedChinese)
+        }
+    }
+
+    static func note(_ input: Input, _ config: Config) -> String? {
+        switch input {
+        case .code: return config.codingLanguage.map { CodingLanguagePack.title(of: $0) }
+        case .language(.chinese):
+            let pinyin = config.typedPinyin, language = UIText.language
+            return [TypingWay(pinyin).name(in: language), pinyin.isShuangpin ? pinyin.shuangpinName(in: language) : nil,
+                    config.typedChinese.name(in: language)].compactMap { $0 }.joined(separator: tr("、", ", "))
+        case .language(.english): return SettingsSpot.englishWords.title
+        case .language: return nil
+        }
+    }
+}

@@ -267,7 +267,7 @@ extension AllInOneIMEInputController {
     @objc func checkForUpdates(_ sender: Any?) {
         MainActor.assumeIsolated {
             perform(composer.commitAll(), client: nil)
-            SettingsWindow.shared.show(page: .about, activating: true)
+            SettingsWindow.shared.show(page: SettingsSpot.updates.page, spot: .updates, activating: true)
             if UpdateController.shared.available == nil { UpdateController.shared.check(userInitiated: true) }
         }
     }

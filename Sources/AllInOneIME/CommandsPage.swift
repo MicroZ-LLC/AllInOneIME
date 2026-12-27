@@ -12,7 +12,9 @@ struct CommandActions {
 
 extension SettingsView {
     var commandsPage: some View {
-        PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) { query in
+        PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) {
+            Form { SuggestionsSection(model: model) }.modifier(FormInPage())
+        } extensions: { query in
             Form {
                 Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
                     .disabled(!model.canSave)
@@ -41,7 +43,7 @@ extension SettingsView {
     }
 
     private func edit(_ command: CustomCommand) {
-        if command.type == .prompt { return open(.ai, SettingsRoute(aiCommand: command.name, cameFrom: .own(command.name))) }
+        if command.type == .prompt { return open(.aiCommands, SettingsRoute(aiCommand: command.name, cameFrom: .own(command.name))) }
         let others = model.config.customCommands.filter { $0.type != .prompt }
         commandEdit = CommandEdit(index: others.firstIndex { $0.name == command.name }, command: command)
     }
@@ -49,10 +51,10 @@ extension SettingsView {
     private func builtinSettings(_ command: Command) -> (() -> Void)? {
         let from = CommandShelf.Tile.builtin(command.name)
         if let preset = command.preset {
-            return { open(.ai, SettingsRoute(aiCommand: AICommandRow.presetPrefix + preset.rawValue, cameFrom: from)) }
+            return { open(.aiCommands, SettingsRoute(aiCommand: AICommandRow.presetPrefix + preset.rawValue, cameFrom: from)) }
         }
         switch command {
-        case .question: return { open(.ai, SettingsRoute(cameFrom: from), spot: .questionContinueIn) }
+        case .question: return { open(.aiCommands, SettingsRoute(cameFrom: from), spot: .questionContinueIn) }
         case .agent: return { open(.agent, SettingsRoute(cameFrom: from)) }
         case .note: return { open(.notes, SettingsRoute(cameFrom: from)) }
         default: return nil

@@ -263,7 +263,8 @@ extension SelfTest {
             let preview = SettingsModel(configURL: url, persists: false)
             preview.config.appProfiles = [mail: AppProfile(suggestionsInsert: .titleAndLink), terminal: AppProfile(suggestions: false)]
             let image = snapshotDirectory.appendingPathComponent("\(name).png")
-            SettingsImage.render(preview, page: .suggestions, to: image) { seconds in _ = pump(timeout: seconds) { false } }
+            preview.spot = .appInserts
+            SettingsImage.render(preview, page: .commands, to: image) { seconds in _ = pump(timeout: seconds) { false } }
             check(FileManager.default.fileExists(atPath: image.path) && AppInsertChoice.off.label == tr("关闭", "Off"),
                   "Suggestions drawn with Terminal at Off in these apps (\(language))")
         }

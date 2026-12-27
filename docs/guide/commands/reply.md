@@ -20,4 +20,4 @@ Someone wrote to you and you want a good reply quickly, in their language.
 ## Tips
 
 - In an app it cannot read, such as WeChat, take a screenshot to the clipboard (`⌃⇧⌘4`), type `@reply`, then press `⌃V` and `⏎`. The screenshot is read on your Mac, and only its text is sent.
-- Add your name in **Settings → More Settings → Privacy → Your name**, so the AI knows which messages are yours.
+- Add your name in **Settings → Privacy → Your name**, so the AI knows which messages are yours.

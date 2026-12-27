@@ -117,12 +117,14 @@ enum WeekStatsShared {
 }
 
 struct WeekStatsPage: View {
+    let back: () -> Void
     @StateObject private var model = OffMainPublishLog.watched(WeekStatsPageModel())
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 12) {
+                    BackButton(page: .general, label: BackButton.to(.general), action: back)
                     Text(model.text.pageTitle).font(.system(size: 20, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 12)

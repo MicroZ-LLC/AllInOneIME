@@ -43,6 +43,11 @@ struct LearnedSheet: View {
         VStack(spacing: 0) {
             Form {
                 Section {
+                    Toggle(isOn: $model.config.learnsEnglishWords) { titled(.learnEnglishWords) }
+                        .onChange(of: model.config.learnsEnglishWords) { model.save() }
+                }
+                .disabled(!model.canSave)
+                Section {
                     if model.learnedCount == 0 && !model.weekStatsKept {
                         Text(Self.nothing).foregroundStyle(.secondary)
                     }
