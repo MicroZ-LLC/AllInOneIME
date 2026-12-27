@@ -246,9 +246,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private func isStillTheLastWord(_ id: String) async -> Bool {
+    private func isStillTheLastWord(_ id: String) async -> Bool? {
         guard let told = watch.tasks.first(where: { $0.id == id })?.toldTurn, let session = openSessions[id] else { return true }
-        guard await Self.hasGoneOn(session, after: told) == true else { return true }
+        guard let hasGoneOn = await Self.hasGoneOn(session, after: told) else { return nil }
+        guard hasGoneOn else { return true }
         if watch.tasks.first(where: { $0.id == id })?.toldTurn == told { forget(id) }
         return false
     }

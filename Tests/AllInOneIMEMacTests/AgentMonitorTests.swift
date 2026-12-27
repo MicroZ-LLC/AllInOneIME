@@ -149,7 +149,7 @@ struct AgentMonitorTests {
     @Test func aQuestionAnsweredBeforeItWentInIsNotPutInItsBox() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-answered-first")
         #expect(report["whileTheBoxHoldsText"] == "done: my own" && report["onceItIsEmpty"] == ": let go" && report["leftToTell"] == "0", "a question goes in after its answer: \(report)")
-        #expect(report["whenNotAnswered"] == "Which Friday?" && report["timedOut"] == nil, "a question nobody answered yet doesn't go in: \(report)")
+        #expect(report["whenNobodyCanTell"] == ": held" && report["whenNotAnswered"] == "Which Friday?" && report["timedOut"] == nil, "a question nobody answered yet doesn't go in, or goes in unchecked: \(report)")
     }
 
     @Test func aQuestionAnsweredByTheTimeAnotherTaskEndsIsNotPutInItsBox() throws {
@@ -767,7 +767,12 @@ enum AgentMonitorHarness {
             let untold = saved["agentResultsOnTheirWay"].flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) }
             round.say("leftToTell", untold?.tasks.count ?? -1)
             guard let (open, free, other) = whileFull("aaaaaaa2") else { return round.say("place", "none") }
+            let (unanswered, aside) = (ClaudeAgents.projectsRoot.appendingPathComponent("agent/aaaaaaa2.jsonl"), home.appendingPathComponent("aside"))
+            try? FileManager.default.moveItem(at: unanswered, to: aside)
             free.set("A", round.ann)
+            round.wait { for _ in 0..<3 { await open.look() } }
+            round.say("whenNobodyCanTell", "\(free.text("A")): \(open.holds("aaaaaaa2") ? "held" : "let go")")
+            try? FileManager.default.moveItem(at: aside, to: unanswered)
             round.wait { for _ in 0..<3 { await open.look() } }
             round.say("whenNotAnswered", free.text("A"))
             withExtendedLifetime((monitor, other)) {}

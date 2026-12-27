@@ -701,7 +701,7 @@ enum AgentReturnHarness {
         static func hidden(shown isShown: Bool) {
             guard case let .hidden(_, _, shown?) = Egress.check(["is ann@example.com right"], to: .handOffThatComesBack,
                                                                 settings: RedactionSettings(enabled: true)) else { return say("hidden", "none") }
-            keeper.show(shown, inReplyOf: "task")
+            AgentSpots.shared.keep(shown, hiddenFrom: "task")
             if !isShown { boxes.showNothing() }
             end("Ask [EMAIL_1].")
             if !isShown {

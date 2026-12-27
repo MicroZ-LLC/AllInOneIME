@@ -12,7 +12,7 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
-    var isStillTheLastWord: @MainActor (_ id: String) async -> Bool = { _ in true }
+    var isStillTheLastWord: @MainActor (_ id: String) async -> Bool? = { _ in true }
     private(set) var shown: [String: AgentTaskReturn] = [:] {
         didSet {
             if shown != oldValue { NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: self) }
@@ -21,7 +21,6 @@ final class AgentReturnKeeper {
     private var returns = AgentReturns()
     private var fields: [String: FieldIdentity] = [:]
     private var asked: [String: Asked] = [:]
-    private var hidden: [String: Redaction] = [:]
     private var repliesAsTold: [String: String] = [:]
     private var caretsToPlace: [PutIn] = []
     private var looking: Task<Void, Never>?
@@ -97,11 +96,8 @@ final class AgentReturnKeeper {
         (fields[id], repliesAsTold[id], shown[id]) = (nil, nil, nil)
     }
 
-    func show(_ hidden: Redaction, inReplyOf id: String) { self.hidden[id] = hidden }
-
     func ended(_ id: String, reply: String?, succeeded: Bool) async -> Outcome {
-        let hidden = hidden.removeValue(forKey: id)
-        guard returns.ended(id, reply: reply.map { hidden?.restore($0) ?? $0 }, succeeded: succeeded) else {
+        guard returns.ended(id, reply: reply.map { AgentSpots.shared.restore($0, of: id) }, succeeded: succeeded) else {
             forgetOthers()
             return .notKept
         }
@@ -253,7 +249,8 @@ final class AgentReturnKeeper {
             return
         }
         let start = ProcessInfo.processInfo.systemUptime
-        guard await isStillTheLastWord(draft.id) else { return letGo(draft.id) }
+        guard let isTheLastWord = await isStillTheLastWord(draft.id) else { return }
+        guard isTheLastWord else { return letGo(draft.id) }
         guard !readers.secureInput() else { return lookAgainSoon() }
         let access = readers
         let (writing, hasFocus) = await Task.detached(priority: .userInitiated) {
@@ -319,7 +316,6 @@ final class AgentReturnKeeper {
         fields = fields.filter { returns.ids.contains($0.key) }
         asked = asked.filter { returns.ids.contains($0.value.id ?? $0.key) }
         repliesAsTold = repliesAsTold.filter { returns.ids.contains($0.key) }
-        hidden = hidden.filter { returns.ids.contains($0.key) }
         caretsToPlace.removeAll { !fields.values.contains($0.field) }
         guard returns.isEmpty else { return }
         timer?.invalidate()
