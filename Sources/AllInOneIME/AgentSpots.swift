@@ -46,7 +46,7 @@ final class AgentSpots {
 
     struct Found: Sendable {
         var result: AgentResult?
-        var asksInTerminal: Bool?
+        var goesOnInTerminal: Bool?
     }
 
     static let shared = AgentSpots(AgentSpotReaders())
@@ -194,7 +194,7 @@ final class AgentSpots {
     private func resultNow(of trip: Trip, askedOnLeaving: Bool = false) async -> AgentResult? {
         let found = await trip.lookAgain()
         guard !trip.visit.isOver else { return nil }
-        if found.asksInTerminal ?? askedOnLeaving { goElsewhere(trip.otherwise) }
+        if found.goesOnInTerminal ?? askedOnLeaving { goElsewhere(trip.otherwise) }
         return found.result
     }
 
@@ -207,7 +207,7 @@ final class AgentSpots {
         }
         return { opened in
             guard opened else { return visit.isOver ? visit.end() : trip.endElsewhere() }
-            let leaving = Task { if await trip.onLeaving.value.asksInTerminal == true { _ = await self.resultNow(of: trip, askedOnLeaving: true) } }
+            let leaving = Task { if await trip.onLeaving.value.goesOnInTerminal == true { _ = await self.resultNow(of: trip, askedOnLeaving: true) } }
             Task.detached(priority: .userInitiated) {
                 let reached = await goBack(spot, visit) { isInField in
                     guard isInField || spot.pane == .unknown else { return }

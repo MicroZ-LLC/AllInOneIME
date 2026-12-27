@@ -81,6 +81,10 @@ struct AgentMonitorTests {
         #expect(report["stopsSince"] == "com.apple.Notes window field. terminal.", "a prompt that came after the list isn't led to: \(report)")
         #expect(report["goesOnSince"] == "com.apple.Notes window field.", "Terminal opens for a prompt that is answered by now: \(report)")
         #expect(report["asksInThePanel"] == "terminal.", "a prompt only the panel knows of leads to its app first: \(report)")
+        for wordless in ["endedWithoutAWord", "failedWithoutAWord"] {
+            #expect(report[wordless] == "com.apple.Notes window field. terminal.", "there is nothing to read where it leads (\(wordless)): \(report)")
+        }
+        #expect(report["inItsBoxAndCleanedUp"] == "com.apple.Notes window field.", "Terminal opens for a reply that is in its box: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
@@ -568,6 +572,7 @@ enum AgentMonitorHarness {
                 try? JSONEncoder().encode(asks).write(to: home.appendingPathComponent("sessions.json"))
                 monitor.open(id, asksInTerminal: true)
             })
+            goesBackToNoReply(in: spots, others: ids)
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
@@ -580,6 +585,23 @@ enum AgentMonitorHarness {
             mark(Array(asked.prefix(1)), in: switched)
             round.say("chatSwitched", open(["aaaaaaa1"], with: switched))
             round.say("chatSwitchedAfterRestart", open(["aaaaaaa1"], with: Self.spots()))
+        }
+
+        static func goesBackToNoReply(in spots: AgentSpots, others ids: [String]) {
+            let transcript = ClaudeAgents.projectsRoot.appendingPathComponent("agent/aaaaaaa2.jsonl")
+            for (key, state) in [("endedWithoutAWord", "done"), ("failedWithoutAWord", "failed"), ("inItsBoxAndCleanedUp", "done")] {
+                end(ids.map { ($0, $0 == "aaaaaaa2" ? state : "done") })
+                try? FileManager.default.removeItem(at: transcript)
+                saved["agentResultsPutIn"] = key == "inItsBoxAndCleanedUp" ? try? JSONEncoder().encode(["aaaaaaa2"]) : nil
+                _ = open(["aaaaaaa2"], with: spots)
+                if key != "inItsBoxAndCleanedUp" {
+                    AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
+                }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+                AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
+            }
+            saved["agentResultsPutIn"] = nil
+            end(ids.map { ($0, "done") })
         }
 
         static func movesOn() {
@@ -626,7 +648,7 @@ enum AgentMonitorHarness {
                 atOnce.withLock { $0 = max($0, count) }
                 try? await Task.sleep(for: .milliseconds(50))
                 looking.withLock { $0 -= 1 }
-                return AgentSpots.Found(asksInTerminal: finds.withLock { $0.popLast() ?? nil })
+                return AgentSpots.Found(goesOnInTerminal: finds.withLock { $0.popLast() ?? nil })
             }, otherwise: { _ in step("terminal.") })
             AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
             AgentReturnRound.say("asksUnderway", steps.withLock { $0.joined(separator: " ") })

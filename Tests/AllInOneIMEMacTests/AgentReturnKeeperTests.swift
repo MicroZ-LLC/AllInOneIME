@@ -222,6 +222,14 @@ struct AgentReturnKeeperTests {
         #expect(report["lastUnreadable"] == "notNow" && report["lastWithWords"] == "notNow", "\(report)")
     }
 
+    @Test func aBoxThatChangesWhileTheTranscriptIsAskedIsNotWrittenTo() throws {
+        let report = try ControllerOffMainChild.run("agent-late-write")
+        #expect(report["staysInItsChat"] == "taken", "\(report)")
+        for changed in ["otherChatMeanwhile", "secureMeanwhile", "wordsMeanwhile"] {
+            #expect(report[changed] == "notNow", "the result goes to somebody else or over the user's words (\(changed)): \(report)")
+        }
+    }
+
     @Test func aSelectionNoTextCanHaveIsNotRead() throws {
         let report = try ControllerOffMainChild.run("agent-late-write")
         #expect(report["selections"] == "3..<5,none,none,none", "\(report)")
@@ -568,9 +576,26 @@ enum AgentReturnHarness {
                                                text: { _ in last }, write: { _, _ in true }, usedWithin: { _ in false })
                 say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0))
             }
+            looksAfterTheTranscript()
             let ranges = [CFRange(location: 3, length: 2), CFRange(location: -1, length: 2), CFRange(location: 3, length: -1),
                           CFRange(location: .max, length: 1)]
             say("selections", ranges.map { range in AgentFieldAccess.selected(from: range).map { "\($0)" } ?? "none" }.joined(separator: ","))
+        }
+
+        static func looksAfterTheTranscript() {
+            func field(_ chat: String, text: String = "", secure: Bool = false) -> AgentField {
+                AgentField(app: slack, place: ann, pane: .chat(chat, in: "T024BE7LD"), text: text, secure: secure, inFront: true)
+            }
+            let seen = field("D024BE91L")
+            for (name, then) in [("staysInItsChat", seen), ("otherChatMeanwhile", field("D024BE92M")), ("secureMeanwhile", field("D024BE91L", secure: true)),
+                                 ("wordsMeanwhile", field("D024BE91L", text: "my own words"))] {
+                let now = Locked(initialState: seen)
+                let access = AgentFieldReaders(read: { _, _, _ in now.withLock { $0 } }, text: { _ in "" }, write: { _, _ in true }, usedWithin: { _ in false })
+                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0, asking: {
+                    now.withLock { $0 = then }
+                    return true
+                }))
+            }
         }
 
         static func lateWrite() {

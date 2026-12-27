@@ -142,14 +142,15 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func look(at id: String, by deadline: TimeInterval) async -> AgentSpots.Found {
-        let nothing = AgentSpots.Found(asksInTerminal: false)
+        let nothing = AgentSpots.Found(goesOnInTerminal: false)
         while let (session, asked) = await current(id, by: deadline) {
-            guard session.progress == .done else { return AgentSpots.Found(asksInTerminal: session.progress.isAnsweredInTerminal) }
-            guard !session.isCutShort, let reply = await session.lastReply(), await !goesInItsBox(reply, of: session) else { return nothing }
+            guard session.progress == .done else { return AgentSpots.Found(goesOnInTerminal: session.progress.isAnsweredInTerminal) }
+            guard let reply = await session.lastReply() else { return AgentSpots.Found(goesOnInTerminal: keeper.shown[id] == nil) }
+            guard !session.isCutShort, await !goesInItsBox(reply, of: session) else { return nothing }
             guard await session.isUnchanged(since: asked) else { continue }
             guard ProcessInfo.processInfo.systemUptime < deadline else { return nothing }
             let restored = [session.name ?? prompt(for: id) ?? "", reply].map { spots?.restore($0, of: id) ?? $0 }
-            return AgentSpots.Found(result: AgentResult(title: restored[0], text: restored[1]), asksInTerminal: false)
+            return AgentSpots.Found(result: AgentResult(title: restored[0], text: restored[1]), goesOnInTerminal: false)
         }
         return AgentSpots.Found()
     }
