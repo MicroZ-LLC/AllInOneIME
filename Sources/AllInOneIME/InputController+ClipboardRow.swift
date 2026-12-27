@@ -27,10 +27,10 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func placeCaretAfterLines(of text: String, in target: IMKTextInput) {
+    func followLines(of text: String, in target: IMKTextInput) {
         guard text.contains(where: \.isNewline), !services.secureInputActive(), let app = target.bundleIdentifier(), chromiumApp(app),
               !CodeEditors.contains(app), !Self.isTerminal(target), !FieldInfo(app: app).tellsNoField else { return }
-        LinesCaret.placeAfter(text, in: app, wakesTree: wakesTree(app))
+        LinesCaret.followInsert(of: text, in: app, wakesTree: wakesTree(app))
     }
 
     @MainActor

@@ -58,7 +58,7 @@ struct SelectionReplacedInAPageTests {
         #expect(report["asked"] == "3", "asked again after an answer, or not at all: \(report)")
     }
 
-    @Test(arguments: ["", "ok ", "top\n\nok "])
+    @Test(arguments: ["", "ok ", "top\n\nok ", "\n\n", "top\n\n\n"])
     func theCaretComesAfterARowOfHistoryWithLineBreaks(_ before: String) throws {
         let report = try ControllerOffMainChild.run("replace-history-\(before)")
         #expect(report["shown"] == "true", "clipboard history didn't open: \(report)")
@@ -120,8 +120,8 @@ enum SelectionReplacedHarness {
 
     static let withoutLinesCaret = #"""
 
-    struct LinesCaretAccess {
-        struct Told {
+    struct LinesCaretAccess: Sendable {
+        struct Told: Sendable {
             let text: String
             let caret: Int
         }
@@ -188,6 +188,7 @@ enum SelectionReplacedHarness {
             guard app == "com.tinyspeck.slackmacgap" else { return text }
             return text.components(separatedBy: "\n").filter { !$0.isEmpty }.joined(separator: "\n")
         }
+        var told: LinesCaretAccess.Told { LinesCaretAccess.Told(text: toldText, caret: toldOffset(of: selection.location)) }
         func takeToldOffset(_ offset: Int) {
             caretMoved = true
             if let location = location(told: offset) { selection = NSRange(location: location, length: 0) }
@@ -363,8 +364,13 @@ enum SelectionReplacedHarness {
             nonisolated(unsafe) let field = field
             LinesCaret.access.focused = { _, _ in FieldIdentity(element: "field" as CFString) }
             LinesCaret.access.wasPressed = { _ in pressed }
+            let beforeTheInsert = OSAllocatedUnfairLock(initialState: Optional(field.told))
             LinesCaret.access.told = { _ in
-                DispatchQueue.main.sync { LinesCaretAccess.Told(text: field.toldText, caret: field.toldOffset(of: field.selection.location)) }
+                let first = beforeTheInsert.withLock { told in
+                    defer { told = nil }
+                    return told
+                }
+                return first ?? DispatchQueue.main.sync { field.told }
             }
             LinesCaret.access.moveCaret = { _, offset in DispatchQueue.main.sync { field.takeToldOffset(offset) } }
         }

@@ -18,16 +18,15 @@ struct LinesCaretAccess: Sendable {
 }
 
 enum LinesCaret {
-    enum Place: Equatable { case unknown, after, short(by: Int) }
+    enum Place: Equatable { case unknown, after, short(ofEnd: Int) }
 
     @MainActor static var access = LinesCaretAccess()
 
     private static let looks: [Duration] = [.milliseconds(5), .milliseconds(10), .milliseconds(10), .milliseconds(10), .milliseconds(15),
                                             .milliseconds(20), .milliseconds(30), .milliseconds(50), .milliseconds(100), .milliseconds(200)]
-    private static let emptyLinesAllowedFor = 32
 
     @MainActor
-    static func placeAfter(_ inserted: String, in app: String, wakesTree: Bool) {
+    static func followInsert(of inserted: String, in app: String, wakesTree: Bool) {
         let (access, start) = (access, ProcessInfo.processInfo.systemUptime)
         Task.detached(priority: .userInitiated) {
             let ending = await follow(inserted, in: app, wakesTree: wakesTree, access, since: start)
@@ -41,26 +40,25 @@ enum LinesCaret {
         case pressed = "a key or a click came first, the caret left alone"
         case fieldLeft = "another field has the focus by then, the caret left alone"
         case notShort = "the caret not seen short of its end, left alone"
+        case untold = "the app tells no caret, left alone"
     }
 
     private static func follow(_ inserted: String, in app: String, wakesTree: Bool, _ access: LinesCaretAccess,
                                since start: TimeInterval) async -> Ending {
+        guard let field = access.focused(app, wakesTree), let before = access.told(field) else { return .untold }
         var hasMoved = false
-        var insertedIn: FieldIdentity?
         for pause in looks {
             try? await Task.sleep(for: pause)
             guard !access.wasPressed(start) else { break }
-            guard let field = access.focused(app, wakesTree) else { continue }
-            guard insertedIn.map({ $0 == field }) ?? true else { return hasMoved ? .moved : .fieldLeft }
-            insertedIn = field
+            guard let focused = access.focused(app, wakesTree) else { continue }
+            guard focused == field else { return hasMoved ? .moved : .fieldLeft }
             guard let told = access.told(field) else { continue }
-            switch place(of: inserted, in: told.text, caret: told.caret) {
+            switch place(of: inserted, at: before.caret, in: told.text, caret: told.caret) {
             case .unknown: continue
-            case .after:
-                if hasMoved { return .moved }
-            case let .short(missing):
+            case .after: return hasMoved ? .moved : .notShort
+            case let .short(end):
                 guard !access.wasPressed(start) else { return hasMoved ? .moved : .pressed }
-                access.moveCaret(field, told.caret + missing)
+                access.moveCaret(field, end)
                 hasMoved = true
             }
         }
@@ -68,17 +66,13 @@ enum LinesCaret {
         return access.wasPressed(start) ? .pressed : .notShort
     }
 
-    static func place(of inserted: String, in text: String, caret: Int) -> Place {
-        let (wanted, all, breaks) = (withoutBreaks(inserted), withoutBreaks(text), inserted.filter(\.isNewline).count)
-        guard breaks > 0, wanted.count > breaks, caret >= 0, all.firstRange(of: wanted) != nil else { return .unknown }
-        let countingBreaks = withoutBreaks(String(decoding: text.utf16.prefix(caret), as: UTF16.self))
-        if countingBreaks.reversed().starts(with: wanted.reversed()) { return .after }
-        for emptyLines in 0...min(caret, emptyLinesAllowedFor) {
-            let before = all.prefix(caret - emptyLines).reversed()
-            if before.starts(with: wanted.reversed()) { return .after }
-            if before.starts(with: wanted.dropLast(breaks).reversed()) { return .short(by: breaks) }
-        }
-        return .unknown
+    static func place(of inserted: String, at start: Int, in text: String, caret: Int) -> Place {
+        let wanted = withoutBreaks(inserted), lines = inserted.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let breaks = lines.count - 1
+        guard breaks > 0, wanted.count > breaks, withoutBreaks(text).firstRange(of: wanted) != nil else { return .unknown }
+        let emptyLines = lines.dropFirst().dropLast().count(where: \.isEmpty)
+        let end = start + wanted.count + emptyLines
+        return caret == end ? .after : caret == end - breaks ? .short(ofEnd: end) : .unknown
     }
 
     private static func withoutBreaks(_ text: String) -> [UInt16] {
@@ -93,7 +87,7 @@ enum LinesCaret {
         var subrole: CFTypeRef?
         AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole)
         guard subrole as? String != kAXSecureTextFieldSubrole, let range = SelectedText.selectedRange(of: element),
-              let place = AgentFieldAccess.selected(from: range), place.isEmpty, let text = AgentFieldAccess.text(in: field) else { return nil }
-        return LinesCaretAccess.Told(text: text, caret: place.lowerBound)
+              let place = AgentFieldAccess.selected(from: range), place.isEmpty else { return nil }
+        return LinesCaretAccess.Told(text: AgentFieldAccess.text(in: field) ?? "", caret: place.lowerBound)
     }
 }
