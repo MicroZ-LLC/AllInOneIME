@@ -50,6 +50,27 @@ struct SettingsRingTests {
         #expect(ring.isOpen && !ring.isMoving)
     }
 
+    @Test func reducingMotionStopsWhatIsStillMoving() {
+        let place = SettingsRingView.frame(for: "Settings", button: Self.button)
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: place.size), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let ring = SettingsRingView(frame: CGRect(origin: .zero, size: place.size))
+        window.contentView?.addSubview(ring)
+        ring.show("Settings", dark: true, moves: true)
+        ring.open(true)
+        ring.press()
+        let whole = SettingsRingView.openWidth("Settings") - SettingsRing.side
+        #expect(ring.reach < whole && !Self.animations(in: ring.layer).isEmpty)
+        ring.show("Settings", dark: true, moves: false)
+        #expect(ring.reach == whole, "the footer still slides away")
+        #expect(Self.animations(in: ring.layer) == [], "something still moves")
+    }
+
+    private static func animations(in layer: CALayer?) -> [String] {
+        guard let layer else { return [] }
+        return (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap { animations(in: $0) }
+    }
+
     @Test func itFlowsForAsLongAsThePointerIsOnIt() {
         let ring = SettingsRingView(frame: SettingsRingView.frame(for: "Settings", button: Self.button))
         ring.show("Settings", dark: false, moves: true)

@@ -5,7 +5,8 @@ import SwiftUI
 struct WeekAndSettings: View {
     @ObservedObject var panel: FloatingPanel
     let gap: CGFloat
-    @State private var pointing = false
+    var openSettings: @MainActor () -> Void = { SettingsWindow.shared.show(activating: true) }
+    @State var pointing = false
     @State private var look = GearLook()
 
     private static let displayOptions = NSWorkspace.shared.notificationCenter
@@ -18,7 +19,7 @@ struct WeekAndSettings: View {
             } else {
                 Spacer(minLength: 0)
             }
-            PanelSettingsGear(panel: panel, look: look, hovering: $pointing)
+            PanelSettingsGear(panel: panel, look: look, open: openSettings, hovering: $pointing)
         }
         .onReceive(Self.displayOptions) { _ in look = GearLook() }
     }
@@ -32,6 +33,7 @@ struct WeekAndSettings: View {
             Color.clear.frame(width: open ? covered : 0)
         }
         .animation(look.moves ? .timingCurve(x1, y1, x2, y2, duration: SettingsRing.opening) : nil, value: open)
+        .id(look.moves)
     }
 }
 
@@ -44,10 +46,11 @@ struct GearLook {
 struct PanelSettingsGear: View {
     let panel: FloatingPanel
     let look: GearLook
+    let open: @MainActor () -> Void
     @Binding var hovering: Bool
 
     var body: some View {
-        Button(PanelAccessibility.settingsLabel) { panel.click { SettingsWindow.shared.show(activating: true) } }
+        Button(PanelAccessibility.settingsLabel) { panel.click(open) }
             .buttonStyle(GearStyle(ring: look.seesThrough, moves: look.moves, open: hovering))
             .onHover { hovering = $0 }
             .accessibilityLabel(PanelAccessibility.settingsLabel)

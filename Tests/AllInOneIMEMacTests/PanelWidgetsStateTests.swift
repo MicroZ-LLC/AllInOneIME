@@ -49,6 +49,12 @@ struct PanelWidgetsStateTests {
         #expect(report["spots.answered"] == "true", "a click on a question of Claude's doesn't open it, or the panel stays in its way: \(report["output"] ?? "")")
     }
 
+    @Test func theWholeOpenGearOpensSettingsAndNotTheWeekBehindIt() throws {
+        let report = try report()
+        #expect(report["gear.closed"] == "true", "beside the closed gear, a click doesn't open the week: \(report["output"] ?? "")")
+        #expect(report["gear.open"] == "true", "a click on the word out of the gear doesn't open Settings alone: \(report["output"] ?? "")")
+    }
+
     @Test func aFailedTaskDoesNotLookDone() throws {
         let report = try report()
         #expect(report["cutShort.steady"] == "true", "the same list is drawn differently each time: \(report["output"] ?? "")")
@@ -177,6 +183,40 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
         let again = texts(in: panel)
         return again.isSuperset(of: [others, comesBack]) && !again.contains(less) && again.isDisjoint(with: added)
     })
+}
+
+final class FirstClickHost: NSHostingView<AnyView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+@MainActor func opensWithAClickBesideTheGear(pointing: Bool) -> [String] {
+    var opened: [String] = []
+    let stand = standIns()
+    stand.week = week("77")
+    var sources = stand.sources
+    sources.openWeekStats = { opened.append("week") }
+    let panel = shown(sources), size = CGSize(width: 364, height: 32)
+    defer { panel.closeDropDown() }
+    let row = WeekAndSettings(panel: panel, gap: FloatingPanelView.gap, openSettings: { opened.append("settings") }, pointing: pointing)
+    let host = FirstClickHost(rootView: AnyView(row.frame(width: size.width, height: size.height)))
+    let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.ignoresMouseEvents = true
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    _ = pump(0.5) { false }
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: size.width - SettingsRing.side - 28, y: size.height / 2), modifierFlags: [],
+                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                       eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
+        event.map(window.sendEvent)
+        _ = pump(0.1) { false }
+    }
+    _ = pump(1) { !opened.isEmpty }
+    print("beside the gear, pointing \(pointing): \(opened)")
+    return opened
 }
 
 @MainActor func texts(in panel: FloatingPanel) -> Set<String> {
@@ -321,6 +361,9 @@ MainActor.assumeIsolated {
     sample.refresh()
     say("week.none", sample.weekStats == nil)
     sample.closeDropDown()
+
+    say("gear.closed", opensWithAClickBesideTheGear(pointing: false) == ["week"])
+    say("gear.open", !CandidateView.seesThrough || opensWithAClickBesideTheGear(pointing: true) == ["settings"])
 
     let crowded = standIns()
     crowded.reminders += (1...20).map {
