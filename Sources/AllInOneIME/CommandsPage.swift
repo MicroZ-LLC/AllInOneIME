@@ -15,14 +15,17 @@ extension SettingsView {
         PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) {
             Form { SuggestionsSection(model: model) }.modifier(FormInPage())
         } extensions: { query in
-            Form {
-                Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
-                    .disabled(!model.canSave)
+            VStack(alignment: .leading, spacing: 0) {
+                Form {
+                    Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
+                        .disabled(!model.canSave)
+                }
+                .modifier(FormInPage()).id(CommandsBlock.scriptExtensions)
                 if query.isEmpty {
-                    ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
+                    Form { ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows)) }
+                        .modifier(FormInPage()).id(CommandsBlock.extensionSources)
                 }
             }
-            .modifier(FormInPage())
         }
     }
 
