@@ -7,6 +7,16 @@ struct MagicKeyBurstBrush {
 
     private static let ringLines: [(width: CGFloat, strength: Double)] = [(26, 0.05), (16, 0.08), (9, 0.16), (4.5, 0.34), (1.8, 1)]
 
+    private static let glowLines: [(width: CGFloat, strength: Double)] = (0..<16).map { step in
+        let way = Double(step) / 15
+        return (CGFloat(1.5 + 44 * pow(1 - way, 1.7)), 0.025 + 0.075 * way * way)
+    }
+
+    static func ripple(around plate: CGRect, spread: CGFloat) -> CGPath {
+        let height = 45 * (1 - exp(-spread / 45))
+        return CGPath(ellipseIn: plate.insetBy(dx: -spread, dy: -height), transform: nil)
+    }
+
     static func rounded(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
         let most = max(0, min(radius, min(rect.width, rect.height) / 2))
         return CGPath(roundedRect: rect, cornerWidth: most, cornerHeight: most, transform: nil)
@@ -31,9 +41,9 @@ struct MagicKeyBurstBrush {
         }
     }
 
-    func drawInOnePass(_ ring: MagicKeyBurst.Ring, on outline: CGPath, strength: Double, within area: CGRect, in context: CGContext) {
+    func drawRipple(_ ring: MagicKeyBurst.Ring, on outline: CGPath, strength: Double, within area: CGRect, in context: CGContext) {
         let strength = ring.strength * strength, box = outline.boundingBoxOfPath
-        guard strength > 0.004, !box.insetBy(dx: 13 * ring.thickness, dy: 13 * ring.thickness).contains(area),
+        guard strength > 0.004,
               let colors = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: palette.ringColors(floor: ring.floor) as CFArray,
                                       locations: nil) else { return }
         context.saveGState()
@@ -41,7 +51,7 @@ struct MagicKeyBurstBrush {
         if palette.dark { context.setBlendMode(.plusLighter) }
         context.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
         if palette.dark { context.setBlendMode(.plusLighter) }
-        for line in Self.ringLines {
+        for line in Self.glowLines {
             context.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: min(1, strength * line.strength)))
             context.setLineWidth(line.width * ring.thickness)
             context.addPath(outline)
@@ -75,14 +85,14 @@ struct MagicKeyBurstBrush {
         let ending = CGPoint(x: start.x + length, y: start.y)
         context.saveGState()
         context.clip(to: area)
-        context.setAlpha(min(1, beam.strength * strength * (palette.dark ? 0.62 : 0.6)))
+        context.setAlpha(min(1, beam.strength * strength * (palette.dark ? 0.42 : 0.32)))
         context.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
         context.draw(picture, in: CGRect(x: start.x, y: start.y - 78, width: length, height: 156))
         context.setBlendMode(.destinationIn)
         context.drawLinearGradient(reveal, start: start, end: ending, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         context.endTransparencyLayer()
         context.restoreGState()
-        drawTip(at: CGPoint(x: start.x + length * beam.run * 0.9, y: start.y), strength: beam.strength * strength * (1 - beam.run) * 1.6, in: context)
+        drawTip(at: CGPoint(x: start.x + length * beam.run * 0.9, y: start.y), strength: beam.strength * strength * (1 - beam.run) * 0.7, in: context)
     }
 
     private func drawTip(at point: CGPoint, strength: Double, in context: CGContext) {

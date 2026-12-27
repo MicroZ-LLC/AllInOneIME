@@ -35,13 +35,17 @@ enum ShowChild {
 
     static var window: NSWindow?
 
-    static func shows(_ window: NSWindow) -> Bool { window.contentView?.subviews.contains { $0 is MagicKeyBurstView } ?? false }
+    static func shows(_ window: NSWindow) -> Bool { window.contentView.map { contains($0) } ?? false }
+
+    static func contains(_ view: NSView) -> Bool {
+        view.subviews.contains { ($0 is MagicKeyBurstView && view is MagicKeyStageView && !$0.visibleRect.isEmpty) || contains($0) }
+    }
 
     static func card(_ home: URL, _ character: String, _ chord: KeyShortcut?) throws -> SettingsModel {
         window?.close()
         let model = try OnlyOneChild.rig(home, character: character, chord: chord).model
         MagicChordStatus.shared.check = nil
-        window = OnlyOneChild.host(Form { MagicKeyCard(model: model) }.formStyle(.grouped), size: NSSize(width: 720, height: 150))
+        window = OnlyOneChild.host(Form { MagicKeyCard(model: model) }.formStyle(.grouped).magicKeyStage(), size: NSSize(width: 720, height: 150))
         return model
     }
 

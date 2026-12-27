@@ -8,13 +8,15 @@ struct MagicKeyCard: View {
     @StateObject private var dialog: MagicKeyDialog
     @ObservedObject private var status = MagicChordStatus.shared
     @State private var open = false
-    @State private var show = MagicKeyShow()
+    @State private var ownShow = MagicKeyShow()
+    @Environment(\.magicKeyShow) private var pageShow
 
     init(model: SettingsModel) {
         self.model = model
         _dialog = StateObject(wrappedValue: MagicKeyDialog(settings: model))
     }
 
+    private var show: MagicKeyShow { pageShow ?? ownShow }
     private var trigger: String { model.config.commandTrigger }
     private var chord: KeyShortcut? { model.config.magicChord }
     private var face: MagicKeyFace { MagicKeyFace(chord: chord, trigger: chord == nil ? trigger : "") }
@@ -77,7 +79,7 @@ struct MagicKeyCard: View {
 
     private var bigKey: some View {
         Button { show.play(face) } label: {
-            MagicKeyStage(show: show) {
+            MagicKeySpot(show: show) {
                 ZStack {
                     if let chord {
                         MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)

@@ -64,8 +64,8 @@ public final class MagicKeyRowLight: NSView {
     func draw(_ burst: MagicKeyBurst, at played: Double, strength: Double, around plate: CGRect, palette: MagicKeyBurstPalette, in context: CGContext) {
         let brush = MagicKeyBurstBrush(palette: palette)
         for wave in burst.rowWaves(at: played) {
-            let around = plate.insetBy(dx: -wave.spread, dy: -wave.spread)
-            brush.drawInOnePass(wave, on: MagicKeyBurstBrush.rounded(around, MagicKeyLayout.plateRadius + wave.spread), strength: strength, within: bounds, in: context)
+            let ripple = MagicKeyBurstBrush.ripple(around: plate, spread: wave.spread)
+            brush.drawRipple(wave, on: ripple, strength: strength, within: bounds, in: context)
         }
         let start = CGPoint(x: plate.maxX - 3, y: plate.midY)
         if let beam = burst.beam(at: played) {

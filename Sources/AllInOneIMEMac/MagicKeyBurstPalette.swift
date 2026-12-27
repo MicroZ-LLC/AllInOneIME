@@ -41,7 +41,7 @@ struct MagicKeyBurstPalette {
 }
 
 extension MagicKeyPalette {
-    public static func litText(dark: Bool) -> RGB { MagicKeyBurstPalette(dark: dark).ink(heat: 1) }
+    public static func litText(dark: Bool) -> RGB { RGB(hex: dark ? 0xFFFFFF : 0x4A35C8) }
     public static func litTextGlow(dark: Bool) -> RGB { MagicKeyBurstPalette(dark: dark).halo }
 }
 

@@ -15,6 +15,21 @@ struct MagicKeyBurstRun {
     func isOver(at time: Double) -> Bool { time - startedAt >= burst.duration || strength(at: time) <= 0 }
 }
 
+public final class MagicKeyStageView: NSView {
+    override public init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        setAccessibilityElement(false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override public var isFlipped: Bool { true }
+    override public func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 public final class MagicKeyBurstView: NSView {
     public static let room: CGFloat = 110
 
@@ -24,15 +39,16 @@ public final class MagicKeyBurstView: NSView {
     private let palette: MagicKeyBurstPalette
     private var brush: MagicKeyBurstBrush { MagicKeyBurstBrush(palette: palette) }
     private weak var anchor: NSView?
+    private weak var stage: MagicKeyStageView?
     private weak var row: MagicKeyRowLight?
     private let changed: @MainActor (MagicKeyBurst.Moment?) -> Void
 
-    public init(over anchor: NSView, row: MagicKeyRowLight? = nil, dark: Bool, changed: @escaping @MainActor (MagicKeyBurst.Moment?) -> Void) {
+    public init(over anchor: NSView, on stage: MagicKeyStageView, row: MagicKeyRowLight, dark: Bool,
+                changed: @escaping @MainActor (MagicKeyBurst.Moment?) -> Void) {
         palette = MagicKeyBurstPalette(dark: dark)
-        (self.anchor, self.row, self.changed) = (anchor, row, changed)
+        (self.anchor, self.stage, self.row, self.changed) = (anchor, stage, row, changed)
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.zPosition = 1
         setAccessibilityElement(false)
     }
 
@@ -43,11 +59,11 @@ public final class MagicKeyBurstView: NSView {
     override public func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     public func play(_ burst: MagicKeyBurst) {
-        guard let content = anchor?.window?.contentView else { return stop() }
+        guard let stage, stage.window != nil, stage.window === anchor?.window else { return stop() }
         let now = CACurrentMediaTime()
         for index in runs.indices where runs[index].replacedAt == nil { runs[index].replacedAt = now }
         runs.append(MagicKeyBurstRun(burst: burst, startedAt: now))
-        if superview !== content { content.addSubview(self) }
+        if superview !== stage { stage.addSubview(self) }
         if link == nil {
             let link = displayLink(target: self, selector: #selector(step))
             link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
@@ -71,8 +87,8 @@ public final class MagicKeyBurstView: NSView {
     private func show(at now: Double) {
         time = now
         runs.removeAll { $0.isOver(at: now) }
-        guard let current = runs.last, current.replacedAt == nil, let anchor, let content = superview, anchor.window === window else { return stop() }
-        frame = anchor.convert(anchor.bounds, to: content).insetBy(dx: -Self.room, dy: -Self.room)
+        guard let current = runs.last, current.replacedAt == nil, let anchor, let stage = superview, anchor.window === window else { return stop() }
+        frame = anchor.convert(anchor.bounds, to: stage).insetBy(dx: -Self.room, dy: -Self.room)
         let played = current.played(at: now)
         changed(MagicKeyBurst.Moment(drops: current.burst.new.indices.map { current.burst.drop($0, at: played) }, sweeps: Self.sweeps(of: runs, at: now)))
         row?.show(runs, at: now, around: anchor, palette: palette)

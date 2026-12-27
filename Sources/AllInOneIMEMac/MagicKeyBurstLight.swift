@@ -81,10 +81,10 @@ extension MagicKeyBurst {
             guard way > 0, together < 1.3 else { return nil }
             return Sweep(front: plate.maxX + spread(way), stops: Self.stops([(-52, 0), (-26, 0.37), (0, 1), (26, 0.37), (52, 0)], strength))
         }
-        let strength = 1 - Ease.inOut((together - 0.8) / 0.7)
+        let strength = 1 - Ease.inOut(together - Self.beamLeaves - 0.6)
         guard together > Self.beamLeaves, strength > 0.004 else { return nil }
         let front = plate.maxX + CGFloat(Ease.out((together - Self.beamLeaves) / 0.75)) * beamLength
-        return Sweep(front: front, stops: Self.stops([(-300, 0), (-158, 0.14), (-88, 0.37), (-18, 1), (0, 0)], strength))
+        return Sweep(front: front, stops: Self.stops([(-36, 1), (0, 0)], strength))
     }
 
     private static func stops(_ shape: [(CGFloat, Double)], _ strength: Double) -> [Sweep.Stop] {
@@ -135,7 +135,7 @@ struct LightSpark {
             return CGPoint(x: Double(start.x) + way * Double(length) * (0.25 + 0.75 * turn),
                            y: Double(start.y) + (reach - 0.5) * 2 * (16 + 34 * way) + 3 * sin(time * 5 + place * 30))
         }
-        return pale(from: point(time - 0.02), to: point(time), opacity: fade)
+        return pale(from: point(time - 0.005), to: point(time), opacity: 0.6 * fade)
     }
 
     private func pale(from: CGPoint, to: CGPoint, opacity: Double) -> MagicKeyBurst.Streak {

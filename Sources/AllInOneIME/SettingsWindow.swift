@@ -1544,7 +1544,7 @@ struct SettingsView: View {
                     ChangeCard(assistant: assistant)
                     pageContent
                 }
-                .formStyle(.grouped)
+                .formStyle(.grouped).magicKeyStage()
                 .scrollContentBackground(.hidden)
                 .background(Color(nsColor: .textBackgroundColor))
                 .onAppear { scroll(proxy) }

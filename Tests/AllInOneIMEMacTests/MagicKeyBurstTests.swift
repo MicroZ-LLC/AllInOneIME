@@ -140,7 +140,7 @@ struct MagicKeyBurstTests {
     }
 
     @MainActor @Test(arguments: [true, false]) func aFrameIsDrawnInItsRoom(dark: Bool) throws {
-        let view = MagicKeyBurstView(over: NSView(), dark: dark) { _ in }
+        let view = MagicKeyBurstView(over: NSView(), on: MagicKeyStageView(), row: MagicKeyRowLight(), dark: dark) { _ in }
         for burst in Self.every() {
             let size = burst.plate.insetBy(dx: -MagicKeyBurstView.room, dy: -MagicKeyBurstView.room).size
             let context = try Self.canvas(size)

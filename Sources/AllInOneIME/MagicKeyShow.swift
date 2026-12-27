@@ -26,13 +26,14 @@ final class MagicKeyShow: ObservableObject {
     @Published private(set) var moment: MagicKeyBurst.Moment?
     private(set) lazy var anchor = NSView()
     private(set) lazy var row = MagicKeyRowLight()
+    private(set) lazy var stage = MagicKeyStageView()
     private static var last: MagicKeyBurst.Effect?
     private var view: MagicKeyBurstView?
 
     func play(_ face: MagicKeyFace) { play(from: face, to: face) }
 
     func play(from old: MagicKeyFace, to new: MagicKeyFace) {
-        guard let window = anchor.window, window.isVisible else { return }
+        guard let window = anchor.window, window.isVisible, stage.window === window else { return }
         let scale = window.backingScaleFactor
         let effect = MagicKeyBurst.Effect.next(after: Self.last), keys = new.keys(displayScale: scale)
         let width = (keys.last?.cap.maxX ?? 0) + MagicKeyLayout.platePadding
@@ -41,7 +42,7 @@ final class MagicKeyShow: ObservableObject {
                                   reach: row.reach(besidePlateOf: width))
         Self.last = effect
         let dark = anchor.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let view = self.view ?? MagicKeyBurstView(over: anchor, row: row, dark: dark) { [weak self] moment in
+        let view = self.view ?? MagicKeyBurstView(over: anchor, on: stage, row: row, dark: dark) { [weak self] moment in
             self?.moment = moment
             if moment == nil { self?.view = nil }
         }
@@ -52,7 +53,7 @@ final class MagicKeyShow: ObservableObject {
     func stop() { view?.stop() }
 }
 
-struct MagicKeyStage<Keys: View>: View {
+struct MagicKeySpot<Keys: View>: View {
     @ObservedObject var show: MagicKeyShow
     @ViewBuilder let keys: Keys
 
@@ -97,11 +98,34 @@ struct MagicKeyWords<Words: View>: View {
     }
 }
 
+private struct PageMagicKeyShow: EnvironmentKey {
+    static let defaultValue: MagicKeyShow? = nil
+}
+
+extension EnvironmentValues {
+    var magicKeyShow: MagicKeyShow? {
+        get { self[PageMagicKeyShow.self] }
+        set { self[PageMagicKeyShow.self] = newValue }
+    }
+}
+
+private struct MagicKeyStage: ViewModifier {
+    @State private var show = MagicKeyShow()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.magicKeyShow, show)
+            .overlay { PlacedView(view: show.stage).allowsHitTesting(false).accessibilityHidden(true) }
+    }
+}
+
 private enum MagicKeyRowSpace {
     static let name = "magicKeyRow"
 }
 
 extension View {
+    func magicKeyStage() -> some View { modifier(MagicKeyStage()) }
+
     func magicKeyRowLight(_ show: MagicKeyShow) -> some View {
         background {
             PlacedView(view: show.row)
