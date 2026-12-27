@@ -1,5 +1,5 @@
 enum FastKeysOrderHarness {
-    static let swift = tap + "\n" + FastKeysLeftToTheAppHarness.swift + "\n" + FastKeysHeldKeyHarness.swift + "\n" + LateLetterHarness.swift
+    static let swift = tap + "\n" + FastKeysLeftToTheAppHarness.swift + "\n" + FastKeysHeldKeyHarness.swift + "\n" + LateLetterHarness.swift + "\n" + LateEdgeHarness.swift
 
     private static let tap = #"""
 

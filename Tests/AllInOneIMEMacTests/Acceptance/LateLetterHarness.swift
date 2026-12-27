@@ -72,7 +72,7 @@ enum LateLetterHarness {
             case "tap-late-near-refused": nearTheLimit(LateWay(hold: .inItsTurn, marked: true, wanted: .refused))
             case "tap-late-near-taken": nearTheLimit(LateWay(hold: .inItsTurn, wanted: .taken))
             case "tap-late-kept": otherKeys()
-            default: exit(3)
+            default: LateEdges.run(way)
             }
         }
 
@@ -89,6 +89,7 @@ enum LateLetterHarness {
             (turn, askedAt, releasedAt) = (.notBegun, 0, 0)
             pressed = DispatchSemaphore(value: 0)
             KeyOrder.page = page
+            AllInOneIMEInputController.keyEchoes = KeyEchoes()
             controller.passwordField = { false }
             controller.activateServer(page)
             AllInOneIMEInputController.pointerOwner = nil
@@ -162,7 +163,7 @@ enum LateLetterHarness {
             return came
         }
 
-        static func type(_ keys: [LatePress], _ way: LateWay) -> String {
+        static func type(_ keys: [LatePress], _ way: LateWay, by press: @escaping @MainActor ([LatePress], LateWay) -> Void = LateLetters.press) -> String {
             engine.clearComposition()
             begin(KeyOrderPage(selected: ""), way)
             defer { controller.deactivateServer(KeyOrder.page) }
@@ -240,7 +241,7 @@ enum LateLetterHarness {
             OffMain.say("after", after)
         }
 
-        static func throughASuggestion() {
+        static func suggest() {
             KeyOrder.servePage()
             GhostOverlay.watchesPointer = false
             controller.fieldFrame = { nil }
@@ -253,6 +254,10 @@ enum LateLetterHarness {
             controller.services.pointerUsedWithin = { _ in false }
             controller.services.buttonUsedWithin = { _ in false }
             controller.applySettings()
+        }
+
+        static func throughASuggestion() {
+            suggest()
             OffMain.say("slowly", typeThrough(LateWay(hold: .never)))
             for (app, slowApp) in [("quick", false), ("slow", true)] {
                 say("notBegun.\(app)", LateWay(hold: .beforeItsTurn, slowApp: slowApp), typeThrough)
