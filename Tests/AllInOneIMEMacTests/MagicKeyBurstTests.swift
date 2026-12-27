@@ -61,6 +61,22 @@ struct MagicKeyBurstTests {
         #expect(gathered.count > 200)
     }
 
+    @Test func theDustGoesAroundTheKeysAndNotOverThem() {
+        for keys in [Self.single, Self.chord] {
+            let burst = Self.burst(from: keys, to: keys)
+            let circling = burst.streaks(at: burst.keysLightFirst + 0.67)
+            #expect(circling.count > 350 && !circling.contains { streak in burst.plate.contains(streak.to) })
+        }
+    }
+
+    @Test(arguments: MagicKeyBurst.Effect.allCases) func aKeyThatGoesAwayTakesItsSymbolAndItsDustAlong(effect: MagicKeyBurst.Effect) {
+        let burst = Self.burst(from: Self.chord, changed: true, effect: effect)
+        #expect(burst.old.count == 1)
+        guard effect == .stardust else { return }
+        let leaving = burst.streaks(at: 0.1)
+        #expect(!leaving.isEmpty && leaving.allSatisfy { $0.from.x < burst.plate.maxX })
+    }
+
     @Test func reducedMotionOnlyGlows() {
         let burst = Self.burst(to: Self.chord, changed: true, calm: true)
         for time in stride(from: 0, through: burst.duration, by: 0.05) {

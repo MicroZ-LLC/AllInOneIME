@@ -111,12 +111,14 @@ public final class MagicKeyBurstView: NSView {
         let plate = burst.plate
         context.saveGState()
         context.addRect(plate.insetBy(dx: -Self.room, dy: -Self.room))
-        context.addPath(MagicKeyBurstBrush.rounded(plate.insetBy(dx: 1, dy: 1), MagicKeyLayout.plateRadius))
+        for rect in burst.ringed { context.addPath(MagicKeyBurstBrush.rounded(rect.insetBy(dx: 1, dy: 1), MagicKeyLayout.plateRadius)) }
         context.clip(using: .evenOdd)
         drawAura(burst.aura(at: played) * strength, around: plate, in: context)
         for ring in burst.plateRings(at: played) {
-            let around = plate.insetBy(dx: -ring.spread, dy: -ring.spread)
-            brush.draw(ring, on: MagicKeyBurstBrush.rounded(around, MagicKeyLayout.plateRadius + ring.spread), strength: strength, in: context)
+            for rect in ring.spread > 0 ? [plate] : burst.ringed {
+                let around = rect.insetBy(dx: -ring.spread, dy: -ring.spread)
+                brush.draw(ring, on: MagicKeyBurstBrush.rounded(around, MagicKeyLayout.plateRadius + ring.spread), strength: strength, in: context)
+            }
         }
         context.restoreGState()
         if legends { drawLegends(burst, at: played, in: context) }

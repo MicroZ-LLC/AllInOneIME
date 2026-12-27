@@ -81,22 +81,33 @@ public struct MagicKeyBurst {
 
     public init(from old: [Key], to new: [Key], changed: Bool, calm: Bool, effect: Effect = .stardust, reach: CGFloat = 350,
                 seed: UInt64 = .random(in: .min ... .max)) {
-        (self.old, self.new, self.changed, self.calm, self.effect) = (old, new, changed, calm, effect)
+        (self.old, self.new, self.changed, self.calm, self.effect) = (Self.staying(of: old, on: new), new, changed, calm, effect)
         self.reach = max(reach, 0)
-        let gathers = changed && effect == .stardust, still = calm || old.isEmpty || new.isEmpty
+        let gathers = changed && effect == .stardust, still = calm || self.old.isEmpty || new.isEmpty
         let later = Double(max(new.count - 1, 0)) * Self.keyStep
         keysLightFirst = calm || gathers || new.count < 2 ? 0 : later + 0.12
         keysLandAfter = calm || !gathers ? 0 : later
         var random = LightRandom(seed: seed)
         dust = still || effect != .stardust ? [] : (0..<Self.grainCount).map { _ in
-            StarDust(from: old, to: new, landingStep: changed ? Self.keyStep : 0, random: &random)
+            StarDust(from: self.old, to: new, landingStep: changed ? Self.keyStep : 0, random: &random)
         }
         sparks = still || effect == .stardust ? [] : (0..<Self.sparkCount).map { _ in LightSpark(random: &random) }
     }
 
     public var duration: Double { calm ? 1 : effect.length + keysLightFirst + keysLandAfter }
 
-    public var plate: CGRect { new.map(\.cap).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -MagicKeyLayout.platePadding, dy: -MagicKeyLayout.platePadding) }
+    public var plate: CGRect { Self.plate(under: new) }
+
+    var ringed: [CGRect] { MagicKeyLayout.platePadding > 0 ? [plate] : new.map(\.cap) }
+
+    private static func plate(under keys: [Key]) -> CGRect {
+        keys.map(\.cap).reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -MagicKeyLayout.platePadding, dy: -MagicKeyLayout.platePadding)
+    }
+
+    private static func staying(of old: [Key], on new: [Key]) -> [Key] {
+        let plate = Self.plate(under: new)
+        return old.filter { plate.contains(CGPoint(x: $0.cap.midX, y: $0.cap.midY)) }
+    }
 
     public func oldLegend(_ index: Int, at time: Double) -> Glimpse {
         if calm { return Glimpse(opacity: changed ? 1 - Ease.inOut(time / 0.3) : 0) }
@@ -214,10 +225,16 @@ struct StarDust {
     private func heading(at time: Double) -> Double { angle + 6.4 * Ease.out((time - 0.08) / 1.5) }
 
     private func position(at time: Double, around plate: CGRect) -> CGPoint {
-        let heading = self.heading(at: time), drift = escapes ? 75 * weight * Ease.out((time - 0.7) / 1.5) : 0
-        let radius = 46 + 24 * reach * reach + drift, extra = max(0, Double(plate.width - plate.height) / 2) * 0.92
-        let orbit = CGPoint(x: Double(plate.midX) + cos(heading) * (radius + extra), y: Double(plate.midY) + sin(heading) * radius * 0.8)
+        let drift = escapes ? 66 * weight * Ease.out((time - 0.7) / 1.5) : 0
+        let orbit = Self.orbit(around: plate, heading: heading(at: time), gap: 11 + 23 * reach * reach + drift)
         return Self.between(Self.between(start, orbit, leaving(at: time)), end, returning(at: time))
+    }
+
+    private static func orbit(around plate: CGRect, heading: Double, gap: Double) -> CGPoint {
+        let across = cos(heading), down = sin(heading), squared = pow(pow(across, 4) + pow(down, 4), -0.25)
+        let radius = Double(plate.height) / 2 + gap, extra = max(0, Double(plate.width - plate.height) / 2)
+        let sideways = across * squared, pastTheEnds = min(max(sideways * 1.15, -1), 1)
+        return CGPoint(x: Double(plate.midX) + sideways * radius + pastTheEnds * extra, y: Double(plate.midY) + down * squared * radius)
     }
 
     private static func between(_ first: CGPoint, _ second: CGPoint, _ share: Double) -> CGPoint {
