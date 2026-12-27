@@ -630,7 +630,7 @@ enum AgentMonitorHarness {
             let spots = spots()
             mark([("aaaaaaa2", AgentSpot(app: "com.apple.Notes"))], in: spots)
             let monitor = AgentMonitor(host: terminal, keeper: AgentReturnKeeper(), spots: spots)
-            func open(_ key: String, by going: (AgentMonitor, String) -> Void = { $0.goBack(to: $1) }, meanwhile: () -> Void = {}) {
+            func open(_ key: String, by going: @MainActor (AgentMonitor, String) -> Void = { $0.goBack(to: $1) }, meanwhile: () -> Void = {}) {
                 steps.withLock { $0 = [] }
                 for file in [asked, answers] { try? FileManager.default.removeItem(at: file) }
                 going(monitor, "aaaaaaa1")

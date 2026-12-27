@@ -232,9 +232,13 @@ enum HandoffChild {
                 switch way {
                 case "launch": try TerminalLauncher.launch(argv)
                 case "launch-after-one-given-up":
-                    let givenUp = DispatchSemaphore(value: 0)
-                    try TerminalLauncher.launch(argv, unless: { true }, ended: { if !$0 { givenUp.signal() } })
+                    let (givenUp, name) = (DispatchSemaphore(value: 0), "given-up-\(UUID().uuidString)")
+                    try TerminalLauncher.launch(argv, name: name, unless: { true }, ended: { if !$0 { givenUp.signal() } })
                     guard givenUp.wait(timeout: .now() + 20) == .success else { fatalError("it went to Terminal") }
+                    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("AllInOneIME")
+                    guard try !FileManager.default.contentsOfDirectory(atPath: folder.path).contains(where: { $0.hasPrefix(name) }) else {
+                        fatalError("its script stays")
+                    }
                     try TerminalLauncher.launch(argv)
                 case "continue": try services!.continueInAgent(argv, prompt)
                 case "terminal": try services!.runInTerminal(argv, prompt)
