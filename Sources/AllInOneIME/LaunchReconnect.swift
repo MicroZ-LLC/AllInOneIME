@@ -12,7 +12,7 @@ enum LaunchReconnect {
     private static func reconnect() {
         let posted = PostedKeys.reconnectApps(isSelected: { InputSourceRegistrar.currentSourceID() == InputSourceRegistrar.sourceID },
                                               mayPost: { CGPreflightPostEventAccess() },
-                                              flags: CGEventSource.flagsState(.combinedSessionState),
+                                              flags: CGEventSource.flagsState(.hidSystemState),
                                               post: { $0.post(tap: .cgSessionEventTap) })
         log.notice("launch: the app in front \(posted ? "asked" : "not asked", privacy: .public) to connect before the first key")
     }
