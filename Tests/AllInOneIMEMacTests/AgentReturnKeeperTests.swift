@@ -186,6 +186,11 @@ struct AgentReturnKeeperTests {
         #expect(report["listed"] == "none" && report["watching"] == "false" && report["timedOut"] == nil, "\(report)")
     }
 
+    @Test func wordsThatComeIntoTheBoxWhileTheTaskIsAskedAboutStayThere() throws {
+        let report = try ControllerOffMainChild.run("agent-box-filled-while-asked")
+        #expect(report["written"] == "" && report["text"] == "my own words" && report["outcome"] == "waiting", "the user's words are written over: \(report)")
+    }
+
     @Test func aKeyWhoseTextTheBoxDoesNotTellYetKeepsTheBoxForTheUser() throws {
         let report = try ControllerOffMainChild.run("agent-late-key")
         #expect(report["outcome"] == "waiting" && report["written"] == "", "\(report)")
@@ -352,7 +357,7 @@ enum AgentReturnHarness {
     @MainActor
     enum AgentReturnRound {
         static let slack = "com.tinyspeck.slackmacgap"
-        static let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")
+        nonisolated static let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")
         static let general = FieldPlace(window: "general (Channel) - Team - Slack", label: "Message #general")
         static let boxes = AgentBoxes()
         static var front: String? = slack
@@ -450,6 +455,15 @@ enum AgentReturnHarness {
             switch way {
             case "agent-behind": behind()
             case "agent-let-go-at-last", "agent-overtaken-at-last": overtaken(isLetGo: way == "agent-let-go-at-last")
+            case "agent-box-filled-while-asked":
+                let boxes = boxes
+                keeper.asksIfTheLastWord = { _ in {
+                    boxes.set("A", ann, text: "my own words")
+                    return true
+                } }
+                end()
+                say("written", boxes.written)
+                say("text", boxes.text("A"))
             case "agent-lines": lines()
             case "agent-other-chat": otherChat()
             case "agent-address-ahead": addressAhead()
@@ -775,7 +789,7 @@ enum AgentReturnHarness {
             } }
             boxes.typeAfterNextText("") {
                 answered.withLock { $0 = true }
-                if isLetGo { DispatchQueue.main.sync { MainActor.assumeIsolated { keeper.letGo("task") } } }
+                if isLetGo { DispatchQueue.main.sync { MainActor.assumeIsolated { keeper.letGo("task") } } } else { Thread.sleep(forTimeInterval: 0.3) }
             }
             end()
             say("asked", asked.withLock { $0 })

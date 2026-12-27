@@ -29,14 +29,19 @@ struct AgentFieldReaders: Sendable {
     enum Writing { case taken, refused, notNow, untold, overtaken }
 
     func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval,
-                     isTheLastWord: @Sendable () -> Bool? = { true }) -> Writing {
+                     asking isTheLastWord: (@Sendable () -> Bool?)? = nil) -> Writing {
+        let asked = ProcessInfo.processInfo.systemUptime
+        if let isTheLastWord {
+            guard let answer = isTheLastWord() else { return .untold }
+            guard answer else { return .overtaken }
+        }
         guard let now = read(field, seen.app, seen.inFront), now.place == seen.place, now.pane == seen.pane, !now.secure,
-              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }) else { return .notNow }
-        guard let isTheLastWord = isTheLastWord() else { return .untold }
-        guard isTheLastWord else { return .overtaken }
-        guard !wasUsed(since: start), !Task.isCancelled else { return .notNow }
+              [now.text, text(field)].allSatisfy({ $0.map(AgentField.isEmpty) == true }), !wasUsed(since: start), !Task.isCancelled,
+              isTheLastWord == nil || ProcessInfo.processInfo.systemUptime - asked < Self.answerStaysTrue else { return .notNow }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }
+
+    private static let answerStaysTrue: TimeInterval = 0.2
 
     func wasUsed(since start: TimeInterval) -> Bool { usedWithin(ProcessInfo.processInfo.systemUptime - start) }
 

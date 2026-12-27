@@ -12,7 +12,7 @@ final class AgentReturnKeeper {
     var interval: TimeInterval = 2
     var boxes = AgentBoxesSeen<FieldIdentity>()
     var settled: @MainActor (_ id: String, _ notPutIn: String?) -> Void = { _, _ in }
-    var asksIfTheLastWord: @MainActor (_ id: String) -> @Sendable () -> Bool? = { _ in { true } }
+    var asksIfTheLastWord: @MainActor (_ id: String) -> (@Sendable () -> Bool?)? = { _ in nil }
     var overtaken: @MainActor (_ id: String) -> Void = { _ in }
     private(set) var shown: [String: AgentTaskReturn] = [:] {
         didSet {
@@ -275,7 +275,7 @@ final class AgentReturnKeeper {
     private func write(_ draft: AgentReturns.Draft, in seen: Seen, at start: TimeInterval) async -> (AgentFieldReaders.Writing, hasFocus: Bool) {
         let (access, isTheLastWord) = (readers, asksIfTheLastWord(draft.id))
         let writing = Task.detached(priority: .userInitiated) {
-            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start, isTheLastWord: isTheLastWord),
+            (access.writeIfFree(draft.text, seen.field, asSeen: seen.told, at: start, asking: isTheLastWord),
              hasFocus: access.hasFocus(seen.field, in: seen.told.app))
         }
         putting = (draft.id, writing)

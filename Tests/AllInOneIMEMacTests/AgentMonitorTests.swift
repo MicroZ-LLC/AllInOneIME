@@ -102,6 +102,8 @@ struct AgentMonitorTests {
             #expect(report[other] == "closed", "an earlier task's result stays, or one shows that isn't there (\(other)): \(report)")
         }
         #expect(report["doneSince"] == "closed com.apple.Notes Task 4: It timed out.", "what was last polled doesn't know it is done: \(report)")
+        #expect(report["asksInItsReply"] == "closed com.apple.Notes : Which Friday?" && report["answeredSince"] == "closed",
+                "the question shows as the answer to its answer: \(report)")
     }
 
     @Test func theResultShownIsTheTasksAsItIsNow() throws {
@@ -560,6 +562,13 @@ enum AgentMonitorHarness {
             for (key, id) in zip(["failed", "asks", "works", "putIn"], ids.dropFirst()) { show(key, id, isShown: false) }
             show("doneSince", "aaaaaaa4", isShown: true) { monitor, id in
                 list(sessions.map { $0.shortID == id ? AgentSession(id: id, sessionId: id, name: "Task 4", state: "done") : $0 })
+                monitor.goBack(to: id)
+            }
+            mark([("aaaaaaa6", AgentSpot(app: "com.apple.Notes"))], in: spots)
+            say("aaaaaaa6", "Which Friday?", turn: "t1")
+            show("asksInItsReply", "aaaaaaa6", isShown: true)
+            show("answeredSince", "aaaaaaa6", isShown: false) { monitor, id in
+                answer(id)
                 monitor.goBack(to: id)
             }
         }
