@@ -69,7 +69,7 @@ extension SelfTest {
         check(rows.map(\.title) == ["重构登录模块", "写单元测试"] && rows.map(\.progress) == [.working, .done]
               && rows.map { $0.reply ?? "" } == ["正在拆分 LoginService，已改完 3 个文件", "写好了 12 个单元测试，全部通过"],
               "Claude tasks, newest first, with their last replies")
-        check(panel.counts == "2 个提醒 · 1 个任务进行中", "header: \(panel.counts)")
+        check(panel.headerSays == "2 个提醒 · 1 个任务进行中", "header: \(panel.headerSays)")
 
         func render(_ name: String) {
             guard let window = panel.window, let view = window.contentView else { return check(false, "no window to render") }
@@ -96,8 +96,8 @@ extension SelfTest {
         panel.refresh()
         check(pump(timeout: 3) { loaded() && taskRows().first?.title == "Refactor the login module" && panel.notes.first?.title == "Weekly meeting notes" }
               && panel.language == "en", "the English interface, at once")
-        check(panel.counts == "2 reminders · 1 task running" && FloatingPanel.completeLabel("Pay the rent") == "Complete \u{201C}Pay the rent\u{201D}",
-              "English header and VoiceOver labels: \(panel.counts)")
+        check(panel.headerSays == "2 reminders · 1 task running" && FloatingPanel.completeLabel("Pay the rent") == "Complete \u{201C}Pay the rent\u{201D}",
+              "English header and VoiceOver labels: \(panel.headerSays)")
         render("14-dashboard-en")
         UIText.choice = "zh"
         stand.sample(chinese: true)
@@ -136,7 +136,7 @@ extension SelfTest {
         polled[0].state = "done"
         post(.allInOneIMEAgentsPolled, ["sessions": polled])
         check(pump(timeout: 2) { taskRows().allSatisfy { $0.progress == .done } } && stand.agentLooks == looks
-              && panel.counts == "2 个提醒", "AgentMonitor's look shows up without asking Claude Code again (\(panel.counts))")
+              && panel.headerSays == "2 个提醒", "AgentMonitor's look shows up without asking Claude Code again (\(panel.headerSays))")
 
         panel.closeDropDown()
         (panel.agentInterval, panel.reminderInterval) = (0.3, 0.3)
@@ -177,10 +177,10 @@ extension SelfTest {
         stand.monitorWatching = false
         sessions[0].state = "waiting_for_permission"
         post(.allInOneIMEAgentsPolled, ["sessions": sessions])
-        check(pump(timeout: 1) { panel.counts == "2 个提醒 · 1 个等你" }, "a task waiting for you is counted apart: \(panel.counts)")
+        check(pump(timeout: 1) { panel.headerSays == "2 个提醒 · 1 个等你" }, "a task waiting for you is counted apart: \(panel.headerSays)")
         sessions[0].state = "working"
         post(.allInOneIMEAgentsPolled, ["sessions": sessions])
-        _ = pump(timeout: 0.3) { panel.counts == "2 个提醒 · 1 个任务进行中" }
+        _ = pump(timeout: 0.3) { panel.headerSays == "2 个提醒 · 1 个任务进行中" }
 
         var lists = stand.noteLists
         panel.refresh()
@@ -280,7 +280,7 @@ extension SelfTest {
         stand.commandTrigger = "~"
         panel.refresh()
         check(pump(timeout: 2) { panel.tasks == .list([]) && panel.reminders == .list([]) } && panel.notes.isEmpty
-              && panel.counts.isEmpty, "nothing yet: the three empty lines, no counts")
+              && panel.headerSays.isEmpty, "nothing yet: the three empty lines, no counts")
         let empty = [FloatingPanel.EmptyList.notes, .reminders, .tasks].map { FloatingPanel.emptyLine($0, trigger: panel.commandTrigger) }
         check(panel.commandTrigger == "~" && empty == ["用 ~note 存的笔记会显示在这里", "用 ~reminder 加的提醒会显示在这里",
                                                        "用 ~agent 交给 Claude Code 后台的任务会显示在这里"],
@@ -334,5 +334,11 @@ extension SelfTest {
         panel.toggleDropDown(below: anchor)
         check(!panel.droppedDown && panel.isIdle, "the icon's second click closes it")
         check((try? Data(contentsOf: Config.userURL)) == realConfig, "the real config file was not touched")
+    }
+}
+
+private extension FloatingPanel {
+    var headerSays: String {
+        [reminderCount, headline.first, headline.then].filter { !$0.isEmpty && $0 != "AllInOneIME" }.joined(separator: " · ")
     }
 }

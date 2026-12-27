@@ -32,13 +32,27 @@ struct PanelWidgetsStateTests {
         #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
     }
 
+    @Test func aLongGroupUnfoldsAndFoldsByItself() throws {
+        let report = try report()
+        #expect(report["fold.folded"] == "true", "the two long groups don't start folded: \(report["output"] ?? "")")
+        #expect(report["fold.unfolded"] == "true", "“3 more…” doesn't show its group's rows, or opens the other too: \(report["output"] ?? "")")
+        #expect(report["fold.foldedAgain"] == "true", "“Show less” doesn't fold it back: \(report["output"] ?? "")")
+    }
+
     @Test func aTaskGoesBackToWhereItWasAskedOrToTerminalOnRequest() throws {
         let report = try report()
         #expect(report["spots.listed"] == "true", "the open panel doesn't learn where a task was asked: \(report["output"] ?? "")")
         #expect(report["spots.inTerminal"] == "true", "Open in Terminal does something else: \(report["output"] ?? "")")
         #expect(report["spots.opened"] == "true", "a click doesn't go back: \(report["output"] ?? "")")
         #expect(report["spots.outOfTheWay"] == "true", "the panel stays over the place it led to: \(report["output"] ?? "")")
+        #expect(report["spots.arrows"] == "true", "a task that ended without a reply says it goes back, but opens in Terminal: \(report["output"] ?? "")")
         #expect(report["spots.answered"] == "true", "a click on a question of Claude's doesn't open it, or the panel stays in its way: \(report["output"] ?? "")")
+    }
+
+    @Test func theWholeOpenGearOpensSettingsAndNotTheWeekBehindIt() throws {
+        let report = try report()
+        #expect(report["gear.closed"] == "true", "beside the closed gear, a click doesn't open the week: \(report["output"] ?? "")")
+        #expect(report["gear.open"] == "true", "a click on the word out of the gear doesn't open Settings alone: \(report["output"] ?? "")")
     }
 
     @Test func aFailedTaskDoesNotLookDone() throws {
@@ -80,6 +94,8 @@ enum PanelWidgetsStateChild {
     static let harness = #"""
 
 // MARK: - PanelWidgetsStateTests' child (in place of main.swift's dispatch)
+
+import SwiftUI
 
 final class Hold { var on = true }
 struct Unreadable: LocalizedError { var errorDescription: String? { "The list couldn't be read" } }
@@ -132,12 +148,80 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
             screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
 }
 
-@MainActor func texts(in panel: FloatingPanel) -> Set<String> {
-    func enhanced(_ on: Bool) {
-        _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+@MainActor func enhanced(_ on: Bool) {
+    _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+}
+
+@MainActor func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
+
+@MainActor func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
+
+@MainActor func press(_ label: String, in panel: FloatingPanel) -> Bool {
+    enhanced(true)
+    defer { enhanced(false) }
+    let press = NSSelectorFromString("accessibilityPerformPress")
+    var button: NSObject?
+    _ = pump(2) {
+        button = panel.window.map(nodes)?.first { ax($0, "accessibilityLabel") as? String == label && $0.responds(to: press) }
+        return button != nil
     }
-    func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
-    func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
+    _ = button?.perform(press)
+    return button != nil
+}
+
+@MainActor func unfoldsAndFolds(_ panel: FloatingPanel) {
+    let (others, comesBack, less) = ("3 more…", "6 more…", "Show less ▴")
+    let folded = texts(in: panel)
+    say("fold.folded", folded.isSuperset(of: [others, comesBack]) && !folded.contains(less))
+    var open = folded
+    let unfolds = press(others, in: panel) && pump(2) {
+        open = texts(in: panel)
+        return open.contains(less)
+    }
+    let added = open.subtracting(folded).filter { $0.hasPrefix("Background task") }
+    print("unfolded: \(added.sorted())")
+    say("fold.unfolded", unfolds && added.count == 3 && open.contains(comesBack) && !open.contains(others))
+    say("fold.foldedAgain", press(less, in: panel) && pump(2) {
+        let again = texts(in: panel)
+        return again.isSuperset(of: [others, comesBack]) && !again.contains(less) && again.isDisjoint(with: added)
+    })
+}
+
+final class FirstClickHost: NSHostingView<AnyView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+@MainActor func opensWithAClickBesideTheGear(pointing: Bool) -> [String] {
+    var opened: [String] = []
+    let stand = standIns()
+    stand.week = week("77")
+    var sources = stand.sources
+    sources.openWeekStats = { opened.append("week") }
+    let panel = shown(sources), size = CGSize(width: 364, height: 32)
+    defer { panel.closeDropDown() }
+    let row = WeekAndSettings(panel: panel, gap: FloatingPanelView.gap, openSettings: { opened.append("settings") }, pointing: pointing)
+    let host = FirstClickHost(rootView: AnyView(row.frame(width: size.width, height: size.height)))
+    let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.ignoresMouseEvents = true
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    _ = pump(0.5) { false }
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: size.width - SettingsRing.side - 28, y: size.height / 2), modifierFlags: [],
+                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                       eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
+        event.map(window.sendEvent)
+        _ = pump(0.1) { false }
+    }
+    _ = pump(1) { !opened.isEmpty }
+    print("beside the gear, pointing \(pointing): \(opened)")
+    return opened
+}
+
+@MainActor func texts(in panel: FloatingPanel) -> Set<String> {
     enhanced(true)
     defer { enhanced(false) }
     guard let window = panel.window else { return [] }
@@ -280,6 +364,9 @@ MainActor.assumeIsolated {
     say("week.none", sample.weekStats == nil)
     sample.closeDropDown()
 
+    say("gear.closed", opensWithAClickBesideTheGear(pointing: false) == ["week"])
+    say("gear.open", !CandidateView.seesThrough || opensWithAClickBesideTheGear(pointing: true) == ["settings"])
+
     let crowded = standIns()
     crowded.reminders += (1...20).map {
         RemindersBridge.Reminder(id: "more\($0)", title: "To-do \($0)", due: nil, hasTime: false, overdue: false)
@@ -311,6 +398,7 @@ MainActor.assumeIsolated {
     say("returning.drawnApart", onlyOthers.isSuperset(of: ["Back to the message box", "Other background tasks · 14",
             "Use \(many.commandTrigger)agent in a Slack message box, and its result goes back there"])
         && texts(in: many).isSuperset(of: ["Back to the message box · 8", "Other background tasks · 6"]))
+    unfoldsAndFolds(many)
     say("returning.shortRows", heightOfTasksWithoutReply(8) - heightOfTasksWithoutReply(5) < 60)
     if case let .list(rows) = many.tasks, let row = rows.first {
         many.showSwiped(.task(row.id))
@@ -372,6 +460,12 @@ MainActor.assumeIsolated {
     asked.map(grouped.open)
     say("spots.opened", returning.openedAgents == ["asks", "a1b2c3d4"] && returning.openedInTerminal.count == 1)
     say("spots.outOfTheWay", !grouped.isShowing)
+    let ended = [("working", nil), ("done", nil), ("done", "All set")].map { state, reply in
+        var row = AgentTaskRow(id: state, title: state, progress: state == "done" ? .done : .working, started: nil, reply: reply)
+        row.askedIn = "com.apple.Notes"
+        return row
+    }
+    say("spots.arrows", ended.map(\.leadsBack) == [true, false, true])
 
     let busy = standIns()
     let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")

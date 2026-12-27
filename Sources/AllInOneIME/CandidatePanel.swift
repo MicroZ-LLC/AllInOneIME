@@ -529,7 +529,7 @@ final class CandidateView: NSView {
         didSet { if hoveredChip != oldValue { needsDisplay = true } }
     }
     private(set) var hoveredHandoff: Int? { didSet { if hoveredHandoff != oldValue { needsDisplay = true } } }
-    var hoveredSettings = false { didSet { if hoveredSettings != oldValue { needsDisplay = true } } }
+    var hoveredSettings = false { didSet { if hoveredSettings != oldValue { settingsHoverChanged() } } }
     var settingsToolTip: (tag: NSView.ToolTipTag, frame: NSRect)?
     private(set) var chipFrames: (source: NSRect, arrow: NSRect, target: NSRect, whole: NSRect)?
     private var pendingScroll: CGFloat = 0
@@ -880,7 +880,7 @@ final class CandidateView: NSView {
         }
         if let candidatesFrame { drawPills(in: candidatesFrame, dark: dark) }
 
-        if showsFooter { drawFooter(dark: dark) }
+        if showsFooter { drawFooterBesideSettings(dark: dark) }
 
         Self.drawEdge(in: bounds, dark: dark)
     }
@@ -889,7 +889,7 @@ final class CandidateView: NSView {
 
     private func updateMotion() {
         updateShimmer()
-        placeLight()
+        placeLights()
         placeVoiceBars(status: statusFrame)
         updateSettingsToolTip()
     }
@@ -913,7 +913,7 @@ final class CandidateView: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        placeLight()
+        placeLights()
         if shimmer != nil { updateShimmer() }
     }
 
