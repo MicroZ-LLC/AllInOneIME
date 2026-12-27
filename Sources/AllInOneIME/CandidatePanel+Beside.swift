@@ -90,7 +90,7 @@ extension PanelModel {
     func withHints(of old: PanelModel) -> PanelModel {
         var model = self
         (model.footer, model.hints, model.note, model.detail) = (old.footer, old.hints, old.note, old.detail)
-        (model.status, model.statusIcon) = (old.status, old.statusIcon)
+        if case .hint = old.status, status == .none { (model.status, model.statusIcon) = (old.status, old.statusIcon) }
         return model
     }
 }

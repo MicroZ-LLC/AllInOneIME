@@ -975,6 +975,7 @@ private enum LayoutChild {
             besideACommandThatFillsTheScreen()
             besideOnceTheCaretMovesToWhereBothFit()
             besideAConversationReadBack()
+            besideACommandThatMovesOn()
         }
 
         private static func besideNearTheBottom() {
@@ -1064,6 +1065,21 @@ private enum LayoutChild {
             panel.show(list, anchor: middle)
             panel.hide()
             expect(kept.gaveWayAt == nil && kept.panel.view.model == PanelModel(), "hidden while it stood alone: nothing typed is kept")
+        }
+
+        private static func besideACommandThatMovesOn() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            for (before, now, shown) in [(PanelModel.Status.hint("Tap ⌥"), PanelModel.Status.none, PanelModel.Status.hint("Tap ⌥")),
+                                         (.loading("Asking…"), .none, .none), (.loading("Asking…"), .error("Offline"), .error("Offline"))] {
+                var command = column(["Translate"]), list = column(["gamma"])
+                command.status = before
+                panel.show(command, anchor: high)
+                command.status = now
+                list.commandPanel = command
+                panel.show(list, anchor: high)
+                expect(kept.panel.view.model.status == shown, "\(before), then \(now): \(kept.panel.view.model.status)")
+                panel.hide()
+            }
         }
 
         private static func besideAConversationReadBack() {
