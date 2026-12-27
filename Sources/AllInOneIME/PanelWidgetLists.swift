@@ -90,6 +90,7 @@ struct NotesWidget: View {
     var body: some View {
         PanelBlock(title: tr("笔记", "Notes", key: "panel.notes"), symbol: "note.text") {
             VStack(alignment: .leading, spacing: 0) {
+                if panel.notes.isEmpty { EmptyListLine(list: .notes, panel: panel) }
                 ForEach(panel.notes) { note in row(note) }
             }
         }

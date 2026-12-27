@@ -75,7 +75,7 @@ struct FloatingPanelView: View {
             TasksWidget(panel: panel).fixedSize(horizontal: false, vertical: true)
             row {
                 RemindersWidget(panel: panel)
-                if !panel.notes.isEmpty { NotesWidget(panel: panel) }
+                NotesWidget(panel: panel)
             }
             AutocompleteWidget(panel: panel).fixedSize(horizontal: false, vertical: true)
             if !panel.scriptRuns.isEmpty { ScriptRunsWidget(panel: panel).fixedSize(horizontal: false, vertical: true) }
