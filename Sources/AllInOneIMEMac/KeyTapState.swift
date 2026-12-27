@@ -23,6 +23,7 @@ public struct KeyTapState: Sendable {
     }
 
     public private(set) var generation: UInt64 = 0
+    public private(set) var field: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
     public var takesOption = false
@@ -57,18 +58,19 @@ public struct KeyTapState: Sendable {
 
     public mutating func handOff(wantsKeys: Bool) {
         guard attached else { return attach(wantsKeys: wantsKeys) }
+        field &+= 1
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
         focusMayMove()
     }
 
     public mutating func attach(wantsKeys: Bool = false) {
         generation &+= 1
+        field &+= 1
         attached = true
         (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
         (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         onTheWay.removeAll()
-        switchesOnTheWay.removeAll()
         mainBehind = false
         focusMayMove()
     }
@@ -78,7 +80,6 @@ public struct KeyTapState: Sendable {
         (takesOption, takenOptions) = (false, [])
         takenKeys.removeAll()
         onTheWay.removeAll()
-        switchesOnTheWay.removeAll()
         focusMayMove()
     }
 
@@ -142,6 +143,7 @@ public struct KeyTapState: Sendable {
         let tapped = Self.shiftKeys.contains(keyCode) && held == 0 && shiftAlone
         shiftAlone = Self.shiftKeys.contains(keyCode) && held == CGEventFlags.maskShift.rawValue
         guard attached, !noTextField, tapped || keyCode == Self.capsLock else { return }
+        switchesOnTheWay.removeAll { $0.until <= now }
         switchesOnTheWay.append((pressed, now + Self.switchLimit))
     }
 

@@ -20,6 +20,10 @@ struct TakenOverAcceptanceTests {
         expectWhole("nin|", at: ["50", "100", "140"], in: try ControllerOffMainChild.run("tap-two-taken-by-letter"))
     }
 
+    @Test func aWordTypedWhenTheOtherControllerIsActivatedWhileShiftIsOnItsWayKeepsItsOrder() throws {
+        expectWhole("nin|", at: ["250", "300", "300.unhurried"], in: try ControllerOffMainChild.run("tap-two-taken-meanwhile"))
+    }
+
     @Test func returnPressedWhileAnotherControllerTakesTheFieldIsNotLost() throws {
         expectWhole("|ni\\r", at: ["byShift", "byLetter"], in: try ControllerOffMainChild.run("tap-two-taken-return"))
     }

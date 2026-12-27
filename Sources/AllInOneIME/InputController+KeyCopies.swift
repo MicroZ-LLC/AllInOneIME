@@ -3,9 +3,16 @@ import AllInOneIMEMac
 import AppKit
 import os
 
+private struct TapRefusal {
+    let keyCode: UInt16
+    let timestamp: TimeInterval
+    let at: TimeInterval
+    let by: ObjectIdentifier
+}
+
 extension AllInOneIMEInputController {
     @MainActor static var keyEchoes = KeyEchoes()
-    @MainActor private static var refusedAtTap: [(key: KeyEchoes.Key, by: ObjectIdentifier)] = []
+    @MainActor private static var refusedAtTap: [TapRefusal] = []
 
     @MainActor
     func answeredOnce(_ event: NSEvent, _ handle: () -> Bool) -> Bool {
@@ -16,13 +23,14 @@ extension AllInOneIMEInputController {
         }
         let handled = handle()
         Self.keyEchoes.answered(key, now: now, handled: handled, atTap: tap)
-        if tap, !handled { Self.refusedAtTap = Self.refusedAtTap.suffix(KeyEchoes.kept - 1) + [(key, ObjectIdentifier(self))] }
+        Self.refusedAtTap.removeAll { now - $0.at > KeyEchoes.window }
+        if tap, !handled { Self.refusedAtTap.append(TapRefusal(keyCode: key.keyCode, timestamp: key.timestamp, at: now, by: ObjectIdentifier(self))) }
         return handled
     }
 
     @MainActor
     private func refusedByAnother(_ key: KeyEchoes.Key) -> Bool {
-        guard let index = Self.refusedAtTap.lastIndex(where: { $0.key == key }) else { return false }
+        guard let index = Self.refusedAtTap.lastIndex(where: { $0.keyCode == key.keyCode && $0.timestamp == key.timestamp }) else { return false }
         return Self.refusedAtTap.remove(at: index).by != ObjectIdentifier(self)
     }
 

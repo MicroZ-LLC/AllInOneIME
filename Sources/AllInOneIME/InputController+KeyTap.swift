@@ -80,8 +80,10 @@ extension AllInOneIMEInputController {
     @MainActor
     func takeFieldIfUntold() {
         guard !KeyGuard.shared.isAttached(self) else { return }
+        let last = Self.activeController.flatMap { $0.activeApp ?? $0.appID }
+        let staysInApp = last != nil && last == activeApp ?? appID
         Self.activeController = self
-        attachKeyGuard(sameField: true)
+        attachKeyGuard(sameField: staysInApp)
     }
 
     @MainActor

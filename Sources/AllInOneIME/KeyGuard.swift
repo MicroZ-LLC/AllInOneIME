@@ -60,10 +60,10 @@ final class KeyGuard {
 
     var isAnswering: Bool { answering != nil }
 
-    var field: UInt64? { answering ?? keyTap.state.withLock { $0.attached ? $0.generation : nil } }
+    var field: UInt64? { answering ?? keyTap.state.withLock { $0.attached ? $0.field : nil } }
 
     func isField(_ field: UInt64?) -> Bool {
-        disabled || field != nil && field == keyTap.state.withLock { $0.attached ? $0.generation : nil }
+        disabled || field != nil && field == keyTap.state.withLock { $0.attached ? $0.field : nil }
     }
 
     func focusMayMove() {
@@ -104,9 +104,9 @@ final class KeyGuard {
     }
 
     fileprivate func answer(_ event: CGEvent, generation: UInt64) -> Bool {
-        guard owner != nil, keyTap.state.withLock({ $0.attached && $0.generation == generation }) else { return true }
+        guard owner != nil, let field = keyTap.state.withLock({ $0.attached && $0.generation == generation ? $0.field : nil }) else { return true }
         let outer = answering
-        answering = generation
+        answering = field
         defer {
             answering = outer
             publish()
@@ -250,12 +250,12 @@ private final class KeyTap: @unchecked Sendable {
     }
 
     private func answerLater(_ event: CGEvent, generation: UInt64) {
-        let key = TapEvent(event)
+        let key = TapEvent(event), field = state.withLock { $0.field }
         DispatchQueue.main.async {
-            guard !KeyGuard.shared.answer(key.event, generation: generation) else { return }
+            guard KeyGuard.shared.isField(field), !KeyGuard.shared.answer(key.event, generation: generation) else { return }
             Task { @MainActor in
                 if await TerminalPaste.modifiersUp() { try? await Task.sleep(nanoseconds: UInt64(TerminalPaste.switchSettle * 1e9)) }
-                if KeyGuard.shared.isField(generation) { TerminalPaste.postCommandV() }
+                if KeyGuard.shared.isField(field) { TerminalPaste.postCommandV() }
             }
         }
     }
