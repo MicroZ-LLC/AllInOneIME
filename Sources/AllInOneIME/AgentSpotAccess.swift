@@ -11,6 +11,7 @@ enum AgentSpotAccess {
     }
 
     private static let timeToRead: TimeInterval = 0.7
+    private static let triesToTellChat = 3
     private static let timeToFindBox: TimeInterval = 0.4
     private static let timeBeforeSearch: TimeInterval = 0.4
     private static let timeForChat: TimeInterval = 6
@@ -27,6 +28,12 @@ enum AgentSpotAccess {
 
     private static func chosenTabs() -> ChosenTabs<AXTree> {
         ChosenTabs(in: AXTree(deadline: ProcessInfo.processInfo.systemUptime + timeToRead)) { isChosen($0) == true }
+    }
+
+    static func isStillInItsChat(_ spot: AgentSpot) -> Bool {
+        guard isReadable(spot.app), let field = spot.field else { return false }
+        let told = (0..<triesToTellChat).lazy.map { _ in pane(of: field, in: spot.app) }.first { $0 != .unknown }
+        return told == spot.pane
     }
 
     static func isOnScreen(_ spot: AgentSpot) -> Bool {

@@ -76,6 +76,8 @@ struct AgentMonitorTests {
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
         #expect(report["listed"] == "30 none", "\(report)")
+        #expect(report["chatSwitched"] == "com.tinyspeck.slackmacgap window field." && report["chatSwitchedAfterRestart"] == "com.tinyspeck.slackmacgap app.",
+                "its box showed another chat before it was asked, so the one typing began in isn't where it was asked: \(report)")
     }
 
     @Test func aChatFoundLateIsNotOpenedOverWhatTheUserDoesMeanwhile() throws {
@@ -337,9 +339,10 @@ enum AgentMonitorHarness {
         static let failures = Locked(initialState: [@MainActor @Sendable (Bool) -> Void]())
 
         static func spots(isOnScreen: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane == stillShown },
+                          isStillInItsChat: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane != .unknown },
                           lastKey: @escaping @Sendable () -> TimeInterval = { 0 }) -> AgentSpots {
             let (steps, presses) = (steps, presses)
-            return AgentSpots(AgentSpotReaders(frontmost: { nil }, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: isOnScreen, openLink: { link, app, done in
+            return AgentSpots(AgentSpotReaders(frontmost: { nil }, isStillInItsChat: isStillInItsChat, surroundings: { _ in AgentSpotAccess.Surroundings(window: AXUIElementCreateSystemWide()) }, isOnScreen: isOnScreen, openLink: { link, app, done in
                 step("\(app) opens \(link.absoluteString)")
                 done(true)
             }, openApp: { app, done in
@@ -401,6 +404,10 @@ enum AgentMonitorHarness {
             round.say("afterDamage", Self.spots().ids.sorted().joined(separator: ","))
             mark((1...30).map { ("newer\($0)", AgentSpot(app: "com.apple.Notes")) }, in: spots)
             round.say("listed", "\(spots.ids.count) \(spots.app(of: "aaaaaaa1") ?? "none")")
+            let switched = Self.spots(isStillInItsChat: { _ in false })
+            mark(Array(asked.prefix(1)), in: switched)
+            round.say("chatSwitched", open(["aaaaaaa1"], with: switched))
+            round.say("chatSwitchedAfterRestart", open(["aaaaaaa1"], with: Self.spots()))
         }
 
         static func movesOn() {

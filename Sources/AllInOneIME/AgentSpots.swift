@@ -11,6 +11,7 @@ struct AgentSpot: Sendable {
 
 struct AgentSpotReaders: Sendable {
     var frontmost: @MainActor @Sendable () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    var isStillInItsChat: @Sendable (AgentSpot) -> Bool = { AgentSpotAccess.isStillInItsChat($0) }
     var surroundings: @Sendable (AgentSpot) -> AgentSpotAccess.Surroundings? = { AgentSpotAccess.surroundings(of: $0) }
     var isOnScreen: @Sendable (AgentSpot) -> Bool = { AgentSpotAccess.isOnScreen($0) }
     var openLink: @MainActor @Sendable (URL, _ app: String, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { link, app, done in
@@ -76,14 +77,15 @@ final class AgentSpots {
     }
 
     func mark(_ spot: AgentSpot) -> @Sendable (_ id: String) -> Void {
-        let read = readers.surroundings
-        let surroundings = Task.detached(priority: .userInitiated) { read(spot) }
+        let (isStillInItsChat, surroundings) = (readers.isStillInItsChat, readers.surroundings)
+        let seen = Task.detached(priority: .userInitiated) {
+            var spot = spot
+            if spot.pane != .unknown, !isStillInItsChat(spot) { spot.pane = .unknown }
+            spot.surroundings = surroundings(spot)
+            return spot
+        }
         return { id in
-            Task { @MainActor in
-                var spot = spot
-                spot.surroundings = await surroundings.value
-                self.keep(spot, for: id)
-            }
+            Task { @MainActor in self.keep(await seen.value, for: id) }
         }
     }
 

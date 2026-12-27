@@ -192,10 +192,13 @@ Privacy → "Apps without AI"). The input menu's "This App" has both. The input 
   box. In browsers and the other chat apps it stops at the window and its tab: they don't tell whose chat a box belongs to. Chrome
   and Safari then put the caret back into the page's box themselves. Run on screen on 2026-12-26 in Slack (direct messages and
   a thread), Chrome 159, Safari, VS Code and TextEdit, also with the window minimized, hidden or in full screen; the other apps by
-  code. When the tab or the window was closed, only the app comes to the front, with whatever it shows. In VS Code, Source
-  Control's message box comes back without the caret if you chose another view in the side bar meanwhile. After a restart of the
-  input method the app is left, and in Slack the conversation. Without Accessibility only the app comes to the front; a Slack
-  conversation you asked in while the input method still had that permission opens too, without the caret being set (by code).
+  code. When the tab or the window was closed, only the app comes to the front, with whatever it shows. A tab inside a page, such
+  as a file's in VS Code, is chosen again only where the page names what holds the text field after it; any other tab is left as
+  it is, so Source Control's message box in VS Code doesn't come back if you chose another view in the side bar meanwhile (by
+  code). If Slack's box went to another conversation between typing `@agent` and `⏎`, only Slack's window comes to the front.
+  After a restart of the input method the app is left, and in Slack the conversation. Without Accessibility only the app comes to
+  the front; a Slack conversation you asked in while the input method still had that permission opens too, without the caret being
+  set (by code).
 - **The magic key after a deletion.** The magic key opens the list only at the start of a line. Teams does not tell the
   input method that a backspace moved the caret. From 0.7.9 the input method goes by the keys you typed there, so the
   list opens after you delete what you typed (tested in Teams). After ⌥⌫ or ⌘⌫ in such an app the list may not open

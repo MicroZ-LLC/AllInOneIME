@@ -22,10 +22,13 @@ public struct ChosenTabs<Tree: AccessibilityTree> {
     }
 
     public mutating func inPagesOutermostFirst(around field: Tree.Element) -> [Tree.Element] {
-        var found: [Tree.Element] = [], nearest: [Tree.Element] = [], inside = field
+        var found: [Tree.Element] = [], nearest: [Tree.Element] = [], inside = field, namesInside: Set<String> = []
         for _ in 0..<Self.levels {
             guard !tree.timeUp, elementsLeft > 0, let parent = tree.parent(of: inside) else { break }
-            if nearest.isEmpty { nearest = chosen(beside: inside, in: parent) }
+            namesInside.formUnion(names(of: inside))
+            if nearest.isEmpty {
+                nearest = chosen(beside: inside, in: parent).filter { !names(of: $0).isDisjoint(with: namesInside) }
+            }
             if missedSome { break }
             let role = tree.string(parent, kAXRoleAttribute)
             if role == webAreaRole {
@@ -36,6 +39,10 @@ public struct ChosenTabs<Tree: AccessibilityTree> {
             inside = parent
         }
         return found
+    }
+
+    private func names(of element: Tree.Element) -> Set<String> {
+        Set(tree.strings(element, [kAXTitleAttribute, kAXDescriptionAttribute]).values.filter { !$0.isEmpty })
     }
 
     private func onlyOne(of tabs: [Tree.Element]) -> [Tree.Element] { tabs.count == 1 ? tabs : [] }
