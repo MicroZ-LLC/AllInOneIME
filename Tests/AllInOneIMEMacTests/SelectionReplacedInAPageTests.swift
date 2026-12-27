@@ -77,7 +77,8 @@ struct SelectionReplacedInAPageTests {
         #expect(report["undoSteps"] == "1", "undone word by word: \(report)")
     }
 
-    @Test(arguments: [("empty", "one|twox"), ("blankfirst", "|abc|dex"), ("blankbelow", "top||abcx"), ("shortlines", "aa||ax"), ("shortest", "ok |ax")])
+    @Test(arguments: [("empty", "one|twox"), ("blankfirst", "|abc|dex"), ("blankbelow", "top||abcx"), ("shortlines", "aa||ax"), ("shortest", "ok |ax"),
+                      ("settling", "one|twox")])
     func theCaretComesAfterLines(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-\(way)")
         #expect(report["typedOn"] == typedOn, "\(report)")
@@ -163,6 +164,8 @@ enum SelectionReplacedHarness {
         var takesCaretFromEmptyMark = false
         var linesCommittedOverAMark = false
         var caretMoved = false
+        var looksBeforeItSettles = 0
+        var isSettling = false
 
         init(app: String, text: String, selection: NSRange) {
             (self.app, self.text, self.selection) = (app, text, selection)
@@ -196,7 +199,7 @@ enum SelectionReplacedHarness {
             return lines.dropLast().reduce((lines.last! as NSString).length) { $0 + max(1, ($1 as NSString).length) }
         }
         var textToldToTheInputMethod: String {
-            guard app == "com.tinyspeck.slackmacgap" else { return text }
+            guard app == "com.tinyspeck.slackmacgap", !isSettling else { return text }
             let leading = text.prefix { $0.isNewline }.prefix(1)
             return leading + text.dropFirst(leading.count).replacingOccurrences(of: "\n", with: "\n\n")
         }
@@ -230,7 +233,11 @@ enum SelectionReplacedHarness {
             marked = length == 0 ? nil : NSRange(location: range.location, length: length)
             selection = NSRange(location: range.location + length, length: 0)
         }
-        func selectedRange() -> NSRange { toldToTheInputMethod(selection) }
+        func selectedRange() -> NSRange {
+            isSettling = looksBeforeItSettles > 0
+            looksBeforeItSettles = max(0, looksBeforeItSettles - 1)
+            return isSettling ? NSRange(location: length16, length: 0) : toldToTheInputMethod(selection)
+        }
         func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
             let told = textToldToTheInputMethod
@@ -273,6 +280,7 @@ enum SelectionReplacedHarness {
             if name == "line" { return line() }
             if name == "caretmark" { return caretMark() }
             if name == "empty" { return lines(slack, marking: false, "one\ntwo", before: "") }
+            if name == "settling" { return lines(slack, marking: false, "one\ntwo", before: "", looksBeforeItSettles: 2) }
             if name == "blankfirst" { return lines(slack, marking: false, "\nabc\nde", before: "") }
             if name == "blankbelow" { return lines(slack, marking: false, "\nabc", before: "top\n") }
             if name == "terminal" { return overSelection("", "", byKey: false) }
@@ -359,7 +367,7 @@ enum SelectionReplacedHarness {
         }
 
         static func lines(_ app: String, marking: Bool, _ text: String = "if a {\n    b\n\n}", before: String = "ok ",
-                          pressed: Bool = false) {
+                          pressed: Bool = false, looksBeforeItSettles: Int = 0) {
             let field = SelectingField(app: app, text: before, selection: NSRange(location: (before as NSString).length, length: 0))
             let controller = OffMain.controller!
             tellCaret(of: field, pressed: pressed)
@@ -368,6 +376,7 @@ enum SelectionReplacedHarness {
             } else {
                 controller.perform([.commit(text)], client: field)
             }
+            field.looksBeforeItSettles = looksBeforeItSettles
             OffMain.pump(0.6)
             OffMain.say("moved", field.caretMoved)
             OffMain.say("linesCommittedOverAMark", field.linesCommittedOverAMark)

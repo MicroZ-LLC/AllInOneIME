@@ -22,6 +22,7 @@ struct LinesCaret {
     private static let looks: [Duration] = [.milliseconds(5), .milliseconds(5), .milliseconds(10), .milliseconds(10), .milliseconds(10),
                                             .milliseconds(10), .milliseconds(20), .milliseconds(30), .milliseconds(50), .milliseconds(100),
                                             .milliseconds(200)]
+    private static let looksUntilSettled = 3
 
     let inserted: String
     let app: String
@@ -54,13 +55,18 @@ struct LinesCaret {
         let access = Self.access
         var hasMoved = false
         var lastTold: Int?
+        var looksAfter = 0
         for pause in Self.looks {
             try? await Task.sleep(for: pause)
             guard isSameField() else { return hasMoved ? .moved : .fieldLeft }
             guard !access.wasPressed(started) else { return hasMoved ? .moved : .pressed }
-            switch place() {
+            let place = place()
+            looksAfter = place == .after ? looksAfter + 1 : 0
+            switch place {
             case .unknown: continue
-            case .after: return hasMoved ? .moved : .notShort
+            case .after:
+                if hasMoved { return .moved }
+                if looksAfter == Self.looksUntilSettled { return .notShort }
             case let .short(missing):
                 guard !hasMoved else { continue }
                 let told = await toldCaret(access)
