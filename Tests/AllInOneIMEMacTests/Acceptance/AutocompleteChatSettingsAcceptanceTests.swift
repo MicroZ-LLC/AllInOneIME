@@ -137,10 +137,12 @@ struct AutocompleteChatSettingsAcceptanceTests {
     }
 
     @Test(arguments: cloud)
-    func v6_settingsAISaysUnderTheServiceWhatAutocompleteSends(state: State) throws {
-        let shown = try told(state).ai
+    func v6_settingsCommonAloneSaysUnderTheSwitchWhatAutocompleteSends(state: State) throws {
+        let title = state.language == "en" ? "Autocomplete (Beta)" : "续写（Beta）", ai = try told(state).ai
+        #expect(!ai.isEmpty && !ai.contains { $0.text == state.switchText || $0.text == title }, "AI still has the switch: \(ai.map(\.text))")
+        let shown = try told(state).common
         let at = try #require(shown.firstIndex { $0.text == state.switchText }, "no such row: \(shown.map(\.text))")
         #expect(shown[at].lines == nil)
-        #expect(at > 1 && shown[at - 2].text == (state.language == "en" ? "Autocomplete (Beta)" : "续写（Beta）"), "\(shown.map(\.text))")
+        #expect(at > 1 && shown[at - 2].text == title, "\(shown.map(\.text))")
     }
 }

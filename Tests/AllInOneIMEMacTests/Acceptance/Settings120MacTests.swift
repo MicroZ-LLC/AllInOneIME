@@ -9,31 +9,32 @@ struct Settings120MacTests {
 
     static let interfaces = ["en", "zh"]
 
-    static let sidebar = ["common", "ai", "week", "commands", "more", "about"]
-    static let groups = ["inputAndKeys", "suggestions", "privacy", "interface", "advanced"]
-    static let places = sidebar.filter { $0 != "more" } + groups
+    static let sidebar = ["common", "ai", "commands", "privacy", "general"]
+    static let parents = ["language": "common", "words": "language", "aiCommands": "commands", "agent": "commands",
+                          "notes": "commands", "week": "general"]
+    static let places = sidebar + parents.keys.sorted()
+    static let gone = ["more", "about", "inputAndKeys", "suggestions", "interface", "advanced", "input"]
 
-    static let common = ["inputLanguages", "pinyinScheme", "chineseCharacters", "switchKey", "candidateLayout",
-                         "magicKey", "outputLanguages", "clipboardHistory", "autocomplete"]
-    static let groupRows: [String: [String]] = [
-        "inputAndKeys": ["fuzzyPinyin", "personalDictionaries", "removedCandidates", "textReplacements", "englishWords",
-                         "codingLanguage", "actionKey"],
-        "suggestions": ["suggestions", "suggestionsInsert", "appInserts"],
-        "privacy": ["hideSensitive", "wordsToHide", "appsWithoutAI", "pageContext", "learnEnglishWords", "learned", "installID"],
-        "interface": ["menuBarIcon", "interfaceLanguage", "iCloudSync", "keyHints"],
-        "advanced": ["typeOut", "configFile", "rimeFolder", "useSelection", "previousAppSettings"],
+    static let rows: [String: [String]] = [
+        "common": ["magicKey", "actionKey", "inputLanguages", "switchKey", "candidateLayout", "outputLanguages",
+                   "clipboardHistory", "autocomplete"],
+        "language": ["pinyinScheme", "chineseCharacters", "fuzzyPinyin", "textReplacements", "codingLanguage"],
+        "words": ["personalDictionaries", "englishWords", "removedCandidates"],
+        "ai": ["provider", "model", "apiKey", "awsProfile", "baseURL", "testConnection"],
+        "commands": ["customCommands", "agent", "notes", "plugins", "scriptExtensions", "extensionSources",
+                     "suggestions", "suggestionsInsert", "appInserts"],
+        "aiCommands": ["aiCommands", "improveTranslates", "jargonList", "questionContinueIn", "rememberQuestions"],
+        "privacy": ["hideSensitive", "wordsToHide", "appsWithoutAI", "pageContext", "learnEnglishWords", "learned"],
+        "general": ["menuBarIcon", "interfaceLanguage", "keyHints", "iCloudSync", "updates", "installID", "typeOut",
+                    "useSelection", "previousAppSettings", "configFile", "rimeFolder", "troubleshoot", "reportIssue"],
     ]
-    static let unchangedRows: [String: [String]] = [
-        "ai": ["provider", "model", "apiKey", "awsProfile", "baseURL", "testConnection",
-               "aiCommands", "improveTranslates", "jargonList", "questionContinueIn", "rememberQuestions"],
-        "commands": ["customCommands", "agent", "notes", "plugins", "scriptExtensions", "extensionSources"],
-        "about": ["updates", "troubleshoot", "reportIssue"],
-    ]
+    static let hiddenAtDefault: Set<String> = ["actionKey", "textReplacements", "typeOut", "suggestionsInsert", "appInserts"]
+    static let absentFromAFreshInstall: Set<String> = ["model", "apiKey", "awsProfile", "baseURL", "improveTranslates", "jargonList",
+                                                       "useSelection", "previousAppSettings"]
 
     static let place: [String: String] = {
         var place: [String: String] = [:]
-        for row in common { place[row] = "common" }
-        for (page, rows) in groupRows.merging(unchangedRows, uniquingKeysWith: { a, _ in a }) {
+        for (page, rows) in rows {
             for row in rows { place[row] = page }
         }
         return place
@@ -44,22 +45,22 @@ struct Settings120MacTests {
         "useSelection": .selectionOff, "previousAppSettings": .previous, "improveTranslates": .improveOn,
     ]
 
-    @Test func settingsOpenOnCommonAndTheSidebarListsTheSixPages() throws {
+    @Test func settingsOpenOnCommonAndTheSidebarListsTheFivePages() throws {
         let report = try Settings120Child.run([Ask(.fresh, "en", "facts")])
         #expect(report.value("FIRST") == "common", "Settings opens on \(report.value("FIRST") ?? "nothing"): \(report)")
         #expect(report.value("SIDEBAR") == Self.sidebar.joined(separator: ","), "\(report)")
-        #expect(report.value("GROUPS") == Self.groups.joined(separator: ","), "\(report)")
-        for page in Self.sidebar + Self.groups {
+        #expect(report.value("PAGES").map { Set($0.split(separator: ",").map(String.init)) } == Set(Self.places), "\(report)")
+        for page in Self.places {
             #expect(report.value("CASE", page) == "1", "no page \(page): \(report)")
         }
-        for gone in ["general", "input"] {
+        for gone in Self.gone {
             #expect(report.value("CASE", gone) == "0", "\(gone) is still a page: \(report)")
         }
         for page in Self.sidebar {
             #expect(report.value("PARENT", page) == "none", "\(page)'s parent: \(report.value("PARENT", page) ?? "?"): \(report)")
         }
-        for group in Self.groups {
-            #expect(report.value("PARENT", group) == "more", "\(group)'s parent: \(report.value("PARENT", group) ?? "?"): \(report)")
+        for (page, parent) in Self.parents {
+            #expect(report.value("PARENT", page) == parent, "\(page)'s parent: \(report.value("PARENT", page) ?? "?"): \(report)")
         }
     }
 
@@ -72,8 +73,7 @@ struct Settings120MacTests {
         for row in rows {
             let page = report.value("SPOT", row)
             #expect(page == Self.place[row], "\(row) is on \(page ?? "no page"), not \(Self.place[row] ?? "anywhere")")
-            #expect(page != "more", "\(row) is on More Settings' index, not in a group")
-            #expect(page.map { Self.places.contains($0) } == true, "\(row) is on \(page ?? "no page"), not a sidebar page or a group")
+            #expect(page.map { Self.places.contains($0) } == true, "\(row) is on \(page ?? "no page"), not a sidebar page or a page inside one")
             let listedBy = report.value("PLACES", row)?.split(separator: ",").map(String.init) ?? []
             #expect(listedBy == [page ?? ""], "\(row) is listed by \(listedBy), not by \(page ?? "its page") alone")
         }
@@ -81,37 +81,33 @@ struct Settings120MacTests {
 
     @Test func aFreshInstallShowsTheTablesCounts() throws {
         let report = try Settings120Child.run([Ask(.fresh, "en", "facts"), Ask(.fresh, "en", "counts")])
-        let expected = ["common": 9, "ai": 5, "commands": 6, "more": 24, "about": 3,
-                        "inputAndKeys": 7, "suggestions": 3, "privacy": 7, "interface": 4, "advanced": 3]
+        let expected = ["common": 7, "language": 4, "words": 3, "ai": 2, "commands": 7, "aiCommands": 3, "privacy": 6,
+                        "general": 10, "agent": 0, "notes": 0, "week": 0]
         for (page, count) in expected {
             #expect(report.count(.fresh, page) == count, "\(page) shows \(report.countText(.fresh, page)), not \(count): \(report)")
         }
-        let total = Self.sidebar.compactMap { report.count(.fresh, $0) }.reduce(0, +)
-        #expect(total == 47, "the sidebar's pages show \(total) rows, not 47: \(report)")
-        #expect(report.count(.fresh, "more") == Self.groups.compactMap { report.count(.fresh, $0) }.reduce(0, +),
-                "More Settings' count isn't its groups': \(report)")
+        let total = Self.places.compactMap { report.count(.fresh, $0) }.reduce(0, +)
+        #expect(total == 42, "the pages show \(total) rows, not 42: \(report)")
         let shown = report.shown(.fresh)
-        #expect(shown.count == 47, "a fresh install shows \(shown.count) rows, not 47: \(shown.sorted())")
-        func shownOn(_ page: String) -> Set<String> { shown.filter { report.value("SPOT", $0) == page } }
-        #expect(shownOn("common") == Set(Self.common), "Common shows \(shownOn("common").sorted())")
-        for (group, rows) in Self.groupRows {
-            let freshRows = Set(rows).subtracting(["useSelection", "previousAppSettings"])
-            #expect(shownOn(group) == freshRows, "\(group) shows \(shownOn(group).sorted()), not \(freshRows.sorted())")
+        #expect(shown.count == 42, "a fresh install shows \(shown.count) rows, not 42: \(shown.sorted())")
+        for (page, rows) in Self.rows {
+            let shownOn = shown.filter { report.value("SPOT", $0) == page }
+            let fresh = Set(rows).subtracting(Self.hiddenAtDefault).subtracting(Self.absentFromAFreshInstall)
+            #expect(shownOn == fresh, "\(page) shows \(shownOn.sorted()), not \(fresh.sorted())")
         }
     }
 
-    @Test func advancedShowsUseSelectionAndPreviousSettingsWhenTheyAreThere() throws {
+    @Test func generalShowsUseSelectionAndPreviousSettingsWhenTheyAreThere() throws {
         let variants: [Settings120Child.Variant] = [.fresh, .selectionOff, .previous]
         let report = try Settings120Child.run([Ask(.fresh, "en", "facts")] + variants.map { Ask($0, "en", "counts") })
         for row in ["useSelection", "previousAppSettings"] {
-            #expect(report.value("SPOT", row) == "advanced", "\(row) is on \(report.value("SPOT", row) ?? "no page")")
+            #expect(report.value("SPOT", row) == "general", "\(row) is on \(report.value("SPOT", row) ?? "no page")")
             #expect(!report.shown(.fresh).contains(row), "a fresh install shows \(row)")
         }
         #expect(report.shown(.selectionOff).contains("useSelection"), "useSelection off: no row: \(report)")
         #expect(report.shown(.previous).contains("previousAppSettings"), "an app's previous settings: no row: \(report)")
         for variant in [Settings120Child.Variant.selectionOff, .previous] {
-            #expect(report.count(variant, "advanced") == 4, "\(variant.rawValue): Advanced shows \(report.countText(variant, "advanced")): \(report)")
-            #expect(report.count(variant, "more") == 25, "\(variant.rawValue): More Settings shows \(report.countText(variant, "more")): \(report)")
+            #expect(report.count(variant, "general") == 11, "\(variant.rawValue): General shows \(report.countText(variant, "general")): \(report)")
         }
     }
 
@@ -133,10 +129,9 @@ struct Settings120MacTests {
 
     @Test func thePagesAreTitledAsTheIssueSays() throws {
         let titles: [String: (zh: String, en: String)] = [
-            "common": ("常用", "Common"), "ai": ("AI", "AI"), "week": ("本周", "This Week"), "commands": ("命令库", "Commands"),
-            "more": ("更多设置", "More Settings"), "about": ("关于", "About"),
-            "inputAndKeys": ("输入与按键", "Input and keys"), "suggestions": ("建议", "Suggestions"), "privacy": ("隐私", "Privacy"),
-            "interface": ("界面与同步", "Interface and sync"), "advanced": ("高级", "Advanced"),
+            "common": ("常用", "Common"), "ai": ("AI", "AI"), "commands": ("命令库", "Commands"), "privacy": ("隐私", "Privacy"),
+            "general": ("通用", "General"), "words": ("词库", "Dictionaries"), "aiCommands": ("AI 命令", "AI commands"),
+            "agent": ("Agent", "Agent"), "notes": ("笔记", "Notes"), "week": ("本周", "This Week"),
         ]
         let report = try Settings120Child.run(Self.interfaces.map { Ask(.fresh, $0, "titles") })
         for (page, title) in titles {
@@ -149,7 +144,7 @@ struct Settings120MacTests {
         let report = try Settings120Child.run([Ask(.fresh, "en", "facts")])
         for area in Doctor.Area.allCases {
             let page = try #require(report.value("AREA", area.rawValue), "\(area.rawValue): no page told: \(report)")
-            #expect((Self.sidebar + Self.groups).contains(page), "\(area.rawValue)'s banner is on \(page)")
+            #expect(Self.sidebar.contains(page), "\(area.rawValue)'s banner is on \(page)")
         }
     }
 
@@ -164,13 +159,15 @@ struct Settings120MacTests {
             #expect(report.shown(.fresh).contains(row), "with Chinese, \(row) isn't shown")
             #expect(!report.shown(.englishOnly).contains(row), "with English alone, \(row) is shown")
         }
-        #expect(report.count(.fresh, "common") == 9, "\(report)")
+        #expect(report.count(.fresh, "language") == 4, "\(report)")
+        #expect(report.shown(.englishOnly).filter { Self.place[$0] == "language" } == ["codingLanguage"],
+                "with English alone, an input's page shows \(report.shown(.englishOnly).sorted())")
         #expect(report.count(.englishOnly, "common") == 7, "with English alone, Common shows \(report.countText(.englishOnly, "common")): \(report)")
         for ask in asks.dropFirst(2) {
             let row = String(ask.query.dropFirst("title:".count))
             let found = try #require(report.found(ask), "\(ask) not searched: \(report)")
             if ask.variant == .fresh {
-                #expect(found.contains(Found(row, "common")), "\(ask): \(found)")
+                #expect(found.contains(Found(row, "language")), "\(ask): \(found)")
             } else {
                 #expect(!found.contains { $0.row == row }, "\(ask): \(found)")
             }
@@ -180,7 +177,7 @@ struct Settings120MacTests {
 
 enum Settings120Child {
     enum Variant: String, Sendable {
-        case fresh, englishOnly, selectionOff, previous, keyed, bedrock, jargon, improveOn
+        case fresh, englishOnly, selectionOff, previous, keyed, bedrock, jargon, improveOn, replacementsOff, englishReplacementsOff
     }
 
     struct Ask: Hashable, CustomStringConvertible, Sendable {
@@ -306,12 +303,14 @@ MainActor.assumeIsolated {
         print("FAIL the config file isn't in the test's home: \(Config.defaultURL.path)")
         exit(3)
     }
-    // The contract's pages by their raw values; "general" and "input" are gone.
-    let named = ["common", "ai", "week", "commands", "more", "about", "inputAndKeys", "suggestions", "privacy", "interface",
-                 "advanced"]
+    // The contract's pages by their raw values, and the ones that are gone.
+    let named = ["common", "ai", "commands", "privacy", "general", "language", "words", "aiCommands", "agent", "notes", "week"]
+    let gone = ["more", "about", "inputAndKeys", "suggestions", "interface", "advanced", "input"]
     let pages = named.compactMap { SettingsPage(rawValue: $0) }
-    // Where a row may live: a sidebar page other than More Settings, or a group.
-    let places = SettingsPage.sidebar.filter { $0 != .more } + SettingsPage.groups
+    // Where a row may live: any page there is.
+    let places = SettingsPage.allCases
+    // Drawn without being searched for: there is such a setting, and it isn't one hidden at its default.
+    @MainActor func shown(_ spot: SettingsSpot, _ config: Config) -> Bool { spot.isShown(config) && !spot.isTucked(config) }
     for argument in arguments {
         let parts = argument.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 3 else {
@@ -332,6 +331,10 @@ MainActor.assumeIsolated {
         case "bedrock": config.ai = .provider(.bedrock)
         case "jargon": config.jargonFile = "~/team-jargon.txt"
         case "improveOn": config.improveTranslates = true
+        case "replacementsOff": config.textReplacements = false
+        case "englishReplacementsOff":
+            config.setOrder([Language.english])
+            config.textReplacements = false
         default:
             print("FAIL no variant \(variant)")
             exit(2)
@@ -342,8 +345,8 @@ MainActor.assumeIsolated {
         case "facts":
             print("FIRST\t\(SettingsView.firstPage.rawValue)")
             print("SIDEBAR\t\(SettingsPage.sidebar.map(\.rawValue).joined(separator: ","))")
-            print("GROUPS\t\(SettingsPage.groups.map(\.rawValue).joined(separator: ","))")
-            for name in named + ["general", "input"] {
+            print("PAGES\t\(SettingsPage.allCases.map(\.rawValue).joined(separator: ","))")
+            for name in named + gone {
                 print("CASE\t\(name)\t\(SettingsPage(rawValue: name) == nil ? 0 : 1)")
             }
             for page in pages {
@@ -359,9 +362,9 @@ MainActor.assumeIsolated {
             }
         case "counts":
             for page in pages {
-                print("COUNT\t\(variant)\t\(page.rawValue)\t\(page.shownCount(config))")
+                print("COUNT\t\(variant)\t\(page.rawValue)\t\(page.spots.filter { shown($0, config) }.count)")
             }
-            print("SHOWN\t\(variant)\t\(SettingsSpot.allCases.filter { $0.isShown(config) }.map(\.rawValue).joined(separator: ","))")
+            print("SHOWN\t\(variant)\t\(SettingsSpot.allCases.filter { shown($0, config) }.map(\.rawValue).joined(separator: ","))")
         case "titles":
             for page in pages {
                 print("TITLE\t\(interface)\t\(page.rawValue)\t\(page.title)")

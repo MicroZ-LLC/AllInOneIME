@@ -73,7 +73,7 @@ struct CloudAutocompletePlacesAcceptanceTests {
     @Test(arguments: languages, withAReason)
     func r3r4r6_everyPlaceSaysWhyAndThenWhereTheTextGoes(_ language: String, _ state: State) throws {
         let reason = try #require(state.reason?[language]), near = try #require(Self.near[language]), key = "\(language).\(state.name)"
-        for place in ["menuLines", "card", "common", "ai"] {
+        for place in ["menuLines", "card", "common"] {
             let texts = try Self.texts("\(key).\(place)")
             #expect(Self.says(texts, reason, before: near), "\(place): \(texts)")
             #expect(texts.joined(separator: "\n").components(separatedBy: reason).count == 2, "\(place) says it once: \(texts)")
@@ -81,9 +81,20 @@ struct CloudAutocompletePlacesAcceptanceTests {
     }
 
     @Test(arguments: languages, all)
-    func u7_theAIPageAsksForTheSignInOnce(_ language: String, _ state: State) throws {
+    func theAIPageHasNothingOfAutocomplete(_ language: String, _ state: State) throws {
+        let ai = try Self.texts("\(language).\(state.name).ai"), title = try #require(Self.title[language])
+        #expect(!ai.isEmpty)
+        for text in [Self.near, Self.messages, Self.signIn, Self.again, Self.usedUp] {
+            let text = try #require(text[language])
+            #expect(!ai.contains { $0.contains(text) }, "AI says \(text): \(ai)")
+        }
+        #expect(!ai.contains(title), "AI still has the switch: \(ai)")
+    }
+
+    @Test(arguments: languages, all)
+    func u7_theAIPageAsksForTheSignInOnceAndOnlyWhereCloudIsTheAI(_ language: String, _ state: State) throws {
         let ai = try Self.texts("\(language).\(state.name).ai"), button = try #require(Self.settingsButton[language])
-        #expect(ai.filter { $0 == button }.count == (state.reason == Self.signIn ? 1 : 0), "\(ai)")
+        #expect(ai.filter { $0 == button }.count == (state.reason == Self.signIn && Self.cloudIsTheAI.contains(state.name) ? 1 : 0), "\(ai)")
     }
 
     @Test(arguments: languages, all)
@@ -91,13 +102,13 @@ struct CloudAutocompletePlacesAcceptanceTests {
         let key = "\(language).\(state.name)", button = try #require(Self.signOut[language]), signedIn = state.reason != Self.signIn
         let (common, ai) = (try Self.texts(key + ".common"), try Self.texts(key + ".ai"))
         #expect(common.filter { $0 == button }.count == (signedIn && !Self.cloudIsTheAI.contains(state.name) ? 1 : 0), "Common: \(common)")
-        #expect(ai.filter { $0 == button }.count == (signedIn ? 1 : 0), "AI: \(ai)")
+        #expect(ai.filter { $0 == button }.count == (signedIn && Self.cloudIsTheAI.contains(state.name) ? 1 : 0), "AI: \(ai)")
     }
 
     @Test(arguments: languages, fine)
     func r7_whereNothingIsWrongEveryPlaceSaysOnlyWhereTheTextGoes(_ language: String, _ state: State) throws {
         let key = "\(language).\(state.name)", near = try #require(Self.near[language]), messages = try #require(Self.messages[language])
-        for place in ["menuLines", "card", "common", "ai"] {
+        for place in ["menuLines", "card", "common"] {
             let texts = try Self.texts("\(key).\(place)").joined(separator: "\n")
             #expect(texts.contains(near) && texts.contains(messages), "\(place): \(texts)")
             for reason in [Self.signIn, Self.again, Self.usedUp] { #expect(!texts.contains(try #require(reason[language])), "\(place): \(texts)") }

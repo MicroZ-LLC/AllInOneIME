@@ -215,7 +215,7 @@ enum SidebarChild {
         rows(rig, "rows.compact")
         guard let column = rig.split?.arrangedSubviews.first else { return }
         emit("search.fieldWhileCompact", "\(textField(column) != nil)")
-        press(button(column, "Search settings…"), "magnifying glass")
+        press(button(column, "Search or say a change"), "magnifying glass")
         rig.measure("search.clicked")
         emit("search.focused", "\((rig.window.firstResponder as? NSTextView)?.isFieldEditor ?? false)")
         type("f", 3, in: rig)
@@ -225,16 +225,16 @@ enum SidebarChild {
         rig.measure("search.escaped")
         emit("search.queryAfterEsc", rig.sidebar.query)
 
-        press(button(column, "Search settings…"), "magnifying glass")
+        press(button(column, "Search or say a change"), "magnifying glass")
         type("\u{1B}", 53, in: rig)
         rig.measure("search.escapedEmpty")
 
-        press(button(column, "Search settings…"), "magnifying glass")
+        press(button(column, "Search or say a change"), "magnifying glass")
         rig.window.makeFirstResponder(nil)
         pump(0.7)
         rig.measure("search.leftEmpty")
 
-        press(button(column, "Search settings…"), "magnifying glass")
+        press(button(column, "Search or say a change"), "magnifying glass")
         if let table = table(column) {
             let old = table.selectedRow
             table.selectRowIndexes(IndexSet(integer: old + 1), byExtendingSelection: false)

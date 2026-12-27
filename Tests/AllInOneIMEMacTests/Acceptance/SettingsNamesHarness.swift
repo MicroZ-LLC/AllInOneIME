@@ -219,9 +219,9 @@ enum NamesChild {
             tell("page.\(page.rawValue)", last)
         }
         close(window)
-        show("page.troubleshoot", SettingsView(model: model, page: .about, assistant: assistant, troubleshootShown: true))
+        show("page.troubleshoot", SettingsView(model: model, page: .general, assistant: assistant, troubleshootShown: true))
         for (place, query) in [("search.improve", "improve"), ("search.imessage", "imessage"), ("search.magicKey", language == "en" ? "magic key" : "魔法键")] {
-            show(place, SettingsView(model: model, page: .about, assistant: assistant, query: query))
+            show(place, SettingsView(model: model, page: .general, assistant: assistant, query: query))
         }
         tell("search.places", Command.builtins.map { SettingsSearchResult.place(of: $0, model.config, plugins: model.plugins.map(\.name)) })
         tell("spots", SettingsSpot.allCases.flatMap { [$0.title, $0.note ?? ""] })
@@ -230,10 +230,13 @@ enum NamesChild {
     static func variants() {
         let cli = model { ($0.ai, $0.improveTranslates) = (.cli(.claude), true) }
         MCPServerLister.withSample(cli) { show("page.ai.cli", SettingsView(model: cli, page: .ai, assistant: AssistantModel())) }
+        let improve = model { $0.improveTranslates = true }
+        show("page.aiCommands.improve", SettingsView(model: improve, page: .aiCommands, assistant: AssistantModel()))
         let caps = model { $0.switchKey = .capsLock }
-        show("page.inputAndKeys.caps", SettingsView(model: caps, page: .inputAndKeys, assistant: AssistantModel()))
+        caps.point(at: .actionKey)
+        show("page.common.caps", SettingsView(model: caps, page: .common, assistant: AssistantModel()))
         let insert = model { $0.suggestionsInsert = .id }
-        show("page.suggestions.more", SettingsView(model: insert, page: .suggestions, assistant: AssistantModel()))
+        show("page.commands.insert", SettingsView(model: insert, page: .commands, assistant: AssistantModel()))
         WeekStatsShared.use(WeekStatsSamples.store(in: home.appendingPathComponent("week-\(UUID().uuidString)")), icons: WeekStatsSamples.icon)
         show("page.week", SettingsView(model: insert, page: .week, assistant: AssistantModel()))
         WeekStatsShared.use(WeekStatsStore(applicationSupportDirectory: home.appendingPathComponent("no-week-\(UUID().uuidString)")))

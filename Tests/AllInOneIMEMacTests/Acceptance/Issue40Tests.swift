@@ -9,7 +9,7 @@ struct Issue40Tests {
         let report = try Issue40Child.run(.update, field)
         #expect(report.typed == field.typed, "the field shows what was typed: \(report)")
         #expect(report.saved == field.typed,
-                "About → Update quit the input method and dropped the \(field.title) typed without Return: \(report)")
+                "General → Update quit the input method and dropped the \(field.title) typed without Return: \(report)")
     }
 
     @Test(arguments: Issue40Child.Field.allCases)
@@ -239,8 +239,8 @@ enum Issue40Child {
     static func end() {
         switch quit {
         case "update":
-            // About shown, Update clicked: once the update is staged and the helper started, `NSApp.terminate`.
-            SettingsWindow.shared.show(page: .about)
+            // General shown, Update clicked: once the update is staged and the helper started, `NSApp.terminate`.
+            SettingsWindow.shared.show(page: .general)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { NSApp.terminate(nil) } }
         case "sigterm":
             // Logging out, `make install`: SIGTERM to the process (here sent by itself, once typed in).

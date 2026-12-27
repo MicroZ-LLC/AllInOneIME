@@ -87,7 +87,7 @@ extension NamesChild {
     static func fileChanges() {
         WeekStatsShared.use(WeekStatsStore(applicationSupportDirectory: home.appendingPathComponent("no-week-\(UUID().uuidString)")))
         CommandsShown.forImage = CommandsShown(settings: true)
-        for page in [SettingsPage.agent, .notes, .privacy, .inputAndKeys, .week, .commands] {
+        for page in [SettingsPage.agent, .notes, .privacy, .common, .aiCommands, .general, .week, .commands] {
             var config = config()
             config.magicChord = nil
             let url = home.appendingPathComponent("config-open-\(UUID().uuidString).json")
@@ -95,6 +95,7 @@ extension NamesChild {
             let model = given(url, persists: true)
             model.libraryBusy = true
             model.commandsPlace.land(on: .plugin("projects"))
+            if page == .common { model.point(at: .actionKey) }
             let window = window(SettingsView(model: model, page: page, assistant: AssistantModel()))
             let before = settled(window)
             tell("open.\(page.rawValue).before", before)
@@ -153,6 +154,8 @@ extension NamesChild {
         timed("looksOfATile", looksOfATile)
         timed("languageChanges", languageChanges)
         timed("addMenus", addMenus)
+        timed("hiddenAtDefault", hiddenAtDefault)
+        timed("walk", walk)
     }
 }
 

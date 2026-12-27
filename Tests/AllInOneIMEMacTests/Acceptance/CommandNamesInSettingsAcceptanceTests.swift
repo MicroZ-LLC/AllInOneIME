@@ -6,8 +6,8 @@ import Testing
 struct CommandNamesInSettingsAcceptanceTests {
     typealias Names = SettingsNames
 
-    static let pages = ["common", "ai", "ai.cli", "week", "week.empty", "more", "about", "troubleshoot", "agent", "notes", "inputAndKeys", "inputAndKeys.caps",
-                        "suggestions", "suggestions.more", "privacy", "interface", "advanced"].map { "page." + $0 }
+    static let pages = ["common", "common.caps", "ai", "ai.cli", "privacy", "general", "troubleshoot", "language", "words", "aiCommands",
+                        "aiCommands.improve", "commands.insert", "agent", "notes", "week", "week.empty"].map { "page." + $0 }
     static let searches = ["search.improve", "search.imessage", "search.magicKey", "search.places", "spots"]
     static let tiles = ["plugin:calculator", "plugin:define", "plugin:stock", "plugin:people", "plugin:projects", "plugin:projects.settings", "plugin:team",
                         "plugin:xe", "plugin:rates", "addon:imessage", "unloaded:broken-plugin", "builtin:improve", "builtin:translate", "builtin:question",
@@ -16,8 +16,8 @@ struct CommandNamesInSettingsAcceptanceTests {
     static let commands = ["commands.plugins", "commands.builtin", "commands.mine", "commands.search"] + tiles
     static let questions = ["own", "suggestions", "refused", "plugin", "addon", "ai"].map { "question." + $0 }
     static let places = pages + searches + commands + questions + ["editor", "editor.examples", "review"]
-    static let open = ["agent", "notes", "privacy", "inputAndKeys", "week", "commands"]
-    static let recorded = ["ai", "week", "commands", "more", "about", "agent", "notes", "inputAndKeys", "suggestions", "privacy", "interface", "advanced"]
+    static let open = ["agent", "notes", "privacy", "common", "aiCommands", "general", "week", "commands"]
+    static let recorded = ["ai", "commands", "privacy", "general", "language", "words", "aiCommands", "agent", "notes", "week"]
 
     @Test func everyPlaceOfSettingsIsRead() throws {
         let told = try Names.runs.pages.get()

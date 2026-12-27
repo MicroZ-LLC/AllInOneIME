@@ -90,11 +90,14 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         return text[start..<range.lowerBound].range(of: #"(?<![A-Za-z])Text\("#, options: .regularExpression) != nil
     }
 
-    @Test func theCustomCommandsFooterAndTheAboutSummaryAreDrawnThroughChordInlineText() throws {
+    @Test func theCustomCommandsFooterAndTheGeneralSummaryAreDrawnThroughChordInlineText() throws {
         let window = try Self.source("SettingsWindow.swift")
         #expect(!(try Self.plainText(before: "MagicKeyText.customCommandsFooter(", in: window)), "the footer is still in a plain Text(")
         #expect(!(try Self.plainText(before: "MagicKeyText.commandsSummary(", in: window)), "the summary is still built inside a plain Text(")
         #expect(window.range(of: #"(?<![A-Za-z])Text\(commandsSummary"#, options: .regularExpression) == nil, "the summary is still shown with a plain Text(")
+        let general = try Self.source("SettingsGeneral.swift")
+        #expect(general.range(of: #"(?<![A-Za-z])Text\(commandsSummary"#, options: .regularExpression) == nil, "General shows the summary with a plain Text(")
+        #expect(general.contains("ChordText(commandsSummary"), "General doesn't draw the summary with the inline keys")
         let helpers = try MagicKeyCapsWiringAcceptanceTests.sources().filter {
             !["MagicKeyCard.swift", "MagicKeyPopover.swift"].contains($0.name) && $0.text.contains("ChordInlineText.text(")
         }

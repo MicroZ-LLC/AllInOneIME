@@ -5,15 +5,15 @@ import Testing
 
 @Suite(.serialized, .removesItsScratch)
 struct CommonOrderAcceptanceTests {
-    @Test func theRequestFieldIsFirstAndTheMagicKeySecond() throws {
+    @Test func theMagicKeyIsFirstAndTypingSecondWithNoRequestField() throws {
         let report = try CommonOrderChild.report.get()
         let sections = try #require(report["SECTIONS"], "the child didn't list Common's sections").split(separator: ",").map(String.init)
         let cases = try #require(report["CASES"], "the child didn't list CommonSection's cases").split(separator: ",").map(String.init)
-        #expect(cases.contains("request"), "CommonSection has no request: \(cases)")
+        #expect(!cases.contains("request"), "CommonSection still has a request field: \(cases)")
         #expect(cases.contains("magicKey"), "CommonSection has no magicKey: \(cases)")
         try #require(sections.count >= 2, "commonSections has fewer than two sections: \(sections)")
-        #expect(sections[0] == "request", "Common's first section is \(sections[0]), not the request field: \(sections)")
-        #expect(sections[1] == "magicKey", "Common's second section is \(sections[1]), not the magic key: \(sections)")
+        #expect(sections[0] == "magicKey", "Common's first section is \(sections[0]), not the magic key: \(sections)")
+        #expect(sections[1] == "input", "Common's second section is \(sections[1]), not typing: \(sections)")
         for section in cases {
             let times = sections.filter { $0 == section }.count
             #expect(times == 1, "\(section) is in commonSections \(times) times: \(sections)")
@@ -97,7 +97,7 @@ struct CommonOrderAcceptanceTests {
 private enum CommonOrderChild {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
-    static let order = ["request", "magicKey", "input", "commands", "clipboard", "autocomplete"]
+    static let order = ["magicKey", "input", "commands", "clipboard", "autocomplete"]
     static let searches: [(interface: String, query: String)] = [("en", "magic key"), ("zh", "魔法键")]
     static let triggers = ["@", "~"]
 

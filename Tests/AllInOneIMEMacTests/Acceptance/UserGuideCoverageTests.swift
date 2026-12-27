@@ -19,7 +19,7 @@ struct UserGuideCoverageTests {
                       "clipboard history", "autocomplete", "Translate as You Type", "privacy", "updates"] {
             #expect(searchable.contains(topic.lowercased()), "guide omits \(topic)")
         }
-        #expect(guide.contains("Settings → Common → Chinese typing"))
+        #expect(guide.contains("Settings → Common → Chinese → Chinese typing"))
 
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("guide-fields-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

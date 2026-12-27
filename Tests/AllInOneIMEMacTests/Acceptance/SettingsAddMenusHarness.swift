@@ -35,7 +35,7 @@ extension NamesChild {
             language = other
             speak(other)
             menus("common", on: .common)
-            menus("ai", on: .ai)
+            menus("aiCommands", on: .aiCommands)
         }
         language = spoken
         speak(spoken)

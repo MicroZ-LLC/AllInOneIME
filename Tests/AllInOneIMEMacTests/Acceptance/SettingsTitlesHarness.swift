@@ -117,7 +117,7 @@ extension NamesChild {
             write(config, to: model.configURL)
             model.reopened()
             SettingsWindow.shared.readAgain(model)
-            NotificationCenter.default.post(name: .allInOneIMESettingsReopened, object: nil, userInfo: ["page": SettingsPage.interface.rawValue])
+            NotificationCenter.default.post(name: .allInOneIMESettingsReopened, object: nil, userInfo: ["page": SettingsPage.general.rawValue])
         default:
             guard let choice = choice(SettingsSpot.interfaceLanguage.title, in: view.appearanceSection) else { stop("no choice of the interface language") }
             choice.wrappedValue = other
@@ -176,12 +176,12 @@ extension NamesChild {
         let view = SettingsView(model: model, page: page, assistant: assistant), window = window(view)
         checked(assistant)
         answered(model)
-        let elsewhere = ["page", "checking"].contains(way) && page != .interface, old = problems(assistant)
+        let elsewhere = ["page", "checking"].contains(way) && page != .general, old = problems(assistant)
         var last = settled(window)
         tell("\(place).window.before", last)
         inOrder("\(place).before", sidebar(of: window))
         if elsewhere {
-            turn(to: .interface)
+            turn(to: .general)
             last = settled(window, after: last)
         }
         if way == "checking" { holdACheck(assistant) }
@@ -202,7 +202,7 @@ extension NamesChild {
     }
 
     static func languageChanges() {
-        for way in ["sync", "shownAgain", "page"] { languageChange(way, on: .interface, as: "interface.\(way)") }
+        for way in ["sync", "shownAgain", "page"] { languageChange(way, on: .general, as: "general.\(way)") }
         for way in ["sync", "page", "checking"] { languageChange(way, on: .common, as: "common.\(way)") }
         languageChange("page", on: .privacy, as: "privacy.page")
         languageChange("sync", on: .ai, as: "ai.sync")

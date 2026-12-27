@@ -162,7 +162,7 @@ enum Issue53Child {
     /// The command's description as config.json has it: what the editor's Description field shows when it opens.
     static let before = arguments.count > 0 ? arguments[0] : ""
     static let typed = arguments.count > 1 ? arguments[1] : ""
-    /// The AI command edited in Settings → AI → AI commands (0.7.8: a prompt command), its editor under its row; "": the
+    /// The AI command edited in Settings → Commands → AI commands (0.7.8: a prompt command), its editor under its row; "": the
     /// command is on the Commands page, edited in its sheet.
     static let aiCommand = arguments.count > 2 ? arguments[2] : ""
 
@@ -187,7 +187,7 @@ enum Issue53Child {
         _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
         guard aiCommand.isEmpty else {
             AICommandsList.openedForImage = aiCommand
-            SettingsWindow.shared.show(page: .ai, spot: .aiCommands)
+            SettingsWindow.shared.show(page: .aiCommands, spot: .aiCommands)
             waitFor("the AI command's Description field showing \"\(before)\"", until: Date().addingTimeInterval(20),
                     { descriptionField(in: visibleWindows()) }) { field, window in
                 type(into: field, in: window)

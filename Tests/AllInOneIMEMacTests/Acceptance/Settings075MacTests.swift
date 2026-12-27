@@ -9,10 +9,10 @@ struct Settings075MacTests {
     static let interfaces = ["en", "zh"]
     static let aiCommands = ["improveTranslates", "jargonList", "outputLanguages", "questionContinueIn",
                              "rememberQuestions"]
-    static func page(_ row: String) -> String { row == "outputLanguages" ? "common" : "ai" }
+    static func page(_ row: String) -> String { row == "outputLanguages" ? "common" : "aiCommands" }
     static let commandsRows = ["customCommands", "agent", "notes", "plugins", "scriptExtensions", "extensionSources"]
 
-    @Test func theAICommandsRowsAreOnTheAIPage() throws {
+    @Test func theAICommandsRowsAreOnTheAICommandsPage() throws {
         let report = try Settings075Child.run((Self.aiCommands + Self.commandsRows).map { Ask(.plain, "en", "page:" + $0) })
         for row in Self.aiCommands {
             #expect(report.page(row) == Self.page(row), "\(row) is on \(report.page(row) ?? "no page"): \(report)")
@@ -22,7 +22,7 @@ struct Settings075MacTests {
         }
     }
 
-    @Test func theSearchFindsEachMovedRowOnTheAIPage() throws {
+    @Test func theSearchFindsEachMovedRowOnTheAICommandsPage() throws {
         func variant(_ row: String) -> Settings075Child.Variant { row == "improveTranslates" ? .improveOn : .jargon }
         var asks: [Ask] = []
         for interface in Self.interfaces {
@@ -52,8 +52,8 @@ struct Settings075MacTests {
         let report = try Settings075Child.run(asks)
         for ask in asks {
             let found = try #require(report.found(ask), "\(ask) not searched: \(report)")
-            #expect(found.contains(.init("rememberQuestions", "ai")), "\(ask): \(found)")
-            #expect(found.allSatisfy { $0.page == "ai" }, "\(ask) lists a row on another page: \(found)")
+            #expect(found.contains(.init("rememberQuestions", "aiCommands")), "\(ask): \(found)")
+            #expect(found.allSatisfy { $0.page == "aiCommands" }, "\(ask) lists a row on another page: \(found)")
         }
     }
 
@@ -70,7 +70,7 @@ struct Settings075MacTests {
             if ask.variant == .plain {
                 #expect(rows.isEmpty, "\(ask): on, it has no row: \(found)")
             } else {
-                #expect(rows == [.init("useSelection", "advanced")], "\(ask): \(found)")
+                #expect(rows == [.init("useSelection", "general")], "\(ask): \(found)")
             }
         }
     }
