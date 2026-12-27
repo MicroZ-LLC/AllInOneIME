@@ -10,6 +10,8 @@ struct GoingBackTests {
         var usedAfter: Int?
         var usedAt: TimeInterval?
         var raises = true
+        var timeToRaise: TimeInterval = 0
+        var isInFrontAgain = false
         var chosen: [String: Bool] = ["mail": false, "notes": false]
         var stillThere = true
         var takesFocusAtAsk: Int? = 1
@@ -38,9 +40,17 @@ struct GoingBackTests {
                     return self.comesToFrontAtLook.map { self.looks >= $0 } ?? false
                 },
                 isUsedMeanwhile: { self.isUsed },
-                raise: {
-                    self.steps.append("raise \($0)")
-                    return self.raises
+                stepsToRaise: { window in
+                    [{
+                        self.steps.append("raise \(window)")
+                        return self.raises
+                    }, {
+                        self.time += self.timeToRaise
+                        return true
+                    }, {
+                        self.isInFrontAgain = true
+                        return true
+                    }]
                 },
                 isChosen: { self.chosen[$0] },
                 press: {
@@ -128,6 +138,13 @@ struct GoingBackTests {
         #expect(app.searches == 0 && app.pauses.isEmpty)
     }
 
+    @Test func aWindowThatIsSlowToRaiseIsLeftOnceTheUserTypesOrClicks() async {
+        let app = App()
+        (app.timeToRaise, app.usedAt) = (0.4, 0.2)
+        #expect(await app.goBack(timeForField: 6) == .app)
+        #expect(!app.isInFrontAgain && app.steps == ["raise window"])
+    }
+
     @Test func aFieldFoundAfterTheUserTypedOrClickedIsNotGivenTheFocus() async {
         let app = App()
         (app.timeToAsk, app.usedAt) = (0.4, 0.2)
@@ -139,7 +156,7 @@ struct GoingBackTests {
     func nothingMoreHappensOnceTheUserTypesOrClicks(after steps: Int, done: [String]) async {
         let app = App()
         app.usedAfter = steps
-        #expect(await app.goBack(tabs: ["mail", "notes"]) == (steps == 0 ? .app : .window))
+        #expect(await app.goBack(tabs: ["mail", "notes"]) == (steps < 2 ? .app : .window))
         #expect(app.steps == done)
     }
 

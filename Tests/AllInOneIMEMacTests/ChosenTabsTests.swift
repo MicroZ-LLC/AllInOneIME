@@ -47,8 +47,8 @@ struct ChosenTabsTests {
         return ids(tabs.inPagesOutermostFirst(around: try #require(tree.focused)), in: tree)
     }
 
-    private static func inWindow(_ tree: FixtureTree, _ chosen: Set<String>) -> [String] {
-        var tabs = finder(in: tree, chosen)
+    private static func inWindow(_ tree: FixtureTree, _ chosen: Set<String>, elements: Int = 1000) -> [String] {
+        var tabs = finder(in: tree, chosen, elements: elements)
         return ids(tabs.inWindow(0), in: tree)
     }
 
@@ -80,5 +80,16 @@ struct ChosenTabsTests {
 
     @Test func aLongPageIsNotReadToItsEnd() throws {
         #expect(try Self.inPages(of: Self.browser, Self.chosen, elements: 1).isEmpty)
+    }
+
+    @Test(arguments: 1...4) func aTabFoundBeforeTheLookEndedEarlyMayNotBeTheOnlyOne(elements: Int) throws {
+        #expect(try Self.inPages(of: Self.editor, ["left", "right"], elements: elements).isEmpty)
+        #expect(try Self.inPages(of: Self.editor, ["left"], elements: elements).isEmpty)
+        #expect(try Self.inPages(of: Self.editor, ["left"], elements: 5) == ["left"])
+    }
+
+    @Test func theSameInAWindow() {
+        #expect((1...7).allSatisfy { Self.inWindow(Self.browser, ["mail"], elements: $0).isEmpty })
+        #expect(Self.inWindow(Self.browser, ["mail"], elements: 8) == ["mail"])
     }
 }
