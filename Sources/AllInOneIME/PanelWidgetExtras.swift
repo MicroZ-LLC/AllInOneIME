@@ -59,7 +59,8 @@ struct AutocompleteWidget: View {
         let title = tr("续写（Beta）", "Autocomplete (Beta)")
         PanelBlock(title: title, symbol: "text.append") {
             HStack(spacing: 7) {
-                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 12, weight: .medium)).accessibilityHidden(true)
+                Text(panel.autocomplete ? tr("开", "On") : tr("关", "Off")).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                    .accessibilityHidden(true)
                 Toggle(title, isOn: Binding(get: { panel.autocomplete }, set: { on in panel.click { panel.setAutocomplete(on) } }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.mini).tint(Color(nsColor: NSColor(PanelLight.suggestion)))
                     .disabled(!panel.autocompleteAvailable)
