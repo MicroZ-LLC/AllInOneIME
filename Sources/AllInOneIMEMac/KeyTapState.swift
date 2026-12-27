@@ -15,6 +15,13 @@ public struct KeyTapState: Sendable {
         case wait(TimeInterval)
     }
 
+    private struct KeyOnTheWay {
+        var keyCode: Int64
+        var held: UInt64
+        var waitedFor: TimeInterval
+        var until: TimeInterval
+    }
+
     public private(set) var generation: UInt64 = 0
     public private(set) var attached = false
     public var wantsKeys = false
@@ -28,7 +35,7 @@ public struct KeyTapState: Sendable {
     public private(set) var noTextField = false
     public private(set) var focusEpoch: UInt64 = 0
     public private(set) var handOverAwaited = false
-    private var onTheWay: [(keyCode: Int64, held: UInt64, waitedFor: TimeInterval, until: TimeInterval)] = []
+    private var onTheWay: [KeyOnTheWay] = []
     public static let handOverLimit: TimeInterval = 0.15
     private var shiftAlone = false
     private var switchesOnTheWay: [(pressed: TimeInterval, until: TimeInterval)] = []
@@ -172,7 +179,7 @@ public struct KeyTapState: Sendable {
     private mutating func goesOn(keyCode: Int64, flags: UInt64, at now: TimeInterval) {
         let waitedFor = now + Self.handOverLimit
         let until = (onTheWay.map(\.until) + switchesOnTheWay.map(\.until)).reduce(waitedFor, max)
-        onTheWay.append((keyCode, flags & Self.held, waitedFor, until))
+        onTheWay.append(KeyOnTheWay(keyCode: keyCode, held: flags & Self.held, waitedFor: waitedFor, until: until))
     }
 
     public mutating func answered(_ answer: Bool?, keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
