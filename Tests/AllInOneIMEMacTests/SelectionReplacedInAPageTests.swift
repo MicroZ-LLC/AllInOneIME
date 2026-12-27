@@ -167,7 +167,7 @@ enum SelectionReplacedHarness {
         func insertText(_ string: Any!, replacementRange: NSRange) {
             let inserted = (string as? NSAttributedString)?.string ?? string as? String ?? ""
             let asked = replacementRange.location != NSNotFound
-            let range = asked ? replacementRange : marked ?? selection
+            let range = asked ? held(replacementRange) : marked ?? selection
             let typed = marked == nil
             undoSteps = typed ? inserted.split(separator: " ").count : 1
             if !typed, inserted.contains(where: \.isNewline) { linesCommittedOverAMark = true }
@@ -191,6 +191,12 @@ enum SelectionReplacedHarness {
             let start = (text as NSString).substring(to: range.location), selected = (text as NSString).substring(with: range)
             return NSRange(location: range.location + start.filter(\.isNewline).count, length: range.length + selected.filter(\.isNewline).count)
         }
+        func held(_ told: NSRange) -> NSRange {
+            guard app == "com.tinyspeck.slackmacgap" else { return told }
+            let places = (0...length16).map { toldToTheInputMethod(NSRange(location: $0, length: 0)).location }
+            let start = places.lastIndex { $0 <= told.location } ?? 0, end = places.firstIndex { $0 >= NSMaxRange(told) } ?? length16
+            return NSRange(location: start, length: max(0, end - start))
+        }
         func takeToldOffset(_ offset: Int) {
             caretMoved = true
             if let location = location(told: offset) { selection = NSRange(location: location, length: 0) }
@@ -199,7 +205,7 @@ enum SelectionReplacedHarness {
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
             let marking = (string as? NSAttributedString)?.string ?? string as? String ?? ""
             let asked = replacementRange.location != NSNotFound && !marksOverItsSelection
-            let range = asked ? replacementRange : marked ?? selection
+            let range = asked ? held(replacementRange) : marked ?? selection
             let length = (marking as NSString).length
             if length == 0, takesCaretFromEmptyMark, asked { selection = NSRange(location: replacementRange.location, length: 0) }
             guard length > 0 || marked != nil else { return }
