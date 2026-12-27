@@ -2,7 +2,8 @@
 
 # Settings (new)
 
-Open it with a click on the gear at the bottom right of the command panel (type the magic key, `@` by default), with
+Open it with a click on the gear at the bottom right of the command panel (type the magic key, `@` by default) or of the menu
+bar panel, with
 `@settings` and the second row, **AllInOneIME Settings** (the first is macOS System Settings), from the input menu's
 **Settings…**, or with the "AllInOneIME Settings" app.
 

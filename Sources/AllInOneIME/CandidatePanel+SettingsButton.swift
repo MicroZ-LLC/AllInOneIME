@@ -31,10 +31,11 @@ extension CandidateView {
         return settingsIconFrame?.insetBy(dx: outset, dy: outset)
     }
 
-    func isOnSettings(_ point: NSPoint) -> Bool { settingsFrame?.contains(point) ?? false }
+    func isOnSettings(_ point: NSPoint) -> Bool { openSettingsFrame?.contains(point) ?? false }
 
     func settingsMouseDown(_ event: NSEvent) -> Bool {
         guard isOnSettings(convert(event.locationInWindow, from: nil)) else { return false }
+        ringView?.press()
         pointer.settingsClicked()
         return true
     }
@@ -44,7 +45,7 @@ extension CandidateView {
     }
 
     func drawSettingsButton(dark: Bool) {
-        guard let frame = settingsFrame, let icon = settingsIconFrame else { return }
+        guard !showsRing, let frame = settingsFrame, let icon = settingsIconFrame else { return }
         if hoveredSettings {
             NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.07).setFill()
             NSBezierPath(roundedRect: frame.insetBy(dx: 1, dy: 1), xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()

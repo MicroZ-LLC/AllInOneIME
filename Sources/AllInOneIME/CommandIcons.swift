@@ -151,6 +151,7 @@ extension CandidateView {
     func motionShown(_ shown: Bool) {
         voiceBars?.shown = shown
         lightShown(shown)
+        ringShown(shown)
     }
 
     private var voiceBars: VoiceBarsView? { subviews.lazy.compactMap { $0 as? VoiceBarsView }.first }
