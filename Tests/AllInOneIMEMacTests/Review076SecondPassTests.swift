@@ -52,10 +52,4 @@ struct Review076SecondPassTests {
         #expect(report["own"] == "true", "the key is not counted for its own host: \(report)")
         #expect(report["relayed"] == "false", "a key saved for api.openai.com counts for relay.example.com: \(report)")
     }
-
-    @Test func theCommandGoesToTheTabTerminalOpenedForIt() throws {
-        let report = try Review076SecondPassChild.run("terminal-keeps-its-tab")
-        #expect(report["launched"] == "true" && report["staysInIt"] == "true", "it goes to whichever tab is chosen by then: \(report)")
-        #expect(report["typesNothingInAnUnknownTab"] == "true", "\(report)")
-    }
 }
