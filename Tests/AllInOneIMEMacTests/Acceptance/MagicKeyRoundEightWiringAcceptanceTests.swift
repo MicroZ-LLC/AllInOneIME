@@ -44,7 +44,7 @@ struct MagicKeyRoundEightWiringAcceptanceTests {
         for gone in ["commandTriggerOn", "cardTaken(", "cardTakenNext(", "MagicKeyText.sentences("] {
             #expect(!taken.contains(gone), "the taken card still has \(gone)")
         }
-        #expect(taken.contains("exclamationmark.triangle.fill") && taken.contains("MagicKeyPalette.warning") && !taken.contains(".orange"))
+        #expect(taken.contains("exclamationmark.triangle.fill") && taken.contains("Color.warningText") && !taken.contains(".orange"))
     }
 
     @Test func noMagicKeyTextIsPlainSecondaryAnyMore() throws {

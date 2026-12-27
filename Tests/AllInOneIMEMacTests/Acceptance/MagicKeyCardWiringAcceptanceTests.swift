@@ -55,7 +55,7 @@ struct MagicKeyCardWiringAcceptanceTests {
 
     @Test func theTakenCardHasTheWarningTriangleThenOnePrimaryText() throws {
         let card = try Self.card()
-        #expect(card.contains("exclamationmark.triangle.fill") && card.contains("MagicKeyPalette.warning"))
+        #expect(card.contains("exclamationmark.triangle.fill") && card.contains("Color.warningText"))
         #expect(!card.contains(".orange"), "the triangle is still .orange")
         #expect(card.contains("case let .taken"))
         let taken = try #require(card.range(of: "MagicKeyText.cardTakenOff("))

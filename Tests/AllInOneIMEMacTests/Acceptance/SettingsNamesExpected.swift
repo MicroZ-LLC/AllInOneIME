@@ -46,10 +46,10 @@ enum SettingsNamesExpected {
     ]
 
     static let more = [
-        SettingsNamesText("page.agent", "@agent hands it to", "@agent 交给"), SettingsNamesText("page.agent", "Agent (@agent)", "Agent（@agent）"),
+        SettingsNamesText("page.agent", "@agent hands it to", "@agent 交给"), SettingsNamesText("page.agent", "Agent"),
         SettingsNamesText("page.agent", "A notification says when it's done and opens it in Terminal; @tasks and the menu bar panel list these tasks.",
                           "做完弹通知，点通知在终端里接着聊；@tasks 和菜单栏面板列出这些任务。"),
-        SettingsNamesText("page.notes", "Notes (@note)", "笔记（@note）"),
+        SettingsNamesText("page.notes", "Notes", "笔记"),
         SettingsNamesText("page.advanced", "Return runs a command typed with @, also on pinyin not yet picked. Without @, Return is a normal Return.",
                           "@ 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 @ 时 ⏎ 就是普通回车。"),
         SettingsNamesText("page.privacy", "@improve, @translate, @question, @agent and the like send nothing to the AI; typing and the other commands work.",
@@ -72,8 +72,8 @@ enum SettingsNamesExpected {
 
     static let commands = [
         SettingsNamesText("page.scripts",
-                          "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.",
-                          "每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。"),
+                          "Each script is an @ command named after its file (weekly-report.sh → @weeklyreport); see docs/extensions.md.",
+                          "每个脚本是一个 @ 命令，名字取自文件名（weekly-report.sh → @weeklyreport），写法见 docs/extensions.md。"),
         SettingsNamesText("commands.list", "Once saved, type @ and its name at the start of any text field, like @improve.",
                           "保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。"),
         SettingsNamesText("page.scripts", "@converttimestamp"), SettingsNamesText("page.scripts", "@bm"),

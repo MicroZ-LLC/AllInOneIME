@@ -22,6 +22,7 @@ struct CloudAutocompletePlacesAcceptanceTests {
     static let messages = ["en": "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included",
                            "zh-Hans": "在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的"]
     static let signIn = ["en": "Sign in to AllInOneIME to use it", "zh-Hans": "登录 AllInOneIME 后才能用"]
+    static let signInFirst = ["en": "Sign in first", "zh-Hans": "要先登录"]
     static let again = ["en": "Autocomplete now uses AllInOneIME Cloud; turn it on again", "zh-Hans": "续写现在用 AllInOneIME Cloud，请重新打开"]
     static let usedUp = ["en": "Today's suggestions are used up", "zh-Hans": "今天的续写次数用完了"]
     static let button = ["en": "Sign In…", "zh-Hans": "登录…"]
@@ -85,8 +86,8 @@ struct CloudAutocompletePlacesAcceptanceTests {
     func typingsBlockSaysWhatIsMissingOrElseWhereTheTextGoes(_ language: String, _ state: State) throws {
         let block = try Self.texts("\(language).\(state.name).block").joined(separator: "\n"), near = try #require(Self.near[language])
         #expect(block.contains(near) == (state.reason == nil), "\(block)")
-        for reason in [Self.signIn, Self.again, Self.usedUp] {
-            #expect(block.contains(try #require(reason[language])) == (reason == state.reason), "\(block)")
+        for (reason, said) in [(Self.signIn, Self.signInFirst), (Self.again, Self.again), (Self.usedUp, Self.usedUp)] {
+            #expect(block.contains(try #require(said[language])) == (reason == state.reason), "\(block)")
         }
     }
 
