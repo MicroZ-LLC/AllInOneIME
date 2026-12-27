@@ -14,7 +14,7 @@ struct ResultCaretAccess: Sendable {
     }
     var selected: @Sendable (FieldIdentity) -> Selected? = { ResultCaret.selected(in: $0) }
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
-    var wasPressed: @Sendable (_ start: TimeInterval) -> Bool = { RecentInput.shared.wasPressed(since: $0) }
+    var wasPressed: @Sendable (_ start: TimeInterval) -> Bool = { AgentFieldReaders().wasPressed(since: $0) }
 }
 
 enum ResultCaret {

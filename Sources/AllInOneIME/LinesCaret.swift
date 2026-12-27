@@ -10,7 +10,7 @@ struct LinesCaretAccess: Sendable {
     }
     var caret: @Sendable (FieldIdentity) -> Int? = { LinesCaret.caret(in: $0) }
     var moveCaret: @Sendable (FieldIdentity, _ offset: Int) -> Void = { AgentFieldAccess.moveCaret(in: $0, to: $1) }
-    var wasPressed: @Sendable (_ start: TimeInterval) -> Bool = { RecentInput.shared.wasPressed(since: $0) }
+    var wasPressed: @Sendable (_ start: TimeInterval) -> Bool = { AgentFieldReaders().wasPressed(since: $0) }
 }
 
 @MainActor

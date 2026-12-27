@@ -66,7 +66,10 @@ final class RecentInput: Sendable {
         return max(counted, record.withLock { $0.last[kind] } ?? counted)
     }
 
-    func wasPressed(since start: TimeInterval) -> Bool { max(last(.press), last(.key)) > start }
+    func wasLastUsed(_ kinds: [Kind], within seconds: TimeInterval) -> Bool {
+        let since = uptime() - seconds
+        return kinds.contains { last($0) > since }
+    }
 
     func handedOver(_ type: CGEventType, at time: TimeInterval, wasCounted: Bool = true) {
         let now = uptime(), counted = sinceLast(type), place = pointer()

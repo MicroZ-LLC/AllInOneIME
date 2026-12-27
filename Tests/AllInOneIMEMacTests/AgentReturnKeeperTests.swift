@@ -128,6 +128,12 @@ struct AgentReturnKeeperTests {
         #expect(report["caret"] == "0" && report["filled"] == "0", "\(report)")
     }
 
+    @Test func aKeyMacOSHasNotCountedYetCountsAsJustTyped() throws {
+        let report = try ControllerOffMainChild.run("agent-key-not-counted")
+        #expect(report["justAfterIt"] == "used pressed", "a result can go into a box the user just typed in: \(report)")
+        #expect(report["later"] == "", "a key from before holds a result back for too long: \(report)")
+    }
+
     @Test func whatWasHiddenFromClaudeIsBackInTheResult() throws {
         let report = try ControllerOffMainChild.run("agent-hidden")
         #expect(report["written"] == "A:Ask ann@example.com.", "\(report)")
@@ -506,6 +512,7 @@ enum AgentReturnHarness {
                 say("written", boxes.written)
                 say("caret", boxes.caret("A"))
             case "agent-hidden", "agent-hidden-not-shown": hidden(shown: way == "agent-hidden")
+            case "agent-key-not-counted": keyNotCountedYet()
             case "agent-expired": expired()
             case "agent-focus-moves":
                 boxes.set("G", general)
@@ -723,6 +730,24 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             say("back", boxes.written)
             say("watching", keeper.isWatching)
+        }
+
+        static func keyNotCountedYet() {
+            let readers = AgentFieldReaders()
+            func held() -> String {
+                ((readers.usedWithin(0.4) ? ["used"] : []) + (readers.pressedWithin(0.4) ? ["pressed"] : [])).joined(separator: " ")
+            }
+            func isUsedForReal() -> Bool { RecentInput.shared.used([.button, .key], within: 1) }
+            var (justAfterIt, later) = ("", "")
+            repeat {
+                while isUsedForReal() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+                RecentInput.shared.seen(.key)
+                justAfterIt = held()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+                later = held()
+            } while isUsedForReal()
+            say("justAfterIt", justAfterIt)
+            say("later", later)
         }
 
         static func hidden(shown isShown: Bool) {
