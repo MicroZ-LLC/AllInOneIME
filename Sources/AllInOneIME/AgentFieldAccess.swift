@@ -29,7 +29,7 @@ struct AgentFieldReaders: Sendable {
     enum Writing { case taken, refused, notNow, untold, overtaken }
 
     func writeIfFree(_ draft: String, _ field: FieldIdentity, asSeen seen: AgentField, at start: TimeInterval,
-                     asking isTheLastWord: (@Sendable () -> Bool?)? = nil) async -> Writing {
+                     asking isTheLastWord: (@Sendable () -> Bool?)? = nil) -> Writing {
         func isEmpty(_ text: String?) -> Bool { text.map(AgentField.isEmpty) == true }
         func isFreeInItsChat() -> Bool {
             guard let now = read(field, seen.app, seen.inFront) else { return false }
@@ -42,9 +42,7 @@ struct AgentFieldReaders: Sendable {
             guard answer else { return .overtaken }
             guard isFreeInItsChat() else { return .notNow }
         }
-        guard isEmpty(text(field)) else { return .notNow }
-        let front = await frontmost()
-        guard !(seen.inFront || front == seen.app) || !wasUsed(since: start), !Task.isCancelled else { return .notNow }
+        guard isEmpty(text(field)), !wasUsed(since: start), !Task.isCancelled else { return .notNow }
         guard isTheLastWord == nil || ProcessInfo.processInfo.systemUptime - asked < Self.answerStaysTrue else { return .untold }
         return write(AgentBoxContent.written(draft), field) ? .taken : .refused
     }

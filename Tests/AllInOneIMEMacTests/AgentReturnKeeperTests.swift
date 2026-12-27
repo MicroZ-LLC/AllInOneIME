@@ -184,11 +184,6 @@ struct AgentReturnKeeperTests {
         #expect(report["back"] == "" && report["watching"] == "false", "it goes into the chat the typing began in: \(report)")
     }
 
-    @Test func typingInAnotherAppDoesNotHoldTheResultBack() throws {
-        let report = try ControllerOffMainChild.run("agent-typing-elsewhere")
-        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
-    }
-
     @Test(arguments: [("agent-let-go-at-last", ""), ("agent-overtaken-at-last", "task")])
     func aReplyOvertakenWhileItsBoxIsLookedAtDoesNotGoIn(way: String, overtaken: String) throws {
         let report = try ControllerOffMainChild.run(way)
@@ -231,8 +226,6 @@ struct AgentReturnKeeperTests {
         #expect(report["bothEmpty"] == "taken", "\(report)")
         #expect(report["firstUnreadable"] == "notNow" && report["firstWithWords"] == "notNow", "the user's words are written over: \(report)")
         #expect(report["lastUnreadable"] == "notNow" && report["lastWithWords"] == "notNow", "\(report)")
-        #expect(report["broughtInFront"] == "notNow", "what is typed in Slack while the box is read behind is written over: \(report)")
-        #expect(report["typedElsewhere"] == "taken", "\(report)")
     }
 
     @Test func aBoxThatChangesWhileTheTranscriptIsAskedIsNotWrittenTo() throws {
@@ -475,7 +468,6 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             switch way {
             case "agent-behind": behind()
-            case "agent-typing-elsewhere": typingElsewhere()
             case "agent-let-go-at-last", "agent-overtaken-at-last": overtaken(isLetGo: way == "agent-let-go-at-last")
             case "agent-box-filled-while-asked":
                 let boxes = boxes
@@ -589,16 +581,7 @@ enum AgentReturnHarness {
                 let now = AgentField(app: slack, place: ann, text: first, inFront: true)
                 let access = AgentFieldReaders(read: { _, _, _ in now },
                                                text: { _ in last }, write: { _, _ in true }, usedWithin: { _ in false })
-                wait { say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0)) }
-            }
-            let behind = AgentField(app: slack, place: ann, text: "", inFront: false)
-            for (name, comesInFront) in [("typedElsewhere", false), ("broughtInFront", true)] {
-                let isInFront = Locked(initialState: false)
-                let access = AgentFieldReaders(read: { _, _, _ in behind }, text: { _ in
-                    isInFront.withLock { $0 = comesInFront }
-                    return ""
-                }, write: { _, _ in true }, frontmost: { isInFront.withLock { $0 } ? slack : "com.apple.Safari" }, usedWithin: { _ in true })
-                wait { say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: behind, at: 0)) }
+                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0))
             }
             looksAfterTheTranscript()
             let ranges = [CFRange(location: 3, length: 2), CFRange(location: -1, length: 2), CFRange(location: 3, length: -1),
@@ -615,12 +598,10 @@ enum AgentReturnHarness {
                                  ("wordsMeanwhile", field("D024BE91L", text: "my own words"))] {
                 let now = Locked(initialState: seen)
                 let access = AgentFieldReaders(read: { _, _, _ in now.withLock { $0 } }, text: { _ in "" }, write: { _, _ in true }, usedWithin: { _ in false })
-                wait {
-                    say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0, asking: {
-                        now.withLock { $0 = then }
-                        return true
-                    }))
-                }
+                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0, asking: {
+                    now.withLock { $0 = then }
+                    return true
+                }))
             }
         }
 
@@ -756,10 +737,17 @@ enum AgentReturnHarness {
             func held() -> String {
                 ((readers.usedWithin(0.4) ? ["used"] : []) + (readers.pressedWithin(0.4) ? ["pressed"] : [])).joined(separator: " ")
             }
-            RecentInput.shared.seen(.key)
-            say("justAfterIt", held())
-            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-            say("later", held())
+            func isUsedForReal() -> Bool { RecentInput.shared.used([.button, .key], within: 1) }
+            var (justAfterIt, later) = ("", "")
+            repeat {
+                while isUsedForReal() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+                RecentInput.shared.seen(.key)
+                justAfterIt = held()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+                later = held()
+            } while isUsedForReal()
+            say("justAfterIt", justAfterIt)
+            say("later", later)
         }
 
         static func hidden(shown isShown: Bool) {
@@ -839,14 +827,6 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             say("afterReturn", boxes.written)
             say("caret", boxes.caret("A"))
-        }
-
-        static func typingElsewhere() {
-            front = "com.apple.Safari"
-            pressed.withLock { $0 = true }
-            end()
-            say("written", boxes.written)
-            pressed.withLock { $0 = false }
         }
 
         static func overtaken(isLetGo: Bool) {
