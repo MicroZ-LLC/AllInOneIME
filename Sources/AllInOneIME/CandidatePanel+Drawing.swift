@@ -53,7 +53,7 @@ extension CandidateView {
         let growth = growth(index)
         growth.drawLeading {
             drawLabel(row, layout: layout, highlighted: highlighted, dark: dark)
-            if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: isDark) }
+            if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: isDark, chosen: highlighted) }
             if layout.parts != nil, let rest = restParts(index) {
                 drawFirstLine(row, rest: rest, layout: layout, highlighted: highlighted)
             } else {
@@ -246,36 +246,6 @@ extension CandidateView {
         let size = image.size
         image.draw(in: NSRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    }
-
-    static func draw(_ icon: Icon, in frame: NSRect, dark: Bool = false) {
-        if let path = icon.item, let image = itemIcon(path) {
-            image.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            return
-        }
-        if let path = icon.image, let image = CommandIcons.image(path) {
-            let size = image.size
-            let scale = size.width > 0 && size.height > 0 ? min(frame.width / size.width, frame.height / size.height) : 1
-            let fitted = NSSize(width: size.width * scale, height: size.height * scale)
-            let rect = NSRect(x: frame.midX - fitted.width / 2, y: frame.midY - fitted.height / 2, width: fitted.width, height: fitted.height)
-            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            return
-        }
-        if let emoji = icon.emoji {
-            let text = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8), .foregroundColor: NSColor.labelColor])
-            let size = text.size()
-            text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
-            return
-        }
-        let tone = icon.lightTone(dark: dark), ink = NSColor(tone.ink)
-        NSColor(tone.ground).setFill()
-        NSBezierPath(roundedRect: frame, xRadius: frame.width * 0.28, yRadius: frame.height * 0.28).fill()
-        guard let image = symbol(icon.symbol, pointSize: frame.height * 0.52, color: ink, dark: dark, cutOut: true)
-                ?? symbol("command", pointSize: frame.height * 0.52, color: ink, dark: dark, cutOut: true) else { return }
-        let size = image.size
-        let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
-        image.draw(in: NSRect(origin: origin, size: size), from: .zero, operation: .sourceOver, fraction: 1,
-                   respectFlipped: true, hints: nil)
     }
 
     func drawChip(dark: Bool) {
