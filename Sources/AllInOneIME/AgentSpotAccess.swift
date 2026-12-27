@@ -37,9 +37,10 @@ enum AgentSpotAccess {
         let (readable, start) = (isReadable(spot.app), ProcessInfo.processInfo.systemUptime)
         let surroundings = readable ? spot.surroundings : nil
         return await GoingBack<AXUIElement>(
-            isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { visit.isOver }, raise: raise, isChosen: isChosen,
+            isInFront: { isInFront(spot.app) }, isUsedMeanwhile: { visit.isOver }, raise: { raise($0, on: visit) }, isChosen: isChosen,
             press: { AXUIElementPerformAction($0, kAXPressAction as CFString) }, hasFocus: { hasFocus(spot) },
-            askForFocus: { askForFocus(spot, searches: ProcessInfo.processInfo.systemUptime - start > timeBeforeSearch) },
+            findField: { field(of: spot, searches: ProcessInfo.processInfo.systemUptime - start > timeBeforeSearch) },
+            focus: { AXUIElementSetAttributeValue($0, kAXFocusedAttribute as CFString, kCFBooleanTrue) },
             now: { ProcessInfo.processInfo.systemUptime }, pause: { try? await Task.sleep(for: .seconds($0)) }
         ).go(to: surroundings?.window, tabs: surroundings?.tabs ?? [], timeForField: readable ? timeToLook(for: spot) : 0,
              timeToKeep: spot.pane == .unknown ? 0 : timeToKeepInChat)
@@ -58,11 +59,9 @@ enum AgentSpotAccess {
         return spot.pane == .unknown ? focused == spot.field : pane(of: focused, in: spot.app) == spot.pane
     }
 
-    private static func askForFocus(_ spot: AgentSpot, searches: Bool) -> Bool {
+    private static func field(of spot: AgentSpot, searches: Bool) -> AXUIElement? {
         let known = spot.pane == .unknown || isOnScreen(spot) ? spot.field.flatMap(element) : nil
-        guard let field = known ?? (searches ? box(of: spot) : nil) else { return false }
-        AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-        return true
+        return known ?? (searches ? box(of: spot) : nil)
     }
 
     private static func box(of spot: AgentSpot) -> AXUIElement? {
@@ -80,8 +79,10 @@ enum AgentSpotAccess {
         NSRunningApplication.runningApplications(withBundleIdentifier: app).contains(where: \.isActive)
     }
 
-    private static func raise(_ window: AXUIElement) -> Bool {
-        if value(of: window, kAXMinimizedAttribute) as? Bool == true {
+    private static func raise(_ window: AXUIElement, on visit: AgentSpotVisit) -> Bool {
+        let isMinimized = value(of: window, kAXMinimizedAttribute) as? Bool == true
+        guard !visit.isOver else { return false }
+        if isMinimized {
             AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
         }
         AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)

@@ -119,8 +119,9 @@ final class AgentSpots {
         let goBack = readers.goBack
         return { opened in
             guard opened else {
+                let isLeft = visit.isOver
                 visit.end()
-                return otherwise()
+                return isLeft ? () : otherwise()
             }
             Task.detached(priority: .userInitiated) {
                 let reached = await goBack(spot, visit)

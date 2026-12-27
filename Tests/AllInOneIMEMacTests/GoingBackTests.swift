@@ -51,13 +51,14 @@ struct GoingBackTests {
                     self.loseFocus()
                     return self.takesFocusAtAsk.map { self.asks >= $0 } ?? false
                 },
-                askForFocus: {
+                findField: {
                     self.searches += 1
                     self.time += self.timeToAsk
-                    guard self.stillThere else { return false }
+                    return self.stillThere ? "field" : nil
+                },
+                focus: { _ in
                     self.asks += 1
                     self.steps.append("focus")
-                    return true
                 },
                 now: { self.time },
                 pause: {
@@ -125,6 +126,13 @@ struct GoingBackTests {
         (app.takesFocusAtAsk, app.stillThere, app.usedAfter) = (nil, false, 2)
         #expect(await app.goBack(timeForField: 6) == .window)
         #expect(app.searches == 0 && app.pauses.isEmpty)
+    }
+
+    @Test func aFieldFoundAfterTheUserTypedOrClickedIsNotGivenTheFocus() async {
+        let app = App()
+        (app.timeToAsk, app.usedAt) = (0.4, 0.2)
+        #expect(await app.goBack(tabs: [], timeForField: 6) == .window)
+        #expect(app.searches == 1 && app.steps == ["raise window"])
     }
 
     @Test(arguments: [(0, []), (1, ["raise window"]), (2, ["raise window", "press mail"])] as [(Int, [String])])
