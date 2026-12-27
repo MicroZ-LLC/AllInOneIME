@@ -233,6 +233,10 @@ something, never naming them.
   Learning never changes the default input (the first chip). To change what an app learned, do the same with another
   input; to forget it, the input menu's This App shows "Starts in English (learned)" with Forget, as does Settings →
   More Settings → Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
+- **A needless Shift is told.** When an app starts in another input than the others do (one it learned, or Chinese in
+  WeChat) and you tap Shift (or press Caps Lock, where that switches) there before typing anything, the switch works as always, and half a second later a line by
+  the caret says that the app starts in that input by itself. It goes away after a few seconds, or as you type. An app
+  says it at most three times.
 - **Spaces between Chinese and English** are learned the same way, one habit for every app (see [Input](input.md)):
   Learned lists a row while it is on, and forgetting it, or Forget All, turns it off.
 - **Previous per-app settings.** What an earlier version set for an app, and Settings doesn't set any more, still works
