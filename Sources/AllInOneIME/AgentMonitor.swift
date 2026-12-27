@@ -149,6 +149,10 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         if progress?.isAnsweredInTerminal == true { openInTerminal(id) } else { goBack(to: id) }
     }
 
+    func follow(_ id: String, goesBack: Bool) {
+        if goesBack { goBack(to: id) } else { openInTerminal(id) }
+    }
+
     func goBack(to id: String) {
         guard let spots else { return openInTerminal(id) }
         spots.goBack(to: id, showing: Task { await result(of: id) }) { await self.openInTerminal(id, on: $0) }
@@ -359,7 +363,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         let goesBack = info[Self.goesBackKey] as? Bool == true
         let update = info[SystemUpdateNotices.userInfoKey] is String ? SystemUpdateNotices.action(response.actionIdentifier) : nil
         DispatchQueue.main.async {
-            if let id { MainActor.assumeIsolated { goesBack ? AgentMonitor.shared.open(id) : AgentMonitor.shared.openInTerminal(id) } }
+            if let id { MainActor.assumeIsolated { AgentMonitor.shared.follow(id, goesBack: goesBack) } }
             if let result { MainActor.assumeIsolated { ScriptTasks.shared.openResult(file: result) } }
             if let update { MainActor.assumeIsolated { UpdateController.shared.respond(update) } }
             completionHandler()

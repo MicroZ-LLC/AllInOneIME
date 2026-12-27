@@ -72,6 +72,8 @@ struct AgentMonitorTests {
         #expect(report["opened"] == "\(slack) field. com.apple.Notes window field. terminal. com.example.gone terminal. com.tinyspeck.slackmacgap window field. terminal.",
                 "Terminal is for a question of Claude's, an app that is gone and a place nobody knows; a chat still shown isn't opened anew: \(report)")
         #expect(report["answeredSince"] == "com.apple.Notes window field.", "the panel knows it was answered, what was last polled doesn't: \(report)")
+        #expect(report["toldItIsDone"] == "com.apple.Notes window field." && report["toldItWaits"] == "terminal.",
+                "a notification leads where it said, whatever was last polled: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
@@ -471,6 +473,8 @@ enum AgentMonitorHarness {
             mark(asked, in: spots)
             round.say("opened", open(ids, with: spots))
             round.say("answeredSince", open(["aaaaaaa3"], with: spots) { $0.goBack(to: $1) })
+            round.say("toldItIsDone", open(["aaaaaaa3"], with: spots) { $0.follow($1, goesBack: true) })
+            round.say("toldItWaits", open(["aaaaaaa3"], with: spots) { $0.follow($1, goesBack: false) })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
