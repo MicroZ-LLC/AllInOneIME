@@ -27,10 +27,17 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func followLines(of text: String, in target: IMKTextInput) {
+    func insertLines(_ text: String, into target: IMKTextInput) {
         guard text.contains(where: \.isNewline), !services.secureInputActive(), let app = target.bundleIdentifier(), chromiumApp(app),
-              !CodeEditors.contains(app), !Self.isTerminal(target), !FieldInfo(app: app).tellsNoField else { return }
-        LinesCaret.followInsert(of: text, in: app, wakesTree: wakesTree(app))
+              !CodeEditors.contains(app), !Self.isTerminal(target), !FieldInfo(app: app).tellsNoField else {
+            return insert(text, into: target)
+        }
+        commitRow()
+        let (start, session) = (target.selectedRange().location, fieldSession)
+        insert(text, into: target)
+        guard start != NSNotFound else { return }
+        LinesCaret(inserted: text, app: app, wakesTree: wakesTree(app), client: target, start: start,
+                   isSameField: { [weak self] in self?.fieldSession == session }).follow()
     }
 
     @MainActor

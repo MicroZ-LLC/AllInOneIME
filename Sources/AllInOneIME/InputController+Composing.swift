@@ -99,8 +99,7 @@ extension AllInOneIMEInputController {
             if marking {
                 log.notice("what a key put in, in a Chromium or Electron app: inserted during the key (\(text.utf16.count, privacy: .public) UTF-16 units: the page has the key as the input method's)")
             }
-            if !movesCaret, let target { followLines(of: text, in: target) }
-            insert(text, into: target)
+            if !movesCaret, let target { insertLines(text, into: target) } else { insert(text, into: target) }
         }
         return false
     }

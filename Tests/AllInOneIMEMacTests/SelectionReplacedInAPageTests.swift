@@ -77,7 +77,7 @@ struct SelectionReplacedInAPageTests {
         #expect(report["undoSteps"] == "1", "undone word by word: \(report)")
     }
 
-    @Test(arguments: [("late", "ok if a {|    b||}x"), ("blankfirst", "|abcx"), ("shortlines", "ok a||bx"), ("shortest", "ok |ax")])
+    @Test(arguments: [("empty", "one|twox"), ("blankfirst", "top||abcx"), ("shortlines", "aa||ax"), ("shortest", "ok |ax")])
     func theCaretComesAfterLines(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-\(way)")
         #expect(report["typedOn"] == typedOn, "\(report)")
@@ -127,13 +127,8 @@ enum SelectionReplacedHarness {
     static let withoutLinesCaret = #"""
 
     struct LinesCaretAccess: Sendable {
-        struct Told: Sendable {
-            let text: String
-            let caret: Int
-            var selectedLength = 0
-        }
         var focused: @Sendable (String, Bool) -> FieldIdentity? = { _, _ in nil }
-        var told: @Sendable (FieldIdentity) -> Told? = { _ in nil }
+        var caret: @Sendable (FieldIdentity) -> Int? = { _ in nil }
         var moveCaret: @Sendable (FieldIdentity, Int) -> Void = { _, _ in }
         var wasPressed: @Sendable (TimeInterval) -> Bool = { _ in false }
     }
@@ -191,14 +186,10 @@ enum SelectionReplacedHarness {
             let lines = (text as NSString).substring(to: location).components(separatedBy: "\n")
             return lines.dropLast().reduce((lines.last! as NSString).length) { $0 + max(1, ($1 as NSString).length) }
         }
-        var toldText: String {
-            guard app == "com.tinyspeck.slackmacgap" else { return text }
-            return text.components(separatedBy: "\n").filter { !$0.isEmpty }.joined(separator: "\n")
-        }
-        var told: LinesCaretAccess.Told {
-            let tellsABreak = text.isEmpty && app == "com.tinyspeck.slackmacgap"
-            guard !tellsABreak else { return LinesCaretAccess.Told(text: "\n", caret: 0, selectedLength: 1) }
-            return LinesCaretAccess.Told(text: toldText, caret: toldOffset(of: selection.location))
+        func toldToTheInputMethod(_ range: NSRange) -> NSRange {
+            guard app == "com.tinyspeck.slackmacgap", range.location != NSNotFound else { return range }
+            let start = (text as NSString).substring(to: range.location), selected = (text as NSString).substring(with: range)
+            return NSRange(location: range.location + start.filter(\.isNewline).count, length: range.length + selected.filter(\.isNewline).count)
         }
         func takeToldOffset(_ offset: Int) {
             caretMoved = true
@@ -216,11 +207,12 @@ enum SelectionReplacedHarness {
             marked = length == 0 ? nil : NSRange(location: range.location, length: length)
             selection = NSRange(location: range.location + length, length: 0)
         }
-        func selectedRange() -> NSRange { selection }
+        func selectedRange() -> NSRange { toldToTheInputMethod(selection) }
         func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
-            guard tellsItsText, range.location != NSNotFound, NSMaxRange(range) <= length16 else { return nil }
-            return NSAttributedString(string: (text as NSString).substring(with: range))
+            let told = app == "com.tinyspeck.slackmacgap" ? text.replacingOccurrences(of: "\n", with: "\n\n") : text
+            guard tellsItsText, range.location != NSNotFound, NSMaxRange(range) <= (told as NSString).length else { return nil }
+            return NSAttributedString(string: (told as NSString).substring(with: range))
         }
         func length() -> Int { length16 }
         func characterIndex(for point: NSPoint, tracking mappingMode: IMKLocationToOffsetMappingMode,
@@ -245,6 +237,8 @@ enum SelectionReplacedHarness {
 
     @MainActor
     enum ReplaceRound {
+        static let slack = "com.tinyspeck.slackmacgap"
+
         static func run(_ way: String) {
             let name = String(way.dropFirst("replace-".count))
             OffMain.make()
@@ -255,11 +249,11 @@ enum SelectionReplacedHarness {
             if let before = after("history-", name) { return history(before) }
             if name == "line" { return line() }
             if name == "caretmark" { return caretMark() }
-            if name == "late" { return lines("com.tinyspeck.slackmacgap", marking: false, readsLate: true) }
-            if name == "blankfirst" { return lines("com.tinyspeck.slackmacgap", marking: false, "\nabc", before: "") }
-            if name == "shortlines" { return lines("com.tinyspeck.slackmacgap", marking: false, "a\n\nb") }
-            if name == "shortest" { return lines("com.tinyspeck.slackmacgap", marking: false, "\na") }
-            if name == "pressed" { return lines("com.tinyspeck.slackmacgap", marking: false, pressed: true) }
+            if name == "empty" { return lines(slack, marking: false, "one\ntwo", before: "") }
+            if name == "blankfirst" { return lines(slack, marking: false, "\nabc", before: "top\n") }
+            if name == "shortlines" { return lines(slack, marking: false, "a\n\na", before: "a") }
+            if name == "shortest" { return lines(slack, marking: false, "\na") }
+            if name == "pressed" { return lines(slack, marking: false, pressed: true) }
             if let app = after("lines-key-", name) { return lines(app, marking: true) }
             if let app = after("lines-click-", name) { return lines(app, marking: false) }
             let byKey = after("bykey-", name)
@@ -337,10 +331,10 @@ enum SelectionReplacedHarness {
         }
 
         static func lines(_ app: String, marking: Bool, _ text: String = "if a {\n    b\n\n}", before: String = "ok ",
-                          pressed: Bool = false, readsLate: Bool = false) {
+                          pressed: Bool = false) {
             let field = SelectingField(app: app, text: before, selection: NSRange(location: (before as NSString).length, length: 0))
             let controller = OffMain.controller!
-            tellCaret(of: field, pressed: pressed, readsLate: readsLate)
+            tellCaret(of: field, pressed: pressed)
             if marking, app != "com.apple.TextEdit" {
                 _ = controller.commitText(text, marking: true, pastedOver: false, in: field)
             } else {
@@ -376,18 +370,11 @@ enum SelectionReplacedHarness {
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
         }
 
-        static func tellCaret(of field: SelectingField, pressed: Bool = false, readsLate: Bool = false) {
+        static func tellCaret(of field: SelectingField, pressed: Bool = false) {
             nonisolated(unsafe) let field = field
             LinesCaret.access.focused = { _, _ in FieldIdentity(element: "field" as CFString) }
             LinesCaret.access.wasPressed = { _ in pressed }
-            let beforeTheInsert = OSAllocatedUnfairLock(initialState: readsLate ? nil : Optional(field.told))
-            LinesCaret.access.told = { _ in
-                let first = beforeTheInsert.withLock { told in
-                    defer { told = nil }
-                    return told
-                }
-                return first ?? DispatchQueue.main.sync { field.told }
-            }
+            LinesCaret.access.caret = { _ in DispatchQueue.main.sync { field.toldOffset(of: field.selection.location) } }
             LinesCaret.access.moveCaret = { _, offset in DispatchQueue.main.sync { field.takeToldOffset(offset) } }
         }
 
