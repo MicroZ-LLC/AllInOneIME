@@ -136,11 +136,15 @@ extension View {
     }
 }
 
+private final class ClickThroughView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 private struct PlacedView: NSViewRepresentable {
     let view: NSView
 
     func makeNSView(context: Context) -> NSView {
-        let place = NSView()
+        let place = ClickThroughView()
         view.frame = place.bounds
         view.autoresizingMask = [.width, .height]
         place.addSubview(view)
