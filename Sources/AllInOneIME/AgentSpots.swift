@@ -13,8 +13,9 @@ struct AgentSpotReaders: Sendable {
     var frontmost: @MainActor @Sendable () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     var surroundings: @Sendable (AgentSpot) -> AgentSpotAccess.Surroundings? = { AgentSpotAccess.surroundings(of: $0) }
     var isOnScreen: @Sendable (AgentSpot) -> Bool = { AgentSpotAccess.isOnScreen($0) }
-    var openLink: @MainActor @Sendable (URL, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { link, done in
-        NSWorkspace.shared.openWithoutWaiting(link, failed: { done(false) }, opened: { done(true) })
+    var openLink: @MainActor @Sendable (URL, _ app: String, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { link, app, done in
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return done(false) }
+        NSWorkspace.shared.openWithoutWaiting(link, in: url, failed: { done(false) }, opened: { done(true) })
     }
     var openApp: @MainActor @Sendable (_ app: String, _ done: @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { app, done in
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else { return done(false) }
@@ -23,9 +24,9 @@ struct AgentSpotReaders: Sendable {
             Task { @MainActor in done(opened) }
         }
     }
-    var goBack: @Sendable (AgentSpot, _ clicked: TimeInterval) async -> AgentSpotAccess.Reached = {
-        await AgentSpotAccess.goBack(to: $0, clicked: $1)
-    }
+    var lastInput: @Sendable () -> (key: TimeInterval, press: TimeInterval) = { (RecentInput.shared.last(.key), RecentInput.shared.last(.press)) }
+    var watchPresses: @MainActor @Sendable (_ note: @escaping AgentSpotVisit.Press) -> @MainActor @Sendable () -> Void = { AgentSpotVisit.watchPresses($0) }
+    var goBack: @Sendable (AgentSpot, AgentSpotVisit) async -> AgentSpotAccess.Reached = { await AgentSpotAccess.goBack(to: $0, on: $1) }
     var load: @MainActor @Sendable () -> Data? = { UserDefaults.standard.data(forKey: AgentSpots.key) }
     var store: @MainActor @Sendable (Data) -> Void = { UserDefaults.standard.set($0, forKey: AgentSpots.key) }
 }
@@ -54,6 +55,7 @@ final class AgentSpots {
 
     private let readers: AgentSpotReaders
     private var marked: [Marked]
+    private var visit: AgentSpotVisit?
 
     init(_ readers: AgentSpotReaders) {
         self.readers = readers
@@ -93,23 +95,36 @@ final class AgentSpots {
     }
 
     func goBack(to id: String, otherwise: @escaping @MainActor @Sendable () -> Void) {
+        visit?.end()
+        visit = nil
         guard let spot = spot(of: id) else { return otherwise() }
-        guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, id, otherwise)) }
+        let visit = AgentSpotVisit(readers)
+        self.visit = visit
+        guard let chat = spot.pane.link else { return readers.openApp(spot.app, going(to: spot, id, on: visit, otherwise)) }
         let isOnScreen = readers.isOnScreen
-        let (still, anew) = (going(to: spot, id, otherwise), going(to: AgentSpot(app: spot.app, pane: spot.pane, field: spot.field), id, otherwise))
         Task {
             let onScreen = await Task.detached(priority: .userInitiated) { isOnScreen(spot) }.value
-            if onScreen { self.readers.openApp(spot.app, still) } else { self.readers.openLink(chat, anew) }
+            guard !visit.isOver else {
+                log.notice("background task \(id, privacy: .public): used meanwhile, its chat isn't opened")
+                return visit.end()
+            }
+            if onScreen { return self.readers.openApp(spot.app, self.going(to: spot, id, on: visit, otherwise)) }
+            let anew = AgentSpot(app: spot.app, pane: spot.pane, field: spot.field)
+            self.readers.openLink(chat, spot.app, self.going(to: anew, id, on: visit, otherwise))
         }
     }
 
-    private func going(to spot: AgentSpot, _ id: String,
+    private func going(to spot: AgentSpot, _ id: String, on visit: AgentSpotVisit,
                        _ otherwise: @escaping @MainActor @Sendable () -> Void) -> @MainActor @Sendable (_ opened: Bool) -> Void {
-        let (goBack, clicked) = (readers.goBack, ProcessInfo.processInfo.systemUptime)
+        let goBack = readers.goBack
         return { opened in
-            guard opened else { return otherwise() }
+            guard opened else {
+                visit.end()
+                return otherwise()
+            }
             Task.detached(priority: .userInitiated) {
-                let reached = await goBack(spot, clicked)
+                let reached = await goBack(spot, visit)
+                await visit.end()
                 log.notice("background task \(id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }
         }
