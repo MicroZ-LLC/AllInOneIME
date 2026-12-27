@@ -39,8 +39,8 @@ CI, so a change that breaks them doesn't merge. The rest are checked by the inde
    `#require`. *Why: a crash in an input method takes the user's typing with it.*
 8. **Small units**: new functions of at most 60 lines, types and files of at most 400 **(checked)**. *Why: what one reviewer
    can hold in their head.*
-9. **Match the code around it**: naming, idiom, Swift 6 strict concurrency. No style rules beyond that; no unrelated
-   refactors, version bumps or reformatting in a change.
+9. **Match the code around it**: naming, idiom, Swift 6 strict concurrency. The layout is `make format`'s
+   **(checked)**. No unrelated refactors or version bumps in a change.
    *Why: reviewable diffs.*
 10. **No secrets or private content**: no keys, tokens, certificates, personal data, internal hostnames, or anything
     specific to a company or a person's machine, in code, tests, docs or commits. Fake keys in tests are obviously fake

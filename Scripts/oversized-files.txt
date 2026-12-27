@@ -1,7 +1,7 @@
 # The shipped Swift files over the size limit (the size ratchet, the core's Scripts/check-ratchet.sh, which `make
 # ratchet` runs on Sources/: 400 lines of code, not counting blank lines and comments), each with the size it may not
 # grow past: "SIZE PATH". Lowered by `make lint-baseline` when a file shrinks; never raised (CI fails a PR that raises a
-# number or adds a file). Make them smaller. The core's files are in the Core repository's list.
+# number or adds a file), but by a commit that only lays code out anew (`make format`). Make them smaller. The core's files are in the Core repository's list.
 634 Sources/AllInOneIME/AssistantPage.swift
 895 Sources/AllInOneIME/AssistantSelfTest.swift
 498 Sources/AllInOneIME/AutocompleteSelfTest.swift

@@ -150,7 +150,7 @@ QUICK_DATA    := $(DEPS)/rime-quick
 QUICK_BUILT   := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 
-.PHONY: FORCE test-screen test-pack all deps build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline warnings-baseline swiftlint ratchet warnings-list core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen test-pack all deps build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local format format-check no-comments pr-rules pipeline-check lint-baseline warnings-baseline swiftlint ratchet warnings-list core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -692,8 +692,8 @@ test-pack: deps
 	$(TEST_AWS) $(TEST_THREADS) Scripts/test-pack.sh "$(PACK_LIBRARY)" "$(PACK_KEY)" "$(PACK_ID)" "$(ZHUYIN_FILES)" "$(WUBI_FILES)"
 
 # The static checks, the gate every change passes before it merges (AGENTS.md; CI's quality.yml runs it on each PR):
-# SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/oversized-files.txt), both against this repository's
-# baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
+# the code's layout (format-check); SwiftLint's rules (.swiftlint.yml) and the size ratchet
+# (Scripts/oversized-files.txt), both against this repository's baselines so that only new problems fail, run by the core's copies of their scripts (Scripts/swiftlint.sh, which pins
 # SwiftLint's version, and Scripts/check-ratchet.sh, in the Core repository: one copy of each); the string tables; the
 # changelog's fragments (changes/, Scripts/changelog.py); which test jobs a change runs in CI (Scripts/test-scope.sh,
 # against its table: Scripts/test-scope-test.sh); what `make release-parts` leaves where, with fake build tools
@@ -714,7 +714,20 @@ test-pack: deps
 # agent pipeline runs after its agents (the pin is the pipeline's: no agent changes it).
 lint: core-resolved core-pin lint-local
 
-lint-local: swiftlint ratchet warnings-list strings-check changelog-check scope-check release-parts-check no-comments pr-rules pipeline-check
+lint-local: format-check swiftlint ratchet warnings-list strings-check changelog-check scope-check release-parts-check no-comments pr-rules pipeline-check
+
+# One layout for all shipped code, the core's too: Xcode's own `swift format` with .swift-format, layout only, its other
+# rules off. `format` runs it twice: a second pass still moves a line now and then, a third none. When a new Xcode lays
+# code out otherwise, one commit has the result of `make format` and the baselines recorded anew, and says "Layout-only:
+# yes" in its message (the core's Scripts/check-ratchet.sh).
+FORMAT_ARGS := --recursive --parallel --configuration .swift-format Sources
+
+format:
+	swift format --in-place $(FORMAT_ARGS)
+	swift format --in-place $(FORMAT_ARGS)
+
+format-check:
+	@swift format lint --strict $(FORMAT_ARGS) || { echo "format-check: run \`make format\`" >&2; exit 1; }
 
 swiftlint:
 	"$(CORE)/Scripts/swiftlint.sh"
