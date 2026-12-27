@@ -10,6 +10,7 @@ enum TakenOverHarness {
         var app: TimeInterval
         var first: TimeInterval
         var next: TimeInterval
+        var meanwhile = false
     }
 
     @MainActor
@@ -33,6 +34,10 @@ enum TakenOverHarness {
                 let keys = [SwitchTaps.n, SwitchTaps.i, enter]
                 say("byShift", TakenOver(by: .shift, keys: keys, typed: "|ni\\r", from: .chinese, app: 0.1, first: 0.03, next: 0.03))
                 say("byLetter", TakenOver(by: .letter, keys: keys, typed: "|ni\\r", from: .chinese, app: 0.1, first: 0.02, next: 0.03))
+            case "tap-two-taken-meanwhile":
+                for (name, app, first, next) in [("250", 0.25, 0.1, 0.2), ("300", 0.3, 0.2, 0.16), ("300.unhurried", 0.3, 0.12, 0.25)] as [(String, TimeInterval, TimeInterval, TimeInterval)] {
+                    say(name, TakenOver(by: .shift, keys: word, typed: "nin|", app: app, first: first, next: next, meanwhile: true))
+                }
             default: exit(3)
             }
         }
@@ -53,6 +58,30 @@ enum TakenOverHarness {
             return false
         }
 
+        static func activatedMeanwhile() -> Bool {
+            let entries = log.order.split(separator: ",")
+            guard let activated = entries.firstIndex(of: "activated") else { return false }
+            let before = entries[..<activated]
+            return before.filter { $0 == "sent" }.count >= 2 && before.filter { $0 == "came" }.count < 2
+        }
+
+        static func activateOnceShiftIsReleased(_ other: TwoTypist) {
+            log.clear()
+            let box = MainThreadBox(other)
+            Thread {
+                while log.count("sent") < 2 { Thread.sleep(forTimeInterval: 0.001) }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        let controller = box.value.controller
+                        controller.passwordField = { false }
+                        controller.activateServer(KeyOrder.page)
+                        AllInOneIMEInputController.pointerOwner = nil
+                        log.add("activated")
+                    }
+                }
+            }.start()
+        }
+
         static func type(_ way: TakenOver, _ typist: TwoTypist, _ other: TwoTypist) -> String? {
             defer { for each in [typist, other] { each.controller.deactivateServer(KeyOrder.page) } }
             TwoControllers.begin(typist, other, TwoWay(activated: .beforeShift, last: "other", keys: way.keys, typed: way.typed, from: way.from))
@@ -63,7 +92,7 @@ enum TakenOverHarness {
             } else {
                 guard SwitchTaps.pressed(SwitchTaps.tap, handedOverAfter: 0.01), typist.controller.composer.inputLanguage != way.from else { return nil }
             }
-            other.activate()
+            if way.meanwhile { activateOnceShiftIsReleased(other) } else { other.activate() }
             AllInOneIMEInputController.pointerOwner = nil
             guard SwitchTaps.pressed(presses, handedOverAfter: way.app) else { return "keys are missing" }
             OffMain.pump(0.1)
@@ -76,7 +105,7 @@ enum TakenOverHarness {
                 var seen = Set<String>(), tries = 0
                 for _ in 0..<8 where tries < 2 {
                     guard let typed = type(way, typist, other) else { continue }
-                    guard straddles(way) || typed != way.typed else { continue }
+                    guard (straddles(way) && way.meanwhile == activatedMeanwhile()) || typed != way.typed else { continue }
                     seen.insert(typed)
                     tries += 1
                 }
