@@ -13,7 +13,7 @@ public struct LearnedSummary: Equatable, Sendable {
 
     public var withoutRows: String {
         keepsAnything
-            ? tr("没有单独列出的，只记着一些次数或对话里用的语言", "Nothing to list, only some counts or conversations' languages are kept")
+            ? tr("只记着一些次数或对话里用的语言", "Only some counts or conversations' languages are kept")
             : tr("还没有学到什么", "Nothing learned yet")
     }
 
