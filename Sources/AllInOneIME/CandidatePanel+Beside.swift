@@ -14,7 +14,10 @@ final class KeptCommandPanel {
     }()
     private(set) var isShown = false
 
+    private var caret = NSRect.zero
+
     var frame: NSRect? { isShown ? panel.frame : nil }
+    var kept: BesideLayout.Kept? { frame.map { BesideLayout.Kept(command: $0, caret: caret) } }
 
     func show(_ model: PanelModel, replacing old: CandidateView?, screenHeight: CGFloat?, appearance: NSAppearance?) {
         panel.appearance = appearance
@@ -27,7 +30,8 @@ final class KeptCommandPanel {
         panel.view.motionShown(true)
     }
 
-    func place(_ frame: NSRect, side: CandidatePanel.Side, alpha: CGFloat) {
+    func place(_ frame: NSRect, side: CandidatePanel.Side, caret: NSRect, alpha: CGFloat) {
+        self.caret = caret
         panel.view.side = side
         if panel.frame != frame {
             panel.setFrame(frame, display: true)
@@ -69,7 +73,7 @@ extension CandidatePanel {
     private func placeCommandPanel(at anchor: NSRect) {
         let kept = KeptCommandPanel.shared
         let (commandFrame, side) = placement(of: kept.panel.view, at: anchor)
-        kept.place(commandFrame, side: side, alpha: alphaValue)
+        kept.place(commandFrame, side: side, caret: Self.usable(anchor), alpha: alphaValue)
     }
 
     func placeBothPanels(at anchor: NSRect) {
@@ -97,7 +101,8 @@ extension CandidatePanel {
         guard view.model.commandPanel != nil, kept.isShown else { return placement(of: view, at: anchor) }
         let (command, side) = placement(of: kept.panel.view, at: anchor)
         let caret = Self.usable(anchor), visible = Self.screen(for: caret)?.visibleFrame ?? command
-        let list = BesideLayout.list(view.contentSize, beside: command, caret: caret, commandIsAboveCaret: side == .above, visible: visible)
+        let list = BesideLayout.list(view.contentSize, beside: BesideLayout.Kept(command: command, caret: caret),
+                                     commandIsAboveCaret: side == .above, visible: visible)
         return (list.frame, side)
     }
 

@@ -971,6 +971,24 @@ private enum LayoutChild {
         static func beside() {
             beside(at: high, "below the caret")
             beside(at: low, "above the caret")
+            besideNearTheBottom()
+        }
+
+        private static func besideNearTheBottom() {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
+            var command = column(["Add to Reminders"])
+            command.input = PanelModel.Input(text: "@reminder", caret: 9)
+            panel.show(command, anchor: high)
+            let anchor = NSRect(x: screen.minX + 40, y: screen.minY + panel.frame.height + 10, width: 1, height: 20)
+            panel.show(command, anchor: anchor)
+            expect(panel.frame.maxY <= anchor.minY, "near the bottom: the command just fits below the caret")
+            var list = column((1...9).map { "row \($0)" })
+            list.commandPanel = command
+            panel.show(list, anchor: anchor)
+            guard let stays = kept.frame else { return expect(false, "near the bottom: the command's panel is kept") }
+            expect(panel.frame.height > stays.height && (panel.frame.minY >= anchor.maxY || panel.frame.maxY <= anchor.minY),
+                   "near the bottom: the taller list leaves the caret's line clear: \(panel.frame) / \(anchor)")
+            panel.hide()
         }
 
         private static func inputLine(_ panel: CandidatePanel) -> CGFloat? {

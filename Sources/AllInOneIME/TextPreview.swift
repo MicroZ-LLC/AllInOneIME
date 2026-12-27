@@ -24,8 +24,8 @@ extension ImagePreview {
             return made.size
         }
         let frame: CGRect?
-        if let command = KeptCommandPanel.shared.frame {
-            frame = BesideLayout.preview(of: panel.frame, command: command, visible: screen.visibleFrame, size: measured)
+        if let kept = KeptCommandPanel.shared.kept {
+            frame = BesideLayout.preview(of: panel.frame, beside: kept, visible: screen.visibleFrame, size: measured)
         } else {
             frame = TextPreviewLayout.frame(panel: panel.frame, rowTop: row.maxY, visible: screen.visibleFrame, size: measured)
         }

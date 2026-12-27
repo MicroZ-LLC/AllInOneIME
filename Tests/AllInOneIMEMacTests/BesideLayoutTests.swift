@@ -7,7 +7,11 @@ struct BesideLayoutTests {
     static let size = CGSize(width: 320, height: 200)
 
     static func list(beside command: CGRect, above: Bool = false, size: CGSize = size) -> (frame: CGRect, edge: BesideLayout.Edge) {
-        BesideLayout.list(size, beside: command, caret: caret(of: command, above: above), commandIsAboveCaret: above, visible: screen)
+        BesideLayout.list(size, beside: kept(command, above: above), commandIsAboveCaret: above, visible: screen)
+    }
+
+    static func kept(_ command: CGRect, above: Bool = false) -> BesideLayout.Kept {
+        BesideLayout.Kept(command: command, caret: caret(of: command, above: above))
     }
 
     static func caret(of command: CGRect, above: Bool) -> CGRect {
@@ -22,6 +26,19 @@ struct BesideLayoutTests {
     @Test func besideACommandAboveTheCaretItsBottomIsLevelSoTheCaretsLineStaysClear() {
         let command = CGRect(x: 100, y: 504, width: 600, height: 90), placed = Self.list(beside: command, above: true)
         #expect(placed.edge == .right && placed.frame == CGRect(x: 708, y: 504, width: 320, height: 200), "\(placed)")
+    }
+
+    @Test func aListTallerThanTheRoomBesideTheCommandGoesAcrossTheCaretsLineNotOverIt() {
+        let low = CGRect(x: 100, y: 56, width: 600, height: 90), overIt = Self.list(beside: low)
+        #expect(overIt.edge == .right && overIt.frame.minY == Self.caret(of: low, above: false).maxY + 4, "\(overIt)")
+        let high = CGRect(x: 100, y: 780, width: 600, height: 90), underIt = Self.list(beside: high, above: true)
+        #expect(underIt.edge == .right && underIt.frame.maxY == Self.caret(of: high, above: true).minY - 4, "\(underIt)")
+    }
+
+    @Test func aPreviewGoesOverTheListWhenUnderItWouldCoverTheCaretsLine() {
+        let command = CGRect(x: 100, y: 204, width: 600, height: 90), list = Self.list(beside: command, above: true).frame
+        let placed = BesideLayout.preview(of: list, beside: Self.kept(command, above: true), visible: Self.screen) { _ in CGSize(width: 200, height: 100) }
+        #expect(placed?.minY == list.maxY + 8, "\(String(describing: placed))")
     }
 
     @Test func withNoRoomBesideOrUnderItIsOverTheCaretNotOnIt() {
@@ -48,12 +65,12 @@ struct BesideLayoutTests {
 
     @Test func aRowsPreviewIsUnderTheListNoWiderAndNeverOverTheCommand() throws {
         let command = CGRect(x: 100, y: 400, width: 600, height: 240), list = Self.list(beside: command).frame
-        let text = try #require(BesideLayout.preview(of: list, command: command, visible: Self.screen) { CGSize(width: $0 + 50, height: 120) })
+        let text = try #require(BesideLayout.preview(of: list, beside: Self.kept(command), visible: Self.screen) { CGSize(width: $0 + 50, height: 120) })
         #expect(text == CGRect(x: list.minX, y: list.minY - 128, width: list.width, height: 120), "\(text)")
-        let image = try #require(BesideLayout.image(CGSize(width: 616, height: 300), inset: 6, list: list, command: command, visible: Self.screen))
+        let image = try #require(BesideLayout.image(CGSize(width: 616, height: 300), inset: 6, list: list, beside: Self.kept(command), visible: Self.screen))
         #expect(image.image == CGSize(width: 308, height: 150) && image.frame.width == 320 && image.frame.maxY == list.minY - 8, "\(image)")
         let low = CGRect(x: 100, y: 0, width: 600, height: 60), lowList = CGRect(x: 100, y: 68, width: 320, height: 60)
-        let over = BesideLayout.preview(of: lowList, command: low, visible: Self.screen) { _ in CGSize(width: 200, height: 100) }
+        let over = BesideLayout.preview(of: lowList, beside: Self.kept(low), visible: Self.screen) { _ in CGSize(width: 200, height: 100) }
         #expect(over?.minY == 136, "no room under it: over it (\(String(describing: over)))")
         #expect(BesideLayout.direction(of: text, from: list) == "under the panel")
     }

@@ -2,15 +2,36 @@ import CoreGraphics
 
 public enum BesideLayout {
     public static let gap: CGFloat = 8
+    static let caretGap: CGFloat = 4
+
+    public struct Kept: Equatable, Sendable {
+        public var command: CGRect
+        public var caret: CGRect
+
+        public init(command: CGRect, caret: CGRect) {
+            (self.command, self.caret) = (command, caret)
+        }
+
+        func leavesCaretsLineClear(_ frame: CGRect) -> Bool {
+            frame.minY >= caret.maxY || frame.maxY <= caret.minY
+        }
+    }
 
     public enum Edge: Equatable, Sendable {
         case right, left, below, above
     }
 
-    public static func list(_ size: CGSize, beside command: CGRect, caret: CGRect, commandIsAboveCaret: Bool,
-                            visible: CGRect) -> (frame: CGRect, edge: Edge) {
-        let level = commandIsAboveCaret ? command.minY : command.maxY - size.height
-        let y = min(max(level, visible.minY), visible.maxY - size.height)
+    private static func level(_ height: CGFloat, with kept: Kept, commandIsAboveCaret: Bool, visible: CGRect) -> CGFloat {
+        let command = kept.command, caret = kept.caret
+        let level = min(max(commandIsAboveCaret ? command.minY : command.maxY - height, visible.minY), visible.maxY - height)
+        let across = commandIsAboveCaret ? caret.minY - caretGap - height : caret.maxY + caretGap
+        let covers = !kept.leavesCaretsLineClear(CGRect(x: 0, y: level, width: 1, height: height))
+        return covers && across >= visible.minY && across + height <= visible.maxY ? across : level
+    }
+
+    public static func list(_ size: CGSize, beside kept: Kept, commandIsAboveCaret: Bool, visible: CGRect) -> (frame: CGRect, edge: Edge) {
+        let command = kept.command, caret = kept.caret
+        let y = level(size.height, with: kept, commandIsAboveCaret: commandIsAboveCaret, visible: visible)
         let x = min(max(command.minX, visible.minX), visible.maxX - size.width)
         let below = min(command.minY, caret.minY) - gap - size.height, above = max(command.maxY, caret.maxY) + gap
         let fitsBelow = below >= visible.minY, fitsAbove = above + size.height <= visible.maxY
@@ -31,21 +52,22 @@ public enum BesideLayout {
         return preview.maxY <= list.minY ? "under the panel" : "over the panel"
     }
 
-    public static func preview(of list: CGRect, command: CGRect, visible: CGRect, size: (CGFloat) -> CGSize) -> CGRect? {
+    public static func preview(of list: CGRect, beside kept: Kept, visible: CGRect, size: (CGFloat) -> CGSize) -> CGRect? {
         let wanted = size(list.width)
         guard wanted.width > 0, wanted.height > 0 else { return nil }
         let size = CGSize(width: min(wanted.width, list.width), height: wanted.height)
         let under = CGRect(origin: CGPoint(x: list.minX, y: list.minY - gap - size.height), size: size)
         let over = CGRect(origin: CGPoint(x: list.minX, y: list.maxY + gap), size: size)
-        return [under, over].first { visible.contains($0) && !$0.intersects(command) }
+        let fitting = [under, over].filter { visible.contains($0) && !$0.intersects(kept.command) }
+        return fitting.first(where: kept.leavesCaretsLineClear) ?? fitting.first
     }
 
-    public static func image(_ size: CGSize, inset: CGFloat, list: CGRect, command: CGRect, visible: CGRect) -> (image: CGSize, frame: CGRect)? {
+    public static func image(_ size: CGSize, inset: CGFloat, list: CGRect, beside kept: Kept, visible: CGRect) -> (image: CGSize, frame: CGRect)? {
         let room = list.width - 2 * inset
         guard size.width > 0, size.height > 0, room > 0 else { return nil }
         let factor = min(1, room / size.width)
         let image = CGSize(width: max((size.width * factor).rounded(.down), 1), height: max((size.height * factor).rounded(), 1))
         let outer = CGSize(width: image.width + 2 * inset, height: image.height + 2 * inset)
-        return preview(of: list, command: command, visible: visible) { _ in outer }.map { (image, $0) }
+        return preview(of: list, beside: kept, visible: visible) { _ in outer }.map { (image, $0) }
     }
 }

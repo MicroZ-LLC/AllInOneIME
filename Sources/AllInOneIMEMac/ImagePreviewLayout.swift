@@ -14,11 +14,11 @@ public enum ImagePreviewLayout {
         public var chosen: Int?
         public var visible: CGRect
         public var scale: CGFloat
-        public var command: CGRect?
+        public var kept: BesideLayout.Kept?
 
-        public init(frame: CGRect, hovered: Int?, chosen: Int?, visible: CGRect, scale: CGFloat, command: CGRect? = nil) {
+        public init(frame: CGRect, hovered: Int?, chosen: Int?, visible: CGRect, scale: CGFloat, kept: BesideLayout.Kept? = nil) {
             (self.frame, self.hovered, self.chosen, self.visible, self.scale) = (frame, hovered, chosen, visible, scale)
-            self.command = command
+            self.kept = kept
         }
     }
 
@@ -45,7 +45,7 @@ public enum ImagePreviewLayout {
         guard let panel, let index = row(hovered: panel.hovered, chosen: panel.chosen, isImage: { image($0) != nil }),
               let row = image(index) else { return nil }
         let size = Self.size(pixels: row.pixels, scale: panel.scale)
-        let placed = panel.command.map { BesideLayout.image(size, inset: inset, list: panel.frame, command: $0, visible: panel.visible) }
+        let placed = panel.kept.map { BesideLayout.image(size, inset: inset, list: panel.frame, beside: $0, visible: panel.visible) }
             ?? frame(image: size, inset: inset, panel: panel.frame, rowTop: row.top, visible: panel.visible)
         return placed.map { Shown(row: index, imageSize: $0.image, frame: $0.frame) }
     }
