@@ -36,8 +36,8 @@ extension ImagePreview {
         let appearing = shown == nil && textShown == nil
         (shown, textShown) = (nil, (index, frame))
         view.show(text: text)
-        tell("row \(index + 1) of \(count): text, \(text.fitted.lines) lines drawn\(text.fitted.cut ? ", cut" : ""), on the panel's "
-             + "\(frame.minX >= panel.frame.maxX ? "right" : "left") at \(Int(frame.width)) × \(Int(frame.height)) pt")
+        tell("row \(index + 1) of \(count): text, \(text.fitted.lines) lines drawn\(text.fitted.cut ? ", cut" : ""), "
+             + "\(BesideLayout.direction(of: frame, from: panel.frame)) at \(Int(frame.width)) × \(Int(frame.height)) pt")
         place(frame, beside: panel, appearing: appearing)
     }
 

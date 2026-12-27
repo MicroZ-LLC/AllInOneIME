@@ -100,8 +100,8 @@ final class CandidatePanel: NSPanel {
         pendingHide?.cancel()
         pendingHide = nil
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
-        view.minimumWidth = keptWidth(for: model, appearing: appearing)
         let opensBeside = keepCommandPanel(model, anchor: anchor, appearing: appearing)
+        view.minimumWidth = keptWidth(for: model, appearing: appearing)
         view.model = model
         view.motionShown(true)
         let (nextFrame, side) = placement(at: anchor)
@@ -159,7 +159,7 @@ final class CandidatePanel: NSPanel {
     func shows(_ model: PanelModel, anchor: NSRect) -> Bool {
         guard isShowing, view.model == model else { return false }
         let (nextFrame, side) = placement(at: anchor)
-        return frame == nextFrame && view.side == side
+        return frame == nextFrame && view.side == side && commandPanelStays(at: anchor)
     }
 
     func hide() {
@@ -216,9 +216,7 @@ final class CandidatePanel: NSPanel {
     private func moveOntoScreen() {
         guard let anchor = placed?.anchor, !NSScreen.screens.isEmpty, !NSScreen.screens.contains(where: { $0.frame.intersects(frame) }) else { return }
         Self.log.notice("candidate box on no screen: placed again for its caret")
-        let next = placement(at: anchor)
-        view.side = next.side
-        setFrame(next.frame, display: true)
+        placeBothPanels(at: anchor)
     }
 
     private func resurface() {
@@ -512,6 +510,7 @@ final class CandidateView: NSView {
     var minimumWidth: CGFloat = 0 {
         didSet { if minimumWidth != oldValue, ceil(max(naturalWidth, minimumWidth)) != contentSize.width { relayout() } }
     }
+    var keptFooter: Bool? { didSet { if keptFooter != oldValue { relayout() } } }
     private var naturalWidth: CGFloat = 0
     var rowsShift: CGFloat = 0
     var rowsClip: NSRect?
@@ -700,7 +699,7 @@ final class CandidateView: NSView {
         contentSize = NSSize(width: ceil(width), height: min(ceil(y + p), ceil(y + p) - overflow))
         updateMotion()
         needsDisplay = true
-        let location = window.flatMap { $0.isVisible ? convert($0.mouseLocationOutsideOfEventStream, from: nil) : nil }
+        let location = window.flatMap { $0.isVisible && keptFooter == nil ? convert($0.mouseLocationOutsideOfEventStream, from: nil) : nil }
         (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (location.flatMap { row(at: $0) }, location.flatMap(chipPart(at:)),
                                                   location.flatMap(handoffTarget(at:)), location.map(isOnSettings) ?? false)
     }
@@ -954,6 +953,7 @@ final class CandidateView: NSView {
     }
 
     private func hover(_ event: NSEvent) {
+        guard keptFooter == nil else { return }
         let point = convert(event.locationInWindow, from: nil)
         (hovered, hoveredChip, hoveredHandoff, hoveredSettings) = (row(at: point), chipPart(at: point), handoffTarget(at: point), isOnSettings(point))
     }

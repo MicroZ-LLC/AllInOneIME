@@ -7,12 +7,26 @@ struct BesideLayoutTests {
     static let size = CGSize(width: 320, height: 200)
 
     static func list(beside command: CGRect, above: Bool = false, size: CGSize = size) -> (frame: CGRect, edge: BesideLayout.Edge) {
-        BesideLayout.list(size, beside: command, commandIsAboveCaret: above, visible: screen)
+        BesideLayout.list(size, beside: command, caret: caret(of: command, above: above), commandIsAboveCaret: above, visible: screen)
+    }
+
+    static func caret(of command: CGRect, above: Bool) -> CGRect {
+        CGRect(x: command.minX + 20, y: above ? command.minY - 24 : command.maxY + 4, width: 1, height: 20)
     }
 
     @Test func itStandsOnTheRightTheTopsLevel() {
         let command = CGRect(x: 100, y: 400, width: 600, height: 240), placed = Self.list(beside: command)
         #expect(placed.edge == .right && placed.frame == CGRect(x: 708, y: 440, width: 320, height: 200), "\(placed)")
+    }
+
+    @Test func besideACommandAboveTheCaretItsBottomIsLevelSoTheCaretsLineStaysClear() {
+        let command = CGRect(x: 100, y: 504, width: 600, height: 90), placed = Self.list(beside: command, above: true)
+        #expect(placed.edge == .right && placed.frame == CGRect(x: 708, y: 504, width: 320, height: 200), "\(placed)")
+    }
+
+    @Test func withNoRoomBesideOrUnderItIsOverTheCaretNotOnIt() {
+        let command = CGRect(x: 250, y: 100, width: 950, height: 200), placed = Self.list(beside: command)
+        #expect(placed.edge == .above && placed.frame.minY == Self.caret(of: command, above: false).maxY + 8, "\(placed)")
     }
 
     @Test func withoutRoomOnTheRightItStandsOnTheLeft() {
@@ -41,5 +55,6 @@ struct BesideLayoutTests {
         let low = CGRect(x: 100, y: 0, width: 600, height: 60), lowList = CGRect(x: 100, y: 68, width: 320, height: 60)
         let over = BesideLayout.preview(of: lowList, command: low, visible: Self.screen) { _ in CGSize(width: 200, height: 100) }
         #expect(over?.minY == 136, "no room under it: over it (\(String(describing: over)))")
+        #expect(BesideLayout.direction(of: text, from: list) == "under the panel")
     }
 }

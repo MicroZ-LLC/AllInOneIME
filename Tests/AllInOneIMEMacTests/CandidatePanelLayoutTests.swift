@@ -969,34 +969,43 @@ private enum LayoutChild {
 
     extension Layout {
         static func beside() {
-            let panel = CandidatePanel(), kept = KeptCommandPanel.shared, anchor = high
+            beside(at: high, "below the caret")
+            beside(at: low, "above the caret")
+        }
+
+        private static func inputLine(_ panel: CandidatePanel) -> CGFloat? {
+            panel.view.inputFrame.map { panel.frame.maxY - $0.minY }
+        }
+
+        private static func beside(at anchor: NSRect, _ place: String) {
+            let panel = CandidatePanel(), kept = KeptCommandPanel.shared
             var command = column(["Add to Reminders", "Translate"])
             command.input = PanelModel.Input(text: "@reminder tomorrow at 3", caret: 23)
             panel.show(command, anchor: anchor)
-            let alone = panel.frame
-            expect(!kept.isShown, "no list: one panel")
+            let alone = panel.frame, line = inputLine(panel)
+            expect(!kept.isShown && line != nil, "\(place), no list: one panel")
 
             var quiet = command
             (quiet.highlighted, quiet.footer) = (nil, "")
             var list = column(["gamma", "beta"])
             list.commandPanel = quiet
             panel.show(list, anchor: anchor)
-            guard let stays = kept.frame else { return expect(false, "the command's panel is kept") }
-            expect(kept.panel.isVisible && kept.panel.view.model.input == command.input, "what was typed is still shown")
-            expect(stays.minX == alone.minX && stays.maxY == alone.maxY && stays.width == alone.width, "it didn't move: \(stays) / \(alone)")
-            expect(!panel.frame.intersects(stays), "the list isn't over it: \(panel.frame) / \(stays)")
-            expect(panel.view.model.rows.map(\.text) == ["gamma", "beta"], "the panel with the keys is the list")
+            guard let stays = kept.frame else { return expect(false, "\(place): the command's panel is kept") }
+            expect(kept.panel.isVisible && kept.panel.view.model.input == command.input, "\(place): what was typed is still shown")
+            expect(stays == alone && inputLine(kept.panel) == line, "\(place): it didn't move: \(stays) / \(alone)")
+            expect(!panel.frame.intersects(stays) && !panel.frame.intersects(anchor), "\(place): the list covers neither: \(panel.frame) / \(stays)")
+            expect(panel.view.model.rows.map(\.text) == ["gamma", "beta"], "\(place): the panel with the keys is the list")
             let first = panel.frame
             list.highlighted = 1
             panel.show(list, anchor: anchor)
-            expect(panel.frame == first && kept.frame == stays, "choosing a row moves neither")
-            expect(panel.shows(list, anchor: anchor), "shown as it would be shown again")
+            expect(panel.frame == first && kept.frame == stays, "\(place): choosing a row moves neither")
+            expect(panel.shows(list, anchor: anchor), "\(place): shown as it would be shown again")
 
             panel.show(command, anchor: anchor)
-            expect(!kept.isShown && !kept.panel.isVisible && panel.frame == alone, "closed: the command where it was: \(panel.frame) / \(alone)")
+            expect(!kept.isShown && !kept.panel.isVisible && panel.frame == alone, "\(place), closed: the command where it was: \(panel.frame) / \(alone)")
             panel.show(list, anchor: anchor)
             panel.hide()
-            expect(!kept.isShown && !kept.panel.isVisible, "hidden: both go")
+            expect(!kept.isShown && !kept.panel.isVisible, "\(place), hidden: both go")
         }
     }
 

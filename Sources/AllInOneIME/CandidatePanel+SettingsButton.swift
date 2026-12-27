@@ -8,9 +8,11 @@ extension CandidateView {
         static let gap: CGFloat = 8
     }
 
-    var showsSettingsButton: Bool { model.showsSettings && model.chat == nil }
+    var showsSettingsButton: Bool { model.showsSettings && model.chat == nil && keptFooter == nil }
 
-    var showsFooter: Bool {
+    var showsFooter: Bool { keptFooter == true || hasFooterContent }
+
+    var hasFooterContent: Bool {
         showsSettingsButton || !model.footer.isEmpty || !model.hints.isEmpty || model.note != nil || model.detail != nil
     }
 

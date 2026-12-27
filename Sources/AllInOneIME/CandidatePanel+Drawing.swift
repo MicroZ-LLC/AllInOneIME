@@ -147,6 +147,7 @@ extension CandidateView {
     }
 
     func drawFooter(dark: Bool) {
+        guard hasFooterContent else { return }
         let inset = Metrics.padding + Metrics.rowInsetX
         Self.hairline(y: footerY, from: inset, to: bounds.width - inset)
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2

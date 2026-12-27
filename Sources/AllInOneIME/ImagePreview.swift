@@ -80,8 +80,8 @@ final class ImagePreview {
         (shown, textShown) = ((next, file), nil)
         let side = max(next.imageSize.width, next.imageSize.height) * screen.backingScaleFactor
         let key = ImagePreviewImages.Key(file: file, pixels: Int(side.rounded(.up)))
-        tell("row \(next.row + 1) of \(model.rows.count): kept image found, on the panel's "
-             + "\(next.frame.minX >= panel.frame.maxX ? "right" : "left") at \(Int(next.imageSize.width)) × \(Int(next.imageSize.height)) pt")
+        tell("row \(next.row + 1) of \(model.rows.count): kept image found, "
+             + "\(BesideLayout.direction(of: next.frame, from: panel.frame)) at \(Int(next.imageSize.width)) × \(Int(next.imageSize.height)) pt")
         if view.decoded != key {
             let asked = CACurrentMediaTime()
             let decoded: @MainActor @Sendable (CGImage) -> Void = { [weak self] image in

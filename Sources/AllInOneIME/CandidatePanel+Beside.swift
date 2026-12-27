@@ -16,10 +16,13 @@ final class KeptCommandPanel {
 
     var frame: NSRect? { isShown ? panel.frame : nil }
 
-    func show(_ model: PanelModel, width: CGFloat, screenHeight: CGFloat?, appearance: NSAppearance?) {
+    func show(_ model: PanelModel, replacing old: CandidateView?, screenHeight: CGFloat?, appearance: NSAppearance?) {
         panel.appearance = appearance
         panel.view.screenHeight = screenHeight
-        if !isShown { panel.view.minimumWidth = width }
+        if !isShown {
+            panel.view.minimumWidth = old?.contentSize.width ?? 0
+            panel.view.keptFooter = old?.showsFooter ?? true
+        }
         panel.view.model = model
         panel.view.motionShown(true)
     }
@@ -39,6 +42,7 @@ final class KeptCommandPanel {
         guard isShown else { return }
         isShown = false
         panel.view.panelHidden()
+        _ = CandidateView.chatLook?.mouse(panel.view, nil)
         panel.view.motionShown(false)
         panel.view.minimumWidth = 0
         panel.orderOut(nil)
@@ -54,12 +58,31 @@ extension CandidatePanel {
     }
 
     func keepCommandPanel(_ model: PanelModel, anchor: NSRect, appearing: Bool) -> Bool {
-        guard let command = model.commandPanel else { return false }
+        guard var command = model.commandPanel else { return false }
+        if command.detail == model.detail { command.detail = nil }
         let kept = KeptCommandPanel.shared, opens = !kept.isShown
-        kept.show(command, width: appearing ? 0 : frame.width, screenHeight: Self.screen(for: anchor)?.visibleFrame.height, appearance: appearance)
-        let (frame, side) = placement(of: kept.panel.view, at: anchor)
-        kept.place(frame, side: side, alpha: alphaValue)
+        kept.show(command, replacing: appearing ? nil : view, screenHeight: Self.screen(for: anchor)?.visibleFrame.height, appearance: appearance)
+        placeCommandPanel(at: anchor)
         return opens
+    }
+
+    private func placeCommandPanel(at anchor: NSRect) {
+        let kept = KeptCommandPanel.shared
+        let (commandFrame, side) = placement(of: kept.panel.view, at: anchor)
+        kept.place(commandFrame, side: side, alpha: alphaValue)
+    }
+
+    func placeBothPanels(at anchor: NSRect) {
+        let (nextFrame, side) = placement(at: anchor)
+        if KeptCommandPanel.shared.isShown { placeCommandPanel(at: anchor) }
+        view.side = side
+        setFrame(nextFrame, display: true)
+    }
+
+    func commandPanelStays(at anchor: NSRect) -> Bool {
+        let kept = KeptCommandPanel.shared
+        guard let shown = kept.frame else { return true }
+        return shown == placement(of: kept.panel.view, at: anchor).frame
     }
 
     func settleCommandPanel(opened: Bool) {
@@ -73,8 +96,9 @@ extension CandidatePanel {
         let kept = KeptCommandPanel.shared
         guard view.model.commandPanel != nil, kept.isShown else { return placement(of: view, at: anchor) }
         let (command, side) = placement(of: kept.panel.view, at: anchor)
-        let visible = Self.screen(for: Self.usable(anchor))?.visibleFrame ?? command
-        return (BesideLayout.list(view.contentSize, beside: command, commandIsAboveCaret: side == .above, visible: visible).frame, side)
+        let caret = Self.usable(anchor), visible = Self.screen(for: caret)?.visibleFrame ?? command
+        let list = BesideLayout.list(view.contentSize, beside: command, caret: caret, commandIsAboveCaret: side == .above, visible: visible)
+        return (list.frame, side)
     }
 
     private func placement(of view: CandidateView, at anchor: NSRect) -> (frame: NSRect, side: Side) {
