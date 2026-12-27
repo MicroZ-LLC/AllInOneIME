@@ -48,6 +48,12 @@ public struct KeyTapState: Sendable {
 
     public init() {}
 
+    public mutating func handOff(wantsKeys: Bool) {
+        guard attached else { return attach(wantsKeys: wantsKeys) }
+        (self.wantsKeys, suggestionOnly) = (wantsKeys, false)
+        focusMayMove()
+    }
+
     public mutating func attach(wantsKeys: Bool = false) {
         generation &+= 1
         attached = true

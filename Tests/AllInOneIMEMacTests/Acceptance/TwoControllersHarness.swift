@@ -62,7 +62,7 @@ enum TwoControllersHarness {
             case "tap-two-doubled-english": doubled([n, n, i], "|nni", from: .chinese)
             case "tap-two-other-in-chinese":
                 say("beforeShift.other", TwoWay(activated: .beforeShift, last: "other", keys: [n, n, i], typed: "|nni", from: .chinese, otherIn: .chinese, pause: 1.2))
-            default: exit(3)
+            default: TakeOvers.run(way)
             }
         }
 
