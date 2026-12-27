@@ -39,10 +39,10 @@ struct MagicKeyBurstBrush {
         context.saveGState()
         context.clip(to: area)
         if palette.dark { context.setBlendMode(.plusLighter) }
-        context.setAlpha(min(1, strength))
         context.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
+        if palette.dark { context.setBlendMode(.plusLighter) }
         for line in Self.ringLines {
-            context.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: line.strength))
+            context.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: min(1, strength * line.strength)))
             context.setLineWidth(line.width * ring.thickness)
             context.addPath(outline)
             context.strokePath()
@@ -105,7 +105,7 @@ enum MagicKeyBeamPicture {
     private static var made: [Bool: CGImage] = [:]
 
     static func of(dark: Bool) -> CGImage? {
-        if made[dark] == nil { made[dark] = PanelLightPictures.wideBeam(on: dark ? .dark : .light) }
+        if made[dark] == nil { made[dark] = PanelLightPictures.wideBeam(near: MagicKeyPalette.RGB(hex: dark ? 0xF2EFFF : 0x8072EE), far: MagicKeyPalette.RGB(hex: dark ? 0x827AE4 : 0x8072EE)) }
         return made[dark]
     }
 }

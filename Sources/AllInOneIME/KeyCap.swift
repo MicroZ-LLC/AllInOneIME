@@ -17,6 +17,7 @@ struct KeyCap: View, Animatable {
     @Environment(\.keyDrops) private var drops
     @Environment(\.keyIndex) private var index
     @Environment(\.keyChangesInBurst) private var changesInBurst
+    @Environment(\.isLightOnWords) private var isLightOnWords
 
     static let chosenDepth: CGFloat = 1.5
     static let ring = (width: CGFloat(2), gap: CGFloat(1))
@@ -91,6 +92,7 @@ struct KeyCap: View, Animatable {
             }
         }
         .offset(y: down + drop)
+        .opacity(isLightOnWords ? 0 : 1)
         .animation(.spring(response: 0.18, dampingFraction: 0.8), value: symbol)
     }
 
@@ -266,7 +268,16 @@ private struct KeyChangesInBurst: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct IsLightOnWords: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var isLightOnWords: Bool {
+        get { self[IsLightOnWords.self] }
+        set { self[IsLightOnWords.self] = newValue }
+    }
+
     var keyChangesInBurst: Bool {
         get { self[KeyChangesInBurst.self] }
         set { self[KeyChangesInBurst.self] = newValue }

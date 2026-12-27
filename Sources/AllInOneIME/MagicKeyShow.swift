@@ -26,7 +26,7 @@ final class MagicKeyShow: ObservableObject {
     @Published private(set) var moment: MagicKeyBurst.Moment?
     private(set) lazy var anchor = NSView()
     private(set) lazy var row = MagicKeyRowLight()
-    private var last: MagicKeyBurst.Effect?
+    private static var last: MagicKeyBurst.Effect?
     private var view: MagicKeyBurstView?
 
     func play(_ face: MagicKeyFace) { play(from: face, to: face) }
@@ -34,12 +34,12 @@ final class MagicKeyShow: ObservableObject {
     func play(from old: MagicKeyFace, to new: MagicKeyFace) {
         guard let window = anchor.window, window.isVisible else { return }
         let scale = window.backingScaleFactor
-        let effect = MagicKeyBurst.Effect.next(after: last), keys = new.keys(displayScale: scale)
+        let effect = MagicKeyBurst.Effect.next(after: Self.last), keys = new.keys(displayScale: scale)
         let width = (keys.last?.cap.maxX ?? 0) + MagicKeyLayout.platePadding
         let burst = MagicKeyBurst(from: old.keys(displayScale: scale), to: keys, changed: old != new,
                                   calm: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, effect: effect,
                                   reach: row.reach(besidePlateOf: width))
-        last = effect
+        Self.last = effect
         let dark = anchor.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let view = self.view ?? MagicKeyBurstView(over: anchor, row: row, dark: dark) { [weak self] moment in
             self?.moment = moment
@@ -71,11 +71,17 @@ struct MagicKeyWords<Words: View>: View {
 
     var body: some View {
         words.overlay {
-            if let sweep = show.moment?.sweep {
+            if let sweeps = show.moment?.sweeps, !sweeps.isEmpty {
                 GeometryReader { place in
                     Color.magicKey(MagicKeyPalette.litText)
-                        .mask { words }
-                        .mask { light(sweep, before: place.frame(in: .named(MagicKeyRowSpace.name)).minX, width: place.size.width) }
+                        .mask { words.environment(\.isLightOnWords, true) }
+                        .mask {
+                            ZStack {
+                                ForEach(sweeps.indices, id: \.self) { index in
+                                    light(sweeps[index], before: place.frame(in: .named(MagicKeyRowSpace.name)).minX, width: place.size.width)
+                                }
+                            }
+                        }
                         .shadow(color: scheme == .dark ? Color.magicKey(MagicKeyPalette.litTextGlow) : .clear, radius: 4)
                 }
                 .allowsHitTesting(false)

@@ -105,6 +105,16 @@ struct MagicKeyBurstTests {
         #expect(burst.sweep(at: 0.9) != nil)
     }
 
+    @MainActor @Test func aReplacedRunsLightOnTheWordsFadesAway() throws {
+        let wave = Self.burst(effect: .wave), replaced = MagicKeyBurstRun(burst: wave, startedAt: 0, replacedAt: 0.5)
+        let next = MagicKeyBurstRun(burst: Self.burst(), startedAt: 0.5)
+        func brightest(_ time: Double) -> Double {
+            MagicKeyBurstView.sweeps(of: [replaced, next], at: time).flatMap(\.stops).map(\.strength).max() ?? 0
+        }
+        let before = try #require(wave.sweep(at: 0.5)?.stops.map(\.strength).max())
+        #expect(brightest(0.5) == before && brightest(0.58) > 0.2 && brightest(0.58) < before * 0.7 && brightest(0.66) < 0.01)
+    }
+
     @MainActor @Test(arguments: [true, false]) func theRowIsLitByTheWaveAndTheBeamOnly(dark: Bool) throws {
         let size = CGSize(width: 640, height: 100), row = MagicKeyRowLight(frame: CGRect(origin: .zero, size: size))
         for effect in MagicKeyBurst.Effect.allCases {

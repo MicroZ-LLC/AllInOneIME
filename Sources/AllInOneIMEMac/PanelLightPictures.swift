@@ -30,12 +30,15 @@ struct PanelLightPictures: @unchecked Sendable {
         }
     }
 
-    static func wideBeam(on ground: PanelLight.Ground) -> CGImage? {
-        let light = PanelBeam()
+    static func wideBeam(near: PanelLight.RGB, far: PanelLight.RGB) -> CGImage? {
+        let grain = PanelBeam()
         return picture(Int(PanelBeam.length), Int(PanelBeam.height)) { column, row in
-            let x = Double(column) + 0.5, along = x / PanelBeam.length
-            let brightness = light.brightness(x: x, y: Double(row) + 0.5 - PanelBeam.height / 2) * 1.8 / (1 - along)
-            return (blend(ground.near, ground.far, along), min(brightness, 1))
+            let x = Double(column) + 0.5, y = Double(row) + 0.5 - PanelBeam.height / 2, along = x / PanelBeam.length
+            let half = 20 + 44 * pow(along, 0.72)
+            let inside = 1 / (1 + exp((abs(y) / half - 1) / ((0.24 + 0.5 * along.squareRoot()) * 0.32)))
+            let streak = 0.72 + 0.3 * grain.noise(y / (half + 10) * 7 + 40, along * 2.2 + 5) + 0.3 * exp(-y * y / 160)
+            let cloud = 0.76 + 0.48 * grain.noise(x / 31 + 9, y / 17 + 20)
+            return (blend(near, far, along), min(inside * pow(1 - along, 1.1) * streak * cloud, 1))
         }
     }
 

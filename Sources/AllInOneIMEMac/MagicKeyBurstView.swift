@@ -73,9 +73,14 @@ public final class MagicKeyBurstView: NSView {
         runs.removeAll { $0.isOver(at: now) }
         guard let current = runs.last, current.replacedAt == nil, let anchor, let content = superview, anchor.window === window else { return stop() }
         frame = anchor.convert(anchor.bounds, to: content).insetBy(dx: -Self.room, dy: -Self.room)
-        changed(current.burst.moment(at: current.played(at: now)))
+        let played = current.played(at: now)
+        changed(MagicKeyBurst.Moment(drops: current.burst.new.indices.map { current.burst.drop($0, at: played) }, sweeps: Self.sweeps(of: runs, at: now)))
         row?.show(runs, at: now, around: anchor, palette: palette)
         needsDisplay = true
+    }
+
+    static func sweeps(of runs: [MagicKeyBurstRun], at time: Double) -> [MagicKeyBurst.Sweep] {
+        runs.compactMap { run in run.burst.sweep(at: run.played(at: time))?.dimmed(to: run.strength(at: time)) }
     }
 
     override public func draw(_ dirtyRect: NSRect) {

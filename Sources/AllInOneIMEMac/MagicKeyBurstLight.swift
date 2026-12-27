@@ -4,7 +4,7 @@ import Foundation
 extension MagicKeyBurst {
     public struct Moment {
         public var drops: [CGFloat]
-        public var sweep: Sweep?
+        public var sweeps: [Sweep]
     }
 
     public struct Sweep {
@@ -15,6 +15,10 @@ extension MagicKeyBurst {
 
         public var front: CGFloat
         public var stops: [Stop]
+
+        func dimmed(to strength: Double) -> Sweep {
+            Sweep(front: front, stops: stops.map { Stop(offset: $0.offset, strength: $0.strength * strength) })
+        }
     }
 
     struct Beam {
@@ -24,8 +28,6 @@ extension MagicKeyBurst {
 
     private static let beamLeaves = 0.2
     private static let waves: [(delay: Double, strength: Double)] = [(0, 1), (0.13, 0.6), (0.29, 0.35)]
-
-    func moment(at time: Double) -> Moment { Moment(drops: new.indices.map { drop($0, at: time) }, sweep: sweep(at: time)) }
 
     func leavingLegend(at time: Double) -> Glimpse {
         Glimpse(opacity: changed ? 1 - Ease.inOut((time - 0.04) / 0.2) : 0, scale: CGFloat(1 + 0.5 * Ease.inOut(time / 0.24)))

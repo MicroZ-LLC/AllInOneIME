@@ -115,7 +115,7 @@ public struct PanelBeam: Sendable {
         return inside * pow(1 - along, 2.1) * 0.56 * streak * cloud
     }
 
-    private func noise(_ x: Double, _ y: Double) -> Double {
+    func noise(_ x: Double, _ y: Double) -> Double {
         let column = Int(x.rounded(.down)), row = Int(y.rounded(.down))
         let right = Self.eased(x - Double(column)), down = Self.eased(y - Double(row))
         let top = value(column, row) * (1 - right) + value(column + 1, row) * right
