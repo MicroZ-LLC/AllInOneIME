@@ -13,7 +13,7 @@ public struct IconLook: Equatable, Sendable {
     public let edge: Layer
     public let ink: RGB
 
-    public static let cornerShare = 0.27
+    public static let cornerShare = 0.23
     public static let symbolShare = 0.5
     public static let pictureShare = 0.68
     public static let emojiShare = 0.6
@@ -21,7 +21,7 @@ public struct IconLook: Equatable, Sendable {
     static let contrast = 3.0
     static let glow = RGB(hex: 0xE4E1FF)
     static let glowShare = 0.22
-    static let restingLightPanel = 0.96
+    static let restingLightPanel = 0.98
 
     public init(_ color: IconToken.Color, dark: Bool, on backgrounds: [RGB], strong: Bool = false) {
         self.init(color, dark: dark, ground: Self.glass(dark: dark), on: backgrounds, strong: strong)
