@@ -25,7 +25,7 @@ extension SettingsView {
     }
 
     private func scriptsSection(matching query: String) -> some View {
-        BlockSection { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
+        BlockSection { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, help: SettingsView.scriptsHelp, shown: model.spot) }
             .disabled(!model.canSave)
     }
 
@@ -74,14 +74,15 @@ struct FormInPage: ViewModifier {
 
 struct CommandsHeader: View {
     let spot: SettingsSpot
+    let help: FeatureHelp
     let shown: SettingsSpot?
 
-    init(_ spot: SettingsSpot, shown: SettingsSpot?) { (self.spot, self.shown) = (spot, shown) }
+    init(_ spot: SettingsSpot, help: FeatureHelp, shown: SettingsSpot?) { (self.spot, self.help, self.shown) = (spot, help, shown) }
 
     var body: some View {
         HStack(spacing: 2) {
             Text(spot.title).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
-            HelpMark(help: SettingsView.scriptsHelp)
+            HelpMark(help: help)
         }
         .settingsRow(spot, shown: shown)
     }

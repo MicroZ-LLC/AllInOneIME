@@ -65,7 +65,7 @@ struct MagicKeyCard: View {
     private var card: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: MagicKeyLayout.cardGap + 4) {
-                bigKey.fixedSize().background { MagicKeyBeam(keySize: MagicKeyLayout.cardKeyHeight) }
+                bigKey.fixedSize().background { MagicKeyBeam() }
                 summary
             }
             if let chord, case let .taken(takers)? = status.check { taken(chord, takers) }
@@ -110,7 +110,7 @@ struct MagicKeyCard: View {
         }
         let spoken = MagicKeyText.cardTakenOff(chord: chord, takers: takers, language: language)
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.magicKey(MagicKeyPalette.warning)).accessibilityHidden(true)
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
             ChordInlineText.text(line, fontSize: size).foregroundStyle(.primary)
         }
         .font(.callout)
@@ -120,7 +120,6 @@ struct MagicKeyCard: View {
 }
 
 struct MagicKeyBeam: View {
-    let keySize: CGFloat
     @Environment(\.colorScheme) private var scheme
 
     private static let radius: CGFloat = 320
