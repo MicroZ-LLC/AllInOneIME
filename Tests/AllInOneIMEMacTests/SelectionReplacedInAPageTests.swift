@@ -77,10 +77,10 @@ struct SelectionReplacedInAPageTests {
         #expect(report["undoSteps"] == "1", "undone word by word: \(report)")
     }
 
-    @Test(arguments: ["late", "blankfirst"])
-    func theCaretComesAfterLines(_ way: String) throws {
+    @Test(arguments: [("late", "ok if a {|    b||}x"), ("blankfirst", "|abcx"), ("shortlines", "ok a||bx"), ("shortest", "ok |ax")])
+    func theCaretComesAfterLines(_ way: String, _ typedOn: String) throws {
         let report = try ControllerOffMainChild.run("replace-\(way)")
-        #expect(report["typedOn"] == (way == "late" ? "ok if a {|    b||}x" : "|abcx"), "\(report)")
+        #expect(report["typedOn"] == typedOn, "\(report)")
     }
 
     @Test func textWithLineBreaksIsNeverOneChangeInAnAppWithATerminal() throws {
@@ -257,6 +257,8 @@ enum SelectionReplacedHarness {
             if name == "caretmark" { return caretMark() }
             if name == "late" { return lines("com.tinyspeck.slackmacgap", marking: false, readsLate: true) }
             if name == "blankfirst" { return lines("com.tinyspeck.slackmacgap", marking: false, "\nabc", before: "") }
+            if name == "shortlines" { return lines("com.tinyspeck.slackmacgap", marking: false, "a\n\nb") }
+            if name == "shortest" { return lines("com.tinyspeck.slackmacgap", marking: false, "\na") }
             if name == "pressed" { return lines("com.tinyspeck.slackmacgap", marking: false, pressed: true) }
             if let app = after("lines-key-", name) { return lines(app, marking: true) }
             if let app = after("lines-click-", name) { return lines(app, marking: false) }

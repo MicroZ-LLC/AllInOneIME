@@ -56,8 +56,8 @@ enum LinesCaret {
             guard let focused = access.focused(app, wakesTree) else { continue }
             guard focused == field else { return hasMoved ? .moved : .fieldLeft }
             guard let told = access.told(field), told.selectedLength == 0 else { continue }
-            let wasReadLate = told == before && look >= looksUntilTheInsertIsSeen
-            switch wasReadLate ? placeByText(of: inserted, told) : place(of: inserted, at: before.caret, told) {
+            guard told != before || look >= looksUntilTheInsertIsSeen else { continue }
+            switch told == before ? placeByText(of: inserted, told) : place(of: inserted, at: before.caret, told) {
             case .unknown: continue
             case .after: return hasMoved ? .moved : .notShort
             case let .short(end):
@@ -73,9 +73,9 @@ enum LinesCaret {
     static func place(of inserted: String, at start: Int, _ told: LinesCaretAccess.Told) -> Place {
         let wanted = withoutBreaks(inserted), lines = inserted.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         let breaks = lines.count - 1
-        guard breaks > 0, wanted.count > breaks, withoutBreaks(told.text).firstRange(of: wanted) != nil else { return .unknown }
         let emptyLines = (start == 0 ? lines[...] : lines.dropFirst()).dropLast().count(where: \.isEmpty)
         let end = start + wanted.count + emptyLines
+        guard breaks > 0, end - breaks >= start, withoutBreaks(told.text).firstRange(of: wanted) != nil else { return .unknown }
         return told.caret == end ? .after : told.caret == end - breaks ? .short(ofEnd: end) : .unknown
     }
 
