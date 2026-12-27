@@ -301,12 +301,13 @@ enum Review076SecondPassChild {
 
         final class TerminalWithTabs: ProcessLauncher, @unchecked Sendable {
             let scripts = Locked(initialState: [String]())
+            private let opened: String
             private let marker: URL
             var canLaunch: Bool { true }
             var environment: [String: String] { [:] }
             var loginEnvironment: [String: String] { [:] }
 
-            init(marker: URL) { self.marker = marker }
+            init(opened: String, marker: URL) { (self.opened, self.marker) = (opened, marker) }
 
             func isRunnable(_ program: URL) -> Bool { true }
 
@@ -315,7 +316,7 @@ enum Review076SecondPassChild {
                 let isFirst = scripts.withLock { $0.append(script); return $0.count == 1 }
                 if script.contains("exec ") { FileManager.default.createFile(atPath: marker.path, contents: nil) }
                 if case let .pipe(pipe) = spec.standardOutput {
-                    try pipe.fileHandleForWriting.write(contentsOf: Data((isFirst ? "101, /dev/ttys009\n" : "~ %\n").utf8))
+                    try pipe.fileHandleForWriting.write(contentsOf: Data(((isFirst ? opened : "~ %") + "\n").utf8))
                     try pipe.fileHandleForWriting.close()
                 }
                 if case let .pipe(pipe) = spec.standardError { try pipe.fileHandleForWriting.close() }
@@ -327,11 +328,16 @@ enum Review076SecondPassChild {
 
         static func terminalKeepsItsTab() {
             let marker = home.appendingPathComponent("agent.started")
-            let terminal = TerminalWithTabs(marker: marker)
-            Platform.current.processes = terminal
-            say("launched", TerminalLauncher.runWhenReady(home.appendingPathComponent("agent.command"), marker: marker))
-            let scripts = terminal.scripts.withLock { $0 }
-            say("asksForTheTab", scripts[0].contains("tty of selected tab of front window"))
+            func launched(opened: String) -> (Bool, [String]) {
+                let terminal = TerminalWithTabs(opened: opened, marker: marker)
+                Platform.current.processes = terminal
+                let launched = TerminalLauncher.runWhenReady(home.appendingPathComponent("agent.command"), marker: marker)
+                return (launched, terminal.scripts.withLock { $0 })
+            }
+            let unknown = launched(opened: "101")
+            say("typesNothingInAnUnknownTab", !unknown.0 && unknown.1.count == 1)
+            let (ran, scripts) = launched(opened: "101, /dev/ttys009")
+            say("launched", ran)
             say("staysInIt", scripts.count == 3 && scripts.dropFirst().allSatisfy { $0.contains(#"first tab of window id 101 whose tty is "/dev/ttys009""#) })
             say("scripts", scripts.joined(separator: "|"))
         }

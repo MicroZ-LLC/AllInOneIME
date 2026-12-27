@@ -55,7 +55,7 @@ struct Review076SecondPassTests {
 
     @Test func theCommandGoesToTheTabTerminalOpenedForIt() throws {
         let report = try Review076SecondPassChild.run("terminal-keeps-its-tab")
-        #expect(report["launched"] == "true" && report["asksForTheTab"] == "true", "\(report)")
-        #expect(report["staysInIt"] == "true", "it goes to whichever tab is chosen by then: \(report)")
+        #expect(report["launched"] == "true" && report["staysInIt"] == "true", "it goes to whichever tab is chosen by then: \(report)")
+        #expect(report["typesNothingInAnUnknownTab"] == "true", "\(report)")
     }
 }
