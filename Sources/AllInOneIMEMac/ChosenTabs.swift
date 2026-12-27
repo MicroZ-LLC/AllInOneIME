@@ -18,7 +18,13 @@ public struct ChosenTabs<Tree: AccessibilityTree> {
 
     public mutating func inWindow(_ window: Tree.Element) -> [Tree.Element] {
         let tabs = chosen(under: window)
-        return missedSome ? [] : onlyOne(of: tabs)
+        guard !missedSome, let title = tree.string(window, kAXTitleAttribute) else { return [] }
+        let parts = Self.parts(of: title)
+        return onlyOne(of: tabs.filter { names(of: $0).contains { Self.parts(of: $0).first.map(parts.contains) == true } })
+    }
+
+    private static func parts(of name: String) -> [String] {
+        [" – ", " — "].reduce(name) { $0.replacingOccurrences(of: $1, with: " - ") }.components(separatedBy: " - ")
     }
 
     public mutating func inPagesOutermostFirst(around field: Tree.Element) -> [Tree.Element] {
