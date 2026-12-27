@@ -15,7 +15,6 @@
 1	Sources/AllInOneIME/LearnedSelfTest.swift	use '#selector' instead of explicitly constructing a 'Selector'
 1	Sources/AllInOneIME/LearnedSettings.swift	left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
 1	Sources/AllInOneIME/MagicChordStatus.swift	main actor-isolated static property 'log' can not be referenced from a Sendable closure
-3	Sources/AllInOneIME/MagicKeyCard.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
 1	Sources/AllInOneIME/MagicKeyListener.swift	conformance of 'NSEvent' to 'Sendable' is unavailable; this is an error in the Swift 6 language mode
 7	Sources/AllInOneIME/MagicKeyPopover.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
 2	Sources/AllInOneIME/MagicKeyRecorderField.swift	converting non-Sendable function value to '@Sendable (Bool) -> MagicKeyPalette.RGB' may introduce data races
