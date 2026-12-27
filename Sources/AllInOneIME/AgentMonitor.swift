@@ -60,7 +60,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         return waitingLooks < 5 ? 60 : 300
     }
     private var seen: [AgentSession]?
-    private var seenAt = Date.distantPast
+    private var listing: (sessions: [AgentSession], asked: Date)?
     private var replies = AgentReplyCache()
     static let listed = 9
     var hasRunningTask: Bool { Self.hasRunningTask(watch, now: Date()) || onTheirWay.tasks.contains { keeper.holds($0.id) } }
@@ -118,12 +118,14 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         lookOftenAgain()
         let asked = host.now()
         let output = try await Self.run(await claude, ClaudeAgents.listArguments)
-        let sessions = newest(await ClaudeAgents.currentSessions(from: output))
+        let all = await ClaudeAgents.currentSessions(from: output)
+        listing = (all, asked)
+        let sessions = newest(all)
         let known = replies.known
         let read = await Task.detached(priority: .userInitiated) { AgentReplyCache.readChanged(sessions, known: known) }.value
         replies.store(read)
         replies.keep(only: sessions)
-        (seen, seenAt) = (sessions, asked)
+        seen = sessions
         return listed(sessions)
     }
 
@@ -155,14 +157,15 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     func goBack(to id: String) {
         guard let spots else { return openInTerminal(id) }
-        spots.goBack(to: id, showing: Task { await result(of: id) }) { await self.openInTerminal(id, on: $0) }
+        let onLeaving = Task { await result(of: id) }
+        spots.goBack(to: id, showing: { await onLeaving.value == nil ? nil : await self.result(of: id) }) { await self.openInTerminal(id, on: $0) }
     }
 
     private func result(of id: String) async -> AgentResult? {
         let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
         guard !goesInItsBox || told != nil, var session = await finished(id) else { return nil }
         if goesInItsBox, let told {
-            guard await Self.hasGoneOn(session, after: told) == true, let now = await finished(id) else { return nil }
+            guard await session.hasGoneOn(after: told) == true, let now = await finished(id) else { return nil }
             session = now
         }
         return await result(of: id, in: session)
@@ -170,26 +173,20 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func result(of id: String, in session: AgentSession) async -> AgentResult? {
         let title = session.name ?? prompt(for: id) ?? ""
-        guard let reply = await Task.detached(operation: { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }).value
-        else { return nil }
+        guard let reply = await session.lastReply() else { return nil }
         let restored = [title, reply].map { spots?.restore($0, of: id) ?? $0 }
         return AgentResult(title: restored[0], text: restored[1])
     }
 
     private func finished(_ id: String) async -> AgentSession? {
         let isFinished = { (session: AgentSession) in session.shortID == id && session.progress == .done && !session.isCutShort }
-        if host.now().timeIntervalSince(seenAt) < Self.staysTrue, let session = seen?.first(where: isFinished),
-           await Self.isUnchanged(session, since: seenAt) { return session }
+        let asked = host.now()
+        if let listing, asked.timeIntervalSince(listing.asked) < Self.staysTrue, let session = listing.sessions.first(where: isFinished),
+           await session.isUnchanged(since: listing.asked) { return session }
         guard let output = try? await Self.run(await claude, ClaudeAgents.listArguments, timeout: Self.timeForResult) else { return nil }
-        return await ClaudeAgents.currentSessions(from: output).first(where: isFinished)
-    }
-
-    private nonisolated static func isUnchanged(_ session: AgentSession, since moment: Date) async -> Bool {
-        await Task.detached(priority: .userInitiated) {
-            let transcript = ClaudeAgents.transcript(sessionId: session.sessionId, cwd: session.cwd)
-            let changed = try? transcript?.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            return changed.map { $0 < moment } ?? false
-        }.value
+        let sessions = await ClaudeAgents.currentSessions(from: output)
+        listing = (sessions, asked)
+        return sessions.first(where: isFinished)
     }
 
     func openInTerminal(_ id: String) {
@@ -252,7 +249,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
             self.isUnanswered = output == nil
             guard let output else { return }
             let sessions = await ClaudeAgents.currentSessions(from: output, watchedBy: self.watch)
-            (self.seen, self.seenAt) = (self.newest(sessions), asked)
+            (self.seen, self.listing) = (self.newest(sessions), (sessions, asked))
             NotificationCenter.default.post(name: .allInOneIMEAgentsPolled, object: self, userInfo: ["sessions": sessions])
             let events = self.watch.update(with: sessions)
             self.keepOnTheirWay(events)
@@ -268,10 +265,6 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func asksIfTheLastWord(_ id: String) -> (@Sendable () -> Bool?)? {
         guard let told = watch.tasks.first(where: { $0.id == id })?.toldTurn, let session = openSessions[id] else { return nil }
         return { ClaudeAgents.hasGoneOn(session, after: told).map { !$0 } }
-    }
-
-    private nonisolated static func hasGoneOn(_ session: AgentSession, after turn: String) async -> Bool? {
-        await Task.detached { ClaudeAgents.hasGoneOn(session, after: turn) }.value
     }
 
     private func keepOnTheirWay(_ events: [AgentWatch.Event]) {
@@ -292,7 +285,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func ended(_ task: AgentWatch.Task, _ session: AgentSession) async {
         let title = session.endedTitle(asked: task.prompt)
-        let reply = await Task.detached { ClaudeAgents.lastReply(sessionId: session.sessionId, cwd: session.cwd) }.value
+        let reply = await session.lastReply()
         switch await keeper.ended(task.id, reply: reply, succeeded: session.succeeded) {
         case .settled: break
         case .waiting:
@@ -300,7 +293,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
                    body: tr("点这里回到交代它的那个对话，输入框空着，结果就会自己放进去",
                             "Click to go to the chat you asked in; the result goes into its box once that is empty"))
         case .notKept:
-            notify(id: task.id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(task.id) }
+            notify(id: task.id, title: title, body: Self.beginning(of: reply), accepted: forgetsOnceTold(task.id))
             if !Self.isOfToday(task, now: host.now()) { forget(task.id) }
         }
     }
@@ -308,7 +301,15 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func settled(_ id: String, notPutIn reply: String?) {
         if reply == nil { remember(putIn: id) }
         guard let reply, let title = titles[id] else { return forget(id) }
-        notify(id: id, title: title, body: Self.beginning(of: reply)) { [weak self] in self?.forget(id) }
+        notify(id: id, title: title, body: Self.beginning(of: reply), accepted: forgetsOnceTold(id))
+    }
+
+    private func forgetsOnceTold(_ id: String) -> @MainActor () -> Void {
+        let told = onTheirWay.tasks.first { $0.id == id }
+        return { [weak self] in
+            guard let self, self.onTheirWay.tasks.first(where: { $0.id == id }) == told else { return }
+            self.forget(id)
+        }
     }
 
     private func remember(putIn id: String) {

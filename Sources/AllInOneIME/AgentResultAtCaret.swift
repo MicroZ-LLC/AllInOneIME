@@ -8,11 +8,11 @@ enum AgentResultAtCaret {
     private static let timeToSettle: TimeInterval = 0.25
     private static let pause: Duration = .milliseconds(50)
 
-    static func show(_ result: AgentResult, in app: String, where isThere: @escaping @Sendable () -> Bool = { true },
+    static func show(_ result: AgentSpots.ResultNow, in app: String, where isThere: @escaping @Sendable () -> Bool = { true },
                      unless isOver: @Sendable () -> Bool) async {
-        guard let field = await settledField(in: app, unless: isOver), await Task.detached(operation: isThere).value,
+        guard let field = await settledField(in: app, unless: isOver), let result = await result(), await Task.detached(operation: isThere).value,
               !isOver(), field == Field(in: app) else {
-            return log.notice("a background task's result isn't shown: no field to put it in, another chat, or used meanwhile")
+            return log.notice("a background task's result isn't shown: none now, no field to put it in, another chat, or used meanwhile")
         }
         field.controller.showAgentResult(result)
     }

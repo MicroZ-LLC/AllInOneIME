@@ -33,7 +33,7 @@ enum AgentResultHarness {
 
         static func show(in app: String, where isThere: @escaping @Sendable () -> Bool = { true }, unless isOver: @escaping @Sendable () -> Bool = { false }) {
             let result = AgentResult(title: "Decline and propose Wednesday", text: "Could we make it next Wednesday?")
-            AgentReturnRound.wait { await AgentResultAtCaret.show(result, in: app, where: isThere, unless: isOver) }
+            AgentReturnRound.wait { await AgentResultAtCaret.show({ result }, in: app, where: isThere, unless: isOver) }
         }
 
         static func refocus() {

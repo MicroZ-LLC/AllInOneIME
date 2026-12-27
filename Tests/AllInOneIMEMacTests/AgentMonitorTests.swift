@@ -104,6 +104,7 @@ struct AgentMonitorTests {
         #expect(report["doneSince"] == "closed com.apple.Notes Task 4: It timed out.", "what was last polled doesn't know it is done: \(report)")
         #expect(report["asksInItsReply"] == "closed com.apple.Notes : Which Friday?" && report["answeredSince"] == "closed",
                 "the question shows as the answer to its answer: \(report)")
+        #expect(report["wentOnUnderway"] == "closed com.example.slow : See you on Friday.", "what was the last word on leaving shows on arrival: \(report)")
     }
 
     @Test func theResultShownIsTheTasksAsItIsNow() throws {
@@ -163,6 +164,12 @@ struct AgentMonitorTests {
         #expect(report["written"] == "A:Lunch at noon." && report["told"] == "done: See you on Friday." && report["timedOut"] == nil, "a question goes in after its answer: \(report)")
     }
 
+    @Test func aNotificationAcceptedLateLeavesTheReplyAfterItOnItsWay() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-accepted-late")
+        #expect(report["told"] == "done: Which Friday?,done: See you on Friday." && report["timedOut"] == nil, "\(report)")
+        #expect(report["firstAccepted"] == "1" && report["bothAccepted"] == "0", "a restart loses a reply not told yet: \(report)")
+    }
+
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-forgets")
         #expect(report["saved"] == "2" && report["savedSameDay"] == "2", "forgotten too early: \(report)")
@@ -181,6 +188,7 @@ enum AgentMonitorHarness {
         static var countsSaved = false
         static var fewestSaved = Int.max
         static var accepts = true
+        static var held: [@MainActor () -> Void] = []
         static var now = Date()
         static var moments: [[String: Data]] = []
         static var told: [UNNotificationContent] = []
@@ -191,7 +199,7 @@ enum AgentMonitorHarness {
             moments.append(saved)
         }, askToNotify: {}, notify: { request, accepted in
             told.append(request.content)
-            if accepts { accepted() }
+            if accepts { accepted() } else { held.append(accepted) }
         }, now: { now }, forgetsOldEvery: 0.05)
 
         static var savedTasks: Set<String> {
@@ -225,6 +233,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-question": repliedWithAQuestion()
             case "agent-monitor-question-in-box": questionForABox()
             case "agent-monitor-answered-first": answeredFirst()
+            case "agent-monitor-accepted-late": acceptedLate()
             case "agent-monitor-answered-among-others": answeredAmongOthers()
             case "agent-monitor-list": listed()
             case "agent-monitor-unanswered": unanswered()
@@ -437,6 +446,7 @@ enum AgentMonitorHarness {
                 arrived(false)
                 return .app
             }, showResult: { result, spot, _ in
+                guard let result = await result() else { return }
                 results.withLock { $0.append("\(spot.app) \(result.title): \(result.text)") }
             }, hideResult: {
                 results.withLock { $0.append("closed") }
@@ -570,6 +580,16 @@ enum AgentMonitorHarness {
             show("answeredSince", "aaaaaaa6", isShown: false) { monitor, id in
                 answer(id)
                 monitor.goBack(to: id)
+            }
+            mark([("aaaaaaa7", AgentSpot(app: slow))], in: spots)
+            say("aaaaaaa7", "Which Friday?", turn: "t1")
+            show("wentOnUnderway", "aaaaaaa7", isShown: true) { monitor, id in
+                monitor.goBack(to: id)
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    say(id, "See you on Friday.", turn: "t2", state: "done")
+                    failures.withLock { $0.popLast() }?(true)
+                }
             }
         }
 
@@ -715,9 +735,27 @@ enum AgentMonitorHarness {
             round.say("toldOnceDoneToo", titles)
         }
 
+        static func onTheWay() -> Int { saved["agentResultsOnTheirWay"].flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) }?.tasks.count ?? 0 }
+
+        static func acceptedLate() {
+            let (round, id) = (AgentReturnRound.self, "aaaaaaa1")
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            start([id], with: monitor)
+            accepts = false
+            say(id, "Which Friday?", turn: "t1")
+            poll(monitor, untilTold: 1)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            say(id, "See you on Friday.", turn: "t2", state: "done")
+            poll(monitor, untilTold: 2)
+            round.say("told", bodies)
+            held.first?()
+            round.say("firstAccepted", onTheWay())
+            held.last?()
+            round.say("bothAccepted", onTheWay())
+        }
+
         static func questionForABox() {
             let (round, id) = (AgentReturnRound.self, "aaaaaaa1")
-            func onTheWay() -> Int { saved["agentResultsOnTheirWay"].flatMap { try? JSONDecoder().decode(AgentWatch.self, from: $0) }?.tasks.count ?? 0 }
             func putIn() -> Int { saved["agentResultsPutIn"].flatMap { try? JSONDecoder().decode([String].self, from: $0) }?.count ?? 0 }
             let (keeper, box) = keeperOfOneBox()
             guard let monitor = asked(id, with: keeper) else { return round.say("place", "none") }

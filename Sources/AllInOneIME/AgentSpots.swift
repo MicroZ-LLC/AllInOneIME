@@ -31,7 +31,7 @@ struct AgentSpotReaders: Sendable {
     var goBack: @Sendable (AgentSpot, AgentSpotVisit, _ arrived: @Sendable (_ isInField: Bool) -> Void) async -> AgentSpotAccess.Reached = {
         await AgentSpotAccess.goBack(to: $0, on: $1, arrived: $2)
     }
-    var showResult: @MainActor @Sendable (AgentResult, AgentSpot, AgentSpotVisit) async -> Void = { result, spot, visit in
+    var showResult: @MainActor @Sendable (@escaping AgentSpots.ResultNow, AgentSpot, AgentSpotVisit) async -> Void = { result, spot, visit in
         await AgentResultAtCaret.show(result, in: spot.app, where: { AgentSpotAccess.isInItsChat(spot) }, unless: { visit.isOver })
     }
     var hideResult: @MainActor @Sendable () -> Void = { AgentResultAtCaret.hide() }
@@ -41,6 +41,8 @@ struct AgentSpotReaders: Sendable {
 
 @MainActor
 final class AgentSpots {
+    typealias ResultNow = @MainActor @Sendable () async -> AgentResult?
+
     static let shared = AgentSpots(AgentSpotReaders())
     nonisolated static let key = "agentSpots"
 
@@ -113,7 +115,7 @@ final class AgentSpots {
         NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: self)
     }
 
-    func goBack(to id: String, showing result: Task<AgentResult?, Never>? = nil,
+    func goBack(to id: String, showing result: ResultNow? = nil,
                 otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
         let trip = Trip(id: id, visit: startVisit(), result: result, otherwise: otherwise)
         guard let spot = spot(of: id) else { return trip.endElsewhere() }
@@ -150,7 +152,7 @@ final class AgentSpots {
     private struct Trip: Sendable {
         let id: String
         let visit: AgentSpotVisit
-        let result: Task<AgentResult?, Never>?
+        let result: ResultNow?
         let otherwise: @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void
 
         @MainActor
@@ -171,7 +173,7 @@ final class AgentSpots {
                 let reached = await goBack(spot, visit) { isInField in
                     guard isInField || spot.pane == .unknown else { return }
                     let task = Task {
-                        guard let result = await trip.result?.value, !visit.isOver else { return }
+                        guard let result = trip.result, !visit.isOver else { return }
                         await showResult(result, spot, visit)
                     }
                     showing.withLock { $0 = task }
