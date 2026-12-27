@@ -244,8 +244,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func asksIfTheLastWord(_ id: String) -> (@Sendable () -> Bool?)? {
-        guard let told = watch.tasks.first(where: { $0.id == id })?.toldTurn, let session = openSessions[id] else { return nil }
-        return { ClaudeAgents.hasGoneOn(session, after: told).map { !$0 } }
+        guard let session = openSessions[id], let turn = session.openTurn else { return nil }
+        return { ClaudeAgents.hasGoneOn(session, after: turn).map { !$0 } }
     }
 
     private func keepOnTheirWay(_ events: [AgentWatch.Event]) {

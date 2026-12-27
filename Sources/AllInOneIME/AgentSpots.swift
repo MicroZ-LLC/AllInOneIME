@@ -170,6 +170,9 @@ final class AgentSpots {
         let showing = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
         return { opened in
             guard opened else { return visit.isOver ? visit.end() : trip.endElsewhere() }
+            let asking = Task {
+                if await trip.asksInTerminal?() == true, !visit.isOver { self.goElsewhere(trip.otherwise) }
+            }
             Task.detached(priority: .userInitiated) {
                 let reached = await goBack(spot, visit) { isInField in
                     guard isInField || spot.pane == .unknown else { return }
@@ -179,11 +182,8 @@ final class AgentSpots {
                     }
                     showing.withLock { $0 = task }
                 }
-                if await trip.asksInTerminal?() == true, !visit.isOver {
-                    await trip.otherwise(visit)
-                } else {
-                    await showing.withLock { $0 }?.value
-                }
+                await showing.withLock { $0 }?.value
+                await asking.value
                 await visit.end()
                 log.notice("background task \(trip.id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }

@@ -93,6 +93,8 @@ struct AgentMonitorTests {
         #expect(report["failed"] == "com.example.slow terminal.", "\(report)")
         #expect(report["failedLate"] == "com.example.slow com.apple.Notes window app." && report["failedUnnoticed"] == "com.example.slow",
                 "Terminal opens over what the user went on to: \(report)")
+        #expect(report["asksUnderway"] == "com.example.wandering window app. terminal." && report["timedOut"] == nil,
+                "a prompt waits until the field is found: \(report)")
         #expect(report["stillWatching"] == "0", "clicks are still listened to once the way back is over: \(report)")
     }
 
@@ -164,6 +166,7 @@ struct AgentMonitorTests {
     @Test func aQuestionAnsweredBeforeItWentInIsNotPutInItsBox() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-answered-first")
         #expect(report["whileTheBoxHoldsText"] == "done: my own" && report["onceItIsEmpty"] == ": let go" && report["leftToTell"] == "0", "a question goes in after its answer: \(report)")
+        #expect(report["aDayLater"] == ": let go", "a question asked long ago goes in after its answer: \(report)")
         #expect(report["whenNobodyCanTell"] == ": held" && report["whenNotAnswered"] == "Which Friday?" && report["timedOut"] == nil, "a question nobody answered yet doesn't go in, or goes in unchecked: \(report)")
     }
 
@@ -435,6 +438,7 @@ enum AgentMonitorHarness {
         nonisolated static let stillShown = AgentPane.thread("C024BE91L-1766700000.000100", in: "T024BE7LD")
 
         nonisolated static let slow = "com.example.slow"
+        nonisolated static let wandering = "com.example.wandering"
         static let failures = Locked(initialState: [@MainActor @Sendable (Bool) -> Void]())
 
         static func spots(isOnScreen: @escaping @Sendable (AgentSpot) -> Bool = { $0.pane == stillShown },
@@ -451,9 +455,10 @@ enum AgentMonitorHarness {
             }, lastInput: { (lastKey(), 0) }, watchPresses: { note in
                 presses.withLock { $0.append(note) }
                 return { presses.withLock { _ = $0.popLast() } }
-            }, goBack: { spot, _, arrived in
+            }, goBack: { spot, visit, arrived in
                 steps.withLock { $0.append((spot.surroundings == nil ? "" : "window ") + (spot.field == nil ? "app." : "field.")) }
                 arrived(false)
+                while spot.app == wandering, !visit.isOver { try? await Task.sleep(for: .milliseconds(5)) }
                 return .app
             }, showResult: { result, spot, _ in
                 guard let result = await result() else { return }
@@ -535,7 +540,7 @@ enum AgentMonitorHarness {
                 return false
             }, lastKey: { lastKey.withLock { $0 } })
             mark([("aaaaaaa1", AgentSpot(app: AgentReturnRound.slack, pane: stillShown)), ("aaaaaaa2", AgentSpot(app: "com.apple.Notes")),
-                  ("aaaaaaa3", AgentSpot(app: slow))], in: spots)
+                  ("aaaaaaa3", AgentSpot(app: slow)), ("aaaaaaa4", AgentSpot(app: wandering))], in: spots)
             func open(_ key: String, meanwhile: () -> Void) {
                 steps.withLock { $0 = [] }
                 isLookedFor.withLock { $0 = false }
@@ -564,6 +569,11 @@ enum AgentMonitorHarness {
             fail("failed") {}
             fail("failedLate") { spots.goBack(to: "aaaaaaa2") { _ in } }
             fail("failedUnnoticed") { press(1) }
+            steps.withLock { $0 = [] }
+            spots.goBack(to: "aaaaaaa4", unlessAsking: { true }) { _ in step("terminal.") }
+            AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
+            AgentReturnRound.say("asksUnderway", steps.withLock { $0.joined(separator: " ") })
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
             AgentReturnRound.say("stillWatching", presses.withLock { $0.count })
         }
 
@@ -888,7 +898,14 @@ enum AgentMonitorHarness {
             try? FileManager.default.moveItem(at: aside, to: unanswered)
             round.wait { for _ in 0..<3 { await open.look() } }
             round.say("whenNotAnswered", free.text("A"))
-            withExtendedLifetime((monitor, other)) {}
+            guard let (late, full, unreachable) = whileFull("aaaaaaa3"), install("#!/bin/sh\nexit 1\n") else { return round.say("place", "none") }
+            now = Date().addingTimeInterval(25 * 3600)
+            pollQuietly(unreachable)
+            answer("aaaaaaa3")
+            full.set("A", round.ann)
+            round.wait { for _ in 0..<3 { await late.look() } }
+            round.say("aDayLater", "\(full.text("A")): \(late.holds("aaaaaaa3") ? "held" : "let go")")
+            withExtendedLifetime((monitor, other, unreachable)) {}
         }
 
         static func answeredAmongOthers() {
