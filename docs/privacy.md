@@ -6,7 +6,8 @@ Three more items are in the [README's Privacy section](../README.md#privacy): `@
 the Chinese, Korean and Hindi language packs (a download; the Chinese one can bring code that runs on this Mac), and what This week's stats keeps.
 
 - Keys (0.6.8.1, with Accessibility allowed): while AllInOneIME is the input method you type with, it looks at each key
-  press before the app does. If a key times out after half a second, the app won't receive it. Until the input method
+  press before the app does. If a letter gets no answer within half a second, it is still typed; a panel key or a shortcut
+  that gets none doesn't reach the app. Until the input method
   responds, it intercepts ⌃V. If a panel, suggestion or command draft is active, it also intercepts ⌘V and the panel
   keys (↓ ↑ → Esc ⏎ Tab) pressed on their own. Typing and shortcuts like ⌘Tab go through. No key is saved, logged or
   sent anywhere. While the clipboard panel shows, it also looks at ⌥, so that a tap of it reaches no app. With another input method in use it looks at none.
