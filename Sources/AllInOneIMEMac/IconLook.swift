@@ -21,9 +21,13 @@ public struct IconLook: Equatable, Sendable {
     static let contrast = 3.0
     static let glow = RGB(hex: 0xE4E1FF)
     static let glowShare = 0.22
+    static let restingLightPanel = 0.96
 
     public init(_ color: IconToken.Color, dark: Bool, on backgrounds: [RGB], strong: Bool = false) {
-        let ground = Layer(color: RGB(hex: dark ? 0xBEB7FF : 0x6E60DC), alpha: dark ? 0.13 : 0.09)
+        self.init(color, dark: dark, ground: Self.glass(dark: dark), on: backgrounds, strong: strong)
+    }
+
+    private init(_ color: IconToken.Color, dark: Bool, ground: Layer, on backgrounds: [RGB], strong: Bool) {
         let own = RGB(color.tone(dark: dark).ink), lit = dark ? PanelGround.layer(Self.glow, Self.glowShare, over: [own]) : [own]
         self.ground = ground
         edge = Layer(color: RGB(hex: dark ? 0xC4BEFF : 0x6E60DC), alpha: strong ? 0.8 : dark ? 0.27 : 0.24)
@@ -31,10 +35,17 @@ public struct IconLook: Equatable, Sendable {
                                       minimum: Self.contrast, dark: dark)
     }
 
+    private static func glass(dark: Bool) -> Layer { Layer(color: RGB(hex: dark ? 0xBEB7FF : 0x6E60DC), alpha: dark ? 0.13 : 0.09) }
+
+    static func restingLightTile(seesThrough: Bool) -> Layer {
+        let glass = glass(dark: false), panel = seesThrough ? PanelGround.gray(restingLightPanel) : PanelGround.solid(dark: false)
+        return PanelGround.layer(glass.color, glass.alpha, over: [panel]).first.map { Layer(color: $0, alpha: 1) } ?? glass
+    }
+
     public static func inPanel(_ color: IconToken.Color, dark: Bool, chosen: Bool, seesThrough: Bool, strong: Bool) -> IconLook {
-        chosen
-            ? IconLook(color, dark: false, on: [PanelLight.chosenFill(dark: dark, strong: strong)], strong: strong)
-            : IconLook(color, dark: dark, on: PanelGround.behindText(dark: dark, seesThrough: seesThrough), strong: strong)
+        guard chosen else { return IconLook(color, dark: dark, on: PanelGround.behindText(dark: dark, seesThrough: seesThrough), strong: strong) }
+        let tile = dark ? glass(dark: false) : restingLightTile(seesThrough: seesThrough)
+        return IconLook(color, dark: false, ground: tile, on: [PanelLight.chosenFill(dark: dark, strong: strong)], strong: strong)
     }
 }
 

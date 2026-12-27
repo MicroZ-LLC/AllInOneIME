@@ -22,6 +22,13 @@ struct IconLookTests {
         #expect(looks.indices.allSatisfy { index in !looks[..<index].contains { $0.ink == looks[index].ink } })
     }
 
+    @Test(arguments: [true, false]) func theChosenRowsTileKeepsItsLightLookOnTheDarkerBlock(seesThrough: Bool) throws {
+        let chosen = IconLook.inPanel(try #require(Self.colors.first), dark: false, chosen: true, seesThrough: seesThrough, strong: false)
+        let resting = IconLook.inPanel(try #require(Self.colors.first), dark: false, chosen: false, seesThrough: seesThrough, strong: false)
+        let tiles = PanelGround.layer(resting.ground.color, resting.ground.alpha, over: PanelGround.behindText(dark: false, seesThrough: seesThrough))
+        #expect(chosen.ground.alpha == 1 && tiles.contains { abs($0.green - chosen.ground.color.green) < 0.03 })
+    }
+
     @Test func theChosenRowsIconIsDarkOnItsLightBlock() {
         for color in Self.colors {
             let look = IconLook.inPanel(color, dark: true, chosen: true, seesThrough: true, strong: false)
