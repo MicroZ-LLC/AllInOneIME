@@ -46,6 +46,17 @@ struct BesideLayoutTests {
         #expect(placed.edge == .above && placed.frame.minY == Self.caret(of: command, above: false).maxY + 8, "\(placed)")
     }
 
+    @Test func whereNothingFitsTheListIsAsTallAsTheRoomAndCoversNeither() throws {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 700), size = CGSize(width: 500, height: 400)
+        let kept = BesideLayout.Kept(command: CGRect(x: 200, y: 160, width: 600, height: 200), caret: CGRect(x: 220, y: 364, width: 1, height: 20))
+        let room = try #require(BesideLayout.roomWhereNothingFits(size, beside: kept, commandIsAboveCaret: false, visible: screen))
+        #expect(room == 308)
+        let shorter = CGSize(width: 500, height: room)
+        let placed = BesideLayout.list(shorter, beside: kept, commandIsAboveCaret: false, visible: screen)
+        #expect(placed.frame == CGRect(x: 200, y: 392, width: 500, height: 308) && screen.contains(placed.frame), "\(placed)")
+        #expect(BesideLayout.roomWhereNothingFits(shorter, beside: kept, commandIsAboveCaret: false, visible: screen) == nil)
+    }
+
     @Test func withoutRoomOnTheRightItStandsOnTheLeft() {
         let command = CGRect(x: 800, y: 400, width: 600, height: 240), placed = Self.list(beside: command)
         #expect(placed.edge == .left && placed.frame.maxX == command.minX - 8, "\(placed)")

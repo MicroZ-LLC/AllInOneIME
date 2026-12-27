@@ -102,7 +102,7 @@ final class CandidatePanel: NSPanel {
         view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
         let opensBeside = keepCommandPanel(model, anchor: anchor, appearing: appearing)
         view.minimumWidth = keptWidth(for: model, appearing: appearing)
-        view.model = model
+        fill(with: model, at: anchor)
         view.motionShown(true)
         let (nextFrame, side) = placement(at: anchor)
         view.side = side

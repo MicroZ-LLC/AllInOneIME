@@ -94,6 +94,25 @@ extension CandidatePanel {
         return opens
     }
 
+    func fill(with model: PanelModel, at anchor: NSRect) {
+        view.model = model
+        fitBesideCommand(at: anchor)
+    }
+
+    private func fitBesideCommand(at anchor: NSRect) {
+        guard let beside = commandToStandBeside(at: anchor) else { return }
+        let room = BesideLayout.roomWhereNothingFits(view.contentSize, beside: beside.kept, commandIsAboveCaret: beside.side == .above,
+                                                     visible: beside.visible)
+        if let room { view.screenHeight = room + 2 * CandidateView.Metrics.screenMargin }
+    }
+
+    private func commandToStandBeside(at anchor: NSRect) -> (kept: BesideLayout.Kept, side: Side, visible: NSRect)? {
+        let kept = KeptCommandPanel.shared
+        guard view.model.commandPanel != nil, kept.isShown else { return nil }
+        let (command, side) = placement(of: kept.panel.view, at: anchor), caret = Self.usable(anchor)
+        return (BesideLayout.Kept(command: command, caret: caret), side, Self.screen(for: caret)?.visibleFrame ?? command)
+    }
+
     private func placeCommandPanel(at anchor: NSRect) {
         let kept = KeptCommandPanel.shared
         let (commandFrame, side) = placement(of: kept.panel.view, at: anchor)
@@ -101,6 +120,8 @@ extension CandidatePanel {
     }
 
     func placeBothPanels(at anchor: NSRect) {
+        view.screenHeight = Self.screen(for: anchor)?.visibleFrame.height
+        fitBesideCommand(at: anchor)
         let (nextFrame, side) = placement(at: anchor)
         if KeptCommandPanel.shared.isShown { placeCommandPanel(at: anchor) }
         view.side = side
@@ -121,13 +142,8 @@ extension CandidatePanel {
     }
 
     func placement(at anchor: NSRect) -> (frame: NSRect, side: Side) {
-        let kept = KeptCommandPanel.shared
-        guard view.model.commandPanel != nil, kept.isShown else { return placement(of: view, at: anchor) }
-        let (command, side) = placement(of: kept.panel.view, at: anchor)
-        let caret = Self.usable(anchor), visible = Self.screen(for: caret)?.visibleFrame ?? command
-        let list = BesideLayout.list(view.contentSize, beside: BesideLayout.Kept(command: command, caret: caret),
-                                     commandIsAboveCaret: side == .above, visible: visible)
-        return (list.frame, side)
+        guard let (kept, side, visible) = commandToStandBeside(at: anchor) else { return placement(of: view, at: anchor) }
+        return (BesideLayout.list(view.contentSize, beside: kept, commandIsAboveCaret: side == .above, visible: visible).frame, side)
     }
 
     private func placement(of view: CandidateView, at anchor: NSRect) -> (frame: NSRect, side: Side) {

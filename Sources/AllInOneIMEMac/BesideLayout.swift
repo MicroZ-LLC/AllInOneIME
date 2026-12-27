@@ -46,6 +46,14 @@ public enum BesideLayout {
         return placed(x, max(below, visible.minY), .below)
     }
 
+    public static func roomWhereNothingFits(_ size: CGSize, beside kept: Kept, commandIsAboveCaret: Bool, visible: CGRect) -> CGFloat? {
+        let (frame, edge) = list(size, beside: kept, commandIsAboveCaret: commandIsAboveCaret, visible: visible)
+        guard edge == .below || edge == .above, frame.intersects(kept.command) || !kept.leavesCaretsLineClear(frame) else { return nil }
+        let under = min(kept.command.minY, kept.caret.minY) - gap - visible.minY
+        let over = visible.maxY - max(kept.command.maxY, kept.caret.maxY) - gap
+        return max(under, over).rounded(.down)
+    }
+
     public static func direction(of preview: CGRect, from list: CGRect) -> String {
         if preview.minX >= list.maxX { return "on the panel's right" }
         if preview.maxX <= list.minX { return "on the panel's left" }
