@@ -76,6 +76,7 @@ struct AgentMonitorTests {
                 "a notification leads where it said, whatever was last polled: \(report)")
         #expect(report["stopsSince"] == "com.apple.Notes window field. terminal.", "a prompt that came after the list isn't led to: \(report)")
         #expect(report["goesOnSince"] == "com.apple.Notes window field.", "Terminal opens for a prompt that is answered by now: \(report)")
+        #expect(report["asksInThePanel"] == "terminal.", "a prompt only the panel knows of leads to its app first: \(report)")
         #expect(report["afterRestart"] == "\(slack) app. com.apple.Notes app.", "\(report)")
         #expect(report["afterDamage"] == "aaaaaaa2,aaaaaaa3,aaaaaaa4,aaaaaaa5", "one unreadable task takes the others with it: \(report)")
         #expect(report["saved"] == "app,id,pane", "more than the privacy text says: \(report)")
@@ -111,6 +112,7 @@ struct AgentMonitorTests {
         for underway in ["wentOnUnderway", "finishedUnderway"] {
             #expect(report[underway] == "closed com.example.slow : See you on Friday.", "what shows on arrival is what it was on leaving (\(underway)): \(report)")
         }
+        #expect(report["answeredUnderway"] == "closed com.example.slow : It timed out.", "Terminal opens for a prompt answered on the way: \(report)")
         #expect(report["worksAsItIsRead"] == "closed" && report["answersAsItIsRead"] == "closed com.example.slow : Or on Monday.",
                 "what is written while the reply is read shows, or is lost: \(report)")
         for underway in ["stopsUnderway", "stopsWithNoFieldFound"] {
@@ -533,6 +535,10 @@ enum AgentMonitorHarness {
                 turns("done")
                 monitor.open(id)
             })
+            round.say("asksInThePanel", open(["aaaaaaa3"], with: spots) { monitor, id in
+                turns("blocked")
+                monitor.open(id, asksInTerminal: true)
+            })
             round.say("afterRestart", open(Array(ids.prefix(2)), with: Self.spots()))
             let kept = saved["agentSpots"].flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [[String: Any]] ?? []
             round.say("saved", Set(kept.flatMap(\.keys)).sorted().joined(separator: ","))
@@ -651,6 +657,15 @@ enum AgentMonitorHarness {
                 }
                 AgentReturnRound.wait { while steps.withLock({ $0.last != "terminal." }) { try? await Task.sleep(for: .milliseconds(5)) } }
                 AgentReturnRound.say(key, steps.withLock { $0.joined(separator: " ") })
+            }
+            end([("aaaaaaa8", "blocked")])
+            show("answeredUnderway", "aaaaaaa8", isShown: true) { monitor, id in
+                monitor.goBack(to: id)
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    end([(id, "done")])
+                    failures.withLock { $0.popLast() }?(true)
+                }
             }
             goesOnAsItIsRead { show($0, $1, isShown: $2, from: $3) }
         }

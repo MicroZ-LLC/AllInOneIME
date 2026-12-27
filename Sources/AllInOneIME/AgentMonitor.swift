@@ -118,8 +118,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func prompt(for id: String) -> String? { watch.tasks.first { $0.id == id }?.prompt }
 
     func open(_ id: String) {
-        let progress = listing?.sessions.first { $0.shortID == id }?.progress
-        guard progress?.isAnsweredInTerminal == true, let spots else { return goBack(to: id) }
+        open(id, asksInTerminal: listing?.sessions.first { $0.shortID == id }?.progress.isAnsweredInTerminal == true)
+    }
+
+    func open(_ id: String, asksInTerminal: Bool) {
+        guard asksInTerminal, let spots else { return goBack(to: id) }
         spots.goElsewhere { visit in
             let session = await self.current(id, by: self.deadline)?.session
             guard !visit.isOver else { return }
@@ -147,16 +150,17 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
 
     private func look(at id: String, by deadline: TimeInterval) async -> AgentSpots.Found {
         let (goesInItsBox, told) = (keeper.shown[id] != nil, watch.tasks.first { $0.id == id }?.toldTurn)
+        let nothing = AgentSpots.Found(asksInTerminal: false)
         while let (session, asked) = await current(id, by: deadline) {
             guard session.progress == .done else { return AgentSpots.Found(asksInTerminal: session.progress.isAnsweredInTerminal) }
             if goesInItsBox {
-                guard let told, await session.hasGoneOn(after: told) == true else { return AgentSpots.Found() }
+                guard let told, await session.hasGoneOn(after: told) == true else { return nothing }
             }
-            guard !session.isCutShort, let reply = await session.lastReply() else { return AgentSpots.Found() }
+            guard !session.isCutShort, let reply = await session.lastReply() else { return nothing }
             guard await session.isUnchanged(since: asked) else { continue }
-            guard ProcessInfo.processInfo.systemUptime < deadline else { return AgentSpots.Found() }
+            guard ProcessInfo.processInfo.systemUptime < deadline else { return nothing }
             let restored = [session.name ?? prompt(for: id) ?? "", reply].map { spots?.restore($0, of: id) ?? $0 }
-            return AgentSpots.Found(result: AgentResult(title: restored[0], text: restored[1]))
+            return AgentSpots.Found(result: AgentResult(title: restored[0], text: restored[1]), asksInTerminal: false)
         }
         return AgentSpots.Found()
     }

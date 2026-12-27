@@ -46,7 +46,7 @@ final class AgentSpots {
 
     struct Found: Sendable {
         var result: AgentResult?
-        var asksInTerminal = false
+        var asksInTerminal: Bool?
     }
 
     static let shared = AgentSpots(AgentSpotReaders())
@@ -160,19 +160,13 @@ final class AgentSpots {
         let id: String
         let visit: AgentSpotVisit
         let onLeaving: Look
+        let onArrival: Look
         let otherwise: @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void
-        private let onArrival: Look
-        private var looking: Task<Found, Never>?
+        var isLookedAt = false
 
         init(id: String, visit: AgentSpotVisit, onLeaving: @escaping Look, onArrival: @escaping Look,
              otherwise: @escaping @MainActor @Sendable (_ visit: AgentSpotVisit) async -> Void) {
             (self.id, self.visit, self.onLeaving, self.onArrival, self.otherwise) = (id, visit, onLeaving, onArrival, otherwise)
-        }
-
-        func foundOnArrival() async -> Found {
-            let looking = looking ?? Task { await onArrival() }
-            self.looking = looking
-            return await looking.value
         }
 
         func endElsewhere() {
@@ -183,19 +177,22 @@ final class AgentSpots {
         }
     }
 
-    private func result(of trip: Trip, from look: Look) async -> AgentResult? {
-        let found = await look()
-        if found.asksInTerminal, !trip.visit.isOver { goElsewhere(trip.otherwise) }
+    private func resultNow(of trip: Trip, askedOnLeaving: Bool = false) async -> AgentResult? {
+        let found = await trip.onArrival()
+        if found.asksInTerminal ?? askedOnLeaving, !trip.visit.isOver { goElsewhere(trip.otherwise) }
         return found.result
     }
 
     private func going(to spot: AgentSpot, on trip: Trip) -> @MainActor @Sendable (_ opened: Bool) -> Void {
         let (goBack, showResult, visit) = (readers.goBack, readers.showResult, trip.visit)
         let showing = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
-        let resultNow: ResultNow = { await self.result(of: trip, from: trip.foundOnArrival) }
+        let resultNow: ResultNow = {
+            trip.isLookedAt = true
+            return await self.resultNow(of: trip)
+        }
         return { opened in
             guard opened else { return visit.isOver ? visit.end() : trip.endElsewhere() }
-            let leaving = Task { _ = await self.result(of: trip, from: trip.onLeaving) }
+            let leaving = Task { if await trip.onLeaving().asksInTerminal == true { _ = await self.resultNow(of: trip, askedOnLeaving: true) } }
             Task.detached(priority: .userInitiated) {
                 let reached = await goBack(spot, visit) { isInField in
                     guard isInField || spot.pane == .unknown else { return }
@@ -207,7 +204,7 @@ final class AgentSpots {
                 }
                 await showing.withLock { $0 }?.value
                 await leaving.value
-                if !visit.isOver { _ = await resultNow() }
+                if await !trip.isLookedAt, !visit.isOver { _ = await resultNow() }
                 await visit.end()
                 log.notice("background task \(trip.id, privacy: .public): a click led back to its \(reached.rawValue, privacy: .public)")
             }
