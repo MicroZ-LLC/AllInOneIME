@@ -4,7 +4,6 @@ import SwiftUI
 
 struct ClipboardHistorySection: View {
     @ObservedObject var model: SettingsModel
-    var showsTitle = true
     @State private var access = ClipboardHistoryShared.access
     @State private var cleared = false
 
@@ -34,8 +33,6 @@ struct ClipboardHistorySection: View {
                     }
                 }
             }
-        } header: {
-            if showsTitle { SectionTitle(tr("剪贴板历史", "Clipboard History"), icon: SettingsPage.common.icon) }
         }
         .disabled(!model.canSave)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification).receive(on: RunLoop.main)) { _ in

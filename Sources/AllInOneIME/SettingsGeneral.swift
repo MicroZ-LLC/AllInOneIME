@@ -8,45 +8,45 @@ extension SettingsView {
         InputSourceStepSection(status: .shared)
         appearanceSection
         ICloudSyncSection(model: model)
-        UpdateSection(updates: .shared, model: model)
-            .settingsRow(.updates, shown: model.spot)
-        InstallIDSection(model: model)
-        if model.shows(.typeOut) { typeOutSection }
+        Section {
+            UpdateLinkRow(updates: .shared, model: model) { leave(to: .updates) }
+            troubleshootRow
+            SettingsLinkRow(title: SettingsPage.week.title, note: nil) { leave(to: .week) }
+            SettingsLinkRow(title: SettingsPage.advanced.title, note: nil) { leave(to: .advanced) }
+            SettingsLinkRow(title: SettingsPage.about.title, note: nil, value: Self.version) { leave(to: .about) }
+        }
+    }
+
+    @ViewBuilder var advancedSections: some View {
+        Section { actionKeyRow }.disabled(!model.canSave)
+        typeOutSection
         typingSection
         PreviousAppSettingsSection(model: model)
-        Section {
-            SettingsLinkRow(title: SettingsPage.week.title, note: nil) { leave(to: .week) }
-        }
         filesSection
-        helpSection
-        versionSection
     }
 
-    private var helpSection: some View {
-        Section {
-            LabeledContent {
-                Button(tr("排查问题…", "Troubleshoot…")) { troubleshooting = true }
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SettingsSpot.troubleshoot.title)
-                    Text(SettingsSpot.troubleshoot.note ?? "").font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    TroubleshootSummary(assistant: assistant)
-                }
-            }
-            .settingsRow(.troubleshoot, shown: model.spot)
-            LabeledContent {
+    private var troubleshootRow: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
                 ReportIssueButton(config: model.config)
-            } label: {
-                titled(tr("反馈", "Feedback"),
-                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
-                          "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us."))
+                Button(tr("检查一下", "Check")) { troubleshooting = true }
             }
-            .settingsRow(.reportIssue, shown: model.spot)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                HelpTitle(title: tr("哪里不对？", "Something wrong?"), help: Self.troubleshootHelp)
+                TroubleshootSummary(assistant: assistant)
+            }
         }
+        .settingsRow(.troubleshoot, standingIn: [.reportIssue], shown: model.spot)
     }
 
-    private var versionSection: some View {
+    private static var troubleshootHelp: FeatureHelp {
+        FeatureHelp(title: SettingsSpot.troubleshoot.title, line: SettingsSpot.troubleshoot.note ?? "",
+                    note: tr("「报告问题」：AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
+                             "Report an Issue: the AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us."))
+    }
+
+    var versionSection: some View {
         Section {
             VStack(spacing: 10) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
@@ -54,7 +54,7 @@ extension SettingsView {
                 if let version = Self.version {
                     Text(tr("版本 \(version)", "Version \(version)")).foregroundStyle(.secondary).textSelection(.enabled)
                 }
-                Text("© 2026 MicroZ LLC · FSL-1.1-ALv2").font(.caption).foregroundStyle(.secondary)
+                Text("© 2026 MicroZ LLC · FSL-1.1-ALv2").font(.callout).foregroundStyle(.secondary)
                 ChordText(commandsSummary, style: .callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
@@ -132,7 +132,6 @@ extension SettingsView {
             }
             .pickerStyle(.menu)
             .settingsRow(.interfaceLanguage, shown: model.spot)
-            CandidatePanelRows(model: model, rows: .keyHints)
         }
     }
 
@@ -155,7 +154,7 @@ extension SettingsView {
                 }
                 Toggle(tr("忽快忽慢（像真人打字）", "Speed up and slow down (like a person)"), isOn: $model.config.typeOutVaries)
                 Toggle(isOn: $model.config.typeOutMistakes) {
-                    titled(tr("偶尔打错再改", "Make occasional typos and fix them"), Self.typoNote)
+                    explained(tr("偶尔打错再改", "Make occasional typos and fix them"), Self.typoNote)
                 }
             }
         }
@@ -165,6 +164,30 @@ extension SettingsView {
     static var typoNote: String {
         tr("偶尔按到旁边的键或多打一个字母，马上改回来，终端里不打错；打完的文字一字不差。",
            "Now and then a neighboring key or a doubled letter, fixed at once and never in a terminal: the text ends up exactly the result.")
+    }
+}
+
+struct UpdateLinkRow: View {
+    @ObservedObject var updates: UpdateController
+    @ObservedObject var model: SettingsModel
+    let open: () -> Void
+
+    var body: some View {
+        SettingsLinkRow(title: SettingsSpot.updates.title, note: nil, value: value, open: open)
+    }
+
+    private var value: String {
+        switch updates.state {
+        case let .available(manifest): return UpdateText.available(manifest.version)
+        case .downloading, .installing: return tr("正在更新…", "Updating…")
+        case .failed: return tr("没有成功", "Didn't finish")
+        case .idle, .upToDate, .checking, .needsNewerSystem: return standing
+        }
+    }
+
+    private var standing: String {
+        guard model.config.checkForUpdates else { return tr("不自动检查", "Not checked automatically") }
+        return model.config.sendsInstallID ? tr("每天检查，附匿名安装 ID", "Checked daily, with an anonymous install ID") : tr("每天检查", "Checked daily")
     }
 }
 

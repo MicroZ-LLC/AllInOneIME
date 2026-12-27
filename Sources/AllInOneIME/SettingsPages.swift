@@ -10,15 +10,17 @@ extension SettingsView {
 
     @ViewBuilder var pageContent: some View {
         switch page {
-        case .week, .commands: EmptyView()
-        case .common:
-            ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
-        case .ai:
-            providerSection
-            if let agent = model.config.questionSessionAgent { MCPServersSection(model: model, agent: agent) }
-            requestSection
-        case .privacy: PrivacySection(model: model)
-        case .general: generalSections
+        case .week, .commands, .common: EmptyView()
+        case .ai: aiSections
+        case .privacy:
+            TitleSection(page: page)
+            PrivacySection(model: model)
+        case .general:
+            TitleSection(page: page)
+            generalSections
+        case .inputs, .candidates, .autocomplete, .voice, .clipboard, .connection, .updates, .advanced, .about:
+            GroupTitle(group: page) { leave(to: page.parent ?? .common) }
+            detailSections
         case .language:
             GroupTitle(group: page, title: InputLinkRow.title(shownInput, model.config)) { leave(to: .common) }
             inputOptions(shownInput)
@@ -34,20 +36,52 @@ extension SettingsView {
         case .notes:
             GroupTitle(group: page, back: backToCommands)
             notesSection
+        case .scripts:
+            GroupTitle(group: page) { leave(to: .commands) }
+            scriptsSections
         }
     }
 
-    @ViewBuilder private func commonSection(_ section: CommonSection) -> some View {
-        switch section {
-        case .magicKey:
-            MagicKeyCard(model: model)
-            if model.shows(.actionKey) { Section { actionKeyRow }.disabled(!model.canSave) }
-        case .input: inputSection
-        case .commands:
-            Section { outputLanguagesRow }.disabled(!model.canSave)
-        case .clipboard: ClipboardHistorySection(model: model, showsTitle: false)
+    @ViewBuilder private var detailSections: some View {
+        switch page {
+        case .inputs: inputSection
+        case .candidates: Section { CandidatePanelRows(model: model) }.disabled(!model.canSave)
         case .autocomplete: autocompleteSection
+        case .voice: Section { VoiceInputRows(model: model) }.disabled(!model.canSave)
+        case .clipboard: ClipboardHistorySection(model: model)
+        case .connection: connectionSections
+        case .updates:
+            UpdateSection(updates: .shared, model: model).settingsRow(.updates, shown: model.spot)
+            InstallIDSection(model: model)
+        case .advanced: advancedSections
+        case .about: versionSection
+        default: EmptyView()
         }
+    }
+
+    @ViewBuilder private var aiSections: some View {
+        TitleSection(page: page, help: FeatureHelp(title: page.title, line: SettingsSpot.providerNote(cli: model.config.ai.agent != nil)))
+        providerSection
+        if !showsConnectionInline {
+            Section { SettingsLinkRow(title: SettingsPage.connection.title, note: nil, value: modelInUse) { leave(to: .connection) } }
+        }
+    }
+
+    private var modelInUse: String? {
+        guard SettingsSpot.model.isShown(model.config), let provider = model.config.ai.provider else { return nil }
+        return model.config.settings(for: provider).model
+    }
+
+    var showsConnectionInline: Bool {
+        page == .ai && !model.aiCards.choosing && model.aiFacts.status(model.config.ai, config: model.config).isProblem
+    }
+
+    @ViewBuilder private var connectionSections: some View {
+        Section { connectionRows }.disabled(!model.canSave)
+        if let agent = model.config.questionSessionAgent {
+            MCPServersSection(model: model, agent: agent).settingsRow(.mcpServers, shown: model.spot)
+        }
+        requestSection
     }
 }
 
@@ -70,6 +104,20 @@ extension SettingsModel {
     }
 }
 
+struct TitleSection: View {
+    let page: SettingsPage
+    var help: FeatureHelp?
+
+    var body: some View {
+        Section {} header: {
+            HStack(spacing: 4) {
+                PageTitle(page)
+                if let help { HelpMark(help: help) }
+            }
+        }
+    }
+}
+
 struct GroupTitle: View {
     let group: SettingsPage
     var title: String?
@@ -82,7 +130,7 @@ struct GroupTitle: View {
             HStack(spacing: 8) {
                 BackButton(page: parent, label: BackButton.to(parent), action: back)
                 LightTile(group.icon, size: 22)
-                Text(title ?? group.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
+                Text(title ?? group.title).font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
                 Spacer()
             }
             .padding(.top, 4)
@@ -93,6 +141,7 @@ struct GroupTitle: View {
 struct SettingsLinkRow: View {
     let title: String
     let note: String?
+    var value: String?
     let open: () -> Void
 
     var body: some View {
@@ -103,11 +152,12 @@ struct SettingsLinkRow: View {
                     if let note { Text(note).font(.callout).foregroundStyle(Color.quietText).lineLimit(1) }
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                if let value { Text(value).foregroundStyle(Color.quietText).lineLimit(1) }
+                BlockChevron()
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel([title, note].compactMap { $0 }.joined(separator: tr("：", ": ")))
+        .accessibilityLabel([title, value, note].compactMap { $0 }.joined(separator: tr("：", ": ")))
     }
 }

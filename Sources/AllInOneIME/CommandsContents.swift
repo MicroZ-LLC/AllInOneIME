@@ -58,8 +58,8 @@ struct CommandsContents {
         let refused = model.config.refusedCustomCommands.enumerated().map { index, command in
             CommandShelf.Named(.refused(index), words: [trigger + (command.name ?? "")])
         }
-        shelf = CommandShelf.build(tab: model.commandsPlace.tab, query: query, plugins: plugins, unloaded: filter == .all ? unloaded : [],
-                                   addons: shownAddons, builtins: builtins, own: own + refused)
+        shelf = CommandShelf.together(query: query, plugins: plugins, unloaded: filter == .all ? unloaded : [], addons: shownAddons,
+                                   builtins: filter == .all ? builtins : [], own: filter == .all ? own + refused : [], adds: filter == .all)
     }
 
     private static func plugins(_ model: SettingsModel, query: String, filter: PluginFilter) -> PluginShelf {

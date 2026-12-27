@@ -8,9 +8,9 @@ enum SettingsSpot: String, CaseIterable {
     case inputLanguages, pinyinScheme, chineseCharacters, fuzzyPinyin, personalDictionaries, removedCandidates, textReplacements
     case englishWords, codingLanguage
     case switchKey, candidateLayout, keyHints
-    case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory
+    case autocomplete, suggestions, suggestionsInsert, appInserts, clipboardHistory, voiceInput
     case magicKey, actionKey, menuBarIcon, interfaceLanguage, iCloudSync
-    case provider, model, apiKey, awsProfile, baseURL, testConnection
+    case provider, model, apiKey, awsProfile, baseURL, testConnection, mcpServers
     case aiCommands, improveTranslates, jargonList, outputLanguages, questionContinueIn, rememberQuestions
     case hideSensitive, wordsToHide, appsWithoutAI, pageContext, learnEnglishWords, learned, installID
     case customCommands, agent, notes, plugins, scriptExtensions, extensionSources

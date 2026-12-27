@@ -8,7 +8,7 @@ struct TextReplacementsSection: View {
     var body: some View {
         Section {
             Toggle(isOn: $model.config.textReplacements) {
-                titled(Self.title, Self.note)
+                explained(Self.title, Self.note)
             }
             .settingsRow(.textReplacements, shown: model.spot)
         } header: {

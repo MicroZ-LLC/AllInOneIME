@@ -41,7 +41,7 @@ struct ChineseTypingRows: View {
                 Text(code.name(in: UIText.language)).tag(ShapeCode?.some(code))
             }
         } label: {
-            titled(UIText.shapeCodeLabel, UIText.shapeCodeHelp)
+            explained(UIText.shapeCodeLabel, UIText.shapeCodeHelp)
         }
         .pickerStyle(.menu)
     }

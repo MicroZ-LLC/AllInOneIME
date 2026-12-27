@@ -71,9 +71,9 @@ struct PrivacySection: View {
             .settingsRow(.pageContext, shown: model.spot)
             TextField(text: Binding(get: { nameField ?? model.config.yourName }, set: { nameField = $0 }),
                       prompt: Text(tr("例如：张伟, zhangwei", "e.g. Alex Chen, alexc"))) {
-                titled(tr("你的名字", "Your name"),
-                       tr("读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
-                          "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing."))
+                explained(tr("你的名字", "Your name"),
+                          tr("读眼前的内容时用来分清哪些消息是你发的，回复和总结才不会弄反。只随带上眼前内容的请求发送；不填就不发。",
+                             "Tells the AI which messages in the window are yours. Sent only with a request that takes the window; empty sends nothing."))
             }
             .focused($nameFocused)
             .onSubmit(commitName)

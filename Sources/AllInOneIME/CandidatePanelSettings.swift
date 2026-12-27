@@ -3,20 +3,13 @@ import AppKit
 import SwiftUI
 
 struct CandidatePanelRows: View {
-    enum Rows { case layout, keyHints }
-
     @ObservedObject var model: SettingsModel
-    var rows: Rows
 
     var body: some View {
-        switch rows {
-        case .layout:
-            layoutRow
-                .onChange(of: model.config.candidateLayout) { model.save() }
-        case .keyHints:
-            keyHintsRow
-                .onChange(of: model.config.keyHints) { model.save() }
-        }
+        layoutRow
+            .onChange(of: model.config.candidateLayout) { model.save() }
+        keyHintsRow
+            .onChange(of: model.config.keyHints) { model.save() }
     }
 
     private var layoutRow: some View {
@@ -27,7 +20,7 @@ struct CandidatePanelRows: View {
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
         } label: {
-            titled(SettingsSpot.candidateLayout.title, Self.layoutNote(model.config.candidateLayout))
+            explained(SettingsSpot.candidateLayout.title, Self.layoutNote(model.config.candidateLayout))
         }
         .settingsRow(.candidateLayout, shown: model.spot)
     }

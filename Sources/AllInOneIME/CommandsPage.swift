@@ -8,25 +8,25 @@ struct CommandActions {
     var removeRefused: (CustomCommand.Refused) -> AnyView
     var settings: (Command) -> (() -> Void)?
     var languages: () -> Void
+    var scripts: () -> Void
 }
 
 extension SettingsView {
     var commandsPage: some View {
-        PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) {
-            Form { SuggestionsSection(model: model) }.modifier(FormInPage())
-        } extensions: { query in
-            VStack(alignment: .leading, spacing: 0) {
-                Form {
-                    Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
-                        .disabled(!model.canSave)
-                }
-                .modifier(FormInPage()).id(CommandsBlock.scriptExtensions)
-                if query.isEmpty {
-                    Form { ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows)) }
-                        .modifier(FormInPage()).id(CommandsBlock.extensionSources)
-                }
-            }
+        PluginLibraryPage(model: model, actions: commandActions, banners: commandBanners) { query in
+            Form { scriptsSection(matching: query) }.modifier(FormInPage())
         }
+    }
+
+    @ViewBuilder var scriptsSections: some View {
+        SuggestionsSection(model: model)
+        scriptsSection(matching: "")
+        ExtensionSourcesSection(model: model, disclosure: $foldersAndSources, folders: AnyView(extensionFolderRows))
+    }
+
+    private func scriptsSection(matching query: String) -> some View {
+        Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
+            .disabled(!model.canSave)
     }
 
     private var commandBanners: AnyView? {
@@ -42,7 +42,8 @@ extension SettingsView {
     private var commandActions: CommandActions {
         CommandActions(add: { commandEdit = CommandEdit(index: nil, command: CustomCommand(name: "", type: .run)) },
                        edit: edit, remove: { commandToDelete = $0 }, removeRefused: { AnyView(removeRefusedButton($0)) }, settings: builtinSettings,
-                       languages: { open(.common, SettingsRoute(), spot: .outputLanguages) })
+                       languages: { open(.aiCommands, SettingsRoute(cameFrom: .builtin(Command.translate.name)), spot: .outputLanguages) },
+                       scripts: { leave(to: .scripts) })
     }
 
     private func edit(_ command: CustomCommand) {

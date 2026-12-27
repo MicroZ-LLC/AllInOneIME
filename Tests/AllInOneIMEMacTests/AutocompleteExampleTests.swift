@@ -120,7 +120,7 @@ struct AutocompleteExampleWindowTests {
     }
 
     @Test(arguments: ["on", "off", "offSignedOut"]) func theIconOpensItAndLeavesTheSwitchAlone(_ place: String) throws {
-        #expect(try Self.value("\(place).button") == "Example|Pause, then press Tab to take it")
+        #expect(try Self.value("\(place).button") == "What Autocomplete (Beta) does|Pause, then press Tab to take it")
         #expect(try Self.value("\(place).opened") == "true")
         #expect(try Self.value("\(place).switchBefore") == (try Self.value("\(place).switchAfter")))
     }
@@ -143,21 +143,21 @@ struct AutocompleteExampleWindowTests {
             return found
         }
 
-        static func open(_ shown: Shown) {
+        static func open(_ shown: Shown, _ name: String = "What Autocomplete (Beta) does") {
             shown.window.orderFront(nil)
-            _ = shown.press("Example")
+            _ = shown.press(name)
             PlacesChild.pump(3) { !popovers.isEmpty }
         }
 
-        static func size(_ view: some View) -> String { "\(NSHostingView(rootView: view.fixedSize()).fittingSize)" }
+        static func height(_ view: some View) -> String { "\(NSHostingView(rootView: view.fixedSize()).fittingSize.height)" }
 
         static func playing() {
             let hover = HoverOpening()
-            let title = AutocompleteExampleTitle(title: Text("Title"), play: { plays += 1; return $0.moment(at: $1) }, hover: hover)
+            let title = HelpMark(help: FeatureHelp(title: "Title", line: "Line", demo: .autocomplete), clock: { plays += 1; return $0.time(after: $1) }, hover: hover)
             let shown = Shown(title, NSSize(width: 300, height: 100))
             wait(0.5)
             emit("plays.closed", "\(plays)")
-            open(shown)
+            open(shown, "What Title does")
             wait(0.5)
             emit("plays.open", "\(plays)")
             hover.pointer(over: .icon, true)
@@ -178,7 +178,7 @@ struct AutocompleteExampleWindowTests {
             PlacesChild.sign(in: place.signedIn)
             _ = PlacesChild.write(place, "en")
             let shown = Shown(WatchedSection(model: PlacesChild.model(place)), NSSize(width: 600, height: 400))
-            let button = shown.buttons("Example").first
+            let button = shown.buttons("What Autocomplete (Beta) does").first
             emit("\(place.name).button", [button.flatMap { Shown.ax($0, "accessibilityLabel") }, button.flatMap { Shown.ax($0, "accessibilityHelp") }]
                 .map { $0 as? String ?? "-" }.joined(separator: "|"))
             emit("\(place.name).switchBefore", shown.state)
@@ -195,8 +195,8 @@ struct AutocompleteExampleWindowTests {
             Platform.current.machineID = PlacesChild.mac
             Platform.current.secrets = .inMemory()
             AutocompleteSwitch.foundAnother = {}
-            emit("size.with", size(AutocompleteExampleTitle(title: Text("Autocomplete (Beta)"))))
-            emit("size.without", size(Text("Autocomplete (Beta)")))
+            emit("size.with", height(HelpTitle(title: "Autocomplete (Beta)", help: FeatureHelp(title: "", line: ""))))
+            emit("size.without", height(Text("Autocomplete (Beta)")))
             playing()
             for place in PlacesChild.places where ["on", "off", "offSignedOut"].contains(place.name) { row(place) }
         }

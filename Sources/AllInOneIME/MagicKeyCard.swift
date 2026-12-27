@@ -18,12 +18,11 @@ struct MagicKeyCard: View {
     private var chord: KeyShortcut? { model.config.magicChord }
 
     var body: some View {
-        Section {
-            card
-                .padding(.vertical, 6)
-                .popover(isPresented: $open, arrowEdge: .bottom) { MagicKeyPopover(dialog: dialog) }
-                .settingsRow(.magicKey, shown: model.spot)
-        }
+        card
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            .blockGround(lit: true)
+            .popover(isPresented: $open, arrowEdge: .bottom) { MagicKeyPopover(dialog: dialog) }
+            .settingsRow(.magicKey, shown: model.spot)
         .disabled(!model.canSave)
         .onAppear { status.recheck(model: model) }
         .onChange(of: model.canSave) { _, canSave in
@@ -87,41 +86,18 @@ struct MagicKeyCard: View {
     }
 
     private var summary: some View {
-        VStack(alignment: .trailing, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(SettingsSpot.magicKey.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(.primary)
-                    .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(SettingsSpot.magicKey.title).font(.system(size: 22, weight: .semibold)).lineLimit(1)
+                if let help = SettingsSpot.magicKey.help { HelpMark(help: help) }
+                Spacer(minLength: 8)
                 Button(open ? tr("取消", "Cancel") : tr("更换", "Change")) { open.toggle() }
-                    .buttonStyle(.link).font(.callout)
+                    .controlSize(.large).fixedSize()
                     .transaction { $0.animation = nil }
             }
-            VStack(alignment: .trailing, spacing: 3) {
-                if let chord, case let .taken(takers)? = status.check {
-                    taken(chord, takers)
-                } else {
-                    let line = MagicKeyText.cardLine(chord: chord, trigger: trigger, language: UIText.language)
-                    ChordInlineText.text(line, fontSize: Self.calloutSize)
-                        .font(.callout).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(ChordInlineText.spoken(line, language: UIText.language))
-                    if let chord { example(chord) }
-                }
-            }
-            .accessibilityElement(children: .combine)
+            if let chord, case let .taken(takers)? = status.check { taken(chord, takers) }
         }
-        .multilineTextAlignment(.trailing)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    private func example(_ chord: KeyShortcut) -> some View {
-        HStack(alignment: .center, spacing: 5) {
-            Text(MagicKeyText.cardExample(language: UIText.language)).foregroundStyle(Color.magicKey(MagicKeyPalette.secondaryText))
-            MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardExampleKeyHeight)
-            Text("translate").monospaced().foregroundStyle(.primary)
-        }
-        .font(.callout)
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static let calloutSize = NSFont.preferredFont(forTextStyle: .callout).pointSize

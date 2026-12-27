@@ -1,0 +1,132 @@
+import AllInOneIMEMac
+import AppKit
+import SwiftUI
+
+extension Color {
+    static func settings(_ pick: @escaping @Sendable (Bool) -> PanelLight.RGB) -> Color { magicKey(pick) }
+
+    init(_ rgb: PanelLight.RGB) { self.init(nsColor: NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)) }
+
+    static let settingsBase = settings { $0 ? .init(hex: 0x1C1D28) : .init(hex: 0xF3F3F8) }
+    static let settingsAccent = settings { $0 ? .init(hex: 0xB3ACF8) : .init(hex: 0x5B50C8) }
+    static let settingsSwitch = settings { $0 ? .init(hex: 0x8176E6) : .init(hex: 0x6A5EDB) }
+    static let settingsGlow = settings { $0 ? .init(hex: 0x968CF5) : .init(hex: 0x8C80F0) }.opacity(0.26)
+}
+
+struct SettingsGlow: View {
+    private static let center = CGPoint(x: 60, y: 0), radius: CGFloat = 460
+
+    var body: some View {
+        GeometryReader { place in
+            let frame = place.frame(in: .global)
+            RadialGradient(colors: [Color.settingsGlow, .clear],
+                           center: UnitPoint(x: (Self.center.x - frame.minX) / max(frame.width, 1), y: (Self.center.y - frame.minY) / max(frame.height, 1)),
+                           startRadius: 0, endRadius: Self.radius)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+struct LitFill: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let glow = Color.settings { $0 ? .init(hex: 0xB0A8FF) : .init(hex: 0xCFC9F8) }, dark = scheme == .dark
+        LinearGradient(colors: [glow.opacity(dark ? 0.2 : 0.75), glow.opacity(dark ? 0.06 : 0.35)], startPoint: .leading, endPoint: .trailing)
+    }
+}
+
+struct BlockGround: ViewModifier {
+    var lit = false
+    var radius: CGFloat = 16
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content.background { (lit ? AnyView(LitFill()) : AnyView(Color.white.opacity(dark ? 0.065 : 0.88))).clipShape(shape) }.overlay(shape.strokeBorder(rim, lineWidth: contrast == .increased ? 1 : 0.75))
+    }
+
+    private var dark: Bool { scheme == .dark }
+
+    private var rim: LinearGradient {
+        if contrast == .increased { return LinearGradient(colors: [.primary.opacity(0.6)], startPoint: .top, endPoint: .bottom) }
+        let (top, bottom): (Color, Color) = dark ? (.white.opacity(0.19), .white.opacity(0.06)) : (.black.opacity(0.07), .black.opacity(0.11))
+        return LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+extension View {
+    func blockGround(lit: Bool = false, radius: CGFloat = 16) -> some View { modifier(BlockGround(lit: lit, radius: radius)) }
+}
+
+struct PageTitle: View {
+    let title: String
+
+    init(_ page: SettingsPage) { title = page.title }
+
+    var body: some View {
+        Text(title).font(.system(size: 26, weight: .semibold)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct SettingsBlock<Control: View, Content: View>: View {
+    let symbol: String
+    let title: String
+    var help: FeatureHelp?
+    @ViewBuilder let control: Control
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 15)).frame(width: 20).accessibilityHidden(true)
+                Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1).layoutPriority(1)
+                if let help { HelpMark(help: help).padding(.leading, -4) }
+                Spacer(minLength: 4)
+                control
+            }
+            .frame(height: 24)
+            Spacer(minLength: 8)
+            HStack(spacing: 8) { content }.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13)
+        .frame(maxWidth: .infinity, minHeight: 98, maxHeight: .infinity)
+        .blockGround()
+    }
+}
+
+struct SettingsLinkBlock: View {
+    let symbol: String
+    let title: String
+    let value: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            SettingsBlock(symbol: symbol, title: title) {} content: {
+                Text(value).font(.system(size: 16, weight: .medium)).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 4)
+                BlockChevron()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title + tr("：", ": ") + value)
+    }
+}
+
+struct BlockChevron: View {
+    var body: some View { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.quietText) }
+}
+
+struct BlockMore: View {
+    let title: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) { BlockChevron().frame(width: 24, height: 24).contentShape(Rectangle()) }
+            .buttonStyle(.plain).padding(.trailing, -8)
+            .accessibilityLabel(tr("\(title)的更多设置", "More settings for \(title)"))
+    }
+}

@@ -8,9 +8,14 @@ struct VoiceInputRows: View {
 
     var body: some View {
         Toggle(isOn: $model.config.voiceInput) {
-            let advice = model.config.voiceInput ? fnKeyAction.voiceAdvice() : nil
-            titled(UIText.voiceInputLabel, [UIText.voiceInputHelp, advice].compactMap { $0 }.joined(separator: "\n"))
+            VStack(alignment: .leading, spacing: 2) {
+                titled(.voiceInput)
+                if model.config.voiceInput, let advice = fnKeyAction.voiceAdvice() {
+                    Text(advice).font(.callout).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
+        .settingsRow(.voiceInput, shown: model.spot)
         .onAppear { fnKeyAction = VoiceInput.fnKeyAction }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in
             fnKeyAction = VoiceInput.fnKeyAction
@@ -51,7 +56,7 @@ struct VoiceInputRows: View {
                 Text(UIText.voiceLimitChoice(minutes)).tag(minutes)
             }
         } label: {
-            titled(UIText.voiceLimitLabel, UIText.voiceLimitHelp)
+            explained(UIText.voiceLimitLabel, UIText.voiceLimitHelp)
         }
         .pickerStyle(.menu)
     }

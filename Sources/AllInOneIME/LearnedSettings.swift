@@ -11,10 +11,8 @@ struct LearnedRow: View {
             Button(tr("学到的内容…", "Learned…")) { shown = true }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(SettingsSpot.learned.title)
-                Text(SettingsSpot.learned.note ?? "").font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(Self.count(model.learnedCount)).font(.caption).foregroundStyle(.secondary)
+                titled(.learned)
+                Text(Self.count(model.learnedCount) + tr("，只存在这台 Mac 上", ", kept on this Mac only")).font(.callout).foregroundStyle(Color.quietText)
             }
         }
         .settingsRow(.learned, shown: model.spot)

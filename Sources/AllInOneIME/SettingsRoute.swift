@@ -32,16 +32,6 @@ extension SettingsView {
     }
 }
 
-extension SettingsSpot {
-    var commandsTab: CommandShelf.Tab? {
-        switch self {
-        case .plugins, .suggestions, .suggestionsInsert, .appInserts: return .plugins
-        case .customCommands, .scriptExtensions, .extensionSources: return .mine
-        default: return nil
-        }
-    }
-}
-
 struct BackButton: View {
     let page: SettingsPage
     let label: String

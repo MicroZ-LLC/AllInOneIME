@@ -13,8 +13,7 @@ enum SettingsSidebarLook {
     var chosenInk: NSColor { self == .solid ? .alternateSelectedControlTextColor : NSColor(white: 0.1, alpha: 1) }
 }
 
-struct SettingsSidebarGlass: View {
-    @Environment(\.colorScheme) private var scheme
+struct SettingsGlass: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -22,7 +21,7 @@ struct SettingsSidebarGlass: View {
         if SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) == .solid {
             Color(nsColor: .windowBackgroundColor)
         } else {
-            DesktopBlur().overlay(scheme == .dark ? Color.black.opacity(0.5) : Color.white.opacity(0.3))
+            DesktopBlur().overlay(Color.settingsBase.opacity(0.9)).overlay(SettingsGlow())
         }
     }
 }

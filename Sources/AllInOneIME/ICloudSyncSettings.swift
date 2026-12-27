@@ -15,14 +15,12 @@ struct ICloudSyncSection: View {
             HStack(alignment: .center) {
                 Toggle(isOn: Binding(get: { model.config.iCloudSync.enabled }, set: setEnabled)) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(SettingsSpot.iCloudSync.title)
+                        titled(.iCloudSync)
                         if model.config.iCloudSync.enabled {
                             TimelineView(.periodic(from: .now, by: 30)) { context in
                                 Text(statusLine(now: context.date)).font(.callout).foregroundStyle(statusColor)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                        } else {
-                            Text(SettingsSpot.iCloudNote).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -67,8 +65,6 @@ struct ICloudSyncSection: View {
                 }
             }
             if let removeError { Text(removeError).font(.callout).foregroundStyle(.red) }
-        } header: {
-            SectionTitle("iCloud", icon: CandidateView.Icon(symbol: "icloud.fill", color: .systemBlue))
         }
         .disabled(!model.canSave)
         .confirmationDialog(tr("从 iCloud 移除同步的数据？", "Remove the synced data from iCloud?"), isPresented: $confirmingRemove) {

@@ -145,11 +145,7 @@ struct AppsWithoutAISection: View {
         let apps = model.appsWith { $0.noAI == true }
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SettingsSpot.appsWithoutAI.title)
-                    Text(SettingsSpot.appsWithoutAI.note ?? "").font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                titled(.appsWithoutAI)
                 Spacer()
                 AddAppMenu(model: model, has: { $0.noAI == true }) { app in model.changeProfile(app) { $0.noAI = true } }
             }

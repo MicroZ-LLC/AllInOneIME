@@ -4,18 +4,20 @@ import SwiftUI
 extension SettingsSpot {
     var page: SettingsPage {
         switch self {
-        case .inputLanguages, .switchKey, .candidateLayout, .magicKey, .actionKey, .outputLanguages, .clipboardHistory, .autocomplete:
-            return .common
+        case .magicKey, .candidateLayout, .clipboardHistory, .autocomplete, .voiceInput: return .common
+        case .inputLanguages, .switchKey: return .inputs
+        case .keyHints: return .candidates
         case .pinyinScheme, .chineseCharacters, .fuzzyPinyin, .textReplacements, .codingLanguage: return .language
         case .personalDictionaries, .englishWords, .removedCandidates: return .words
-        case .provider, .model, .apiKey, .awsProfile, .baseURL, .testConnection: return .ai
-        case .aiCommands, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions: return .aiCommands
-        case .suggestions, .suggestionsInsert, .appInserts, .customCommands, .agent, .notes, .plugins, .scriptExtensions, .extensionSources:
-            return .commands
+        case .provider: return .ai
+        case .model, .apiKey, .awsProfile, .baseURL, .testConnection, .mcpServers: return .connection
+        case .aiCommands, .outputLanguages, .improveTranslates, .jargonList, .questionContinueIn, .rememberQuestions: return .aiCommands
+        case .customCommands, .agent, .notes, .plugins: return .commands
+        case .suggestions, .suggestionsInsert, .appInserts, .scriptExtensions, .extensionSources: return .scripts
         case .hideSensitive, .wordsToHide, .appsWithoutAI, .pageContext, .learnEnglishWords, .learned: return .privacy
-        case .menuBarIcon, .interfaceLanguage, .keyHints, .iCloudSync, .updates, .installID, .typeOut, .useSelection,
-             .previousAppSettings, .configFile, .rimeFolder, .troubleshoot, .reportIssue:
-            return .general
+        case .updates, .installID: return .updates
+        case .actionKey, .typeOut, .useSelection, .previousAppSettings, .configFile, .rimeFolder: return .advanced
+        case .menuBarIcon, .interfaceLanguage, .iCloudSync, .troubleshoot, .reportIssue: return .general
         }
     }
 
@@ -45,9 +47,7 @@ extension SettingsSpot {
 
     func isTucked(_ config: Config) -> Bool {
         switch self {
-        case .actionKey: return config.actionKey == Config.default.actionKey
         case .textReplacements: return config.textReplacements
-        case .typeOut: return !config.typeOut
         case .suggestionsInsert: return config.suggestionsInsert == nil
         case .appInserts: return !config.appProfiles.values.contains { $0.insertChoice != nil }
         default: return false
@@ -74,6 +74,8 @@ extension SettingsSpot {
         case .suggestionsInsert: return tr("插入", "Insert")
         case .appInserts: return tr("在这些 App 里", "In these apps")
         case .clipboardHistory: return tr("剪贴板历史", "Clipboard history")
+        case .voiceInput: return tr("语音输入", "Voice typing")
+        case .mcpServers: return tr("MCP 服务器", "MCP Servers")
         case .magicKey: return tr("魔法键", "Magic key")
         case .actionKey: return tr("执行键", "Action key")
         case .menuBarIcon: return tr("在菜单栏显示图标", "Show in Menu Bar")
@@ -129,6 +131,7 @@ extension SettingsSpot {
         case .appInserts:
             return tr("这里的 App 用它自己的选择；选「关闭」，那个 App 里就不显示建议。", "An app here inserts its own choice; with Off it shows no suggestions.")
         case .clipboardHistory: return UIText.clipboardHistoryHelp()
+        case .voiceInput: return UIText.voiceInputHelp
         case .magicKey: return MagicKeyText.cardLine(chord: UIText.magicChord, trigger: UIText.commandTrigger, language: UIText.language)
         case .menuBarIcon: return tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away")
         case .iCloudSync: return Self.iCloudNote
@@ -198,6 +201,8 @@ extension SettingsSpot {
         case .suggestionsInsert: return "insert id title link 插入 标题 链接"
         case .appInserts: return "apps per-app insert off 每个 应用 插入 关闭"
         case .clipboardHistory: return "clipboard history paste copy copied ctrl v ⌃v clear keep privacy 剪贴板 历史 粘贴 复制 清除 保留 隐私"
+        case .voiceInput: return "voice typing dictation speech microphone hold fn speak talk speech model download 语音 说话 听写 口述 麦克风 按住 语音模型 下载"
+        case .mcpServers: return "mcp server servers tools claude codex read-only 服务器 工具 只读"
         case .magicKey: return "trigger @ ~ symbol commands key combination shortcut chord option space ⌥ 触发 符号 命令 组合键 快捷键"
         case .actionKey: return "action key return enter run 执行键 回车"
         case .menuBarIcon: return "menu bar panel 菜单栏 面板"
@@ -299,6 +304,8 @@ extension SettingsSpot {
         case .awsProfile: return config.ai == .provider(.bedrock)
         case .model: return config.ai.provider.map { $0 != .hosted && $0 != .apple } ?? false
         case .testConnection: return config.ai.provider != nil
+        case .voiceInput: return Features.voiceInput
+        case .mcpServers: return config.questionSessionAgent != nil
         case .jargonList: return SettingsView.showsJargon(config) || LiveJargon.listExists
         case .useSelection: return !config.useSelection
         case .improveTranslates: return config.improveTranslates

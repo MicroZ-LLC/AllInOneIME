@@ -765,7 +765,7 @@ struct SettingsView: View {
         LabeledContent {
             KeyRecorder(key: $model.config.actionKey)
         } label: {
-            titled(SettingsSpot.actionKey.title, Self.actionKeyNote(model.config.actionKey, trigger: model.config.commandTrigger))
+            explained(SettingsSpot.actionKey.title, Self.actionKeyNote(model.config.actionKey, trigger: model.config.commandTrigger))
         }
         .settingsRow(.actionKey, shown: model.spot)
     }
@@ -778,7 +778,7 @@ struct SettingsView: View {
             .pickerStyle(.segmented).labelsHidden().fixedSize()
         } label: {
             if let note = UIText.switchKeyHelp(model.config.switchKey) {
-                titled(SettingsSpot.switchKey.title, note)
+                explained(SettingsSpot.switchKey.title, note)
             } else {
                 Text(SettingsSpot.switchKey.title)
             }
@@ -789,11 +789,8 @@ struct SettingsView: View {
     @ViewBuilder var inputSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top) {
-                    titled(SettingsSpot.inputLanguages.title,
-                           UIText.inputLanguagesHelp(model.config.switchKey, switches: model.config.inputs.count > 1))
-                    Spacer()
-                }
+                explained(SettingsSpot.inputLanguages.title,
+                          UIText.inputLanguagesHelp(model.config.switchKey, switches: model.config.inputs.count > 1))
                 HStack(spacing: 6) {
                     SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
@@ -811,15 +808,22 @@ struct SettingsView: View {
                 InputLinkRow(input: input, config: model.config) { openLanguage(input) }
             }
             Group {
-                ForEach(LanguagePack.catalog) { pack in packRow(pack) }
+                packRows
                 CodeInputRow(model: model)
                 switchKeyRow
-                CandidatePanelRows(model: model, rows: .layout)
-                if Features.voiceInput { VoiceInputRows(model: model) }
             }
             .disabled(!model.canSave)
-        } header: {
-            SectionTitle(tr("打字", "Typing", key: "settings.typing"), icon: CommandIcons.input)
+        }
+    }
+
+    var packRows: some View { ForEach(LanguagePack.catalog) { pack in packRow(pack) } }
+
+    var showsPackRows: Bool {
+        LanguagePack.catalog.contains { pack in
+            switch packs.state(pack) {
+            case .downloading, .failed: true
+            case .notInstalled, .installed: false
+            }
         }
     }
 
@@ -875,6 +879,7 @@ struct SettingsView: View {
                                     "Type @ and the name. The presets can be renamed and edited too, and added back once removed.")))
                 .font(.callout).foregroundStyle(.secondary)
                 .settingsRow(.aiCommands, shown: model.spot)
+            outputLanguagesRow
             AICommandsList(model: model)
             if model.config.improveTranslates {
                 RestoreDefaultRow(title: SettingsSpot.improveTranslates.title + tr("：", ": ") + tr("开", "On"),
@@ -900,9 +905,9 @@ struct SettingsView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
-                    titled(SettingsSpot.questionContinueIn.title,
-                           model.triggered(tr("@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
-                                              "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default.")))
+                    explained(SettingsSpot.questionContinueIn.title,
+                              model.triggered(tr("@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+                                                 "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default.")))
                     Spacer()
                     let missing = model.missingContinueChoices
                     if !missing.isEmpty {
@@ -926,9 +931,9 @@ struct SettingsView: View {
             }
             .settingsRow(.questionContinueIn, shown: model.spot)
             Toggle(isOn: Binding(get: { model.config.rememberQuestions }, set: { model.setRememberQuestions($0) })) {
-                titled(SettingsSpot.rememberQuestions.title,
-                       model.triggered(tr("@question 后面不打字就列出最近 \(QuestionHistory.limit) 个问题和答案；关掉会忘掉它们。",
-                                          "@question with nothing after it lists your last \(QuestionHistory.limit) questions and their answers; turning it off forgets them.")))
+                explained(SettingsSpot.rememberQuestions.title,
+                          model.triggered(tr("@question 后面不打字就列出最近 \(QuestionHistory.limit) 个问题和答案；关掉会忘掉它们。",
+                                             "@question with nothing after it lists your last \(QuestionHistory.limit) questions and their answers; turning it off forgets them.")))
             }
             .settingsRow(.rememberQuestions, shown: model.spot)
             RecentQuestionsRow(model: model)
@@ -956,7 +961,7 @@ struct SettingsView: View {
             }
         } label: {
             if model.config.hasLanguageToTranslateInto {
-                titled(SettingsSpot.outputLanguages.title, tr("每种一行，拖动排序", "A line in each; drag to reorder"))
+                explained(SettingsSpot.outputLanguages.title, tr("每种一行，拖动排序", "A line in each; drag to reorder"))
             } else {
                 let typed = model.config.inputLanguages.map { UIText.name(model.config.typedLanguage($0)) }.joined(separator: tr("、", ", "))
                 VStack(alignment: .leading, spacing: 2) {
@@ -985,33 +990,37 @@ struct SettingsView: View {
                     withAnimation(.easeOut(duration: 0.15)) { model.changeAICards { $0.change() } }
                 }
                 .settingsRow(.provider, shown: model.spot)
+                .listRowBackground(LitFill())
                 .onAppear { model.aiPageShown() }
-                switch chosen {
-                case let .cli(agent):
-                    AISessionRows(model: model, agent: agent, status: facts.status(chosen, config: model.config))
-                case .provider(.bedrock): bedrockSettings
-                case .provider(.hosted): hostedSettings
-                case .provider(.apple): appleSettings
-                case let .provider(provider): apiKeySettings(provider)
-                }
-                if chosen.provider != nil {
-                    HStack {
-                        Button(SettingsSpot.testConnection.title) { model.runTest() }
-                            .disabled(model.testStatus == .running)
-                        switch model.testStatus {
-                        case .idle: EmptyView()
-                        case .running: ProgressView().controlSize(.small)
-                        case let .passed(text): Text("✓ \(text)").foregroundStyle(.green).textSelection(.enabled)
-                        case let .failed(text): Text("✗ \(text)").foregroundStyle(.red).textSelection(.enabled)
-                        }
-                    }
-                    .settingsRow(.testConnection, shown: model.spot)
-                }
+                if showsConnectionInline { connectionRows }
             }
-        } header: {
-            AISectionHeader(cli: model.config.ai.agent != nil)
         }
         .disabled(!model.canSave)
+    }
+
+    @ViewBuilder var connectionRows: some View {
+        let chosen = model.config.ai
+        switch chosen {
+        case let .cli(agent):
+            AISessionRows(model: model, agent: agent, status: model.aiFacts.status(chosen, config: model.config))
+        case .provider(.bedrock): bedrockSettings
+        case .provider(.hosted): hostedSettings
+        case .provider(.apple): appleSettings
+        case let .provider(provider): apiKeySettings(provider)
+        }
+        if chosen.provider != nil {
+            HStack {
+                Button(SettingsSpot.testConnection.title) { model.runTest() }
+                    .disabled(model.testStatus == .running)
+                switch model.testStatus {
+                case .idle: EmptyView()
+                case .running: ProgressView().controlSize(.small)
+                case let .passed(text): Text("✓ \(text)").foregroundStyle(.green).textSelection(.enabled)
+                case let .failed(text): Text("✗ \(text)").foregroundStyle(.red).textSelection(.enabled)
+                }
+            }
+            .settingsRow(.testConnection, shown: model.spot)
+        }
     }
 
     @ViewBuilder var notesSection: some View {
@@ -1258,8 +1267,8 @@ struct SettingsView: View {
                                           set: { model.config.keyboardLayouts[Language.french.rawValue] = $0 })) {
                     ForEach(KeyboardLayouts.latin, id: \.id) { layout in Text(layout.name).tag(layout.id) }
                 } label: {
-                    titled(tr("键盘布局", "Keyboard layout"),
-                           tr("切到法语时按这个布局打字；死键（^、¨、´）也按它组合", "French types with this layout, its dead keys (^, ¨, ´) too"))
+                    explained(tr("键盘布局", "Keyboard layout"),
+                              tr("切到法语时按这个布局打字；死键（^、¨、´）也按它组合", "French types with this layout, its dead keys (^, ¨, ´) too"))
                 }
                 .pickerStyle(.menu)
             case .korean:
@@ -1343,16 +1352,18 @@ struct SettingsView: View {
         }
     }
 
-    private var settings: some View {
-        NavigationSplitView {
-            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsSidebarGlass().ignoresSafeArea())
-        } detail: {
-            if page == .week {
-                WeekStatsPage { leave(to: .general) }.id(pageID)
-            } else if page == .commands {
-                commandsPage.id(pageID)
-            } else {
-            ScrollViewReader { proxy in
+    @ViewBuilder private var detail: some View {
+        switch page {
+        case .week: WeekStatsPage { leave(to: .general) }.id(pageID)
+        case .commands: commandsPage.id(pageID)
+        case .common: packDialogs(typingPage.id(pageID))
+        default: formPage
+        }
+    }
+
+    private var formPage: some View {
+        ScrollViewReader { proxy in
+            followingSpot(proxy) {
                 packDialogs(Form {
                     loadErrorSection
                     ProblemBanners(assistant: assistant, page: page)
@@ -1360,14 +1371,24 @@ struct SettingsView: View {
                     pageContent
                 }
                 .formStyle(.grouped)
-                .scrollContentBackground(.hidden)
-                .background(Color(nsColor: .textBackgroundColor))
-                .onAppear { scroll(proxy) }
-                .onChange(of: model.spotIDs) { scroll(proxy) }
-                .onChange(of: model.route.aiCommand) { scroll(proxy) }
-                .id(pageID))
+                .scrollContentBackground(.hidden))
             }
-            }
+            .id(pageID)
+        }
+    }
+
+    func followingSpot(_ proxy: ScrollViewProxy, @ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .onAppear { scroll(proxy) }
+            .onChange(of: model.spotIDs) { scroll(proxy) }
+            .onChange(of: model.route.aiCommand) { scroll(proxy) }
+    }
+
+    private var settings: some View {
+        NavigationSplitView {
+            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsGlass().ignoresSafeArea())
+        } detail: {
+            detail.background(SettingsGlass().ignoresSafeArea()).tint(.settingsSwitch)
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 760, idealWidth: 860, minHeight: 480, idealHeight: 720)
@@ -1478,6 +1499,7 @@ struct SettingsView: View {
             page = .ai
             model.reloadIfChangedOffMain(showingKeyOf: note) { provider, inUse in
                 if inUse {
+                    if !showsConnectionInline { page = .connection }
                     DispatchQueue.main.async { editingKey = provider }
                 } else if provider.needsKey {
                     keySheet = KeySheetRequest(provider: provider)
@@ -1710,8 +1732,8 @@ struct SettingsView: View {
                     }
                     .fixedSize()
                 } label: {
-                    titled(tr("兼容 OpenAI 的服务", "OpenAI-compatible services"),
-                           tr("选一个会填好它的 Base URL，再在「自定义…」里填它的模型。", "Picking one fills in its base URL; then enter its model under Custom…."))
+                    explained(tr("兼容 OpenAI 的服务", "OpenAI-compatible services"),
+                              tr("选一个会填好它的 Base URL，再在「自定义…」里填它的模型。", "Picking one fills in its base URL; then enter its model under Custom…."))
                 }
             }
         } label: {
@@ -1808,7 +1830,7 @@ final class SettingsWindow {
     func saveOnQuit() -> (@Sendable () -> Void)? { model?.saveOnQuit() }
 
     func show(page asked: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil, activating: Bool = false) {
-        let page = spot.map { $0.page == asked ? $0.destination : asked } ?? asked
+        let page = spot?.destination ?? asked
         settings.route = SettingsRoute()
         show(opening: page, activating: activating)
         model?.point(at: spot, card: card)
@@ -1922,9 +1944,15 @@ func titled(_ title: String, _ note: String) -> some View {
     }
 }
 
-@MainActor @ViewBuilder
+@MainActor
+func explained(_ title: String, _ note: String) -> some View { HelpTitle(title: title, help: FeatureHelp(title: title, line: note)) }
+
+@MainActor
 func titled(_ spot: SettingsSpot) -> some View {
-    if let note = spot.note { titled(spot.title, note) } else { Text(spot.title) }
+    VStack(alignment: .leading, spacing: 2) {
+        if let help = spot.help { HelpTitle(title: spot.title, help: help) } else { Text(spot.title) }
+        if let promise = spot.promise { Text(promise).font(.callout).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true) }
+    }
 }
 
 enum SettingsImage {
@@ -2013,9 +2041,9 @@ extension SettingsView {
             Button(tr("刷新", "Refresh")) { model.refreshPluginsInBackground() }
         }
         Toggle(isOn: $model.config.findRaycastScripts) {
-            titled(tr("自动查找 Raycast 脚本", "Find Raycast scripts automatically"),
-                   tr("用聚焦（Spotlight）找带 @raycast 元数据的脚本，它们所在的文件夹会列在下面，用不着的可以隐藏。",
-                      "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want."))
+            explained(tr("自动查找 Raycast 脚本", "Find Raycast scripts automatically"),
+                      tr("用聚焦（Spotlight）找带 @raycast 元数据的脚本，它们所在的文件夹会列在下面，用不着的可以隐藏。",
+                         "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want."))
         }
         ExtensionFolderRows(model: model, showsOthers: $showsOtherFolders)
         if !model.extensionIndex.identical.isEmpty {

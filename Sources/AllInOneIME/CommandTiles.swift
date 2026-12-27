@@ -34,7 +34,7 @@ struct CommandTiles: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing, alignment: .top)],
-                  alignment: .leading, spacing: Self.spacing, pinnedViews: .sectionHeaders) {
+                  alignment: .leading, spacing: Self.spacing) {
             ForEach(shelf.sections, id: \.heading) { section in part(section) }
         }
     }
@@ -52,7 +52,6 @@ struct CommandTiles: View {
         } header: {
             Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
-                .background { Color(nsColor: .textBackgroundColor).padding(.bottom, -Self.spacing) }
         }
     }
 
@@ -97,10 +96,10 @@ private struct TileBadge: View {
     }
 
     private func mark(_ symbol: String, _ color: Color) -> some View {
-        Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Color(nsColor: .textBackgroundColor))
+        Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Color.settingsBase)
             .frame(width: 17, height: 17)
             .background(color, in: Circle())
-            .overlay(Circle().strokeBorder(Color(nsColor: .textBackgroundColor), lineWidth: 1.5).padding(-1.5))
+            .overlay(Circle().strokeBorder(Color.settingsBase, lineWidth: 1.5).padding(-1.5))
             .offset(x: 6, y: -6)
             .accessibilityHidden(true)
     }
@@ -109,6 +108,7 @@ private struct TileBadge: View {
 extension CommandShelf.Heading {
     var title: String {
         switch self {
+        case .yours: return tr("已有", "Yours", key: "commands.yours")
         case .installed: return tr("已安装", "Installed")
         case .available: return tr("可以安装", "Available", key: "pluginLibrary.available")
         case .plugins: return CommandShelf.Tab.plugins.title

@@ -23,10 +23,9 @@ struct PluginFilterMenu: View {
 
 struct CommandsProblems: View {
     @ObservedObject var model: SettingsModel
-    let library: Bool
 
     var body: some View {
-        if library, let error = model.libraryError {
+        if let error = model.libraryError {
             HStack(alignment: .firstTextBaseline) {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -38,53 +37,32 @@ struct CommandsProblems: View {
     }
 }
 
-enum CommandsBlock: Hashable {
-    case suggestions, scriptExtensions, extensionSources
-
-    init?(_ spot: SettingsSpot) {
-        switch spot {
-        case .suggestions, .suggestionsInsert, .appInserts: self = .suggestions
-        case .scriptExtensions: self = .scriptExtensions
-        case .extensionSources: self = .extensionSources
-        default: return nil
-        }
-    }
-}
-
 struct CommandsBelowTiles<Extensions: View>: View {
     @ObservedObject var model: SettingsModel
+    @ObservedObject private var sources = ExtensionSourceController.shared
     let contents: CommandsContents
-    let tab: CommandShelf.Tab
     let query: String
-    let add: () -> Void
+    let actions: CommandActions
     @ViewBuilder let extensions: (String) -> Extensions
 
-    var body: some View {
-        if query.isEmpty { ofTab } else { found }
+    init(model: SettingsModel, contents: CommandsContents, query: String, actions: CommandActions, @ViewBuilder extensions: @escaping (String) -> Extensions) {
+        (self.model, self.contents, self.query, self.actions, self.extensions) = (model, contents, query, actions, extensions)
     }
 
-    @ViewBuilder private var ofTab: some View {
-        switch tab {
-        case .plugins:
-            if contents.shelf.tiles.isEmpty, model.libraryEntries != nil {
-                note(tr("插件库里暂时没有这个版本能用的插件。", "The library has no plugins for this version yet."))
-            }
-            if model.libraryEntries == nil, let fetch = model.libraryFetchTitle {
-                Button(fetch) { model.refreshLibrary() }.disabled(model.libraryBusy)
-            }
-            note(tr("插件库里的插件都经过审核和签名；点「浏览插件库…」或「刷新插件库」时才会联网（\(model.libraryHost)）。",
-                    "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… or Refresh Library (\(model.libraryHost))."))
-        case .builtin: EmptyView()
-        case .mine:
-            if contents.shelf.tiles.isEmpty {
-                Text(tr("还没有自己的命令：写一个，就能像自带的一样用。", "No commands of your own yet: make one, and use it like the built-in ones."))
-                    .fixedSize(horizontal: false, vertical: true)
-                AddCommandButton(add: add).disabled(!model.canSave)
-            } else {
-                OwnCommandsFooter(config: model.config)
-            }
-            extensions("")
+    var body: some View {
+        if query.isEmpty { below } else { found }
+    }
+
+    @ViewBuilder private var below: some View {
+        if model.libraryEntries == nil, let fetch = model.libraryFetchTitle {
+            Button(fetch) { model.refreshLibrary() }.disabled(model.libraryBusy)
         }
+        let updates = sources.updateCount(for: model.config.extensionSources)
+        SettingsLinkRow(title: SettingsPage.scripts.title, note: nil, value: updates > 0 ? ExtensionSourceText.updates(updates) : nil, open: actions.scripts)
+            .padding(.horizontal, 16).padding(.vertical, 13).blockGround()
+        if !model.config.customCommands.isEmpty { OwnCommandsFooter(config: model.config) }
+        note(tr("插件库里的插件都经过审核和签名；点「浏览插件库…」或「刷新插件库」时才会联网（\(model.libraryHost)）。",
+                "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… or Refresh Library (\(model.libraryHost))."))
     }
 
     @ViewBuilder private var found: some View {
@@ -93,12 +71,12 @@ struct CommandsBelowTiles<Extensions: View>: View {
         if contents.shelf.tiles.isEmpty, !scripts {
             Text(tr("没有找到「\(query)」", "Nothing found for “\(query)”")).font(.headline)
             Text(tr("也可以自己写一个命令。", "You can also make your own command.")).foregroundStyle(Color.quietText)
-            Button(AddCommand.title, action: add).disabled(!model.canSave)
+            Button(AddCommand.title, action: actions.add).disabled(!model.canSave)
         }
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.system(size: 12)).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true)
     }
 }
 
