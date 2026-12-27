@@ -144,6 +144,12 @@ public struct KeyTapState: Sendable {
         return false
     }
 
+    public mutating func notReached(keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
+        let shortcut = flags & CGEventFlags([.maskCommand, .maskControl, .maskAlternate]).rawValue != 0
+        let typesText = !shortcut && !Self.waitingKeys.contains(keyCode) && keyCode != chord?.keyCode
+        return answered(typesText ? false : nil, keyCode: keyCode, flags: flags, at: now)
+    }
+
     public mutating func handedOver(keyCode: Int64, flags: UInt64 = 0) {
         guard !Self.isShortcut(flags), let index = onTheWay.firstIndex(where: { $0.keyCode == keyCode }) else { return }
         onTheWay.removeSubrange(...index)

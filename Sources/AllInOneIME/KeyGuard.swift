@@ -291,14 +291,14 @@ private final class KeyTap: @unchecked Sendable {
         }
     }
 
-    private func answerFromMain(_ event: CGEvent, generation: UInt64) -> Bool? {
+    private func answerFromMain(_ event: CGEvent, generation: UInt64, turn: MainTurn = MainTurn()) -> Bool? {
         let key = TapEvent(event), asked = ProcessInfo.processInfo.systemUptime
         let late: @Sendable @MainActor () -> Void = { [log] in
             let seconds = ProcessInfo.processInfo.systemUptime - asked
             log.notice("the main thread got to a key at the key tap \(seconds, format: .fixed(precision: 1), privacy: .public) s late")
         }
         let answer = MainQueueAsk.ask(within: KeyGuard.askLimit, late: late) {
-            KeyGuard.shared.answer(key.event, generation: generation)
+            turn.begin() && KeyGuard.shared.answer(key.event, generation: generation)
         }
         if answer == nil {
             state.withLock { if $0.generation == generation { $0.mainDidNotAnswer() } }
@@ -310,12 +310,17 @@ private final class KeyTap: @unchecked Sendable {
     }
 
     private func ask(_ event: CGEvent, code: Int64, generation: UInt64) -> Bool {
-        let answer = answerFromMain(event, generation: generation), flags = event.flags.rawValue
+        let turn = MainTurn(), flags = event.flags.rawValue
+        let answer = answerFromMain(event, generation: generation, turn: turn)
+        let neverBegun = answer == nil && turn.giveUp()
         let took = state.withLock { state in
             guard state.attached, state.generation == generation else { return true }
-            return state.answered(answer, keyCode: code, flags: flags, at: ProcessInfo.processInfo.systemUptime)
+            let now = ProcessInfo.processInfo.systemUptime
+            return neverBegun ? state.notReached(keyCode: code, flags: flags, at: now) : state.answered(answer, keyCode: code, flags: flags, at: now)
         }
-        if answer == nil { log.error("the key tap kept a key: no answer in \(KeyGuard.askLimit, privacy: .public) s") }
+        if answer == nil {
+            log.error("no answer in \(KeyGuard.askLimit, privacy: .public) s: the key tap \(took ? "kept the key" : "left the key to the app", privacy: .public)")
+        }
         return took
     }
 }
