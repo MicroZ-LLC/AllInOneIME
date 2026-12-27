@@ -24,6 +24,13 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
+    func typeLate(_ event: CGEvent) {
+        guard let client = client(), let key = NSEvent(cgEvent: event) else { return }
+        guard !handleKeyDown(key, client: client), let text = key.characters, !text.isEmpty else { return }
+        client.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+
+    @MainActor
     private func isChord(_ event: CGEvent, flags: CGEventFlags) -> Bool {
         chordAtTap.map { event.getIntegerValueField(.keyboardEventKeycode) == $0.keyCode && flags.rawValue == $0.flags } ?? false
     }

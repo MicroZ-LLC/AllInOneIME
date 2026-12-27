@@ -144,10 +144,21 @@ public struct KeyTapState: Sendable {
         return false
     }
 
-    public mutating func notReached(keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
-        let shortcut = flags & CGEventFlags([.maskCommand, .maskControl, .maskAlternate]).rawValue != 0
-        let typesText = !shortcut && !Self.waitingKeys.contains(keyCode) && keyCode != chord?.keyCode
-        return answered(typesText ? false : nil, keyCode: keyCode, flags: flags, at: now)
+    public mutating func answered(late standing: MainTurn.Standing, keyCode: Int64, flags: UInt64, at now: TimeInterval) -> Bool {
+        let answer: Bool? = switch standing {
+        case .ended(let taken): taken
+        case .running: nil
+        case .neverBegun: Self.typesText(keyCode: keyCode, flags: flags) && keyCode != chord?.keyCode ? false : nil
+        }
+        return answered(answer, keyCode: keyCode, flags: flags, at: now)
+    }
+
+    public static func typesText(_ event: CGEvent) -> Bool {
+        typesText(keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags.rawValue)
+    }
+
+    static func typesText(keyCode: Int64, flags: UInt64) -> Bool {
+        flags & CGEventFlags([.maskCommand, .maskControl, .maskAlternate]).rawValue == 0 && !waitingKeys.contains(keyCode)
     }
 
     public mutating func handedOver(keyCode: Int64, flags: UInt64 = 0) {

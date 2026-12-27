@@ -1,24 +1,40 @@
 import os
 
 public final class MainTurn: Sendable {
-    private enum Stage { case waiting, begun, givenUp }
-    private let stage = OSAllocatedUnfairLock(initialState: Stage.waiting)
+    public enum Standing: Sendable, Equatable {
+        case neverBegun
+        case running
+        case ended(taken: Bool)
+    }
+
+    private struct State {
+        var standing = Standing.neverBegun
+        var leftAlone = false
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
 
     public init() {}
 
     public func begin() -> Bool {
-        stage.withLock { stage in
-            guard stage == .waiting else { return false }
-            stage = .begun
+        state.withLock { state in
+            guard !state.leftAlone else { return false }
+            state.standing = .running
             return true
         }
     }
 
-    public func giveUp() -> Bool {
-        stage.withLock { stage in
-            guard stage == .waiting else { return false }
-            stage = .givenUp
-            return true
+    public func end(taken: Bool) -> Bool {
+        state.withLock { state in
+            state.standing = .ended(taken: taken)
+            return state.leftAlone
+        }
+    }
+
+    public func leaveAlone() -> Standing {
+        state.withLock { state in
+            state.leftAlone = true
+            return state.standing
         }
     }
 }
