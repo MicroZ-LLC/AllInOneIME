@@ -4,10 +4,11 @@ import AppKit
 
 extension CandidateView {
     static func draw(_ icon: Icon, in frame: NSRect, dark: Bool = false, chosen: Bool = false) {
-        if let image = icon.wholePicture { return draw(image, fitting: frame) }
+        let picture = icon.picture
+        if let picture, icon.isWholePicture { return draw(picture, fitting: frame) }
         let look = IconLook.inPanel(icon.token, dark: dark, chosen: chosen, seesThrough: seesThrough, strong: increasesContrast)
         look.drawTile(in: frame)
-        if let path = icon.image, let image = CommandIcons.image(path) { return draw(image, fitting: inner(frame, IconLook.pictureShare)) }
+        if let picture { return draw(picture, fitting: inner(frame, IconLook.pictureShare)) }
         if let emoji = icon.emoji { return draw(emoji: emoji, in: frame) }
         drawSymbol(icon.symbol, ink: NSColor(look.ink), in: frame, dark: dark && !chosen)
     }
@@ -42,8 +43,10 @@ extension CandidateView {
 }
 
 private extension CandidateView.Icon {
-    @MainActor var wholePicture: NSImage? {
+    @MainActor var picture: NSImage? {
         if let item { return CandidateView.itemIcon(item) }
-        return symbol == IconToken.Builtin.image.appleSymbol ? image.flatMap(CommandIcons.image) : nil
+        return image.flatMap(CommandIcons.image)
     }
+
+    var isWholePicture: Bool { item != nil || symbol == IconToken.Builtin.image.appleSymbol }
 }
