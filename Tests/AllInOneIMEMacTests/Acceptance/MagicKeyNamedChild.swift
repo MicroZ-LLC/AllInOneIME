@@ -172,7 +172,11 @@ enum NamedChild {
         host.layoutSubtreeIfNeeded()
         pump()
         host.layoutSubtreeIfNeeded()
-        let all = nodes(host)
+        tell(key, host)
+    }
+
+    static func tell(_ key: String, _ shown: NSObject) {
+        let all = nodes(shown)
         emit(key + ".words", all.flatMap(words).joined(separator: "\n"))
         emit(key + ".buttons", all.filter { ax($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue }
             .map { words($0).first ?? "" }.joined(separator: "\n"))
@@ -209,15 +213,21 @@ enum NamedChild {
         var sources = stand.sources
         sources.commandTrigger = DashboardSources.live.commandTrigger
         let panel = FloatingPanel(sources: sources)
-        panel.refresh()
+        panel.checksOcclusion = false
+        panel.prepareWindow = { ($0.alphaValue, $0.ignoresMouseEvents) = (0, true) }
+        panel.visibleFrames = { [CGRect(x: 0, y: 0, width: 1440, height: 800)] }
+        panel.show(below: CGRect(x: 1200, y: 800, width: 22, height: 24))
         let deadline = Date().addingTimeInterval(10)
         while panel.reminders != .list([]) || panel.tasks != .list([]), Date() < deadline { pump(0.01) }
         emit("\(key).panel.state", "\(panel.reminders == .list([]) && panel.tasks == .list([]) && panel.notes.isEmpty)")
-        show("\(key).panel", VStack { NotesWidget(panel: panel); RemindersWidget(panel: panel); TasksWidget(panel: panel) },
-             size: NSSize(width: 400, height: 900))
+        pump()
+        guard let window = panel.window else { stop("\(key): the panel has no window") }
+        tell("\(key).panel", window)
+        panel.closeDropDown()
     }
 
     static func run() {
+        NSApplication.shared.setActivationPolicy(.accessory)
         _ = NSApplication.shared.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
         for language in UIText.shipped {
             for item in namedCases {

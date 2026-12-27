@@ -32,8 +32,6 @@ enum CommandIcons {
     static var agent: CandidateView.Icon { icon(for: .agent) }
     static let advanced = CandidateView.Icon(symbol: "gearshape.2.fill", color: .systemGray)
 
-    static let cutShort = CandidateView.Icon(IconToken.cutShort)
-
     static func icon(for progress: AgentSession.Progress) -> CandidateView.Icon { CandidateView.Icon(IconToken.progress(progress)) }
 
     static func color(_ name: String?) -> NSColor? { IconToken.Color.named(name).map(NSColor.icon) }
@@ -155,6 +153,7 @@ extension CandidateView {
     func motionShown(_ shown: Bool) {
         voiceBars?.shown = shown
         lightShown(shown)
+        ringShown(shown)
     }
 
     private var voiceBars: VoiceBarsView? { subviews.lazy.compactMap { $0 as? VoiceBarsView }.first }
@@ -393,16 +392,8 @@ extension NSColor {
     }
 }
 
-extension NSColor {
-    convenience init(_ rgb: IconTone.RGB) {
-        self.init(srgbRed: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
-    }
-}
-
 extension CandidateView.Icon {
     var token: IconToken.Color { tone ?? Self.token(of: color) }
-
-    func lightTone(dark: Bool) -> IconTone { token.tone(dark: dark) }
 
     private static func token(of color: NSColor) -> IconToken.Color {
         if let name = IconToken.Color.names.first(where: { IconToken.Color.named($0).map(NSColor.icon) == color }) {
