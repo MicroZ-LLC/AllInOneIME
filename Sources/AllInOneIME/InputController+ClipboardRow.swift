@@ -27,15 +27,15 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func pastesHistoryRow(_ text: String, marking: Bool, in target: IMKTextInput) -> Bool {
-        guard clipboardWasShown, !session.clipboardShown, text.contains(where: \.isNewline), miscountsLineBreaks(target),
+    func pastesLines(_ text: String, marking: Bool, in target: IMKTextInput) -> Bool {
+        guard text.contains(where: \.isNewline), miscountsLineBreaks(target), composer.voice == .off, !composer.isComposing,
               services.clipboardHistory.canPassPasteKey(), canPasteInTerminal() else { return false }
-        if marking, markBeforeCaret(in: target, for: "a row of clipboard history with line breaks, pasted") == nil { return false }
+        if marking, markBeforeCaret(in: target, for: "text with line breaks, pasted") == nil { return false }
         let (paste, session, held) = (pasteInTerminal, fieldSession, MainThreadBox(target))
         Task { @MainActor [weak self] in
             self?.commitRow()
             let pasted = await paste(text)
-            log.notice("a row of clipboard history with line breaks: \(pasted.map { $0 ? "pasted" : "inserted, the clipboard can't be kept" } ?? "not pasted, another app came to the front", privacy: .public)")
+            log.notice("text with line breaks: \(pasted.map { $0 ? "pasted" : "inserted, the clipboard can't be kept" } ?? "not pasted, another app came to the front", privacy: .public)")
             guard pasted == false, let self, self.fieldSession == session else { return }
             self.insert(text, into: held.value)
         }
@@ -43,19 +43,17 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func putsLinesAsOneChange(_ text: String, marking: Bool, in target: IMKTextInput) -> Bool {
-        guard text.contains(where: \.isNewline) else { return false }
-        let what = "text with line breaks, as one change"
-        if undoesTypedTextByWord(target) {
-            commitRow()
-            markRow(" ", replacing: nil, in: target, for: what, thenPutting: text)
-        } else if marking, miscountsLineBreaks(target) {
-            markRow(text, replacing: nil, in: target, for: what)
-        } else {
-            return false
-        }
+    func putsAsOneChange(_ text: String, marking: Bool, in target: IMKTextInput) -> Bool {
+        let isHistoryRow = clipboardWasShown && !session.clipboardShown
+        guard undoesTypedTextByWord(target), text.utf16.count > 1, isHistoryRow || text.contains(where: \.isWhitespace) else { return false }
+        commitRow()
+        markRow(" ", replacing: nil, in: target, for: "text put in a code editor as one change", thenPutting: text)
         if !marking { commitRow() }
         return true
+    }
+
+    static func moveCaret(_ outputs: [SessionOutput]) -> Bool {
+        outputs.contains { if case .moveCaret = $0 { true } else { false } }
     }
 
     @MainActor

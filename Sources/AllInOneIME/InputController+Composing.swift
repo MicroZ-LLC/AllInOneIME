@@ -82,7 +82,7 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func commitText(_ text: String, marking: Bool, pastedOver: Bool, in target: IMKTextInput?) -> Bool {
+    func commitText(_ text: String, marking: Bool, pastedOver: Bool, movesCaret: Bool = false, in target: IMKTextInput?) -> Bool {
         if pastedOver, let target, let range = takePastedOver(in: target) {
             if marking {
                 markRow(text, replacing: range, in: target, for: "a row put in by a key over a selection")
@@ -91,9 +91,9 @@ extension AllInOneIMEInputController {
             }
         } else if let target, let end = untoldSelectionEnd(in: target, key: false) {
             return putInAfter(text, end: end, marking: marking, in: target)
-        } else if let target, pastesHistoryRow(text, marking: marking, in: target) {
+        } else if !movesCaret, let target, pastesLines(text, marking: marking, in: target) {
             return false
-        } else if let target, putsLinesAsOneChange(text, marking: marking, in: target) {
+        } else if let target, putsAsOneChange(text, marking: marking, in: target) {
             return false
         } else if marking, let target, text.utf16.count < 2 {
             markRow(text, replacing: nil, in: target, for: "a row put in by a key")

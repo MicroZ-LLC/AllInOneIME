@@ -444,7 +444,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 tookKey = true
                 keepKey = marksRow(in: target)
             case let .commit(text):
-                waits = commitText(text, marking: rowByKey == true, pastedOver: !panelChanged, in: target) || waits
+                waits = commitText(text, marking: rowByKey == true, pastedOver: !panelChanged, movesCaret: Self.moveCaret(outputs), in: target) || waits
                 rowByKey = nil
             case let .commitAfterKey(text):
                 let session = fieldSession
