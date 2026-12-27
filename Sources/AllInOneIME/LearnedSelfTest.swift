@@ -67,7 +67,7 @@ extension SelfTest {
 
         let privacy = open(SettingsView(model: model, page: .privacy))
         let onPrivacy = texts(privacy)
-        check(onPrivacy.contains(SettingsSpot.learned.title) && onPrivacy.contains(LearnedRow.count(5))
+        check(onPrivacy.contains(SettingsSpot.learned.title) && onPrivacy.contains { $0.contains(LearnedRow.count(5)) }
               && !buttons(privacy, tr("学到的内容…", "Learned…")).isEmpty,
               "Privacy has the Learned row, its count and its Learned… button")
         close(privacy)
@@ -79,7 +79,7 @@ extension SelfTest {
             return texts(window)
         }
         check(!gone.contains(where: elsewhere.contains) && !elsewhere.contains(tr("这些 App 里不再打错：Terminal", "No typos in: com.apple.Terminal")),
-              "Common, General and AI have no Forget of their own any more")
+              "Typing, General and AI have no Forget of their own any more")
 
         let sheet = open(LearnedSheet(model: model) {}, height: 420)
         let listed = texts(sheet)

@@ -13,7 +13,7 @@ Translations and rewrites go to the AI provider picked in Settings → AI. A new
 3. Open "AllInOneIME Settings": you can find it in Spotlight or in Applications, or open it from the input method's icon in the menu bar → Settings….
    On the AI page, pick the profile, region and model, and click "Test Connection". The interface comes in English, 简体中文 (Simplified Chinese), 繁體中文 (Traditional Chinese), 日本語, 한국어, Deutsch, Français, Español and Português (Brasil). By default ("Follow the system" in Settings → General → "Interface language") it follows the system's preferred languages (System Settings → General → Language & Region): the first of them the app has, a region in its language (Deutsch for de-AT, Español for es-MX, Français for fr-CA), Traditional Chinese for zh-Hant, zh-TW and zh-HK, other Chinese Simplified, Brazilian Portuguese for Portugal's too (it reads better there than English), English when none is. Or pick one of them there, each listed in its own language.
    The settings window, the hints in the candidate panel and the input menu all follow it.
-   Settings opens on Common; the search at the top of the sidebar finds any setting, or changes them as you describe
+   Settings opens on Typing; the search at the top of the sidebar finds any setting, or changes them as you describe
    (see [Settings](settings.md#settings-new)).
 
 <img src="en/settings.png" width="420" alt="The settings window">
@@ -59,7 +59,7 @@ in Settings wins over both.
 
 ## Other AI providers: Claude API, Gemini, OpenAI-compatible services
 
-You don't need AWS: click Change ▾ in Settings → AI and pick one of the cards, paste an API key, click "Save", then "Test Connection". Your own key is for commands: Autocomplete, off by default, never uses it. It always uses AllInOneIME Cloud.
+You don't need AWS: click Change ▾ in Settings → AI and pick one of the cards, open Model and Connection there, paste an API key, click "Save", then "Test Connection". Your own key is for commands: Autocomplete, off by default, never uses it. It always uses AllInOneIME Cloud.
 
 | Provider | Default model | API key |
 |---|---|---|

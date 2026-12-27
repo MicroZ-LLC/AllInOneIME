@@ -419,26 +419,26 @@ extension SelfTest {
         model.spot = .suggestions
         let hidden = shown(.scripts)
         model.spot = .appInserts
-        let revealed = shown(.commands)
+        let revealed = shown(.scripts)
         model.spot = nil
         check(has(clipboard, tr("保留最近 50 条", "Keep the last 50")) && has(clipboard, tr("恢复默认", "Restore Default"))
               && has(iCloud, tr("学到的词：不同步", "Learned words: not synced")),
               "The clipboard history's 50 and iCloud's learned words off, each shown with Restore Default")
         check(!hidden.contains(SettingsSpot.suggestionsInsert.title) && !hidden.contains(SettingsSpot.appInserts.title)
               && has(hidden, SettingsSpot.suggestions.title) && has(revealed, SettingsSpot.appInserts.title),
-              "Plugins: Suggestions there, Insert and In these apps not; the search shows the one it finds")
+              "Scripts, Sources and Suggestions: Suggestions there, Insert and In these apps not; the search shows the one it finds")
 
         model.config = saved
         model.config.notifiesUpdates = false
         model.spot = .updates
-        let updates = shown(.general)
+        let updates = shown(.updates)
         model.spot = .reportIssue
-        let links = shown(.general)
+        let links = shown(.about)
         model.spot = nil
         check(has(updates, tr("有新版本时通知我：关", "Notify me when a new version is out: Off"))
               && [tr("网站", "Website"), tr("使用说明", "Documentation"), tr("更新日志", "Changelog"), tr("源代码", "Source code")]
                   .allSatisfy { has(links, $0) },
-              "General: a new version's notification turned off shows with Restore Default; the four links")
+              "Software Update and Version: a new version's notification turned off shows with Restore Default; the four links")
 
         model.config = saved
         model.config.redaction.enabled = false
@@ -626,7 +626,7 @@ extension SelfTest {
         let pages: [SettingsPage] = [.common, .ai, .commands, .privacy, .general]
         check(SettingsPage.sidebar == pages && SettingsView.firstPage == .common
               && SettingsPage.allCases.allSatisfy { pages.contains($0.sidebarPage) && pages.contains($0) == ($0.parent == nil) },
-              "five pages in the sidebar, in order, Settings opening on Common, every other page under one of them (\(SettingsPage.sidebar.map(\.rawValue)))")
+              "five pages in the sidebar, in order, Settings opening on Typing, every other page under one of them (\(SettingsPage.sidebar.map(\.rawValue)))")
         check(SettingsSpot.search("doctor", trigger: "@", config: start).first == .troubleshoot
               && SettingsSpot.search("诊断", trigger: "@", config: start).first == .troubleshoot,
               "searching for doctor or 诊断 finds General → Troubleshoot")
@@ -685,11 +685,11 @@ extension SelfTest {
         check(common.allSatisfy { shown.contains($0.title) }
               && rows.contains(SettingsPage.ai.title + tr("：", ": ") + tr("有问题", "Has a problem"))
               && !shown.contains(tr("修复", "Fix")),
-              "Common's problems on its banner, a dot on AI's row (no key), no button just \"Fix\" (\(common.map(\.title)); "
+              "Typing's problems on its banner, a dot on AI's row (no key), no button just \"Fix\" (\(common.map(\.title)); "
                   + "banner \(common.allSatisfy { shown.contains($0.title) }), rows \(rows), Fix \(shown.contains(tr("修复", "Fix"))))")
         let download = assistant.issues.map(\.element).first { if case .downloadPack = $0.fix { return true } else { return false } }
         check(download.map { SettingsPage.of($0.area) == .common && $0.fix.map(FindingRow.title) == tr("下载", "Download") } == true,
-              "the pack's problem on Common, its button says Download")
+              "the pack's problem on Typing, its button says Download")
         close(window)
 
         model.config.maxTokens = 3000

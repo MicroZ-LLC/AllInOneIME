@@ -169,7 +169,7 @@ extension SelfTest {
             preview.config.englishWords = ["Bedrock", "frobnicate", "LangGraph", "Kiro", "OpenRouter Chat"]
             let image = snapshotDirectory.appendingPathComponent("\(name).png")
             SettingsImage.render(preview, page: .words, to: image) { seconds in _ = pump(timeout: seconds) { false } }
-            check(FileManager.default.fileExists(atPath: image.path), "Settings → Common → Chinese → Dictionaries, the English words drawn (\(language))")
+            check(FileManager.default.fileExists(atPath: image.path), "Settings → Typing → Chinese → Dictionaries, the English words drawn (\(language))")
         }
     }
 }

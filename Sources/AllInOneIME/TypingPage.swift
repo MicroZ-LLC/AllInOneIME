@@ -141,7 +141,11 @@ struct AutocompleteBlock: View {
         }
     }
 
-    private var destination: String { AutocompleteSwitch.words.destinationLines(model.config).prefix(1).joined() }
+    private var destination: String {
+        guard Autocomplete.sendsMessages(model.config) else { return AutocompleteSwitch.words.destinationLines(model.config).prefix(1).joined() }
+        let name = Provider.hosted.displayName
+        return tr("每次停顿把光标附近的文字和聊天里最近几条消息发给 \(name)", "Each pause sends the text near the caret, and a chat's last messages, to \(name)")
+    }
 }
 
 struct VoiceBlock: View {

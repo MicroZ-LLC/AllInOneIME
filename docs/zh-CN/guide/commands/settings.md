@@ -11,9 +11,9 @@ description: 想改某个功能。
 ## 怎么用
 
 1. 打 `@`，点右下角的齿轮。
-2. 按名字搜，或者在“常用”页最上面直接说想改什么。
+2. 按名字搜，或者直接说想改什么：都在侧边栏顶上的搜索框里。
 
-![设置 → 常用](picture:auto/settings-common)
+![设置 → 打字](picture:auto/settings-common)
 
 ## 小提示
 

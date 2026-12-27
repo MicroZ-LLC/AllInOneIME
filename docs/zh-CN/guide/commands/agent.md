@@ -10,7 +10,7 @@ description: 不只是问一句，而是要改代码、查网页上的问题、�
 
 ## 怎么用
 
-1. 先装好一个编程助手：Claude Code、Gemini CLI 或 Kiro CLI，在 **设置 → 命令库 → Agent** 里选它。
+1. 先装好一个编程助手：Claude Code、Gemini CLI 或 Kiro CLI，在 **设置 → 命令 → Agent** 里选它。
 2. 打 `@agent` 加任务，按 `⏎`。
 3. Claude Code 在后台做，做完发通知。其他的会在终端里打开。
 4. 点通知，打开那次会话接着聊。

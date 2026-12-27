@@ -10,7 +10,7 @@ You want one input method for Chinese, English and the @ commands.
 
 ## How to use it
 
-1. In **Settings → Common → Input languages**, click **Add…** and choose Chinese. It downloads the dictionaries, about 34 MB. If Chinese is already there, skip this step.
+1. In **Settings → Typing → Input languages**, click **Add…** and choose Chinese. It downloads the dictionaries, about 34 MB. If Chinese is already there, skip this step.
 2. Tap `Shift` to switch between Chinese and English.
 3. Choose how you type under **Chinese typing**: full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick.
 4. Pick a word with `Space` or a digit. In Zhuyin these keys type sounds and tones, so pick with `⇧1` to `⇧0`.
@@ -57,7 +57,7 @@ To stop, press ⌫ back over the added space and type the rest again, two times 
 
 If AllInOneIME crashes at start several times in a row, it turns Chinese off so that you can still type in other languages.
 
-1. Open **Settings → Common**. It says that the Chinese language pack is off for now.
+1. Open **Settings → Typing**. It says that the Chinese language pack is off for now.
 2. Click **Retry**. The dictionaries are built again and Chinese comes back. The words it learned from you stay.
 
 ## Tips

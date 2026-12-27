@@ -149,7 +149,7 @@ puts in depends on the kind of app:
 | Launchers (Raycast, Alfred, Spotlight, LaunchBar), remote desktops, virtual machines, SSH clients, password managers | No rows (by code). |
 | Every other app | The `default` form. |
 
-An app can have its own form, or Off, under Settings → Commands → Plugins → "In these apps" (hidden until an app has one: search Settings for it).
+An app can have its own form, or Off, under Settings → Commands → Scripts, Sources and Suggestions → "In these apps" (hidden until an app has one: search Settings for it).
 
 ## Per-app settings
 

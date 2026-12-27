@@ -34,7 +34,11 @@ enum FeatureDemo: String, CaseIterable {
 
     @MainActor var line: String {
         switch self {
-        case .magicKey: return UIText.triggered(tr("打 @，说你想做什么", "Type @, then say what you want"))
+        case .magicKey:
+            guard let chord = UIText.magicChord.map({ MagicChord.name($0, language: UIText.language) }) else {
+                return UIText.triggered(tr("打 @，说你想做什么", "Type @, then say what you want"))
+            }
+            return tr("按 \(chord)，说你想做什么", "Press \(chord), then say what you want")
         case .autocomplete: return tr("停一下，按 Tab 接受灰字", "Pause, then press Tab to take it")
         case .voice: return tr("按住 fn 说话，松开成字", "Hold fn and talk; let go, and it's text")
         case .clipboard: return tr("找回之前复制的内容", "Bring back something you copied earlier")
