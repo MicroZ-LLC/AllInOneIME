@@ -104,7 +104,9 @@ struct AgentMonitorTests {
         #expect(report["doneSince"] == "closed com.apple.Notes Task 4: It timed out.", "what was last polled doesn't know it is done: \(report)")
         #expect(report["asksInItsReply"] == "closed com.apple.Notes : Which Friday?" && report["answeredSince"] == "closed",
                 "the question shows as the answer to its answer: \(report)")
-        #expect(report["wentOnUnderway"] == "closed com.example.slow : See you on Friday.", "what was the last word on leaving shows on arrival: \(report)")
+        for underway in ["wentOnUnderway", "finishedUnderway"] {
+            #expect(report[underway] == "closed com.example.slow : See you on Friday.", "what shows on arrival is what it was on leaving (\(underway)): \(report)")
+        }
     }
 
     @Test func theResultShownIsTheTasksAsItIsNow() throws {
@@ -582,13 +584,15 @@ enum AgentMonitorHarness {
                 monitor.goBack(to: id)
             }
             mark([("aaaaaaa7", AgentSpot(app: slow))], in: spots)
-            say("aaaaaaa7", "Which Friday?", turn: "t1")
-            show("wentOnUnderway", "aaaaaaa7", isShown: true) { monitor, id in
-                monitor.goBack(to: id)
-                Task {
-                    try? await Task.sleep(for: .milliseconds(500))
-                    say(id, "See you on Friday.", turn: "t2", state: "done")
-                    failures.withLock { $0.popLast() }?(true)
+            for (key, state) in [("wentOnUnderway", "blocked"), ("finishedUnderway", "working")] {
+                say("aaaaaaa7", "Which Friday?", turn: "t1", state: state, status: state == "working" ? "busy" : "idle")
+                show(key, "aaaaaaa7", isShown: true) { monitor, id in
+                    monitor.goBack(to: id)
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        say(id, "See you on Friday.", turn: "t2", state: "done")
+                        failures.withLock { $0.popLast() }?(true)
+                    }
                 }
             }
         }

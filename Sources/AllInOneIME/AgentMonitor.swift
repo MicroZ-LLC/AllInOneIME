@@ -158,7 +158,11 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     func goBack(to id: String) {
         guard let spots else { return openInTerminal(id) }
         let onLeaving = Task { await result(of: id) }
-        spots.goBack(to: id, showing: { await onLeaving.value == nil ? nil : await self.result(of: id) }) { await self.openInTerminal(id, on: $0) }
+        let onArrival: AgentSpots.ResultNow = {
+            _ = await onLeaving.value
+            return await self.result(of: id)
+        }
+        spots.goBack(to: id, showing: onArrival) { await self.openInTerminal(id, on: $0) }
     }
 
     private func result(of id: String) async -> AgentResult? {
