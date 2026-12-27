@@ -32,6 +32,13 @@ struct PanelWidgetsStateTests {
         #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
     }
 
+    @Test func aLongGroupUnfoldsAndFoldsByItself() throws {
+        let report = try report()
+        #expect(report["fold.folded"] == "true", "the two long groups don't start folded: \(report["output"] ?? "")")
+        #expect(report["fold.unfolded"] == "true", "“3 more…” doesn't show its group's rows, or opens the other too: \(report["output"] ?? "")")
+        #expect(report["fold.foldedAgain"] == "true", "“Show less” doesn't fold it back: \(report["output"] ?? "")")
+    }
+
     @Test func aTaskGoesBackToWhereItWasAskedOrToTerminalOnRequest() throws {
         let report = try report()
         #expect(report["spots.listed"] == "true", "the open panel doesn't learn where a task was asked: \(report["output"] ?? "")")
@@ -140,12 +147,46 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
             screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
 }
 
-@MainActor func texts(in panel: FloatingPanel) -> Set<String> {
-    func enhanced(_ on: Bool) {
-        _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+@MainActor func enhanced(_ on: Bool) {
+    _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+}
+
+@MainActor func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
+
+@MainActor func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
+
+@MainActor func press(_ label: String, in panel: FloatingPanel) -> Bool {
+    enhanced(true)
+    defer { enhanced(false) }
+    let press = NSSelectorFromString("accessibilityPerformPress")
+    var button: NSObject?
+    _ = pump(2) {
+        button = panel.window.map(nodes)?.first { ax($0, "accessibilityLabel") as? String == label && $0.responds(to: press) }
+        return button != nil
     }
-    func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
-    func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
+    _ = button?.perform(press)
+    return button != nil
+}
+
+@MainActor func unfoldsAndFolds(_ panel: FloatingPanel) {
+    let (others, comesBack, less) = ("3 more…", "6 more…", "Show less ▴")
+    let folded = texts(in: panel)
+    say("fold.folded", folded.isSuperset(of: [others, comesBack]) && !folded.contains(less))
+    var open = folded
+    let unfolds = press(others, in: panel) && pump(2) {
+        open = texts(in: panel)
+        return open.contains(less)
+    }
+    let added = open.subtracting(folded).filter { $0.hasPrefix("Background task") }
+    print("unfolded: \(added.sorted())")
+    say("fold.unfolded", unfolds && added.count == 3 && open.contains(comesBack) && !open.contains(others))
+    say("fold.foldedAgain", press(less, in: panel) && pump(2) {
+        let again = texts(in: panel)
+        return again.isSuperset(of: [others, comesBack]) && !again.contains(less) && again.isDisjoint(with: added)
+    })
+}
+
+@MainActor func texts(in panel: FloatingPanel) -> Set<String> {
     enhanced(true)
     defer { enhanced(false) }
     guard let window = panel.window else { return [] }
@@ -319,6 +360,7 @@ MainActor.assumeIsolated {
     say("returning.drawnApart", onlyOthers.isSuperset(of: ["Back to the message box", "Other background tasks · 14",
             "Use \(many.commandTrigger)agent in a Slack message box, and its result goes back there"])
         && texts(in: many).isSuperset(of: ["Back to the message box · 8", "Other background tasks · 6"]))
+    unfoldsAndFolds(many)
     say("returning.shortRows", heightOfTasksWithoutReply(8) - heightOfTasksWithoutReply(5) < 60)
     if case let .list(rows) = many.tasks, let row = rows.first {
         many.showSwiped(.task(row.id))
