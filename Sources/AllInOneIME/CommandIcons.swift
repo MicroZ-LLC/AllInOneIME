@@ -392,12 +392,6 @@ extension NSColor {
     }
 }
 
-extension NSColor {
-    convenience init(_ rgb: IconTone.RGB) {
-        self.init(srgbRed: CGFloat(rgb.red) / 255, green: CGFloat(rgb.green) / 255, blue: CGFloat(rgb.blue) / 255, alpha: 1)
-    }
-}
-
 extension CandidateView.Icon {
     var token: IconToken.Color { tone ?? Self.token(of: color) }
 
