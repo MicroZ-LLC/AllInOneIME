@@ -24,8 +24,7 @@ struct BuiltinStage: View {
                 StillExample(name: name, sample: CommandExample.of(command), lines: compact ? 2 : 3)
             }
         } facts: {
-            StageFacts(symbol: "checkmark.seal", left: tr("自带的命令，不用安装", "Built in, nothing to install"),
-                       right: tr("AllInOneIME 的一部分", "Part of AllInOneIME"))
+            EmptyView()
         }
     }
 
@@ -34,14 +33,11 @@ struct BuiltinStage: View {
             let label = preset == nil ? tr("设置…", "Settings…") : tr("编辑…", "Edit…")
             StageMainButton(label, of: title, action: open)
         }
-        HStack(spacing: 6) {
-            if let preset {
-                Button(tr("移除", "Remove")) { model.store.setPresetDeleted(preset.preset, true) }
-                    .disabled(!model.canSave).accessibilityLabel(tr("移除", "Remove") + " " + title)
-            }
-            if command == .translate { Button(tr("语言…", "Languages…"), action: actions.languages) }
+        if command == .translate { Button(tr("语言…", "Languages…"), action: actions.languages) }
+        if let preset {
+            Button(tr("移除", "Remove")) { model.store.setPresetDeleted(preset.preset, true) }
+                .disabled(!model.canSave).accessibilityLabel(tr("移除", "Remove") + " " + title)
         }
-        .buttonStyle(.bordered).controlSize(.small)
     }
 }
 
@@ -57,7 +53,7 @@ struct AddonStage: View {
         CommandStageFrame(icon: IconToken.command(command), title: title, name: name, compact: compact) {
             if model.config.hasAddon(addon.id) {
                 InstalledMark().frame(height: 28)
-                Button(tr("移除…", "Remove…"), action: remove).buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
+                Button(tr("移除…", "Remove…"), action: remove).disabled(!model.canSave)
                     .accessibilityLabel(tr("移除…", "Remove…") + " " + title)
             } else {
                 StageMainButton(tr("安装", "Install"), of: title) { model.setAddon(addon.id, installed: true) }.disabled(!model.canSave)
@@ -82,7 +78,7 @@ struct ReasonStage<Remove: View>: View {
 
     var body: some View {
         CommandStageFrame(icon: Self.icon, title: title, name: name, compact: compact) {
-            remove.buttonStyle(.bordered).controlSize(.small)
+            remove
         } right: {
             ScrollView {
                 Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText).textSelection(.enabled)

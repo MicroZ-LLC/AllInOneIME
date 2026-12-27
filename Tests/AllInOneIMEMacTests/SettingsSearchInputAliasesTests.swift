@@ -80,7 +80,7 @@ struct SettingsSearchInputAliasesTests {
         for search in report.searches {
             let first = try #require(search.found.first, "interface \(search.interface): \"\(search.query)\" finds nothing")
             #expect(first.row == "inputLanguages", "interface \(search.interface): \"\(search.query)\" lands on \(first), not inputLanguages: \(search.found)")
-            #expect(first.page == "common" && first.shown, "\(first)")
+            #expect(first.page == "inputs" && first.shown, "\(first)")
         }
     }
 
@@ -94,7 +94,7 @@ struct SettingsSearchInputAliasesTests {
         for (search, want) in zip(report.searches, expected) {
             let first = try #require(search.found.first, "zh-Hant: \"\(want.query)\" finds nothing")
             #expect(first.row == want.row, "zh-Hant: \"\(want.query)\" lands on \(first), not \(want.row): \(search.found)")
-            #expect(first.page == (want.row == "inputLanguages" ? "common" : "language") && first.shown, "\(first)")
+            #expect(first.page == (want.row == "inputLanguages" ? "inputs" : "language") && first.shown, "\(first)")
         }
     }
 }

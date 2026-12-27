@@ -279,7 +279,7 @@ struct SettingsSidebarRow: View {
     }
 
     private var icon: some View {
-        Image(systemName: page.outlineSymbol).font(.system(size: 15, weight: .medium)).foregroundStyle(ink)
+        Image(systemName: page.outlineSymbol).font(.system(size: page == .general ? 12 : 15, weight: .medium)).foregroundStyle(ink)
             .frame(width: 26, height: 24).accessibilityHidden(true)
     }
 

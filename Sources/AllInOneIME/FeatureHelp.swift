@@ -33,7 +33,15 @@ extension SettingsSpot {
 
     var help: FeatureHelp? {
         guard let demo else { return note.map { FeatureHelp(title: title, line: $0) } }
-        return FeatureHelp(title: title, line: demo.line, note: note == demo.line ? nil : note, demo: demo)
+        return FeatureHelp(title: title, line: demo.line, note: demoNote, demo: demo)
+    }
+
+    private var demoNote: String? {
+        switch self {
+        case .magicKey, .autocomplete: return nil
+        case .voiceInput: return VoiceInputText.handsFree
+        default: return note
+        }
     }
 }
 

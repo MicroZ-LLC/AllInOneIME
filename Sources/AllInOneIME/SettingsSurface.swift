@@ -66,7 +66,8 @@ struct PageTitle: View {
     init(_ page: SettingsPage) { title = page.title }
 
     var body: some View {
-        Text(title).font(.system(size: 26, weight: .semibold)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+        Text(title).font(.system(size: 26, weight: .semibold)).foregroundStyle(.primary).lineLimit(1)
+            .frame(height: BlockLayout.titleHeight).accessibilityAddTraits(.isHeader)
     }
 }
 

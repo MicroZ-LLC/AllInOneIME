@@ -120,7 +120,7 @@ struct AutocompleteExampleWindowTests {
     }
 
     @Test(arguments: ["on", "off", "offSignedOut"]) func theIconOpensItAndLeavesTheSwitchAlone(_ place: String) throws {
-        #expect(try Self.value("\(place).button") == "What Autocomplete (Beta) does|Pause, then press Tab to take it")
+        #expect(try Self.value("\(place).button") == "What Autocomplete (Beta) does|Pause, then press Tab to take the violet text")
         #expect(try Self.value("\(place).opened") == "true")
         #expect(try Self.value("\(place).switchBefore") == (try Self.value("\(place).switchAfter")))
     }

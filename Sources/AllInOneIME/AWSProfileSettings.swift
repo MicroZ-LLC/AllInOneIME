@@ -73,7 +73,7 @@ struct AWSProfilePicker: View {
     }
 
     var body: some View {
-        Picker(tr("AWS profile", "AWS Profile"), selection: $selection) {
+        BlockPicker(tr("AWS profile", "AWS Profile"), selection: $selection) {
             ForEach(shownNames, id: \.self) { name in
                 Text(aws.label(name, shownAs: name == selection ? shownAs : nil)).tag(name)
             }
@@ -91,13 +91,13 @@ struct AWSProfileStatusRow: View {
         let status = aws.status(for: profile)
         VStack(alignment: .leading, spacing: 4) {
             Text(shown(aws.line(profile: profile)))
-                .font(.caption)
-                .foregroundStyle(status.map { $0.isReady && $0.problem == nil && $0.lastError == nil } ?? true ? Color.secondary : Color.orange)
+                .font(BlockLayout.note)
+                .foregroundStyle(status.map { $0.isReady && $0.problem == nil && $0.lastError == nil } ?? true ? Color.secondary : Color.warningText)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
             if let command = status?.fixCommand {
                 HStack(spacing: 8) {
-                    Text(shown(command)).font(.caption.monospaced()).textSelection(.enabled)
+                    Text(shown(command)).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
                     Button(tr("复制命令", "Copy Command")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(command, forType: .string)
@@ -107,7 +107,7 @@ struct AWSProfileStatusRow: View {
                         .controlSize(.small)
                 }
             }
-            if let modelSent { Text(modelSent).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+            if let modelSent { Text(modelSent).font(BlockLayout.note).foregroundStyle(.secondary).textSelection(.enabled) }
         }
         .task(id: profile) {
             while !Task.isCancelled {

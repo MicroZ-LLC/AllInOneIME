@@ -81,7 +81,7 @@ struct LearnedSheet: View {
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .formStyle(.grouped)
+            .modifier(SheetFormStyles())
             .scrollContentBackground(.hidden)
             HStack {
                 Button(tr("全部忘掉", "Forget All")) { model.forgetAllLearned() }

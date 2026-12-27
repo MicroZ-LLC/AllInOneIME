@@ -24,7 +24,7 @@ enum FeatureDemo: String, CaseIterable {
         case .autocomplete: return AutocompleteExampleText.current.timeline.pressStarts - 0.1
         case .voice: return 1.8
         case .clipboard: return 2.6
-        case .hideSensitive: return 3.4
+        case .hideSensitive: return 2.8
         }
     }
 
@@ -39,7 +39,7 @@ enum FeatureDemo: String, CaseIterable {
                 return UIText.triggered(tr("打 @，说你想做什么", "Type @, then say what you want"))
             }
             return tr("按 \(chord)，说你想做什么", "Press \(chord), then say what you want")
-        case .autocomplete: return tr("停一下，按 Tab 接受灰字", "Pause, then press Tab to take it")
+        case .autocomplete: return tr("停一下，按 Tab 接受浅紫色的字", "Pause, then press Tab to take the violet text")
         case .voice: return tr("按住 fn 说话，松开成字", "Hold fn and talk; let go, and it's text")
         case .clipboard: return tr("找回之前复制的内容", "Bring back something you copied earlier")
         case .hideSensitive: return tr("先遮住邮箱、电话、卡号，再发给 AI", "Emails, phone and card numbers are covered before the AI sees them")

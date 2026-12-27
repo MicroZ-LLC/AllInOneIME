@@ -8,8 +8,8 @@ struct ClipboardHistorySection: View {
     @State private var cleared = false
 
     var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { model.config.clipboardHistoryOn }, set: { model.setClipboardHistory($0) })) {
+        BlockSection {
+            BlockToggle(isOn: Binding(get: { model.config.clipboardHistoryOn }, set: { model.setClipboardHistory($0) })) {
                 titled(.clipboardHistory)
             }
             .settingsRow(.clipboardHistory, shown: model.spot)
@@ -45,7 +45,7 @@ struct ClipboardHistorySection: View {
             Label(tr("没在记录：在「隐私与安全性」→「从其他App粘贴」里把 AllInOneIME 设成「允许」（没列出的话，先在输入框里按一次 \(Platform.current.terms.paste)）。",
                      "Not recording: set AllInOneIME to Allow in Privacy & Security → Paste from Other Apps (not listed yet? press \(Platform.current.terms.paste) in a text field once)."),
                   systemImage: "exclamationmark.triangle")
-                .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button(tr("打开「隐私与安全性」…", "Open Privacy & Security…")) { ClipboardHistoryShared.openPrivacyPage() }
         }

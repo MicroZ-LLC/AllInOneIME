@@ -122,10 +122,10 @@ struct WeekStatsPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 6) {
                     BackButton(page: .general, label: BackButton.to(.general), action: back)
-                    Text(model.text.pageTitle).font(.system(size: 20, weight: .bold))
+                    Text(model.text.pageTitle).font(.system(size: 22, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 12)
                     Picker("", selection: $model.week) {
@@ -135,6 +135,8 @@ struct WeekStatsPage: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                     .accessibilityLabel(model.text.pageTitle)
                 }
+                .frame(height: BlockLayout.titleHeight)
+                .padding(.leading, -5)
                 WeekStatsCardView(card: model.card)
                 HStack(alignment: .center, spacing: 16) {
                     Toggle(isOn: $model.hideOwnCommandNames) {
@@ -156,8 +158,7 @@ struct WeekStatsPage: View {
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
-            .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(SettingsPageFrame())
         }
         .onAppear { model.refresh() }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in model.refresh() }

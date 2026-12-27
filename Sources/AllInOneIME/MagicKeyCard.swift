@@ -23,7 +23,9 @@ struct MagicKeyCard: View {
 
     var body: some View {
         card
-            .padding(.horizontal, 20).padding(.vertical, 16)
+            .padding(.horizontal, 24).padding(.vertical, 20)
+            .frame(maxWidth: .infinity, minHeight: 128, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .blockGround(lit: true)
             .popover(isPresented: $open, arrowEdge: .bottom) { MagicKeyPopover(dialog: dialog) }
             .settingsRow(.magicKey, shown: model.spot)
@@ -69,9 +71,12 @@ struct MagicKeyCard: View {
     }
 
     private var card: some View {
-        HStack(alignment: .center, spacing: MagicKeyLayout.cardGap) {
-            bigKey.fixedSize()
-            MagicKeyWords(show: show) { summary }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: MagicKeyLayout.cardGap + 4) {
+                bigKey.fixedSize().background { MagicKeyBeam(keySize: MagicKeyLayout.cardKeyHeight) }
+                MagicKeyWords(show: show) { summary }
+            }
+            if let chord, case let .taken(takers)? = status.check { taken(chord, takers) }
         }
         .magicKeyRowLight(show)
     }
@@ -86,7 +91,6 @@ struct MagicKeyCard: View {
                         KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)
                     }
                 }
-                .keyboardFrame(padding: MagicKeyLayout.platePadding, keySize: MagicKeyLayout.cardKeyHeight)
             }
             .contentShape(Rectangle())
         }
@@ -98,16 +102,13 @@ struct MagicKeyCard: View {
     }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                Text(SettingsSpot.magicKey.title).font(.system(size: 22, weight: .semibold)).lineLimit(1)
-                if let help = SettingsSpot.magicKey.help { HelpMark(help: help) }
-                Spacer(minLength: 8)
-                Button(open ? tr("取消", "Cancel") : tr("更换", "Change")) { open.toggle() }
-                    .controlSize(.large).fixedSize()
-                    .transaction { $0.animation = nil }
-            }
-            if let chord, case let .taken(takers)? = status.check { taken(chord, takers) }
+        HStack(spacing: 4) {
+            Text(SettingsSpot.magicKey.title).font(.system(size: 22, weight: .semibold)).lineLimit(1)
+            if let help = SettingsSpot.magicKey.help { HelpMark(help: help) }
+            Spacer(minLength: 8)
+            Button(open ? tr("取消", "Cancel") : tr("更换", "Change")) { open.toggle() }
+                .controlSize(.large).fixedSize()
+                .transaction { $0.animation = nil }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -127,6 +128,23 @@ struct MagicKeyCard: View {
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityLabel(ChordInlineText.spoken(spoken, language: language))
+    }
+}
+
+struct MagicKeyBeam: View {
+    let keySize: CGFloat
+    @Environment(\.colorScheme) private var scheme
+
+    private static let radius: CGFloat = 320
+
+    var body: some View {
+        let dark = scheme == .dark
+        let near = dark ? Color(PanelLight.RGB(hex: 0xCDC6FF)).opacity(0.55) : Color(PanelLight.RGB(hex: 0x9688FF)).opacity(0.45)
+        let middle = Color(PanelLight.RGB(hex: 0xAAA0FA)).opacity(dark ? 0.25 : 0.18)
+        RadialGradient(stops: [.init(color: near, location: 0), .init(color: middle, location: dark ? 0.35 : 0.45), .init(color: .clear, location: 1)],
+                       center: .center, startRadius: 0, endRadius: Self.radius)
+            .frame(width: 2 * Self.radius, height: 2 * Self.radius)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

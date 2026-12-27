@@ -37,9 +37,25 @@ struct CommandsProblems: View {
     }
 }
 
-struct CommandsBelowTiles<Extensions: View>: View {
+struct ScriptsLinkBlock: View {
     @ObservedObject var model: SettingsModel
     @ObservedObject private var sources = ExtensionSourceController.shared
+    let whenUpdates: Bool
+    let open: () -> Void
+
+    init(model: SettingsModel, whenUpdates: Bool, open: @escaping () -> Void) { (self.model, self.whenUpdates, self.open) = (model, whenUpdates, open) }
+
+    var body: some View {
+        let updates = sources.updateCount(for: model.config.extensionSources)
+        if (updates > 0) == whenUpdates {
+            SettingsLinkRow(title: SettingsPage.scripts.title, note: nil, value: updates > 0 ? ExtensionSourceText.updates(updates) : nil, open: open)
+                .padding(.horizontal, BlockLayout.rowPadding).padding(.vertical, 13).blockGround()
+        }
+    }
+}
+
+struct CommandsBelowTiles<Extensions: View>: View {
+    @ObservedObject var model: SettingsModel
     let contents: CommandsContents
     let query: String
     let actions: CommandActions
@@ -57,9 +73,7 @@ struct CommandsBelowTiles<Extensions: View>: View {
         if model.libraryEntries == nil, let fetch = model.libraryFetchTitle {
             Button(fetch) { model.refreshLibrary() }.disabled(model.libraryBusy)
         }
-        let updates = sources.updateCount(for: model.config.extensionSources)
-        SettingsLinkRow(title: SettingsPage.scripts.title, note: nil, value: updates > 0 ? ExtensionSourceText.updates(updates) : nil, open: actions.scripts)
-            .padding(.horizontal, 16).padding(.vertical, 13).blockGround()
+        ScriptsLinkBlock(model: model, whenUpdates: false, open: actions.scripts)
         if !model.config.customCommands.isEmpty { OwnCommandsFooter(config: model.config) }
         note(tr("插件库里的插件都经过审核和签名；点「浏览插件库…」或「刷新插件库」时才会联网（\(model.libraryHost)）。",
                 "Library plugins are reviewed and signed; the library is fetched only when you click Browse Library… or Refresh Library (\(model.libraryHost))."))

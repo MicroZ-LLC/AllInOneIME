@@ -8,46 +8,41 @@ extension SettingsView {
         return "\(page.rawValue)\(input)-\(UIText.language)" + (page == .common ? "" : "-\(key)")
     }
 
+    @ViewBuilder var pageHeading: some View {
+        switch page {
+        case .week, .commands, .common: EmptyView()
+        case .ai: PageHeading(page: page, help: FeatureHelp(title: page.title, line: SettingsSpot.providerNote(cli: model.config.ai.agent != nil)))
+        case .privacy, .general: PageHeading(page: page)
+        case .language: GroupTitle(group: page, title: InputLinkRow.title(shownInput, model.config)) { leave(to: .common) }
+        case .words: GroupTitle(group: page, parent: model.config.inputLanguages.contains(.chinese) ? .language : .common, back: leaveWords)
+        case .aiCommands, .agent, .notes: GroupTitle(group: page, back: backToCommands)
+        case .inputs, .candidates, .autocomplete, .voice, .clipboard, .connection, .updates, .advanced, .about, .scripts:
+            GroupTitle(group: page) { leave(to: page.parent ?? .common) }
+        }
+    }
+
     @ViewBuilder var pageContent: some View {
         switch page {
         case .week, .commands, .common: EmptyView()
         case .ai: aiSections
-        case .privacy:
-            TitleSection(page: page)
-            PrivacySection(model: model)
-        case .general:
-            TitleSection(page: page)
-            generalSections
-        case .inputs, .candidates, .autocomplete, .voice, .clipboard, .connection, .updates, .advanced, .about:
-            GroupTitle(group: page) { leave(to: page.parent ?? .common) }
-            detailSections
-        case .language:
-            GroupTitle(group: page, title: InputLinkRow.title(shownInput, model.config)) { leave(to: .common) }
-            inputOptions(shownInput)
-        case .words:
-            GroupTitle(group: page, parent: model.config.inputLanguages.contains(.chinese) ? .language : .common, back: leaveWords)
-            wordsSections
-        case .aiCommands:
-            GroupTitle(group: page, back: backToCommands)
-            aiCommandsSection
-        case .agent:
-            GroupTitle(group: page, back: backToCommands)
-            AgentSettingsPage(model: model)
-        case .notes:
-            GroupTitle(group: page, back: backToCommands)
-            notesSection
-        case .scripts:
-            GroupTitle(group: page) { leave(to: .commands) }
-            scriptsSections
+        case .privacy: PrivacySection(model: model)
+        case .general: generalSections
+        case .inputs, .candidates, .autocomplete, .voice, .clipboard, .connection, .updates, .advanced, .about: detailSections
+        case .language: inputOptions(shownInput)
+        case .words: wordsSections
+        case .aiCommands: aiCommandsSection
+        case .agent: AgentSettingsPage(model: model)
+        case .notes: notesSection
+        case .scripts: scriptsSections
         }
     }
 
     @ViewBuilder private var detailSections: some View {
         switch page {
         case .inputs: inputSection
-        case .candidates: Section { CandidatePanelRows(model: model) }.disabled(!model.canSave)
+        case .candidates: BlockSection { CandidatePanelRows(model: model) }.disabled(!model.canSave)
         case .autocomplete: autocompleteSection
-        case .voice: Section { VoiceInputRows(model: model) }.disabled(!model.canSave)
+        case .voice: BlockSection { VoiceInputRows(model: model) }.disabled(!model.canSave)
         case .clipboard: ClipboardHistorySection(model: model)
         case .connection: connectionSections
         case .updates:
@@ -60,14 +55,19 @@ extension SettingsView {
     }
 
     @ViewBuilder private var aiSections: some View {
-        TitleSection(page: page, help: FeatureHelp(title: page.title, line: SettingsSpot.providerNote(cli: model.config.ai.agent != nil)))
         providerSection
-        Section { SettingsLinkRow(title: SettingsPage.connection.title, note: nil, value: modelInUse) { leave(to: .connection) } }
+        if !showsConnectionInline || connectionHoldsMore {
+            BlockSection { SettingsLinkRow(title: SettingsPage.connection.title, note: nil, value: modelInUse) { leave(to: .connection) } }
+        }
     }
+
+    private var connectionHoldsMore: Bool { model.config.questionSessionAgent != nil || changesRequest }
 
     private var modelInUse: String? {
         guard SettingsSpot.model.isShown(model.config), let provider = model.config.ai.provider else { return nil }
-        return model.config.settings(for: provider).model
+        let id = model.config.settings(for: provider).model
+        let known = provider == .bedrock ? SuggestedModel.all : SuggestedModel.suggested(for: provider)
+        return known.first { $0.id == id }?.title ?? id
     }
 
     var showsConnectionInline: Bool {
@@ -75,7 +75,7 @@ extension SettingsView {
     }
 
     @ViewBuilder private var connectionSections: some View {
-        Section { connectionRows }.disabled(!model.canSave).onAppear { model.aiPageShown() }
+        BlockSection { connectionRows }.disabled(!model.canSave).onAppear { model.aiPageShown() }
         if let agent = model.config.questionSessionAgent {
             MCPServersSection(model: model, agent: agent).settingsRow(.mcpServers, shown: model.spot)
         }
@@ -102,16 +102,14 @@ extension SettingsModel {
     }
 }
 
-struct TitleSection: View {
+struct PageHeading: View {
     let page: SettingsPage
     var help: FeatureHelp?
 
     var body: some View {
-        Section {} header: {
-            HStack(spacing: 4) {
-                PageTitle(page)
-                if let help { HelpMark(help: help) }
-            }
+        HStack(spacing: 4) {
+            PageTitle(page)
+            if let help { HelpMark(help: help) }
         }
     }
 }
@@ -124,15 +122,13 @@ struct GroupTitle: View {
 
     var body: some View {
         let parent = self.parent ?? group.parent ?? .common
-        Section {} header: {
-            HStack(spacing: 8) {
-                BackButton(page: parent, label: BackButton.to(parent), action: back)
-                LightTile(group.icon, size: 22)
-                Text(title ?? group.title).font(.system(size: 20, weight: .semibold)).foregroundStyle(.primary)
-                Spacer()
-            }
-            .padding(.top, 4)
+        HStack(spacing: 6) {
+            BackButton(page: parent, label: BackButton.to(parent), action: back)
+            Text(title ?? group.title).font(.system(size: 22, weight: .semibold)).foregroundStyle(.primary).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
         }
+        .frame(height: BlockLayout.titleHeight)
+        .padding(.leading, -5)
     }
 }
 

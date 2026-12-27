@@ -25,7 +25,7 @@ extension SettingsView {
     }
 
     private func scriptsSection(matching query: String) -> some View {
-        Section { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
+        BlockSection { scriptExtensionRows(matching: query) } header: { CommandsHeader(.scriptExtensions, shown: model.spot) }
             .disabled(!model.canSave)
     }
 
@@ -68,8 +68,7 @@ extension SettingsView {
 
 struct FormInPage: ViewModifier {
     func body(content: Content) -> some View {
-        content.formStyle(.grouped).scrollContentBackground(.hidden).scrollDisabled(true)
-            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, -20)
+        content.formStyle(BlockStackStyle()).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -80,7 +79,10 @@ struct CommandsHeader: View {
     init(_ spot: SettingsSpot, shown: SettingsSpot?) { (self.spot, self.shown) = (spot, shown) }
 
     var body: some View {
-        Text(spot.title).font(.headline).foregroundStyle(.primary).padding(.top, 6).accessibilityAddTraits(.isHeader)
-            .settingsRow(spot, shown: shown)
+        HStack(spacing: 2) {
+            Text(spot.title).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+            HelpMark(help: SettingsView.scriptsHelp)
+        }
+        .settingsRow(spot, shown: shown)
     }
 }

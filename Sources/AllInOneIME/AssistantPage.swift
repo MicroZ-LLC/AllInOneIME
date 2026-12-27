@@ -427,7 +427,7 @@ struct ChangeCard: View {
 
     var body: some View {
         if assistant.showsChange {
-            Section {
+            BlockSection {
                 if !assistant.request.isEmpty {
                     Label(assistant.request, systemImage: "wand.and.stars").fixedSize(horizontal: false, vertical: true)
                 }
@@ -518,10 +518,10 @@ struct ProblemBanners: View {
     var body: some View {
         let shown = assistant.issues.filter { SettingsPage.of($0.element.area) == page }
         if !shown.isEmpty {
-            Section {
+            BlockSection {
                 ForEach(shown, id: \.offset) { index, finding in
                     FindingRow(assistant: assistant, finding: finding, index: index, brief: true)
-                        .listRowBackground(TroubleshootSheet.color(finding.status).opacity(0.1))
+                        .blockRowTint(TroubleshootSheet.color(finding.status).opacity(0.1))
                         .onAppear { assistant.appearedInALanguage() }
                 }
             }
@@ -593,7 +593,7 @@ struct TroubleshootSheet: View {
                 ChangeCard(assistant: assistant)
                 checkSection
             }
-            .formStyle(.grouped)
+            .modifier(SheetFormStyles())
             .scrollContentBackground(.hidden)
             HStack {
                 Spacer()
@@ -606,7 +606,7 @@ struct TroubleshootSheet: View {
     }
 
     @ViewBuilder private var checkSection: some View {
-        Section {
+        BlockSection {
             LabeledContent(tr("问题", "Question")) {
                 HStack(spacing: 8) {
                     TextField(text: $assistant.question, prompt: Text(tr("遇到什么问题？（可选）", "What's wrong? (optional)"))) {

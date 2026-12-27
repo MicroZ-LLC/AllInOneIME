@@ -7,18 +7,18 @@ extension SettingsView {
 
     @ViewBuilder var autocompleteSection: some View {
         let state = model.autocompleteState
-        Section {
-            Toggle(isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) })) {
+        BlockSection {
+            BlockToggle(isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     titled(.autocomplete)
                     if let reason = state.reason {
                         HStack {
-                            Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                            Text(AutocompleteSwitch.words.reason(reason)).font(.callout).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
                             if reason == .signIn, !showsTheAccount || model.account != nil { signInButtons(choosing: false).controlSize(.small) }
                         }
                     }
                     if state.reason == .signIn, !showsTheAccount, let error = model.accountError {
-                        Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                        Text(error).font(.callout).foregroundStyle(Color.errorText).fixedSize(horizontal: false, vertical: true)
                     }
                     Text(AutocompleteSwitch.words.destination(model.config)).font(.callout).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
