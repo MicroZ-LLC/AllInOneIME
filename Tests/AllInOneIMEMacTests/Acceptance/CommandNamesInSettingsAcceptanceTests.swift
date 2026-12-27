@@ -6,9 +6,9 @@ import Testing
 struct CommandNamesInSettingsAcceptanceTests {
     typealias Names = SettingsNames
 
-    static let pages = ["common", "inputs", "inputs.caps", "candidates", "autocomplete", "voice", "clipboard", "ai", "ai.cli", "connection", "privacy",
-                        "general", "troubleshoot", "language", "words", "aiCommands", "aiCommands.improve", "scripts", "scripts.insert", "agent", "notes",
-                        "week", "week.empty", "updates", "advanced", "about"].map { "page." + $0 }
+    static let pages = ["common", "inputs", "inputs.caps", "candidates", "autocomplete", "voice", "clipboard", "ai", "ai.cli", "connection",
+                        "connection.cli", "privacy", "general", "troubleshoot", "language", "words", "aiCommands",
+                        "aiCommands.improve", "scripts", "scripts.all", "scripts.insert", "agent", "notes", "week", "week.empty", "updates", "advanced", "about"].map { "page." + $0 }
     static let searches = ["search.improve", "search.imessage", "search.magicKey", "search.places", "spots"]
     static let tiles = ["plugin:calculator", "plugin:define", "plugin:stock", "plugin:people", "plugin:projects", "plugin:projects.settings", "plugin:team",
                         "plugin:xe", "plugin:rates", "addon:imessage", "unloaded:broken-plugin", "builtin:improve", "builtin:translate", "builtin:question",
@@ -69,7 +69,7 @@ struct CommandNamesInSettingsAcceptanceTests {
     }
 
     static func withCombination(_ text: String, _ language: String) -> String {
-        let once = text.replacingOccurrences(of: "^([A-Za-z-]+)(?:, |，)@(?i:\\1)(?=$|, |，)", with: "$1", options: .regularExpression)
+        let once = text.replacingOccurrences(of: "^([A-Za-z-]+)(?:, |，|\\n)@(?i:\\1)(?=$|, |，|\\n)", with: "$1", options: .regularExpression)
         return Names.withCombination(SettingsNamesExpected.aboutTheKey.reduce(once) { $0.replacingOccurrences(of: $1.0, with: $1.1) }, in: language)
     }
 
