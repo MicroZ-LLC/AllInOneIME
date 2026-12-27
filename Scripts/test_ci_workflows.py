@@ -838,7 +838,7 @@ class ReviewTests(TrustedMixin, unittest.TestCase):
 
     def test_runs_on_the_mac_mini_and_uses_actions_checkout_only_to_bootstrap(self):
         self.assertIn("self-hosted", self.job)
-        self.assertIn("macmini-ci", self.job)
+        self.assertIn("macmini-light", self.job)
         self.assertNotIn("git submodule", self.text)
         self.assertEqual(len([x for x in self.steps if CHECKOUT in x]), 1)  # the trusted step reads it
         self.assertEqual(len([x for x in self.steps if re.search(r"(?m)^\s*bash +\"?\$\{?(script|RUNNER_TEMP)", run_script(x))]), 1)

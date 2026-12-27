@@ -112,8 +112,7 @@ extension UpdateController {
             || NSApp.windows.contains { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.titled) }
             || RunLoop.main.currentMode == .eventTracking || RunLoop.main.currentMode == .modalPanel
         if case .translating = composer?.phase { quiet.answering = true }
-        quiet.answering = quiet.answering || SettingsReportDraft.shared.isWriting
-            || ScriptTasks.shared.runs.contains { $0.outcome == .running }
+        quiet.answering = quiet.answering || ScriptTasks.shared.runs.contains { $0.outcome == .running }
         quiet.agentRunning = AgentMonitor.shared.hasRunningTask
         quiet.recording = composer.map { $0.voice != .off } ?? false
         quiet.settingsOpen = SettingsWindow.shared.isVisible

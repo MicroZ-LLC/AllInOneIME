@@ -26,7 +26,7 @@
 # branch's tip has (the base must be mainline or release-N.N) for a pull request, from the pushed commit for a push: never
 # from the change under test. When that commit has no checkout script yet, the job checks out with actions/checkout
 # instead (the bootstrap). The gate fails a scope of no Mac tests with the updater's test needed. The independent review is not
-# here: review.yml runs it, in parallel on the Mac mini when its second runner is free, and sets the status `review`.
+# here: review.yml runs it, in parallel on the Mac mini's runner for light work, and sets the status `review`.
 name: Quality
 
 on:

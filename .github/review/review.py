@@ -6,7 +6,8 @@
 # the PR's head: failure only for a high-confidence correctness or privacy finding
 # of high or medium severity, success otherwise, error when no reviewer could run. The reviewer is Codex CLI (its
 # ChatGPT sign-in on the runner, no API key), else Claude Code (the Max plan's sign-in); it runs read-only, with no
-# GitHub token. Never for a PR from a fork.
+# GitHub token, and reads the checkout only: a search of the home folder brings up macOS's prompts for network volumes
+# and iCloud Drive on the runner's screen, and passes private files. Never for a PR from a fork.
 #
 #   python3 .github/review/review.py PR                  review PR (GITHUB_REPOSITORY, GH_TOKEN set)
 #   python3 .github/review/review.py --dry-run BASE HEAD  review `git diff BASE...HEAD` here, print, post nothing
@@ -24,7 +25,8 @@ from pathlib import Path
 # The checkout: the workflow runs the base branch's copy of this script from elsewhere.
 ROOT = Path(os.environ.get("GITHUB_WORKSPACE") or Path(__file__).resolve().parents[2])
 MARKER = "<!-- allinoneime-review -->"
-MAX_DIFF = 150_000  # characters of diff given inline; the reviewer can read the rest with git
+MAX_DIFF = 150_000  # characters of diff given inline; the reviewer reads the rest in a file in .git
+MAX_LOG = 20_000
 MINUTES = 25
 CATEGORIES = ["correctness", "privacy", "main-thread", "rules", "tests", "other"]
 LEVELS = ["high", "medium", "low"]
@@ -38,8 +40,10 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["summary
                        "confidence": {"type": "string", "enum": LEVELS},
                        "file": {"type": "string"}, "line": {"type": "integer"},
                        "title": {"type": "string"}, "detail": {"type": "string"}}}}}}
-# Only these reach the reviewer's process: no GitHub or Actions token.
-ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "DEVELOPER_DIR", "CODEX_HOME")
+# Only these reach the reviewer's process: no GitHub or Actions token. RUNNER_TRACKING_ID is how the runner finds what a
+# cancelled job left running, and ends it.
+ENV = ("HOME", "USER", "LOGNAME", "PATH", "SHELL", "TMPDIR", "LANG", "LC_ALL", "TERM", "DEVELOPER_DIR", "CODEX_HOME",
+       "RUNNER_TRACKING_ID")
 
 
 def sh(*args: str, input: str | None = None, check: bool = True) -> str:
@@ -84,27 +88,64 @@ def prompt_for(base: str, head: str, title: str, description: str, repo: str) ->
     fixed = fixed_prompt(base)
     diff = sh("git", "diff", "--no-color", f"{base}...{head}")
     if len(diff) > MAX_DIFF:
-        diff = diff[:MAX_DIFF] + f"\n[... cut: the whole diff is `git diff {base}...{head}`]\n"
+        whole = ROOT / sh("git", "rev-parse", "--git-path", "review.diff").strip()
+        whole.write_text(diff, encoding="utf-8")
+        diff = diff[:MAX_DIFF] + f"\n[... cut: the whole diff is in the file {whole}]\n"
     files = sh("git", "diff", "--stat=200", f"{base}...{head}")
+    # Who wrote what: not every reviewer has a shell for `git log`.
+    log = sh("git", "log", "--no-color", "--no-merges", "--name-only", "--format=%n%h %an: %s", f"{base}..{head}").strip()
+    if len(log) > MAX_LOG:
+        log = log[:MAX_LOG] + "\n[... cut]"
     # The repository by name: the reviewer runs without the workflow's environment (clean_env), GITHUB_REPOSITORY too.
     return (f"{fixed}\n\n## The pull request\n\nRepository: {repo}\n\n### Title\n\n{title}\n\n### Description\n\n{description or '(none)'}"
+            f"\n\n### Commits, newest first\n\n```\n{log}\n```"
             f"\n\n### Files\n\n```\n{files}```\n\n### Diff (`git diff {base}...{head}`)\n\n```diff\n{diff}```\n")
+
+
+def codex_env() -> dict:
+    """git in the sandbox: Xcode's own, as /usr/bin/git is a launcher that needs a cache outside it, and without the
+    home folder's settings, which it may not read."""
+    env = clean_env() | {"GIT_CONFIG_GLOBAL": os.devnull}
+    if sys.platform == "darwin":
+        env["PATH"] = f"{sh('xcode-select', '-p').strip()}/usr/bin:{env.get('PATH', os.defpath)}"
+    return env
+
+
+def codex_scope(program: Path) -> list[str]:
+    """What Codex's commands may read: the system's own files, Codex's (it starts itself again inside the sandbox) and
+    the checkout. No writes, no network. In place of `--sandbox read-only`, which reads the whole disk and would win over
+    this. `:minimal` has the temporary folders in it."""
+    folder, installed = program.parent, program.parent.parent
+    if installed.parent.name != "releases":  # its installer's releases/VERSION/bin; not all of ~/.local for ~/.local/bin
+        installed = folder
+    files = {":workspace_roots": '{"."="read"}', ":minimal": '"read"', str(installed): '"read"',
+             "/tmp": '"deny"', "/private/tmp": '"deny"'}
+    settings = {"default_permissions": '"review"',
+                "permissions.review.filesystem":
+                    "{" + ", ".join(f"{json.dumps(path)}={access}" for path, access in files.items()) + "}",
+                "permissions.review.network.enabled": "false",
+                "allow_login_shell": "false"}
+    return [part for key, value in settings.items() for part in ("-c", f"{key}={value}")]
 
 
 def codex(prompt: str, workdir: Path) -> dict:
     schema, out = workdir / "schema.json", workdir / "answer.json"
     schema.write_text(json.dumps(SCHEMA))
-    subprocess.run(["codex", "exec", "--sandbox", "read-only", "--ephemeral", "--ignore-user-config",
+    # The program itself, not the link to it on PATH: the sandbox lets it be started again only by its own path.
+    program = Path(shutil.which("codex")).resolve()
+    subprocess.run([str(program), "exec", *codex_scope(program), "--ephemeral", "--ignore-user-config",
                     "--skip-git-repo-check", "--color", "never", "--output-schema", str(schema),
                     "--output-last-message", str(out), "-C", str(ROOT), "-"],
-                   input=prompt, text=True, capture_output=True, env=clean_env(), timeout=MINUTES * 60, check=True)
+                   input=prompt, text=True, capture_output=True, env=codex_env(), timeout=MINUTES * 60, check=True)
     return json.loads(out.read_text())
 
 
 def claude(prompt: str, workdir: Path) -> dict:
+    # Restricted: the file tools stay in the checkout, and the runner's own settings (which may allow everything), hooks
+    # and MCP servers don't apply. No shell: a command could read anywhere.
     result = subprocess.run(["claude", "-p", "--output-format", "json", "--json-schema", json.dumps(SCHEMA),
-                             "--allowedTools", "Read", "Grep", "Glob", "Bash(git diff:*)", "Bash(git log:*)",
-                             "Bash(git show:*)", "--disallowedTools", "Edit", "Write", "NotebookEdit"],
+                             "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob",
+                             "--allowedTools", "Read", "Grep", "Glob"],
                             cwd=ROOT, input=prompt, text=True, capture_output=True, env=clean_env(),
                             timeout=MINUTES * 60, check=True)
     answer = json.loads(result.stdout).get("structured_output")
@@ -133,6 +174,7 @@ def review(prompt: str) -> tuple[str, dict]:
             except Exception as error:  # a timeout, a sign-in or usage limit, a malformed answer: try the next one
                 detail = getattr(error, "stderr", "") or ""
                 errors.append(f"{name}: {error} {detail.strip()[-500:]}")
+                print(errors[-1], file=sys.stderr)  # also when the next one answers: a setting that broke this one shows
     raise RuntimeError("no reviewer could answer:\n" + "\n".join(errors))
 
 
