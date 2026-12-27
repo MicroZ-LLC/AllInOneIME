@@ -209,6 +209,11 @@ struct AgentMonitorTests {
         #expect(report["firstAccepted"] == "1" && report["bothAccepted"] == "0", "a restart loses a reply not told yet: \(report)")
     }
 
+    @Test func aNewTaskIsLookedAtSoonWhileAnOlderOneWaits() throws {
+        let report = try ControllerOffMainChild.run("agent-monitor-soon")
+        #expect(report["whileAllWait"] == "later" && report["afterANewTask"] == "soon" && report["afterOneMore"] == "at the same time" && report["onceListed"] == "later soon", "a new task is told minutes late: \(report)")
+    }
+
     @Test func aResultThatCouldNotBeToldIsForgottenAfterADayWithoutARestart() throws {
         let report = try ControllerOffMainChild.run("agent-monitor-forgets")
         #expect(report["saved"] == "2" && report["savedSameDay"] == "2", "forgotten too early: \(report)")
@@ -277,6 +282,7 @@ enum AgentMonitorHarness {
             case "agent-monitor-overtaken": overtaken()
             case "agent-monitor-question": repliedWithAQuestion()
             case "agent-monitor-question-in-box": questionForABox()
+            case "agent-monitor-soon": looksSoon()
             case "agent-monitor-answered-first": answeredFirst()
             case "agent-monitor-accepted-late": acceptedLate()
             case "agent-monitor-answered-among-others": answeredAmongOthers()
@@ -1055,6 +1061,28 @@ enum AgentMonitorHarness {
             say("aaaaaaa2", "See you on Friday.", turn: "t4", state: "done")
             poll(kept, untilTold: 1)
             round.say("waitingAnswered", "\(bodies) \(waiting.holds("aaaaaaa2") ? "held" : "let go")")
+        }
+
+        static func looksSoon() {
+            let monitor = AgentMonitor(host: host, keeper: AgentReturnKeeper())
+            func next() -> String { monitor.looksNext.map { $0.timeIntervalSinceNow <= AgentMonitor.interval ? "soon" : "later" } ?? "never" }
+            start(["aaaaaaa1"], with: monitor)
+            end([("aaaaaaa1", "blocked")])
+            poll(monitor, untilTold: 1)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            AgentReturnRound.say("whileAllWait", next())
+            start(["aaaaaaa2"], with: monitor)
+            AgentReturnRound.say("afterANewTask", next())
+            let due = monitor.looksNext
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            start(["aaaaaaa4"], with: monitor)
+            AgentReturnRound.say("afterOneMore", monitor.looksNext == due ? "at the same time" : "later")
+            end([("aaaaaaa1", "blocked"), ("aaaaaaa2", "blocked"), ("aaaaaaa4", "blocked")])
+            pollQuietly(monitor)
+            AgentReturnRound.wait { _ = try? await monitor.list() }
+            let listed = next()
+            start(["aaaaaaa3"], with: monitor)
+            AgentReturnRound.say("onceListed", "\(listed) \(next())")
         }
 
         static func answer(_ id: String) {

@@ -128,6 +128,12 @@ struct AgentReturnKeeperTests {
         #expect(report["caret"] == "0" && report["filled"] == "0", "\(report)")
     }
 
+    @Test func aKeyMacOSHasNotCountedYetCountsAsJustTyped() throws {
+        let report = try ControllerOffMainChild.run("agent-key-not-counted")
+        #expect(report["justAfterIt"] == "used pressed", "a result can go into a box the user just typed in: \(report)")
+        #expect(report["later"] == "", "a key from before holds a result back for too long: \(report)")
+    }
+
     @Test func whatWasHiddenFromClaudeIsBackInTheResult() throws {
         let report = try ControllerOffMainChild.run("agent-hidden")
         #expect(report["written"] == "A:Ask ann@example.com.", "\(report)")
@@ -178,6 +184,11 @@ struct AgentReturnKeeperTests {
         #expect(report["back"] == "" && report["watching"] == "false", "it goes into the chat the typing began in: \(report)")
     }
 
+    @Test func typingInAnotherAppDoesNotHoldTheResultBack() throws {
+        let report = try ControllerOffMainChild.run("agent-typing-elsewhere")
+        #expect(report["outcome"] == "settled" && report["written"] == "A:It timed out.", "\(report)")
+    }
+
     @Test(arguments: [("agent-let-go-at-last", ""), ("agent-overtaken-at-last", "task")])
     func aReplyOvertakenWhileItsBoxIsLookedAtDoesNotGoIn(way: String, overtaken: String) throws {
         let report = try ControllerOffMainChild.run(way)
@@ -220,6 +231,8 @@ struct AgentReturnKeeperTests {
         #expect(report["bothEmpty"] == "taken", "\(report)")
         #expect(report["firstUnreadable"] == "notNow" && report["firstWithWords"] == "notNow", "the user's words are written over: \(report)")
         #expect(report["lastUnreadable"] == "notNow" && report["lastWithWords"] == "notNow", "\(report)")
+        #expect(report["broughtInFront"] == "notNow", "what is typed in Slack while the box is read behind is written over: \(report)")
+        #expect(report["typedElsewhere"] == "taken", "\(report)")
     }
 
     @Test func aBoxThatChangesWhileTheTranscriptIsAskedIsNotWrittenTo() throws {
@@ -462,6 +475,7 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             switch way {
             case "agent-behind": behind()
+            case "agent-typing-elsewhere": typingElsewhere()
             case "agent-let-go-at-last", "agent-overtaken-at-last": overtaken(isLetGo: way == "agent-let-go-at-last")
             case "agent-box-filled-while-asked":
                 let boxes = boxes
@@ -506,6 +520,7 @@ enum AgentReturnHarness {
                 say("written", boxes.written)
                 say("caret", boxes.caret("A"))
             case "agent-hidden", "agent-hidden-not-shown": hidden(shown: way == "agent-hidden")
+            case "agent-key-not-counted": keyNotCountedYet()
             case "agent-expired": expired()
             case "agent-focus-moves":
                 boxes.set("G", general)
@@ -574,7 +589,16 @@ enum AgentReturnHarness {
                 let now = AgentField(app: slack, place: ann, text: first, inFront: true)
                 let access = AgentFieldReaders(read: { _, _, _ in now },
                                                text: { _ in last }, write: { _, _ in true }, usedWithin: { _ in false })
-                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0))
+                wait { say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0)) }
+            }
+            let behind = AgentField(app: slack, place: ann, text: "", inFront: false)
+            for (name, comesInFront) in [("typedElsewhere", false), ("broughtInFront", true)] {
+                let isInFront = Locked(initialState: false)
+                let access = AgentFieldReaders(read: { _, _, _ in behind }, text: { _ in
+                    isInFront.withLock { $0 = comesInFront }
+                    return ""
+                }, write: { _, _ in true }, frontmost: { isInFront.withLock { $0 } ? slack : "com.apple.Safari" }, usedWithin: { _ in true })
+                wait { say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: behind, at: 0)) }
             }
             looksAfterTheTranscript()
             let ranges = [CFRange(location: 3, length: 2), CFRange(location: -1, length: 2), CFRange(location: 3, length: -1),
@@ -591,10 +615,12 @@ enum AgentReturnHarness {
                                  ("wordsMeanwhile", field("D024BE91L", text: "my own words"))] {
                 let now = Locked(initialState: seen)
                 let access = AgentFieldReaders(read: { _, _, _ in now.withLock { $0 } }, text: { _ in "" }, write: { _, _ in true }, usedWithin: { _ in false })
-                say(name, access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0, asking: {
-                    now.withLock { $0 = then }
-                    return true
-                }))
+                wait {
+                    say(name, await access.writeIfFree("It timed out.", FieldIdentity(element: "A" as CFString), asSeen: seen, at: 0, asking: {
+                        now.withLock { $0 = then }
+                        return true
+                    }))
+                }
             }
         }
 
@@ -725,6 +751,17 @@ enum AgentReturnHarness {
             say("watching", keeper.isWatching)
         }
 
+        static func keyNotCountedYet() {
+            let readers = AgentFieldReaders()
+            func held() -> String {
+                ((readers.usedWithin(0.4) ? ["used"] : []) + (readers.pressedWithin(0.4) ? ["pressed"] : [])).joined(separator: " ")
+            }
+            RecentInput.shared.seen(.key)
+            say("justAfterIt", held())
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+            say("later", held())
+        }
+
         static func hidden(shown isShown: Bool) {
             guard case let .hidden(_, _, shown?) = Egress.check(["is ann@example.com right"], to: .handOffThatComesBack,
                                                                 settings: RedactionSettings(enabled: true)) else { return say("hidden", "none") }
@@ -802,6 +839,14 @@ enum AgentReturnHarness {
             wait { await keeper.look() }
             say("afterReturn", boxes.written)
             say("caret", boxes.caret("A"))
+        }
+
+        static func typingElsewhere() {
+            front = "com.apple.Safari"
+            pressed.withLock { $0 = true }
+            end()
+            say("written", boxes.written)
+            pressed.withLock { $0 = false }
         }
 
         static func overtaken(isLetGo: Bool) {
