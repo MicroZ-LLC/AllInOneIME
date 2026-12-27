@@ -22,10 +22,12 @@ The job is bigger than a question: change code, look into a page, run something.
 
 | You type | You get |
 |---|---|
-| `@agent why does this page say the build is blocked` | A notification when Claude Code is done |
+| `@agent why does this page say the build is blocked` | A notification when Claude Code is done, and its explanation |
+| `@agent add up expenses.csv in Downloads and write one paragraph for finance` | Just that paragraph, ready to put in with `⏎` |
 
 ## Tips
 
+- Ask for text and only that text comes back, without remarks or Markdown. If a fact is missing, Claude tells you instead of guessing. A question gets a full answer.
 - The first time, Claude Code may ask in Terminal whether you trust its folder. Agree, then type the task again.
 - In Google Chrome it takes the visible part of the page along, so “why is this blocked” is about the page in front of you. This needs Accessibility.
 - See running and finished tasks with `@tasks`.

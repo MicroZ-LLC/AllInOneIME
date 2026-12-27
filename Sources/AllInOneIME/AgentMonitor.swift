@@ -96,6 +96,7 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
         }
         watch.add(AgentWatch.Task(id: id, prompt: AgentPlace.question(in: prompt)))
         save()
+        lookOftenAgain()
         schedule()
         NotificationCenter.default.post(name: .allInOneIMEAgentStarted, object: self, userInfo: ["id": id])
         log.notice("background task \(id, privacy: .public) started")
@@ -124,6 +125,8 @@ final class AgentMonitor: NSObject, UNUserNotificationCenterDelegate {
     private func newest(_ sessions: [AgentSession]) -> [AgentSession] {
         AgentTaskList.newest(sessions, limit: Self.listed) { keeper.shown[$0] }
     }
+
+    var looksNext: Date? { timer?.fireDate }
 
     var isWatching: Bool { timer != nil && currentInterval == Self.interval }
 

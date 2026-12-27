@@ -19,6 +19,8 @@ guide: commands/agent, commands/tasks
 - A click on the notification that a task is done leads back there too. It used to open Terminal.
 - Once you are back, the result of a finished task shows in a small box beside the caret, not put in yet: `⏎` puts it in, `Esc`
   closes it, and typing on closes it too. A result that is in its Slack box already isn't shown again.
+- Ask `@agent` for a text, in any app, and only that text comes back: plain, without remarks around it, so it can go in as it is.
+  If a fact is missing, Claude tells you instead of guessing. Questions and changes are answered as before.
 
 ## zh-CN
 
@@ -34,3 +36,5 @@ guide: commands/agent, commands/tasks
 - 点“Claude 完成了”的通知，也会回到那里，以前是打开终端。
 - 回去之后，做完的任务会在光标旁的小框里显示结果，还没放进去：按 `⏎` 放进去，按 `Esc` 收起，接着打字也会收起。
   已经放回 Slack 消息框的结果不会再显示一次。
+- 在任何 App 里用 `@agent` 要一段文字，回来的就只有那段文字：纯文字，前后不带说明，可以直接放进去。
+  缺了关键信息时，Claude 会告诉你缺什么，不会编。问问题、改东西时照常回答。
