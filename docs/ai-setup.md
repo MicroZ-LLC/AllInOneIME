@@ -59,7 +59,7 @@ in Settings wins over both.
 
 ## Other AI providers: Claude API, Gemini, OpenAI-compatible services
 
-You don't need AWS: click Change ▾ in Settings → AI and pick one of the cards, open Model and Connection there, paste an API key, click "Save", then "Test Connection". Your own key is for commands: Autocomplete, off by default, never uses it. It always uses AllInOneIME Cloud.
+You don't need AWS: click Change in Settings → AI and pick one of the cards, open Model and Connection there, paste an API key, click "Save", then "Test Connection". Your own key is for commands: Autocomplete, off by default, never uses it. It always uses AllInOneIME Cloud.
 
 | Provider | Default model | API key |
 |---|---|---|

@@ -84,7 +84,7 @@ next translation follow) and from then on. The keys work as before; one closes t
 
 <img src="en/autocomplete.png" width="520" alt="Hello wor, then in gray: ld, how are you? and a small Tab key">
 
-Pause while you write, and the rest of the sentence shows in gray right after the caret; **Tab** puts it in. Turn it on
+Pause while you write, and the rest of the sentence shows in pale violet right after the caret; **Tab** puts it in. Turn it on
 with **Autocomplete (Beta)** in the input menu (the menu bar's input source menu) or in the
 [menu bar panel](settings.md#menu-bar-panel), or type "turn on autocomplete" in the settings search and pick Change: …; it stays on
 until you turn it off (`autocomplete` in the config).
@@ -145,13 +145,13 @@ until you turn it off (`autocomplete` in the config).
 - **What it counts**, only on this Mac: suggestions shown and taken, how much of what was shown went in, how long they took
   to come up (90% within … ms), Tabs undone right away, apps where it stopped, times it was turned off within a day, the
   tokens the service read. The input menu's Autocomplete item and the menu bar panel show the first lines.
-- The gray text sits on the caret's line as the candidate panel finds it, on the line's baseline, in the field's own font,
+- The violet text sits on the caret's line as the candidate panel finds it, on the line's baseline, in the field's own font,
   and stops at the field's edge where Accessibility tells the field's frame; too close to it for a few of its
   characters, it doesn't show at all, and Tab is the app's. Where a text field doesn't tell where its
   caret is, or tells two places more than a line apart, the suggestion is a line of the candidate panel instead ("Tab").
   Where it can't read its text (WeChat), what you typed into it since it took the focus stands in; a click forgets it.
 
-### Answers in gray (new)
+### Answers in violet (new)
 
 With Autocomplete on, what you just typed can have an answer of its own. It shows at once, in the same gray, and takes
 the same keys: **Tab** puts it in, Esc or typing on leaves it. It is worked out on this Mac: no AI is asked, nothing is
@@ -178,7 +178,7 @@ to an AI for this. Questions, what someone else will do and promises with no tim
 
 Rows in the candidate panel as you type, from plugins and, in Code, from the language you code in; **⏎** or **Tab** puts
 one in.
-They take the place of [autocomplete](#autocomplete-beta-new)'s gray text while they show.
+They take the place of [autocomplete](#autocomplete-beta-new)'s violet text while they show.
 
 - **Your own program:** a custom command of type `suggestions` is a source too, its prefix and its items yours: a program
   that prints `match⇥title⇥url` lines ([Suggestions from a program of your own](own-commands.md#suggestions-from-a-program-of-your-own-new)).

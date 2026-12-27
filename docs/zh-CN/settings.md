@@ -17,7 +17,7 @@
   - **中文**：「中文输入方式」（全拼、双拼、注音、五笔 86 或速成；选双拼时紧挨着下面还有「双拼方案」）、「字形」、「辅助码」（拼音用）、语言包、模糊音，和「**词库**」：
     单独一页，有个人词库、你的英文词（不管有没有加英文输入）和删掉的候选词。**代码**：编程语言、装好的编程语言和编程语言库。
   - **候选排列**：横排或竖排，和候选框底部的「显示按键提示」（熟悉以后可以关掉，候选框更小）。
-- **AI**：回答的 AI：图标、名字、状态和「**更换 ▾**」。点它显示所有 AI 的卡片，按连接方式分组，当前的有框、写着「正在使用」；
+- **AI**：回答的 AI：图标、名字、状态和「**更换**」。点它显示所有 AI 的卡片，按连接方式分组，当前的有框、写着「正在使用」；
   点一张卡片就选它并收起，点「取消」或按 `Esc` 就收起，不换。「**模型和连接**」单独一页：模型、密钥或 AWS profile、Base URL、MCP 服务器和「测试连接」；
   正在用的 AI 有问题时，这些也直接显示在 AI 这一页。不管选了哪张卡片，续写总是用 AllInOneIME 云，开关在「打字」。
   搜「选择 AI」或别的 AI 的名字（`kiro`）会打开卡片并滚到它那一张，上手引导的「使用我自己的 AI…」、横幅里指向没在用的 AI 的按钮也一样。
@@ -128,7 +128,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `questionContinueIn` | `@question` 对话可以接着在哪里聊，按顺序，第一个是默认：`agent`（`@agent` 交给的那个，代替它自己那一项）、`claudeCode`、`geminiCLI`、`kiroCLI`、`customAgent`（各个 agent，装了才有）、`claudeWeb`、`chatgpt`、`gemini`、`copy` | `agent`、别的装了的 agent、Claude、ChatGPT、复制 |
 | `questionBackend` | 设置 →「AI」里选的 CLI：`claudeSession`（Claude Code）、`codexSession`、`antigravitySession`、`kiroSession`（Codex、Antigravity、Kiro CLI；0.7.4 早先的 `geminiSession` 读作 `antigravitySession`）。`@question` 发给输入法自己的这个 CLI 会话，要快的发给 `provider`（设置好时；见「@question 用输入法自己的会话」）；不写（或 0.7.4 测试版写的 `provider`）：AI 就是 `provider`。只属于这台 Mac，不同步 | 不写 |
 | `appProfiles` | 单个 App 的设置，按 bundle ID，每一项都可以不写：`noAI`、`suggestionsInsert`（同下，或者 `"source"`；同步）和 `suggestions`（`false`：那里不出建议的行，即「在这些 App 里」的「关闭」；只属于这台 Mac，不同步），设置里显示这几项；以前的版本留下、照样生效的：`inputLanguage`（语言代码，代码输入是 `"code"`）、`typeOut`、`translateAlways`、`autocomplete`（只属于这台 Mac，不同步）；`rewriteStyles` 留着但不再使用（见「按 App 设置」） | `{}` |
-| `autocomplete` | 续写：光标后出灰字，按 Tab 上屏；不管 `provider` 是什么，问的总是 AllInOneIME 云，要登录，还要有 `cloudAutocompleteMac`（见「续写」）；不同步 | `false` |
+| `autocomplete` | 续写：光标后出浅紫色的字，按 Tab 上屏；不管 `provider` 是什么，问的总是 AllInOneIME 云，要登录，还要有 `cloudAutocompleteMac`（见「续写」）；不同步 | `false` |
 | `cloudAutocompleteMac` | 不管你的 AI 是哪个，打开续写就写下它：这台 Mac 的一个 ID（散列值）。没有它，或写的是另一台 Mac 的，续写就什么都不发，直到你重新打开。关掉续写会去掉它；不在续写的开关那里、而在别处登录 AllInOneIME，也会去掉它；换服务不会。手动把 `autocomplete` 改成 `false` 时，也要删掉这一行。只属于这台 Mac，不同步 | 不写 |
 | `suggestions` | 建议（设置 →「命令」、输入法菜单）：`false` 关掉所有建议的行，插件的、建议命令的和代码输入的；只属于这台 Mac，不同步（见「建议和代码输入」） | 不写（开） |
 | `suggestionsInsert` | 没有单独设置的 App 里，建议的行插入什么（设置 →「命令」→「脚本、来源和建议」→「插入」）：`"title"`、`"titleAndLink"` 或 `"markdownLink"`；`"id"` 照样有效，但不能再选；不写：按来源定的；随设置同步 | 不写 |
