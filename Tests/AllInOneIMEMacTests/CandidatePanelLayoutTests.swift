@@ -209,8 +209,7 @@ private enum LayoutChild {
         static func expect(_ condition: Bool, _ message: @autoclosure () -> String) { Check.expect(condition, message()) }
 
         /// The panel on `side` of the caret at `anchor`, not over it, its rows all there one under the other, and the
-        /// candidates' line (if any) on the side nearest the caret: at the top below it, under the last row and just above
-        /// the footer above it. The rows.
+        /// candidates' line (if any) at the top, right under the text typed, on either side. The rows.
         @discardableResult
         static func placed(_ panel: CandidatePanel, at anchor: NSRect, _ side: CandidatePanel.Side, _ what: String) -> Spans {
             let view = panel.view, frame = panel.frame
@@ -227,13 +226,8 @@ private enum LayoutChild {
             let top = CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY + 0.5
             expect(view.footerY > last.upperBound && view.footerY < view.bounds.height, "\(what): the footer under the rows: \(view.footerY)")
             if let line = view.candidatesFrame {
-                if side == .below {
-                    expect(line.minY <= top, "\(what): below the caret, the candidates' line at the top: \(line)")
-                    expect(line.maxY < first.lowerBound, "\(what): the rows under the candidates' line: \(line), first row \(first)")
-                } else {
-                    expect(line.minY > last.upperBound, "\(what): above the caret, the candidates' line under the rows: \(line), last row \(last)")
-                    expect(line.maxY <= view.footerY, "\(what): the candidates' line just above the footer: \(line), footer at \(view.footerY)")
-                }
+                expect(line.minY <= top, "\(what): the candidates' line at the top: \(line)")
+                expect(line.maxY < first.lowerBound, "\(what): the rows under the candidates' line: \(line), first row \(first)")
             } else if view.headerFrame == nil {
                 expect(first.lowerBound <= CandidateView.Metrics.padding + 1, "\(what): the rows at the top: \(first)")
             }
@@ -271,18 +265,16 @@ private enum LayoutChild {
                 expect(steps.count == 1 && steps[0] != 0, "the wheel moves the list: \(steps)")
             }
 
-            // Pinyin picked: the line goes, the panel shorter by it only, on the same side. Below the caret its top stays
-            // under the caret and the rows move up by the line, all together; above it its bottom stays at the caret and
-            // the rows are where they were in the panel (which loses the line at its bottom).
+            // Pinyin picked: the line goes, the panel shorter by it only, on the same side, the rows up by the line in it,
+            // all together. Below the caret its top stays under the caret; above it its bottom stays at the caret.
             panel.show(picked, anchor: anchor)
             expect(view.candidatesFrame == nil, "no candidates' line without pinyin")
             let after = placed(panel, at: anchor, side, "pinyin picked"), shorter = frame.height - panel.frame.height
             expect(shorter == room(line), "shorter by the candidates' line only: \(shorter) (\(room(line)))")
+            expect(after == moved(rows, by: -room(line)), "the rows up by the line, together: \(after) / \(rows)")
             if above {
-                expect(after == rows, "the rows where they were in the panel: \(after) / \(rows)")
                 expect(panel.frame.minY == frame.minY, "above the caret, its bottom stays at the caret: \(panel.frame) / \(frame)")
             } else {
-                expect(after == moved(rows, by: -room(line)), "the rows up by the line, together: \(after) / \(rows)")
                 expect(panel.frame.maxY == frame.maxY, "below the caret, its top stays under the caret: \(panel.frame) / \(frame)")
             }
             expect(panel.frame.minX == frame.minX, "no sideways jump: \(panel.frame.minX) / \(frame.minX)")
@@ -296,8 +288,7 @@ private enum LayoutChild {
             panel.hide()
         }
 
-        /// With text selected, its line (the header) stays just above the rows: below the caret the candidates' line, the
-        /// header, the rows; above it the header, the rows, the candidates' line, the footer.
+        /// With text selected, its line (the header) stays just above the rows: the candidates' line, the header, the rows.
         static func selection() {
             for side in [CandidatePanel.Side.below, .above] {
                 let anchor = side == .above ? low : high
@@ -313,14 +304,10 @@ private enum LayoutChild {
                 }
                 expect(header.maxY < first.lowerBound && first.lowerBound - header.maxY <= 2 * CandidateView.Metrics.rowInsetY + 1,
                        "\(side): the header just above the first row: \(header), \(first)")
-                if side == .below {
-                    expect(line.maxY < header.minY, "below the caret, the candidates' line above the header: \(line), \(header)")
-                } else {
-                    expect(header.minY <= CandidateView.Metrics.padding + CandidateView.Metrics.rowInsetY + 0.5, "above the caret, the header at the top: \(header)")
-                }
+                expect(line.maxY < header.minY, "\(side): the candidates' line above the header: \(line), \(header)")
                 // Picked: the header and the rows as they were, but for the line.
                 panel.show(picked.with(header: model.header), anchor: anchor)
-                let shift = side == .below ? -room(line) : 0
+                let shift = -room(line)
                 expect(view.headerFrame == header.offsetBy(dx: 0, dy: shift), "\(side): the header moves with the rows: \(String(describing: view.headerFrame))")
                 expect(spans(panel) == moved(rows, by: shift), "\(side): the rows as they were")
                 panel.hide()
@@ -353,7 +340,7 @@ private enum LayoutChild {
                 panel.show(model, anchor: line)
                 placed(panel, at: line, .above, "key \(key + 1) on the line")
                 expect(panel.frame.minY == bottom, "key \(key + 1): its bottom stays at the caret: \(panel.frame)")
-                expect(view.candidatesFrame == nil || view.candidatesFrame!.maxY <= view.footerY, "key \(key + 1): the candidates' line nearest the caret")
+                expect(view.candidatesFrame == nil || view.candidatesFrame!.maxY <= view.footerY, "key \(key + 1): the candidates' line above the footer")
             }
             // The caret further along the line (the pinyin typed before it): still above.
             let further = line.offsetBy(dx: 30, dy: 0)
