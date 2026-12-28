@@ -7,12 +7,13 @@ public protocol HangWatching: AnyObject {
 }
 
 public final class HangWatch: HangWatching, @unchecked Sendable {
-    public static let silentChecksWhenHung = 20
+    public static let checkEvery: TimeInterval = 1
+    public static let silentChecksWhenHung = 10
 
     private let silentChecks = OSAllocatedUnfairLock(initialState: 0)
     private let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.allinoneime.hang-watch", qos: .userInteractive))
 
-    public init(every interval: TimeInterval = 1, hung: @escaping @Sendable () -> Void = HangWatch.endApp) {
+    public init(every interval: TimeInterval = HangWatch.checkEvery, hung: @escaping @Sendable () -> Void = HangWatch.endApp) {
         timer.schedule(deadline: .now() + interval, repeating: interval)
         timer.setEventHandler { [silentChecks] in
             let silent = silentChecks.withLock { count in

@@ -114,10 +114,10 @@ struct KeyboardLockStateTests {
         let state = locked(at: 100), shift = CGEventFlags.maskShift.rawValue
         #expect(state.takes(.modifier(Self.leftShift, flags: shift), at: 100))
         #expect(state.hold(at: 104))
-        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 110))
-        #expect(!state.takes(.modifier(Self.leftShift, flags: shift), at: 110))
-        #expect(!state.hold(at: 111))
-        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 111))
+        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 117))
+        #expect(!state.takes(.modifier(Self.leftShift, flags: shift), at: 117))
+        #expect(!state.hold(at: 118))
+        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 118))
     }
 
     @Test func eventsAreReadAsTheirKeys() throws {

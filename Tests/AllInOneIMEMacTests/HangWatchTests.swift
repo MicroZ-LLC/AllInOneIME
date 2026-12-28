@@ -26,7 +26,7 @@ struct HangWatchTests {
 
     @Test func aLivingMainThreadIsNotTakenForAHungOne() async throws {
         let told = OSAllocatedUnfairLock(initialState: 0)
-        let watch = HangWatch(every: 0.15) { told.withLock { $0 += 1 } }
+        let watch = HangWatch(every: 0.3) { told.withLock { $0 += 1 } }
         await withCheckedContinuation { done in
             Thread {
                 for _ in 0..<200 {
@@ -40,6 +40,10 @@ struct HangWatchTests {
         for _ in 0..<500 where told.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(told.withLock { $0 } == 1)
         watch.end()
+    }
+
+    @Test func aHungAppIsEndedBeforeItsLockPassesKeysBehindTheCover() {
+        #expect(HangWatch.checkEvery * Double(HangWatch.silentChecksWhenHung) < KeyboardLockState.heldWithoutNews)
     }
 
     @Test func nothingIsToldAfterTheEnd() async throws {

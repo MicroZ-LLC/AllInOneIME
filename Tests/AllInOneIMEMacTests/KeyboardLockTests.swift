@@ -14,7 +14,10 @@ struct KeyboardLockTests {
                 goneOn += 1
                 return works
             }
-            func letGo() { letGone += 1 }
+            func letGo() -> Bool {
+                letGone += 1
+                return works
+            }
         }
 
         final class Watch: HangWatching {
@@ -154,6 +157,18 @@ struct KeyboardLockTests {
         fake.capsLock = !on
         lock.unlock()
         #expect(fake.capsLock == on)
+    }
+
+    @Test(arguments: [true, false])
+    func aCapsLockPressedAfterTheKeysCameBackStays(on: Bool) throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        fake.capsLock = on
+        lock.lock()
+        try #require(fake.holds.first).works = false
+        fake.capsLock = !on
+        lock.check()
+        #expect(lock.stage == .refused(.system))
+        #expect(fake.capsLock == !on)
     }
 
     @Test(arguments: [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification])

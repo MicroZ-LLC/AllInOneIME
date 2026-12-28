@@ -14,7 +14,7 @@ public struct KeyboardLockState: Sendable {
         case modifier(Int64, flags: UInt64)
     }
 
-    public static let heldWithoutNews: TimeInterval = 5
+    public static let heldWithoutNews = HangWatch.checkEvery * Double(HangWatch.silentChecksWhenHung + 2)
 
     private var heldUntil: TimeInterval?
     private var taken: Set<Button> = []

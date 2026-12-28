@@ -105,9 +105,9 @@ public final class KeyboardLock: ObservableObject {
 
     private func letGo() {
         guard let hold else { return }
-        hold.letGo()
         self.hold = nil
-        if mac.capsLockIsOn() != capsLockWasOn { mac.setCapsLock(capsLockWasOn) }
+        let heldToTheEnd = hold.letGo()
+        if heldToTheEnd, mac.capsLockIsOn() != capsLockWasOn { mac.setCapsLock(capsLockWasOn) }
     }
 }
 

@@ -4,7 +4,7 @@ import os
 
 public protocol KeyHold: AnyObject {
     func goOn() -> Bool
-    func letGo()
+    func letGo() -> Bool
 }
 
 public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
@@ -30,12 +30,18 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         return inTime
     }
 
-    public func letGo() {
-        state.withLock { $0.letGo() }
-        guard let port else { return }
+    @discardableResult
+    public func letGo() -> Bool {
+        let heldInTime = state.withLock { state in
+            defer { state.letGo() }
+            return state.holds(at: ProcessInfo.processInfo.systemUptime)
+        }
+        guard let port else { return false }
+        let heldToTheEnd = heldInTime && CGEvent.tapIsEnabled(tap: port)
         CGEvent.tapEnable(tap: port, enable: false)
         CFMachPortInvalidate(port)
         if let loop = loopLock.withLock({ loop }) { CFRunLoopStop(loop) }
+        return heldToTheEnd
     }
 
     private func open() -> Bool {
