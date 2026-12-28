@@ -14,6 +14,8 @@ enum SettingsSidebarLook {
 }
 
 struct SettingsGlass: View {
+    var sidebar = false
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -21,8 +23,13 @@ struct SettingsGlass: View {
         if SettingsSidebarLook(contrast: contrast, reduceTransparency: reduceTransparency) == .solid {
             Color(nsColor: .windowBackgroundColor)
         } else {
-            DesktopBlur().overlay(Color.settingsBase.opacity(0.9)).overlay(SettingsGlow())
+            DesktopBlur().overlay(veil).overlay(SettingsGlow())
         }
+    }
+
+    private var veil: Color {
+        guard sidebar else { return Color.settingsBase.opacity(0.9) }
+        return scheme == .dark ? .black.opacity(0.5) : .white.opacity(0.3)
     }
 }
 
@@ -174,5 +181,5 @@ final class SettingsSidebarPillAnchor: NSView {
 }
 
 extension Color {
-    static let quietOnSidebarGlass = Color.primary.opacity(0.85)
+    static let quietOnSidebarGlass = Color.primary.opacity(0.95)
 }

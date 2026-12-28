@@ -207,8 +207,9 @@ enum MagicKeyOnlyOneChild {
 
     private static func addTranslations(beside executable: URL) throws {
         var tables: [String: [String: String]] = [:]
-        for folder in ["Resources", ".build/checkouts/AllInOneIME-Core/Resources"] {
-            let data = try Data(contentsOf: repository.appendingPathComponent(folder + "/Localizable.xcstrings"))
+        let name = "Resources/Localizable.xcstrings"
+        for catalog in [repository.appendingPathComponent(name), try CoreCheckout.file(name)] {
+            let data = try Data(contentsOf: catalog)
             for (language, table) in try StringCatalog.tables(from: data) { tables[language, default: [:]].merge(table) { own, _ in own } }
         }
         for (language, table) in tables {

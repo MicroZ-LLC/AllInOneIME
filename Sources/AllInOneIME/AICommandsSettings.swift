@@ -33,7 +33,7 @@ struct AICommandsList: View {
             .opacity(row.preset?.deleted == true ? 0.55 : 1)
             .contentShape(Rectangle())
             .onTapGesture { if row.preset?.deleted != true { edit(row) } }
-            .blockRowTint(open == row.id ? Color.settingsAccent.opacity(0.12) : nil)
+            .blockRowTint(open == row.id ? Color.settingsChosen(dark: 0.12) : nil)
             if open == row.id { editor(row) }
         }
         Button(tr("＋ 新的 AI 命令", "＋ New AI Command")) { edit(Row(id: "", name: "", summary: "", prompt: "", preset: nil)) }
