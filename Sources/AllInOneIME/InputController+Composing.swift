@@ -142,7 +142,8 @@ extension AllInOneIMEInputController {
     @MainActor
     func putInAfter(_ text: String, end: NSRange, marking: Bool, in target: IMKTextInput) -> Bool {
         log.notice("inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))")
-        guard marking else {
+        let wouldMarkOverTheSelection = CodeEditors.contains(target.bundleIdentifier()) && text.utf16.count > 1
+        guard marking, !wouldMarkOverTheSelection else {
             insert(text, into: target, replacing: end)
             return false
         }
