@@ -116,7 +116,13 @@ enum BetaChannelHarness {
 
         static func choose(beta: Bool, padding: Int = 0) throws {
             try write(beta: beta, padding: padding)
-            updates.channelChanged()
+            var followed = false
+            let following = updates.channelChanged()
+            Task {
+                await following.value
+                followed = true
+            }
+            guard settles({ followed }) else { exit(3) }
         }
 
         static func settles(_ done: () -> Bool) -> Bool { OffMain.pump(15, until: done) }

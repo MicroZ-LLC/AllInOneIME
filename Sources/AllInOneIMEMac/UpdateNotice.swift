@@ -136,10 +136,15 @@ public final class UpdateNotifier {
         remember(UpdateReminder(version: manifest.version, times: times, last: now()))
     }
 
-    public func forgetBetas() {
+    public func forgetFailedBetas() {
         failedBetasForgotten += 1
         for version in failedBetas { poster.withdraw([.failed], version) }
-        for key in [Self.failedBetasKey, Self.installingKey] { defaults.removeObject(forKey: key) }
+        defaults.removeObject(forKey: Self.failedBetasKey)
+    }
+
+    public func forgetBetas() {
+        forgetFailedBetas()
+        defaults.removeObject(forKey: Self.installingKey)
         forgetOffer()
     }
 

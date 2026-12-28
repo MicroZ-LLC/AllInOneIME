@@ -49,11 +49,16 @@ enum BetaNoticeHarness {
                 try choose(beta: true)
                 OffMain.say("\(version).before", offers("0.9.0"))
                 poster.posted = ["0.9.0"]
+                poster.failures = ["0.8.1", "0.9.0"]
+                updates.defaults.set(["0.9.0"], forKey: UpdateNotifier.failedBetasKey)
                 BetaFeedStub.serve("beta.json", nil)
                 try serve("stable.json", version)
                 updates.check(userInitiated: true)
                 OffMain.say("\(version).offered", offers(version))
                 OffMain.say("\(version).told", poster.posted.isEmpty && updates.notifier.lastNotified == version)
+                OffMain.say("\(version).failuresStay", poster.failures == ["0.8.1", "0.9.0"])
+                try choose(beta: false)
+                OffMain.say("\(version).left", offers(version) && poster.failures == ["0.8.1"])
             }
         }
 

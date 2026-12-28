@@ -16,8 +16,11 @@ extension UpdateController {
 
     func openDownloadPage(for manifest: UpdateManifest) {
         Task {
-            guard let page = await settledDownloadPage(for: manifest) else { return channelChanged() }
-            NSWorkspace.shared.openWithoutWaiting(page)
+            if let page = await settledDownloadPage(for: manifest) {
+                NSWorkspace.shared.openWithoutWaiting(page)
+            } else {
+                channelChanged()
+            }
         }
     }
 
@@ -43,7 +46,7 @@ extension UpdateController {
         return try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey)
     }
 
-    var remembersLeftBeta: Bool { channel == nil && defaults.bool(forKey: Self.betaKey) }
+    var remembersLeftBeta: Bool { defaults.bool(forKey: Self.betaKey) && channel == nil }
 
     func remember(_ found: Updater.Found) {
         let concernsBeta = found.isBeta || defaults.bool(forKey: Self.betaKey)
@@ -67,9 +70,12 @@ extension UpdateController {
         show(remembered)
     }
 
-    func channelChanged() {
-        _ = LiveConfig.current
-        LiveConfig.whenRead { [weak self] in self?.followChannel() }
+    @discardableResult
+    func channelChanged() -> Task<Void, Never> {
+        Task {
+            await LiveConfig.settle()
+            followChannel()
+        }
     }
 
     nonisolated static func configParsed() {
@@ -112,6 +118,8 @@ extension UpdateController {
 
     @discardableResult
     private func leaveBeta() -> Bool {
+        guard channel == nil else { return false }
+        notifier.forgetFailedBetas()
         guard remembersLeftBeta else { return false }
         if case .installing = state { return false }
         dropDownloads()
