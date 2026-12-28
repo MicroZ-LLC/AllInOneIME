@@ -5,7 +5,7 @@ import Testing
 
 struct KeyboardLockStateTests {
     static let a: Int64 = 0, returnKey: Int64 = 36, leftCommand: Int64 = 55, leftShift: Int64 = 56, capsLock: Int64 = 57, globe: Int64 = 63
-    static let command = CGEventFlags.maskCommand.rawValue, fn = CGEventFlags.maskSecondaryFn.rawValue
+    static let fn = CGEventFlags.maskSecondaryFn.rawValue
 
     private final class Lock {
         private var state = KeyboardLockState()
@@ -24,64 +24,80 @@ struct KeyboardLockStateTests {
 
     @Test func nothingIsTakenBeforeTheLockAndAfterIt() {
         let state = Lock()
-        #expect(!state.takes(.down(Self.a, repeats: false), at: 0))
+        #expect(!state.takes(.down(.key(Self.a), repeats: false), at: 0))
         state.hold(at: 0)
-        #expect(state.takes(.down(Self.a, repeats: false), at: 0))
+        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 0))
         state.letGo()
-        #expect(!state.takes(.down(Self.a, repeats: false), at: 0))
-        #expect(!state.takes(.special, at: 0))
+        #expect(!state.takes(.down(.key(Self.a), repeats: false), at: 0))
+        #expect(!state.takes(.down(.special(0), repeats: false), at: 0))
     }
 
     @Test func aKeyIsTakenWithItsRepeatsAndItsRelease() {
         let state = locked()
-        #expect(state.takes(.down(Self.a, repeats: false), at: 0))
-        #expect(state.takes(.down(Self.a, repeats: true), at: 1))
-        #expect(state.takes(.up(Self.a), at: 1))
+        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 0))
+        #expect(state.takes(.down(.key(Self.a), repeats: true), at: 1))
+        #expect(state.takes(.up(.key(Self.a)), at: 1))
     }
 
     @Test func aKeyHeldWhenTheLockBeginsIsReleasedInItsApp() {
         let state = locked()
-        #expect(state.takes(.down(Self.returnKey, repeats: true), at: 0))
-        #expect(!state.takes(.up(Self.returnKey), at: 0))
+        #expect(state.takes(.down(.key(Self.returnKey), repeats: true), at: 0))
+        #expect(!state.takes(.up(.key(Self.returnKey)), at: 0))
         #expect(!state.takes(.modifier(Self.leftCommand, flags: 0), at: 0))
     }
 
-    @Test(arguments: [(leftCommand, command), (leftShift, CGEventFlags.maskShift.rawValue), (globe, fn)])
-    func aModifierIsTakenDownAndUp(_ key: Int64, _ flag: UInt64) {
+    @Test func theGlobeKeyIsTakenDownAndUp() {
         let state = locked()
         for _ in 0..<2 {
-            #expect(state.takes(.modifier(key, flags: flag), at: 0))
-            #expect(state.takes(.modifier(key, flags: 0), at: 0))
+            #expect(state.takes(.modifier(Self.globe, flags: Self.fn), at: 0))
+            #expect(state.takes(.modifier(Self.globe, flags: 0), at: 0))
+        }
+        #expect(!state.takes(.modifier(Self.globe, flags: 0), at: 0))
+    }
+
+    @Test(arguments: [(55, 54, CGEventFlags.maskCommand), (56, 60, .maskShift), (58, 61, .maskAlternate), (59, 62, .maskControl)] as [(Int64, Int64, CGEventFlags)])
+    func howeverModifiersArePressedTheAppNeverSeesAPressAndIsLeftWithNoneDown(_ left: Int64, _ right: Int64, _ flag: CGEventFlags) {
+        let starts: [Set<Int64>] = [[], [left], [right], [left, right]]
+        for before in starts {
+            for presses in 0..<64 {
+                let state = locked()
+                var down = before, theAppSeesOneDown = !before.isEmpty
+                for step in 0..<6 {
+                    let key = presses >> step & 1 == 0 ? left : right
+                    let pressed = down.insert(key).inserted
+                    if !pressed { down.remove(key) }
+                    let flags = down.isEmpty ? 0 : down.reduce(flag.rawValue) { $0 | (Self.sides[$1] ?? 0) }
+                    let taken = state.takes(.modifier(key, flags: flags), at: 0)
+                    #expect(taken == pressed)
+                    if !taken { theAppSeesOneDown = !down.isEmpty }
+                    #expect(!down.isEmpty || !theAppSeesOneDown)
+                }
+            }
         }
     }
 
-    @Test(arguments: [(leftShift, 60, CGEventFlags.maskShift.rawValue, 0x02, 0x04), (leftCommand, 54, command, 0x08, 0x10)] as [(Int64, Int64, UInt64, UInt64, UInt64)])
-    func aModifierHeldFromBeforeIsReleasedInItsAppThoughTheOtherSideIsPressed(_ left: Int64, _ right: Int64, _ flag: UInt64, _ leftSide: UInt64, _ rightSide: UInt64) {
-        let leftFirst = locked()
-        #expect(leftFirst.takes(.modifier(right, flags: flag | leftSide | rightSide), at: 0))
-        #expect(!leftFirst.takes(.modifier(left, flags: flag | rightSide), at: 0))
-        #expect(!leftFirst.takes(.modifier(right, flags: 0), at: 0))
-        #expect(leftFirst.takes(.modifier(right, flags: flag | rightSide), at: 0))
-        #expect(leftFirst.takes(.modifier(right, flags: 0), at: 0))
+    private static let sides: [Int64: UInt64] = [55: 0x08, 54: 0x10, 56: 0x02, 60: 0x04, 58: 0x20, 61: 0x40, 59: 0x01, 62: 0x2000]
 
-        let rightFirst = locked()
-        #expect(rightFirst.takes(.modifier(right, flags: flag | leftSide | rightSide), at: 0))
-        #expect(rightFirst.takes(.modifier(right, flags: flag | leftSide), at: 0))
-        #expect(!rightFirst.takes(.modifier(left, flags: 0), at: 0))
-    }
-
-    @Test func capsLockAndTheSpecialKeysAreTaken() {
+    @Test func capsLockIsTaken() {
         let state = locked()
         #expect(state.takes(.modifier(Self.capsLock, flags: CGEventFlags.maskAlphaShift.rawValue), at: 0))
         #expect(state.takes(.modifier(Self.capsLock, flags: 0), at: 0))
-        #expect(state.takes(.special, at: 0))
+    }
+
+    @Test func aSpecialKeyIsTakenDownAndUpButReleasedInItsAppWhenHeldFromBefore() {
+        let state = locked()
+        #expect(state.takes(.down(.special(0), repeats: true), at: 0))
+        #expect(!state.takes(.up(.special(0)), at: 0))
+        #expect(state.takes(.down(.special(0), repeats: false), at: 0))
+        #expect(!state.takes(.up(.special(1)), at: 0))
+        #expect(state.takes(.up(.special(0)), at: 0))
     }
 
     @Test func theKeysComeBackByThemselvesWhenTheMainThreadStopsSayingGoOn() {
         let state = locked(at: 100)
         let limit = KeyboardLockState.heldWithoutNews
-        #expect(state.takes(.down(Self.a, repeats: false), at: 100 + limit - 0.1))
-        #expect(!state.takes(.down(Self.a, repeats: false), at: 100 + limit))
+        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 100 + limit - 0.1))
+        #expect(!state.takes(.down(.key(Self.a), repeats: false), at: 100 + limit))
     }
 
     @Test func aLockThatRanOutIsOverSoThatNoReleaseIsTakenFromAPressTheAppGot() {
@@ -97,25 +113,26 @@ struct KeyboardLockStateTests {
     @Test func afterTheTapWasOffNoReleaseIsTakenFromAPressTheAppGot() {
         let state = locked(), shift = CGEventFlags.maskShift.rawValue
         #expect(state.takes(.modifier(Self.leftShift, flags: shift), at: 0))
-        #expect(state.takes(.down(Self.a, repeats: false), at: 0))
+        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 0))
         state.forgetKeys()
         #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 1))
-        #expect(!state.takes(.up(Self.a), at: 1))
-        #expect(state.takes(.down(Self.a, repeats: false), at: 1))
+        #expect(!state.takes(.up(.key(Self.a)), at: 1))
+        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 1))
     }
 
     @Test func eventsAreReadAsTheirKeys() throws {
         let down = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: true))
-        #expect(KeyboardLockState.Key(.keyDown, down) == .down(36, repeats: false))
+        #expect(KeyboardLockState.Key(.keyDown, down) == .down(.key(36), repeats: false))
         down.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
-        #expect(KeyboardLockState.Key(.keyDown, down) == .down(36, repeats: true))
-        #expect(KeyboardLockState.Key(.keyUp, down) == .up(36))
+        #expect(KeyboardLockState.Key(.keyDown, down) == .down(.key(36), repeats: true))
+        #expect(KeyboardLockState.Key(.keyUp, down) == .up(.key(36)))
     }
 
-    @Test(arguments: [(Int16(8), 0, true), (8, 6, false), (7, 0, false), (1, 0, false)])
-    func volumeAndPlayAreTakenButNotThePowerKeyOrTheMouse(_ subtype: Int16, _ key: Int, _ taken: Bool) throws {
+    @Test(arguments: [(Int16(8), 0, 0xA00, .down(.special(0), repeats: false)), (8, 1, 0xA01, .down(.special(1), repeats: true)), (8, 16, 0xB00, .up(.special(16))),
+                      (8, 6, 0xA00, nil), (7, 0, 0xA00, nil), (1, 0, 0xA00, nil)] as [(Int16, Int, Int, KeyboardLockState.Key?)])
+    func volumeAndPlayAreReadButNotThePowerKeyOrTheMouse(_ subtype: Int16, _ key: Int, _ state: Int, _ read: KeyboardLockState.Key?) throws {
         let event = try #require(NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
-                                                    context: nil, subtype: subtype, data1: key << 16 | 0xA00, data2: -1)?.cgEvent)
-        #expect((KeyboardLockState.Key(event.type, event) == .special) == taken)
+                                                    context: nil, subtype: subtype, data1: key << 16 | state, data2: -1)?.cgEvent)
+        #expect(KeyboardLockState.Key(event.type, event) == read)
     }
 }
