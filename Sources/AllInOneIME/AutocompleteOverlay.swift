@@ -351,10 +351,18 @@ extension AllInOneIMEInputController {
         if let harness = passwordField { return told(harness()) }
         if services.secureInputActive() { return told(nil) }
         let (read, app) = (Self.focusedFieldReaders.isSecure, (client ?? clientOverride ?? self.client())?.bundleIdentifier())
-        let chromium = wakesTree(app)
+        let (chromium, session) = (wakesTree(app), fieldSession)
         DispatchQueue.global(qos: .userInitiated).async {
             if chromium { _ = FocusedField.element(in: app, chromium: true) }
-            told(read(app))
+            let answer = read(app)
+            told(answer)
+            guard answer == nil, chromium else { return }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self = box.value, self.fieldSession == session else { return }
+                    self.askPasswordFieldWhileAppStarts(app, focus: focus)
+                }
+            }
         }
     }
 
