@@ -117,7 +117,13 @@ enum LiveConfig {
     }
 
     @MainActor static func settle() async {
-        while !latest.settled { await withCheckedContinuation { read in whenRead { read.resume() } } }
+        while !isRead(Config.defaultURL) { await withCheckedContinuation { read in whenRead { read.resume() } } }
+    }
+
+    private static func isRead(_ url: URL) -> Bool {
+        if let cached, cached.url == url, cached.date == modificationDate(url) { return true }
+        readLater(url)
+        return false
     }
 
     private static func readLater(_ url: URL) {

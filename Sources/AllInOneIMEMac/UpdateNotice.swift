@@ -64,6 +64,8 @@ public final class UpdateNotifier {
     public static let notifiedKey = "updateLastNotified"
     public static let installingKey = "updateInstallingFromNotice"
     public static let reminderKey = "updateReminder"
+    public static let offersBetaKey = "updateManifestIsBeta"
+    public static let failedBetasKey = "updateFailedBetas"
 
     public var poster: any UpdateNoticePoster
     public var defaults: UserDefaults
@@ -73,7 +75,7 @@ public final class UpdateNotifier {
     public var openAbout: () -> Void
     public var now: () -> Date = Date.init
     private var posting: Int?
-    private var forgotten = 0, failuresForgotten = 0
+    private var forgotten = 0, failedBetasForgotten = 0
 
     public init(poster: any UpdateNoticePoster, defaults: UserDefaults = .standard, configURL: URL = Config.defaultURL) {
         self.poster = poster
@@ -85,6 +87,8 @@ public final class UpdateNotifier {
     }
 
     public var lastNotified: String? { defaults.string(forKey: Self.notifiedKey) }
+
+    private var failedBetas: [String] { defaults.stringArray(forKey: Self.failedBetasKey) ?? [] }
 
     private var reminder: UpdateReminder? {
         defaults.data(forKey: Self.reminderKey).flatMap { try? JSONDecoder().decode(UpdateReminder.self, from: $0) }
@@ -132,10 +136,10 @@ public final class UpdateNotifier {
         remember(UpdateReminder(version: manifest.version, times: times, last: now()))
     }
 
-    public func forget() {
-        failuresForgotten += 1
-        if let lastNotified { poster.withdraw([.failed], lastNotified) }
-        defaults.removeObject(forKey: Self.installingKey)
+    public func forgetBetas() {
+        failedBetasForgotten += 1
+        for version in failedBetas { poster.withdraw([.failed], version) }
+        for key in [Self.failedBetasKey, Self.installingKey] { defaults.removeObject(forKey: key) }
         forgetOffer()
     }
 
@@ -167,9 +171,10 @@ public final class UpdateNotifier {
     }
 
     private func postFailure(_ version: String) async {
-        let round = failuresForgotten
-        guard await poster.permission() == .allowed, round == failuresForgotten else { return }
+        let isBeta = defaults.bool(forKey: Self.offersBetaKey), round = failedBetasForgotten
+        guard await poster.permission() == .allowed, !isBeta || round == failedBetasForgotten else { return }
+        if isBeta { defaults.set(failedBetas.filter { $0 != version } + [version], forKey: Self.failedBetasKey) }
         await poster.post(.failed(version))
-        if round != failuresForgotten { poster.withdraw([.failed], version) }
+        if isBeta, round != failedBetasForgotten { poster.withdraw([.failed], version) }
     }
 }

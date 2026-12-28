@@ -191,7 +191,7 @@ struct UpdateNoticeTests {
         let poster = FakePoster()
         let notifier = fixture.notifier(poster)
         #expect(await notifier.found(try Self.manifest("0.9.0"), availability: .available, installable: true))
-        notifier.forget()
+        notifier.forgetBetas()
         #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
         #expect(await notifier.found(try Self.manifest("0.8.1"), availability: .available, installable: true))
         #expect(poster.posted.map(\.version) == ["0.8.1"])
@@ -203,13 +203,14 @@ struct UpdateNoticeTests {
         let poster = FakePoster()
         let notifier = fixture.notifier(poster)
         let beta = try Self.manifest("0.9.0")
-        poster.whileAsked = { notifier.forget() }
+        poster.whileAsked = { notifier.forgetBetas() }
         #expect(!(await notifier.found(beta, availability: .available, installable: true)))
         #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
         poster.whileAsked = {}
-        poster.whilePosting = { notifier.forget() }
+        poster.whilePosting = { notifier.forgetBetas() }
         #expect(!(await notifier.found(beta, availability: .available, installable: true)))
         #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
+        fixture.defaults.set(true, forKey: UpdateNotifier.offersBetaKey)
         notifier.install = { "0.9.0" }
         try notifier.respond(.update)
         await notifier.installFailed("0.9.0")
@@ -232,6 +233,25 @@ struct UpdateNoticeTests {
         poster.whilePosting = {}
         #expect(await notifier.found(try Self.manifest("0.9.0"), availability: .available, installable: true))
         #expect(poster.posted.map(\.version) == ["0.8.1", "0.9.0"])
+    }
+
+    @Test func leavingBetaWithdrawsEveryFailedBetaButNoStableOne() async throws {
+        let fixture = try Fixture(config: "{}")
+        defer { fixture.remove() }
+        let poster = FakePoster()
+        let notifier = fixture.notifier(poster)
+        for (version, isBeta) in [("0.8.1", false), ("0.9.0", true), ("0.9.1", true)] {
+            fixture.defaults.set(isBeta, forKey: UpdateNotifier.offersBetaKey)
+            notifier.forgetOffer()
+            #expect(await notifier.found(try Self.manifest(version), availability: .available, installable: true))
+            notifier.install = { version }
+            try notifier.respond(.update)
+            await notifier.installFailed(version)
+        }
+        notifier.forgetOffer()
+        #expect(poster.posted == [.failed("0.8.1"), .failed("0.9.0"), .failed("0.9.1")])
+        fixture.notifier(poster).forgetBetas()
+        #expect(poster.posted == [.failed("0.8.1")])
     }
 
     @Test func theUsersOwnCheckCountsAsTold() async throws {

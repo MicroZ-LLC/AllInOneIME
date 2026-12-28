@@ -3,7 +3,8 @@ import AllInOneIMEMac
 import AppKit
 
 extension UpdateController {
-    private static let manifestKey = "updateManifest", signatureKey = "updateManifestSignature", betaKey = "updateManifestIsBeta"
+    private static let manifestKey = "updateManifest", signatureKey = "updateManifestSignature"
+    private static let betaKey = UpdateNotifier.offersBetaKey
 
     var channel: URL? { LiveConfig.current.betaUpdates ? betaManifestURL : nil }
 
@@ -114,7 +115,7 @@ extension UpdateController {
         guard remembersLeftBeta else { return false }
         if case .installing = state { return false }
         dropDownloads()
-        notifier.forget()
+        notifier.forgetBetas()
         for key in [Self.manifestKey, Self.signatureKey, Self.betaKey, Self.successKey] { defaults.removeObject(forKey: key) }
         beforeCheck = .idle
         switch state {
