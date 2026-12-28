@@ -8,13 +8,13 @@ struct KeyboardLockStateTests {
     static let fn = CGEventFlags.maskSecondaryFn.rawValue
 
     private final class Lock {
-        private var state = KeyboardLockState()
+        private var state: KeyboardLockState
+        init(capsLockIsOn: Bool = false) { state = KeyboardLockState(capsLockIsOn: capsLockIsOn) }
         @discardableResult
         func hold(at now: TimeInterval) -> Bool { state.hold(at: now) }
         func letGo() { state.letGo() }
-        func forgetKeys() { state.forgetKeys() }
         func takes(_ key: KeyboardLockState.Key, at now: TimeInterval) -> Bool { state.takes(key, at: now) }
-        func flagsWithoutTaken(_ flags: UInt64, at now: TimeInterval) -> UInt64 { state.flagsWithoutTaken(flags, at: now) }
+        func flagsBeforeTheLock(_ flags: UInt64, at now: TimeInterval) -> UInt64 { state.flagsBeforeTheLock(flags, at: now) }
     }
 
     private func locked(at now: TimeInterval = 0) -> Lock {
@@ -70,7 +70,7 @@ struct KeyboardLockStateTests {
                     if !isPress { down.remove(key) }
                     let taken = state.takes(.modifier(key, flags: flags(down)), at: 0)
                     #expect(taken == (seen.remove(key) == nil))
-                    #expect(state.flagsWithoutTaken(flags(down), at: 0) == flags(seen))
+                    #expect(state.flagsBeforeTheLock(flags(down), at: 0) == flags(seen))
                 }
             }
         }
@@ -82,6 +82,16 @@ struct KeyboardLockStateTests {
         let state = locked()
         #expect(state.takes(.modifier(Self.capsLock, flags: CGEventFlags.maskAlphaShift.rawValue), at: 0))
         #expect(state.takes(.modifier(Self.capsLock, flags: 0), at: 0))
+    }
+
+    @Test(arguments: [true, false])
+    func aCapsLockPressedDuringTheLockIsNotSeenInARelease(wasOn: Bool) {
+        let state = Lock(capsLockIsOn: wasOn), capsLock = CGEventFlags.maskAlphaShift.rawValue
+        state.hold(at: 0)
+        for flags in [0, capsLock] {
+            #expect(state.flagsBeforeTheLock(flags, at: 0) == (wasOn ? capsLock : 0))
+            #expect(state.flagsBeforeTheLock(flags, at: KeyboardLockState.heldWithoutNews) == flags)
+        }
     }
 
     @Test func aSpecialKeyIsTakenDownAndUpButReleasedInItsAppWhenHeldFromBefore() {
@@ -108,16 +118,6 @@ struct KeyboardLockStateTests {
         #expect(!state.takes(.modifier(Self.leftShift, flags: shift), at: 110))
         #expect(!state.hold(at: 111))
         #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 111))
-    }
-
-    @Test func afterTheTapWasOffNoReleaseIsTakenFromAPressTheAppGot() {
-        let state = locked(), shift = CGEventFlags.maskShift.rawValue
-        #expect(state.takes(.modifier(Self.leftShift, flags: shift), at: 0))
-        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 0))
-        state.forgetKeys()
-        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 1))
-        #expect(!state.takes(.up(.key(Self.a)), at: 1))
-        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 1))
     }
 
     @Test func eventsAreReadAsTheirKeys() throws {

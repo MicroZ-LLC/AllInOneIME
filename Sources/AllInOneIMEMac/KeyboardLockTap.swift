@@ -8,7 +8,8 @@ public protocol KeyHold: AnyObject {
 }
 
 public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
-    private let state = OSAllocatedUnfairLock(initialState: KeyboardLockState())
+    private let state = OSAllocatedUnfairLock(initialState: KeyboardLockState(
+        capsLockIsOn: CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)))
     private let loopLock = NSLock()
     private var loop: CFRunLoop?
     private var port: CFMachPort?
@@ -65,23 +66,10 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         thread.start()
     }
 
-    private func turnOnAgain(at now: TimeInterval) {
-        let holds = state.withLock { state in
-            state.forgetKeys()
-            return state.holds(at: now)
-        }
-        if holds, let port { CGEvent.tapEnable(tap: port, enable: true) }
-    }
-
     fileprivate func passes(_ type: CGEventType, _ event: CGEvent) -> Bool {
-        let now = ProcessInfo.processInfo.systemUptime
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            turnOnAgain(at: now)
-            return true
-        }
-        guard let key = KeyboardLockState.Key(type, event) else { return true }
-        let flags = event.flags.rawValue
-        let (taken, shown) = state.withLock { ($0.takes(key, at: now), $0.flagsWithoutTaken(flags, at: now)) }
+        guard type != .tapDisabledByTimeout, type != .tapDisabledByUserInput, let key = KeyboardLockState.Key(type, event) else { return true }
+        let now = ProcessInfo.processInfo.systemUptime, flags = event.flags.rawValue
+        let (taken, shown) = state.withLock { ($0.takes(key, at: now), $0.flagsBeforeTheLock(flags, at: now)) }
         if !taken, shown != flags { event.flags = CGEventFlags(rawValue: shown) }
         return !taken
     }
