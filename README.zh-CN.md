@@ -208,7 +208,8 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你�
      给出警告并写进摘要，每周的健康报告也会统计）。除非发布提交自己的 Quality 运行没有跳过它们，这一步不能省。
 4. 用这个提交启动流水线：`gh workflow run release.yml -R MicroZ-LLC/AllInOneIME-release -f version=<版本> -f commit=<发布提交>`。
    它的第一个任务会检查上面这些，还有没有打开着的 `release-blocker` issue；在那个仓库的 checkout 里运行
-   `python3 tools/release.py status <版本>`，可以事先列出它会拒绝什么。它用 `make release-parts` 构建。它签名的东西都固定在它的
+   `python3 tools/release.py status <版本>`，可以事先列出它会拒绝什么。它用 `make release-parts` 构建。这一步还会把这次构建的调试符号留在它的
+   checkout 里（`build/AllInOneIME-<版本>-symbols.zip`）：要和这次运行一起存好，只有它能还原这一版崩溃报告里的函数名。它签名的东西都固定在它的
    `pins.json` 里：描述文件、entitlements、App 里的二进制文件或磁盘映像上的文件有变化时，要先在那边开 pull request。
 5. 第一次点击，大约 50 分钟以后，由所有者来：在 GitHub Mobile 上批准 `1-sign-rc`。流水线给两个 App、安装程序和磁盘映像签名、公证，
    再检查一遍。
@@ -232,7 +233,8 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你�
 **流水线用不了时手动发布**（GitHub Actions 停了好几天，又等不了），要在钥匙串里有 Developer ID 证书和发布密钥的 Mac 上做。第 1 到
 3 步一样；然后在发布提交上（`git checkout <它>`）：
 
-- `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
+- `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样），
+  还有 `build/AllInOneIME-<版本>-symbols.zip`：不发布，但要自己存好，只有它能还原这一版崩溃报告里的函数名（`docs/zh-CN/development.md`）。
   App 和磁盘映像用钥匙串里的 Developer ID Application 证书签名，磁盘映像再用这个 `xcrun notarytool` 钥匙串配置公证并装订（staple）。
   输入法带着 Developer ID 描述文件（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`，`DIST_PROFILE`），钥匙串权限来自它；
   描述文件没列出签名用的证书、不是所有设备都能用、或剩下不到 30 天时，构建会停下（`Scripts/profile-entitlements.sh`），签名里没有钥匙串权限也会停下，
