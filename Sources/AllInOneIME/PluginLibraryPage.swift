@@ -14,14 +14,12 @@ struct PluginLibraryPage<Extensions: View>: View {
     @State private var removingAddon: Addon?
     @State private var columns = 6
     @State private var scrolled = false
-    @State private var picked: CommandShelf.Tab
     @FocusState private var focus: CommandsFocus?
 
     init(model: SettingsModel, actions: CommandActions, banners: AnyView?, @ViewBuilder extensions: @escaping (String) -> Extensions) {
         (self.model, self.actions, self.banners, self.extensions) = (model, actions, banners, extensions)
         let shown = CommandsShown.forImage
         _query = State(initialValue: shown.query)
-        _picked = State(initialValue: model.commandsPlace.tab)
         _stage = StateObject(wrappedValue: PluginStageModel(run: shown.run ?? PluginStageModel.runPlugin))
     }
 
@@ -30,7 +28,6 @@ struct PluginLibraryPage<Extensions: View>: View {
         var plugin: InstalledPlugin?
     }
 
-    private var tab: CommandShelf.Tab { model.commandsPlace.tab }
     private var words: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var searching: Bool { !words.isEmpty }
 
@@ -42,14 +39,16 @@ struct PluginLibraryPage<Extensions: View>: View {
             askingBeforeAddonGoes(column(contents, tile, compact: page.size.height < CommandsLayout.compactBelow))
                 .frame(width: page.size.width, height: page.size.height, alignment: .top)
         }
-        .background(Color(nsColor: .textBackgroundColor))
         .onChange(of: Chosen(item: item, plugin: plugin), initial: true) { _, now in
             stage.config = model.config
             stage.show(now.item, plugin: now.plugin)
             if !CommandsShown.forImage.typed.isEmpty { stage.typed = CommandsShown.forImage.typed }
         }
         .onChange(of: model.config) { stage.config = model.config }
-        .onChange(of: model.spot, initial: true) { if let tab = model.spot?.commandsTab { show(tab) } }
+        .onChange(of: model.spot) { if model.spot != nil { (query, filter) = ("", .all) } }
+        .onChange(of: model.commandsPlace.picked(searching: false)) { _, now in
+            if let now, !contents.shelf.tiles.contains(now) { (query, filter) = ("", .all) }
+        }
         .onChange(of: searching) { if !searching { model.commandsPlace.searchEnded() } }
         .onDisappear { stage.leave() }
         .onExitCommand { query = "" }
@@ -83,21 +82,16 @@ struct PluginLibraryPage<Extensions: View>: View {
         }
     }
 
-    private func show(_ tab: CommandShelf.Tab) {
-        query = ""
-        model.commandsPlace.open(tab)
-    }
-
     private func column(_ contents: CommandsContents, _ tile: CommandShelf.Tile?, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 12) {
             titleRow(contents)
-            pickerRow
             banners
-            CommandsProblems(model: model, library: tab == .plugins || searching)
+            CommandsProblems(model: model)
             stageView(contents, tile, compact: compact).fixedSize(horizontal: false, vertical: true)
+            if !searching { ScriptsLinkBlock(model: model, whenUpdates: true, open: actions.scripts) }
             tilesArea(contents, chosen: tile, compact: compact)
         }
-        .padding(.horizontal, 20).padding(.top, compact ? 10 : 20)
+        .padding(.horizontal, 24).padding(.top, 12)
     }
 
     @ViewBuilder private func stageView(_ contents: CommandsContents, _ tile: CommandShelf.Tile?, compact: Bool) -> some View {
@@ -140,34 +134,16 @@ struct PluginLibraryPage<Extensions: View>: View {
 
     private func titleRow(_ contents: CommandsContents) -> some View {
         HStack(spacing: 10) {
-            Text(SettingsPage.commands.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            PageTitle(.commands)
             if model.libraryBusy { ProgressView().controlSize(.small) }
             Spacer()
-            if !searching, tab == .plugins, let fetch = model.libraryFetchTitle {
+            if !searching, model.libraryEntries != nil, let fetch = model.libraryFetchTitle {
                 Button(fetch) { model.refreshLibrary() }.disabled(model.libraryBusy)
             }
-            if !searching, tab == .plugins { PluginFilterMenu(filter: $filter, count: contents.pluginCount, categories: contents.categories) }
-        }
-        .frame(height: 24)
-    }
-
-    private var pickerRow: some View {
-        HStack(spacing: 10) {
-            if !searching {
-                Picker(SettingsPage.commands.title, selection: $picked) {
-                    ForEach(CommandShelf.Tab.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                .onChange(of: picked) {
-                    guard picked != tab else { return }
-                    if model.spot != nil { model.spot = nil }
-                    model.commandsPlace.open(picked)
-                }
-                .onChange(of: tab, initial: true) { picked = tab }
-            }
-            Spacer(minLength: 0)
+            if !searching { PluginFilterMenu(filter: $filter, count: contents.pluginCount, categories: contents.categories) }
             searchField
         }
+        .frame(height: BlockLayout.titleHeight)
     }
 
     private var searchField: some View {
@@ -199,14 +175,15 @@ struct PluginLibraryPage<Extensions: View>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    CommandTiles(shelf: contents.shelf, chosen: chosen, look: contents.look, focused: focus == .shelf, compact: compact) { tile in
+                    CommandTiles(shelf: contents.shelf, chosen: chosen, look: contents.look, focused: focus == .shelf, compact: compact,
+                                 spot: model.spot) { tile in
                         choose(tile)
                         focus = .shelf
                         if tile == .add, model.canSave { actions.add() }
                     }
-                    CommandsBelowTiles(model: model, contents: contents, tab: tab, query: words, add: actions.add, extensions: extensions)
+                    CommandsBelowTiles(model: model, contents: contents, query: words, actions: actions, extensions: extensions)
                 }
-                .padding(.bottom, 20)
+                .padding(.bottom, BlockLayout.page.bottom)
                 .onGeometryChange(for: Int.self) { PluginShelfGrid.columns(width: $0.size.width) } action: { columns = $0 }
                 .onGeometryChange(for: Bool.self) { $0.frame(in: .named(CommandsLayout.space)).minY < -0.5 } action: { scrolled = $0 }
             }
@@ -226,14 +203,17 @@ struct PluginLibraryPage<Extensions: View>: View {
                 search(with: press.characters)
                 return .handled
             }
-            .onAppear { reveal(proxy) }
-            .onChange(of: tab) { reveal(proxy) }
+            .onAppear { reveal(proxy, in: contents.shelf) }
+            .onChange(of: model.commandsPlace.tab) { reveal(proxy, in: contents.shelf) }
+            .onChange(of: [model.spot?.rawValue] + contents.shelf.sections.map(\.heading.rawValue)) {
+                if model.spot != nil { reveal(proxy, in: contents.shelf) }
+            }
         }
     }
 
-    private func reveal(_ proxy: ScrollViewProxy) {
-        if let spot = model.spot, spot == .scriptExtensions || spot == .extensionSources {
-            DispatchQueue.main.async { proxy.scrollTo(spot, anchor: .top) }
+    private func reveal(_ proxy: ScrollViewProxy, in shelf: CommandShelf) {
+        if let section = CommandTiles.section(for: model.spot, in: shelf) {
+            CommandTiles.reveal(section, in: shelf, proxy)
         } else if let tile = model.commandsPlace.picked(searching: searching) {
             CommandTiles.reveal(tile, proxy)
         }

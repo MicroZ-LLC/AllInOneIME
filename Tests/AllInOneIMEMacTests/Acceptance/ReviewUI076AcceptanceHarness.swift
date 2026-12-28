@@ -224,7 +224,7 @@ enum ReviewUI076Child {
     static func texts(in window: NSWindow) -> [String] {
         var found = views(NSTextField.self, in: window.contentView).map(\.stringValue).filter { !$0.isEmpty }
         for node in axNodes(window) {
-            for key in ["accessibilityValue", "accessibilityTitle", "accessibilityLabel"] {
+            for key in ["accessibilityValue", "accessibilityTitle", "accessibilityLabel", "accessibilityHelp", "accessibilityHint"] {
                 if let text = ax(node, key) as? String, !text.isEmpty { found.append(text) }
             }
         }
@@ -300,9 +300,10 @@ enum ReviewUI076Child {
     static func checkItem21(home: URL) {
         emit("21_OUTPUT_PAGE", SettingsSpot.outputLanguages.page.rawValue)
         emit("21_INPUT_PAGE", SettingsSpot.inputLanguages.page.rawValue)
+        emit("21_AICOMMANDS_HAS_OUTPUT", SettingsPage.aiCommands.spots.contains(.outputLanguages) ? "1" : "0")
         emit("21_COMMON_HAS_OUTPUT", SettingsPage.common.spots.contains(.outputLanguages) ? "1" : "0")
         emit("21_AI_HAS_OUTPUT", SettingsPage.ai.spots.contains(.outputLanguages) ? "1" : "0")
-        emit("21_COMMON_HAS_INPUT", SettingsPage.common.spots.contains(.inputLanguages) ? "1" : "0")
+        emit("21_INPUTS_HAS_INPUT", SettingsPage.inputs.spots.contains(.inputLanguages) ? "1" : "0")
 
         let controller = AllInOneIMEInputController(server: nil, delegate: nil, client: nil) ?? AllInOneIMEInputController()
         controller.clientOverride = FakeTextClient()
@@ -512,12 +513,9 @@ enum ReviewUI076Child {
             model.refreshKeys()
             emit("24_\(lang)_NOFAST_FASTCONFIG_NIL", model.fastConfig == nil ? "1" : "0")
 
-            // Rendered Settings → AI providerSection displays the CLI note beside the AI cards.
+            // Rendered Settings → AI has the CLI note behind the ⓘ of its title.
             Platform.current.onDeviceModel = StubAppleModel(availability: .appleIntelligenceNotEnabled)
-            let (aiWindow, aiView) = host(
-                Form { SettingsView(model: model, page: .ai).providerSection }.formStyle(.grouped),
-                size: NSSize(width: 720, height: 600)
-            )
+            let (aiWindow, aiView) = host(SettingsView(model: model, page: .ai, assistant: AssistantModel()), size: NSSize(width: 900, height: 700))
             emit("24_\(lang)_AI_HEADER_TEXT", texts(in: aiWindow).joined(separator: "\n"))
             aiWindow.close()
         }

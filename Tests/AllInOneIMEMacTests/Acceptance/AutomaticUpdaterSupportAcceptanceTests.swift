@@ -168,8 +168,8 @@ struct UpdateReminderRhythmAcceptanceTests {
 
 @MainActor
 struct TellAgainAcceptanceTests {
-    private let told = "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → About."
-    private let updated = "AllInOneIME updated itself to 0.7.9. Release notes: Settings → About."
+    private let told = "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → General."
+    private let updated = "AllInOneIME updated itself to 0.7.9. Release notes: Settings → General."
 
     @Test func theLineIsGivenOnceMore() throws {
         let world = try AutomaticUpdateWorld()

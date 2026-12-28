@@ -63,7 +63,7 @@ struct SentenceModelRow: View {
             LabeledContent {
                 Button(tr("下载", "Download")) { packs.download(pack) }
             } label: {
-                titled(UIText.sentenceModelTitle, UIText.sentenceModelNote)
+                explained(UIText.sentenceModelTitle, UIText.sentenceModelNote)
             }
         case let .downloading(share):
             LabeledContent {

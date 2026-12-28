@@ -12,7 +12,7 @@ then press ⏎:
   nothing, and ⏎ again sends it). Where its latest message is yours (it begins with a name in "Your name", see
   [Privacy](privacy.md), or it is on your side in WeChat, Messages, WhatsApp or Telegram), the replies follow it up, and
   the panel says "The last message is yours: this is a follow-up".
-  Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off; ⌫ with nothing
+  Settings → Privacy → "@ reads the window in front and the Chrome page" turns it off; ⌫ with nothing
   typed takes it off this time. For a window that can't be read, or another message, the ways below go instead of it.
 - **Select it** in the field, then type `@reply` (the reply you pick goes in after it, on a line of its own).
 - **Copy it**, type `@reply` and press ⌃V ⏎ (⌃V shows [clipboard history](input.md#clipboard-history-new), what you copied last chosen first): the panel shows "Copied message · N characters", and the draft stays as it is.

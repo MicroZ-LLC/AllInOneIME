@@ -11,9 +11,9 @@ You want to change how something works.
 ## How to use it
 
 1. Type `@` and click the gear at the bottom right. The menu bar panel has the same gear.
-2. Search for the setting by name, or say what to change in the field at the top of Common.
+2. Search for the setting by name, or say what to change, in the search field at the top of the sidebar.
 
-![Settings → Common](picture:auto/settings-common)
+![Settings → Typing](picture:auto/settings-common)
 
 ## Tips
 

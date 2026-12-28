@@ -7,23 +7,23 @@ struct UpdateSection: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        Section {
+        BlockSection {
             if let result = updates.lastResult {
                 resultRow(result)
                 if result.ok { notesRow(updates.releaseNotes(for: result.to)) }
             }
             status
-            Toggle(isOn: Binding(get: { model.config.checkForUpdates }, set: { model.config.checkForUpdates = $0; model.save() })) {
-                titled(tr("自动检查更新", "Check for updates automatically"),
-                       tr("每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句。",
-                          "Once a day, in the background; a new version is mentioned here and in the menu bar panel."))
+            BlockToggle(isOn: Binding(get: { model.config.checkForUpdates }, set: { model.config.checkForUpdates = $0; model.save() })) {
+                explained(tr("自动检查更新", "Check for updates automatically"),
+                          tr("每天在后台看一次有没有新版本，有就在这里和菜单栏面板里提一句。",
+                             "Once a day, in the background; a new version is mentioned here and in the menu bar panel."))
             }
             .disabled(!model.canSave)
             if model.config.checkForUpdates {
-                Toggle(isOn: Binding(get: { model.config.installsUpdates }, set: { model.config.installsUpdates = $0; model.save() })) {
-                    titled(tr("自动安装更新", "Install updates automatically"),
-                           tr("在后台下载、检查，等你不打字的时候再装；关掉以后，只有你点「更新」才会安装。",
-                              "Downloaded and checked in the background, then installed while you aren't typing. When off, an update is only installed when you click Update."))
+                BlockToggle(isOn: Binding(get: { model.config.installsUpdates }, set: { model.config.installsUpdates = $0; model.save() })) {
+                    explained(tr("自动安装更新", "Install updates automatically"),
+                              tr("在后台下载、检查，等你不打字的时候再装；关掉以后，只有你点「更新」才会安装。",
+                                 "Downloaded and checked in the background, then installed while you aren't typing. When off, an update is only installed when you click Update."))
                 }
                 .disabled(!model.canSave)
             }
@@ -35,8 +35,6 @@ struct UpdateSection: View {
                 }
                 .disabled(!model.canSave)
             }
-        } header: {
-            Text(tr("更新", "Updates")).font(.system(size: 14, weight: .medium)).foregroundStyle(.primary).padding(.top, 6)
         }
     }
 

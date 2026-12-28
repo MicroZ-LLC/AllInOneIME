@@ -68,7 +68,8 @@ struct Settings174MacTests {
         let aiPage = page + "\n" + choices
         let aiCardSources = picker + "\n" + choices
         let allAISources = picker + "\n" + choices + "\n" + page
-        #expect(picker.contains("tr(\"更换 ▾\", \"Change ▾\")"), "The current row needs Change in both languages")
+        let row = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "struct AIChosenRow", in: picker), "no AIChosenRow"))
+        #expect(row.contains("Button(tr(\"更换\", \"Change\")"), "The current row needs a Change button in both languages")
         #expect(picker.contains("tr(\"取消\", \"Cancel\""), "Choosing needs Cancel at the top")
         #expect(aiPage.contains("AIChosenRow("), "The collapsed AI page uses AIChosenRow")
         #expect(aiPage.contains("AIChoicesGrid("), "Choosing uses AIChoicesGrid")

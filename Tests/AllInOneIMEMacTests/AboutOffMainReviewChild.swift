@@ -35,7 +35,7 @@ enum AboutOffMainReviewChild {
 
         /// The AllInOneIME Settings app opened the input method again (its reopen) at launch, before the first look at the
         /// input source answered; then the launch decides what it shows first: right after the move (`moved`) with the
-        /// source not added, the step on About; else nothing. Which pages were asked for, and whether the window was up
+        /// source not added, the step on General; else nothing. Which pages were asked for, and whether the window was up
         /// before the decision.
         static func reopenBeforeFirstShown(moved: Bool) {
             _ = NSApplication.shared

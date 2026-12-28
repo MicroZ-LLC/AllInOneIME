@@ -43,13 +43,14 @@ struct TextReplacementsWiringTests {
     }
 
     @Test func theSwitchIsUnderChinese() throws {
-        let window = try code("Sources/AllInOneIME/SettingsWindow.swift")
-        let options = try block(window, "@ViewBuilder func inputOptions(")
+        let language = try code("Sources/AllInOneIME/SettingsLanguage.swift")
+        let options = try block(language, "@ViewBuilder func inputOptions(")
         let chinese = try block(options, "if language == .chinese {")
-        #expect(chinese.contains("RemovedCandidatesSection(model: model)\n                TextReplacementsSection(model: model)"), "\(chinese)")
+        #expect(chinese.contains("TextReplacementsSection(model: model)"), "\(chinese)")
         let section = try block(try code("Sources/AllInOneIME/TextReplacementsSettings.swift"), "struct TextReplacementsSection")
         #expect(section.contains("Toggle(isOn: $model.config.textReplacements)"), "\(section)")
-        #expect(section.contains(".onChange(of: model.config.textReplacements) { model.save() }"), "\(section)")
+        let window = try code("Sources/AllInOneIME/SettingsWindow.swift")
+        #expect(window.contains(".onChange(of: model.config.textReplacements) { model.save() }"))
         #expect(section.contains(#"tr("显示 macOS 文本替换", "Show macOS Text Replacements")"#), "\(section)")
         #expect(section.contains(".settingsRow(.textReplacements, shown: model.spot)"), "\(section)")
         let menu = try code("Sources/AllInOneIME/InputMenu.swift")

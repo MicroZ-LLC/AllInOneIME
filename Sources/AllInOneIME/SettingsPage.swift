@@ -2,72 +2,85 @@ import AllInOneIMECore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case common, ai
-    case week
-    case commands, more, about
-    case agent, notes
-    case inputAndKeys, suggestions, privacy, interface, advanced
+    case common, ai, commands, privacy, general
+    case inputs, candidates, autocomplete, voice, clipboard
+    case language, words
+    case connection
+    case aiCommands, agent, notes, scripts
+    case updates, week, advanced, about
 
     var id: String { rawValue }
 
-    static let sidebar: [SettingsPage] = [.common, .ai, .week, .commands, .more, .about]
-
-    static let groups: [SettingsPage] = [.inputAndKeys, .suggestions, .privacy, .interface, .advanced]
-
-    static let commonSections: [CommonSection] = [.request, .magicKey, .input, .commands, .clipboard, .autocomplete]
+    static let sidebar: [SettingsPage] = [.common, .ai, .commands, .privacy, .general]
 
     var parent: SettingsPage? {
         switch self {
-        case .agent, .notes: return .commands
-        default: return Self.groups.contains(self) ? .more : nil
+        case .common, .ai, .commands, .privacy, .general: return nil
+        case .inputs, .candidates, .autocomplete, .voice, .clipboard, .language: return .common
+        case .words: return .language
+        case .aiCommands, .agent, .notes, .scripts: return .commands
+        case .connection: return .ai
+        case .updates, .week, .advanced, .about: return .general
         }
     }
 
-    var sidebarPage: SettingsPage { parent ?? self }
+    var listsScripts: Bool { self == .commands || self == .scripts }
+
+    var sidebarPage: SettingsPage { parent?.sidebarPage ?? self }
 
     var title: String {
         switch self {
-        case .common: return tr("常用", "Common")
+        case .common: return tr("打字", "Typing", key: "settingsPage.typing")
         case .ai: return tr("AI", "AI")
-        case .week: return WeekStatsText.sidebarTitle(language: UIText.language)
-        case .commands: return tr("命令库", "Commands")
+        case .commands: return tr("命令", "Commands", key: "settingsPage.commands")
+        case .privacy: return tr("隐私", "Privacy")
+        case .general: return tr("通用", "General")
+        case .inputs, .language: return SettingsSpot.inputLanguages.title
+        case .candidates: return SettingsSpot.candidateLayout.title
+        case .autocomplete: return SettingsSpot.autocomplete.title
+        case .voice: return SettingsSpot.voiceInput.title
+        case .clipboard: return SettingsSpot.clipboardHistory.title
+        case .connection: return tr("模型和连接", "Model and Connection")
+        case .words: return tr("词库", "Dictionaries")
+        case .aiCommands: return SettingsSpot.aiCommands.title
         case .agent: return "Agent"
         case .notes: return tr("笔记", "Notes", key: "settingsPage.notes")
-        case .more: return tr("更多设置", "More Settings")
-        case .about: return tr("关于", "About")
-        case .inputAndKeys: return tr("输入与按键", "Input and keys")
-        case .suggestions: return tr("建议", "Suggestions")
-        case .privacy: return tr("隐私", "Privacy")
-        case .interface: return tr("界面与同步", "Interface and sync")
-        case .advanced: return tr("高级", "Advanced")
+        case .scripts: return tr("脚本、来源和建议", "Scripts, Sources and Suggestions")
+        case .updates: return SettingsSpot.updates.title
+        case .advanced: return tr("高级", "Advanced", key: "settingsPage.advanced")
+        case .about: return tr("版本", "Version", key: "settingsPage.version")
+        case .week: return WeekStatsText.sidebarTitle(language: UIText.language)
         }
     }
 
-    var place: String { parent.map { $0.title + " › " + title } ?? title }
+    var place: String { parent.map { $0.place + " › " + title } ?? title }
 
     var icon: CandidateView.Icon {
         switch self {
-        case .common: return CandidateView.Icon(symbol: "star.fill", color: .systemBlue)
+        case .common: return CandidateView.Icon(symbol: "keyboard.fill", color: .systemBlue)
         case .ai: return CommandIcons.provider
-        case .week: return CommandIcons.icon(for: .stats)
         case .commands: return CommandIcons.commands
+        case .privacy: return CandidateView.Icon(symbol: "hand.raised.fill", color: .systemBlue)
+        case .general: return CommandIcons.advanced
+        case .inputs, .language: return CandidateView.Icon(symbol: "globe", color: .systemBlue)
+        case .candidates: return CandidateView.Icon(symbol: "list.bullet", color: .systemBlue)
+        case .autocomplete: return CandidateView.Icon(symbol: "text.cursor", color: .systemIndigo)
+        case .voice: return CandidateView.Icon(symbol: "mic.fill", color: .systemPurple)
+        case .clipboard: return CandidateView.Icon(symbol: "doc.on.clipboard.fill", color: .systemTeal)
+        case .connection: return CommandIcons.provider
+        case .words: return CandidateView.Icon(symbol: "character.book.closed.fill", color: .systemTeal)
+        case .aiCommands: return CommandIcons.icon(for: .improve)
         case .agent: return CommandIcons.agent
         case .notes: return CommandIcons.icon(for: .note)
-        case .more: return CandidateView.Icon(symbol: "ellipsis", color: .systemGray)
-        case .about: return CandidateView.Icon(symbol: "info", color: .systemBlue)
-        case .inputAndKeys: return CandidateView.Icon(symbol: "keyboard.fill", color: .systemBlue)
-        case .suggestions: return CandidateView.Icon(symbol: "list.bullet.rectangle.fill", color: .systemTeal)
-        case .privacy: return CandidateView.Icon(symbol: "hand.raised.fill", color: .systemBlue)
-        case .interface: return CandidateView.Icon(symbol: "macwindow", color: .systemIndigo)
+        case .scripts: return CommandIcons.scripts
+        case .week: return CommandIcons.icon(for: .stats)
+        case .updates: return CandidateView.Icon(symbol: "arrow.down.circle.fill", color: .systemBlue)
         case .advanced: return CommandIcons.advanced
+        case .about: return CandidateView.Icon(symbol: "info.circle.fill", color: .systemBlue)
         }
     }
 
-    var spots: [SettingsSpot] {
-        self == .more ? Self.groups.flatMap(\.spots) : SettingsSpot.allCases.filter { $0.page == self }
-    }
-
-    func shownCount(_ config: Config) -> Int { spots.filter { $0.isShown(config) }.count }
+    var spots: [SettingsSpot] { SettingsSpot.allCases.filter { $0.page == self } }
 
     func matches(_ query: String, trigger: String = "@") -> Bool {
         let words = query.lowercased().replacingOccurrences(of: trigger, with: "@").split(whereSeparator: \.isWhitespace)
@@ -78,16 +91,14 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     static func of(_ area: Doctor.Area) -> SettingsPage {
         switch area {
         case .inputMethod, .languagePacks: return .common
-        case .iCloudSync: return .interface
         case .provider, .connection, .appleIntelligence: return .ai
         case .permissions: return .privacy
         case .extensions: return .commands
-        case .config: return .advanced
-        case .updates, .secureInput, .recentErrors: return .about
+        case .iCloudSync, .config, .updates, .secureInput, .recentErrors: return .general
         }
     }
 }
 
-enum CommonSection: CaseIterable {
-    case request, magicKey, input, commands, clipboard, autocomplete
+extension SettingsPage {
+    var outlineSymbol: String { icon.symbol.replacingOccurrences(of: ".fill", with: "") }
 }

@@ -6,18 +6,21 @@ import Testing
 struct CommandNamesInSettingsAcceptanceTests {
     typealias Names = SettingsNames
 
-    static let pages = ["common", "ai", "ai.cli", "week", "week.empty", "more", "about", "troubleshoot", "agent", "notes", "inputAndKeys", "inputAndKeys.caps",
-                        "suggestions", "suggestions.more", "privacy", "interface", "advanced"].map { "page." + $0 }
+    static let pages = ["common", "inputs", "inputs.caps", "candidates", "autocomplete", "voice", "clipboard", "ai", "ai.cli", "connection",
+                        "connection.cli", "privacy", "general", "troubleshoot", "language", "words", "aiCommands",
+                        "aiCommands.improve", "scripts", "scripts.all", "scripts.insert", "agent", "notes", "week", "week.empty", "updates", "advanced", "about"].map { "page." + $0 }
     static let searches = ["search.improve", "search.imessage", "search.magicKey", "search.places", "spots"]
     static let tiles = ["plugin:calculator", "plugin:define", "plugin:stock", "plugin:people", "plugin:projects", "plugin:projects.settings", "plugin:team",
                         "plugin:xe", "plugin:rates", "addon:imessage", "unloaded:broken-plugin", "builtin:improve", "builtin:translate", "builtin:question",
                         "builtin:agent", "builtin:note", "builtin:reply", "builtin:tasks", "builtin:js", "own:weekly", "own:lunch", "own:tickets",
                         "refused:0", "add"].map { "tile." + $0 }
-    static let commands = ["commands.plugins", "commands.builtin", "commands.mine", "commands.search"] + tiles
+    static let commands = ["commands.list", "commands.search"] + tiles
     static let questions = ["own", "suggestions", "refused", "plugin", "addon", "ai"].map { "question." + $0 }
     static let places = pages + searches + commands + questions + ["editor", "editor.examples", "review"]
-    static let open = ["agent", "notes", "privacy", "inputAndKeys", "week", "commands"]
-    static let recorded = ["ai", "week", "commands", "more", "about", "agent", "notes", "inputAndKeys", "suggestions", "privacy", "interface", "advanced"]
+    static let open = ["agent", "notes", "privacy", "common", "aiCommands", "advanced", "about", "week", "commands", "scripts"]
+    static let namesNoCommand = ["notes"]
+    static let recorded = ["ai", "commands", "privacy", "general", "inputs", "candidates", "autocomplete", "voice", "clipboard", "language", "words", "connection",
+                           "aiCommands", "agent", "notes", "scripts", "updates", "week", "advanced", "about"]
 
     @Test func everyPlaceOfSettingsIsRead() throws {
         let told = try Names.runs.pages.get()
@@ -66,7 +69,7 @@ struct CommandNamesInSettingsAcceptanceTests {
     }
 
     static func withCombination(_ text: String, _ language: String) -> String {
-        let once = text.replacingOccurrences(of: "^([A-Za-z-]+)(?:, |，)@(?i:\\1)(?=$|, |，)", with: "$1", options: .regularExpression)
+        let once = text.replacingOccurrences(of: "^([A-Za-z-]+)(?:, |，|\\n)@(?i:\\1)(?=$|, |，|\\n)", with: "$1", options: .regularExpression)
         return Names.withCombination(SettingsNamesExpected.aboutTheKey.reduce(once) { $0.replacingOccurrences(of: $1.0, with: $1.1) }, in: language)
     }
 
@@ -87,7 +90,7 @@ struct CommandNamesInSettingsAcceptanceTests {
         let told = try Names.runs.pages.get()
         for language in Names.languages {
             let before = told.texts(Names.chord, language, "open.\(page).before"), after = told.texts(Names.chord, language, "open.\(page).after")
-            #expect(before.contains { Names.names($0, "~") }, "the premise: the page names the character first")
+            #expect(before.contains { Names.names($0, "~") } || Self.namesNoCommand.contains(page), "the premise: the page names the character first")
             let wrong = after.filter { Names.names($0, "~") }
             #expect(!after.isEmpty && wrong.isEmpty, "\(language): \(wrong)")
         }

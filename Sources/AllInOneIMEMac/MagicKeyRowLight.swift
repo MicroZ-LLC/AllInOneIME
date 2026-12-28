@@ -1,7 +1,7 @@
 import AppKit
 
 public final class MagicKeyRowLight: NSView {
-    public static let overhang = CGSize(width: 10, height: 10)
+    public static let overhang = CGSize(width: 24, height: 28)
 
     private var runs: [MagicKeyBurstRun] = []
     private var time = 0.0

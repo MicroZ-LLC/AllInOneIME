@@ -68,7 +68,7 @@ extension SelfTest {
             } else {
                 check(false, "Test Connection with Apple Intelligence failed: \(preview.testStatus)")
             }
-            SettingsImage.render(preview, page: .ai,
+            SettingsImage.render(preview, page: .connection,
                                  to: snapshotDirectory.appendingPathComponent(chinese ? "apple-settings.png" : "apple-settings-en.png")) { seconds in
                 _ = pump(timeout: seconds) { false }
             }

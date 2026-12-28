@@ -23,7 +23,7 @@ struct QuickSearchTests {
             let searched = "\(scheme) saved, interface \(search.interface): searching \"\(search.query)\""
             let first = try #require(search.found.first, "\(searched) finds nothing")
             #expect(first.row == TypingPickerSearchTests.typingRow, "\(searched) lands on \(first), not the Typing row: \(search.found)")
-            #expect(first.page == "common" && first.shown, "\(searched) lands on \(first): \(search.found)")
+            #expect(first.page == "language" && first.shown, "\(searched) lands on \(first): \(search.found)")
             for spot in search.found {
                 #expect(spot.shown, "\(searched) lists \(spot), not shown")
             }

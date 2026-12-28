@@ -3,34 +3,20 @@ import SwiftUI
 
 struct SuggestionsSection: View {
     @ObservedObject var model: SettingsModel
-    @State private var more = SettingsDisclosure()
 
     var body: some View {
-        Section {
-            Toggle(isOn: Binding(get: { model.config.suggestions != false }, set: { model.setSuggestions($0) })) {
+        BlockSection {
+            BlockToggle(isOn: Binding(get: { model.config.suggestions != false }, set: { model.setSuggestions($0) })) {
                 titled(.suggestions)
             }
             .settingsRow(.suggestions, shown: model.spot)
-            DisclosureGroup(isExpanded: Binding(get: { more.isExpanded(opensByItself: Self.opensByItself(model.config, spot: model.spot)) },
-                                                set: { more.click($0) })) {
+            if model.shows(.suggestionsInsert) {
                 SuggestionsInsertPicker(model: model)
                     .settingsRow(.suggestionsInsert, shown: model.spot)
-                AppInsertsList(model: model)
-            } label: {
-                Text(tr("更多…", "More…", key: "settings.more"))
             }
-            .disclosureGroupStyle(RowDisclosureStyle())
-        } header: {
-            SectionTitle(tr("建议", "Suggestions"), icon: SettingsPage.suggestions.icon)
+            if model.shows(.appInserts) { AppInsertsList(model: model) }
         }
         .disabled(!model.canSave)
-        .onReceive(NotificationCenter.default.publisher(for: .allInOneIMESettingsReopened).receive(on: RunLoop.main)) { _ in more.reset() }
-        .onChange(of: model.spot, initial: true) { if model.spot == .suggestionsInsert || model.spot == .appInserts { more.reset() } }
-    }
-
-    static func opensByItself(_ config: Config, spot: SettingsSpot?) -> Bool {
-        config.suggestionsInsert != nil || config.appProfiles.values.contains { $0.insertChoice != nil }
-            || spot == .suggestionsInsert || spot == .appInserts
     }
 }
 
@@ -42,7 +28,7 @@ struct SuggestionsInsertPicker: View {
             RestoreDefaultRow(title: SettingsSpot.suggestionsInsert.title + tr("：", ": ") + kept.label,
                               note: SuggestionsInsert.notOffered) { model.setSuggestionsInsert(nil) }
         } else {
-            Picker(selection: Binding(get: { model.config.suggestionsInsert }, set: { model.setSuggestionsInsert($0) })) {
+            BlockPicker(selection: Binding(get: { model.config.suggestionsInsert }, set: { model.setSuggestionsInsert($0) })) {
                 Text(tr("默认", "Default")).tag(SuggestionsInsert?.none)
                 ForEach(SuggestionsInsert.offered, id: \.self) { insert in Text(insert.label).tag(SuggestionsInsert?.some(insert)) }
             } label: {

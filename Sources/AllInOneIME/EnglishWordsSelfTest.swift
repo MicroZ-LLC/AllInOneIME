@@ -151,8 +151,8 @@ extension SelfTest {
         model.save()
         check(saved()?.learnsEnglishWords == false, "learning turned off is saved")
         let found = ["英文词", "english words"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
-        check(found.allSatisfy { $0 == .englishWords } && SettingsSpot.englishWords.chip == .language(.english),
-              "the search finds the English words, in the English chip (\(found))")
+        check(found.allSatisfy { $0 == .englishWords } && SettingsSpot.englishWords.page == .words,
+              "the search finds the English words, in Dictionaries (\(found))")
         let chosen = UIText.choice
         defer { UIText.choice = chosen }
         let learning = ["zh", "en"].flatMap { language -> [SettingsSpot?] in
@@ -168,8 +168,8 @@ extension SelfTest {
             preview.config.setOrder([Language.chinese, .english])
             preview.config.englishWords = ["Bedrock", "frobnicate", "LangGraph", "Kiro", "OpenRouter Chat"]
             let image = snapshotDirectory.appendingPathComponent("\(name).png")
-            SettingsImage.render(preview, page: .inputAndKeys, inputTab: .language(.english), to: image) { seconds in _ = pump(timeout: seconds) { false } }
-            check(FileManager.default.fileExists(atPath: image.path), "Settings → More Settings → Input and keys → English, its words drawn (\(language))")
+            SettingsImage.render(preview, page: .words, to: image) { seconds in _ = pump(timeout: seconds) { false } }
+            check(FileManager.default.fileExists(atPath: image.path), "Settings → Typing → Chinese → Dictionaries, the English words drawn (\(language))")
         }
     }
 }

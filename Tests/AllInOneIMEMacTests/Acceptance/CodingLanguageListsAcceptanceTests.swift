@@ -58,7 +58,7 @@ struct CodingLanguageListsAcceptanceTests {
             DoctorSession.probe = { _ in Doctor.Facts() }
             write(coding: nil)
             _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
-            SettingsWindow.shared.show(page: .common, spot: .inputLanguages)
+            SettingsWindow.shared.show(page: .inputs, spot: .inputLanguages)
             SettingsWindow.shared.window?.alphaValue = 0
         }
 

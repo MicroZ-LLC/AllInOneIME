@@ -15,7 +15,7 @@ struct ExtensionSourcesSection: View {
 
     var body: some View {
         let open = disclosure.wrappedValue.isExpanded(opensByItself: opensByItself)
-        Section {
+        BlockSection {
             DisclosureGroup(isExpanded: Binding(get: { open }, set: { disclosure.wrappedValue.click($0) })) {
                 Group {
                     folders
@@ -120,7 +120,7 @@ struct ExtensionSourcesSection: View {
                     Text(ExtensionSourceText.updates(status.updates.count))
                         .font(.caption.weight(.semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(Color.accentColor))
+                        .background(Capsule().fill(Color.settingsAccent))
                     if status.fastForward {
                         Button(tr("更新", "Update")) { Task { await sources.update(source); model.refreshExtensions() } }.disabled(busy)
                     } else {
@@ -208,7 +208,7 @@ struct ExtensionSourcesSection: View {
                 Text(ExtensionSourceText.trustUpdates)
                 Spacer()
                 Toggle("", isOn: Binding(get: { source.trustUpdates }, set: { model.setTrustUpdates($0, of: source, root: sources.root) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
                     .accessibilityLabel(ExtensionSourceText.trustUpdates(of: source))
             }
             Text(ExtensionSourceText.trustUpdatesHelp).font(.caption).foregroundStyle(Color.quietText)
@@ -493,7 +493,7 @@ struct ExtensionSourceSheet: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .modifier(SheetFormStyles())
     }
 
     private func picker(_ clone: ExtensionSourceManager.Clone) -> some View {
@@ -510,7 +510,7 @@ struct ExtensionSourceSheet: View {
                 Text(tr("这个仓库里有好几个扩展包，用哪一个？", "The repository has several bundles. Which one?"))
             }
         }
-        .formStyle(.grouped)
+        .modifier(SheetFormStyles())
     }
 
     private func clone() async {
@@ -682,7 +682,7 @@ struct ExtensionSourceReviewView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .modifier(SheetFormStyles())
     }
 
     static func output(_ output: ScriptCommand.Output) -> String {
@@ -705,10 +705,10 @@ struct ExtensionSourceNotice: View {
         if count > 0 {
             Button(action: open) {
                 HStack(spacing: 6) {
-                    Image(systemName: "shippingbox.circle.fill").foregroundStyle(Color.accentColor)
+                    Image(systemName: "shippingbox.circle.fill").foregroundStyle(Color.settingsAccent)
                     Text(tr("扩展来源：", "Extension sources: ") + ExtensionSourceText.updates(count)).font(.system(size: 12)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(tr("查看…", "Review…")).font(.system(size: 12)).foregroundStyle(Color.accentColor)
+                    Text(tr("查看…", "Review…")).font(.system(size: 12)).foregroundStyle(Color.settingsAccent)
                 }
                 .contentShape(Rectangle())
             }

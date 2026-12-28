@@ -158,6 +158,8 @@ enum Issue73Child {
     static let temperature = arguments.count > 3 ? Double(arguments[3]) ?? 0 : 0
     /// The layouts' names, as the picker lists them.
     static var abcName = ""
+    static var presses = 0
+    static var pressAgain = Date.distantPast
 
     static func say(_ line: String) {
         print(line)
@@ -185,7 +187,7 @@ enum Issue73Child {
         // SwiftUI builds the views' accessibility (their pop-up buttons) for an assistive app only, which says so with
         // `AXEnhancedUserInterface` on the app: set on this process's own, as AssistantSelfTest does.
         _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
-        SettingsWindow.shared.show(page: .inputAndKeys)
+        SettingsWindow.shared.show(page: .inputs)
         find(until: Date().addingTimeInterval(20))
     }
 
@@ -214,15 +216,29 @@ enum Issue73Child {
 
     static func shown() -> String { layoutPicker().flatMap(value).map { id($0) } ?? "nothing" }
 
-    /// French's picker, once the page is laid out.
+    /// French's row on Input languages, which opens French's page; Input languages has no Keyboard layout picker of its own.
+    static func openFrench() {
+        let rows = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.filter {
+            role($0) == NSAccessibility.Role.button.rawValue && ax($0, "accessibilityLabel") as? String == "French"
+        }
+        guard Date() >= pressAgain, let row = rows.first else { return }
+        presses += 1
+        pressAgain = Date().addingTimeInterval(1)
+        _ = row.perform(NSSelectorFromString("accessibilityPerformPress"))
+    }
+
+    /// French's picker, once its page is open and laid out.
     static func find(until deadline: Date) {
         if let picker = layoutPicker() {
             pick(picker)
             return
         }
+        openFrench()
         guard Date() < deadline else {
-            let found = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.compactMap { node in role(node).map { "\($0) \(value(node) ?? "")" } }
-            fail("no Keyboard layout picker on the Input and keys page: \(found)")
+            let found = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.compactMap { node in
+                role(node).map { "\($0) \(value(node) ?? ax(node, "accessibilityLabel") as? String ?? "")" }
+            }
+            fail("no Keyboard layout picker on French's page, its row pressed \(presses) times: \(found)")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { find(until: deadline) } }
     }

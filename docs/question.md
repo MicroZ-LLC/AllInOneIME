@@ -77,7 +77,7 @@ the digits and the arrows do what they did, and its tooltip names ⌘⏎. The ch
 - **Gemini** on the web, the conversation on the clipboard to paste.
 - **Copy the conversation**, in Markdown (**Q:** / **A:**, a round's versions numbered after its answer).
 
-Which ones, and in which order (the first is the default): Settings → AI → AI Commands → "Continue a conversation in"
+Which ones, and in which order (the first is the default): Settings → Commands → AI commands → "Continue a conversation in"
 (`questionContinueIn` in the config); with more than 5, ⌥6 … ⌥9 pick the rest. "@agent's agent" there is whichever
 agent Settings → Commands → Hand to agent picks, by its name; an agent that isn't installed right now keeps its place in the list when you
 edit it. A conversation too long for the model's context still gets its answer: the first round and the latest rounds that
@@ -99,7 +99,7 @@ conversation shows all its rounds: type to go on with it. With no match, or noth
 that goes on, replaces the saved one.
 
 - They're kept only on this Mac (see Privacy): not while secure input is on, and never for questions on selected text.
-- Settings → AI → AI Commands → "Remember recent questions" turns it off (`rememberQuestions` in the config); turned off there,
+- Settings → Commands → AI commands → "Remember recent questions" turns it off (`rememberQuestions` in the config); turned off there,
   it deletes them on this Mac too, for good: from that moment none of them is listed (also in a field where `@question` is
   open, or a draft kept for its field), and an answer still on its way isn't kept. Until the file is deleted, the row under
   the switch says so rather than "No questions saved."; quitting waits for it, and a delete cut short (a crash) or one that

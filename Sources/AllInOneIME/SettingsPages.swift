@@ -4,173 +4,154 @@ import SwiftUI
 extension SettingsView {
     var pageID: String {
         let key = model.config.magicChord.map { "\($0)" } ?? model.config.commandTrigger
-        return "\(page.rawValue)-\(UIText.language)" + (page == .common ? "" : "-\(key)")
+        let input = page == .language ? "-\(shownInput.rawValue)" : ""
+        return "\(page.rawValue)\(input)-\(UIText.language)" + (page == .common ? "" : "-\(key)")
+    }
+
+    @ViewBuilder var pageHeading: some View {
+        switch page {
+        case .week, .commands, .common: EmptyView()
+        case .ai: PageHeading(page: page, help: FeatureHelp(title: page.title, line: SettingsSpot.providerNote(cli: model.config.ai.agent != nil)))
+        case .privacy, .general: PageHeading(page: page)
+        case .language: GroupTitle(group: page, title: InputLinkRow.title(shownInput, model.config)) { leave(to: .common) }
+        case .words: GroupTitle(group: page, parent: model.config.inputLanguages.contains(.chinese) ? .language : .common, back: leaveWords)
+        case .aiCommands, .agent, .notes: GroupTitle(group: page, back: backToCommands)
+        case .inputs, .candidates, .autocomplete, .voice, .clipboard, .connection, .updates, .advanced, .about, .scripts:
+            GroupTitle(group: page) { leave(to: page.parent ?? .common) }
+        }
     }
 
     @ViewBuilder var pageContent: some View {
         switch page {
-        case .week, .commands: EmptyView()
-        case .common:
-            ForEach(SettingsPage.commonSections, id: \.self) { section in commonSection(section) }
-            Section {} footer: {
-                Text(Self.moreFooter(SettingsPage.more.shownCount(model.config)))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-            }
-        case .ai:
-            if model.route.cameFrom != nil { CommandsLink(back: backToCommands) }
-            providerSection
-            autocompleteSection
-            if let agent = model.config.questionSessionAgent { MCPServersSection(model: model, agent: agent) }
-            aiCommandsSection
-            requestSection
-        case .agent:
-            GroupTitle(group: page, back: backToCommands)
-            AgentSettingsPage(model: model)
-        case .notes:
-            GroupTitle(group: page, back: backToCommands)
-            notesSection
-        case .more:
-            MoreSettingsIndex(config: model.config, issues: assistant.issues.map(\.element)) { page = $0 }
-        case .about: aboutSection
-        case .inputAndKeys, .suggestions, .privacy, .interface, .advanced:
-            GroupTitle(group: page) { page = .more }
-            groupContent
+        case .week, .commands, .common: EmptyView()
+        case .ai: aiSections
+        case .privacy: PrivacySection(model: model)
+        case .general: generalSections
+        case .inputs, .candidates, .autocomplete, .voice, .clipboard, .connection, .updates, .advanced, .about: detailSections
+        case .language: inputOptions(shownInput)
+        case .words: wordsSections
+        case .aiCommands: aiCommandsSection
+        case .agent: AgentSettingsPage(model: model)
+        case .notes: notesSection
+        case .scripts: scriptsSections
         }
     }
 
-    @ViewBuilder private func commonSection(_ section: CommonSection) -> some View {
-        switch section {
-        case .request: CommonRequestSection(assistant: assistant)
-        case .magicKey: MagicKeyCard(model: model)
-        case .input: inputSection
-        case .commands:
-            Section { outputLanguagesRow }.disabled(!model.canSave)
-        case .clipboard: ClipboardHistorySection(model: model, showsTitle: false)
-        case .autocomplete: autocompleteSection
-        }
-    }
-
-    @ViewBuilder private var groupContent: some View {
+    @ViewBuilder private var detailSections: some View {
         switch page {
-        case .inputAndKeys:
-            ForEach(model.config.inputs, id: \.self) { input in inputOptions(input) }
-            Section { actionKeyRow }.disabled(!model.canSave)
-        case .suggestions:
-            SuggestionsSection(model: model)
-        case .privacy:
-            PrivacySection(model: model)
-        case .interface:
-            appearanceSection
-            ICloudSyncSection(model: model)
-        case .advanced:
-            typeOutSection
-            typingSection
-            PreviousAppSettingsSection(model: model)
-            filesSection
+        case .inputs: inputSection
+        case .candidates: BlockSection { CandidatePanelRows(model: model) }.disabled(!model.canSave)
+        case .autocomplete: autocompleteSection
+        case .voice: BlockSection { VoiceInputRows(model: model) }.disabled(!model.canSave)
+        case .clipboard: ClipboardHistorySection(model: model)
+        case .connection: connectionSections
+        case .updates:
+            UpdateSection(updates: .shared, model: model).settingsRow(.updates, shown: model.spot)
+            InstallIDSection(model: model)
+        case .advanced: advancedSections
+        case .about: versionSection
         default: EmptyView()
         }
     }
 
-    static func moreFooter(_ count: Int) -> String {
-        tr("另外 \(count) 项在「更多设置」里。", "\(count) more settings are in More Settings.")
-    }
-}
-
-struct CommonRequestSection: View {
-    @ObservedObject var assistant: AssistantModel
-    @State private var text = ""
-
-    var body: some View {
-        Section {
-            HStack(spacing: 8) {
-                Image(systemName: "wand.and.stars").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("", text: $text,
-                          prompt: Text(tr("想改什么，直接说，例如：翻译成英文和日语，候选竖排",
-                                          "Say what to change, e.g. translate into English and Japanese, candidates in a column")))
-                    .textFieldStyle(.plain)
-                    .labelsHidden()
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .onSubmit(send)
-                    .accessibilityLabel(tr("想改什么，直接说", "Say what to change"))
-            }
-            .padding(.vertical, 2)
+    @ViewBuilder private var aiSections: some View {
+        providerSection
+        if !showsConnectionInline || connectionHoldsMore {
+            BlockSection { SettingsLinkRow(title: SettingsPage.connection.title, note: nil, value: modelInUse) { leave(to: .connection) } }
         }
     }
 
-    private func send() {
-        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty else { return }
-        assistant.request = typed
-        assistant.sendRequest()
-        text = ""
+    private var connectionHoldsMore: Bool { model.config.questionSessionAgent != nil || changesRequest }
+
+    private var modelInUse: String? {
+        guard SettingsSpot.model.isShown(model.config), let provider = model.config.ai.provider else { return nil }
+        let id = model.config.settings(for: provider).model
+        let known = provider == .bedrock ? SuggestedModel.all : SuggestedModel.suggested(for: provider)
+        return known.first { $0.id == id }?.title ?? id
+    }
+
+    var showsConnectionInline: Bool {
+        page == .ai && !model.aiCards.choosing && model.aiFacts.status(model.config.ai, config: model.config).isProblem
+    }
+
+    @ViewBuilder private var connectionSections: some View {
+        BlockSection { connectionRows }.disabled(!model.canSave).onAppear { model.aiPageShown() }
+        if let agent = model.config.questionSessionAgent {
+            MCPServersSection(model: model, agent: agent).settingsRow(.mcpServers, shown: model.spot)
+        }
+        requestSection
+    }
+}
+
+extension SettingsModel {
+    func shows(_ spot: SettingsSpot) -> Bool {
+        !spot.isTucked(config) || untucked.contains(spot)
+    }
+
+    func tuckAgain() {
+        let shown = Set(SettingsSpot.allCases.filter { !$0.isTucked(config) || $0 == spot })
+        if untucked != shown { untucked = shown }
+    }
+
+    func setFuzzy(_ id: String, on: Bool) {
+        setFuzzyPinyin(on ? config.fuzzyPinyin + [id] : config.fuzzyPinyin.filter { $0 != id })
+    }
+
+    func keepShown(_ spot: SettingsSpot?) {
+        if let spot, !untucked.contains(spot) { untucked.insert(spot) }
+    }
+}
+
+struct PageHeading: View {
+    let page: SettingsPage
+    var help: FeatureHelp?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            PageTitle(page)
+            if let help { HelpMark(help: help) }
+        }
     }
 }
 
 struct GroupTitle: View {
     let group: SettingsPage
+    var title: String?
+    var parent: SettingsPage?
     let back: () -> Void
 
     var body: some View {
-        Section {} header: {
-            HStack(spacing: 8) {
-                BackButton(page: group.parent ?? .more,
-                           label: group.parent == .commands ? BackButton.toCommands : tr("返回更多设置", "Back to More Settings"), action: back)
-                LightTile(group.icon, size: 22)
-                Text(group.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.primary)
-                Spacer()
-            }
-            .padding(.top, 4)
+        let parent = self.parent ?? group.parent ?? .common
+        HStack(spacing: 6) {
+            BackButton(page: parent, label: BackButton.to(parent), action: back)
+            Text(title ?? group.title).font(.system(size: 22, weight: .semibold)).foregroundStyle(.primary).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
         }
+        .frame(height: BlockLayout.titleHeight)
+        .padding(.leading, -5)
     }
 }
 
-struct CommandsLink: View {
-    let back: () -> Void
+struct SettingsLinkRow: View {
+    let title: String
+    let note: String?
+    var value: String?
+    let open: () -> Void
 
     var body: some View {
-        Section {} header: {
-            Button(action: back) { Label(SettingsPage.commands.title, systemImage: "chevron.left") }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(BackButton.toCommands)
-        }
-    }
-}
-
-struct MoreSettingsIndex: View {
-    let config: Config
-    let issues: [Doctor.Finding]
-    let open: (SettingsPage) -> Void
-
-    var body: some View {
-        Section {
-            ForEach(SettingsPage.groups) { group in
-                let shown = group.spots.filter { $0.isShown(config) }
-                let worst = issues.filter { SettingsPage.of($0.area) == group }.map(\.status).min()
-                Button { open(group) } label: {
-                    HStack(spacing: 10) {
-                        LightTile(group.icon, size: 26)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(group.title).foregroundStyle(.primary)
-                            Text(shown.map(\.title).joined(separator: tr("、", ", ")))
-                                .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                        }
-                        Spacer(minLength: 8)
-                        if let worst {
-                            Circle().fill(TroubleshootSheet.color(worst)).frame(width: 8, height: 8).accessibilityHidden(true)
-                        }
-                        Text("\(shown.count)").foregroundStyle(.secondary).monospacedDigit()
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.vertical, 3)
-                    .contentShape(Rectangle())
+        Button(action: open) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(.primary)
+                    if let note { Text(note).font(.callout).foregroundStyle(Color.quietText).lineLimit(1) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(group.title + tr("：", ": ") + tr("\(shown.count) 项", "\(shown.count) settings"))
+                Spacer(minLength: 8)
+                if let value { Text(value).foregroundStyle(Color.quietText).lineLimit(2).multilineTextAlignment(.trailing) }
+                BlockChevron()
             }
-        } header: {
-            SectionTitle(SettingsPage.more.title, icon: SettingsPage.more.icon)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel([title, value, note].compactMap { $0 }.joined(separator: tr("：", ": ")))
     }
 }

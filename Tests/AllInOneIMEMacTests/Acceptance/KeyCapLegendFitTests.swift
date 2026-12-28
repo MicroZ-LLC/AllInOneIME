@@ -58,7 +58,7 @@ struct KeyCapLegendFitTests {
     MainActor.assumeIsolated {
         _ = NSApplication.shared
         let names = ["Space", "空格", "空白鍵", "Leertaste", "Espace", "Espacio", "Espaço", "スペース", "Space"]
-        for keySize in [18, 20, 22, 26, 52] as [CGFloat] {
+        for keySize in [18, 20, 22, 26, 52, 72] as [CGFloat] {
             let inset = KeyCap.legendInset(keySize: keySize)
             for name in names {
                 let size = KeyCap.legendPointSize(name, keySize: keySize)

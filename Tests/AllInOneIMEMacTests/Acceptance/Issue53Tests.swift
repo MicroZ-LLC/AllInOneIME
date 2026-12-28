@@ -162,7 +162,7 @@ enum Issue53Child {
     /// The command's description as config.json has it: what the editor's Description field shows when it opens.
     static let before = arguments.count > 0 ? arguments[0] : ""
     static let typed = arguments.count > 1 ? arguments[1] : ""
-    /// The AI command edited in Settings → AI → AI commands (0.7.8: a prompt command), its editor under its row; "": the
+    /// The AI command edited in Settings → Commands → AI commands (0.7.8: a prompt command), its editor under its row; "": the
     /// command is on the Commands page, edited in its sheet.
     static let aiCommand = arguments.count > 2 ? arguments[2] : ""
 
@@ -187,7 +187,7 @@ enum Issue53Child {
         _ = NSApp.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
         guard aiCommand.isEmpty else {
             AICommandsList.openedForImage = aiCommand
-            SettingsWindow.shared.show(page: .ai, spot: .aiCommands)
+            SettingsWindow.shared.show(page: .aiCommands, spot: .aiCommands)
             waitFor("the AI command's Description field showing \"\(before)\"", until: Date().addingTimeInterval(20),
                     { descriptionField(in: visibleWindows()) }) { field, window in
                 type(into: field, in: window)
@@ -195,7 +195,7 @@ enum Issue53Child {
             return
         }
         SettingsWindow.shared.show(page: .commands)
-        waitFor("the command's Edit button", until: Date().addingTimeInterval(20), { openOwnCommands(); return press("Edit…", in: visibleWindows()) }) { _ in
+        waitFor("the command's Edit button", until: Date().addingTimeInterval(20), { openOwnCommand() ? press("Edit…", in: visibleWindows()) : nil }) { _ in
             waitFor("the editor's Description field showing \"\(before)\"", until: Date().addingTimeInterval(20), { descriptionField() }) { field, window in
                 type(into: field, in: window)
             }
@@ -253,14 +253,13 @@ enum Issue53Child {
     }
 
     /// Clicks the button titled `title` in `windows`, as AppKit's control or as SwiftUI shows it to accessibility.
-    static func openOwnCommands() {
-        for window in visibleWindows() {
-            for tabs in views(NSSegmentedControl.self, in: window.contentView) {
-                guard let own = (0..<tabs.segmentCount).first(where: { tabs.label(forSegment: $0) == "My Commands" }), tabs.selectedSegment != own else { continue }
-                tabs.selectedSegment = own
-                tabs.sendAction(tabs.action, to: tabs.target)
-            }
-        }
+    static func openOwnCommand() -> Bool {
+        let model = SettingsWindow.shared.settings
+        guard let own = model.config.customCommands.first(where: { $0.summary == before }) else { return false }
+        let tile = CommandShelf.Tile.own(own.name)
+        guard model.commandsPlace.picked(searching: false) != tile else { return true }
+        model.commandsPlace.land(on: tile)
+        return false
     }
 
     static func press(_ title: String, in windows: [NSWindow]) -> Bool? {

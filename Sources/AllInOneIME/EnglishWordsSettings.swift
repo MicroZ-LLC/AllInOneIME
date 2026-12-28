@@ -8,7 +8,7 @@ struct EnglishWordsSection: View {
     @State private var refused = false
 
     var body: some View {
-        Section {
+        BlockSection {
             LabeledContent {
                 HStack(spacing: 8) {
                     TextField("", text: Binding(get: { adding }, set: { adding = $0; notAdded = false; refused = false }),
@@ -25,12 +25,12 @@ struct EnglishWordsSection: View {
                 Label(tr("没有添加像密钥、卡号、电话号码或 IP 地址的内容：你的英文词会通过 iCloud 同步，也会出现在候选里。",
                          "Left out what looks like a key, a card or phone number, or an IP address: your English words sync through iCloud and come up among the candidates."),
                       systemImage: "lock.trianglebadge.exclamationmark")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(BlockLayout.note).foregroundStyle(Color.warningText)
             } else if notAdded {
                 Label(tr("没有添加：已经有了，或者不是英文词（英文字母开头，可以带数字和 - . + & ' _ /）。",
                          "Not added: it's there already, or isn't an English word (a Latin letter first, then letters, digits or - . + & ' _ /)."),
                       systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
+                    .font(BlockLayout.note).foregroundStyle(Color.warningText)
             }
             let words = Array(model.config.englishWords.reversed())
             LabeledContent {
@@ -51,10 +51,11 @@ struct EnglishWordsSection: View {
             }
         } header: {
             SectionTitle(tr("英文词", "English Words"), icon: CandidateView.Icon(symbol: "textformat.abc", color: .systemTeal))
+                .settingsRow(.englishWords, shown: model.spot)
         } footer: {
             Text(tr("打几个字母，以它们开头的英文词（你的、黑话库里的和 \(EnglishWords.curated.count) 个常用词）就出现在拼音的候选里：bedr → Bedrock。",
                     "Type a few letters and the English words they start (yours, your jargon list's and \(EnglishWords.curated.count) common ones) come up among pinyin's candidates: bedr → Bedrock."))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(BlockLayout.note).foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
         }
         .disabled(!model.canSave)
@@ -63,7 +64,7 @@ struct EnglishWordsSection: View {
     private func chip(_ word: String) -> some View {
         HStack(spacing: 2) {
             Text(word).lineLimit(1).truncationMode(.middle)
-            Button { model.removeEnglishWord(word) } label: { Image(systemName: "xmark.circle.fill") }
+            Button { model.removeEnglishWord(word) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.quietText) }
                 .buttonStyle(.borderless)
                 .help(tr("移除\(word)", "Remove \(word)"))
                 .accessibilityLabel(tr("移除\(word)", "Remove \(word)"))
