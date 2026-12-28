@@ -265,8 +265,8 @@ def on_screen_section(folder: Path | None) -> list[str]:
     if unread:
         out += [f"Partial: {unread} more runs' artifacts couldn't be downloaded.", ""]
     if skipped == len(states) and not unread:
-        out += ["**None ran.** Run `make test-screen` on an unlocked Mac before the next release (README, Releasing a "
-                "version, step 1)."]
+        out += ["**None ran.** Run `make test-screen` on an unlocked Mac before the next release (docs/releasing.md, "
+                "step 3)."]
     elif skipped:
         out += ["Before a release, `make test-screen` on an unlocked Mac, unless the release's own commit ran them."]
     return out

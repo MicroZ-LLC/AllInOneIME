@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-private enum PrivacyReadme {
+private enum PrivacyPage {
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
@@ -14,10 +14,10 @@ private enum PrivacyReadme {
         let unasked: [String]
     }
 
-    static let english = Language(file: "README.md", heading: "## Privacy", switchLabel: "Check for updates automatically",
+    static let english = Language(file: "docs/privacy.md", heading: "# Privacy in detail", switchLabel: "Check for updates automatically",
                                   pack: ["language pack", "chinese pack"], download: ["download"],
                                   unasked: ["automatic", "by itself", "without"])
-    static let chinese = Language(file: "README.zh-CN.md", heading: "## 隐私", switchLabel: "自动检查更新",
+    static let chinese = Language(file: "docs/zh-CN/privacy.md", heading: "# 隐私详情", switchLabel: "自动检查更新",
                                   pack: ["语言包", "中文包"], download: ["下载"], unasked: ["自动", "不用你", "无需"])
 
     static func items(_ language: Language) throws -> [String] {
@@ -61,15 +61,15 @@ private enum PrivacyReadme {
     }
 }
 
-@Suite("The READMEs' Privacy sections and the automatic pack update")
+@Suite("The privacy pages and the automatic pack update")
 struct PackUpdatePrivacyReadmeAcceptanceTests {
-    @Test func theEnglishPrivacySectionSaysWhatThePackUpdateSends() throws {
-        let lacking = try PrivacyReadme.lacking(PrivacyReadme.english)
+    @Test func theEnglishPrivacyPageSaysWhatThePackUpdateSends() throws {
+        let lacking = try PrivacyPage.lacking(PrivacyPage.english)
         #expect(lacking.isEmpty, "\(lacking.joined(separator: "\n"))")
     }
 
-    @Test func theChinesePrivacySectionSaysWhatThePackUpdateSends() throws {
-        let lacking = try PrivacyReadme.lacking(PrivacyReadme.chinese)
+    @Test func theChinesePrivacyPageSaysWhatThePackUpdateSends() throws {
+        let lacking = try PrivacyPage.lacking(PrivacyPage.chinese)
         #expect(lacking.isEmpty, "\(lacking.joined(separator: "\n"))")
     }
 }
