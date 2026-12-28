@@ -88,9 +88,9 @@ At the start of a line type the magic key, a command and its text, then ⏎: @im
 在行首打魔法键、命令和文字，按 ⏎：@improve 润色（三种说法）；@translate 翻译成「翻译成」里的语言；@question 问 AI；@reply 给一条消息写三条回复；@agent 交给编程 agent；@tasks 列出后台的 Claude Code 任务；@open 打开文件、App 和网址；@note 存笔记；@reminder 加提醒；@js 运行一行 JavaScript；@imessage 发信息（先在「插件」里安装）；@settings 打开设置；@reportissue 把问题报告发给我们。@ 后面打别的，列表会说能拿它做什么（普通的话：「问 AI」排第一）。
 
 ## Pinyin after @ and when the list shows / @ 后面打拼音、什么时候出列表
-The list comes up once you stop typing for half a second, or on ↓. Pinyin after @ is typed as anywhere else: Space picks; ⏎ on pinyin not picked puts the letters in as typed (an English word without switching), ⏎ again runs, and ⌘⏎ picks and runs at once. When the letters right after @ name a command (@tr), an app or an emoji, ⏎ does that one. A follow-up works the same way.
+The list comes up once you stop typing for half a second, or on ↓ (while pinyin isn't picked, ↓ works on its candidates). Pinyin after @ is typed as anywhere else: Space picks; ⏎ on pinyin not picked puts the letters in as typed (an English word without switching), ⏎ again runs, and ⌘⏎ picks and runs at once. When the letters right after @ name a command (@tr), an app or an emoji, ⏎ does that one. A follow-up works the same way.
 
-停下来半秒或按 ↓ 才出列表。@ 后面打拼音和平时一样：空格选词；拼音没选完时按 ⏎，字母原样放进去（中间打英文不用切换），再按 ⏎ 才执行，⌘⏎ 直接选词并执行；@ 后面的字母是命令（@tr）、App 或表情的名字时，⏎ 就做那一个。追问也一样。
+停下来半秒或按 ↓ 才出列表（拼音没选完时，↓ 是选候选）。@ 后面打拼音和平时一样：空格选词；拼音没选完时按 ⏎，字母原样放进去（中间打英文不用切换），再按 ⏎ 才执行，⌘⏎ 直接选词并执行；@ 后面的字母是命令（@tr）、App 或表情的名字时，⏎ 就做那一个。追问也一样。
 
 ## The last AI result and rewrite marks / 刚才的结果和改写标记
 Left the field? Within 10 minutes, type the magic key in the same field, nothing after it: the second row, such as Last @improve · 3 versions, opens the results again without asking the AI. Kept in memory only; a password field, lock, sleep or Forget All clears it.

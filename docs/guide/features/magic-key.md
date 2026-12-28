@@ -21,7 +21,7 @@ When the key changes, one of three animations plays: stardust, waves of coloured
 
 1. Type the magic key, then your sentence. In Chinese, the words to pick are right under it, as in normal typing.
 2. Want an English word in it? Type its letters and press `⏎`. They go in as typed, and nothing runs yet.
-3. Stop for a moment, or press `↓`. The commands that fit are listed.
+3. With the words picked, stop for a moment or press `↓`. The commands that fit are listed.
 4. Press `⏎` to run the first one, or choose another with `↑` `↓`.
 
 If the first letters name a command, an app or an emoji, such as `@tr` or `@party`, `⏎` does that. The line at the
