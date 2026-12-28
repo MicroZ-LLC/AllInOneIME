@@ -39,13 +39,13 @@ public enum ExceptionLog {
         let previous = state.withLock(\.previous)
         let thrown = previous.map { $0(raised) } ?? raised
         if let thrown, let exception = Unmanaged<AnyObject>.fromOpaque(thrown).takeUnretainedValue() as? NSException {
-            tell(exception, stack: Thread.callStackSymbols, uncaught: false)
+            tell(exception, stack: MainThreadStack.symbols(Thread.callStackReturnAddresses.map(\.uintValue)), uncaught: false)
         }
         return thrown
     }
 
     private static let uncaught: @convention(c) (NSException) -> Void = { exception in
-        tell(exception, stack: exception.callStackSymbols, uncaught: true)
+        tell(exception, stack: MainThreadStack.symbols(exception.callStackReturnAddresses.map(\.uintValue)), uncaught: true)
         state.withLock(\.previousUncaught)?(exception)
     }
 

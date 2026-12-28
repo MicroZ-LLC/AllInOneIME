@@ -27,7 +27,8 @@ enum HangLog {
     }
 
     private static func record(_ crash: CrashReport) {
-        RecentProblems.shared.withLock { $0.record(.crash, name: crash.name, stack: crash.stack, at: crash.time) }
+        let stack = crash.stack(readBy: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)
+        RecentProblems.shared.withLock { $0.record(.crash, name: crash.name, stack: stack, at: crash.time) }
         log.notice("the last crash: \(crash.name ?? "?", privacy: .public), \(crash.time, privacy: .public)")
     }
 

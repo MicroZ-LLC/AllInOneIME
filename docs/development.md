@@ -30,6 +30,13 @@ of the field (IMK's), with the field's answer and the key it came in, goes to
 `~/Library/Logs/AllInOneIME/imk-recording.jsonl` (or the absolute path given instead of `1`), one JSON object a line,
 until the file is 50 MB. What you type is never in it, only its length. It stays on this Mac, and no setting turns it on.
 
+The apps are built without their debug symbols, which more than halves them: `make app` moves the symbols to
+`build/symbols` (a `.dSYM` for each app), and `make dmg` and `make release-parts` also put them in
+`build/AllInOneIME-<version>-symbols.zip`. Keep that file for every version you ship. The logs, an issue's "Recent
+problems" and macOS's crash reports of such a build name the app's own functions only by place, as `offset:0x1a2b3c`;
+`Scripts/symbolicate.py <the symbols' folder> <file>` puts the names, files and lines back (`--arch x86_64` for text from an
+Intel Mac; it refuses a crash report of another build).
+
 Interface text is written as `tr("中文", "English")`: Simplified Chinese and English come from the code, other languages
 from the String Catalogs, the core's [Resources/Localizable.xcstrings](https://github.com/MicroZ-LLC/AllInOneIME-Core/tree/mainline/Resources/Localizable.xcstrings) for the core's
 text (its own `make strings` keeps it, in its repository) and `Resources/Localizable.xcstrings` for the app's own (merged and compiled into each app by the Makefile with Xcode's `xcstringstool`), keyed by the

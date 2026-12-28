@@ -4,6 +4,11 @@ public struct CrashReport: Sendable, Equatable {
     public var time: Date
     public var name: String?
     public var stack: [String]
+    public var build: String?
+
+    public func stack(readBy build: String?) -> [String] {
+        self.build == build ? stack : stack.filter { !UnnamedFrame.isOne($0) }
+    }
 }
 
 public enum CrashReports {
@@ -49,7 +54,8 @@ public enum CrashReports {
         let threads = body["threads"] as? [[String: Any]] ?? []
         let faulting = (body["faultingThread"] as? Int).flatMap { threads.indices.contains($0) ? threads[$0] : nil }
         let frames = body["lastExceptionBacktrace"] as? [[String: Any]] ?? faulting?["frames"] as? [[String: Any]] ?? []
-        return CrashReport(time: time, name: name, stack: frames.map { frame($0, images: images) })
+        return CrashReport(time: time, name: name, stack: frames.map { frame($0, images: images) },
+                           build: header["build_version"] as? String)
     }
 
     private static func object(_ data: Data) -> [String: Any]? {
@@ -68,7 +74,7 @@ public enum CrashReports {
         if let symbol = (frame["symbol"] as? String).flatMap(identifier) {
             return "\(image) \(symbol) + \(frame["symbolLocation"] as? Int ?? 0)"
         }
-        return "\(image) + 0x\(String(frame["imageOffset"] as? Int ?? 0, radix: 16))"
+        return UnnamedFrame.text(image: image, offset: frame["imageOffset"] as? Int ?? 0)
     }
 
     static func identifier(_ symbol: String) -> String? {

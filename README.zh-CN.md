@@ -232,7 +232,8 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你�
 **流水线用不了时手动发布**（GitHub Actions 停了好几天，又等不了），要在钥匙串里有 Developer ID 证书和发布密钥的 Mac 上做。第 1 到
 3 步一样；然后在发布提交上（`git checkout <它>`）：
 
-- `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样）。
+- `make dmg NOTARY_PROFILE=<profile>`：生成 `build/AllInOneIME-<版本>.dmg` 和 `.sha256`，以及 `build/AllInOneIME-<版本>-update.zip`（两个 App，和安装程序里的一样），
+  还有 `build/AllInOneIME-<版本>-symbols.zip`：不发布，但要自己存好，只有它能还原这一版崩溃报告里的函数名（`docs/zh-CN/development.md`）。
   App 和磁盘映像用钥匙串里的 Developer ID Application 证书签名，磁盘映像再用这个 `xcrun notarytool` 钥匙串配置公证并装订（staple）。
   输入法带着 Developer ID 描述文件（`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`，`DIST_PROFILE`），钥匙串权限来自它；
   描述文件没列出签名用的证书、不是所有设备都能用、或剩下不到 30 天时，构建会停下（`Scripts/profile-entitlements.sh`），签名里没有钥匙串权限也会停下，

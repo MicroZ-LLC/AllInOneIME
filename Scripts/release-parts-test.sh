@@ -31,6 +31,7 @@ echo '{}' >"$work/core/Resources/Localizable.xcstrings"
 fake() { printf '#!/bin/sh\n%s\n' "$2" >"$1" && chmod +x "$1"; }
 # What only reads or changes a real binary, or needs the core's checkout.
 for script in check-weak-links strip-rpaths check-bundle-licenses; do fake "$app/Scripts/$script.sh" 'exit 0'; done
+fake "$app/Scripts/split-symbols.sh" 'mkdir -p "$2/$(basename "$1").dSYM" && echo names >"$2/$(basename "$1").dSYM/names"'
 fake "$app/Scripts/core-dir.sh" "echo '$work/core'"
 
 # ThirdParty: every file the recipes take from it, and what a build of the app looks for, so that nothing is fetched. No
@@ -128,6 +129,9 @@ for parts in "$work/empty" "$work/a new/folder"; do
 done
 parts=$work/empty
 
+if unzip -l "$app"/build/AllInOneIME-*-symbols.zip >"$work/out" 2>&1 &&
+    [ "$(grep -c 'AllInOneIME.*\.dSYM/names$' "$work/out")" = 3 ]; then ok "the three apps' symbols are in build/, not in the parts"
+else bad "the three apps' symbols are in build/, not in the parts" "$work/out"; fi
 grep '^swift build' "$log" >"$work/builds" || true
 grep -v -- '--disable-automatic-resolution --arch arm64 --arch x86_64' "$work/builds" >"$work/other" || true
 if [ -s "$work/builds" ] && [ ! -s "$work/other" ]; then ok "every swift build is universal and keeps to Package.resolved"

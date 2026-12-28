@@ -316,8 +316,10 @@ by `revision:` to the end: the pipeline refuses `exact:`.
 the Developer ID certificate and the releases' key in its keychain. Steps 1 to 3 are the same; then, from the release
 commit (`git checkout <it>`):
 
-- `make dmg NOTARY_PROFILE=<profile>`: `build/AllInOneIME-<version>.dmg` with its `.sha256`, and
-  `build/AllInOneIME-<version>-update.zip` (both apps, as the disk image's installer carries them). The apps and the
+- `make dmg NOTARY_PROFILE=<profile>`: `build/AllInOneIME-<version>.dmg` with its `.sha256`,
+  `build/AllInOneIME-<version>-update.zip` (both apps, as the disk image's installer carries them), and
+  `build/AllInOneIME-<version>-symbols.zip`: keep that one, not published, since only it names the functions in that
+  build's crash reports (`docs/development.md`). The apps and the
   image are signed with the Developer ID Application certificate in the keychain, and the image is notarized with
   that `xcrun notarytool` keychain profile and stapled. The input method carries the Developer ID provisioning profile
   (`Resources/Signing/AllInOneIME-DeveloperID.provisionprofile`, `DIST_PROFILE`), which grants its keychain entitlements;

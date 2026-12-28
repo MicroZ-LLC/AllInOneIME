@@ -71,10 +71,11 @@ public struct MainThreadStack: Sendable {
             var info = Dl_info()
             guard dladdr(UnsafeRawPointer(bitPattern: address), &info) != 0 else { return String(format: "0x%lx", address) }
             let image = info.dli_fname.map { URL(fileURLWithPath: String(cString: $0)).lastPathComponent } ?? "?"
-            if let name = info.dli_sname, let start = info.dli_saddr {
-                return "\(image) \(String(cString: name)) + \(address &- UInt(bitPattern: start))"
+            let offset = address &- UInt(bitPattern: info.dli_fbase)
+            guard let start = info.dli_saddr, start != info.dli_fbase, let name = info.dli_sname else {
+                return UnnamedFrame.text(image: image, offset: Int(bitPattern: offset))
             }
-            return "\(image) + 0x\(String(address &- UInt(bitPattern: info.dli_fbase), radix: 16))"
+            return "\(image) \(String(cString: name)) + \(address &- UInt(bitPattern: start))"
         }
     }
 }
