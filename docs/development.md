@@ -75,7 +75,9 @@ local server, with an index signed by a test key: `make test-pack`, or
 `AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <its public key> --packs-dir <folder>`.
 
 The app checks the manifest's signature with the public key built into it before reading it, never installs a version that
-isn't newer, downloads only over https from allinoneime.com or the repository's GitHub release assets, and installs the
+isn't newer, downloads only over https from allinoneime.com or the repository's GitHub release assets (a release asset GitHub
+doesn't give is taken from `https://allinoneime.com/download/<file name>`, once the release has put its archive there; the release process
+doesn't do that yet), and installs the
 archive only once its size and SHA-256 match the manifest, both apps' bundle IDs, versions and code signatures check out and
 the new input method starts. The input method then hands over to its own executable as a helper (`--apply-update`), which
 waits for it to quit, swaps the apps the way the installer does (the old ones moved aside, put back if anything fails) and

@@ -56,7 +56,8 @@ https://languages.allinoneime.com/packs.json ，先核对签名，再核对压�
 签名）：`make test-pack`，或者
 `AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <测试公钥> --packs-dir <文件夹>`。
 
-App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
+App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载
+（GitHub 下不来的 release 文件改从 `https://allinoneime.com/download/<文件名>` 下载，前提是发版时把压缩包也放到了那里；发版流程现在还没有这一步）；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给
 自己的可执行文件（`--apply-update`）：它等输入法退出，像安装程序一样换 App（旧的先挪开，出错就放回去），再注册新的。
 
