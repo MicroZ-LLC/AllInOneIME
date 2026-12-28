@@ -24,12 +24,12 @@ enum ResultCaret {
                                             .milliseconds(40), .milliseconds(60), .milliseconds(80), .milliseconds(120), .milliseconds(200)]
 
     @MainActor
-    static func placeAfter(_ result: String, in app: String, wakesTree: Bool) {
+    static func placeAfter(_ result: String, in app: String, wakesTree: Bool, isSameField: @escaping @MainActor @Sendable () -> Bool) {
         let wanted = letters(of: result)
         guard !wanted.isEmpty else { return }
         let (access, start) = (access, ProcessInfo.processInfo.systemUptime)
         Task.detached(priority: .userInitiated) {
-            let ending = await follow(wanted, in: app, wakesTree: wakesTree, access, since: start)
+            let ending = await follow(wanted, in: app, wakesTree: wakesTree, access, since: start, isSameField: isSameField)
             let waited = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
             log.notice("a result put in place of the selection: \(ending.rawValue, privacy: .public) (\(waited, privacy: .public) ms)")
         }
@@ -44,7 +44,7 @@ enum ResultCaret {
     }
 
     private static func follow(_ wanted: String, in app: String, wakesTree: Bool, _ access: ResultCaretAccess,
-                               since start: TimeInterval) async -> Ending {
+                               since start: TimeInterval, isSameField: @MainActor @Sendable () -> Bool) async -> Ending {
         var hasMoved = false
         var insertedIn: FieldIdentity?
         for pause in looks {
@@ -52,7 +52,10 @@ enum ResultCaret {
             guard !access.wasPressed(start) else { return hasMoved ? .moved : .pressed }
             guard let field = access.focused(app, wakesTree) else { continue }
             guard insertedIn.map({ $0 == field }) ?? true else { return hasMoved ? .moved : .fieldLeft }
-            insertedIn = field
+            if insertedIn == nil {
+                guard await isSameField() else { return .fieldLeft }
+                insertedIn = field
+            }
             guard let selected = access.selected(field), letters(of: selected.text) == wanted else {
                 if hasMoved { return .moved }
                 continue

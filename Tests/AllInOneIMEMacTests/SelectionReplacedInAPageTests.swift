@@ -27,8 +27,8 @@ struct SelectionReplacedInAPageTests {
         #expect(report["selected"] == "我想", "the new selection is gone: \(report)")
     }
 
-    @Test func theSameTextSelectedInAnotherFieldIsLeftAlone() throws {
-        let report = try ControllerOffMainChild.run("replace-left")
+    @Test(arguments: ["left", "left-at-once"]) func theSameTextSelectedInAnotherFieldIsLeftAlone(_ when: String) throws {
+        let report = try ControllerOffMainChild.run("replace-\(when)")
         #expect(report["selected"] == "我想吃饭", "the caret moved in a field the result didn't go into: \(report)")
     }
 
@@ -146,13 +146,14 @@ enum SelectionReplacedHarness {
             if let app = after("untold-", name) { return untold(app) }
             let longer = after("longer-", name)
             let moved = name == "moved"
-            let field = field(moved || ["elsewhere", "left"].contains(name) ? "com.google.Chrome" : longer ?? name)
+            let field = field(moved || ["elsewhere", "left", "left-at-once"].contains(name) ? "com.google.Chrome" : longer ?? name)
             tellSelection(of: field)
             if name == "left" { leaveTheFieldAfterTheFirstLook() }
             if moved { field.selection = NSRange(location: 0, length: 0) }
             let selected = Composer.Selection(text: "woxiangchifan", range: 3..<16)
             let result = longer == nil ? "我想吃饭" : "a much longer answer than that"
             OffMain.controller.perform([.replaceSelection(result, selected)], client: field)
+            if name == "left-at-once" { OffMain.controller.deactivateServer(field) }
             if name == "elsewhere" { field.selection = NSRange(location: 3, length: 2) }
             OffMain.pump(0.8)
             OffMain.say("replaced", field.text)

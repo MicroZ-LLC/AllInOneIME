@@ -201,7 +201,8 @@ extension AllInOneIMEInputController {
     private func insertInPlace(_ text: String, of range: NSRange, in target: IMKTextInput) {
         target.insertText(text, replacementRange: range)
         guard range.location != NSNotFound, let app = target.bundleIdentifier(), chromiumApp(app), !FieldInfo(app: app).tellsNoField else { return }
-        ResultCaret.placeAfter(text, in: app, wakesTree: wakesTree(app))
+        let session = fieldSession
+        ResultCaret.placeAfter(text, in: app, wakesTree: wakesTree(app)) { [weak self] in self?.fieldSession == session }
     }
 
     @MainActor
