@@ -45,7 +45,7 @@ struct PluginLibraryPage<Extensions: View>: View {
             if !CommandsShown.forImage.typed.isEmpty { stage.typed = CommandsShown.forImage.typed }
         }
         .onChange(of: model.config) { stage.config = model.config }
-        .onChange(of: model.spot) { if model.spot != nil { query = "" } }
+        .onChange(of: model.spot) { if model.spot != nil { (query, filter) = ("", .all) } }
         .onChange(of: searching) { if !searching { model.commandsPlace.searchEnded() } }
         .onDisappear { stage.leave() }
         .onExitCommand { query = "" }
@@ -202,7 +202,9 @@ struct PluginLibraryPage<Extensions: View>: View {
             }
             .onAppear { reveal(proxy, in: contents.shelf) }
             .onChange(of: model.commandsPlace.tab) { reveal(proxy, in: contents.shelf) }
-            .onChange(of: model.spot) { if model.spot != nil { reveal(proxy, in: contents.shelf) } }
+            .onChange(of: [model.spot?.rawValue] + contents.shelf.sections.map(\.heading.rawValue)) {
+                if model.spot != nil { reveal(proxy, in: contents.shelf) }
+            }
         }
     }
 
