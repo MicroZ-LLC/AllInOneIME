@@ -36,7 +36,9 @@ struct UpdateNoticeTests {
             whilePosting()
         }
 
-        func withdraw(_ version: String) { posted.removeAll { $0.version == version } }
+        func withdraw(_ kinds: [UpdateNotice.Kind], _ version: String) {
+            posted.removeAll { $0.version == version && kinds.contains($0.kind) }
+        }
     }
 
     final class Fixture {
@@ -214,6 +216,22 @@ struct UpdateNoticeTests {
         #expect(poster.posted.isEmpty)
         poster.whilePosting = {}
         #expect(await notifier.found(beta, availability: .available, installable: true))
+    }
+
+    @Test func aReplacedOfferKeepsItsFailure() async throws {
+        let fixture = try Fixture(config: "{}")
+        defer { fixture.remove() }
+        let poster = FakePoster()
+        let notifier = fixture.notifier(poster)
+        #expect(await notifier.found(try Self.manifest("0.8.1"), availability: .available, installable: true))
+        notifier.install = { "0.8.1" }
+        try notifier.respond(.update)
+        poster.whilePosting = { notifier.forgetOffer() }
+        await notifier.installFailed("0.8.1")
+        #expect(poster.posted == [.failed("0.8.1")] && notifier.lastNotified == nil)
+        poster.whilePosting = {}
+        #expect(await notifier.found(try Self.manifest("0.9.0"), availability: .available, installable: true))
+        #expect(poster.posted.map(\.version) == ["0.8.1", "0.9.0"])
     }
 
     @Test func theUsersOwnCheckCountsAsTold() async throws {

@@ -64,6 +64,7 @@ enum BetaChannelHarness {
         var waits = false
         var asked = 0
         var posted: [String] = []
+        var failures: [String] = []
 
         func permission() async -> UpdateNoticePermission {
             asked += 1
@@ -72,8 +73,13 @@ enum BetaChannelHarness {
         }
 
         func askPermission() async -> Bool { true }
-        func post(_ notice: UpdateNotice) async { posted.append(notice.version) }
-        func withdraw(_ version: String) { posted.removeAll { $0 == version } }
+        func post(_ notice: UpdateNotice) async {
+            if notice.kind == .failed { failures.append(notice.version) } else { posted.append(notice.version) }
+        }
+        func withdraw(_ kinds: [UpdateNotice.Kind], _ version: String) {
+            if kinds.contains(.failed) { failures.removeAll { $0 == version } }
+            if kinds.contains(.available) { posted.removeAll { $0 == version } }
+        }
     }
 
     @MainActor

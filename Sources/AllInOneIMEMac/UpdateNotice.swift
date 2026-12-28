@@ -56,7 +56,7 @@ public protocol UpdateNoticePoster: AnyObject {
     func permission() async -> UpdateNoticePermission
     func askPermission() async -> Bool
     func post(_ notice: UpdateNotice) async
-    func withdraw(_ version: String)
+    func withdraw(_ kinds: [UpdateNotice.Kind], _ version: String)
 }
 
 @MainActor
@@ -73,7 +73,7 @@ public final class UpdateNotifier {
     public var openAbout: () -> Void
     public var now: () -> Date = Date.init
     private var posting: Int?
-    private var forgotten = 0
+    private var forgotten = 0, failuresForgotten = 0
 
     public init(poster: any UpdateNoticePoster, defaults: UserDefaults = .standard, configURL: URL = Config.defaultURL) {
         self.poster = poster
@@ -119,7 +119,7 @@ public final class UpdateNotifier {
         guard allowed, round == forgotten, wants(manifest.version) else { return false }
         await poster.post(.available(manifest))
         guard round == forgotten else {
-            poster.withdraw(manifest.version)
+            poster.withdraw([.available], manifest.version)
             return false
         }
         remember(UpdateReminder.adding(manifest.version, to: reminder, now: now()))
@@ -133,9 +133,16 @@ public final class UpdateNotifier {
     }
 
     public func forget() {
+        failuresForgotten += 1
+        if let lastNotified { poster.withdraw([.failed], lastNotified) }
+        defaults.removeObject(forKey: Self.installingKey)
+        forgetOffer()
+    }
+
+    public func forgetOffer() {
         forgotten += 1
-        if let lastNotified { poster.withdraw(lastNotified) }
-        for key in [Self.notifiedKey, Self.reminderKey, Self.installingKey] { defaults.removeObject(forKey: key) }
+        if let lastNotified { poster.withdraw([.available], lastNotified) }
+        for key in [Self.notifiedKey, Self.reminderKey] { defaults.removeObject(forKey: key) }
     }
 
     public func respond(_ action: UpdateNoticeAction) throws {
@@ -160,9 +167,9 @@ public final class UpdateNotifier {
     }
 
     private func postFailure(_ version: String) async {
-        let round = forgotten
-        guard await poster.permission() == .allowed, round == forgotten else { return }
+        let round = failuresForgotten
+        guard await poster.permission() == .allowed, round == failuresForgotten else { return }
         await poster.post(.failed(version))
-        if round != forgotten { poster.withdraw(version) }
+        if round != failuresForgotten { poster.withdraw([.failed], version) }
     }
 }

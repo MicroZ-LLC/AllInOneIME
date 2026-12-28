@@ -16,9 +16,10 @@ enum BetaNoticeHarness {
             OffMain.say("joined.goesOn", updates.state.manifest?.version == "0.8.1" && !BetaFeedStub.asked("beta.json"))
             BetaFeedStub.release("update.zip")
             OffMain.say("joined.failed", settles { if case .failed(_, let m?) = updates.state { m.version == "0.8.1" } else { false } })
-            OffMain.say("joined.told", settles { poster.posted == ["0.8.1"] })
+            OffMain.say("joined.told", settles { poster.failures == ["0.8.1"] })
             BetaFeedStub.release("stable.json")
             OffMain.say("joined.offered", offers("0.9.0"))
+            OffMain.say("joined.stillTold", poster.failures == ["0.8.1"])
         }
 
         static func clickingAnOldNotice() throws {

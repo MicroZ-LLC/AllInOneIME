@@ -43,8 +43,8 @@ final class SystemUpdateNotices: UpdateNoticePoster {
         }
     }
 
-    func withdraw(_ version: String) {
-        let ids = [UpdateNotice.Kind.available, .failed].map { Self.identifier($0, version) }
+    func withdraw(_ kinds: [UpdateNotice.Kind], _ version: String) {
+        let ids = kinds.map { Self.identifier($0, version) }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
     }
 
