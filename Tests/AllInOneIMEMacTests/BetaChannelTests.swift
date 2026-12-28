@@ -217,16 +217,20 @@ enum BetaChannelHarness {
         }
 
         static func restarting() throws {
+            LiveConfig.parsedAnew = {}
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
-            LiveConfig.parsedAnew = {}
+            updates.state = .idle
+            updates.showRemembered()
+            OffMain.say("on.remembered", updates.available?.version == "0.9.0")
+            poster.posted = ["0.9.0"]
             try write(beta: false)
             updates.state = .idle
             updates.showRemembered()
-            OffMain.say("left.gone", updates.state == .idle)
-            try write(beta: true)
-            updates.showRemembered()
-            OffMain.say("on.remembered", updates.available?.version == "0.9.0")
+            OffMain.say("left.gone", updates.state == .idle && updates.remembered == nil)
+            OffMain.say("left.notTold", poster.posted.isEmpty && updates.notifier.lastNotified == nil)
+            try choose(beta: true)
+            OffMain.say("again.offered", offers("0.9.0"))
             try write(beta: false)
             OffMain.say("left.notInstalled", updates.install() == nil)
             OffMain.say("left.checked", isUpToDate())
@@ -280,15 +284,17 @@ enum BetaChannelHarness {
             try serve("stable.json", "0.8.1")
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
+            updates.respond(.update, version: nil)
+            OffMain.say("earlier.opens", opened == 1 && updates.task == nil)
             updates.respond(.update, version: "0.8.1")
-            OffMain.say("stable.opens", opened == 1 && updates.task == nil && updates.available?.version == "0.9.0")
+            OffMain.say("stable.opens", opened == 2 && updates.task == nil && updates.available?.version == "0.9.0")
             try choose(beta: false)
             OffMain.say("left.offered", offers("0.8.1"))
             updates.respond(.update, version: "0.9.0")
-            OffMain.say("old.opens", opened == 2 && updates.task == nil && updates.available?.version == "0.8.1")
+            OffMain.say("old.opens", opened == 3 && updates.task == nil && updates.available?.version == "0.8.1")
             BetaFeedStub.hold("update.zip")
             updates.respond(.update, version: "0.8.1")
-            OffMain.say("offered.installs", opened == 2 && updates.task != nil)
+            OffMain.say("offered.installs", opened == 3 && updates.task != nil)
         }
 
         static func pullingABeta() throws {

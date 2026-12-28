@@ -590,9 +590,9 @@ final class UpdateController: ObservableObject {
         await notifier.installFailed(manifest.version)
     }
 
-    func respond(_ action: UpdateNoticeAction, version: String? = nil) {
+    func respond(_ action: UpdateNoticeAction, version: String?) {
         do {
-            try notifier.respond(action == .update && isNoLongerOffered(version) ? .open : action)
+            try notifier.respond(action == .update && !isOffered(version) ? .open : action)
         } catch {
             log.error("could not turn update notifications off: \(String(describing: error), privacy: .public)")
         }

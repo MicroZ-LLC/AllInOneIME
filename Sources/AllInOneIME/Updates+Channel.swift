@@ -17,9 +17,8 @@ extension UpdateController {
         defaults.bool(forKey: Self.betaKey) ? releaseNotes(for: manifest.version) : Self.releasesPage
     }
 
-    func isNoLongerOffered(_ version: String?) -> Bool {
-        guard let version else { return false }
-        return state.manifest?.version != version
+    func isOffered(_ version: String?) -> Bool {
+        version != nil && state.manifest?.version == version
     }
 
     var remembered: UpdateManifest? {
@@ -44,7 +43,7 @@ extension UpdateController {
     }
 
     func showRemembered() {
-        guard !remembersLeftBeta, let remembered else { return }
+        guard !leaveBeta(), let remembered else { return }
         show(remembered)
     }
 
@@ -59,7 +58,6 @@ extension UpdateController {
 
     private func followParsedConfig() {
         guard leaveBeta() else { return }
-        defaults.removeObject(forKey: Self.successKey)
         if LiveConfig.current.checkForUpdates { check(userInitiated: false) }
     }
 
@@ -80,7 +78,7 @@ extension UpdateController {
         guard remembersLeftBeta else { return false }
         if case .installing = state { return false }
         quietTask?.cancel()
-        for key in [Self.manifestKey, Self.signatureKey, Self.betaKey] { defaults.removeObject(forKey: key) }
+        for key in [Self.manifestKey, Self.signatureKey, Self.betaKey, Self.successKey] { defaults.removeObject(forKey: key) }
         notifier.forget()
         beforeCheck = .idle
         switch state {
