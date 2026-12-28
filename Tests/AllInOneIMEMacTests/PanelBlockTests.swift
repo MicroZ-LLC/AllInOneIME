@@ -25,7 +25,7 @@ struct PanelBlockTests {
         for x in stride(from: 17.0, through: 160, by: 4) {
             let along = x / (scale * reach.length)
             let brightness = beam.brightness(x: along, y: 0) * light.share(at: along) * reach.strength * PanelLight.shareUnderTitle
-            for ground in PanelGround.layer(light.near, brightness, over: grounds) {
+            for ground in PanelGround.layer(light.tint(at: along), brightness, over: grounds) {
                 #expect(MagicKeyPalette.contrast(PanelBlockGround.heading(dark: dark), ground) >= 4.5, "\(x) pt after the caret")
             }
         }

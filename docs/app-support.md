@@ -103,7 +103,7 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 | App | State | Notes |
 |---|---|---|
 | Native AppKit and WebKit apps | By design | The field tells the selection; it is read once Accessibility tells that the field is no password field (needs Accessibility permission). |
-| Chromium browsers, Electron apps | By design | Read with Accessibility just after `@` (needs Accessibility permission). |
+| Chromium browsers, Electron apps | By design | Read with Accessibility just after `@` (needs Accessibility permission). The caret comes after the result (tried on a Mac: Chrome, Slack). VS Code just started doesn't tell its selection: the text is kept, and the commands open without it. |
 | WeChat | By design | WeChat tells no field to Accessibility; the selection is read through the field itself. |
 | Terminals, password managers | No | Never read there (by code). |
 
