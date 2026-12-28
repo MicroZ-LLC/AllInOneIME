@@ -1340,7 +1340,7 @@ struct SettingsView: View {
 
     private var settings: some View {
         NavigationSplitView {
-            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsGlass().ignoresSafeArea())
+            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsGlass(sidebar: true).ignoresSafeArea())
         } detail: {
             detail.background(SettingsGlass().ignoresSafeArea()).tint(.settingsSwitch)
         }
