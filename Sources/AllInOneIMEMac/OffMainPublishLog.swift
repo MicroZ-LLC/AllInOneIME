@@ -10,7 +10,7 @@ public enum OffMainPublishLog {
         return object.objectWillChange.sink { _ in
             guard !Thread.isMainThread, told.withLock({ told in defer { told = true }; return !told }) else { return }
             report("objectWillChange of \(name) sent off the main thread, on \(ExceptionLog.threadName()):\n"
-                   + Thread.callStackSymbols.joined(separator: "\n"))
+                   + ExceptionLog.returns(Thread.callStackReturnAddresses).joined(separator: "\n"))
         }
     }
 
