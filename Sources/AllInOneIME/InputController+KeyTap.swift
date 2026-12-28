@@ -73,19 +73,23 @@ extension AllInOneIMEInputController {
     @MainActor
     func handedOver(_ event: NSEvent) {
         RecentInput.shared.handedOver(event)
-        if KeyGuard.shared.isAttached(self) { KeyGuard.shared.handedOver(event) } else { takeUntoldField() }
+        takeFieldIfUntold()
+        KeyGuard.shared.handedOver(event)
     }
 
     @MainActor
-    private func takeUntoldField() {
+    func takeFieldIfUntold() {
+        guard !KeyGuard.shared.isAttached(self) else { return }
+        let last = Self.activeController.flatMap { $0.activeApp ?? $0.appID }
+        let staysInApp = last != nil && last == activeApp ?? appID
         Self.activeController = self
-        attachKeyGuard()
+        attachKeyGuard(sameField: staysInApp)
     }
 
     @MainActor
-    func attachKeyGuard() {
+    func attachKeyGuard(sameField: Bool = false) {
         composer.magicChord = services.loadSettings().magicChord
-        KeyGuard.shared.attach(self, wantsKeys: { [weak self] in self?.wantsKeysAtTap ?? false }) { [weak self] event in
+        KeyGuard.shared.attach(self, sameField: sameField, wantsKeys: { [weak self] in self?.wantsKeysAtTap ?? false }) { [weak self] event in
             self?.keyAtTap(event) ?? nil
         }
         watchPointerDowns()
