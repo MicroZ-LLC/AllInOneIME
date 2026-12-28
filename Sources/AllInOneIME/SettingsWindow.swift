@@ -789,7 +789,8 @@ struct SettingsView: View {
     @ViewBuilder var inputSection: some View {
         BlockSection {
             VStack(alignment: .leading, spacing: 8) {
-                explained(SettingsSpot.inputLanguages.title, UIText.inputLanguagesHelp(model.config))
+                explained(SettingsSpot.inputLanguages.title,
+                          UIText.inputLanguagesHelp(model.config))
                 HStack(spacing: 6) {
                     SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
