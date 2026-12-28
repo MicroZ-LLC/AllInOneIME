@@ -8,14 +8,18 @@ struct MagicKeyCard: View {
     @StateObject private var dialog: MagicKeyDialog
     @ObservedObject private var status = MagicChordStatus.shared
     @State private var open = false
+    @State private var ownShow = MagicKeyShow()
+    @Environment(\.magicKeyShow) private var pageShow
 
     init(model: SettingsModel) {
         self.model = model
         _dialog = StateObject(wrappedValue: MagicKeyDialog(settings: model))
     }
 
+    private var show: MagicKeyShow { pageShow ?? ownShow }
     private var trigger: String { model.config.commandTrigger }
     private var chord: KeyShortcut? { model.config.magicChord }
+    private var face: MagicKeyFace { MagicKeyFace(chord: chord, trigger: chord == nil ? trigger : "") }
 
     var body: some View {
         card
@@ -30,6 +34,10 @@ struct MagicKeyCard: View {
         .onChange(of: model.canSave) { _, canSave in
             if !canSave { open = false }
         }
+        .onChange(of: face) { old, new in
+            show.play(from: old, to: new)
+        }
+        .onDisappear { show.stop() }
         .onChange(of: open) { _, isOpen in
             if !isOpen { dialog.stopListening() }
         }
@@ -66,19 +74,22 @@ struct MagicKeyCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: MagicKeyLayout.cardGap + 4) {
                 bigKey.fixedSize().background { MagicKeyBeam() }
-                summary
+                MagicKeyWords(show: show) { summary }
             }
             if let chord, case let .taken(takers)? = status.check { taken(chord, takers) }
         }
+        .magicKeyRowLight(show)
     }
 
     private var bigKey: some View {
-        Button { open.toggle() } label: {
-            Group {
-                if let chord {
-                    MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)
-                } else {
-                    KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)
+        Button { show.play(face) } label: {
+            MagicKeySpot(show: show) {
+                ZStack {
+                    if let chord {
+                        MagicKeyCaps(chord: chord, height: MagicKeyLayout.cardKeyHeight)
+                    } else {
+                        KeyCap(symbol: trigger, size: MagicKeyLayout.cardKeyHeight, alone: 1)
+                    }
                 }
             }
             .contentShape(Rectangle())
@@ -87,6 +98,7 @@ struct MagicKeyCard: View {
         .accessibilityLabel(tr("魔法键", "Magic key"))
         .accessibilityValue(chord.map { MagicChord.spokenName($0, language: UIText.language) } ?? MagicKeyNames.spoken(trigger))
         .accessibilityHint(tr("打开它能换成的键", "Shows the keys it can be"))
+        .accessibilityAction { open.toggle() }
     }
 
     private var summary: some View {
@@ -141,10 +153,11 @@ struct MagicKeyCaps: View {
 
     var body: some View {
         let keys = MagicChord.keys(chord, language: UIText.language)
-        HStack(spacing: max(2, height * 8 / 52)) {
+        HStack(spacing: MagicKeyLayout.keyGap(height: height)) {
             ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
                 let isSpace = chord.usage == 0x2C && index == keys.count - 1
                 KeyCap(symbol: key, size: height, width: MagicKeyLayout.keyWidth(height: height, isSpace: isSpace), alone: 1)
+                    .environment(\.keyIndex, index)
             }
         }
         .accessibilityElement(children: .ignore)

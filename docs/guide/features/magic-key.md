@@ -15,6 +15,8 @@ description: The key that opens the commands, and how to change it.
 3. Or click **Recommended** to use `⌥Space`.
 4. Press a combination anywhere, even right after a word. The commands open.
 
+When the key changes, one of three animations plays: stardust, waves of coloured light or a lavender beam. Click the big key to see another.
+
 ## Open the last AI result again
 
 You left the field and want the answer back. You have 10 minutes.
