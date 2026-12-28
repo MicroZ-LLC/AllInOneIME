@@ -32,6 +32,26 @@ extension RimeEngineTests {
         #expect(LettersTyped.shown(pinyin, host) == before && !store.keepsAnything)
     }
 
+    @Test(arguments: ["wsm", "css"])
+    func afterRemovingTheLettersSpacePutsInTheHighlightedRow(letters: String) throws {
+        let store = LettersTyped.store()
+        let host = try LettersTyped.host(store, layout: .vertical)
+        store.typedAsLetters(letters)
+        host.type(letters)
+        host.press(FakeHost.down)
+        let before = host.composer.engineState
+        try #require(before.candidates.count > 2 && before.candidates[1].text == letters && before.highlighted == 1)
+        host.press(KeyEvent(keyCode: VirtualKey.forwardDelete, characters: "\u{F728}", modifiers: .control))
+        let after = host.composer.engineState
+        #expect(!after.candidates.contains { $0.text == letters } && after.highlighted == 1, "\(after)")
+        let word = try #require(after.candidates.dropFirst().first).text
+        #expect(word == before.candidates[2].text)
+        host.press(FakeHost.space)
+        #expect(host.composer.engineState.isComposing || host.document == word, "\(host.document)")
+        host.press(FakeHost.escape)
+        #expect(!LettersTyped.shown(letters, host).contains(letters))
+    }
+
     @Test func rememberedLettersLeaveLongerPinyinAlone() throws {
         let host = try LettersTyped.host()
         let longer = ["xiaoshuo", "womenshi", "nihao", "wsmne"]
@@ -46,11 +66,12 @@ private enum LettersTyped {
         LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
     }
 
-    static func host(_ store: LearnedStore = store()) throws -> FakeHost {
+    static func host(_ store: LearnedStore = store(), layout: CandidateArrangement = .horizontal) throws -> FakeHost {
         let session = try RimeFixture.session()
         let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
         var config = Config.default
         config.uiLanguage = "en"
+        config.candidateLayout = layout
         config.setOrder([Language.chinese, .english])
         let settings = config
         var services = SessionServices(loadSettings: { settings })
