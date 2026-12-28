@@ -88,7 +88,7 @@ struct CommandTiles: View {
             }
             .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
-            .background(isChosen ? Color.settingsAccent.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(isChosen ? Color.settingsChosen(dark: 0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 if isChosen, focused {
                     RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.settingsAccent, lineWidth: 2)

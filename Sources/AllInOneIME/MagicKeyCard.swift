@@ -137,11 +137,13 @@ struct MagicKeyBeam: View {
     private static let radius: CGFloat = 320
 
     var body: some View {
-        let dark = scheme == .dark
-        let near = dark ? Color(PanelLight.RGB(hex: 0xCDC6FF)).opacity(0.55) : Color(PanelLight.RGB(hex: 0x9688FF)).opacity(0.45)
-        let middle = Color(PanelLight.RGB(hex: 0xAAA0FA)).opacity(dark ? 0.25 : 0.18)
-        RadialGradient(stops: [.init(color: near, location: 0), .init(color: middle, location: dark ? 0.35 : 0.45), .init(color: .clear, location: 1)],
-                       center: .center, startRadius: 0, endRadius: Self.radius)
+        if scheme == .dark { beam }
+    }
+
+    private var beam: some View {
+        let near = Color(PanelLight.RGB(hex: 0xCDC6FF)).opacity(0.55), middle = Color(PanelLight.RGB(hex: 0xAAA0FA)).opacity(0.25)
+        return RadialGradient(stops: [.init(color: near, location: 0), .init(color: middle, location: 0.35), .init(color: .clear, location: 1)],
+                              center: .center, startRadius: 0, endRadius: Self.radius)
             .frame(width: 2 * Self.radius, height: 2 * Self.radius)
             .allowsHitTesting(false).accessibilityHidden(true)
     }

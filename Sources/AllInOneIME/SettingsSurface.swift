@@ -7,10 +7,18 @@ extension Color {
 
     init(_ rgb: PanelLight.RGB) { self.init(nsColor: NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)) }
 
-    static let settingsBase = settings { $0 ? .init(hex: 0x1C1D28) : .init(hex: 0xF3F3F8) }
-    static let settingsAccent = settings { $0 ? .init(hex: 0xB3ACF8) : .init(hex: 0x5B50C8) }
+    static let settingsBase = settings { $0 ? .init(hex: 0x1C1D28) : .init(hex: 0xF4F4F4) }
+    private static let darkAccent = PanelLight.RGB(hex: 0xB3ACF8)
+    static let settingsAccent = settings { $0 ? darkAccent : .init(hex: 0x5B50C8) }
     static let settingsSwitch = Color(PanelLight.RGB(hex: 0x8176E6))
-    static let settingsGlow = settings { $0 ? .init(hex: 0x968CF5) : .init(hex: 0x8C80F0) }.opacity(0.26)
+    static let settingsGlow = Color(PanelLight.RGB(hex: 0x968CF5)).opacity(0.26)
+
+    static func settingsChosen(dark strength: Double) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { return .black.withAlphaComponent(0.08) }
+            return NSColor(srgbRed: darkAccent.red, green: darkAccent.green, blue: darkAccent.blue, alpha: strength)
+        })
+    }
 }
 
 struct SettingsSwitchStyle: ToggleStyle {
@@ -35,8 +43,13 @@ extension ToggleStyle where Self == SettingsSwitchStyle {
 
 struct SettingsGlow: View {
     private static let center = CGPoint(x: 60, y: 0), radius: CGFloat = 460
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if scheme == .dark { glow }
+    }
+
+    private var glow: some View {
         GeometryReader { place in
             let frame = place.frame(in: .global)
             RadialGradient(colors: [Color.settingsGlow, .clear],
@@ -51,8 +64,12 @@ struct LitFill: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let glow = Color.settings { $0 ? .init(hex: 0xB0A8FF) : .init(hex: 0xCFC9F8) }, dark = scheme == .dark
-        LinearGradient(colors: [glow.opacity(dark ? 0.2 : 0.75), glow.opacity(dark ? 0.06 : 0.35)], startPoint: .leading, endPoint: .trailing)
+        let glow = Color(PanelLight.RGB(hex: 0xB0A8FF))
+        if scheme == .dark {
+            LinearGradient(colors: [glow.opacity(0.2), glow.opacity(0.06)], startPoint: .leading, endPoint: .trailing)
+        } else {
+            Color.white.opacity(0.88)
+        }
     }
 }
 
