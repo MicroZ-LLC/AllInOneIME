@@ -1,6 +1,6 @@
 ---
 section: Changed
-guide: commands/imessage, commands/reply, commands/settings, commands/translate, features/autocomplete, features/menu-bar, features/privacy, features/typing-chinese
+guide: commands/imessage, commands/reply, commands/settings, commands/translate, features/autocomplete, features/menu-bar, features/privacy, features/typing-chinese, features/voice-input
 ---
 
 ## en

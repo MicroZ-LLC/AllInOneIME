@@ -42,23 +42,12 @@ extension SettingsView {
             }
         }
         CandidateLayoutBlock(model: model) { leave(to: .candidates) }.settingsRow(.candidateLayout, shown: model.spot)
-        AutocompleteBlock(model: model, signIn: AnyView(blockSignIn)) { leave(to: .autocomplete) }
+        AutocompleteBlock(model: model) { leave(to: .autocomplete) }
             .settingsRow(.autocomplete, shown: model.spot)
         if Features.voiceInput {
             VoiceBlock(model: model) { leave(to: .voice) }.settingsRow(.voiceInput, shown: model.spot)
         }
         ClipboardBlock(model: model) { leave(to: .clipboard) }.settingsRow(.clipboardHistory, shown: model.spot)
-    }
-
-    @ViewBuilder private var blockSignIn: some View {
-        let title = tr("登录", "Sign In")
-        if model.accountBusy {
-            ProgressView().controlSize(.small)
-        } else if HostedService.googleEnabled {
-            Menu(title) { signInButtons(choosing: false) }.controlSize(.small)
-        } else {
-            Button(title) { model.signInAtTheSwitch() }.controlSize(.small)
-        }
     }
 
     private var inputNames: String {
@@ -131,23 +120,26 @@ struct CandidateLayoutBlock: View {
 
 struct AutocompleteBlock: View {
     @ObservedObject var model: SettingsModel
-    let signIn: AnyView
     let more: () -> Void
 
     var body: some View {
         let state = model.autocompleteState
         SettingsBlock(symbol: "text.cursor", title: SettingsSpot.autocomplete.title, help: SettingsSpot.autocomplete.help) {
-            BlockSwitch(title: SettingsSpot.autocomplete.title, isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) }))
+            BlockSwitch(title: SettingsSpot.autocomplete.title, isOn: Binding(get: { state.on }, set: { turn($0, with: state.reason) }))
                 .disabled(!model.canSwitchAutocomplete || !model.canSave)
         } content: {
             if let reason = state.reason {
                 BlockNote(text: reason == .signIn ? tr("要先登录", "Sign in first") : AutocompleteSwitch.words.reason(reason), color: .warningText)
-                if reason == .signIn { signIn.fixedSize() }
+                if reason == .signIn { Button(tr("登录", "Sign In"), action: more).controlSize(.small).fixedSize() }
             } else {
                 BlockNote(text: destination)
             }
             BlockMore(title: SettingsSpot.autocomplete.title, open: more)
         }
+    }
+
+    private func turn(_ on: Bool, with reason: Autocomplete.Reason?) {
+        if on, reason != nil { more() } else { model.switchAutocomplete(on) }
     }
 
     private var destination: String {
