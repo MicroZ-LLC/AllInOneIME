@@ -744,6 +744,8 @@ class ReleasePartsTests(unittest.TestCase):
         for command in ("swift package resolve", "make deps", "make release-parts"):
             step = next(step for step in self.steps if run_script(step).strip().startswith(command))
             self.assertIn("working-directory: ${{ env.APP_DIR }}", step)
+        shown = next(step for step in self.steps if "dwarfdump --uuid" in run_script(step))
+        self.assertIn('"$RUNNER_TEMP/parts"', run_script(shown))
         kept = next(step for step in self.steps if "upload-artifact" in step)
         self.assertIn("path: ${{ env.APP_DIR }}/build/AllInOneIME-*-symbols.zip", kept)
         self.assertIn("if-no-files-found: error", kept)
