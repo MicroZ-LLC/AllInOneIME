@@ -4,6 +4,11 @@ public struct CrashReport: Sendable, Equatable {
     public var time: Date
     public var name: String?
     public var stack: [String]
+    public var build: UUID?
+
+    public func stack(readBy build: UUID?) -> [String] {
+        self.build == build ? stack : stack.filter { !UnnamedFrame.isOne($0) }
+    }
 }
 
 public enum CrashReports {
@@ -45,11 +50,15 @@ public enum CrashReports {
         let name = (exception?["type"] as? String).map { type in
             (exception?["signal"] as? String).map { type + ":" + $0 } ?? type
         }
-        let images = (body["usedImages"] as? [[String: Any]] ?? []).map { $0["name"] as? String ?? "?" }
+        let used = body["usedImages"] as? [[String: Any]] ?? []
+        let images = used.map { $0["name"] as? String ?? "?" }
+        let own = images.firstIndex(of: UnnamedFrame.ownImage).flatMap { used[$0]["uuid"] as? String }
         let threads = body["threads"] as? [[String: Any]] ?? []
         let faulting = (body["faultingThread"] as? Int).flatMap { threads.indices.contains($0) ? threads[$0] : nil }
-        let frames = body["lastExceptionBacktrace"] as? [[String: Any]] ?? faulting?["frames"] as? [[String: Any]] ?? []
-        return CrashReport(time: time, name: name, stack: frames.map { frame($0, images: images) })
+        let raised = body["lastExceptionBacktrace"] as? [[String: Any]]
+        let frames = raised ?? faulting?["frames"] as? [[String: Any]] ?? []
+        let stack = frames.enumerated().map { frame($1, images: images, isReturn: $0 > 0 || raised != nil) }
+        return CrashReport(time: time, name: name, stack: stack, build: own.flatMap(UUID.init(uuidString:)))
     }
 
     private static func object(_ data: Data) -> [String: Any]? {
@@ -63,12 +72,13 @@ public enum CrashReports {
         return formatter.date(from: stamp.replacingOccurrences(of: #"\.[0-9]+ "#, with: " ", options: .regularExpression))
     }
 
-    static func frame(_ frame: [String: Any], images: [String]) -> String {
+    static func frame(_ frame: [String: Any], images: [String], isReturn: Bool = false) -> String {
         let image = (frame["imageIndex"] as? Int).flatMap { images.indices.contains($0) ? images[$0] : nil } ?? "?"
         if let symbol = (frame["symbol"] as? String).flatMap(identifier) {
             return "\(image) \(symbol) + \(frame["symbolLocation"] as? Int ?? 0)"
         }
-        return "\(image) + 0x\(String(frame["imageOffset"] as? Int ?? 0, radix: 16))"
+        let offset = max(frame["imageOffset"] as? Int ?? 0, 0)
+        return UnnamedFrame.text(image: image, offset: isReturn ? max(offset, 1) - 1 : offset)
     }
 
     static func identifier(_ symbol: String) -> String? {
