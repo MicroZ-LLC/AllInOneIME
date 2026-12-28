@@ -27,6 +27,8 @@ public struct KeyboardLockState: Sendable {
 
     public mutating func letGo() { (heldUntil, taken, releasesOwed) = (nil, [], []) }
 
+    public mutating func forgetKeys() { (taken, releasesOwed) = ([], []) }
+
     public func holds(at now: TimeInterval) -> Bool { heldUntil.map { now < $0 } ?? false }
 
     public mutating func takes(_ key: Key, at now: TimeInterval) -> Bool {

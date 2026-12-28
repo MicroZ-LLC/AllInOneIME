@@ -7706,6 +7706,53 @@
         }
       }
     },
+    "AllInOneIME couldn't hold back the keys. Try again." : {
+      "comment" : "AllInOneIME 没能拦住按键，请再锁一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME konnte die Tasten nicht zurückhalten. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME no pudo retener las teclas. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME n’a pas pu retenir les touches. Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIMEはキーを止められませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME이 키를 차단하지 못했습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AllInOneIME não conseguiu reter as teclas. Tente de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 沒能攔住按鍵，請再鎖一次。"
+          }
+        }
+      }
+    },
     "AllInOneIME crashed at start several times in a row, so Chinese input is off for now; other languages still work. Update AllInOneIME, or click Retry in Settings → Common." : {
       "comment" : "AllInOneIME 连续几次一启动就崩溃，中文输入已暂时停用，其他语言照常输入。更新 AllInOneIME，或在 设置 → 常用 里点「重试」。",
       "extractionState" : "stale",
@@ -26105,53 +26152,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS 按 fn 也會切換輸入方式。請到 系統設定 → 鍵盤，把它改成「不執行任何動作」。"
-          }
-        }
-      }
-    },
-    "macOS didn't let AllInOneIME hold back the keys. Try again." : {
-      "comment" : "macOS 没让 AllInOneIME 拦住按键，请再试一次。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS hat AllInOneIME die Tasten nicht zurückhalten lassen. Versuche es noch einmal."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS no dejó que AllInOneIME retuviera las teclas. Inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS n’a pas laissé AllInOneIME retenir les touches. Réessayez."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOSがAllInOneIMEにキーを止めさせませんでした。もう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS가 AllInOneIME의 키 차단을 허용하지 않았습니다. 다시 시도하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O macOS não deixou o AllInOneIME reter as teclas. Tente de novo."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS 沒讓 AllInOneIME 攔住按鍵，請再試一次。"
           }
         }
       }

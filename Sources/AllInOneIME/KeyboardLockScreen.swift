@@ -46,7 +46,7 @@ final class KeyboardLockScreen: ObservableObject {
         closing = nil
         let wasShowing = isShowing
         card = next
-        guard !wasShowing else { return shields.forEach { ($0.alphaValue, $0.ignoresMouseEvents) = (1, false) } }
+        guard !wasShowing else { return keepShowing() }
         CandidatePanel.unhideAppIfHidden()
         cover()
         screenChange = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
@@ -54,6 +54,14 @@ final class KeyboardLockScreen: ObservableObject {
             MainActor.assumeIsolated { KeyboardLockScreen.shared.screensChanged() }
         }
         log.notice("keyboard lock: shown")
+    }
+
+    private func keepShowing() {
+        CandidatePanel.unhideAppIfHidden()
+        for shield in shields {
+            (shield.alphaValue, shield.ignoresMouseEvents) = (1, false)
+            if !shield.isVisible { shield.orderFrontRegardless() }
+        }
     }
 
     private func open() {

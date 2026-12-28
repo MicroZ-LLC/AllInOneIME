@@ -12,6 +12,7 @@ struct KeyboardLockStateTests {
         @discardableResult
         func hold(at now: TimeInterval) -> Bool { state.hold(at: now) }
         func letGo() { state.letGo() }
+        func forgetKeys() { state.forgetKeys() }
         func takes(_ key: KeyboardLockState.Key, at now: TimeInterval) -> Bool { state.takes(key, at: now) }
     }
 
@@ -91,6 +92,16 @@ struct KeyboardLockStateTests {
         #expect(!state.takes(.modifier(Self.leftShift, flags: shift), at: 110))
         #expect(!state.hold(at: 111))
         #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 111))
+    }
+
+    @Test func afterTheTapWasOffNoReleaseIsTakenFromAPressTheAppGot() {
+        let state = locked(), shift = CGEventFlags.maskShift.rawValue
+        #expect(state.takes(.modifier(Self.leftShift, flags: shift), at: 0))
+        #expect(state.takes(.down(Self.a, repeats: false), at: 0))
+        state.forgetKeys()
+        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 1))
+        #expect(!state.takes(.up(Self.a), at: 1))
+        #expect(state.takes(.down(Self.a, repeats: false), at: 1))
     }
 
     @Test func eventsAreReadAsTheirKeys() throws {

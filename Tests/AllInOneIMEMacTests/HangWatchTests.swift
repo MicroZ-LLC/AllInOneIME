@@ -24,6 +24,24 @@ struct HangWatchTests {
         watch.end()
     }
 
+    @Test func aLivingMainThreadIsNotTakenForAHungOne() async throws {
+        let told = OSAllocatedUnfairLock(initialState: 0)
+        let watch = HangWatch(every: 0.15) { told.withLock { $0 += 1 } }
+        await withCheckedContinuation { done in
+            Thread {
+                for _ in 0..<200 {
+                    watch.mainThreadIsAlive()
+                    Thread.sleep(forTimeInterval: 0.02)
+                }
+                done.resume()
+            }.start()
+        }
+        #expect(told.withLock { $0 } == 0)
+        for _ in 0..<500 where told.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(told.withLock { $0 } == 1)
+        watch.end()
+    }
+
     @Test func nothingIsToldAfterTheEnd() async throws {
         let told = OSAllocatedUnfairLock(initialState: 0)
         let watch = HangWatch(every: Self.interval) { told.withLock { $0 += 1 } }

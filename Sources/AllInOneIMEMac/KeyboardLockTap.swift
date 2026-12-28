@@ -20,10 +20,13 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
     }
 
     public func goOn() -> Bool {
-        guard let port, CFMachPortIsValid(port),
-              state.withLock({ $0.hold(at: ProcessInfo.processInfo.systemUptime) }) else { return false }
-        if !CGEvent.tapIsEnabled(tap: port) { CGEvent.tapEnable(tap: port, enable: true) }
-        return CGEvent.tapIsEnabled(tap: port)
+        guard let port, CFMachPortIsValid(port), CGEvent.tapIsEnabled(tap: port) else {
+            fieldLog.notice("keyboard lock: macOS turned the tap off")
+            return false
+        }
+        let inTime = state.withLock { $0.hold(at: ProcessInfo.processInfo.systemUptime) }
+        if !inTime { fieldLog.notice("keyboard lock: the main thread was silent for too long") }
+        return inTime
     }
 
     public func letGo() {
@@ -62,10 +65,18 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         thread.start()
     }
 
+    private func turnOnAgain(at now: TimeInterval) {
+        let holds = state.withLock { state in
+            state.forgetKeys()
+            return state.holds(at: now)
+        }
+        if holds, let port { CGEvent.tapEnable(tap: port, enable: true) }
+    }
+
     fileprivate func passes(_ type: CGEventType, _ event: CGEvent) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let port, state.withLock({ $0.holds(at: now) }) { CGEvent.tapEnable(tap: port, enable: true) }
+            turnOnAgain(at: now)
             return true
         }
         guard let key = KeyboardLockState.Key(type, event) else { return true }

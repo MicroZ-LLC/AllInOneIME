@@ -25,7 +25,7 @@ enum KeyboardLockText {
             tr("有 App 正在等你输入密码，这时 macOS 不让拦住按键。先离开密码框，再锁一次。",
                "An app is waiting for a password, and macOS lets nothing hold back keys then. Leave the password field, then lock it again.")
         case .system:
-            tr("macOS 没让 AllInOneIME 拦住按键，请再试一次。", "macOS didn't let AllInOneIME hold back the keys. Try again.")
+            tr("AllInOneIME 没能拦住按键，请再锁一次。", "AllInOneIME couldn't hold back the keys. Try again.")
         }
     }
 }
