@@ -736,8 +736,18 @@ class ReleasePartsTests(unittest.TestCase):
         self.assertEqual(job_permissions(jobs(raw("quality.yml"))["release-parts"]), {"contents": "read"})
         for word in ("secrets.", "TOKEN", "github.token"):
             self.assertNotIn(word, self.job)
-        self.assertEqual(re.findall(r"uses: *(\S+)", self.job), ["actions/checkout@v5"])
+        self.assertEqual(re.findall(r"uses: *(\S+)", self.job), ["actions/checkout@v5", "actions/upload-artifact@v4"])
         self.assertIn("persist-credentials: false", self.job)
+
+    def test_it_keeps_the_symbols_of_a_build_in_the_pipelines_folder(self):
+        self.assertIn("      APP_DIR: /Users/runner/work/AllInOneIME-release/AllInOneIME-release/app", self.head)
+        for command in ("swift package resolve", "make deps", "make release-parts"):
+            step = next(step for step in self.steps if run_script(step).strip().startswith(command))
+            self.assertIn("working-directory: ${{ env.APP_DIR }}", step)
+        kept = next(step for step in self.steps if "upload-artifact" in step)
+        self.assertIn("path: ${{ env.APP_DIR }}/build/AllInOneIME-*-symbols.zip", kept)
+        self.assertIn("if-no-files-found: error", kept)
+        self.assertIn("retention-days: 90", kept)
 
     def test_it_builds_the_parts_in_a_new_folder_and_checks_them(self):
         ran = [run_script(step).strip() for step in self.steps]
