@@ -73,6 +73,7 @@ public final class UpdateNotifier {
     public var openAbout: () -> Void
     public var now: () -> Date = Date.init
     private var posting = false
+    private var forgotten = 0
 
     public init(poster: any UpdateNoticePoster, defaults: UserDefaults = .standard, configURL: URL = Config.defaultURL) {
         self.poster = poster
@@ -108,14 +109,19 @@ public final class UpdateNotifier {
         guard availability == .available, installable, !posting, wants(manifest.version) else { return false }
         posting = true
         defer { posting = false }
+        let round = forgotten
         let allowed: Bool
         switch await poster.permission() {
         case .allowed: allowed = true
         case .denied: allowed = false
         case .notAsked: allowed = await poster.askPermission()
         }
-        guard allowed, wants(manifest.version) else { return false }
+        guard allowed, round == forgotten, wants(manifest.version) else { return false }
         await poster.post(.available(manifest))
+        guard round == forgotten else {
+            poster.withdraw()
+            return false
+        }
         remember(UpdateReminder.adding(manifest.version, to: reminder, now: now()))
         return true
     }
@@ -127,6 +133,7 @@ public final class UpdateNotifier {
     }
 
     public func forget() {
+        forgotten += 1
         for key in [Self.notifiedKey, Self.reminderKey, Self.installingKey] { defaults.removeObject(forKey: key) }
         poster.withdraw()
     }
@@ -153,7 +160,8 @@ public final class UpdateNotifier {
     }
 
     private func postFailure(_ version: String) async {
-        guard await poster.permission() == .allowed else { return }
+        let round = forgotten
+        guard await poster.permission() == .allowed, round == forgotten else { return }
         await poster.post(.failed(version))
     }
 }

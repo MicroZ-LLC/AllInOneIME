@@ -12,13 +12,18 @@ struct UpdateNoticeTests {
         var answer: Bool
         var asked = 0
         var posted: [UpdateNotice] = []
+        var whileAsked: () -> Void = {}
+        var whilePosting: () -> Void = {}
 
         init(_ state: UpdateNoticePermission = .allowed, answer: Bool = true) {
             self.state = state
             self.answer = answer
         }
 
-        func permission() async -> UpdateNoticePermission { state }
+        func permission() async -> UpdateNoticePermission {
+            whileAsked()
+            return state
+        }
 
         func askPermission() async -> Bool {
             asked += 1
@@ -26,7 +31,10 @@ struct UpdateNoticeTests {
             return answer
         }
 
-        func post(_ notice: UpdateNotice) async { posted.append(notice) }
+        func post(_ notice: UpdateNotice) async {
+            posted.append(notice)
+            whilePosting()
+        }
 
         func withdraw() { posted = [] }
     }
@@ -185,6 +193,23 @@ struct UpdateNoticeTests {
         #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
         #expect(await notifier.found(try Self.manifest("0.8.1"), availability: .available, installable: true))
         #expect(poster.posted.map(\.version) == ["0.8.1"])
+    }
+
+    @Test func aVersionForgottenWhileItIsToldLeavesNoNotice() async throws {
+        let fixture = try Fixture(config: "{}")
+        defer { fixture.remove() }
+        let poster = FakePoster()
+        let notifier = fixture.notifier(poster)
+        let beta = try Self.manifest("0.9.0")
+        poster.whileAsked = { notifier.forget() }
+        #expect(!(await notifier.found(beta, availability: .available, installable: true)))
+        #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
+        poster.whileAsked = {}
+        poster.whilePosting = { notifier.forget() }
+        #expect(!(await notifier.found(beta, availability: .available, installable: true)))
+        #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
+        poster.whilePosting = {}
+        #expect(await notifier.found(beta, availability: .available, installable: true))
     }
 
     @Test func theUsersOwnCheckCountsAsTold() async throws {

@@ -4,7 +4,7 @@ import Testing
 @Suite(.serialized)
 struct BetaChannelTests {
     @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading", "beta-staged", "beta-large",
-                       "beta-joining", "beta-notice", "beta-command", "beta-unreachable"])
+                       "beta-joining", "beta-notice", "beta-pulled", "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
         for (name, held) in report.sorted(by: { $0.key < $1.key }) { #expect(held == "true", "\(way), \(name): \(report)") }
@@ -123,6 +123,7 @@ enum BetaChannelHarness {
                 case "beta-large": try checkingWithALargeFile()
                 case "beta-joining": try joiningWhileDownloading()
                 case "beta-notice": try clickingAnOldNotice()
+                case "beta-pulled": try pullingABeta()
                 case "beta-command": try leavingDuringTheCommand()
                 case "beta-checking": try whileChecking()
                 case "beta-downloading": try whileDownloading()
@@ -275,6 +276,17 @@ enum BetaChannelHarness {
             BetaFeedStub.hold("update.zip")
             updates.respond(.update, version: "0.8.1")
             OffMain.say("offered.installs", opened == 1 && updates.task != nil)
+        }
+
+        static func pullingABeta() throws {
+            try choose(beta: true)
+            OffMain.say("on.offered", offers("0.9.0"))
+            OffMain.say("on.told", updates.notifier.lastNotified == "0.9.0")
+            BetaFeedStub.serve("beta.json", nil)
+            try serve("stable.json", "0.8.1")
+            updates.check(userInitiated: true)
+            OffMain.say("pulled.offered", offers("0.8.1"))
+            OffMain.say("pulled.told", updates.notifier.lastNotified == "0.8.1")
         }
 
         static func leavingOnceStaged() throws {

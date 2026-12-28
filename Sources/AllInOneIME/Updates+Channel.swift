@@ -30,6 +30,8 @@ extension UpdateController {
     var remembersLeftBeta: Bool { channel == nil && defaults.bool(forKey: Self.betaKey) }
 
     func remember(_ found: Updater.Found) {
+        let replacesBeta = defaults.bool(forKey: Self.betaKey)
+        if replacesBeta, let told = notifier.lastNotified, SemVer.compare(found.manifest.version, told) < 0 { notifier.forget() }
         defaults.set(found.data, forKey: Self.manifestKey)
         defaults.set(found.signature, forKey: Self.signatureKey)
         defaults.set(found.isBeta, forKey: Self.betaKey)
