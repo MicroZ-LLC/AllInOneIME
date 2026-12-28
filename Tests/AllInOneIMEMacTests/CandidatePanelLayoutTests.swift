@@ -20,6 +20,10 @@ struct CandidatePanelLayoutTests {
         try LayoutChild.run("steady")
     }
 
+    @Test func fromTheCommandsToTheWordsToPickThePanelGoesWhereNormalTypingShowsIt() throws {
+        try LayoutChild.run("words")
+    }
+
     @Test func whileItShowsThePanelOnlyWidensAndAfterHidingItIsAsWideAsItsRows() throws {
         try LayoutChild.run("width")
     }
@@ -361,6 +365,30 @@ private enum LayoutChild {
             let huge = NSSize(width: 300, height: screen.height)
             expect(CandidatePanel.placement(for: huge, anchor: low).side == .above, "too tall: above a caret near the bottom")
             expect(CandidatePanel.placement(for: huge, anchor: high).side == .below, "too tall: below a caret near the top")
+        }
+
+        static func words() {
+            let panel = CandidatePanel()
+            var words = PanelModel(rows: [PanelModel.Row(label: "1", text: "你好", kind: .candidate)], highlighted: 0, footer: "Space picks")
+            words.picksWords = true
+            panel.show(picked, anchor: high)
+            let tall = panel.frame.height
+            panel.show(words, anchor: high)
+            let short = panel.frame.height
+            panel.hide()
+            expect(tall > short, "the commands take more room than the words: \(tall) / \(short)")
+            let line = NSRect(x: screen.midX, y: screen.minY + gap + ((tall + short) / 2).rounded(), width: 1, height: 20)
+
+            panel.show(picked, anchor: line)
+            placed(panel, at: line, .above, "the commands don't fit under the line")
+            panel.show(words, anchor: line)
+            placed(panel, at: line, .below, "the words to pick do")
+            let further = line.offsetBy(dx: 30, dy: 0)
+            panel.show(words, anchor: further)
+            placed(panel, at: further, .below, "typing on")
+            panel.show(picked, anchor: further)
+            placed(panel, at: further, .above, "the commands listed again")
+            panel.hide()
         }
 
         /// Rows one under another, each on its number's keycap, the first highlighted, a footer; `pending` more on their way.
@@ -1164,6 +1192,7 @@ private enum LayoutChild {
             case "above": Layout.run(above: true)
             case "selection": Layout.selection()
             case "steady": Layout.steady()
+            case "words": Layout.words()
             case "width": Layout.width()
             case "row": Layout.row()
             case "conversation": Layout.conversation()

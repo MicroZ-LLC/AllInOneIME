@@ -26,7 +26,7 @@ final class CandidatePanel: NSPanel {
     let view: CandidateView
     private var pendingHide: DispatchWorkItem?
     private var hiddenPresentation: (alpha: CGFloat, ignoresMouseEvents: Bool)?
-    private(set) var placed: (side: Side, anchor: NSRect)?
+    private(set) var placed: (side: Side, anchor: NSRect, picksWords: Bool)?
 
     var isShowing: Bool { isVisible && pendingHide == nil }
 
@@ -106,7 +106,7 @@ final class CandidatePanel: NSPanel {
         view.motionShown(true)
         let (nextFrame, side) = placement(at: anchor)
         view.side = side
-        placed = (side, anchor)
+        placed = (side, anchor, view.model.picksWords)
         if frame != nextFrame {
             setFrame(nextFrame, display: true)
             invalidateShadow()
