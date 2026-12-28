@@ -1,6 +1,6 @@
 ---
 section: Added
-guide: none
+guide: features/beta-updates
 ---
 
 ## en

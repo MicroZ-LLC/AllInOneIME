@@ -125,6 +125,10 @@ public final class UpdateNotifier {
         remember(UpdateReminder(version: manifest.version, times: times, last: now()))
     }
 
+    public func forget() {
+        for key in [Self.notifiedKey, Self.reminderKey, Self.installingKey] { defaults.removeObject(forKey: key) }
+    }
+
     public func respond(_ action: UpdateNoticeAction) throws {
         switch action {
         case .open: openAbout()

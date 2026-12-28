@@ -12,12 +12,18 @@ extension UpdateController {
         return try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey)
     }
 
-    private var remembersLeftBeta: Bool { channel == nil && defaults.bool(forKey: Self.betaKey) }
+    var remembersLeftBeta: Bool { channel == nil && defaults.bool(forKey: Self.betaKey) }
 
     func remember(_ found: Updater.Found) {
         defaults.set(found.data, forKey: Self.manifestKey)
         defaults.set(found.signature, forKey: Self.signatureKey)
         defaults.set(found.isBeta, forKey: Self.betaKey)
+    }
+
+    func releaseNotes(for version: String) -> URL {
+        guard let manifest = remembered, manifest.version == version, let notes = manifest.notesURL.flatMap(URL.init(string:)),
+              notes.scheme == "https" else { return Self.releasesPage }
+        return notes
     }
 
     func showRemembered() {
@@ -31,12 +37,20 @@ extension UpdateController {
     }
 
     private func followChannel() {
-        switch state {
-        case .downloading, .installing: return
-        case .available, .needsNewerSystem, .failed: if remembersLeftBeta { state = .idle }
-        case .idle, .checking, .upToDate: break
-        }
+        defaults.removeObject(forKey: Self.successKey)
+        if case .installing = state { return }
+        if case .downloading = state { return }
+        if remembersLeftBeta { leaveBeta() }
         check(userInitiated: true)
+    }
+
+    private func leaveBeta() {
+        for key in [Self.manifestKey, Self.signatureKey, Self.betaKey] { defaults.removeObject(forKey: key) }
+        notifier.forget()
+        switch state {
+        case .available, .needsNewerSystem, .failed: state = .idle
+        case .idle, .checking, .upToDate, .downloading, .installing: break
+        }
     }
 }
 

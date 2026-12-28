@@ -446,13 +446,13 @@ final class UpdateController: ObservableObject {
     }()
 
     static let releasesPage = URL(string: "https://github.com/MicroZ-LLC/AllInOneIME/releases/latest")!
-    private static let successKey = "updateLastSuccess", attemptKey = "updateLastAttempt"
+    static let successKey = "updateLastSuccess", attemptKey = "updateLastAttempt"
     static let installIDKey = "installID"
 
     private init() {}
 
     var available: UpdateManifest? {
-        if case let .available(m) = state { return m }
+        if case let .available(m) = state, !remembersLeftBeta { return m }
         return nil
     }
 
@@ -485,12 +485,6 @@ final class UpdateController: ObservableObject {
         }
     }
 
-    func releaseNotes(for version: String) -> URL {
-        guard let manifest = remembered, manifest.version == version, let notes = manifest.notesURL.flatMap(URL.init(string:)),
-              notes.scheme == "https" else { return Self.releasesPage }
-        return notes
-    }
-
     func checkIfDue() {
         activity.used(at: ProcessInfo.processInfo.systemUptime)
         watchForQuiet()
@@ -513,7 +507,7 @@ final class UpdateController: ObservableObject {
             let result = await Result { try await updater.latest(beta: beta) }
             guard let self else { return }
             self.task = nil
-            guard beta == self.channel else { return self.check(userInitiated: true) }
+            guard beta == self.channel else { return self.check(userInitiated: userInitiated) }
             switch result {
             case let .success(found):
                 self.lastChecked = self.now()
@@ -545,6 +539,10 @@ final class UpdateController: ObservableObject {
 
     @discardableResult
     func install() -> String? {
+        guard !remembersLeftBeta else {
+            channelChanged()
+            return nil
+        }
         guard task == nil, let manifest = state.manifest, updater.availability(of: manifest) == .available else { return nil }
         guard updatesInPlace else {
             NSWorkspace.shared.openWithoutWaiting(Self.releasesPage)
@@ -566,6 +564,7 @@ final class UpdateController: ObservableObject {
             switch staged {
             case let .success(staged):
                 do {
+                    if self.remembersLeftBeta { throw UpdateError.cancelled }
                     try UpdateStaging.launchHelper(staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
                                                    locations: locations, waitPID: getpid(), reopenSettings: reopenSettings)
                     self.state = .installing(manifest)
@@ -574,20 +573,22 @@ final class UpdateController: ObservableObject {
                     NSApp.terminate(nil)
                 } catch {
                     try? FileManager.default.removeItem(at: staged.folder)
-                    self.automatic.failed(manifest.version, error)
-                    self.state = .failed(UpdateText.describe(error), manifest)
-                    self.task = nil
-                    await self.notifier.installFailed(manifest.version)
+                    await self.installFailed(manifest, error)
                 }
             case let .failure(error):
                 log.error("update failed: \(String(describing: error), privacy: .public)")
-                self.automatic.failed(manifest.version, error)
-                self.state = .failed(UpdateText.describe(error), manifest)
-                self.task = nil
-                await self.notifier.installFailed(manifest.version)
+                await self.installFailed(manifest, error)
             }
         }
         return manifest.version
+    }
+
+    private func installFailed(_ manifest: UpdateManifest, _ error: Error) async {
+        automatic.failed(manifest.version, error)
+        state = .failed(UpdateText.describe(error), manifest)
+        task = nil
+        guard !remembersLeftBeta else { return channelChanged() }
+        await notifier.installFailed(manifest.version)
     }
 
     func respond(_ action: UpdateNoticeAction) {

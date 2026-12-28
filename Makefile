@@ -619,7 +619,7 @@ update-manifest:
 	swift Scripts/build-update-manifest.swift --out "$(SITE_DIR)/public" --zip "$(UPDATE_ZIP)" \
 		--url "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP))" \
 		--notes "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v$(VERSION)" \
-		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(UPDATE_BETA),--beta) $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
+		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(filter 1,$(UPDATE_BETA)),--beta) $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
 
 update-promote:
 	@for file in update-beta.json update-beta.json.sig; do \
