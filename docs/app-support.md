@@ -28,6 +28,8 @@ These features do not depend on the app in front:
   tried once on screen in a trial build, not app by app.
 - Translate as You Type.
 - A screenshot or copied text pasted with ⌃V into `@reply` or `@question`.
+- Lock the keyboard to clean it: by design in every app, tested on screen with TextEdit in front. While an app has secure input on (a
+  password field), macOS lets no app hold the keys, so the lock says that the keyboard is not locked.
 
 The general exceptions, the same for every feature:
 

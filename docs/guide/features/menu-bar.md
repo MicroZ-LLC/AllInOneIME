@@ -19,5 +19,6 @@ You want your notes, reminders and tasks in one place.
 
 ## Tips
 
+- The keyboard at the top [locks the keyboard while you clean it](clean-keyboard.md).
 - Taking a row off does not delete it from Notes or Reminders.
 - Hide the icon in **Settings → General**.
