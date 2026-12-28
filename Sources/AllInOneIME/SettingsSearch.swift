@@ -32,7 +32,6 @@ extension SettingsSpot {
     var row: SettingsSpot {
         switch self {
         case .learnEnglishWords: return .learned
-        case .rimeFolder: return .configFile
         default: return self
         }
     }
