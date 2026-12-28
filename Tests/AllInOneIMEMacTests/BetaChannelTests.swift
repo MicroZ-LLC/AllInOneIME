@@ -5,7 +5,7 @@ import Testing
 struct BetaChannelTests {
     @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading",
                        "beta-downloading-file", "beta-staged", "beta-large", "beta-joining", "beta-notice", "beta-replaced",
-                       "beta-pulled-early", "beta-joined-early", "beta-command", "beta-unreachable"])
+                       "beta-replaced-quietly", "beta-pulled-early", "beta-joined-early", "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
         for (name, held) in report.sorted(by: { $0.key < $1.key }) { #expect(held == "true", "\(way), \(name): \(report)") }
@@ -80,6 +80,7 @@ enum BetaChannelHarness {
     enum BetaChannelRound {
         static let updates = UpdateController.shared
         static let poster = QuietPoster()
+        static var installs = false
         static let key = Curve25519.Signing.PrivateKey()
         static let notes = "https://example.com/releases/tag/v"
         static let base = "http://127.0.0.1/beta-channel/"
@@ -101,7 +102,7 @@ enum BetaChannelHarness {
             guard url.path.hasPrefix(home.path) else { exit(4) }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             var config = Config.default
-            (config.betaUpdates, config.installsUpdates, config.checkForUpdates) = (beta, false, checks)
+            (config.betaUpdates, config.installsUpdates, config.checkForUpdates) = (beta, installs, checks)
             try config.write(to: url)
             guard padding > 0 else { return }
             try (Data(contentsOf: url) + Data(repeating: 0x20, count: padding)).write(to: url, options: .atomic)
@@ -138,6 +139,7 @@ enum BetaChannelHarness {
                 case "beta-pulled-early": try pullingABetaBeingTold()
                 case "beta-downloading-file": try editingTheFileWhileDownloading()
                 case "beta-joined-early": try joiningWhileStableIsTold()
+                case "beta-replaced-quietly": try replacingABetaBeingStaged()
                 case "beta-command": try leavingDuringTheCommand()
                 case "beta-checking": try whileChecking()
                 case "beta-downloading": try whileDownloading()

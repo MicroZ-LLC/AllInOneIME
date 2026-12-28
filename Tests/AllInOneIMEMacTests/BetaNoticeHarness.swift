@@ -71,6 +71,21 @@ enum BetaNoticeHarness {
             OffMain.say("pulled.onlyStable", poster.posted == ["0.8.1"] && updates.notifier.lastNotified == "0.8.1")
         }
 
+        static func replacingABetaBeingStaged() throws {
+            installs = true
+            updates.checksInBackground = true
+            updates.defaults.set(Date(timeIntervalSinceNow: -3 * 24 * 3600), forKey: AutomaticUpdateKeys.told)
+            BetaFeedStub.serve("update.zip", archive)
+            BetaFeedStub.hold("update.zip")
+            try write(beta: true)
+            updates.check(userInitiated: false)
+            OffMain.say("on.staging", settles { BetaFeedStub.asked("update.zip") && staged.count == 1 })
+            BetaFeedStub.serve("beta.json", nil)
+            updates.check(userInitiated: false)
+            OffMain.say("replaced.upToDate", isUpToDate())
+            OffMain.say("replaced.discarded", settles { updates.quietTask == nil && staged.isEmpty })
+        }
+
         static func joiningWhileStableIsTold() throws {
             poster.waits = true
             try serve("stable.json", "0.8.1")

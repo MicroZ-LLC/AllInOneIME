@@ -50,7 +50,7 @@ extension UpdateController {
 
     func remember(_ found: Updater.Found) {
         let concernsBeta = found.isBeta || defaults.bool(forKey: Self.betaKey)
-        if concernsBeta, let remembered, remembered.version != found.manifest.version { notifier.forget() }
+        if concernsBeta, let remembered, remembered.version != found.manifest.version { dropOffer() }
         defaults.set(found.data, forKey: Self.manifestKey)
         defaults.set(found.signature, forKey: Self.signatureKey)
         defaults.set(found.isBeta, forKey: Self.betaKey)
@@ -105,14 +105,18 @@ extension UpdateController {
         checkAgain(userInitiated: false)
     }
 
+    private func dropOffer() {
+        quietTask?.cancel()
+        automatic.discardHeld()
+        notifier.forget()
+    }
+
     @discardableResult
     private func leaveBeta() -> Bool {
         guard remembersLeftBeta else { return false }
         if case .installing = state { return false }
-        quietTask?.cancel()
-        automatic.discardHeld()
+        dropOffer()
         for key in [Self.manifestKey, Self.signatureKey, Self.betaKey, Self.successKey] { defaults.removeObject(forKey: key) }
-        notifier.forget()
         beforeCheck = .idle
         switch state {
         case .downloading:
