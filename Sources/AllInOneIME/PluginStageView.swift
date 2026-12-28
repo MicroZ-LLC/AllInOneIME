@@ -23,11 +23,9 @@ struct PluginStageView: View {
 
     var body: some View {
         CommandStageFrame(icon: icon, title: item.title, name: name, compact: compact) {
-            state.frame(height: 28)
+            state
             if let plugin {
-                Button(tr("移除…", "Remove…")) { remove(plugin) }.buttonStyle(.bordered).controlSize(.small).disabled(!model.canSave)
-            } else {
-                Button("") {}.buttonStyle(.bordered).controlSize(.small).hidden()
+                Button(tr("移除…", "Remove…")) { remove(plugin) }.disabled(!model.canSave)
             }
         } right: {
             right
@@ -71,14 +69,16 @@ struct PluginStageView: View {
 
     private var right: some View {
         VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-            Picker("", selection: $settings) {
-                Text(tr("试试看", "Try it", key: "pluginLibrary.tryIt")).tag(false)
-                Text(tr("设置", "Settings")).tag(true)
+            if plugin?.hasSettings == true {
+                Picker("", selection: $settings) {
+                    Text(tr("试试看", "Try it", key: "pluginLibrary.tryIt")).tag(false)
+                    Text(tr("设置", "Settings")).tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize().frame(height: 22)
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize().frame(height: 22)
-            .opacity(plugin?.hasSettings == true ? 1 : 0).disabled(plugin?.hasSettings != true).accessibilityHidden(plugin?.hasSettings != true)
             if showsSettings, let plugin {
                 ScrollView { PluginCompletionsView(model: model, plugin: plugin).padding(.vertical, 4).padding(.trailing, 10) }
+                    .frame(height: 170)
                     .disabled(!model.canSave)
             } else {
                 switch shown.mode {

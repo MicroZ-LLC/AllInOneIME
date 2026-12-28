@@ -95,53 +95,6 @@
         }
       }
     },
-    " %@ (%@) is deleted with it." : {
-      "comment" : "「%@」（%@）也会一起删除。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " %1$@ (%2$@) wird mitgelöscht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " También se elimina %1$@ (%2$@)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " %1$@ (%2$@) est supprimé avec."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@（%2$@）も一緒に削除されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " %1$@(%2$@)도 함께 삭제됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " %1$@ (%2$@) também é apagado."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%1$@」（%2$@）也會一起刪除。"
-          }
-        }
-      }
-    },
     " — %@ isn't installed" : {
       "comment" : " — 没装 %@",
       "extractionState" : "stale",
@@ -1093,6 +1046,53 @@
         }
       }
     },
+    " (off for now)" : {
+      "comment" : "（暂时停用）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (vorerst ausgeschaltet)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (desactivado por ahora)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (désactivé pour le moment)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（一時的にオフ）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (잠시 꺼짐)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (desativado por enquanto)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（暫時停用）"
+          }
+        }
+      }
+    },
     " (off)" : {
       "comment" : "（已关闭）",
       "localizations" : {
@@ -1136,6 +1136,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "（已關閉）"
+          }
+        }
+      }
+    },
+    " %@ (%@) is deleted with it." : {
+      "comment" : "「%@」（%@）也会一起删除。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@ (%2$@) wird mitgelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " También se elimina %1$@ (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@ (%2$@) est supprimé avec."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$@）も一緒に削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@(%2$@)도 함께 삭제됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " %1$@ (%2$@) também é apagado."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」（%2$@）也會一起刪除。"
           }
         }
       }
@@ -1189,6 +1236,7 @@
     },
     " next Wednesday?" : {
       "comment" : "一起去吃火锅吧？",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1230,6 +1278,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一起去吃火鍋吧？"
+          }
+        }
+      }
+    },
+    " to Monday?" : {
+      "comment" : "去吃火锅吧？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " – auf Montag?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " al lunes?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " à lundi ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "もらえますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 있을까요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " para segunda?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去吃火鍋吧？"
           }
         }
       }
@@ -1281,6 +1376,53 @@
         }
       }
     },
+    ", kept on this Mac only" : {
+      "comment" : "，只存在这台 Mac 上",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", nur auf diesem Mac gespeichert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", solo en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", gardé sur ce Mac seulement"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（このMacにだけ保存）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", 이 Mac에만 보관"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", só neste Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，只存在這台 Mac 上"
+          }
+        }
+      }
+    },
     ", required" : {
       "comment" : "，必填",
       "localizations" : {
@@ -1324,6 +1466,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "，必填"
+          }
+        }
+      }
+    },
+    ", see you Friday" : {
+      "comment" : "，周五见",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", bis Freitag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", nos vemos el viernes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", à vendredi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、金曜に会いましょう"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", 금요일에 봐요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", até sexta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，週五見"
+          }
+        }
+      }
+    },
+    ", see you Friday!" : {
+      "comment" : "，周五见！",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", bis Freitag!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", ¡nos vemos el viernes!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", à vendredi !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "、金曜に会いましょう！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", 금요일에 봐요!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", até sexta!"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "，週五見！"
           }
         }
       }
@@ -1802,6 +2038,7 @@
     },
     "(write the title on GitHub)" : {
       "comment" : "（标题在 GitHub 上写）",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3123,53 +3360,6 @@
         }
       }
     },
-    "%@ more settings are in More Settings." : {
-      "comment" : "另外 %@ 项在「更多设置」里。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ weitere Einstellungen sind unter Weitere Einstellungen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hay %@ ajustes más en Más ajustes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ autres réglages sont dans Autres réglages."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかの %@ 項目は「その他の設定」にあります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "추가 설정에 %@개가 더 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Há mais %@ ajustes em Mais ajustes."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另外 %@ 項在「更多設定」裡。"
-          }
-        }
-      }
-    },
     "%@ more…" : {
       "comment" : "还有 %@ 个…",
       "localizations" : {
@@ -3453,53 +3643,6 @@
         }
       }
     },
-    "%@ settings" : {
-      "comment" : "%@ 项",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Einstellungen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ajustes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ réglages"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 項目"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@개 항목"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ajustes"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 項"
-          }
-        }
-      }
-    },
     "%@ speech model" : {
       "comment" : "%@语音模型",
       "localizations" : {
@@ -3543,6 +3686,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@語音模型"
+          }
+        }
+      }
+    },
+    "%@ speech model needed" : {
+      "comment" : "还差%@语音模型",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spracherkennungsmodell für %@ fehlt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta el modelo de voz (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle vocal %@ requis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の音声モデルが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 음성 모델 필요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta o modelo de fala em %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差%@語音模型"
           }
         }
       }
@@ -4160,194 +4350,6 @@
         }
       }
     },
-    "Claude Code asks you to trust its folder first: agree in the Terminal window, then ask again" : {
-      "comment" : "Claude Code 要你先信任它的工作文件夹：在打开的终端里同意，再交代一次",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code möchte, dass du seinem Ordner zuerst vertraust: Stimme im Terminal-Fenster zu und frag dann noch einmal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code pide que primero confíes en su carpeta: acepta en la ventana de Terminal y vuelve a pedirlo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code vous demande d’abord de faire confiance à son dossier : acceptez dans la fenêtre du Terminal, puis redemandez"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まず Claude Code の作業フォルダを信頼してください。開いたターミナルで同意してから、もう一度頼んでください"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "먼저 Claude Code의 작업 폴더를 신뢰해야 합니다. 열린 터미널에서 동의한 뒤 다시 요청하세요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Claude Code pede que você confie na pasta dele primeiro: aceite na janela do Terminal e peça de novo"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code 要你先信任它的工作資料夾：在打開的終端機裡同意，再交代一次"
-          }
-        }
-      }
-    },
-    "In text fields it opens AllInOneIME; elsewhere, the other app." : {
-      "comment" : "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Textfeldern öffnet sie AllInOneIME, sonst die andere App."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En campos de texto abre AllInOneIME; fuera, la otra app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans les champs texte, ouvre AllInOneIME ; ailleurs, l’autre app."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テキスト欄では AllInOneIME、ほかではその App が開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "입력란에서는 AllInOneIME, 다른 곳에서는 그 앱이 열립니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Em campos de texto abre o AllInOneIME; fora deles, o outro app."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在文字欄位裡它打開 AllInOneIME，在別處仍打開那個 App。"
-          }
-        }
-      }
-    },
-    "What went wrong? A sentence or two, in any language (optional)" : {
-      "comment" : "哪里不对？写一两句，什么语言都行（可不填）",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Was ging schief? Ein, zwei Sätze, in beliebiger Sprache (optional)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Qué falló? Una o dos frases, en cualquier idioma (opcional)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Qu’est-ce qui n’a pas marché ? Une phrase ou deux, dans n’importe quelle langue (facultatif)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "何が起きましたか？ 一、二文で、どの言語でも（任意）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무엇이 잘못됐나요? 한두 문장, 어떤 언어로든 (선택 사항)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que deu errado? Uma ou duas frases, em qualquer idioma (opcional)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "哪裡不對？寫一兩句，什麼語言都行（可不填）"
-          }
-        }
-      }
-    },
-    "Without Accessibility, it opens the other app in text fields too." : {
-      "comment" : "没有「辅助功能」权限，在文本框里它也打开那个 App。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ohne Bedienungshilfen geht auch in Textfeldern die andere App auf."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin Accesibilidad, también abre la otra app en campos de texto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sans Accessibilité, ouvre aussi l’autre app dans les champs texte."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセシビリティがないと、テキスト欄でもその App が開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "손쉬운 사용 권한이 없으면 입력란에서도 그 앱이 열립니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sem Acessibilidade, abre o outro app também nos campos de texto."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有「輔助使用」權限，在文字欄位裡它也打開那個 App。"
-          }
-        }
-      }
-    },
     "＋ New AI Command" : {
       "comment" : "＋ 新的 AI 命令",
       "localizations" : {
@@ -4486,6 +4488,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "@question 或 AI 指令的對話裡按 ⌘⏎，到這些地方接著聊；第一個是預設。"
+          }
+        }
+      }
+    },
+    "⌥+number" : {
+      "comment" : "⌥+数字",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥+Ziffer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥+número"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥+chiffre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥+数字"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥+숫자"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥+número"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌥+數字"
           }
         }
       }
@@ -5054,6 +5104,53 @@
         }
       }
     },
+    "12 Station Road" : {
+      "comment" : "上海路 12 号",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bahnhofstraße 12"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calle Estación 12"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 rue de la Gare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "駅前通り12番地"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "역전로 12"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rua da Estação, 12"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車站路 12 號"
+          }
+        }
+      }
+    },
     "A checked server gives the AI chat its read-only tools only (search, read), never one that sends or changes anything. The servers come from %@'s own settings." : {
       "comment" : "勾上的服务器，AI 对话只能用它的只读工具（搜索、读取），发送、修改的工具一律不给。服务器取自 %@ 自己的设置。",
       "localizations" : {
@@ -5193,100 +5290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "組合鍵在哪裡都能打開命令。⌘空白鍵歸聚焦或 Raycast 所有，到不了輸入法。"
-          }
-        }
-      }
-    },
-    "A password is being typed, so nothing is sent now. Try again after that." : {
-      "comment" : "正在输入密码，现在什么都不会发出去。输完再试。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gerade wird ein Passwort eingegeben, daher wird nichts gesendet. Versuche es danach erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se está escribiendo una contraseña, así que ahora no se envía nada. Inténtalo después."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un mot de passe est en cours de saisie : rien n’est envoyé pour l’instant. Réessayez ensuite."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パスワードの入力中のため、今は何も送信されません。入力後にもう一度お試しください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "비밀번호를 입력하는 중이라 지금은 아무것도 전송되지 않습니다. 입력을 마친 후 다시 시도하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uma senha está sendo digitada, então nada é enviado agora. Tente de novo depois."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在輸入密碼，現在什麼都不會傳送出去。輸入完再試。"
-          }
-        }
-      }
-    },
-    "A symbol works at line start, a key combination anywhere." : {
-      "comment" : "符号在行首能用，组合键在哪里都能用。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Symbol funktioniert am Zeilenanfang, eine Tastenkombination überall."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un símbolo funciona al inicio de línea; una combinación, en cualquier sitio."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un symbole fonctionne en début de ligne, une combinaison partout."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記号は行頭で、キーの組み合わせはどこでも使えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기호는 줄 시작에서, 키 조합은 어디서든 쓸 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um símbolo funciona no início da linha; uma combinação, em qualquer lugar."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "符號在行首能用，組合鍵在哪裡都能用。"
           }
         }
       }
@@ -5576,6 +5579,53 @@
         }
       }
     },
+    "A password is being typed, so nothing is sent now. Try again after that." : {
+      "comment" : "正在输入密码，现在什么都不会发出去。输完再试。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade wird ein Passwort eingegeben, daher wird nichts gesendet. Versuche es danach erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se está escribiendo una contraseña, así que ahora no se envía nada. Inténtalo después."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mot de passe est en cours de saisie : rien n’est envoyé pour l’instant. Réessayez ensuite."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パスワードの入力中のため、今は何も送信されません。入力後にもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비밀번호를 입력하는 중이라 지금은 아무것도 전송되지 않습니다. 입력을 마친 후 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma senha está sendo digitada, então nada é enviado agora. Tente de novo depois."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在輸入密碼，現在什麼都不會傳送出去。輸入完再試。"
+          }
+        }
+      }
+    },
     "A random number made on this Mac, so we can count installs. Nothing else is sent." : {
       "comment" : "一个本机随机生成的编号，只用于统计安装数，不含其他信息。",
       "localizations" : {
@@ -5666,6 +5716,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平時就是一般的輸入法：%@。別的事，在行首打 @，再打你想做的事。"
+          }
+        }
+      }
+    },
+    "A symbol works at line start, a key combination anywhere." : {
+      "comment" : "符号在行首能用，组合键在哪里都能用。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Symbol funktioniert am Zeilenanfang, eine Tastenkombination überall."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un símbolo funciona al inicio de línea; una combinación, en cualquier sitio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un symbole fonctionne en début de ligne, une combinaison partout."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記号は行頭で、キーの組み合わせはどこでも使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기호는 줄 시작에서, 키 조합은 어디서든 쓸 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um símbolo funciona no início da linha; uma combinação, em qualquer lugar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符號在行首能用，組合鍵在哪裡都能用。"
           }
         }
       }
@@ -5761,53 +5858,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從詞庫裡選過的詞和別的詞一樣會學進拼音學到的詞；開了「透過 iCloud 同步」的「學到的詞」時，會同步到你的其他 Mac。"
-          }
-        }
-      }
-    },
-    "About" : {
-      "comment" : "关于",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Über"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Acerca de"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À propos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "情報"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "정보"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sobre"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關於"
           }
         }
       }
@@ -6800,6 +6850,53 @@
         }
       }
     },
+    "After @, the text you can see in this window is read (never a password field) and sent to the AI when a request needs it." : {
+      "comment" : "打 @ 以后读这个窗口里看得到的文字（不读密码框），需要时随请求发给 AI。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach @ wird der sichtbare Text dieses Fensters gelesen (nie ein Passwortfeld) und an die KI gesendet, wenn eine Anfrage ihn braucht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de @ se lee el texto visible de esta ventana (nunca un campo de contraseña) y se envía a la IA cuando una petición lo necesita."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après @, le texte visible de cette fenêtre est lu (jamais un champ de mot de passe) et envoyé à l’IA quand une demande en a besoin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ のあと、このウインドウに見えている文字を読み取り（パスワード欄は読みません）、依頼に必要なときだけAIに送ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ 뒤에 이 윈도우에 보이는 텍스트를 읽고(암호 필드는 읽지 않음), 요청에 필요할 때 AI에 보냅니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de @, o texto visível nesta janela é lido (nunca um campo de senha) e enviado à IA quando um pedido precisa dele."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打 @ 之後會讀這個視窗裡看得到的文字（不讀密碼欄位），需要時隨請求傳給 AI。"
+          }
+        }
+      }
+    },
     "After @, this Mac reads the text you can see in the window you type in (never a password field, no screen capture). It leaves the Mac only with a request that takes it; @agent and @reply also take the Chrome page. Needs Accessibility." : {
       "comment" : "打 @ 以后，这台 Mac 会读你打字的那个窗口里看得到的文字（不读密码框，不截屏）。只有带上它的请求才把它发出去；@agent 和 @reply 也带上 Chrome 的网页。需要「辅助功能」权限。",
       "localizations" : {
@@ -7086,6 +7183,7 @@
     },
     "Agent (@agent)" : {
       "comment" : "Agent（@agent）",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7180,6 +7278,7 @@
     },
     "AI Commands" : {
       "comment" : "AI 命令",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7607,6 +7706,101 @@
         }
       }
     },
+    "AllInOneIME crashed at start several times in a row, so Chinese input is off for now; other languages still work. Update AllInOneIME, or click Retry in Settings → Common." : {
+      "comment" : "AllInOneIME 连续几次一启动就崩溃，中文输入已暂时停用，其他语言照常输入。更新 AllInOneIME，或在 设置 → 常用 里点「重试」。",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME ist mehrmals hintereinander beim Start abgestürzt, daher ist die chinesische Eingabe vorerst ausgeschaltet; andere Sprachen funktionieren weiter. Aktualisiere AllInOneIME oder klicke unter Einstellungen → Häufig auf „Erneut versuchen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME se cerró por un error varias veces seguidas al iniciarse, así que la entrada en chino está desactivada por ahora; los demás idiomas siguen funcionando. Actualiza AllInOneIME o haz clic en Reintentar en Ajustes → Frecuentes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME a planté plusieurs fois de suite au démarrage : la saisie du chinois est désactivée pour le moment, les autres langues fonctionnent toujours. Mettez à jour AllInOneIME ou cliquez sur Réessayer dans Réglages → Courants."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIMEが起動時に続けてクラッシュしたため、中国語入力を一時的にオフにしました。ほかの言語はそのまま入力できます。AllInOneIMEをアップデートするか、設定 → よく使う項目で「再試行」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME이 시작할 때 여러 번 연속으로 충돌하여 중국어 입력을 잠시 껐습니다. 다른 언어는 그대로 입력할 수 있습니다. AllInOneIME을 업데이트하거나 설정 → 자주 쓰는 항목에서 재시도를 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AllInOneIME falhou várias vezes seguidas ao iniciar, então a entrada em chinês está desativada por enquanto; os outros idiomas continuam funcionando. Atualize o AllInOneIME ou clique em Tentar Novamente em Ajustes → Frequentes."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 連續幾次一啟動就當機，中文輸入已暫時停用，其他語言照常輸入。更新 AllInOneIME，或在 設定 → 常用 裡按「重試」。"
+          }
+        }
+      }
+    },
+    "AllInOneIME crashed at start several times in a row, so Chinese input is off for now; other languages still work. Update AllInOneIME, or click Retry in Settings → Typing." : {
+      "comment" : "AllInOneIME 连续几次一启动就崩溃，中文输入已暂时停用，其他语言照常输入。更新 AllInOneIME，或在 设置 → 打字 里点「重试」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME ist mehrmals hintereinander beim Start abgestürzt, daher ist die chinesische Eingabe vorerst ausgeschaltet; andere Sprachen funktionieren weiter. Aktualisiere AllInOneIME oder klicke unter Einstellungen → Tippen auf „Erneut versuchen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME se cerró por un error varias veces seguidas al iniciarse, así que la entrada en chino está desactivada por ahora; los demás idiomas siguen funcionando. Actualiza AllInOneIME o haz clic en Reintentar en Ajustes → Escritura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME a planté plusieurs fois de suite au démarrage : la saisie du chinois est désactivée pour le moment, les autres langues fonctionnent toujours. Mettez à jour AllInOneIME ou cliquez sur Réessayer dans Réglages → Saisie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIMEが起動時に続けてクラッシュしたため、中国語入力を一時的にオフにしました。ほかの言語はそのまま入力できます。AllInOneIMEをアップデートするか、設定 → 入力で「再試行」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME이 시작할 때 여러 번 연속으로 충돌하여 중국어 입력을 잠시 껐습니다. 다른 언어는 그대로 입력할 수 있습니다. AllInOneIME을 업데이트하거나 설정 → 입력에서 재시도를 클릭하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AllInOneIME falhou várias vezes seguidas ao iniciar, então a entrada em chinês está desativada por enquanto; os outros idiomas continuam funcionando. Atualize o AllInOneIME ou clique em Tentar Novamente em Ajustes → Digitação."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AllInOneIME 連續幾次一啟動就當機，中文輸入已暫時停用，其他語言照常輸入。更新 AllInOneIME，或在 設定 → 打字 裡按「重試」。"
+          }
+        }
+      }
+    },
     "AllInOneIME is uninstalled" : {
       "comment" : "AllInOneIME 已卸载",
       "localizations" : {
@@ -7889,49 +8083,49 @@
         }
       }
     },
-    "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → About." : {
-      "comment" : "AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「关于」。",
+    "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → General." : {
+      "comment" : "AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「通用」。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME installiert Updates jetzt selbst, während du nicht tippst. Abschalten: Einstellungen → Über."
+            "value" : "AllInOneIME installiert Updates jetzt selbst, während du nicht tippst. Abschalten: Einstellungen → Allgemein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME ahora instala sus actualizaciones solo, mientras no escribes. Para desactivarlo: Ajustes → Acerca de."
+            "value" : "AllInOneIME ahora instala sus actualizaciones solo, mientras no escribes. Para desactivarlo: Ajustes → General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME installe désormais ses mises à jour tout seul, pendant que vous ne tapez pas. Pour désactiver : Réglages → À propos."
+            "value" : "AllInOneIME installe désormais ses mises à jour tout seul, pendant que vous ne tapez pas. Pour désactiver : Réglages → Général."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIMEは今後、入力していないときに自動でアップデートをインストールします。オフにするには：設定 →「情報」。"
+            "value" : "AllInOneIMEは今後、入力していないときに自動でアップデートをインストールします。オフにするには：設定 →「一般」。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME는 이제 입력하지 않을 때 업데이트를 자동으로 설치합니다. 끄려면: 설정 → 정보."
+            "value" : "AllInOneIME는 이제 입력하지 않을 때 업데이트를 자동으로 설치합니다. 끄려면: 설정 → 일반."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agora o AllInOneIME instala as atualizações sozinho, enquanto você não está digitando. Para desativar: Ajustes → Sobre."
+            "value" : "Agora o AllInOneIME instala as atualizações sozinho, enquanto você não está digitando. Para desativar: Ajustes → Geral."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 以後會在你不打字的時候自行安裝更新。想關閉：設定 →「關於」。"
+            "value" : "AllInOneIME 以後會在你不打字的時候自行安裝更新。想關閉：設定 →「一般」。"
           }
         }
       }
@@ -7983,49 +8177,49 @@
         }
       }
     },
-    "AllInOneIME updated itself to %@. Release notes: Settings → About." : {
-      "comment" : "AllInOneIME 已自动更新到 %@。更新内容：设置 →「关于」。",
+    "AllInOneIME updated itself to %@. Release notes: Settings → General." : {
+      "comment" : "AllInOneIME 已自动更新到 %@。更新内容：设置 →「通用」。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME hat sich auf %@ aktualisiert. Versionshinweise: Einstellungen → Über."
+            "value" : "AllInOneIME hat sich auf %@ aktualisiert. Versionshinweise: Einstellungen → Allgemein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME se ha actualizado solo a %@. Notas de la versión: Ajustes → Acerca de."
+            "value" : "AllInOneIME se ha actualizado solo a %@. Notas de la versión: Ajustes → General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME s’est mis à jour vers %@. Notes de version : Réglages → À propos."
+            "value" : "AllInOneIME s’est mis à jour vers %@. Notes de version : Réglages → Général."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIMEが%@に自動アップデートされました。リリースノート：設定 →「情報」。"
+            "value" : "AllInOneIMEが%@に自動アップデートされました。リリースノート：設定 →「一般」。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME가 %@(으)로 자동 업데이트되었습니다. 릴리스 노트: 설정 → 정보."
+            "value" : "AllInOneIME가 %@(으)로 자동 업데이트되었습니다. 릴리스 노트: 설정 → 일반."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O AllInOneIME se atualizou sozinho para %@. Notas da versão: Ajustes → Sobre."
+            "value" : "O AllInOneIME se atualizou sozinho para %@. Notas da versão: Ajustes → Geral."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AllInOneIME 已自動更新到 %@。版本說明：設定 →「關於」。"
+            "value" : "AllInOneIME 已自動更新到 %@。版本說明：設定 →「一般」。"
           }
         }
       }
@@ -11020,96 +11214,49 @@
         }
       }
     },
-    "Back to Commands" : {
-      "comment" : "返回命令库",
+    "Back to %@" : {
+      "comment" : "返回%@",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zurück zu Befehle"
+            "value" : "Zurück zu %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volver a Comandos"
+            "value" : "Volver a %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retour aux commandes"
+            "value" : "Retour à %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コマンドに戻る"
+            "value" : "%@に戻る"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "명령으로 돌아가기"
+            "value" : "%@(으)로 돌아가기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voltar para Comandos"
+            "value" : "Voltar para %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "返回指令"
-          }
-        }
-      }
-    },
-    "Back to More Settings" : {
-      "comment" : "返回更多设置",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zurück zu Weitere Einstellungen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volver a Más ajustes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retour aux Autres réglages"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他の設定に戻る"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "추가 설정으로 돌아가기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voltar para Mais ajustes"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回更多設定"
+            "value" : "返回%@"
           }
         }
       }
@@ -11350,6 +11497,53 @@
         }
       }
     },
+    "Bring back something you copied earlier" : {
+      "comment" : "找回之前复制的内容",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hol zurück, was du vorhin kopiert hast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recupera algo que copiaste antes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrouvez ce que vous avez copié plus tôt"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前にコピーしたものを呼び出す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전에 복사한 것을 다시 꺼내세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recupere algo que você copiou antes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找回之前拷貝的內容"
+          }
+        }
+      }
+    },
     "Browse Library…" : {
       "comment" : "浏览插件库…",
       "localizations" : {
@@ -11495,6 +11689,7 @@
     },
     "Built in, nothing to install" : {
       "comment" : "自带的命令，不用安装",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11834,43 +12029,43 @@
         }
       }
     },
-    "Can we push the deadline to" : {
+    "Can we push the deadline" : {
       "comment" : "这周五晚上我们",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Können wir den Termin auf"
+            "value" : "Können wir die Frist verschieben"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Podemos mover la entrega al"
+            "value" : "¿Podemos aplazar la entrega"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peut-on repousser la date à"
+            "value" : "Peut-on repousser l’échéance"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "金曜の夜、みんなで"
+            "value" : "締め切りを延ばして"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이번 금요일 저녁에 같이"
+            "value" : "마감을 미룰 수"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Podemos adiar o prazo para"
+            "value" : "Podemos adiar o prazo"
           }
         },
         "zh-Hant" : {
@@ -11977,6 +12172,7 @@
     },
     "Change ▾" : {
       "comment" : "更换 ▾",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12776,6 +12972,100 @@
         }
       }
     },
+    "Checked daily" : {
+      "comment" : "每天检查",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tägliche Suche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se comprueba a diario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche quotidienne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毎日確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매일 확인"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificação diária"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天檢查"
+          }
+        }
+      }
+    },
+    "Checked daily, with an anonymous install ID" : {
+      "comment" : "每天检查，附匿名安装 ID",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tägliche Suche mit anonymer Installations-ID"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se comprueba a diario, con un ID de instalación anónimo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche quotidienne, avec un identifiant d’installation anonyme"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毎日確認（匿名のインストールIDを送信）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매일 확인, 익명 설치 ID 포함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificação diária, com um ID de instalação anônimo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天檢查，附匿名安裝 ID"
+          }
+        }
+      }
+    },
     "Checking for updates…" : {
       "comment" : "正在检查更新…",
       "localizations" : {
@@ -13195,6 +13485,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇你的行話詞庫：文字檔，每行一個詞，可以附上解釋"
+          }
+        }
+      }
+    },
+    "Claude Code asks you to trust its folder first: agree in the Terminal window, then ask again" : {
+      "comment" : "Claude Code 要你先信任它的工作文件夹：在打开的终端里同意，再交代一次",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code möchte, dass du seinem Ordner zuerst vertraust: Stimme im Terminal-Fenster zu und frag dann noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code pide que primero confíes en su carpeta: acepta en la ventana de Terminal y vuelve a pedirlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code vous demande d’abord de faire confiance à son dossier : acceptez dans la fenêtre du Terminal, puis redemandez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まず Claude Code の作業フォルダを信頼してください。開いたターミナルで同意してから、もう一度頼んでください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 Claude Code의 작업 폴더를 신뢰해야 합니다. 열린 터미널에서 동의한 뒤 다시 요청하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Claude Code pede que você confie na pasta dele primeiro: aceite na janela do Terminal e peça de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 要你先信任它的工作資料夾：在打開的終端機裡同意，再交代一次"
           }
         }
       }
@@ -13907,49 +14244,49 @@
         }
       }
     },
-    "Click to see why in Settings → About." : {
-      "comment" : "点这里在 设置 →「关于」里看原因。",
+    "Click to see why in Settings → General." : {
+      "comment" : "点这里在 设置 →「通用」里看原因。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke, um unter Einstellungen → Über den Grund zu sehen."
+            "value" : "Klicke, um unter Einstellungen → Allgemein den Grund zu sehen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz clic para ver el motivo en Ajustes → Acerca de."
+            "value" : "Haz clic para ver el motivo en Ajustes → General."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez pour voir pourquoi dans Réglages → À propos."
+            "value" : "Cliquez pour voir pourquoi dans Réglages → Général."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリックすると、設定 →「情報」で理由を確認できます。"
+            "value" : "クリックすると、設定 →「一般」で理由を確認できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "클릭하면 설정 → 정보에서 이유를 볼 수 있습니다."
+            "value" : "클릭하면 설정 → 일반에서 이유를 볼 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clique para ver o motivo em Ajustes → Sobre."
+            "value" : "Clique para ver o motivo em Ajustes → Geral."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按一下以在設定 → 關於中查看原因。"
+            "value" : "按一下以在設定 → 一般中查看原因。"
           }
         }
       }
@@ -14050,6 +14387,7 @@
     },
     "Clipboard History" : {
       "comment" : "剪贴板历史",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14903,6 +15241,7 @@
     },
     "Commands" : {
       "comment" : "命令库",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15144,6 +15483,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的指令"
+          }
+        }
+      }
+    },
+    "commands.yours" : {
+      "comment" : "已有",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yours"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuyos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les vôtres"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使えるコマンド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 명령"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seus"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有"
           }
         }
       }
@@ -17037,6 +17429,59 @@
         }
       }
     },
+    "demo.magicKey.words" : {
+      "comment" : " 明天见",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Bis morgen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 明天见"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Hasta mañana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " À demain"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " また明日"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 내일 봐요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Até amanhã"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 明天見"
+          }
+        }
+      }
+    },
     "Denied: Open System Settings" : {
       "comment" : "已拒绝，去系统设置打开",
       "localizations" : {
@@ -17127,6 +17572,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開發"
+          }
+        }
+      }
+    },
+    "Dictionaries" : {
+      "comment" : "词库",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörterbücher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diccionarios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictionnaires"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辞書"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사전"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dicionários"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詞庫"
           }
         }
       }
@@ -18167,6 +18659,53 @@
         }
       }
     },
+    "Downloading the speech model" : {
+      "comment" : "正在下载语音模型",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spracherkennungsmodell wird geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando el modelo de voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement du modèle vocal"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声モデルをダウンロード中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 모델 다운로드 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixando o modelo de fala"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載語音模型"
+          }
+        }
+      }
+    },
     "Drag to reorder" : {
       "comment" : "拖动排序",
       "localizations" : {
@@ -18498,6 +19037,53 @@
         }
       }
     },
+    "Each pause sends the text near the caret, and a chat's last messages, to %@" : {
+      "comment" : "每次停顿把光标附近的文字和聊天里最近几条消息发给 %@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Pause sendet den Text beim Cursor und die letzten Nachrichten eines Chats an %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada pausa envía el texto cercano al cursor, y los últimos mensajes de un chat, a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque pause envoie le texte proche du curseur, et les derniers messages d’une discussion, à %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力が止まるたびに、カーソル付近の文とチャットの最近のメッセージを%@に送ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력을 멈출 때마다 커서 근처 텍스트와 대화의 최근 메시지를 %@에 보냅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada pausa envia o texto perto do cursor, e as últimas mensagens de uma conversa, para %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次停頓會把游標附近的文字和聊天裡最近幾則訊息傳給 %@"
+          }
+        }
+      }
+    },
     "Each pause sends up to 1,500 characters before the caret (and up to 200 after it) to %@, with sensitive information hidden as usual. " : {
       "comment" : "每次停顿会把光标前最多 1,500 字（和光标后最多 200 字）发给 %@，照常隐藏敏感信息。",
       "extractionState" : "stale",
@@ -18542,6 +19128,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每次停頓會把游標前最多 1,500 字（和游標後最多 200 字）傳給 %@，照常隱藏敏感資訊。"
+          }
+        }
+      }
+    },
+    "Each script is an @ command named after its file (weekly-report.sh → @weeklyreport); see docs/extensions.md." : {
+      "comment" : "每个脚本是一个 @ 命令，名字取自文件名（weekly-report.sh → @weeklyreport），写法见 docs/extensions.md。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Skript ist ein @-Befehl, benannt nach seiner Datei (weekly-report.sh → @weeklyreport); siehe docs/extensions.md."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada script es un comando @ con el nombre de su archivo (weekly-report.sh → @weeklyreport); consulta docs/extensions.md."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque script est une commande @ nommée d’après son fichier (weekly-report.sh → @weeklyreport) ; voir docs/extensions.md."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各スクリプトはファイル名から名付けられた @ コマンドです（weekly-report.sh → @weeklyreport）。詳しくは docs/extensions.md を参照してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "각 스크립트는 파일 이름을 딴 @ 명령입니다(weekly-report.sh → @weeklyreport). docs/extensions.md를 참고하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada script é um comando @ com o nome do seu arquivo (weekly-report.sh → @weeklyreport); veja docs/extensions.md."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每個腳本是一個 @ 指令，名字取自檔名（weekly-report.sh → @weeklyreport），寫法見 docs/extensions.md。"
           }
         }
       }
@@ -18637,6 +19270,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電子郵件簽名"
+          }
+        }
+      }
+    },
+    "Emails, phone and card numbers are covered before the AI sees them" : {
+      "comment" : "先遮住邮箱、电话、卡号，再发给 AI",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails, Telefon- und Kartennummern werden verdeckt, bevor die KI sie sieht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los correos, teléfonos y tarjetas se tapan antes de que los vea la IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mails, téléphones et numéros de carte sont masqués avant que l’IA les voie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メール、電話、カード番号はAIに渡る前に隠します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이메일, 전화, 카드 번호는 AI가 보기 전에 가려집니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mails, telefones e cartões são cobertos antes de a IA ver"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先遮住電子郵件、電話、卡號，再傳給 AI"
           }
         }
       }
@@ -19068,6 +19748,7 @@
     },
     "Example" : {
       "comment" : "示例",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19545,6 +20226,7 @@
     },
     "Feedback" : {
       "comment" : "反馈",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19592,6 +20274,7 @@
     },
     "Files" : {
       "comment" : "文件",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -21007,6 +21690,53 @@
         }
       }
     },
+    "Hi " : {
+      "comment" : "你好 ",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hallo "
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hola, "
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bonjour "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "こんにちは、"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안녕하세요 "
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oi, "
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你好 "
+          }
+        }
+      }
+    },
     "Hidden by default." : {
       "comment" : "默认会隐藏。",
       "localizations" : {
@@ -21145,6 +21875,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隱藏的詞和最近的問題"
+          }
+        }
+      }
+    },
+    "Hold fn and talk; let go, and it's text" : {
+      "comment" : "按住 fn 说话，松开成字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn halten und sprechen; loslassen, und es ist Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén fn y habla; suelta y ya es texto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez fn et parlez ; relâchez, c’est du texte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fnを押しながら話して離すと、文字になります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fn을 누른 채 말하고 놓으면 글자가 됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure fn e fale; solte e vira texto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住 fn 說話，放開就成文字"
           }
         }
       }
@@ -21576,6 +22353,53 @@
         }
       }
     },
+    "In text fields it opens AllInOneIME; elsewhere, the other app." : {
+      "comment" : "在文本框里它打开 AllInOneIME，在别处仍打开那个 App。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Textfeldern öffnet sie AllInOneIME, sonst die andere App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En campos de texto abre AllInOneIME; fuera, la otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans les champs texte, ouvre AllInOneIME ; ailleurs, l’autre app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキスト欄では AllInOneIME、ほかではその App が開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력란에서는 AllInOneIME, 다른 곳에서는 그 앱이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em campos de texto abre o AllInOneIME; fora deles, o outro app."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在文字欄位裡它打開 AllInOneIME，在別處仍打開那個 App。"
+          }
+        }
+      }
+    },
     "In these apps" : {
       "comment" : "在这些 App 里",
       "localizations" : {
@@ -21666,53 +22490,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在使用"
-          }
-        }
-      }
-    },
-    "Input and keys" : {
-      "comment" : "输入与按键",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eingabe und Tasten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrada y teclas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saisie et touches"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入力とキー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "입력과 키"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrada e teclas"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸入與按鍵"
           }
         }
       }
@@ -22567,53 +23344,6 @@
         }
       }
     },
-    "Interface and sync" : {
-      "comment" : "界面与同步",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oberfläche und Synchronisierung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interfaz y sincronización"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interface et synchronisation"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表示と同期"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "인터페이스와 동기화"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interface e sincronização"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "介面與同步"
-          }
-        }
-      }
-    },
     "It can't be chosen any more; by default each plugin or command says what goes in." : {
       "comment" : "现在不能再选它了；默认用插件或命令自己定的。",
       "localizations" : {
@@ -22992,49 +23722,49 @@
         }
       }
     },
-    "The GitHub page didn't open. Try again, or copy the report and send it another way." : {
-      "comment" : "没有打开 GitHub 页面。再试一次，或复制报告用别的方式发给我们。",
+    "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way." : {
+      "comment" : "没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die GitHub-Seite wurde nicht geöffnet. Versuche es erneut, oder kopiere den Bericht und sende ihn anders."
+            "value" : "Nicht gesendet: heute zu viele Berichte. Sende ihn morgen oder kopiere ihn und sende ihn anders."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La página de GitHub no se ha abierto. Inténtalo de nuevo, o copia el informe y envíalo de otra forma."
+            "value" : "No se ha enviado: demasiados informes hoy. Envíalo mañana, o cópialo y envíalo de otra forma."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La page GitHub ne s’est pas ouverte. Réessayez, ou copiez le rapport pour l’envoyer autrement."
+            "value" : "Non envoyé : trop de rapports aujourd’hui. Envoyez-le demain, ou copiez-le pour l’envoyer autrement."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GitHubのページを開けませんでした。もう一度試すか、レポートをコピーして別の方法で送ってください。"
+            "value" : "送信できませんでした。今日はレポートが多すぎます。明日送るか、コピーして別の方法で送ってください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GitHub 페이지가 열리지 않았습니다. 다시 시도하거나 보고서를 복사해 다른 방법으로 보내세요."
+            "value" : "전송되지 않았습니다. 오늘 보고서가 너무 많습니다. 내일 보내거나 복사해 다른 방법으로 보내세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A página do GitHub não abriu. Tente de novo, ou copie o relatório e envie de outra forma."
+            "value" : "Não foi enviado: relatórios demais hoje. Envie amanhã, ou copie o relatório e envie de outra forma."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有打開 GitHub 頁面。再試一次，或拷貝報告用其他方式傳送給我們。"
+            "value" : "沒有傳送成功：今天收到的報告太多了。請明天再傳送，或拷貝報告用其他方式傳送給我們。"
           }
         }
       }
@@ -23082,53 +23812,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有傳送成功。檢查網路後再試，或拷貝報告用其他方式傳送給我們。"
-          }
-        }
-      }
-    },
-    "It wasn't sent: too many reports today. Send it tomorrow, or copy the report and send it another way." : {
-      "comment" : "没有发出去：今天收到的报告太多了。请明天再发，或复制报告用别的方式发给我们。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht gesendet: heute zu viele Berichte. Sende ihn morgen oder kopiere ihn und sende ihn anders."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha enviado: demasiados informes hoy. Envíalo mañana, o cópialo y envíalo de otra forma."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non envoyé : trop de rapports aujourd’hui. Envoyez-le demain, ou copiez-le pour l’envoyer autrement."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信できませんでした。今日はレポートが多すぎます。明日送るか、コピーして別の方法で送ってください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "전송되지 않았습니다. 오늘 보고서가 너무 많습니다. 내일 보내거나 복사해 다른 방법으로 보내세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi enviado: relatórios demais hoje. Envie amanhã, ou copie o relatório e envie de outra forma."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有傳送成功：今天收到的報告太多了。請明天再傳送，或拷貝報告用其他方式傳送給我們。"
           }
         }
       }
@@ -23790,6 +24473,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保留最近 %@ 條"
+          }
+        }
+      }
+    },
+    "Kept on this Mac only" : {
+      "comment" : "只存在这台 Mac 上",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur auf diesem Mac gespeichert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se guarda en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardé sur ce Mac seulement"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacにだけ保存されます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에만 보관됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado só neste Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只存在這台 Mac 上"
           }
         }
       }
@@ -25144,6 +25874,53 @@
         }
       }
     },
+    "macOS also switches the input source on fn. In System Settings → Keyboard, set it to “Do Nothing”." : {
+      "comment" : "macOS 按 fn 也会切换输入法。请到 系统设置 → 键盘，把它改成「不执行任何操作」。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS wechselt mit fn auch die Eingabequelle. Wähle dafür unter Systemeinstellungen → Tastatur „Keine Aktion“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS también cambia la fuente de entrada con fn. En Ajustes del Sistema → Teclado, elige “No hacer nada”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS change aussi de source d’entrée avec fn. Dans Réglages Système → Clavier, choisissez « Ne rien faire »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSもfnで入力ソースを切り替えます。システム設定 → キーボードで「何もしない」にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS도 fn으로 입력 소스를 바꿉니다. 시스템 설정 → 키보드에서 “안 함”으로 바꾸세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS também troca a fonte de entrada com fn. Em Ajustes do Sistema → Teclado, escolha “Não Fazer Nada”."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 按 fn 也會切換輸入方式。請到 系統設定 → 鍵盤，把它改成「不執行任何動作」。"
+          }
+        }
+      }
+    },
     "Magic key: " : {
       "comment" : "魔法键：",
       "extractionState" : "stale",
@@ -25476,6 +26253,53 @@
         }
       }
     },
+    "Model and Connection" : {
+      "comment" : "模型和连接",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell und Verbindung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo y conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle et connexion"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルと接続"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모델과 연결"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo e conexão"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型和連線"
+          }
+        }
+      }
+    },
     "Model ID" : {
       "comment" : "模型 ID",
       "localizations" : {
@@ -25759,49 +26583,49 @@
         }
       }
     },
-    "More Settings" : {
-      "comment" : "更多设置",
+    "More settings for %@" : {
+      "comment" : "%@的更多设置",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weitere Einstellungen"
+            "value" : "Weitere Einstellungen für „%@“"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Más ajustes"
+            "value" : "Más ajustes de %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autres réglages"
+            "value" : "Autres réglages : %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "その他の設定"
+            "value" : "%@のその他の設定"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "추가 설정"
+            "value" : "%@ 추가 설정"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mais ajustes"
+            "value" : "Mais ajustes de %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更多設定"
+            "value" : "%@的更多設定"
           }
         }
       }
@@ -26608,6 +27432,53 @@
         }
       }
     },
+    "Needs an fn key that macOS sees; some external keyboards don't send it. If another app also listens for fn (WeChat does by default), both record: turn its shortcut off." : {
+      "comment" : "需要 macOS 收得到的 fn 键，有些外接键盘不把它发给 Mac。微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braucht eine fn-Taste, die macOS erkennt; manche externen Tastaturen senden sie nicht. Wenn eine andere App auch auf fn hört (WeChat standardmäßig), nehmen beide auf: Schalte dort den Kurzbefehl aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita una tecla fn que macOS detecte; algunos teclados externos no la envían. Si otra app también escucha fn (WeChat lo hace por omisión), graban las dos: desactiva su atajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite une touche fn que macOS reçoit ; certains claviers externes ne l’envoient pas. Si une autre app écoute aussi fn (WeChat le fait par défaut), les deux enregistrent : désactivez son raccourci."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSが認識できるfnキーが必要です。外付けキーボードにはfnを送らないものがあります。ほかのアプリもfnを監視していると（WeChatは初期設定でそうです）両方で録音されます。そのアプリでショートカットをオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 인식하는 fn 키가 필요합니다. 일부 외장 키보드는 fn을 보내지 않습니다. 다른 앱도 fn을 감지하면(WeChat은 기본으로 그렇습니다) 양쪽에서 녹음됩니다. 그 앱에서 단축키를 끄세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precisa de uma tecla fn que o macOS reconheça; alguns teclados externos não a enviam. Se outro app também detecta fn (o WeChat faz isso por padrão), os dois gravam: desative o atalho dele."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要 macOS 收得到的 fn 鍵，有些外接鍵盤不把它傳給 Mac。微信等 App 也在聽 fn 時會一起錄音：在那個 App 裡關掉它的快速鍵。"
+          }
+        }
+      }
+    },
     "Needs attention" : {
       "comment" : "需要处理",
       "localizations" : {
@@ -27178,6 +28049,7 @@
     },
     "No commands of your own yet: make one, and use it like the built-in ones." : {
       "comment" : "还没有自己的命令：写一个，就能像自带的一样用。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28544,6 +29416,53 @@
         }
       }
     },
+    "Not checked automatically" : {
+      "comment" : "不自动检查",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine automatische Suche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se comprueba automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de recherche automatique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動では確認しません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 확인하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem verificação automática"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不自動檢查"
+          }
+        }
+      }
+    },
     "not checked yet" : {
       "comment" : "还没检查过",
       "localizations" : {
@@ -28964,6 +29883,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒在記錄：macOS 每次讀剪貼簿都要問。在「隱私權與安全性」→「從其他App貼上」裡把 AllInOneIME 設成「允許」；還沒列出它的話，先在輸入框裡按一次 %@，macOS 問的時候允許。"
+          }
+        }
+      }
+    },
+    "Not recording: pasting isn't allowed yet" : {
+      "comment" : "没在记录：还没允许粘贴",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichnet nicht auf: Einsetzen ist noch nicht erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guarda: pegar aún no está permitido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est gardé : le collage n’est pas encore autorisé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録していません：ペーストがまだ許可されていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기록 안 함: 붙여넣기가 아직 허용되지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não está guardando: colar ainda não foi permitido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒在記錄：還沒允許貼上"
           }
         }
       }
@@ -29391,6 +30357,53 @@
         }
       }
     },
+    "Nothing else is sent; it only counts installs." : {
+      "comment" : "不含其他信息，只用来统计安装数。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonst wird nichts gesendet; sie zählt nur Installationen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envía nada más; solo cuenta instalaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien d’autre n’est envoyé ; il sert seulement à compter les installations."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかには何も送らず、インストール数を数えるだけです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 것은 보내지 않으며 설치 수를 세는 데만 씁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada mais é enviado; ele só conta instalações."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不含其他資訊，只用來統計安裝數。"
+          }
+        }
+      }
+    },
     "Nothing found for “%@”" : {
       "comment" : "没有找到「%@」",
       "localizations" : {
@@ -29440,6 +30453,7 @@
     },
     "Nothing is sent until you click Submit on GitHub" : {
       "comment" : "在 GitHub 上点「Submit」之前，什么都不会发送",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30236,6 +31250,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安裝後可以在這裡試用。"
+          }
+        }
+      }
+    },
+    "Once set to “Do Nothing”, the fn (🌐) key no longer switches input sources: ⌃Space does (Keyboard Shortcuts… → Input Sources → “Select the previous input source”)." : {
+      "comment" : "改成「不执行任何操作」以后，fn（🌐）键不再切换输入法，改用 ⌃空格 切换（键盘快捷键… → 输入法 →「选择上一个输入法」）。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit „Keine Aktion“ wechselt die fn-Taste (🌐) nicht mehr die Eingabequelle: Das macht ⌃Leertaste (Tastaturkurzbefehle … → Eingabequellen → „Vorherige Eingabequelle auswählen“)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con “No hacer nada”, la tecla fn (🌐) ya no cambia la fuente de entrada: lo hace ⌃Espacio (Funciones rápidas de teclado… → Fuentes de entrada → “Seleccionar la fuente de entrada anterior”)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec « Ne rien faire », la touche fn (🌐) ne change plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「何もしない」にすると、fn（🌐）キーでは入力ソースが切り替わらなくなるので、⌃スペースで切り替えます（キーボードショートカット… → 入力ソース → 「前の入力ソースを選択」）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“안 함”으로 바꾸면 fn(🌐) 키로는 더 이상 입력 소스가 바뀌지 않으니 ⌃스페이스로 바꾸세요(키보드 단축키… → 입력 소스 → “이전 입력 소스 선택”)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com “Não Fazer Nada”, a tecla fn (🌐) deixa de trocar a fonte de entrada: ⌃Espaço faz isso (Atalhos de Teclado… → Fontes de Entrada → “Selecionar a fonte de entrada anterior”)."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成「不執行任何動作」以後，fn（🌐）鍵不再切換輸入方式，改用 ⌃空白鍵 切換（鍵盤快速鍵… → 輸入方式 →「選擇上一個輸入方式」）。"
           }
         }
       }
@@ -31655,53 +32716,6 @@
         }
       }
     },
-    "Opens Settings → About" : {
-      "comment" : "打开设置里的「关于」",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet Einstellungen → Über"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Ajustes → Acerca de"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre Réglages → À propos"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定 →「情報」を開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정 → 정보 열기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Ajustes → Sobre"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開設定 → 關於"
-          }
-        }
-      }
-    },
     "Opens Settings → Commands" : {
       "comment" : "打开设置里的「命令」",
       "localizations" : {
@@ -31793,6 +32807,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開設定 → 自訂指令"
+          }
+        }
+      }
+    },
+    "Opens Settings → General" : {
+      "comment" : "打开设置里的「通用」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Einstellungen → Allgemein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Ajustes → General"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre Réglages → Général"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定 →「一般」を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설정 → 일반 열기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Ajustes → Geral"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開設定 → 一般"
           }
         }
       }
@@ -32331,6 +33392,7 @@
     },
     "Part of AllInOneIME" : {
       "comment" : "AllInOneIME 的一部分",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32661,8 +33723,56 @@
         }
       }
     },
+    "Pause, and the rest of the sentence shows in violet after the caret; Tab takes it" : {
+      "comment" : "停一下，光标后出现浅紫色的字，按 Tab 接受",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz innehalten: Der Rest des Satzes erscheint violett hinter der Einfügemarke, Tab übernimmt ihn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una pausa y el resto de la frase aparece en violeta tras el cursor; Tab lo acepta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquez une pause : la suite de la phrase s’affiche en violet après le curseur, Tab l’accepte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し手を止めると、文の続きがカーソルの後ろに薄紫色で出ます。Tab で採用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 멈추면 문장의 나머지가 커서 뒤에 연보라색으로 나오고, Tab으로 수락합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça uma pausa e o resto da frase aparece em violeta após o cursor; Tab aceita"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停一下，游標後出現淺紫色的字，按 Tab 接受"
+          }
+        }
+      }
+    },
     "Pause, then press Tab to take it" : {
       "comment" : "停一下，按 Tab 接受灰字",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32704,6 +33814,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停一下，按 Tab 接受灰字"
+          }
+        }
+      }
+    },
+    "Pause, then press Tab to take the violet text" : {
+      "comment" : "停一下，按 Tab 接受浅紫色的字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz innehalten, dann den violetten Text mit Tab übernehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una pausa y pulsa Tab para aceptar el texto violeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquez une pause, puis appuyez sur Tab pour accepter le texte violet"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し手を止めて、Tab で薄紫色の文字を採用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠시 멈춘 다음 Tab을 눌러 연보라색 글자를 수락하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça uma pausa e pressione Tab para aceitar o texto violeta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停一下，按 Tab 接受淺紫色的字"
           }
         }
       }
@@ -34568,6 +35725,53 @@
         }
       }
     },
+    "Press %@, then say what you want" : {
+      "comment" : "按 %@，说你想做什么",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke %@ und sag, was du willst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ y di lo que quieres"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur %@, puis dites ce que vous voulez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を押して、したいことを書く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@를 누르고 원하는 것을 쓰세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione %@ e diga o que quer"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 %@，說你想做什麼"
+          }
+        }
+      }
+    },
     "Press a character…" : {
       "comment" : "按下一个字符…",
       "extractionState" : "stale",
@@ -34660,6 +35864,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按下按鍵⋯"
+          }
+        }
+      }
+    },
+    "Press a symbol or a key combination…" : {
+      "comment" : "按一个符号或组合键…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol oder Tastenkombination …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa un símbolo o una combinación…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbole ou combinaison de touches…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記号またはキーの組み合わせを押してください…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기호나 키 조합을 누르세요…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione símbolo ou combinação…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一個符號或組合鍵…"
           }
         }
       }
@@ -34849,53 +36100,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 Ctrl+空白鍵 切換到它。在任意輸入框按 %@，後面想說什麼就打什麼，再從列出的事裡選一個，Return 執行。第一次用時登入 AllInOneIME Cloud（每天 200 次免費）；在支援 Apple Intelligence 的 Mac 上也可以用它，不用帳號。"
-          }
-        }
-      }
-    },
-    "Press a symbol or a key combination…" : {
-      "comment" : "按一个符号或组合键…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Symbol oder Tastenkombination …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulsa un símbolo o una combinación…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Symbole ou combinaison de touches…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記号またはキーの組み合わせを押してください…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "기호나 키 조합을 누르세요…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pressione símbolo ou combinação…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按一個符號或組合鍵…"
           }
         }
       }
@@ -35701,6 +36905,53 @@
         }
       }
     },
+    "Recognized on this Mac, never uploaded" : {
+      "comment" : "在这台 Mac 上识别，不上传",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac erkannt, nie hochgeladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconoce en este Mac, nunca se sube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnu sur ce Mac, jamais envoyé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMac上で認識され、アップロードされません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에서 인식하며 업로드하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconhecido neste Mac, nunca enviado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台 Mac 上辨識，絕不上傳"
+          }
+        }
+      }
+    },
     "Recognizes formatted values like emails, numbers and keys; it can't recognize names or addresses, so add the names to hide as your own words." : {
       "comment" : "能认出有固定格式的内容，比如邮箱、号码和密钥；认不出人名和地址，要隐藏的名字请加到上面的词里。",
       "extractionState" : "stale",
@@ -36365,6 +37616,7 @@
     },
     "Remembered and Learned" : {
       "comment" : "记住和学习",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -37978,6 +39230,53 @@
         }
       }
     },
+    "Reply to " : {
+      "comment" : "回复 ",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antworte an "
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde a "
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponds à "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返信先："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "답장: "
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responda a "
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回覆 "
+          }
+        }
+      }
+    },
     "Report an issue" : {
       "comment" : "报告问题",
       "localizations" : {
@@ -39538,100 +40837,6 @@
         }
       }
     },
-    "Say what to change" : {
-      "comment" : "想改什么，直接说",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sag, was du ändern möchtest"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di qué quieres cambiar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites ce qu’il faut changer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変えたいことをそのまま入力"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "바꿀 내용을 그대로 말하세요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diga o que mudar"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想改什麼，直接說"
-          }
-        }
-      }
-    },
-    "Say what to change, e.g. translate into English and Japanese, candidates in a column" : {
-      "comment" : "想改什么，直接说，例如：翻译成英文和日语，候选竖排",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sag, was du ändern möchtest, z. B. ins Englische und Japanische übersetzen, Kandidaten untereinander"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di qué quieres cambiar, p. ej. traducir al inglés y al japonés, candidatos en columna"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites ce qu’il faut changer, p. ex. traduire en anglais et en japonais, candidats en colonne"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "変えたいことをそのまま入力。例：英語と日本語に翻訳、候補を縦に並べる"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "바꿀 내용을 그대로 말하세요. 예: 영어와 일본어로 번역, 후보를 세로로"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diga o que mudar, por exemplo: traduzir para inglês e japonês, candidatos em coluna"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想改什麼，直接說，例如：翻譯成英文和日文，候選直排"
-          }
-        }
-      }
-    },
     "Screenshot copied: press ⌘V on the GitHub page (it replaces the clipboard)" : {
       "comment" : "截图已复制：在 GitHub 页面上按 ⌘V（会替换剪贴板）",
       "extractionState" : "stale",
@@ -39727,6 +40932,53 @@
         }
       }
     },
+    "Scripts, Sources and Suggestions" : {
+      "comment" : "脚本、来源和建议",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skripte, Quellen und Vorschläge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scripts, fuentes y sugerencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scripts, sources et suggestions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリプト、ソース、候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스크립트, 소스, 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scripts, fontes e sugestões"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令碼、來源和建議"
+          }
+        }
+      }
+    },
     "Search commands" : {
       "comment" : "搜索命令",
       "localizations" : {
@@ -39770,6 +41022,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋指令"
+          }
+        }
+      }
+    },
+    "Search or say a change" : {
+      "comment" : "搜索，或说想改什么",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchen oder Änderung nennen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca o di qué cambiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher ou demander"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索、または変更内容を入力"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색하거나 바꿀 내용 입력"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busque ou diga o que mudar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋，或說想改什麼"
           }
         }
       }
@@ -39818,53 +41117,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋外掛"
-          }
-        }
-      }
-    },
-    "Search settings…" : {
-      "comment" : "搜索设置…",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen durchsuchen …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar ajustes…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher un réglage…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定を検索…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정 검색…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pesquisar ajustes…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜尋設定⋯"
           }
         }
       }
@@ -40053,6 +41305,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用 Google 搜尋"
+          }
+        }
+      }
+    },
+    "See you downstairs in ten." : {
+      "comment" : "十分钟后楼下见。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In zehn Minuten unten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nos vemos abajo en diez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On se voit en bas dans dix minutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10分後に下で会いましょう。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10분 뒤에 아래에서 봐요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te vejo lá embaixo em dez."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "十分鐘後樓下見。"
           }
         }
       }
@@ -40482,6 +41781,53 @@
         }
       }
     },
+    "Sent to the AI" : {
+      "comment" : "发给 AI 的",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An die KI gesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que se envía a la IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyé à l’IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIに送る内容"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI에 보내는 내용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado à IA"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "傳給 AI 的"
+          }
+        }
+      }
+    },
     "Set for an app in an earlier version and still used; Remove clears them for that app." : {
       "comment" : "在以前的版本里按 App 设的，仍然生效；「移除」清掉那个 App 的这些设置。",
       "localizations" : {
@@ -40725,6 +42071,7 @@
     },
     "settings.typing" : {
       "comment" : "打字",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40772,6 +42119,112 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打字"
+          }
+        }
+      }
+    },
+    "settingsPage.advanced" : {
+      "comment" : "高级",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweitert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avanzado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avancé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詳細"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "고급"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avançado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進階"
+          }
+        }
+      }
+    },
+    "settingsPage.commands" : {
+      "comment" : "命令",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Befehle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commands"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commandes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンド"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명령"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comandos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令"
           }
         }
       }
@@ -40825,6 +42278,112 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "筆記"
+          }
+        }
+      }
+    },
+    "settingsPage.typing" : {
+      "comment" : "打字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escritura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "입력"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digitação"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打字"
+          }
+        }
+      }
+    },
+    "settingsPage.version" : {
+      "comment" : "版本",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "版本"
           }
         }
       }
@@ -41158,6 +42717,53 @@
         }
       }
     },
+    "Show icons only" : {
+      "comment" : "只显示图标",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Symbole zeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar solo iconos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher uniquement les icônes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイコンのみを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아이콘만 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar só os ícones"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只顯示圖示"
+          }
+        }
+      }
+    },
     "Show less ▴" : {
       "comment" : "收起 ▴",
       "localizations" : {
@@ -41248,6 +42854,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示 macOS 替代文字"
+          }
+        }
+      }
+    },
+    "Show names" : {
+      "comment" : "显示名称",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen zeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar nombres"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les noms"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이름 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar os nomes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示名稱"
           }
         }
       }
@@ -41389,6 +43042,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "雙拼方案"
+          }
+        }
+      }
+    },
+    "Sign in first" : {
+      "comment" : "要先登录",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuerst anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous d’abord"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にサインインが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 로그인하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie a sessão primeiro"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要先登入"
           }
         }
       }
@@ -41906,6 +43606,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "軟體更新"
+          }
+        }
+      }
+    },
+    "Something wrong?" : {
+      "comment" : "哪里不对？",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmt etwas nicht?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Algo va mal?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un problème ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "うまく動かないとき"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문제가 있나요?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo errado?"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪裡不對？"
           }
         }
       }
@@ -43905,6 +45652,53 @@
         }
       }
     },
+    "The %@ language pack is off for now" : {
+      "comment" : "%@语言包已暂时停用",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachpaket für %@ ist vorerst ausgeschaltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete de idioma %@ está desactivado por ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pack de langue %@ est désactivé pour le moment"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の言語パックは一時的にオフになっています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 언어 팩이 잠시 꺼져 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote de idioma %@ está desativado por enquanto"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@語言套件已暫時停用"
+          }
+        }
+      }
+    },
     "The %@ language pack wasn't updated" : {
       "comment" : "%@语言包没有更新成功",
       "localizations" : {
@@ -44660,6 +46454,53 @@
         }
       }
     },
+    "The GitHub page didn't open. Try again, or copy the report and send it another way." : {
+      "comment" : "没有打开 GitHub 页面。再试一次，或复制报告用别的方式发给我们。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die GitHub-Seite wurde nicht geöffnet. Versuche es erneut, oder kopiere den Bericht und sende ihn anders."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página de GitHub no se ha abierto. Inténtalo de nuevo, o copia el informe y envíalo de otra forma."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page GitHub ne s’est pas ouverte. Réessayez, ou copiez le rapport pour l’envoyer autrement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHubのページを開けませんでした。もう一度試すか、レポートをコピーして別の方法で送ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 페이지가 열리지 않았습니다. 다시 시도하거나 보고서를 복사해 다른 방법으로 보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A página do GitHub não abriu. Tente de novo, ou copie o relatório e envie de outra forma."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有打開 GitHub 頁面。再試一次，或拷貝報告用其他方式傳送給我們。"
+          }
+        }
+      }
+    },
     "The input method goes into ~/Library/Input Methods and \"AllInOneIME Settings\" into ~/Applications, and AllInOneIME is added to your input sources. For this user only; no administrator password needed." : {
       "comment" : "输入法装到 ~/Library/Input Methods，「AllInOneIME 设置」装到 ~/Applications，并把 AllInOneIME 加进你的输入法列表。只装给当前用户，不需要管理员密码。",
       "localizations" : {
@@ -44991,6 +46832,7 @@
     },
     "The library has no plugins for this version yet." : {
       "comment" : "插件库里暂时没有这个版本能用的插件。",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45032,6 +46874,100 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外掛庫中還沒有適用於這個版本的外掛。"
+          }
+        }
+      }
+    },
+    "The meeting moved to 3" : {
+      "comment" : "会议改到三点",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting auf 15 Uhr verschoben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La reunión pasa a las 3"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunion décalée à 15 h"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会議は3時に変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "회의가 3시로 변경됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A reunião mudou para as 15h"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會議改到三點"
+          }
+        }
+      }
+    },
+    "The microphone isn't allowed yet" : {
+      "comment" : "还不能用麦克风",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Mikrofon ist noch nicht erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El micrófono aún no está permitido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le micro n’est pas encore autorisé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マイクがまだ許可されていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마이크가 아직 허용되지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O microfone ainda não foi permitido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還不能使用麥克風"
           }
         }
       }
@@ -47444,6 +49380,7 @@
     },
     "Troubleshoot…" : {
       "comment" : "排查问题…",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48051,6 +49988,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入 @ 加名稱使用。預設的也可以修改名稱和提示詞，移除後還能加回來。"
+          }
+        }
+      }
+    },
+    "Type @, then say what you want" : {
+      "comment" : "打 @，说你想做什么",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe @ und sag, was du willst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe @ y di lo que quieres"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez @, puis dites ce que vous voulez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@ を打って、したいことを書く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@를 입력하고 원하는 것을 쓰세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite @ e diga o que quer"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打 @，說你想做什麼"
           }
         }
       }
@@ -49046,6 +51030,53 @@
         }
       }
     },
+    "Update didn't finish" : {
+      "comment" : "更新没有成功",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update nicht abgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La actualización no terminó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour non terminée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートが完了しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트를 완료하지 못함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A atualização não terminou"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新沒有成功"
+          }
+        }
+      }
+    },
     "Update now to get the latest fixes." : {
       "comment" : "现在更新，获得最新的修正。",
       "localizations" : {
@@ -49330,6 +51361,7 @@
     },
     "Updates" : {
       "comment" : "更新",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49424,6 +51456,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連線到 %@"
+          }
+        }
+      }
+    },
+    "Updating…" : {
+      "comment" : "正在更新…",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird aktualisiert …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデート中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizando…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新⋯"
           }
         }
       }
@@ -49999,6 +52078,53 @@
         }
       }
     },
+    "Voice typing" : {
+      "comment" : "语音输入",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spracheingabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escritura por voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisie vocale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声入力"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "음성 입력"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digitação por voz"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語音輸入"
+          }
+        }
+      }
+    },
     "Waiting for iCloud…: removed once settings.json is downloaded." : {
       "comment" : "正在等 iCloud…：settings.json 下载下来后就移除。",
       "extractionState" : "stale",
@@ -50141,55 +52267,56 @@
         }
       }
     },
-    "What Goes to allinoneime.com" : {
-      "comment" : "发给 allinoneime.com 的内容",
+    "What %@ does" : {
+      "comment" : "%@是做什么的",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Was an allinoneime.com geht"
+            "value" : "Was „%@“ macht"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que se envía a allinoneime.com"
+            "value" : "Qué hace %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce qui est envoyé à allinoneime.com"
+            "value" : "À quoi sert %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "allinoneime.comに送信される内容"
+            "value" : "%@の説明"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "allinoneime.com으로 보내는 내용"
+            "value" : "%@ 설명"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Que Vai para allinoneime.com"
+            "value" : "O que %@ faz"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "傳送給 allinoneime.com 的內容"
+            "value" : "%@是做什麼的"
           }
         }
       }
     },
     "What Goes to the AI" : {
       "comment" : "发给 AI 的内容",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50331,6 +52458,54 @@
         }
       }
     },
+    "What the AI sees" : {
+      "comment" : "AI 看到的",
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was die KI sieht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que ve la IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que voit l’IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIに見える内容"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 보는 내용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que a IA vê"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 看到的"
+          }
+        }
+      }
+    },
     "What to change" : {
       "comment" : "想怎么改",
       "extractionState" : "stale",
@@ -50426,6 +52601,100 @@
         }
       }
     },
+    "What went wrong? A sentence or two, in any language (optional)" : {
+      "comment" : "哪里不对？写一两句，什么语言都行（可不填）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ging schief? Ein, zwei Sätze, in beliebiger Sprache (optional)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué falló? Una o dos frases, en cualquier idioma (opcional)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qu’est-ce qui n’a pas marché ? Une phrase ou deux, dans n’importe quelle langue (facultatif)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何が起きましたか？ 一、二文で、どの言語でも（任意）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "무엇이 잘못됐나요? 한두 문장, 어떤 언어로든 (선택 사항)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que deu errado? Uma ou duas frases, em qualquer idioma (opcional)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪裡不對？寫一兩句，什麼語言都行（可不填）"
+          }
+        }
+      }
+    },
+    "What you get back" : {
+      "comment" : "放回你这里的",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du zurückbekommst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que recibes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous recevez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手元に戻る内容"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "돌려받는 내용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que você recebe"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放回你這裡的"
+          }
+        }
+      }
+    },
     "What you type after @%@ goes to %@" : {
       "comment" : "@%@ 后面输入的内容会发到 %@",
       "localizations" : {
@@ -50469,6 +52738,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "@%@ 後面輸入的內容會傳送到 %@"
+          }
+        }
+      }
+    },
+    "What you write" : {
+      "comment" : "你写的",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du schreibst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que escribes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous écrivez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "入力した文"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 쓴 글"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que você escreve"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你寫的"
           }
         }
       }
@@ -50944,6 +53260,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有「輔助使用」權限，AllInOneIME 沒辦法替你在這裡打字：範例只會填進欄位裡，不會列出能做的事。可以自己打 %@ 和想說的話，或者在 系統設定 → 隱私權與安全性 → 輔助使用 裡允許 AllInOneIME。"
+          }
+        }
+      }
+    },
+    "Without Accessibility, it opens the other app in text fields too." : {
+      "comment" : "没有「辅助功能」权限，在文本框里它也打开那个 App。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Bedienungshilfen geht auch in Textfeldern die andere App auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin Accesibilidad, también abre la otra app en campos de texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans Accessibilité, ouvre aussi l’autre app dans les champs texte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティがないと、テキスト欄でもその App が開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "손쉬운 사용 권한이 없으면 입력란에서도 그 앱이 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem Acessibilidade, abre o outro app também nos campos de texto."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有「輔助使用」權限，在文字欄位裡它也打開那個 App。"
           }
         }
       }
@@ -51797,241 +54160,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "智譜 GLM"
-          }
-        }
-      }
-    },
-    "Show icons only" : {
-      "comment" : "只显示图标",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Symbole zeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar solo iconos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher uniquement les icônes"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アイコンのみを表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아이콘만 보기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar só os ícones"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只顯示圖示"
-          }
-        }
-      }
-    },
-    "Show names" : {
-      "comment" : "显示名称",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Namen zeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar nombres"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher les noms"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "名前を表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이름 보기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar os nomes"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示名稱"
-          }
-        }
-      }
-    },
-    "The %@ language pack is off for now" : {
-      "comment" : "%@语言包已暂时停用",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Sprachpaket für %@ ist vorerst ausgeschaltet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El paquete de idioma %@ está desactivado por ahora"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le pack de langue %@ est désactivé pour le moment"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@の言語パックは一時的にオフになっています"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 언어 팩이 잠시 꺼져 있습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O pacote de idioma %@ está desativado por enquanto"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@語言套件已暫時停用"
-          }
-        }
-      }
-    },
-    "AllInOneIME crashed at start several times in a row, so Chinese input is off for now; other languages still work. Update AllInOneIME, or click Retry in Settings → Common." : {
-      "comment" : "AllInOneIME 连续几次一启动就崩溃，中文输入已暂时停用，其他语言照常输入。更新 AllInOneIME，或在 设置 → 常用 里点「重试」。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIME ist mehrmals hintereinander beim Start abgestürzt, daher ist die chinesische Eingabe vorerst ausgeschaltet; andere Sprachen funktionieren weiter. Aktualisiere AllInOneIME oder klicke unter Einstellungen → Häufig auf „Erneut versuchen“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIME se cerró por un error varias veces seguidas al iniciarse, así que la entrada en chino está desactivada por ahora; los demás idiomas siguen funcionando. Actualiza AllInOneIME o haz clic en Reintentar en Ajustes → Frecuentes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIME a planté plusieurs fois de suite au démarrage : la saisie du chinois est désactivée pour le moment, les autres langues fonctionnent toujours. Mettez à jour AllInOneIME ou cliquez sur Réessayer dans Réglages → Courants."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIMEが起動時に続けてクラッシュしたため、中国語入力を一時的にオフにしました。ほかの言語はそのまま入力できます。AllInOneIMEをアップデートするか、設定 → よく使う項目で「再試行」をクリックしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIME이 시작할 때 여러 번 연속으로 충돌하여 중국어 입력을 잠시 껐습니다. 다른 언어는 그대로 입력할 수 있습니다. AllInOneIME을 업데이트하거나 설정 → 자주 쓰는 항목에서 재시도를 클릭하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O AllInOneIME falhou várias vezes seguidas ao iniciar, então a entrada em chinês está desativada por enquanto; os outros idiomas continuam funcionando. Atualize o AllInOneIME ou clique em Tentar Novamente em Ajustes → Frequentes."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AllInOneIME 連續幾次一啟動就當機，中文輸入已暫時停用，其他語言照常輸入。更新 AllInOneIME，或在 設定 → 常用 裡按「重試」。"
-          }
-        }
-      }
-    },
-    " (off for now)" : {
-      "comment" : "（暂时停用）",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (vorerst ausgeschaltet)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (desactivado por ahora)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (désactivé pour le moment)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（一時的にオフ）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (잠시 꺼짐)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (desativado por enquanto)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（暫時停用）"
           }
         }
       }

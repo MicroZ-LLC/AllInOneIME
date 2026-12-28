@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import SwiftUI
 
 struct CommandStageFrame<Actions: View, Right: View, Facts: View>: View {
@@ -10,31 +11,31 @@ struct CommandStageFrame<Actions: View, Right: View, Facts: View>: View {
     @ViewBuilder let right: Right
     @ViewBuilder let facts: Facts
 
-    private var padding: CGFloat { compact ? 12 : 18 }
-
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(alignment: .top, spacing: compact ? 16 : 24) {
-                who.frame(width: compact ? 124 : 140, alignment: .leading).frame(maxHeight: .infinity, alignment: .top)
-                right.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 16) {
+                LightTile(icon, size: compact ? 44 : 56)
+                VStack(alignment: .leading, spacing: 8) {
+                    heading
+                    right.frame(maxWidth: .infinity, alignment: .topLeading)
+                }
             }
-            .padding(padding)
-            .frame(height: compact ? 184 : 224)
-            Divider().padding(.horizontal, 12)
-            facts.padding(.horizontal, padding).padding(.vertical, compact ? 6 : 9)
+            if Facts.self != EmptyView.self { facts }
         }
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: compact ? 132 : 150, alignment: .topLeading)
+        .blockGround(lit: true)
     }
 
-    private var who: some View {
-        VStack(alignment: .leading, spacing: compact ? 2 : 4) {
-            LightTile(icon, size: compact ? 40 : 56).padding(.bottom, 2)
-            Text(title).font(compact ? .headline : .title3.bold()).lineLimit(2).help(title)
+    private var heading: some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: compact ? 16 : 19, weight: .semibold)).lineLimit(1).help(title)
             let below = CommandTileLook.nameBelow(name, title: title)
             if !below.isEmpty { Text(below).foregroundStyle(Color.quietText).lineLimit(1).help(below) }
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: compact ? 4 : 6) { actions }
+            Spacer(minLength: 8)
+            HStack(spacing: 6) { actions }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.regular).fixedSize()
         }
+        .frame(minHeight: 24)
     }
 }
 
@@ -46,8 +47,7 @@ struct StageMainButton: View {
     init(_ title: String, of subject: String, action: @escaping () -> Void) { (self.title, self.subject, self.action) = (title, subject, action) }
 
     var body: some View {
-        Button(action: action) { Text(title).padding(.horizontal, 6) }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+        Button(title, action: action).buttonStyle(.borderedProminent)
             .accessibilityLabel(title + " " + subject)
     }
 }
@@ -86,7 +86,7 @@ struct StageSummary: View {
 
     init(_ text: String) { self.text = text }
 
-    var body: some View { Text(text).font(.title3).fixedSize(horizontal: false, vertical: true) }
+    var body: some View { Text(text).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true) }
 }
 
 struct StillExample: View {
@@ -130,7 +130,7 @@ struct StagePanel<Field: View>: View {
             field.padding(.horizontal, 10).padding(.top, 8)
             row.frame(minHeight: 30).padding([.horizontal, .bottom], 5)
         }
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .background(Color.settings { $0 ? .init(hex: 0x272836) : .init(hex: 0xFFFFFF) }, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(.separator))
         .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
     }
@@ -142,9 +142,9 @@ struct StagePanel<Field: View>: View {
                 Text(result).lineLimit(lines).truncationMode(.tail).textSelection(.enabled).help(result)
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(PanelLight.chosenInk))
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Color(nsColor: .selectedContentBackgroundColor), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(Color.settings { PanelLight.chosenFill(dark: $0) }, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         } else if running {
             ProgressView().controlSize(.small).padding(.horizontal, 10)
         } else if let error {

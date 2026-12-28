@@ -27,12 +27,12 @@ extension UpdateController {
         case .nothing:
             break
         case .inputSourceStep:
-            log.notice("moved to this system identity: About shows the step to add the input source first, then the permissions")
-            DispatchQueue.main.async { SettingsWindow.shared.show(page: .about) }
-            InputSourceStatus.shared.whenAdded = { SettingsWindow.shared.show(page: .about, spot: .troubleshoot) }
+            log.notice("moved to this system identity: General shows the step to add the input source first, then the permissions")
+            DispatchQueue.main.async { SettingsWindow.shared.show(page: .general) }
+            InputSourceStatus.shared.whenAdded = { SettingsWindow.shared.show(page: .general, spot: .troubleshoot) }
         case .permissions:
-            log.notice("moved to this system identity: the permissions are told on the About page")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SettingsWindow.shared.show(page: .about, spot: .troubleshoot) }
+            log.notice("moved to this system identity: the permissions are told on the General page")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SettingsWindow.shared.show(page: .general, spot: .troubleshoot) }
         }
         let waiting = waitingForFirstShown
         waitingForFirstShown = []

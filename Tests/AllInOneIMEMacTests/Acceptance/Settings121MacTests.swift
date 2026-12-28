@@ -142,10 +142,11 @@ struct Settings121MacTests {
                 .joined(separator: "\n")
             return code
         }.joined(separator: "\n")
-        for label in ["更换 ▾", "Change ▾"] {
-            let found = code.contains(label)
-            #expect(found, "The collapsed row does not say \(label)")
+        let row = String(try #require(MagicChordWiringAcceptanceTests.braced(after: "struct AIChosenRow", in: code), "no AIChosenRow"))
+        for label in ["Button(tr(\"更换\", \"Change\")", "tr(\"更换 AI\", \"Change the AI\")", "choice.name", "status.text"] {
+            #expect(row.contains(label), "The collapsed row has no \(label): \(row)")
         }
+        for old in ["更换 ▾", "Change ▾"] { #expect(!code.contains(old), "The collapsed row still says \(old)") }
     }
 }
 

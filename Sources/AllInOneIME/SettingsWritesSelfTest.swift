@@ -46,7 +46,7 @@ extension SelfTest {
         var written: [String] = []
         var entered = 0
         for provider in [Provider.bedrock, .anthropic, .gemini, .openai] {
-            for page in provider == .bedrock ? SettingsPage.allCases : [.ai] {
+            for page in provider == .bedrock ? SettingsPage.allCases : [.connection] {
                 var config = Config.default
                 config.provider = provider
                 config.modelId = "us.example.custom-model-v1:0"
@@ -263,7 +263,8 @@ extension SelfTest {
             let preview = SettingsModel(configURL: url, persists: false)
             preview.config.appProfiles = [mail: AppProfile(suggestionsInsert: .titleAndLink), terminal: AppProfile(suggestions: false)]
             let image = snapshotDirectory.appendingPathComponent("\(name).png")
-            SettingsImage.render(preview, page: .suggestions, to: image) { seconds in _ = pump(timeout: seconds) { false } }
+            preview.spot = .appInserts
+            SettingsImage.render(preview, page: .scripts, to: image) { seconds in _ = pump(timeout: seconds) { false } }
             check(FileManager.default.fileExists(atPath: image.path) && AppInsertChoice.off.label == tr("关闭", "Off"),
                   "Suggestions drawn with Terminal at Off in these apps (\(language))")
         }

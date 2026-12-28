@@ -7,7 +7,7 @@ guide: features/typing-chinese
 
 - If AllInOneIME crashes at start several times in a row, it no longer keeps crashing at every start because of
   Chinese input: after two crashes it builds the Chinese dictionaries again (your learned words stay), and after a third
-  it leaves Chinese off, so the other languages still type, and says so in Settings → Common, where Retry
+  it leaves Chinese off, so the other languages still type, and says so in Settings → Typing, where Retry
   builds the dictionaries again and turns Chinese back on.
 - Damaged or hand-edited data can no longer crash AllInOneIME: a usage file (`usage.json`) with huge counts, which
   crashed it at every start; a command with a huge `timeoutSeconds`, when its editor opened; a clipboard item with a
@@ -17,7 +17,7 @@ guide: features/typing-chinese
 ## zh-CN
 
 - AllInOneIME 连续几次一启动就崩溃时，不会再因为中文输入而每次启动都崩溃：崩溃两次后，会重新生成中文词库（学过的词还在）；第三次还崩溃，就先停用
-  中文，其他语言照常输入。这时 设置 →「常用」里会说明，点「重试」会重新生成词库、恢复中文。
+  中文，其他语言照常输入。这时 设置 →「打字」里会说明，点「重试」会重新生成词库、恢复中文。
 - 损坏或手动改过的数据不会再让 AllInOneIME 崩溃：次数极大的使用统计文件（`usage.json`，以前每次启动都会崩溃）；`timeoutSeconds`
   极大的命令，打开它的编辑器时；日期极早的剪贴板记录；自动补全时 AI 服务返回的极大 token 数；以及缺少内容的印地语语言包
   （现在不会使用它）。

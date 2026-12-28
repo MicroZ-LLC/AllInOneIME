@@ -18,7 +18,7 @@ struct KeyCapWordLegendAcceptanceTests {
             (legend as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .medium)]).width
         }
         expect(KeyCap.wordLegendWeight == .medium, "the weight is \(KeyCap.wordLegendWeight.rawValue)")
-        let cases: [(String, CGFloat, CGFloat, CGFloat)] = [("F5", 26, 26, 11), ("F5", 22, 22, 11), ("F5", 52, 52, 15.6), ("F5", 20, 20, 11), ("F5", 34, 34, 11)]
+        let cases: [(String, CGFloat, CGFloat, CGFloat)] = [("F5", 26, 26, 11), ("F5", 22, 22, 11), ("F5", 52, 52, 15.6), ("F5", 72, 72, 21.6), ("F5", 20, 20, 11), ("F5", 34, 34, 11)]
         for (legend, keySize, width, wanted) in cases {
             let size = KeyCap.wordLegendPointSize(legend, keySize: keySize, width: width)
             expect(abs(size - wanted) <= 0.01, "\(legend) at \(keySize) is \(size) pt, wanted \(wanted)")
@@ -75,7 +75,7 @@ struct KeyCapWordLegendAcceptanceTests {
     MainActor.assumeIsolated {
         _ = NSApplication.shared
         let capHeight = Double(NSFont.systemFont(ofSize: 11, weight: .medium).capHeight)
-        for size in [26, 22, 52] as [CGFloat] {
+        for size in [26, 22, 52, 72] as [CGFloat] {
             let box = ink("F5", size: size)
             guard !box.isEmpty else {
                 expect(false, "no ink for F5 at \(size)")
@@ -85,7 +85,7 @@ struct KeyCapWordLegendAcceptanceTests {
             expect(abs((box.minX + box.maxX) / 2 - centre) <= 1, "F5 at \(size) is centred at x = \((box.minX + box.maxX) / 2), wanted \(centre)")
             expect(abs((box.minY + box.maxY) / 2 - centre) <= 1.5, "F5 at \(size) is centred at y = \((box.minY + box.maxY) / 2), wanted \(centre)")
             let height = box.maxY - box.minY
-            let smallest = size >= 52 ? 15.6 / 11 * capHeight * 0.9 : 0.9 * capHeight
+            let smallest = size >= 52 ? Double(size) * 0.3 / 11 * capHeight * 0.9 : 0.9 * capHeight
             expect(height >= smallest, "F5 at \(size) is \(height) high, wanted at least \(smallest) (cap height of 11 pt medium is \(capHeight))")
         }
     }

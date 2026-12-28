@@ -35,7 +35,7 @@ struct SettingsFileMagicKeyAcceptanceTests {
                                   backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.alphaValue = 0
-            window.contentView = NSHostingView(rootView: SettingsView(model: model, page: .about))
+            window.contentView = NSHostingView(rootView: SettingsView(model: model, page: .general))
             window.contentView?.layoutSubtreeIfNeeded()
             OffMain.pump(1.5)
             OffMain.say("viewIsUp", window.contentView?.subviews.isEmpty == false)

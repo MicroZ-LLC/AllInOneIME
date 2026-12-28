@@ -107,12 +107,12 @@ asks to allow it) and deletes the handover item; and what 0.7.1's cleanup couldn
 `~/Library/Application Support/AllInOneIME/identity-cleanup.json`, which the input method finishes at launch with the
 identifiers listed there, never anything of this identity's (`Sources/AllInOneIMEMac/IdentityHandover.swift`,
 `IdentityFinish.swift`). macOS lets only the user add a new input method (0.7.1 never asks to enable it): while this
-one's input source isn't enabled, nothing of AllInOneIME types, and the About page shows that step first (System Settings →
+one's input source isn't enabled, nothing of AllInOneIME types, and the General page shows that step first (System Settings →
 Keyboard → Input Sources → + → English → AllInOneIME, with a button to Keyboard settings;
 `Sources/AllInOneIME/InputSourceStep.swift`), looked at again when the app becomes active and when a text field activates
-it; right after the move the input method opens About on it at once, before any other page. The earlier input source in
+it; right after the move the input method opens General on it at once, before any other page. The earlier input source in
 the record can't be used any more: its entry is taken out only once this one is enabled.
-After the move, the input method says once which permissions to allow again (About, with Troubleshoot).
+After the move, the input method says once which permissions to allow again (General, with Troubleshoot).
 
 ## Contributing
 

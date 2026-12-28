@@ -39,7 +39,7 @@ struct AddMenusInSettingsAcceptanceTests {
 
     @Test(arguments: Names.languages)
     func withFiveLanguagesToTranslateIntoAddIsOffAndSaysWhy(_ language: String) throws {
-        let five = try Self.outputMenu(language, "five"), four = try Self.outputMenu(language, "four")
+        let five = try Self.outputMenu(language, "into.five"), four = try Self.outputMenu(language, "into.four")
         #expect(five.state == "off" && five.tooltip == Self.outputs.full[language], "five: \(five)")
         #expect(four.state == "on" && four.tooltip != Self.outputs.full[language], "four: \(four)")
     }
@@ -59,8 +59,8 @@ struct AddMenusInSettingsAcceptanceTests {
 
     @Test(arguments: MagicKeyRoundSevenCatalog.languages)
     func everyAddMenuHasItsOwnNameForVoiceOver(_ language: String) throws {
-        let named = [("common", "添加输入语言", "Add an input language"), ("common", "添加翻译语言", "Add a translation language"),
-                     ("ai", "添加接着聊的地方", "Add a place to continue")]
+        let named = [("inputs", "添加输入语言", "Add an input language"), ("aiCommands", "添加翻译语言", "Add a translation language"),
+                     ("aiCommands", "添加接着聊的地方", "Add a place to continue")]
         for (page, chinese, english) in named {
             let names = try Self.menus(language, page).map(\.name), wanted = try MagicKeyNamed.text(chinese, english, in: language)
             #expect(names.contains(wanted), "\(page): \(names) without \(wanted)")

@@ -9,7 +9,7 @@ struct JapaneseInputNoteTests {
         return UIText.inputLanguagesHelp(config)
     }
 
-    @Test func theNoteIsUnderTheTitleOnceTheAddMenuIsOff() {
+    @Test func theHelpHasTheNoteOnceTheAddMenuIsOff() {
         let note = UIText.japaneseInputNote, five = Language.allCases, four = Array(five.dropLast())
         #expect(five.count == Config.maxInputLanguages && four.contains(.chinese))
         #expect(help(five, code: "python").hasSuffix("\n" + note))

@@ -10,7 +10,7 @@ You want to text someone without opening Messages.
 
 ## How to use it
 
-1. Install it once: **Settings → Commands → Plugins**, choose `@imessage`, click **Install**. Nothing is downloaded.
+1. Install it once: **Settings → Commands**, choose `@imessage`, click **Install**. Nothing is downloaded.
 2. Type `@imessage` and a name, a phone number or an email. Pick the person in the list.
 3. Write the message and press `⏎`. The panel shows who gets what.
 4. Press `⏎` again to send it, or `Esc` to go back.

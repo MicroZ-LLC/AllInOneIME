@@ -106,7 +106,7 @@ struct SettingsSidebarAcceptanceTests {
         let pages = try #require(report["pages"]).components(separatedBy: "\n")
         let labels = try #require(report["rows.compact.labels"]).components(separatedBy: "\n")
         let tips = try #require(report["rows.compact.tips"]).components(separatedBy: "\n")
-        #expect(pages.count >= 5)
+        #expect(pages == ["Typing", "AI", "Commands", "Privacy", "General"])
         let named = try #require(report["rows.full.labels"]).components(separatedBy: "\n")
         for page in pages { try #require(named.contains { $0.hasPrefix(page) }, "the rows can't be read at all: \(named)") }
         for page in pages {

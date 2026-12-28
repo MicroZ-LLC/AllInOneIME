@@ -12,10 +12,9 @@ struct LearnedRow: View {
             Button(tr("学到的内容…", "Learned…")) { shown = true }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(SettingsSpot.learned.title)
-                Text(SettingsSpot.learned.note ?? "").font(.callout).foregroundStyle(.secondary)
+                titled(.learned)
+                Text(model.learnedSummary.text + tr("，只存在这台 Mac 上", ", kept on this Mac only")).font(.callout).foregroundStyle(Color.quietText)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(model.learnedSummary.text).font(.caption).foregroundStyle(.secondary)
             }
         }
         .settingsRow(.learned, shown: model.spot)
@@ -43,6 +42,11 @@ struct LearnedSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                Section {
+                    Toggle(isOn: $model.config.learnsEnglishWords) { titled(.learnEnglishWords) }
+                        .onChange(of: model.config.learnsEnglishWords) { model.save() }
+                }
+                .disabled(!model.canSave)
                 Section {
                     if model.learnedCount == 0 && !model.weekStatsKept {
                         Text(model.learnedSummary.withoutRows).foregroundStyle(.secondary)
@@ -77,7 +81,7 @@ struct LearnedSheet: View {
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .formStyle(.grouped)
+            .modifier(SheetFormStyles())
             .scrollContentBackground(.hidden)
             HStack {
                 Button(tr("全部忘掉", "Forget All")) { model.forgetAllLearned() }

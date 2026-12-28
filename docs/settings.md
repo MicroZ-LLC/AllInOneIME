@@ -7,12 +7,18 @@ bar panel, with
 `@settings` and the second row, **AllInOneIME Settings** (the first is macOS System Settings), from the input menu's
 **Settings…**, or with the "AllInOneIME Settings" app.
 
-Settings has six pages in the sidebar, in this order, and opens on Common:
+Every page is a few large blocks, a feature each. Beside a feature's name, a small **ⓘ** says what it is for: point at it, or
+click it, and a bubble opens with one sentence. For the magic key, Autocomplete, Voice typing, Clipboard history and Hide
+sensitive information it also plays a short demo (a still picture with Reduce motion on). It changes nothing.
 
-- **Common**: the settings most people need. First, a field to say what to change ("translate into English and
-  Japanese, candidates in a column"; ⏎ asks the AI, as the search's **Change: …** does). Then the magic key: a card
-  with the key drawn large in a fixed place (a character, or the keys of a key combination; Space is always drawn as ␣, a wide key), one line saying what it does ("Type ~ at line start to open the command panel." for a character, "Press ⌥␣ anywhere to open the command panel." for a combination, with the real character or keys) and, for a combination, an example line (`e.g.` ⌥␣ `translate`),
-  and **Change** next to the title (a click on the key only plays an animation, which also plays when the key changes: one of three at random, never the same twice in a row, stardust the symbol scatters into and gathers from, waves of coloured light through the row, or a lavender beam from the key; with Reduce Motion on, a ring of light glows instead): it opens a small popover with one field that listens at once ("Press a symbol or a key combination…").
+Settings has five pages in the sidebar, in this order, and opens on Typing:
+
+- **Typing**: the magic key first, with the key drawn large (a character, or the keys of a key combination), then a block each
+  for the input languages, your first input (Chinese, for instance, saying its typing way and characters), the candidate
+  layout, Autocomplete (Beta), Voice typing and Clipboard history. A block with an arrow opens a page of its own, with a back
+  button. Autocomplete's block says where your text goes, Voice typing's and Clipboard history's that nothing leaves this Mac. A block
+  shows one missing step at a time, such as signing in, a download or a permission. A language pack's problem shows its banner here.
+  - **Changing the magic key:** click **Change** (a click on the key only plays an animation, which also plays when the key changes: one of three at random, never the same twice in a row, stardust the symbol scatters into and gathers from, waves of coloured light through the row, or a lavender beam from the key; with Reduce Motion on, a ring of light glows instead): it opens a small popover with one field that listens at once ("Press a symbol or a key combination…").
   Press a symbol (`~ ! @ # $ % ^ & * +`) or a combination of one
   modifier (⌘ ⌥ ⌃ ⇧) and one key, or click **Recommended** beside the field (⌥␣; shown only when ⌥␣ is free: not your action key, not taken by an app or macOS, not already your combination or the one in the field).
   It is saved and the popover closes. Esc closes it and changes nothing; a click elsewhere in it stops the listening, and the field shows the magic key you have. Under the field: "A symbol works at line start, a key combination anywhere." Another key, such as a letter, is refused with the reason and **Pick another**. There is only one magic key: a combination replaces the symbol, and a symbol replaces the combination. Some combinations are always refused, whatever this Mac has,
@@ -22,64 +28,47 @@ Settings has six pages in the sidebar, in this order, and opens on Common:
   F-key are allowed and checked live. One that another app such as Raycast or Alfred may use (their preferences can be out of date) is mentioned ("Raycast may use ⌥␣."), with **Pick another** and **Use anyway**, and a second line: "In text fields it opens AllInOneIME; elsewhere, the other app." **Use anyway** then saves it at once. Keeping the key from that app needs Accessibility; without it the second line says "Without Accessibility, it opens the other app in text fields too." and **Allow** asks for it. One that macOS takes is named too ("Spotlight uses ⌘␣. “Use anyway” turns that shortcut off."), with **Pick another** and **Use anyway**, which asks before turning it off; a combination macOS reserves outright (not a keyboard shortcut you can turn off) offers only **Pick another**, and when several take it the line names that one, else the app. **Use
   anyway** on a macOS shortcut asks first, then turns that shortcut off, as System Settings → Keyboard → Keyboard Shortcuts
   would, and turns it back on when you choose another magic key or uninstall
-  AllInOneIME. If the combination does not arrive at all, the popover says "That key combination didn't arrive. macOS or another app may use it." with **Pick another** (and no **Recommended**: it is not known whether ⌥␣ itself was the problem). If turning a macOS shortcut off fails, the combination is still saved and the popover says "Saved. Spotlight still uses ⌘␣; turn it off in System Settings." with **Open Keyboard Shortcuts**, shown with a warning triangle instead of in red. A long app or shortcut name keeps these lines on one line: a trailing part in parentheses is dropped first, then the name is shortened in the middle with … (at least 16 characters stay), and only then the rest of the line is shortened with … (VoiceOver reads the whole sentence). In text, also in the candidate panel's footer and the weekly tip, ␣ is drawn as an open box as wide as ⌥; the Space key is drawn three keys wide, and the ␣ on it is 1.5× as wide as ⌥. A saved combination that is taken now shows on the card instead of the lines above ("Spotlight uses ⌘␣, so the magic key doesn't work. Click Change."; an app that may use it is not shown there). **Typing**: the input languages
-  as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code comes after them, "Code ·
-  Python"), Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right below it), Characters and Shape codes (for pinyin) while Chinese is
-  an input language, Switch input language (Tap Shift or Caps Lock) and the candidate layout. Then
-  Translate to (`@translate`'s languages), Clipboard history (with Clear History) and Autocomplete (Beta), in cards of their own. The last line says how many more settings More Settings has. A language pack's problem shows its
-  banner on this page.
-- **AI**: the AI that answers (the provider, its model, its key or AWS profile, and Test Connection; the base URL is
-  under More…, which opens by itself once one is set) on a row with its logo, name and status and **Change ▾** at the
-  right, its own settings below. Change ▾ shows every AI as a card, by how they connect, the current one outlined and
-  saying In use, the others' status in gray; one click on a card chooses it and closes the cards, and Cancel or `Esc`
-  closes them with nothing changed. The page is closed each time it shows. Autocomplete's switch is on this page too: it always uses AllInOneIME Cloud, whichever card is chosen. Searching for "Choose the AI" or another AI's
-  name (`kiro`) opens the cards at its card, as the start's Use My Own AI… and a banner's for an AI not in use do; then
-  **AI Commands**: the list of [AI commands](commands.md#ai-commands-new), the presets `@improve` and `@translate` first, marked
-  Preset, then your prompt commands (each edited, renamed or removed there, a preset restored to its default or added back
-  once removed, "＋ New AI Command"), the jargon list (shown when `@improve`'s prompt asks
-  for jargon, or once a list is set), "@improve also translates: On" with Restore Default only while `improveTranslates`
-  is on in the config, and `@question`'s: where a conversation continues and
-  remembering recent questions (with Forget), their only place in Settings.
-- **This Week**: [this week's stats](#this-weeks-stats-new), with This Week / Last Week, the picture to copy or save, and
-  "Hide my command names in the image".
-- **Commands**: every command you have, in three tabs: **Plugins** (see [Plugins](own-commands.md#plugins)), **Built-in** and
-  **My Commands**. In each, the command you choose is at the top of the page with an example and what you can do with it;
-  the others are tiles below. The search field covers all three. Built-in: Edit… opens an AI command's prompt,
-  Languages… what `@translate` translates into, and Settings… `@question`'s conversations, the agent `@agent` hands to (and
-  "On this Mac" when it isn't installed, or is your own command) or where `@note` saves. My Commands: your own commands,
-  Add Command… first; below them the script extensions and, last, "Folders and sources", folded unless there is an
-  extension source, an update or an error: the plugins folder, Find
-  Raycast scripts automatically, the extension folders (those that bring no new commands fold into one row), Add
-  Folder… and the extension sources. A script extension command with suggestions has their switch under it, and
-  **Show in the @ list** next to it; a plugin has them in Plugins, under its Settings.
-- **More Settings**: the settings you rarely change, in five groups, a row each with what's in it; a click opens the
-  group as a page of its own, with a back button.
-  - **Input and keys**: each input's options under its name (English's words; Chinese's language pack, fuzzy pinyin,
-    Personal Dictionaries, Removed candidates and Text Replacements; Code's coding language, the coding languages
-    installed and the coding language library), then the action key.
-  - **Suggestions**: their switch, with Insert and "In these apps" under More… (open by itself once either is set).
-  - **Privacy**: hiding sensitive information before sending, the words to hide (while it's on), Apps without AI, "@ reads
-    the window in front and the Chrome page", Your name, learning English words, Learned…, and sending an anonymous
-    install ID with the daily update check.
-  - **Interface and sync**: Show in Menu Bar, the interface language, Show key hints (the keys explained at the bottom
-    of the candidate box; off for a smaller box once you know them) and Sync through iCloud.
-  - **Advanced**: typing results out (speed, typos), Previous per-app settings (only while an app has one), the config
-    file and the Rime folder.
-- **About**: the version, updates, "Check for updates automatically" and "Install updates automatically", Troubleshoot…, the four links in a row, and
-  Report an Issue….
+  AllInOneIME. If the combination does not arrive at all, the popover says "That key combination didn't arrive. macOS or another app may use it." with **Pick another** (and no **Recommended**: it is not known whether ⌥␣ itself was the problem). If turning a macOS shortcut off fails, the combination is still saved and the popover says "Saved. Spotlight still uses ⌘␣; turn it off in System Settings." with **Open Keyboard Shortcuts**, shown with a warning triangle instead of in red. A long app or shortcut name keeps these lines on one line: a trailing part in parentheses is dropped first, then the name is shortened in the middle with … (at least 16 characters stay), and only then the rest of the line is shortened with … (VoiceOver reads the whole sentence). In text, also in the candidate panel's footer and the weekly tip, ␣ is drawn as an open box as wide as ⌥; the Space key is drawn three keys wide, and the ␣ on it is 1.5× as wide as ⌥. If a saved combination is taken now, the block says so ("Spotlight uses ⌘␣, so the magic key doesn't work. Click Change."; an app that may use it is not shown there).
+  - **Input languages:** the inputs as chips (drag to reorder, ⊗ removes one, Add… adds one; the first is the default, and Code
+    comes after them, "Code · Python"), a row for each input that has options of its own, and Switch input language (Tap Shift
+    or Caps Lock).
+  - **Chinese:** Chinese typing (full pinyin, Shuangpin, Zhuyin, Wubi 86 or Quick; with Shuangpin, the Shuangpin scheme right
+    below it), Characters, Shape codes (for pinyin), the language pack, fuzzy pinyin, and **Dictionaries**, a page of its own
+    with Personal Dictionaries, your English words (under Chinese whether or not English is an input too) and Removed
+    candidates. **Code**: the coding language, those installed and the coding language library.
+  - **Candidate layout:** horizontal or vertical, and the key hints at the panel's foot.
+- **AI**: the AI that answers, with its logo, name and status and **Change**. Change shows every AI as a card, by how they
+  connect, the current one outlined and saying In use; one click on a card chooses it and closes the cards, and Cancel or
+  `Esc` closes them with nothing changed. **Model and Connection** is a page of its own: the model, its key or AWS profile,
+  the base URL, MCP servers and Test Connection. While the AI in use has a problem, these are on the AI page too. Autocomplete always uses
+  AllInOneIME Cloud, whichever card is chosen; its switch is on Typing. Searching for "Choose the AI" or another AI's
+  name (`kiro`) opens the cards at its card, as the start's Use My Own AI… and a banner's for an AI not in use do.
+- **Commands**: every command in one list. **Yours** has the built-in commands, your own and the installed plugins (see
+  [Plugins](own-commands.md#plugins)), with "Add Command…" last; **Available** has the plugins you can install. The command you
+  choose is at the top with an example and what you can do with it. Edit… opens an AI command's prompt on **AI commands**, which
+  also has Translate to (`@translate`'s languages); Settings… opens `@question`'s conversations, the agent `@agent` hands to
+  (and "On this Mac" when it isn't installed, or is your own command) or where `@note` saves. **Scripts, Sources and
+  Suggestions**, at the bottom, has the Suggestions switch, script extensions, folders and sources.
+- **Privacy**: Hide sensitive information and the words to hide, apps without AI, reading the window in front and the Chrome
+  page, your name, and Learned….
+- **General**: the menu bar icon, the interface language, sync through iCloud, **Software Update** (with the anonymous install
+  ID), [This Week](#this-weeks-stats-new), **Advanced** (the action key, Type results out, the config file and the Rime
+  folder), "Something wrong?" (Report an Issue and Check) and **Version**, with the website, the docs, the changelog and the source.
+
+Three settings that are rarely changed are hidden while they are at their default: Text Replacements (Chinese), and Insert and
+"In these apps" (Commands → Scripts, Sources and Suggestions). Search for one
+and it shows; once you change it, it stays shown.
 
 A few settings have no row unless they're set to something other than their default (by hand in the config file, or by
-an earlier version): the output tokens, temperature, timeout and Thinking (AI), a kind of sensitive information left out
+an earlier version): the output tokens, temperature, timeout and Thinking (AI → Model and Connection), a kind of sensitive information left out
 (Privacy), the settings, the jargon list and custom commands, or the learned words not synced (Sync through iCloud),
-Insert's "ID only" (Suggestions), how many texts the clipboard history keeps (Common), "Use the selected text" turned off
-(`useSelection`, Advanced), and a new version's notification turned off (About).
+Insert's "ID only" (Commands → Scripts, Sources and Suggestions), how many texts the clipboard history keeps (Typing → Clipboard history), "Use the selected text" turned off
+(`useSelection`, General → Advanced), and a new version's notification turned off (General → Software Update).
 Then their row shows, with Restore Default. Shown or not, they work as before.
 
 **The sidebar.** It is frosted glass: the colors of the desktop, or of the window behind, show through it, in light and in
 dark. With Reduce transparency or Increase contrast on (System Settings → Accessibility → Display) it is a solid color.
-Rest the pointer on More Settings and its five groups show beside it; a click on one opens that group, and a click on More
-Settings itself opens the page that lists them, also from inside a group. In the same way, a click on Commands goes back to
-it from Agent or Notes.
+A click on a page's row also goes back to it from a page inside it: Typing from Chinese, Commands from Agent, Notes or AI commands, General from This Week.
 
 **Icons only.** The sidebar button in the title bar, right of the close, minimize and zoom buttons (or `⌃⌘S`), shrinks
 the sidebar to the pages' icons and gives the page the room; the same button or keys show the names again. The window
@@ -90,8 +79,7 @@ The button or `⌃⌘S` during a search ends it. With names, the sidebar can be 
 The choice is remembered on this Mac only (not in `config.json`, not synced); the names show until you change it.
 
 **Search.** Type in the field at the top of the sidebar and it lists the settings that match as you type (by name, by
-what the row says and by the words they go by, in English and Chinese), each with its page (a group as "More
-Settings › Privacy"); ↑↓ choose one, and ⏎ or a
+what the row says and by the words they go by, in English and Chinese), each with its page (a page inside another as "Typing › Input languages"), also the hidden ones; ↑↓ choose one, and ⏎ or a
 click shows it on its page, outlined. The search sends nothing. Its last row, **Change: …**, asks the AI to change the
 settings as you wrote (the Assistant page before 0.6.7, `@config` before 0.6.5): "translate into Japanese and English",
 "微信里不用 AI", "candidates in a column", "turn off the typos", "use Claude". The changes show at the
@@ -112,7 +100,7 @@ had (one you changed since is left as it is, and named).
   profile (from `~/.aws`) and region, a model the app knows for it, and an OpenAI-compatible base URL (`https://` only).
 - **Not per app any more:** asked where an app starts, its rewrite styles or typing out, it changes nothing and says
   why: where an app starts is learned (switch with Shift before typing, in two of its fields in a row), and typing out is
-  set for every app (rewrite styles are in `@improve`'s prompt now, Settings → AI → AI commands). An answer that still sets one of them for an app is refused in its row,
+  set for every app (rewrite styles are in `@improve`'s prompt now, Settings → Commands → AI commands). An answer that still sets one of them for an app is refused in its row,
   with that reason, and never written.
 - **What it never touches:** API keys and anything in the keychain, custom commands, extension folders and sources,
   plugins, the jargon list, anything that runs programs, and every other setting. Those rows are refused, with the
@@ -127,11 +115,11 @@ had (one you changed since is left as it is, and named).
   even before one is set up, held to the allowed settings and values, with lookups for your apps, AWS profiles and
   language packs. Without it, your provider answers.
 
-**Troubleshoot.** Settings → About → **Troubleshoot…** (Check for problems before 0.6.7, `@doctor` before 0.6.5) checks
+**Troubleshoot.** Settings → General → **Something wrong?** → **Check** (Check for problems before 0.6.7, `@doctor` before 0.6.5) checks
 the setup on this Mac and lists ✗ problems first, then ⚠ warnings, a row each; what is fine is folded under one green
 line ("Everything looks good", or "10 more look good" under the problems), opened by clicking it (a ✓ row each). Under
-it in About, one line says the same ("Everything looks good", "2 things to look at"). The checks run as Settings opens
-or comes back to the front, and as Troubleshoot… opens; they ask for no permission, read no key and call no AI. What
+it in General, one line says the same ("Everything looks good", "2 things to look at"). The checks run as Settings opens
+or comes back to the front, and as Troubleshoot opens; they ask for no permission, read no key and call no AI. What
 they find wrong also shows at the top of the page it's about, as a banner, with a dot by that page in the sidebar: red
 for a problem, orange for a warning. It checks the input method (installed, enabled, in your input sources), the AI
 provider (its key saved or the Bedrock profile's credentials found, never read or shown; Apple Intelligence), the
@@ -176,7 +164,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `fuzzyPinyin` | Fuzzy pinyin pairs: `["z-zh", "n-l", "in-ing"]` (z-zh, c-ch, s-sh, n-l, f-h, r-l, an-ang, en-eng, in-ing, ian-iang, uan-uang) | `[]` |
 | `englishWords` | Your English words among pinyin's candidates, as written: `["Bedrock", "OpenRouter Chat"]` (added in Settings or learned) | `[]` |
 | `addedEnglishWords` | Those of `englishWords` you added in Settings (the others were learned): past 2,000 words the oldest learned go first | `[]` |
-| `removedCandidates` | The candidates you removed (a right-click or ⌃⌦ while typing pinyin), as shown, the oldest first: none comes up again as a candidate until removed from here (Settings → More Settings → Input and keys → Chinese → Removed candidates, ✕). At most 5,000, the oldest go first. Syncs with the learned words | `[]` |
+| `removedCandidates` | The candidates you removed (a right-click or ⌃⌦ while typing pinyin), as shown, the oldest first: none comes up again as a candidate until removed from here (Settings → Typing → Chinese → Dictionaries → Removed candidates, ✕). At most 5,000, the oldest go first. Syncs with the learned words | `[]` |
 | `learnsEnglishWords` | The same letters put in as typed twice while typing pinyin (bedrock ⏎), or a word typed twice in English mode, are learned as an English word | `true` |
 | `useSelection` | Commands work on the text selected in the field (see On the selected text); `false` turns it off in every app, otherwise it's learned per app | `true` |
 | `checkForUpdates` | Look for a new version once a day, in the background | `true` |
@@ -192,15 +180,15 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `questionContinueIn` | Where an `@question` conversation can continue, in order, the first the default: `agent` (whatever `@agent` hands to, in place of that agent's own entry), `claudeCode`, `geminiCLI`, `kiroCLI`, `customAgent` (the agents, each only if installed), `claudeWeb`, `chatgpt`, `gemini`, `copy` | `agent`, the other agents installed, Claude, ChatGPT, copy |
 | `questionBackend` | The CLI chosen as the AI in Settings → AI: `claudeSession` (Claude Code), `codexSession`, `antigravitySession`, `kiroSession` (Codex, Antigravity, Kiro CLI; 0.7.4's earlier `geminiSession` reads as `antigravitySession`). `@question` goes to the input method's own session on it, what has to be fast to `provider` when that is set up (see @question in a session of its own); not set (or `provider`, as 0.7.4's builds wrote): the AI is `provider`. This Mac's own, never synced | not set |
 | `appProfiles` | Settings of one app, by bundle ID, each optional: `noAI`, `suggestionsInsert` (as below, or `"source"`; synced) and `suggestions` (`false`: no suggestion rows there, Off in "In these apps"; this Mac's own: not synced), which Settings shows; and from earlier versions, still used: `inputLanguage` (a language's code, or `"code"` for Code), `typeOut`, `translateAlways`, `autocomplete` (this Mac's own: not synced); `rewriteStyles` is kept but ignored (see Per-app settings) | `{}` |
-| `autocomplete` | Autocomplete: the rest of the sentence in gray after the caret, Tab puts it in; it always asks AllInOneIME Cloud, whatever `provider` says, and needs its sign-in and `cloudAutocompleteMac` (see Autocomplete); never synced | `false` |
+| `autocomplete` | Autocomplete: the rest of the sentence in pale violet after the caret, Tab puts it in; it always asks AllInOneIME Cloud, whatever `provider` says, and needs its sign-in and `cloudAutocompleteMac` (see Autocomplete); never synced | `false` |
 | `cloudAutocompleteMac` | Written whenever you turn Autocomplete on, whatever your AI is: an ID of this Mac (a hash). Without it, or with another Mac's, autocomplete sends nothing until you turn it on again. Turning Autocomplete off removes it, and so does signing in to AllInOneIME anywhere but at Autocomplete's switch; changing the provider doesn't. When you set `autocomplete` to `false` by hand, remove this line too. This Mac's own, never synced | absent |
-| `suggestions` | Suggestions (Settings → More Settings → Suggestions, the input menu): `false` turns off every suggestion row, plugins', Suggestions commands' and Code's; this Mac's own, never synced (see Suggestions and Code) | absent (on) |
-| `suggestionsInsert` | What a suggestion row inserts in every app without a choice of its own (Settings → More Settings → Suggestions → More… → Insert): `"title"`, `"titleAndLink"` or `"markdownLink"`; `"id"` still works but is no longer offered; absent: what its source says; syncs with the settings | absent |
-| `clipboardHistory` | Clipboard history (Settings → Common): `false` turns it off (⌃V as before 0.6.8) and deletes the history; this Mac's own, never synced (see Clipboard history) | absent (on) |
-| `clipboardHistoryLimit` | How many texts clipboard history keeps (shown under Settings → Common → Clipboard history, with Restore Default, when not 20), 5–100; a lower number drops the oldest at once; this Mac's own, never synced | absent (20) |
-| `completionSources` | The completion sources approved, each by `plugin` and `source` with what was approved: `hosts`, `query`, `scriptSHA256` (its script's) and `terms` (its `prefix`, `queryMinChars`, `compare`); a plugin's as it was installed (or first found by 0.6.7.2) or turned on in Settings → Commands → Plugins, under its Settings; `"lapsed": true` once an update changed one of them, off until turned on again. A script extension command's source too: `"plugin": "script-extensions"` and the command's id as `source`, approved as its extension source was added or turned on in Settings → Commands. One from an extension source is lapsed once a file of the source's repository (`scriptSHA256` is its digest), `query`, prefix, `queryMinChars` or `compare` changed; one of your own, or from a source marked Trust its updates, never lapses and nothing of it is read (`scriptSHA256` empty), and is on with no entry here. Written by Settings and as plugins and sources are added; this Mac's own, never synced | `[]` |
+| `suggestions` | Suggestions (Settings → Commands → Scripts, Sources and Suggestions, the input menu): `false` turns off every suggestion row, plugins', Suggestions commands' and Code's; this Mac's own, never synced (see Suggestions and Code) | absent (on) |
+| `suggestionsInsert` | What a suggestion row inserts in every app without a choice of its own (Settings → Commands → Scripts, Sources and Suggestions → Insert): `"title"`, `"titleAndLink"` or `"markdownLink"`; `"id"` still works but is no longer offered; absent: what its source says; syncs with the settings | absent |
+| `clipboardHistory` | Clipboard history (Settings → Typing): `false` turns it off (⌃V as before 0.6.8) and deletes the history; this Mac's own, never synced (see Clipboard history) | absent (on) |
+| `clipboardHistoryLimit` | How many texts clipboard history keeps (shown under Settings → Typing → Clipboard history, with Restore Default, when not 20), 5–100; a lower number drops the oldest at once; this Mac's own, never synced | absent (20) |
+| `completionSources` | The completion sources approved, each by `plugin` and `source` with what was approved: `hosts`, `query`, `scriptSHA256` (its script's) and `terms` (its `prefix`, `queryMinChars`, `compare`); a plugin's as it was installed (or first found by 0.6.7.2) or turned on in Settings → Commands, under its Settings; `"lapsed": true` once an update changed one of them, off until turned on again. A script extension command's source too: `"plugin": "script-extensions"` and the command's id as `source`, approved as its extension source was added or turned on in Settings → Commands. One from an extension source is lapsed once a file of the source's repository (`scriptSHA256` is its digest), `query`, prefix, `queryMinChars` or `compare` changed; one of your own, or from a source marked Trust its updates, never lapses and nothing of it is read (`scriptSHA256` empty), and is on with no entry here. Written by Settings and as plugins and sources are added; this Mac's own, never synced | `[]` |
 | `completionSourcesOff` | The completion sources you turned off in Settings, each by `plugin` and `source` (as above): off whatever else, through updates and restarts, until you turn one on again; this Mac's own, never synced | `[]` |
-| `addonCommands` | The commands of the app you installed in Settings → Commands → Plugins, today only `imessage`; one that isn't listed isn't in the `@` list and its name is free. Synced through iCloud with the settings | absent: none |
+| `addonCommands` | The commands of the app you installed in Settings → Commands, today only `imessage`; one that isn't listed isn't in the `@` list and its name is free. Synced through iCloud with the settings | absent: none |
 | `hiddenFromCommandList` | The plugins and script extension commands with suggestions you took out of the @ command list (**Show in the @ list** off under one in Settings → Commands): a plugin's name, a script extension command's id. Their suggestions are as before; one that no longer has a suggestion source is in the list again. This Mac's own, never synced (as `disabledExtensions`) | `[]` |
 | `pluginsSeen` | The plugins this Mac has found installed, by name: one found that isn't listed has its completion sources turned on as it is then; a source a later update adds stays off until you turn it on. Written by AllInOneIME; this Mac's own, never synced | `[]` |
 | `pluginPreferences` | Plugins' preferences other than passwords, by plugin and name: `{"github": {"repos": "octo-org/octo-repo"}}`; never synced through iCloud Drive (a password preference is in the keychain, and goes through iCloud Keychain only with "API keys and passwords" on) | `{}` |
@@ -215,8 +203,8 @@ An app has two settings of its own; everything else is the same in every app:
 
 | Setting | Where | In the config |
 | --- | --- | --- |
-| What a suggestion row inserts there: with title, with title and link, or a Markdown link; or Off, no suggestions there | Settings → More Settings → Suggestions → More… → "In these apps" | `suggestionsInsert` (synced with the settings); Off is `"suggestions": false` (this Mac's own: not synced) |
-| No AI: `@improve`, `@translate`, `@question`, `@agent` and your prompt commands send nothing there and say so; typing and the other commands work | Settings → More Settings → Privacy → "Apps without AI" | `noAI` |
+| What a suggestion row inserts there: with title, with title and link, or a Markdown link; or Off, no suggestions there | Settings → Commands → Scripts, Sources and Suggestions → "In these apps" | `suggestionsInsert` (synced with the settings); Off is `"suggestions": false` (this Mac's own: not synced) |
+| No AI: `@improve`, `@translate`, `@question`, `@agent` and your prompt commands send nothing there and say so; typing and the other commands work | Settings → Privacy → "Apps without AI" | `noAI` |
 
 "Add App…" lists the apps you typed in lately, or picks one in /Applications; Remove takes an app off that list (its
 other setting stays). Off in "In these apps" keeps what the app's rows inserted, for when you pick one again. The input
@@ -232,7 +220,7 @@ something, never naming them.
   in English from now on"), until you type on, and not right after the line about a needless Shift.
   Only such switches count, never one in the middle of typing; Code counts like a language. Learning never changes the default input (the first chip). To change what an app learned, do the same with another
   input; to forget it, the input menu's This App shows "Starts in English (learned)" with Forget, as does Settings →
-  More Settings → Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
+  Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
 - **A needless Shift is told.** When an app starts in another input than the others do (one it learned, or Chinese in
   WeChat) and you tap Shift (or press Caps Lock, where that switches) there before typing anything, the switch works as always, and half a second later a line by
   the caret says that the app starts in that input by itself. It goes away after a few seconds, or as you type. An app
@@ -243,7 +231,7 @@ something, never naming them.
   while it's set: the input it starts in (`inputLanguage`; one the app learned comes first), Always Translate as You
   Type (`translateAlways`), autocomplete always or never (`autocomplete`) and typing out or not (`typeOut`). An app's own
   rewrite styles (`rewriteStyles`) are ignored since 0.7.8: kept in `config.json` as they were, never used or synced
-  (there is one `@improve` prompt now). Settings → More Settings → Advanced → "Previous per-app settings", there only while an app has one, lists
+  (there is one `@improve` prompt now). Settings → General → Advanced → "Previous per-app settings", there only while an app has one, lists
   them, a row per app, and Remove clears them for that app (its Insert, Off too, and No AI stay). An app set to no
   suggestions in an earlier version (`"suggestions": false`) is under "In these apps", at Off.
   Nothing in `config.json` is renamed or removed by 0.6.7, and these values sync as they did.
@@ -254,7 +242,7 @@ something, never naming them.
 
 ## Sync through iCloud (new)
 
-Settings → More Settings → Interface and sync → **Sync through iCloud** (off by default) keeps your settings, jargon list, custom commands and the
+Settings → General → **Sync through iCloud** (off by default) keeps your settings, jargon list, custom commands and the
 words pinyin learned the same on all your Macs, through your own iCloud Drive: nothing else to sign in to, nothing through
 our servers. It needs iCloud Drive (System Settings → Apple Account → iCloud); without it the switch stays off and says
 so, with a button that opens that pane.
@@ -309,11 +297,11 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
 - Turning off hidden words and recent questions leaves what was synced in iCloud until you remove it with **Remove from
   iCloud…** (below).
 - A value from another Mac that this one can't use (a provider without a key here, an AWS profile it doesn't have, a value
-  out of range) isn't applied: the status line and Troubleshoot (Settings → About) say which.
+  out of range) isn't applied: the status line and Troubleshoot (Settings → General) say which.
 - A file iCloud hasn't downloaded yet is waited for, never taken as empty; a `settings.json` that can't be read is set
   aside as `settings (unreadable …).json`, never overwritten. Settings of a newer version are kept as they are.
-- A custom `suggestions` command from another Mac runs nothing on this one until you allow it once in Settings → Commands
-  → My Commands, which shows the program it would run (a notice says when one comes); a change of its program on another Mac
+- A custom `suggestions` command from another Mac runs nothing on this one until you allow it once in Settings → Commands,
+  which shows the program it would run (a notice says when one comes); a change of its program on another Mac
   asks again. What you allowed stays on this Mac. `run` commands are as they were: they run only when you run them.
 - API keys and passwords go through iCloud Keychain, not iCloud Drive: with "API keys and passwords" on (in the ⋯ menu,
   while sync is on), a key saved or replaced on one Mac is there on the others. It's off by default: turning on sync alone moves no
@@ -338,7 +326,7 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   sync them: the row says so.
 - Never synced: the AllInOneIME Cloud sign-in, AWS credentials (in `~/.aws`), extension sources (they run code: each Mac decides),
   extension folders and plugins (paths on each Mac), what the input method learned on this Mac (see Privacy) and the
-  recent apps, window state, Autocomplete (its switch, that you turned it on on this Mac (`cloudAutocompleteMac`) and each app's choice: each Mac's own), Suggestions' switches (More Settings → Suggestions' and each app's), the plugins'
+  recent apps, window state, Autocomplete (its switch, that you turned it on on this Mac (`cloudAutocompleteMac`) and each app's choice: each Mac's own), Suggestions' switches (Commands → Plugins' and each app's), the plugins'
   completions turned on and their preferences (`completionSources`, `pluginPreferences`), the custom commands from
   another Mac still awaiting Allow (`unconfirmedCommands`), clipboard history and its settings (`clipboardHistory`,
   `clipboardHistoryLimit`), your name (`yourName`), and the sync switches themselves (each Mac's own). What a
@@ -349,14 +337,13 @@ the input method starts, every 30 minutes (after a pause in typing) and on Sync 
   what is on this Mac stays, and API keys stay in iCloud Keychain. Other Macs still syncing put theirs back: turn it off
   there first.
 - The settings search's Change: … ("sync through iCloud") turns it on or off; what syncs is only chosen in Settings →
-  More Settings → Interface and sync. In the config: `iCloudSync` (`enabled`, `settings`, `jargon`, `learnedWords`, `hiddenWords`, `recentQuestions`, `keys`).
+  General. In the config: `iCloudSync` (`enabled`, `settings`, `jargon`, `learnedWords`, `hiddenWords`, `recentQuestions`, `keys`).
 
 ## This week's stats (new)
 
 <img src="en/week-stats.png" width="520" alt="This week's stats as a picture: 132 commands, 18% more than the same days last week, 12,340 characters typed, bars Monday to Sunday, the commands run most, where they came from and the clipboard history pastes">
 
-How much you use AllInOneIME, week by week, and a picture of it to share. Settings → This Week (the first page in the
-sidebar) shows the calendar week, from the first day of the week your Mac is set to (System Settings → General →
+How much you use AllInOneIME, week by week, and a picture of it to share. Settings → General → This Week shows the calendar week, from the first day of the week your Mac is set to (System Settings → General →
 Language & Region), in your time zone:
 
 - How many commands you ran, and how that compares with last week up to the same weekday ("↑18% vs. the same days last
@@ -395,7 +382,7 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 
 - Reminders: the reminders not done yet in the AllInOneIME list of Reminders (`@reminder` adds to that list), the soonest due first, 8 shown; click the circle to tick one off, or the title to open Reminders.
 - Notes, while there are any (without them Reminders takes the whole row): the notes saved with `@note`, the newest 5; click one to open it where it went: in Notes, in Obsidian or the file's own app, or the Notion page. A file that's gone is no longer listed.
-- This Week, in one line: the commands run this week, how that compares with last week ("↑18%") and, where there is room, the days so far as a line; click it for Settings → This Week (see [This week's stats](#this-weeks-stats-new)). Not shown before the first command is counted.
+- This Week, in one line: the commands run this week, how that compares with last week ("↑18%") and, where there is room, the days so far as a line; click it for Settings → General → This Week (see [This week's stats](#this-weeks-stats-new)). Not shown before the first command is counted.
 - Autocomplete: its switch, that the text goes to AllInOneIME Cloud, why it is off (with **Sign In…** when nobody is signed in) and how many suggestions were shown and taken (see [Autocomplete](input.md#autocomplete-beta-new)).
 - Claude Tasks: like `@tasks`, the background Claude tasks (what `@agent` hands off to Claude Code), up to 30, 5 shown at first: click "N more…" to unfold a group in place and "Show less" to fold it again, or search their titles and replies in the search box; one that runs has a turning ring, one that is done a check mark, one that waits for you an orange dot, with the first line of the last reply; click one to go back to where you asked it (the chat in Slack; elsewhere the app, its window, tab and text field, as far as the app lets us; such rows have an arrow), where the result of a finished one shows beside the caret, or Control-click it to open it in Terminal and go on. A task that stopped at a prompt of Claude Code's, such as a permission, that ended without a reply, or that was asked nobody knows where, opens in Terminal; a reply that is a question shows beside the caret like any other. While there is any task, there are two blocks. "Back to the message box", on top in light purple, holds the tasks whose result goes back into the Slack message box they were asked in, a glowing caret before one that runs and a caret without the glow before one that waits for you to come back, with the chat's name instead of the reply; until there is one, it says how to ask for one. The rest are in "Other background tasks". When both are long, each shows its first few, so neither pushes the other out of sight.
 - Background Commands, while there are any: your commands running in the background (`background`) and those done lately; click one to see what it printed.
@@ -405,7 +392,7 @@ Swipe a row (a note, a reminder or a task) to the left with two fingers to show 
 The header says how many tasks wait for you and how many run, and has a refresh button.
 The panel is at most 600 points tall, and never taller than your screen leaves room for under the menu bar and above the Dock; with more than fits, the cards scroll and the header stays where it is.
 It never takes the focus from the app you're typing in: ticking off a reminder or refreshing leaves that app in front; only the Claude tasks' search box, once clicked, takes the keyboard.
-The icon is shown by default; turn it off with "Show in Menu Bar" in Settings → More Settings → Interface and sync.
+The icon is shown by default; turn it off with "Show in Menu Bar" in Settings → General.
 
 What it reads, and when:
 

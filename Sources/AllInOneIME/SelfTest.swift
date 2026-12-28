@@ -397,7 +397,7 @@ enum SelfTest {
         UIText.choice = "zh"
         let model = SettingsModel(configURL: Config.defaultURL, persists: false)
         model.config.actionKey = .enter
-        let host = NSHostingView(rootView: SettingsView(model: model, page: .inputAndKeys))
+        let host = NSHostingView(rootView: SettingsView(model: model, page: .general))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 880, height: 900),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.alphaValue = 0
@@ -498,13 +498,13 @@ enum SelfTest {
     }
 
     static let interfaceLanguages: [(code: String, name: String, interfaceLanguage: String, general: String)] = [
-        ("de", "Deutsch", "Sprache der Benutzeroberfläche", "Häufig"),
-        ("es", "Español", "Idioma de la interfaz", "Frecuentes"),
-        ("fr", "Français", "Langue de l’interface", "Courants"),
-        ("ja", "日本語", "表示言語", "よく使う項目"),
-        ("ko", "한국어", "인터페이스 언어", "자주 쓰는 항목"),
-        ("pt-BR", "Português (Brasil)", "Idioma da interface", "Frequentes"),
-        ("zh-Hant", "繁體中文", "介面語言", "常用"),
+        ("de", "Deutsch", "Sprache der Benutzeroberfläche", "Tippen"),
+        ("es", "Español", "Idioma de la interfaz", "Escritura"),
+        ("fr", "Français", "Langue de l’interface", "Saisie"),
+        ("ja", "日本語", "表示言語", "入力"),
+        ("ko", "한국어", "인터페이스 언어", "입력"),
+        ("pt-BR", "Português (Brasil)", "Idioma da interface", "Digitação"),
+        ("zh-Hant", "繁體中文", "介面語言", "打字"),
     ]
 
     static func testInterfaceLanguages() {
@@ -534,7 +534,7 @@ enum SelfTest {
                 }
             }
             check(FileManager.default.fileExists(atPath: folder.appendingPathComponent("common.png").path),
-                  "\(language.name): Settings → Common drawn in it (\(folder.path))")
+                  "\(language.name): Settings → Typing drawn in it (\(folder.path))")
             let editor = folder.appendingPathComponent("command-editor.png")
             renderLight(CommandEditor(edit: CommandEdit(index: nil, command: CustomCommand(name: "sig", type: .snippet, text: "{name?}\n{date}")),
                                       others: []) { _ in true },
@@ -1789,8 +1789,8 @@ enum SelfTest {
         snapshot("1c-pinyin-horizontal-long", in: snapshotDirectory)
         let layout = ["candidate layout", "横排"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(layout.allSatisfy { $0 == .candidateLayout } && SettingsSpot.candidateLayout.page == .common
-              && !SettingsPage.inputAndKeys.matches("横排") && !SettingsPage.advanced.matches("横排"),
-              "searching for the candidate layout finds its row on Common, not in Input and keys or Advanced (\(layout))")
+              && !SettingsPage.language.matches("横排") && !SettingsPage.general.matches("横排"),
+              "searching for the candidate layout finds its row on Typing, not in a language's page or General (\(layout))")
         let agents = ["后台 通知", "claude tasks"].map { SettingsSpot.search($0, trigger: "@", config: .default).first }
         check(agents.allSatisfy { $0 == .agent } && SettingsSpot.agent.page == .commands && !SettingsPage.common.matches("kiro"),
               "searching for the agents or Claude Code's background finds @agent's row in Commands (\(agents))")

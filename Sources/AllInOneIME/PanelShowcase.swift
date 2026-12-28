@@ -74,7 +74,7 @@ enum PanelShowcase {
         try? Config.default.write(to: config)
         SettingsModel.looksUpKeys = false
         let menus: [(page: SettingsPage, item: String, file: String, setUp: (SettingsModel) -> Void)] = [
-            (.interface, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
+            (.general, tr("跟随系统", "Follow the system"), "language-menu.png", { _ in }),
             (.notes, tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), "note-save-to-menu.png",
              { $0.config.notes = NoteSettings(destination: .folder, folder: "~/Vault/Inbox") }),
         ]
@@ -238,8 +238,9 @@ enum SettingsPageImages {
         let fine = SelfTest.sampleAssistant(rig, fine: true)
         fine.dismissPreview()
         model.sessionAvailability = [.claude: .ready, .codex: .ready, .antigravity: .signedOut, .kiro: .ready]
-        func render(_ page: SettingsPage, _ name: String, assistant: AssistantModel = fine, query: String = "",
+        func render(_ page: SettingsPage, _ name: String, spot: SettingsSpot? = nil, assistant: AssistantModel = fine, query: String = "",
                     troubleshoot: Bool = false) {
+            model.spot = spot
             SettingsImage.render(model, page: page, assistant: assistant, query: query, troubleshoot: troubleshoot,
                                  to: output.appendingPathComponent("settings-\(name).png"),
                                  appearance: dark ? .darkAqua : .aqua, width: width) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
@@ -251,39 +252,38 @@ enum SettingsPageImages {
         model.config.maxTokens = 3000
         model.config.redaction.phones = false
         model.config.suggestionsInsert = .id
-        render(.ai, "restore-default")
+        render(.connection, "restore-default")
         render(.privacy, "restore-default-privacy")
-        render(.suggestions, "restore-default-insert")
+        render(.scripts, "restore-default-insert", spot: .suggestionsInsert)
         model.config.clipboardHistoryLimit = 50
         model.config.iCloudSync.learnedWords = false
         model.config.notifiesUpdates = false
-        for (page, name) in [(SettingsPage.common, "restore-default-common"), (.interface, "restore-default-interface")] { render(page, name) }
-        render(.about, "restore-default-about")
+        render(.clipboard, "restore-default-common")
         model.config.useSelection = false
-        render(.advanced, "restore-default-advanced")
+        render(.advanced, "restore-default-general")
         model.config = saved
         model.config.appProfiles = [:]
         model.config.extensionSources = []
         model.config.redaction.enabled = false
-        render(.suggestions, "suggestions-folded")
+        render(.scripts, "suggestions-folded", spot: .suggestions)
         render(.commands, "commands-folded")
         render(.privacy, "privacy-not-hiding")
         model.config = saved
         model.config.suggestionsInsert = .markdownLink
-        render(.suggestions, "insert-markdown-link")
+        render(.scripts, "insert-markdown-link", spot: .suggestionsInsert)
         model.config = saved
         model.config.switchKey = .capsLock
-        render(.common, "common-caps-lock")
+        render(.inputs, "common-caps-lock")
         model.config = saved
         model.config.ai = .cli(.claude)
-        MCPServerLister.withSample(model) { render(.ai, "ai-claude-code") }
+        MCPServerLister.withSample(model) { render(.connection, "ai-claude-code") }
         model.config = saved
         let troubled = SelfTest.sampleAssistant(rig, fine: shownChecks.contains("fine"), noAccessibility: shownChecks.contains("noax"))
         troubled.showsFine = shownChecks.contains("open")
         render(.common, "search", assistant: troubled, query: troubled.request)
         troubled.dismissPreview()
         render(.ai, "problem", assistant: troubled)
-        render(.about, "troubleshoot", assistant: troubled, troubleshoot: true)
+        render(.general, "troubleshoot", assistant: troubled, troubleshoot: true)
         rig.restore()
         SettingsImage.render(model, page: .privacy, assistant: fine, learned: true, to: output.appendingPathComponent("settings-learned.png"),
                              appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
@@ -297,13 +297,13 @@ enum SettingsPageImages {
         model.showKeys([.openai: .keychain, .anthropic: .none, .gemini: .none], endings: [.openai: "a1b2"])
         for (shown, sheet, name) in [(Provider.openai, nil, "key-saved"), (.gemini, nil, "key-missing"), (.bedrock, Provider.gemini, "key-sheet")] {
             model.config.ai = .provider(shown)
-            SettingsImage.render(model, page: .ai, keySheet: sheet, to: output.appendingPathComponent("settings-provider-\(name).png"),
+            SettingsImage.render(model, page: .connection, keySheet: sheet, to: output.appendingPathComponent("settings-provider-\(name).png"),
                                  appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }
         (model.config.provider, model.config.questionBackend) = (provider, cli)
         AWSProfileSamples.render(model, to: output, appearance: dark ? .darkAqua : .aqua)
         for input in model.config.inputs {
-            SettingsImage.render(model, page: .inputAndKeys, inputTab: input,
+            SettingsImage.render(model, page: .language, inputTab: input,
                                  to: output.appendingPathComponent("settings-input-\(input.rawValue).png"),
                                  appearance: dark ? .darkAqua : .aqua) { RunLoop.main.run(until: Date().addingTimeInterval($0)) }
         }

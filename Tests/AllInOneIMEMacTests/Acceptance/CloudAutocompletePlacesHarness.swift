@@ -7,6 +7,9 @@ struct Place {
     var name: String
     var provider = Provider.hosted
     var on = true, agreed = true, signedIn = true, cli = false, usedUp = false
+    var messages = true, revoked = false
+
+    var cloud: Autocomplete.CloudState { Autocomplete.CloudState(signedOut: revoked, usedUp: usedUp) }
 }
 
 @MainActor
@@ -20,6 +23,7 @@ enum PlacesChild {
         Place(name: "notAgreed", agreed: false),
         Place(name: "on"),
         Place(name: "off", on: false, agreed: false),
+        Place(name: "onWithoutMessages", messages: false),
         Place(name: "usedUp", usedUp: true),
         Place(name: "cliSignedOut", provider: .bedrock, signedIn: false, cli: true),
         Place(name: "cliNotAgreed", provider: .bedrock, agreed: false, cli: true),
@@ -40,7 +44,7 @@ enum PlacesChild {
         config.uiLanguage = InterfaceLanguage.setting(for: language)
         config.provider = place.provider
         config.anthropic.model = "claude-haiku-5-5"
-        config.agentPageContext = true
+        config.agentPageContext = place.messages
         config.redaction.enabled = false
         config.checkForUpdates = false
         config.maxTokens = 3000 + written
@@ -78,6 +82,18 @@ enum PlacesChild {
             return mirror.children.flatMap { strings($0.value, depth + 1) }
         }
         if let text = value as? Text { return [strings(text, 0).joined()] }
+        if let note = value as? BlockNote { return [note.text] }
+        if let row = value as? AIChosenRow { return texts(row.body, depth + 1) }
+        if let row = value as? SettingsLinkRow { return texts(row.body, depth + 1) }
+        if let block = value as? AutocompleteBlock { return texts(block.body, depth + 1) }
+        if let rows = value as? AISessionRows { return texts(rows.body, depth + 1) }
+        if let servers = value as? MCPServersSection { return texts(servers.body, depth + 1) }
+        if let row = value as? RestoreDefaultRow { return texts(row.body, depth + 1) }
+        if let picker = value as? AWSProfilePicker { return texts(picker.body, depth + 1) }
+        if let status = value as? AWSProfileStatusRow { return texts(status.body, depth + 1) }
+        if let key = value as? KeyRowContent { return texts(key.body, depth + 1) }
+        if let field = value as? BlockField { return texts(field.body, depth + 1) }
+        if let title = value as? SectionTitle { return texts(title.body, depth + 1) }
         let mirror = Mirror(reflecting: value)
         guard depth < 80, mirror.displayStyle != .class else { return [] }
         return mirror.children.flatMap { texts($0.value, depth + 1) }
@@ -85,9 +101,14 @@ enum PlacesChild {
 
     static func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
-    static func toggle(_ model: SettingsModel) -> String {
-        let form = Form { SettingsView(model: model, page: .common).autocompleteSection }.formStyle(.grouped)
-        let host = NSHostingView(rootView: form.frame(width: 600, height: 400))
+    static func block(_ model: SettingsModel) -> AutocompleteBlock {
+        AutocompleteBlock(model: model) {}
+    }
+
+    static func page(_ model: SettingsModel) -> [String] { texts(SettingsView(model: model, page: .autocomplete).autocompleteSection) }
+
+    static func toggle(_ view: some View) -> String {
+        let host = NSHostingView(rootView: view.frame(width: 600, height: 400))
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 600, height: 400), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.alphaValue = 0
@@ -113,9 +134,9 @@ enum PlacesChild {
     static func tell(_ place: Place, _ language: String, _ controller: AllInOneIMEInputController) {
         let key = "\(language).\(place.name)"
         sign(in: place.signedIn)
-        AutocompleteSwitch.cloudState = { Autocomplete.CloudState(usedUp: place.usedUp) }
+        AutocompleteSwitch.cloudState = { place.cloud }
         let config = write(place, language), model = model(place)
-        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: .init(usedUp: place.usedUp))
+        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: place.cloud)
         func shown() -> AutocompleteSwitch.Shown { AutocompleteSwitch.shown(LiveConfig.current) }
         pump(8) { shown().available && shown().reason == expected.reason && shown().on == expected.on }
         emit("\(key).expected", "\(expected.on) \(expected.available)")
@@ -128,9 +149,13 @@ enum PlacesChild {
         panel.setAutocomplete(nil)
         emit("\(key).cardSwitch", "\(panel.autocomplete) \(panel.autocompleteAvailable)")
         emit("\(key).card", texts(AutocompleteWidget(panel: panel).body).joined(separator: "\u{1E}"))
-        emit("\(key).commonSwitch", toggle(model))
-        emit("\(key).common", texts(SettingsView(model: model, page: .common).autocompleteSection).joined(separator: "\u{1E}"))
+        let section = SettingsView(model: model, page: .autocomplete).autocompleteSection
+        emit("\(key).blockSwitch", toggle(block(model)))
+        emit("\(key).block", texts(block(model).body).joined(separator: "\u{1E}"))
+        emit("\(key).pageSwitch", toggle(Form { section }.formStyle(.grouped)))
+        emit("\(key).page", texts(section).joined(separator: "\u{1E}"))
         emit("\(key).ai", texts(SettingsView(model: model, page: .ai).pageContent).joined(separator: "\u{1E}"))
+        emit("\(key).connection", texts(SettingsView(model: model, page: .connection).pageContent).joined(separator: "\u{1E}"))
         emit("\(key).privacy", texts(PrivacySection(model: model).body).joined(separator: "\u{1E}"))
     }
 

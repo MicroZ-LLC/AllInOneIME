@@ -6,11 +6,10 @@ struct TextReplacementsSection: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
-        Section {
-            Toggle(isOn: $model.config.textReplacements) {
-                titled(Self.title, Self.note)
+        BlockSection {
+            BlockToggle(isOn: $model.config.textReplacements) {
+                explained(Self.title, Self.note)
             }
-            .onChange(of: model.config.textReplacements) { model.save() }
             .settingsRow(.textReplacements, shown: model.spot)
         } header: {
             SectionTitle(SettingsSpot.textReplacements.title, icon: CandidateView.Icon(symbol: "text.badge.plus", color: .systemIndigo))

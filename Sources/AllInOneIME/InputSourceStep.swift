@@ -98,7 +98,7 @@ struct InputSourceStepSection: View {
 
     var body: some View {
         if status.needsAdding {
-            Section {
+            BlockSection {
                 LabeledContent {
                     Button(InputSourceStatus.button) { NSWorkspace.shared.openWithoutWaiting(InputSourceStatus.keyboardSettings) }
                         .buttonStyle(.borderedProminent)

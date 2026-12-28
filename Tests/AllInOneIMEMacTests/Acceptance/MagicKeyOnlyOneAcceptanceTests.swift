@@ -160,7 +160,8 @@ struct MagicKeyOnlyOneAcceptanceTests {
         #expect(taken.contains("so the magic key doesn't work. Click Change."), "\(taken)")
         #expect(!taken.contains("line start") && !taken.contains("still works") && !taken.contains("translate"), "\(taken)")
         let free = try #require(report["card.combinationText"])
-        #expect(free.contains("translate") && !free.contains("line start") && !free.contains("works too"), "\(free)")
+        #expect(free.contains("What Magic key does") && free.contains("Change"), "\(free)")
+        #expect(!free.contains("doesn't work") && !free.contains("translate") && !free.contains("line start") && !free.contains("works too"), "\(free)")
     }
 }
 
