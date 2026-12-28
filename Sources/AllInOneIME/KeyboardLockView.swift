@@ -34,6 +34,10 @@ enum KeyboardLockCard: Equatable {
     case locked(secondsLeft: Int)
     case opening
     case refused(KeyboardLock.Refusal)
+
+    var secondsLeft: Int? {
+        if case let .locked(seconds) = self { seconds } else { nil }
+    }
 }
 
 struct KeyboardLockView: View {
@@ -44,10 +48,10 @@ struct KeyboardLockView: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.55).onTapGesture { if case .refused = card { close() } }
-            switch card {
-            case let .refused(refusal): RefusedCard(refusal: refusal, close: close)
-            case let .locked(seconds): LockedCard(secondsLeft: seconds, unlock: unlock)
-            case .opening: LockedCard(secondsLeft: nil, unlock: unlock)
+            if case let .refused(refusal) = card {
+                RefusedCard(refusal: refusal, close: close)
+            } else {
+                LockedCard(secondsLeft: card.secondsLeft, unlock: unlock)
             }
         }
         .ignoresSafeArea()

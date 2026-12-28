@@ -59,7 +59,9 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
 
     private func watchOver() {
         if port.map(CFMachPortIsValid) != true { CFRunLoopStop(CFRunLoopGetCurrent()) }
-        if state.withLock({ $0.foundHungByCheck() }) { abort() }
+        guard state.withLock({ $0.foundHungByCheck() }) else { return }
+        fieldLog.fault("keyboard lock: the main thread hangs, ending the app so that its shield goes away")
+        abort()
     }
 
     fileprivate func passes(_ type: CGEventType, _ event: CGEvent) -> Bool {
