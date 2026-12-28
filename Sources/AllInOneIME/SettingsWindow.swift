@@ -1554,7 +1554,7 @@ struct SettingsView: View {
             }
             }
         }
-        .navigationSplitViewStyle(.balanced)
+        .navigationSplitViewStyle(.balanced).magicKeyStage()
         .frame(minWidth: 760, idealWidth: 860, minHeight: 480, idealHeight: 720)
         .sheet(item: $commandEdit) { edit in
             CommandEditor(edit: edit, others: model.otherCommands(than: edit.original),
