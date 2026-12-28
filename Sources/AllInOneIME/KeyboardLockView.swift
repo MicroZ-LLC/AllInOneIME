@@ -60,8 +60,9 @@ private struct LockedCard: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Text(secondsLeft == nil ? KeyboardLockText.openedTitle : KeyboardLockText.lockedTitle).font(.system(size: 17, weight: .semibold))
-            HoldToUnlock(opening: secondsLeft == nil, unlock: unlock).padding(.vertical, 4)
+            Text(secondsLeft == nil ? KeyboardLockText.openedTitle : KeyboardLockText.lockedTitle)
+                .font(.system(size: 17, weight: .semibold)).multilineTextAlignment(.center)
+            HoldToUnlock(opening: secondsLeft == nil, unlock: unlock).padding(.top, -8).padding(.bottom, 4)
             VStack(spacing: 14) {
                 Text(KeyboardLockText.howToUnlock).font(.system(size: 13, weight: .medium)).multilineTextAlignment(.center)
                 VStack(spacing: 3) {

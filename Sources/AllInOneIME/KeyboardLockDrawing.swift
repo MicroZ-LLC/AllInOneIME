@@ -6,6 +6,7 @@ struct KeyboardLockDrawing: View, Animatable {
     var pressed: Double
     var opened: Double
     @Environment(\.colorScheme) private var scheme
+    private static let rim: CGFloat = 2.5
 
     var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(pressed, opened) }
@@ -49,12 +50,19 @@ struct KeyboardLockDrawing: View, Animatable {
         var lock = context
         lock.addFilter(.shadow(color: .black.opacity(dark ? 0.6 : 0.3), radius: 6, y: 2))
         lock.drawLayer { layer in
+            if !dark { drawRim(in: layer) }
             layer.stroke(shackle, with: .color(metal), style: StrokeStyle(lineWidth: Picture.shackleWidth, lineCap: .round))
             layer.fill(Path(roundedRect: Picture.body, cornerRadius: 12, style: .continuous), with: .color(metal))
         }
         let middle = CGPoint(x: Picture.body.midX, y: Picture.body.midY - 3)
         context.fill(Path(ellipseIn: CGRect(x: middle.x - 5, y: middle.y - 5, width: 10, height: 10)), with: .color(keyhole))
         context.fill(Path(roundedRect: CGRect(x: middle.x - 2, y: middle.y, width: 4, height: 13), cornerRadius: 2), with: .color(keyhole))
+    }
+
+    private func drawRim(in context: GraphicsContext) {
+        context.stroke(shackle, with: .color(.white), style: StrokeStyle(lineWidth: Picture.shackleWidth + 2 * Self.rim, lineCap: .round))
+        context.fill(Path(roundedRect: Picture.body.insetBy(dx: -Self.rim, dy: -Self.rim), cornerRadius: 12 + Self.rim, style: .continuous),
+                     with: .color(.white))
     }
 
     private var shackle: Path {

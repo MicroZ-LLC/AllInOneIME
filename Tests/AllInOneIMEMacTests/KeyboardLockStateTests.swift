@@ -7,14 +7,21 @@ struct KeyboardLockStateTests {
     static let a: Int64 = 0, returnKey: Int64 = 36, leftCommand: Int64 = 55, leftShift: Int64 = 56, capsLock: Int64 = 57, globe: Int64 = 63
     static let command = CGEventFlags.maskCommand.rawValue, fn = CGEventFlags.maskSecondaryFn.rawValue
 
-    private func locked(at now: TimeInterval = 0) -> KeyboardLockState {
-        var state = KeyboardLockState()
+    private final class Lock {
+        private var state = KeyboardLockState()
+        func hold(at now: TimeInterval) { state.hold(at: now) }
+        func letGo() { state.letGo() }
+        func takes(_ key: KeyboardLockState.Key, at now: TimeInterval) -> Bool { state.takes(key, at: now) }
+    }
+
+    private func locked(at now: TimeInterval = 0) -> Lock {
+        let state = Lock()
         state.hold(at: now)
         return state
     }
 
     @Test func nothingIsTakenBeforeTheLockAndAfterIt() {
-        var state = KeyboardLockState()
+        let state = Lock()
         #expect(!state.takes(.down(Self.a, repeats: false), at: 0))
         state.hold(at: 0)
         #expect(state.takes(.down(Self.a, repeats: false), at: 0))
@@ -24,14 +31,14 @@ struct KeyboardLockStateTests {
     }
 
     @Test func aKeyIsTakenWithItsRepeatsAndItsRelease() {
-        var state = locked()
+        let state = locked()
         #expect(state.takes(.down(Self.a, repeats: false), at: 0))
         #expect(state.takes(.down(Self.a, repeats: true), at: 1))
         #expect(state.takes(.up(Self.a), at: 1))
     }
 
     @Test func aKeyHeldWhenTheLockBeginsIsReleasedInItsApp() {
-        var state = locked()
+        let state = locked()
         #expect(state.takes(.down(Self.returnKey, repeats: true), at: 0))
         #expect(!state.takes(.up(Self.returnKey), at: 0))
         #expect(!state.takes(.modifier(Self.leftCommand, flags: 0), at: 0))
@@ -39,7 +46,7 @@ struct KeyboardLockStateTests {
 
     @Test(arguments: [(leftCommand, command), (leftShift, CGEventFlags.maskShift.rawValue), (globe, fn)])
     func aModifierIsTakenDownAndUp(_ key: Int64, _ flag: UInt64) {
-        var state = locked()
+        let state = locked()
         for _ in 0..<2 {
             #expect(state.takes(.modifier(key, flags: flag), at: 0))
             #expect(state.takes(.modifier(key, flags: 0), at: 0))
@@ -47,14 +54,14 @@ struct KeyboardLockStateTests {
     }
 
     @Test func capsLockAndTheSpecialKeysAreTaken() {
-        var state = locked()
+        let state = locked()
         #expect(state.takes(.modifier(Self.capsLock, flags: CGEventFlags.maskAlphaShift.rawValue), at: 0))
         #expect(state.takes(.modifier(Self.capsLock, flags: 0), at: 0))
         #expect(state.takes(.special, at: 0))
     }
 
     @Test func theKeysComeBackByThemselvesWhenTheMainThreadStopsSayingGoOn() {
-        var state = locked(at: 100)
+        let state = locked(at: 100)
         let limit = KeyboardLockState.heldWithoutNews
         #expect(state.takes(.down(Self.a, repeats: false), at: 100 + limit - 0.1))
         #expect(!state.takes(.down(Self.a, repeats: false), at: 100 + limit))
