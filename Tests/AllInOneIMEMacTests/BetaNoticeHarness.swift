@@ -3,6 +3,23 @@ enum BetaNoticeHarness {
 
     extension BetaChannelRound {
         static func joiningWhileDownloading() throws {
+            try joinAsStableDownloads()
+            BetaFeedStub.release("stable.json")
+            OffMain.say("joined.offered", offers("0.9.0"))
+            OffMain.say("joined.stillTold", poster.failures == ["0.8.1"])
+        }
+
+        static func joiningOffline() throws {
+            try joinAsStableDownloads()
+            BetaFeedStub.serve("stable.json", nil)
+            BetaFeedStub.serve("beta.json", nil)
+            BetaFeedStub.release("stable.json")
+            OffMain.say("joined.checkFailed", settles {
+                if case .failed(let reason, let m?) = updates.state { reason.contains("404") && m.version == "0.8.1" } else { false }
+            })
+        }
+
+        private static func joinAsStableDownloads() throws {
             try serve("stable.json", "0.8.1")
             updates.check(userInitiated: true)
             OffMain.say("stable.offered", offers("0.8.1"))
@@ -17,9 +34,6 @@ enum BetaNoticeHarness {
             BetaFeedStub.release("update.zip")
             OffMain.say("joined.failed", settles { if case .failed(_, let m?) = updates.state { m.version == "0.8.1" } else { false } })
             OffMain.say("joined.told", settles { poster.failures == ["0.8.1"] })
-            BetaFeedStub.release("stable.json")
-            OffMain.say("joined.offered", offers("0.9.0"))
-            OffMain.say("joined.stillTold", poster.failures == ["0.8.1"])
         }
 
         static func clickingAnOldNotice() throws {

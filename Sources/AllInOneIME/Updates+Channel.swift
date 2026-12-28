@@ -14,6 +14,14 @@ extension UpdateController {
         return (updater, channel)
     }
 
+    func askFeeds() async -> (result: Result<Updater.Found, Error>, beta: URL?) {
+        await LiveConfig.settle()
+        let (updater, beta) = settledRequest
+        let result = await Result { try await updater.latest(beta: beta) }
+        await LiveConfig.settle()
+        return (result, beta)
+    }
+
     func openDownloadPage(for manifest: UpdateManifest) {
         Task {
             if let page = await settledDownloadPage(for: manifest) {
@@ -103,6 +111,11 @@ extension UpdateController {
     func checkAgain(userInitiated: Bool) {
         let asked = userInitiated || checksOnceFree
         if asked || LiveConfig.current.checkForUpdates { check(userInitiated: asked) }
+    }
+
+    func checkKeepingTheFailure() {
+        check(userInitiated: false)
+        checksOnceFree = true
     }
 
     func wasAskedMeanwhile() -> Bool {

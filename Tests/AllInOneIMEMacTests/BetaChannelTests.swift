@@ -4,7 +4,7 @@ import Testing
 @Suite(.serialized)
 struct BetaChannelTests {
     @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading",
-                       "beta-downloading-file", "beta-staged", "beta-large", "beta-joining", "beta-notice", "beta-replaced",
+                       "beta-downloading-file", "beta-staged", "beta-large", "beta-joining", "beta-joining-offline", "beta-notice", "beta-replaced",
                        "beta-replaced-quietly", "beta-pulled-early", "beta-joined-early", "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
@@ -146,6 +146,7 @@ enum BetaChannelHarness {
                 case "beta-staged": try leavingOnceStaged()
                 case "beta-large": try checkingWithALargeFile()
                 case "beta-joining": try joiningWhileDownloading()
+                case "beta-joining-offline": try joiningOffline()
                 case "beta-notice": try clickingAnOldNotice()
                 case "beta-replaced": try replacingABeta()
                 case "beta-pulled-early": try pullingABetaBeingTold()

@@ -501,10 +501,8 @@ final class UpdateController: ObservableObject {
         if userInitiated { state = .checking }
         defaults.set(now(), forKey: Self.attemptKey)
         task = Task { [weak self] in
-            await LiveConfig.settle()
             guard let self else { return }
-            let (updater, beta) = self.settledRequest
-            let result = await Result { try await updater.latest(beta: beta) }
+            let (result, beta) = await self.askFeeds()
             self.task = nil
             let userInitiated = self.wasAskedMeanwhile() || userInitiated
             guard beta == self.channel else { return self.checkAgain(userInitiated: userInitiated) }
@@ -589,7 +587,7 @@ final class UpdateController: ObservableObject {
         automatic.failed(manifest.version, error)
         state = .failed(UpdateText.describe(error), manifest)
         await notifier.installFailed(manifest.version)
-        if checksOnceFree { check(userInitiated: false) }
+        if checksOnceFree { checkKeepingTheFailure() }
     }
 }
 
