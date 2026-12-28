@@ -336,6 +336,10 @@ commit (`git checkout <it>`):
   build and minimum macOS read from the apps, the asset's address, size and SHA-256, the release notes' address and the
   summary) and signs it into `update-v2.json.sig` with the key from the login keychain (`allinoneime-releases-signing`;
   macOS may ask to allow access). Commit both there, and don't push them yet.
+- For a beta first, the same with `UPDATE_BETA=1`: it writes `update-beta.json` and its `.sig`, which only the Macs with
+  "Get beta updates" on read, and leave the GitHub release out of "Latest", which the download links follow. Once it has held
+  up, `make update-promote` copies those two files over `update-v2.json` and its `.sig`: the same build, for everyone, and
+  its GitHub release becomes "Latest". A beta with a problem is replaced by the next one, under a higher version.
 - The GitHub release `v<version>`, as a draft on the release commit: the disk image, its `.sha256` and the update archive,
   with `build/release-notes.md` as its notes and the disk image's SHA-256 line at the end. Publishing it makes the tag,
   and is the owner's to do (only an admin and the pipeline's App may make tags here); nothing in it can be changed after

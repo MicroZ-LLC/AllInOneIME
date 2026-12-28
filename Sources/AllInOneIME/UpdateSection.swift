@@ -27,6 +27,12 @@ struct UpdateSection: View {
                 }
                 .disabled(!model.canSave)
             }
+            BlockToggle(isOn: Binding(get: { model.config.betaUpdates }, set: setBeta)) {
+                explained(tr("接收 beta 更新", "Get beta updates"),
+                          tr("比别人先用上新版本，可能会有问题。关掉以后留在现在这一版，等有更新的正式版再更新。",
+                             "New versions before everyone else, which may have problems. When off, this Mac stays on the version it has until a newer stable one is out."))
+            }
+            .disabled(!model.canSave)
             if model.config.checkForUpdates, !model.config.notifiesUpdates {
                 RestoreDefaultRow(title: tr("有新版本时通知我", "Notify me when a new version is out") + tr("：", ": ") + tr("关", "Off"),
                                   note: RestoreDefaultRow.defaultIs(tr("开", "On"))) {
@@ -36,6 +42,12 @@ struct UpdateSection: View {
                 .disabled(!model.canSave)
             }
         }
+    }
+
+    private func setBeta(_ on: Bool) {
+        model.config.betaUpdates = on
+        model.save()
+        updates.channelChanged()
     }
 
     @ViewBuilder private var status: some View {

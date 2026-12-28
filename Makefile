@@ -150,7 +150,7 @@ QUICK_DATA    := $(DEPS)/rime-quick
 QUICK_BUILT   := $(QUICK_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 CANGJIE_BUILT := $(AUX_CODE_DATA)/aux_code/$(AUX_CODE_PACK_TABLE)
 
-.PHONY: FORCE test-screen test-pack all deps build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline warnings-baseline swiftlint ratchet warnings-list core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
+.PHONY: FORCE test-screen test-pack all deps build app settings-app installer-bundle installer-app strings strings-check release-parts release-parts-apps release-parts-check dmg update-zip update-manifest update-promote update-test test test-mac lint lint-local no-comments pr-rules pipeline-check lint-baseline warnings-baseline swiftlint ratchet warnings-list core-pin core-resolved changelog-check scope-check check icon install uninstall cli status selftest electron-harness screenshots panel-images site-images realtest realtest-build realtest-run realtest-when-unlocked realtest-cancel clean distclean
 
 all: app
 
@@ -588,6 +588,9 @@ update-zip:
 # Its summary, in a sentence or two each: make update-manifest UPDATE_SUMMARY_EN="…" UPDATE_SUMMARY_ZH="…"
 # A staged release adds UPDATE_SHARE=25 (1 to 100, the percentage of Macs that install it by themselves): running the
 # target again with a larger number raises it later, and leaving it out means everyone.
+# UPDATE_BETA=1 writes update-beta.json and its .sig instead: only the Macs with "Get beta updates" on read it (0.8.0 and
+# later). The same build then goes to everyone with `make update-promote`, which copies both files, as they are, over
+# update-v2.json and its .sig: the signature stays good.
 # Commit it there, and push it once the release's assets download: a push to that repository's main deploys the site,
 # and the apps check it once a day.
 SITE_DIR ?= ../AllInOneIME-site
@@ -595,6 +598,7 @@ RELEASE_DOWNLOADS := https://github.com/MicroZ-LLC/AllInOneIME/releases/download
 UPDATE_SUMMARY_EN ?=
 UPDATE_SUMMARY_ZH ?=
 UPDATE_SHARE ?=
+UPDATE_BETA ?=
 
 # The updater end to end against a temporary install and a test server on 127.0.0.1 (Scripts/test-update.sh):
 # never the installed app, nothing registered. Offline: the apps are signed ad hoc (no signing identity, so no
@@ -615,7 +619,13 @@ update-manifest:
 	swift Scripts/build-update-manifest.swift --out "$(SITE_DIR)/public" --zip "$(UPDATE_ZIP)" \
 		--url "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP))" \
 		--notes "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v$(VERSION)" \
-		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
+		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(UPDATE_BETA),--beta) $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
+
+update-promote:
+	@for file in update-beta.json update-beta.json.sig; do \
+		test -s "$(SITE_DIR)/public/$$file" || { echo "error: no $(SITE_DIR)/public/$$file; nothing changed"; exit 1; }; done
+	cp "$(SITE_DIR)/public/update-beta.json" "$(SITE_DIR)/public/update-v2.json"
+	cp "$(SITE_DIR)/public/update-beta.json.sig" "$(SITE_DIR)/public/update-v2.json.sig"
 
 # The tests: `make test` is `make test-mac`, the macOS shell's, which CI runs on the Mac mini when the change can affect
 # it (quality.yml, Scripts/test-scope.sh). The core's own tests, its build for iOS and its portability guards are the

@@ -57,7 +57,7 @@ func option(_ name: String) -> String? {
     return arguments[index + 1]
 }
 
-let usage = "usage: build-update-manifest.swift [--test-key KEYFILE] [--share 1-100] --out DIR --zip ZIP --url URL --notes URL --summary-en TEXT --summary-zh TEXT\n"
+let usage = "usage: build-update-manifest.swift [--test-key KEYFILE] [--beta | --share 1-100] --out DIR --zip ZIP --url URL --notes URL --summary-en TEXT --summary-zh TEXT\n"
     + "       build-update-manifest.swift --create-key"
 guard let outPath = option("--out"), let zipPath = option("--zip"), let url = option("--url"), let notes = option("--notes"),
       let summaryEn = option("--summary-en"), let summaryZh = option("--summary-zh") else {
@@ -73,6 +73,9 @@ if let index = arguments.firstIndex(of: "--share") {
     }
     share = number
 }
+let beta = arguments.contains("--beta")
+guard !beta || share == nil else { fail("--beta goes to every Mac that gets beta updates: no --share with it (UPDATE_SHARE)") }
+let name = beta ? "update-beta.json" : "update-v2.json"
 let testKeyFile = option("--test-key")
 let local = url.hasPrefix("http://127.0.0.1") || url.hasPrefix("http://localhost")
 guard url.hasPrefix("https://github.com/MicroZ-LLC/AllInOneIME/releases/download/") || url.hasPrefix("https://allinoneime.com/")
@@ -139,6 +142,6 @@ let signature = try! privateKey.signature(for: data)
 precondition(privateKey.publicKey.isValidSignature(signature, for: data))
 let out = URL(fileURLWithPath: outPath, isDirectory: true)
 try! FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-try! data.write(to: out.appendingPathComponent("update-v2.json"))
-try! Data((signature.base64EncodedString() + "\n").utf8).write(to: out.appendingPathComponent("update-v2.json.sig"))
-print("✓ \(out.path)/update-v2.json: AllInOneIME \(version) (\(build)), \(archive.count) bytes, sha256 \(sha256), signed into update-v2.json.sig\(share.map { ", share \($0)%" } ?? "")")
+try! data.write(to: out.appendingPathComponent(name))
+try! Data((signature.base64EncodedString() + "\n").utf8).write(to: out.appendingPathComponent(name + ".sig"))
+print("✓ \(out.path)/\(name): AllInOneIME \(version) (\(build)), \(archive.count) bytes, sha256 \(sha256), signed into \(name).sig\(share.map { ", share \($0)%" } ?? "")")

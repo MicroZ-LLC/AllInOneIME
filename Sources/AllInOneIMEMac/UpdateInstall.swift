@@ -17,6 +17,7 @@ extension Updater {
     }
 
     public static let defaultManifestURL = URL(string: "https://allinoneime.com/update-v2.json")!
+    public static let betaManifestURL = URL(string: "https://allinoneime.com/update-beta.json")!
 
     public static func unpack(_ archive: URL, into folder: URL, manifest: UpdateManifest,
                               team: String? = CodeSignature.ownTeamID) throws -> UpdatePayload {
