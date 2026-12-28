@@ -38,6 +38,14 @@ struct CommandTiles: View {
                   alignment: .leading, spacing: Self.spacing) {
             ForEach(shelf.sections, id: \.heading) { section in part(section) }
         }
+        .id(Self.top)
+    }
+
+    private static let top = "commandTiles.top"
+
+    static func reveal(_ section: CommandShelf.Section, in shelf: CommandShelf, _ proxy: ScrollViewProxy) {
+        if section == shelf.sections.first { return proxy.scrollTo(top, anchor: .top) }
+        if let tile = section.tiles.first { reveal(tile, proxy) }
     }
 
     static func reveal(_ tile: CommandShelf.Tile, _ proxy: ScrollViewProxy) {
