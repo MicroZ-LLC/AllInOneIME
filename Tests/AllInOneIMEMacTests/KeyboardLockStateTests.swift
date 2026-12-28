@@ -56,6 +56,14 @@ struct KeyboardLockStateTests {
         #expect(state.takes(.up(.key(Self.a)), at: 0))
     }
 
+    @Test(arguments: [.key(0), .special(0)] as [KeyboardLockState.Button])
+    func aKeyPressedOnTwoKeyboardsIsTakenWithBothReleases(_ button: KeyboardLockState.Button) {
+        let state = locked()
+        for _ in 0..<2 { #expect(state.takes(.down(button, repeats: false), at: 0)) }
+        for _ in 0..<2 { #expect(state.takes(.up(button), at: 0)) }
+        #expect(!state.takes(.up(button), at: 0))
+    }
+
     @Test func aShiftHeldFromBeforeStaysSeenThoughAnotherKeyboardPressesItToo() {
         let state = locked(keysDown: [Self.leftShift]), shift = CGEventFlags.maskShift.rawValue | (Self.sides[Self.leftShift] ?? 0)
         #expect(state.takes(.modifier(Self.leftShift, flags: shift), at: 0))

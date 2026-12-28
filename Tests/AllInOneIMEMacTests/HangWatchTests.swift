@@ -1,17 +1,18 @@
-import AllInOneIMEMac
 import Foundation
 import os
 import Testing
+@testable import AllInOneIMEMac
 
 struct HangWatchTests {
     private static let interval: TimeInterval = 0.02
-    private static let hang = interval * Double(HangWatch.silentChecksWhenHung) * 5
+    private static let patience: TimeInterval = 0.2
+    private static let hang = patience * 5
 
     static func stall(for time: TimeInterval) { Thread.sleep(forTimeInterval: time) }
 
     @Test func anAppWhoseMainThreadHangsIsEnded() async {
         await #expect(processExitsWith: .signal(SIGABRT)) {
-            let watch = HangWatch(every: 0.02)
+            let watch = HangWatch(every: 0.02, patience: 0.2)
             HangWatchTests.stall(for: 30)
             watch.end()
         }
@@ -19,7 +20,7 @@ struct HangWatchTests {
 
     @Test func aHangIsToldOnce() async throws {
         let told = OSAllocatedUnfairLock(initialState: 0)
-        let watch = HangWatch(every: Self.interval) { told.withLock { $0 += 1 } }
+        let watch = HangWatch(every: Self.interval, patience: Self.patience) { told.withLock { $0 += 1 } }
         for _ in 0..<500 where told.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(20)) }
         try await Task.sleep(for: .seconds(Self.hang))
         #expect(told.withLock { $0 } == 1)
@@ -28,7 +29,7 @@ struct HangWatchTests {
 
     @Test func aLivingMainThreadIsNotTakenForAHungOne() async throws {
         let told = OSAllocatedUnfairLock(initialState: 0)
-        let watch = HangWatch(every: 0.3) { told.withLock { $0 += 1 } }
+        let watch = HangWatch(every: 0.3, patience: 3) { told.withLock { $0 += 1 } }
         await withCheckedContinuation { done in
             Thread {
                 for _ in 0..<200 {
@@ -46,7 +47,7 @@ struct HangWatchTests {
 
     @Test func newsWaitsWhileAHangIsDealtWith() async throws {
         let steps = OSAllocatedUnfairLock(initialState: [String]())
-        let watch = HangWatch(every: Self.interval) {
+        let watch = HangWatch(every: Self.interval, patience: Self.patience) {
             steps.withLock { $0.append("hung") }
             Thread.sleep(forTimeInterval: 0.5)
             steps.withLock { $0.append("dealt with") }
@@ -58,17 +59,23 @@ struct HangWatchTests {
         watch.end()
     }
 
-    @Test func anAppThatWakesWithinTenSecondsGoesOn() {
-        #expect(HangWatch.checkEvery * Double(HangWatch.silentChecksWhenHung - 1) >= 10)
+    @Test func tenSecondsOfSilenceAreAHangHoweverFewChecksCame() {
+        var silence = Silence(at: 100)
+        #expect([101, 104, 107, 109.9, 110, 111].map { silence.isAHang(at: $0, patience: HangWatch.patience) } == [false, false, false, false, true, false])
+    }
+
+    @Test func anAppThatWasPausedHasTimeToSpeak() {
+        var silence = Silence(at: 100)
+        #expect([101, 102, 160, 160.5, 161.5].map { silence.isAHang(at: $0, patience: HangWatch.patience) } == [false, false, false, false, true])
     }
 
     @Test func aHungAppIsEndedBeforeItsLockPassesKeysBehindTheCover() {
-        #expect(HangWatch.checkEvery * Double(HangWatch.silentChecksWhenHung) < KeyboardLockState.heldWithoutNews)
+        #expect(HangWatch.patience + HangWatch.checkEvery < KeyboardLockState.heldWithoutNews)
     }
 
     @Test func nothingIsToldAfterTheEnd() async throws {
         let told = OSAllocatedUnfairLock(initialState: 0)
-        let watch = HangWatch(every: Self.interval) { told.withLock { $0 += 1 } }
+        let watch = HangWatch(every: Self.interval, patience: Self.patience) { told.withLock { $0 += 1 } }
         watch.end()
         try await Task.sleep(for: .seconds(Self.hang))
         #expect(told.withLock { $0 } == 0)

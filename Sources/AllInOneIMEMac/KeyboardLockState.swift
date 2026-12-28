@@ -14,10 +14,10 @@ public struct KeyboardLockState: Sendable {
         case modifier(Int64, flags: UInt64)
     }
 
-    public static let heldWithoutNews = HangWatch.checkEvery * Double(HangWatch.silentChecksWhenHung + 2)
+    public static let heldWithoutNews = HangWatch.patience + 3 * HangWatch.checkEvery
 
     private var heldUntil: TimeInterval?
-    private var taken: Set<Button> = []
+    private var taken: [Button: Int] = [:]
     private var heldFromBefore: Set<Button>
     private let capsLockWasOn: Bool
 
@@ -33,7 +33,7 @@ public struct KeyboardLockState: Sendable {
         return true
     }
 
-    public mutating func letGo() { (heldUntil, taken, heldFromBefore) = (nil, [], []) }
+    public mutating func letGo() { (heldUntil, taken, heldFromBefore) = (nil, [:], []) }
 
     public func holds(at now: TimeInterval) -> Bool { heldUntil.map { now < $0 } ?? false }
 
@@ -42,17 +42,20 @@ public struct KeyboardLockState: Sendable {
         switch key {
         case let .down(button, repeats):
             if !repeats {
-                taken.insert(button)
-            } else if !taken.contains(button) {
+                taken[button, default: 0] += 1
+            } else if taken[button] == nil {
                 heldFromBefore.insert(button)
             }
             return true
         case let .up(button):
-            guard heldFromBefore.remove(button) == nil else { return false }
-            return taken.remove(button) != nil
+            guard heldFromBefore.remove(button) == nil, let presses = taken[button] else { return false }
+            taken[button] = presses > 1 ? presses - 1 : nil
+            return true
         case let .modifier(code, flags):
             guard let modifier = Modifier.byKey[code] else { return true }
-            return takes(modifier.isPressed(in: flags) ? .down(.key(code), repeats: false) : .up(.key(code)), at: now)
+            guard modifier.isPressed(in: flags) else { return takes(.up(.key(code)), at: now) }
+            taken[.key(code)] = 1
+            return true
         }
     }
 
@@ -62,7 +65,7 @@ public struct KeyboardLockState: Sendable {
         let flags = capsLockWasOn ? flags | capsLock : flags & ~capsLock
         return Modifier.byKey.reduce(flags) { flags, entry in
             let key = Button.key(entry.key)
-            return taken.contains(key) && !heldFromBefore.contains(key) ? entry.value.lifted(from: flags) : flags
+            return taken[key] != nil && !heldFromBefore.contains(key) ? entry.value.lifted(from: flags) : flags
         }
     }
 }
