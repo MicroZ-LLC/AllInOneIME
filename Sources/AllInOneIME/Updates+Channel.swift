@@ -17,9 +17,9 @@ extension UpdateController {
         defaults.bool(forKey: Self.betaKey) ? releaseNotes(for: manifest.version) : Self.releasesPage
     }
 
-    func isWithdrawn(_ version: String?) -> Bool {
+    func isNoLongerOffered(_ version: String?) -> Bool {
         guard let version else { return false }
-        return state.manifest.map { SemVer.compare(version, $0.version) > 0 } ?? true
+        return state.manifest?.version != version
     }
 
     var remembered: UpdateManifest? {
@@ -30,8 +30,8 @@ extension UpdateController {
     var remembersLeftBeta: Bool { channel == nil && defaults.bool(forKey: Self.betaKey) }
 
     func remember(_ found: Updater.Found) {
-        let replacesBeta = defaults.bool(forKey: Self.betaKey)
-        if replacesBeta, let told = notifier.lastNotified, SemVer.compare(found.manifest.version, told) < 0 { notifier.forget() }
+        let beta = defaults.bool(forKey: Self.betaKey) ? remembered : nil
+        if let beta, SemVer.compare(found.manifest.version, beta.version) < 0 { notifier.forget() }
         defaults.set(found.data, forKey: Self.manifestKey)
         defaults.set(found.signature, forKey: Self.signatureKey)
         defaults.set(found.isBeta, forKey: Self.betaKey)

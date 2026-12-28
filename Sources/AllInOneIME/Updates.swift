@@ -592,7 +592,7 @@ final class UpdateController: ObservableObject {
 
     func respond(_ action: UpdateNoticeAction, version: String? = nil) {
         do {
-            try notifier.respond(action == .update && isWithdrawn(version) ? .open : action)
+            try notifier.respond(action == .update && isNoLongerOffered(version) ? .open : action)
         } catch {
             log.error("could not turn update notifications off: \(String(describing: error), privacy: .public)")
         }

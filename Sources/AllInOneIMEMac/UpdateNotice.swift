@@ -163,5 +163,6 @@ public final class UpdateNotifier {
         let round = forgotten
         guard await poster.permission() == .allowed, round == forgotten else { return }
         await poster.post(.failed(version))
+        if round != forgotten { poster.withdraw() }
     }
 }

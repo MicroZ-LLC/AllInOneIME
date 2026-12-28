@@ -208,6 +208,10 @@ struct UpdateNoticeTests {
         poster.whilePosting = { notifier.forget() }
         #expect(!(await notifier.found(beta, availability: .available, installable: true)))
         #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
+        notifier.install = { "0.9.0" }
+        try notifier.respond(.update)
+        await notifier.installFailed("0.9.0")
+        #expect(poster.posted.isEmpty)
         poster.whilePosting = {}
         #expect(await notifier.found(beta, availability: .available, installable: true))
     }

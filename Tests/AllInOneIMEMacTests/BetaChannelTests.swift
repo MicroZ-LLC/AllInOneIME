@@ -4,7 +4,7 @@ import Testing
 @Suite(.serialized)
 struct BetaChannelTests {
     @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading", "beta-staged", "beta-large",
-                       "beta-joining", "beta-notice", "beta-pulled", "beta-command", "beta-unreachable"])
+                       "beta-joining", "beta-notice", "beta-pulled", "beta-pulled-early", "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
         for (name, held) in report.sorted(by: { $0.key < $1.key }) { #expect(held == "true", "\(way), \(name): \(report)") }
@@ -60,15 +60,25 @@ enum BetaChannelHarness {
 
     @MainActor
     final class QuietPoster: UpdateNoticePoster {
-        func permission() async -> UpdateNoticePermission { .denied }
-        func askPermission() async -> Bool { false }
-        func post(_ notice: UpdateNotice) async {}
-        func withdraw() {}
+        var waits = false
+        var asked = 0
+        var posted: [String] = []
+
+        func permission() async -> UpdateNoticePermission {
+            asked += 1
+            while waits { try? await Task.sleep(nanoseconds: 2_000_000) }
+            return .allowed
+        }
+
+        func askPermission() async -> Bool { true }
+        func post(_ notice: UpdateNotice) async { posted.append(notice.version) }
+        func withdraw() { posted = [] }
     }
 
     @MainActor
     enum BetaChannelRound {
         static let updates = UpdateController.shared
+        static let poster = QuietPoster()
         static let key = Curve25519.Signing.PrivateKey()
         static let notes = "https://example.com/releases/tag/v"
         static let base = "http://127.0.0.1/beta-channel/"
@@ -90,7 +100,7 @@ enum BetaChannelHarness {
             guard url.path.hasPrefix(home.path) else { exit(4) }
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             var config = Config.default
-            config.betaUpdates = beta
+            (config.betaUpdates, config.installsUpdates) = (beta, false)
             try config.write(to: url)
             guard padding > 0 else { return }
             try (Data(contentsOf: url) + Data(repeating: 0x20, count: padding)).write(to: url, options: .atomic)
@@ -124,6 +134,7 @@ enum BetaChannelHarness {
                 case "beta-joining": try joiningWhileDownloading()
                 case "beta-notice": try clickingAnOldNotice()
                 case "beta-pulled": try pullingABeta()
+                case "beta-pulled-early": try pullingABetaBeingTold()
                 case "beta-command": try leavingDuringTheCommand()
                 case "beta-checking": try whileChecking()
                 case "beta-downloading": try whileDownloading()
@@ -140,7 +151,7 @@ enum BetaChannelHarness {
         static func prepare(_ defaults: UserDefaults) throws {
             updates.checksInBackground = false
             updates.defaults = defaults
-            updates.notifier = UpdateNotifier(poster: QuietPoster(), defaults: defaults)
+            updates.notifier = UpdateNotifier(poster: poster, defaults: defaults)
             updates.locations = .test(root: home.appendingPathComponent("updates", isDirectory: true))
             updates.updatesInPlace = true
             let configuration = URLSessionConfiguration.ephemeral
@@ -269,13 +280,15 @@ enum BetaChannelHarness {
             try serve("stable.json", "0.8.1")
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
+            updates.respond(.update, version: "0.8.1")
+            OffMain.say("stable.opens", opened == 1 && updates.task == nil && updates.available?.version == "0.9.0")
             try choose(beta: false)
             OffMain.say("left.offered", offers("0.8.1"))
             updates.respond(.update, version: "0.9.0")
-            OffMain.say("old.opens", opened == 1 && updates.task == nil && updates.available?.version == "0.8.1")
+            OffMain.say("old.opens", opened == 2 && updates.task == nil && updates.available?.version == "0.8.1")
             BetaFeedStub.hold("update.zip")
             updates.respond(.update, version: "0.8.1")
-            OffMain.say("offered.installs", opened == 1 && updates.task != nil)
+            OffMain.say("offered.installs", opened == 2 && updates.task != nil)
         }
 
         static func pullingABeta() throws {
@@ -287,6 +300,19 @@ enum BetaChannelHarness {
             updates.check(userInitiated: true)
             OffMain.say("pulled.offered", offers("0.8.1"))
             OffMain.say("pulled.told", updates.notifier.lastNotified == "0.8.1")
+        }
+
+        static func pullingABetaBeingTold() throws {
+            poster.waits = true
+            try write(beta: true)
+            updates.check(userInitiated: false)
+            OffMain.say("on.asked", settles { poster.asked == 1 })
+            BetaFeedStub.serve("beta.json", nil)
+            updates.check(userInitiated: false)
+            OffMain.say("pulled.upToDate", isUpToDate())
+            poster.waits = false
+            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+            OffMain.say("pulled.notTold", poster.posted.isEmpty && updates.notifier.lastNotified == nil)
         }
 
         static func leavingOnceStaged() throws {
