@@ -46,6 +46,9 @@ struct PluginLibraryPage<Extensions: View>: View {
         }
         .onChange(of: model.config) { stage.config = model.config }
         .onChange(of: model.spot) { if model.spot != nil { (query, filter) = ("", .all) } }
+        .onChange(of: model.commandsPlace.picked(searching: false)) { _, now in
+            if let now, !contents.shelf.tiles.contains(now) { (query, filter) = ("", .all) }
+        }
         .onChange(of: searching) { if !searching { model.commandsPlace.searchEnded() } }
         .onDisappear { stage.leave() }
         .onExitCommand { query = "" }
@@ -209,7 +212,9 @@ struct PluginLibraryPage<Extensions: View>: View {
     }
 
     private func reveal(_ proxy: ScrollViewProxy, in shelf: CommandShelf) {
-        if let tile = CommandTiles.section(for: model.spot, in: shelf)?.tiles.first ?? model.commandsPlace.picked(searching: searching) {
+        if let section = CommandTiles.section(for: model.spot, in: shelf) {
+            CommandTiles.reveal(section, in: shelf, proxy)
+        } else if let tile = model.commandsPlace.picked(searching: searching) {
             CommandTiles.reveal(tile, proxy)
         }
     }
