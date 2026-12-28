@@ -190,6 +190,7 @@ extension NamesChild {
         timed("promises", promises)
         timed("shelf", shelf)
         timed("links", links)
+        timed("foundRows", foundRowsOnTheirPages)
     }
 }
 
