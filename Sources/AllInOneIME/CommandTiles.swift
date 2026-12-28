@@ -26,6 +26,7 @@ struct CommandTiles: View {
     let look: (CommandShelf.Tile) -> CommandTileLook
     let focused: Bool
     let compact: Bool
+    var spot: SettingsSpot?
     let choose: (CommandShelf.Tile) -> Void
 
     private var tileSize: CGFloat { compact ? 40 : 48 }
@@ -44,14 +45,28 @@ struct CommandTiles: View {
         DispatchQueue.main.async { proxy.scrollTo(TileUnderHeading(id: tile.id)) }
     }
 
+    static func section(for spot: SettingsSpot?, in shelf: CommandShelf) -> CommandShelf.Section? {
+        guard let spot, [.customCommands, .plugins].contains(spot) else { return nil }
+        let wanted: [CommandShelf.Heading] = spot == .plugins ? [.available, .plugins, .installed] : [.yours, .mine]
+        return wanted.lazy.compactMap { heading in shelf.sections.first { $0.heading == heading } }.first ?? shelf.sections.first
+    }
+
     private func part(_ section: CommandShelf.Section) -> some View {
         Section {
             ForEach(section.tiles) { tile in
                 view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id)) }
             }
         } header: {
-            Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
+            heading(section).frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private func heading(_ section: CommandShelf.Section) -> some View {
+        let title = Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
+        if let spot, Self.section(for: spot, in: shelf)?.heading == section.heading {
+            title.settingsRow(spot, shown: spot).padding(.leading, 6)
+        } else {
+            title
         }
     }
 

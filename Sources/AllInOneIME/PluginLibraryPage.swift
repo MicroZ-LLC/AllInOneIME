@@ -172,7 +172,8 @@ struct PluginLibraryPage<Extensions: View>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    CommandTiles(shelf: contents.shelf, chosen: chosen, look: contents.look, focused: focus == .shelf, compact: compact) { tile in
+                    CommandTiles(shelf: contents.shelf, chosen: chosen, look: contents.look, focused: focus == .shelf, compact: compact,
+                                 spot: model.spot) { tile in
                         choose(tile)
                         focus = .shelf
                         if tile == .add, model.canSave { actions.add() }
@@ -199,13 +200,14 @@ struct PluginLibraryPage<Extensions: View>: View {
                 search(with: press.characters)
                 return .handled
             }
-            .onAppear { reveal(proxy) }
-            .onChange(of: model.commandsPlace.tab) { reveal(proxy) }
+            .onAppear { reveal(proxy, in: contents.shelf) }
+            .onChange(of: model.commandsPlace.tab) { reveal(proxy, in: contents.shelf) }
+            .onChange(of: model.spot) { if model.spot != nil { reveal(proxy, in: contents.shelf) } }
         }
     }
 
-    private func reveal(_ proxy: ScrollViewProxy) {
-        if let tile = model.commandsPlace.picked(searching: searching) {
+    private func reveal(_ proxy: ScrollViewProxy, in shelf: CommandShelf) {
+        if let tile = CommandTiles.section(for: model.spot, in: shelf)?.tiles.first ?? model.commandsPlace.picked(searching: searching) {
             CommandTiles.reveal(tile, proxy)
         }
     }
