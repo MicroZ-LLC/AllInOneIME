@@ -55,6 +55,12 @@ struct SettingsSidebarPill: NSViewRepresentable {
     static func dismantleNSView(_ view: SettingsSidebarPillAnchor, coordinator: ()) { view.detach() }
 }
 
+struct SettingsSidebarRowGround: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
 final class SettingsSidebarPillAnchor: NSView {
     static let slide: TimeInterval = 0.25
     private static let slideKey = "slide"

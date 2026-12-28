@@ -28,7 +28,7 @@ struct SettingsSidebarList: View {
         if item == SettingsPage.sidebar.first {
             row.background(SettingsSidebarPill(page: page))
         } else {
-            row
+            row.background(SettingsSidebarRowGround())
         }
     }
 
