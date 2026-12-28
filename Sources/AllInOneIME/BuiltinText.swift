@@ -52,6 +52,7 @@ enum BuiltinText {
         case .imessage: return tr("发 iMessage", "Send an iMessage")
         case .reportIssue: return tr("报告问题", "Report an issue")
         case .stats: return WeekStatsText.sidebarTitle(language: UIText.language)
+        case .lockKeyboard: return UIText.words.lockKeyboard
         default: return PluginTitle.of(name: command.name, summary: UIText.summary(command))
         }
     }

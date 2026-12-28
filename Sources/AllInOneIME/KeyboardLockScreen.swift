@@ -7,6 +7,7 @@ import SwiftUI
 final class KeyboardLockScreen: ObservableObject {
     static let shared = KeyboardLockScreen()
     private static let fading: TimeInterval = 0.25
+    static var lockFromCommand: @MainActor () -> Void = { shared.lockKeyboard() }
 
     @Published fileprivate private(set) var card: KeyboardLockCard?
 
@@ -169,5 +170,9 @@ extension AllInOneIMEInputController {
         MainActor.assumeIsolated {
             KeyboardLockScreen.shared.lockKeyboard()
         }
+    }
+
+    func lockKeyboardOnceDone() {
+        DispatchQueue.main.async { MainActor.assumeIsolated { KeyboardLockScreen.lockFromCommand() } }
     }
 }

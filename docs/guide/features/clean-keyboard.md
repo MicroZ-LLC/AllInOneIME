@@ -10,8 +10,8 @@ You want to wipe the keyboard without typing anything.
 
 ## How to use it
 
-1. Click AllInOneIME's icon in the menu bar, then the keyboard at the top of the panel. **Lock Keyboard to Clean It** in
-   the input menu does the same.
+1. Press the magic key (`@` by default), type `lock keyboard` and press `⏎`. With the mouse: click AllInOneIME's icon in
+   the menu bar, then the keyboard at the top of the panel, or pick **Lock Keyboard to Clean It** in the input menu.
 2. The screen dims and a lock shows in the middle. Wipe the keyboard: no key does anything.
 3. Press the lock with the mouse and hold it for 3 seconds. Light runs across the keys, the lock opens, and the keyboard
    is back.

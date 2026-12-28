@@ -520,8 +520,8 @@ final class AllInOneIMEInputController: IMKInputController {
                     guard let self, self.fieldSession == asked else { return }
                     self.apply(self.session.weekStatsImageCopied(copied), client: nil)
                 }
-            case let .platform(.setCapsLock(on)):
-                setCapsLock(on)
+            case let .platform(.setCapsLock(on)): setCapsLock(on)
+            case .platform(.lockKeyboard): lockKeyboardOnceDone()
             }
         }
         if rowByKey == true, !keepKey, let target { markKeyAddingNothing(in: target, composes: keyComposes) }

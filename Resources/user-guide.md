@@ -214,6 +214,11 @@ Settings → General: Show in Menu Bar: the icon whose panel lists your notes, r
 
 设置 →「通用」：「在菜单栏显示图标」：点图标下拉出笔记、提醒、Claude 任务和续写开关。「界面语言」：跟随系统或自选。「通过 iCloud 同步」（默认关）：设置、自定义命令和学到的词在你所有的 Mac 上都一样，只经过你自己的 iCloud 云盘；隐藏的词和最近的问题要你打开才同步；⋯ 菜单里有「立即同步」和「从 iCloud 移除…」（全部移除）。设置 →「通用」→「高级」：「执行键」「逐字上屏」「以前的按 App 设置」「配置文件」和「Rime 用户目录」（「打开」）。选中的文字照常使用，学到放不回去的 App 除外。
 
+## Lock the keyboard to clean it (@lockkeyboard) / 锁住键盘来擦（@lockkeyboard）
+To wipe the keyboard without typing: press the magic key, type "lock keyboard" or "clean keyboard" and ⏎ (the row is Lock Keyboard). Or click the keyboard at the top of the menu bar panel, or Lock Keyboard to Clean It in the input menu. No key does anything until you press and hold the lock in the middle of the screen with the mouse for 3 seconds. It also unlocks after 5 minutes and when the Mac sleeps or the screen locks. The power button still works. While an app waits for a password it can't lock, and says so. Needs Accessibility.
+
+擦键盘又不想按出字：按魔法键，打「锁键盘」或「擦键盘」，选好字后按 ⏎（那一行叫「锁住键盘」）。也可以点菜单栏面板顶上的键盘图标，或输入法菜单里的「锁住键盘（擦键盘用）」。锁住后按什么键都没反应，用鼠标按住屏幕正中的锁 3 秒解锁。满 5 分钟、电脑睡眠或锁屏时也会解锁。电源键不受影响。有 App 在等你输入密码时锁不住，会告诉你。需要「辅助功能」权限。
+
 ## Updates / 更新
 Settings → General → Software Update: Check for updates automatically (daily, on by default) and Check for Updates. Install updates automatically (on by default): after 10 minutes without typing, nothing open or running, a new version installs and restarts the input method; you're told once, a day ahead. Off: only when you click Update to X. Get beta updates (off): new versions early. Notify me when a new version is out: at once, after 3 days, then weekly; Don't Show Again turns it off. Your data is kept; a failed update rolls back. It sends nothing you typed, only a random install ID made on this Mac (never synced) to count installs. Send an anonymous install ID with the daily update check (same page): off deletes it.
 

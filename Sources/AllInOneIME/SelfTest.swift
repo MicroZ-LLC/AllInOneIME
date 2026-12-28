@@ -2944,7 +2944,7 @@ enum SelfTest {
         testCommandsOnSelection(controller, client)
         for key in ["@", "~"] {
             withMagicKey(key, controller) {
-                testOneAtList(controller, client)
+                for test in [testOneAtList, testKeyboardLockCommand] { test(controller, client) }
                 testAtAfterAWord(controller, client)
             }
         }
