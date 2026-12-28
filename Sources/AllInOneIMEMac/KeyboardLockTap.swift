@@ -48,11 +48,11 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         guard let made = tap(at: .cghidEventTap) ?? tap(at: .cgSessionEventTap),
               let source = CFMachPortCreateRunLoopSource(nil, made, 0) else { return false }
         (port, self.source) = (made, source)
-        startThread()
         guard goOn() else {
             letGo()
             return false
         }
+        startThread()
         return true
     }
 
