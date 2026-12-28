@@ -8460,6 +8460,53 @@
         }
       }
     },
+    "Allow AllInOneIME in System Settings → Privacy & Security → Accessibility, then lock it again." : {
+      "comment" : "先在系统设置的「隐私与安全性 → 辅助功能」里允许 AllInOneIME，再锁一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube AllInOneIME in Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen und sperre sie dann noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite AllInOneIME en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad y vuelve a bloquearlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez AllInOneIME dans Réglages Système → Confidentialité et sécurité → Accessibilité, puis verrouillez-le à nouveau."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定 → プライバシーとセキュリティ → アクセシビリティでAllInOneIMEを許可してから、もう一度ロックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 AllInOneIME를 허용한 다음 다시 잠그세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita o AllInOneIME em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade e bloqueie de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先在系統設定的「隱私權與安全性 → 輔助使用」裡允許 AllInOneIME，再鎖一次。"
+          }
+        }
+      }
+    },
     "Allow Microphone" : {
       "comment" : "允许使用麦克风",
       "localizations" : {
@@ -9168,6 +9215,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這裡的 App 用它自己的選擇。"
+          }
+        }
+      }
+    },
+    "An app is waiting for a password, and macOS lets nothing hold back keys then. Leave the password field, then lock it again." : {
+      "comment" : "有 App 正在等你输入密码，这时 macOS 不让拦住按键。先离开密码框，再锁一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine App wartet auf ein Passwort, und dann lässt macOS keine Tasten zurückhalten. Verlasse das Passwortfeld und sperre sie dann noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una app espera una contraseña y entonces macOS no deja retener las teclas. Sal del campo de contraseña y vuelve a bloquearlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une app attend un mot de passe, et macOS ne laisse alors rien retenir les touches. Quittez le champ de mot de passe, puis verrouillez-le à nouveau."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリがパスワードの入力を待っています。その間、macOSはキーを止めさせません。パスワード欄を離れてから、もう一度ロックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱이 암호 입력을 기다리고 있으며, 이때 macOS는 키를 막지 못하게 합니다. 암호 입력란에서 나온 다음 다시 잠그세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um app está esperando uma senha, e nesse momento o macOS não deixa reter as teclas. Saia do campo de senha e bloqueie de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 App 正在等你輸入密碼，這時 macOS 不讓攔住按鍵。先離開密碼欄位，再鎖一次。"
           }
         }
       }
@@ -14570,6 +14664,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在用你的 git 複製 %@⋯"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "comment" : "关闭",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
           }
         }
       }
@@ -25779,6 +25920,53 @@
         }
       }
     },
+    "Lock Keyboard to Clean It" : {
+      "comment" : "锁住键盘（擦键盘用）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur zum Reinigen sperren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear el teclado para limpiarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller le clavier pour le nettoyer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードをロックして掃除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드를 잠그고 닦기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear o teclado para limpar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖住鍵盤（擦鍵盤用）"
+          }
+        }
+      }
+    },
     "Look up" : {
       "comment" : "查询",
       "localizations" : {
@@ -25917,6 +26105,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS 按 fn 也會切換輸入方式。請到 系統設定 → 鍵盤，把它改成「不執行任何動作」。"
+          }
+        }
+      }
+    },
+    "macOS didn't let AllInOneIME hold back the keys. Try again." : {
+      "comment" : "macOS 没让 AllInOneIME 拦住按键，请再试一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hat AllInOneIME die Tasten nicht zurückhalten lassen. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no dejó que AllInOneIME retuviera las teclas. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS n’a pas laissé AllInOneIME retenir les touches. Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOSがAllInOneIMEにキーを止めさせませんでした。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS가 AllInOneIME의 키 차단을 허용하지 않았습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS não deixou o AllInOneIME reter as teclas. Tente de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 沒讓 AllInOneIME 攔住按鍵，請再試一次。"
           }
         }
       }
@@ -46783,6 +47018,147 @@
         }
       }
     },
+    "The keyboard is back" : {
+      "comment" : "键盘可以用了",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tastatur geht wieder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El teclado vuelve a funcionar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le clavier fonctionne à nouveau"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードが使えます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드를 다시 쓸 수 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O teclado voltou a funcionar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵盤可以用了"
+          }
+        }
+      }
+    },
+    "The keyboard is locked. Wipe away." : {
+      "comment" : "键盘已锁住，可以擦了",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tastatur ist gesperrt. Jetzt wischen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El teclado está bloqueado. Ya puedes limpiarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le clavier est verrouillé. Vous pouvez l’essuyer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードをロックしました。拭いて大丈夫です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드가 잠겼습니다. 이제 닦으세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O teclado está bloqueado. Pode limpar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵盤已鎖住，可以擦了"
+          }
+        }
+      }
+    },
+    "The keyboard isn't locked" : {
+      "comment" : "键盘没有锁住",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tastatur ist nicht gesperrt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El teclado no está bloqueado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le clavier n’est pas verrouillé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードはロックされていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드가 잠기지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O teclado não está bloqueado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵盤沒有鎖住"
+          }
+        }
+      }
+    },
     "The library has no coding packs for this version yet." : {
       "comment" : "语言库里暂时没有这个版本能用的编程语言包。",
       "localizations" : {
@@ -47156,6 +47532,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外掛回報錯誤：%@"
+          }
+        }
+      }
+    },
+    "The power button (Touch ID) still works" : {
+      "comment" : "电源键（触控 ID）不受影响",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Ein-/Ausschalttaste (Touch ID) geht weiterhin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El botón de encendido (Touch ID) sigue funcionando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le bouton d’alimentation (Touch ID) reste actif"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電源ボタン（Touch ID）は使えます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전원 버튼(Touch ID)은 그대로 작동합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O botão de energia (Touch ID) continua funcionando"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電源鍵（Touch ID）不受影響"
           }
         }
       }
@@ -50748,6 +51171,100 @@
         }
       }
     },
+    "Unlock the keyboard" : {
+      "comment" : "解锁键盘",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur entsperren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear el teclado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouiller le clavier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードのロックを解除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드 잠금 해제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear o teclado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解鎖鍵盤"
+          }
+        }
+      }
+    },
+    "Unlocks by itself in %@" : {
+      "comment" : "%@ 后自动解锁",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperrt sich von selbst in %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se desbloquea solo en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déverrouille tout seul dans %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 後に自動で解除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 후 자동으로 잠금 해제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloqueia sozinho em %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 後自動解鎖"
+          }
+        }
+      }
+    },
     "Unpacking…" : {
       "comment" : "正在解压…",
       "localizations" : {
@@ -52975,6 +53492,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入的字母和「系統設定 > 鍵盤 > 替代文字」裡的輸入碼一致時，把全文作為候選詞"
+          }
+        }
+      }
+    },
+    "When you're done, press and hold the lock with the mouse for 3 seconds" : {
+      "comment" : "擦完用鼠标按住上面的锁 3 秒",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du fertig bist, halte das Schloss mit der Maus 3 Sekunden gedrückt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al terminar, mantén pulsado el candado con el ratón durante 3 segundos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand vous avez fini, maintenez le cadenas enfoncé avec la souris pendant 3 secondes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終わったら、マウスで錠前を3秒間押し続けてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다 닦았으면 마우스로 자물쇠를 3초 동안 누르고 계세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao terminar, mantenha o cadeado pressionado com o mouse por 3 segundos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擦完用滑鼠按住上面的鎖 3 秒"
           }
         }
       }
