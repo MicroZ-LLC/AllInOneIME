@@ -185,7 +185,7 @@ extension SelfTest {
             _ = press(controller, client, "@", code: 0x13, flags: .shift)
             type("n", controller, client)
             _ = press(controller, client, "\t", code: VirtualKey.tab)
-            type(pinyin, controller, client)
+            pick(pinyin, controller, client)
         }
         @MainActor final class Posted { var ids: [String] = [] }
         let posted = Posted()
