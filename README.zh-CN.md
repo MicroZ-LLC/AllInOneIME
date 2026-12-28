@@ -249,7 +249,8 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你�
   `.sig` 上：同一个包推给所有人，再把它的 GitHub release 设成 “Latest”。beta 有问题就发下一个，版本号要更高。
 - GitHub 的 `v<版本>` release，先在发布提交上建成草稿：放进磁盘映像、它的 `.sha256` 和更新压缩包，发布说明用 `build/release-notes.md`，最后加上
   磁盘映像的 SHA-256 那一行。发布它就会打上标签，要由所有者来做（这个仓库里只有管理员和流水线的 App 能打标签）；发布以后里面的东西就不能再改，
-  所以文件要先放齐。
+  所以文件要先放齐。如果改在 MicroZ-LLC/AllInOneIME-releases 发布，`make update-manifest` 要加上
+  `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases`。
 - 文件能下载以后，把官网的提交推到它的 `main`，推送会自动部署。然后是第 8 到 10 步。
 
 ## 许可证

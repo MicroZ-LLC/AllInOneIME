@@ -343,7 +343,8 @@ commit (`git checkout <it>`):
 - The GitHub release `v<version>`, as a draft on the release commit: the disk image, its `.sha256` and the update archive,
   with `build/release-notes.md` as its notes and the disk image's SHA-256 line at the end. Publishing it makes the tag,
   and is the owner's to do (only an admin and the pipeline's App may make tags here); nothing in it can be changed after
-  that, so every file goes in first.
+  that, so every file goes in first. When it is published in MicroZ-LLC/AllInOneIME-releases instead, add
+  `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases` to `make update-manifest`.
 - Once its files download, push the website's commit to its `main`, which deploys it. Then steps 8 to 10.
 
 ## License

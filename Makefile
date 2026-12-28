@@ -594,7 +594,10 @@ update-zip:
 # Commit it there, and push it once the release's assets download: a push to that repository's main deploys the site,
 # and the apps check it once a day.
 SITE_DIR ?= ../AllInOneIME-site
-RELEASE_DOWNLOADS := https://github.com/MicroZ-LLC/AllInOneIME/releases/download/v$(VERSION)
+# Where the v<version> release is: this repository (README's steps make it here), or
+# RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases. The app downloads from no other.
+RELEASE_REPOSITORY ?= MicroZ-LLC/AllInOneIME
+RELEASE_DOWNLOADS = https://github.com/$(RELEASE_REPOSITORY)/releases/download/v$(VERSION)
 UPDATE_SUMMARY_EN ?=
 UPDATE_SUMMARY_ZH ?=
 UPDATE_SHARE ?=
@@ -618,7 +621,7 @@ update-manifest:
 	@test -d "$(SITE_DIR)/public" || { echo "error: no $(SITE_DIR)/public; check out MicroZ-LLC/AllInOneIME-site there, or set SITE_DIR"; exit 1; }
 	swift Scripts/build-update-manifest.swift --out "$(SITE_DIR)/public" --zip "$(UPDATE_ZIP)" \
 		--url "$(RELEASE_DOWNLOADS)/$(notdir $(UPDATE_ZIP))" \
-		--notes "https://github.com/MicroZ-LLC/AllInOneIME/releases/tag/v$(VERSION)" \
+		--notes "https://github.com/$(RELEASE_REPOSITORY)/releases/tag/v$(VERSION)" \
 		--summary-en "$(UPDATE_SUMMARY_EN)" --summary-zh "$(UPDATE_SUMMARY_ZH)" $(if $(filter 1,$(UPDATE_BETA)),--beta) $(if $(UPDATE_SHARE),--share "$(UPDATE_SHARE)")
 
 update-promote:

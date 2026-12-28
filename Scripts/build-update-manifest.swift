@@ -78,9 +78,10 @@ guard !beta || share == nil else { fail("--beta goes to every Mac that gets beta
 let name = beta ? "update-beta.json" : "update-v2.json"
 let testKeyFile = option("--test-key")
 let local = url.hasPrefix("http://127.0.0.1") || url.hasPrefix("http://localhost")
-guard url.hasPrefix("https://github.com/MicroZ-LLC/AllInOneIME/releases/download/") || url.hasPrefix("https://allinoneime.com/")
-        || (testKeyFile != nil && local) else {
-    fail("\(url): not a release asset of MicroZ-LLC/AllInOneIME (the app downloads from nowhere else)")
+let sources = ["https://github.com/MicroZ-LLC/AllInOneIME/releases/download/",
+               "https://github.com/MicroZ-LLC/AllInOneIME-releases/releases/download/", "https://allinoneime.com/"]
+guard sources.contains(where: url.hasPrefix) || (testKeyFile != nil && local) else {
+    fail("\(url): not a release asset of MicroZ-LLC/AllInOneIME or AllInOneIME-releases (the app downloads from nowhere else)")
 }
 
 let zip = URL(fileURLWithPath: zipPath)

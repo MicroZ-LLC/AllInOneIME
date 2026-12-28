@@ -588,8 +588,8 @@ final class UpdateController: ObservableObject {
         guard !Task.isCancelled, !remembersLeftBeta else { return checkAfterLeaving() }
         automatic.failed(manifest.version, error)
         state = .failed(UpdateText.describe(error), manifest)
-        if checksOnceFree { check(userInitiated: false) }
         await notifier.installFailed(manifest.version)
+        if checksOnceFree { check(userInitiated: false) }
     }
 }
 
