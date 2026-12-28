@@ -125,7 +125,7 @@ struct AutocompleteBlock: View {
     var body: some View {
         let state = model.autocompleteState
         SettingsBlock(symbol: "text.cursor", title: SettingsSpot.autocomplete.title, help: SettingsSpot.autocomplete.help) {
-            BlockSwitch(title: SettingsSpot.autocomplete.title, isOn: Binding(get: { state.on }, set: { turn($0, with: state.reason) }))
+            BlockSwitch(title: SettingsSpot.autocomplete.title, isOn: Binding(get: { state.on }, set: { turn($0) }))
                 .disabled(!model.canSwitchAutocomplete || !model.canSave)
         } content: {
             if let reason = state.reason {
@@ -138,8 +138,8 @@ struct AutocompleteBlock: View {
         }
     }
 
-    private func turn(_ on: Bool, with reason: Autocomplete.Reason?) {
-        if on, reason != nil { more() } else { model.switchAutocomplete(on) }
+    private func turn(_ on: Bool) {
+        if on, model.autocompleteState.reason != nil { more() } else { model.switchAutocomplete(on) }
     }
 
     private var destination: String {
