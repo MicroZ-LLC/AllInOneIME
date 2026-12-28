@@ -105,6 +105,11 @@ extension UpdateController {
         if asked || LiveConfig.current.checkForUpdates { check(userInitiated: asked) }
     }
 
+    func wasAskedMeanwhile() -> Bool {
+        defer { checksOnceFree = false }
+        return checksOnceFree
+    }
+
     func checkAfterLeaving() {
         leaveBeta()
         state = .idle

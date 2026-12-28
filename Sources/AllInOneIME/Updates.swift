@@ -506,8 +506,8 @@ final class UpdateController: ObservableObject {
             let (updater, beta) = self.settledRequest
             let result = await Result { try await updater.latest(beta: beta) }
             self.task = nil
+            let userInitiated = self.wasAskedMeanwhile() || userInitiated
             guard beta == self.channel else { return self.checkAgain(userInitiated: userInitiated) }
-            self.checksOnceFree = false
             switch result {
             case let .success(found):
                 self.lastChecked = self.now()

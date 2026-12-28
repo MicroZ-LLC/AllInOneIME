@@ -351,7 +351,13 @@ enum BetaChannelHarness {
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
             BetaFeedStub.serve("stable.json", nil)
+            BetaFeedStub.hold("stable.json")
+            BetaFeedStub.forgetRequests()
+            try write(beta: false)
+            _ = LiveConfig.current
+            OffMain.say("left.checksItself", settles { BetaFeedStub.asked("stable.json") } && updates.task != nil)
             try choose(beta: false)
+            BetaFeedStub.release("stable.json")
             OffMain.say("left.failed", settles { if case .failed(_, nil) = updates.state { true } else { false } })
             OffMain.say("left.gone", updates.available == nil && updates.install() == nil)
             updates.showRemembered()
