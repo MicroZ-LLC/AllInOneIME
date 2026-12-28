@@ -309,10 +309,11 @@ enum UpdateCommands {
 
     static func check(_ arguments: [String]) -> Int32 {
         guard let updater = updater(arguments, currentVersion: AppVersion.string) else { return 2 }
-        switch wait({ try await updater.check() }) {
+        let beta = betaManifestURL(arguments)
+        switch wait({ try await updater.latest(beta: beta) }) {
         case let .success(found):
             let m = found.manifest
-            print("manifest:    \(updater.manifestURL.absoluteString) (signature checks out)")
+            print("manifest:    \((found.isBeta ? beta : nil) ?? updater.manifestURL) (signature checks out)")
             print("latest:      \(m.version) (build \(m.build)), macOS \(m.minimumSystemVersion) or later")
             print("download:    \(m.url) (\(m.size) bytes, sha256 \(m.sha256))")
             if let notes = m.notesURL { print("notes:       \(notes)") }
@@ -337,16 +338,16 @@ enum UpdateCommands {
             return 1
         }
         guard let updater = updater(arguments, currentVersion: locations.installedVersion ?? AppVersion.string) else { return 2 }
-        let detach = arguments.contains("--detach")
+        let (detach, beta) = (arguments.contains("--detach"), betaManifestURL(arguments))
         let started = Date()
         let staged = wait { () async throws -> UpdateStaging.Staged in
-            let found = try await updater.fetchManifest()
+            let found = try await updater.latest(beta: beta)
             print("manifest:    \(found.manifest.version) (build \(found.manifest.build)), signature checks out")
             let staged = try await UpdateStaging.stage(found.manifest, updater: updater, locations: locations) { share in
                 FileHandle.standardError.write(Data(String(format: "\rdownloading %3.0f%%", share * 100).utf8))
             }
             FileHandle.standardError.write(Data("\n".utf8))
-            return staged
+            return try keep(staged, of: found, arguments)
         }
         switch staged {
         case let .failure(error):
@@ -420,7 +421,7 @@ final class UpdateController: ObservableObject {
     var firstShown: SystemIdentity.FirstShown?
     var waitingForFirstShown: [(SystemIdentity.FirstShown) -> Void] = []
 
-    var updater = Updater(manifestURL: Updater.defaultManifestURL)
+    var updater = Updater(manifestURL: Updater.defaultManifestURL), betaManifestURL = Updater.betaManifestURL
     var locations = UpdateLocations.real
     var defaults = UserDefaults.standard
     var updatesInPlace = UpdateLocations.runningIsInstalled
@@ -429,7 +430,7 @@ final class UpdateController: ObservableObject {
     private(set) var task: Task<Void, Never>?
     var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
     var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
-    var quietTimer: Timer?
+    var quietTimer: Timer?, quietTask: Task<Void, Never>?, beforeCheck = State.idle, checksOnceFree = false
     lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {
         let notifier = UpdateNotifier(poster: SystemUpdateNotices.shared, defaults: defaults)
@@ -445,14 +446,13 @@ final class UpdateController: ObservableObject {
     }()
 
     static let releasesPage = URL(string: "https://github.com/MicroZ-LLC/AllInOneIME/releases/latest")!
-    private static let manifestKey = "updateManifest", signatureKey = "updateManifestSignature"
-    private static let successKey = "updateLastSuccess", attemptKey = "updateLastAttempt"
+    static let successKey = "updateLastSuccess", attemptKey = "updateLastAttempt"
     static let installIDKey = "installID"
 
     private init() {}
 
     var available: UpdateManifest? {
-        if case let .available(m) = state { return m }
+        if case let .available(m) = state, !remembersLeftBeta { return m }
         return nil
     }
 
@@ -468,10 +468,7 @@ final class UpdateController: ObservableObject {
         decideFirstShown(after: result)
         clearLeftovers()
         lastChecked = defaults.object(forKey: Self.successKey) as? Date
-        if let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey),
-           let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey) {
-            show(manifest)
-        }
+        showRemembered()
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
             self?.checkIfDue()
         }
@@ -488,14 +485,6 @@ final class UpdateController: ObservableObject {
         }
     }
 
-    func releaseNotes(for version: String) -> URL {
-        guard let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey),
-              let manifest = try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey),
-              manifest.version == version, let notes = manifest.notesURL.flatMap(URL.init(string:)),
-              notes.scheme == "https" else { return Self.releasesPage }
-        return notes
-    }
-
     func checkIfDue() {
         activity.used(at: ProcessInfo.processInfo.systemUptime)
         watchForQuiet()
@@ -508,21 +497,20 @@ final class UpdateController: ObservableObject {
 
     func check(userInitiated: Bool) {
         guard task == nil else { return }
-        let before = state
+        (beforeCheck, checksOnceFree) = (state, false)
         if userInitiated { state = .checking }
         defaults.set(now(), forKey: Self.attemptKey)
-        var updater = updater
-        updater.installID = installID(config: LiveConfig.currentIfValid)
         task = Task { [weak self] in
-            let result = await Result { try await updater.check() }
             guard let self else { return }
+            let (result, beta) = await self.askFeeds()
             self.task = nil
+            let userInitiated = self.wasAskedMeanwhile() || userInitiated
+            guard beta == self.channel else { return self.checkAgain(userInitiated: userInitiated) }
             switch result {
             case let .success(found):
                 self.lastChecked = self.now()
                 self.defaults.set(self.lastChecked, forKey: Self.successKey)
-                self.defaults.set(found.data, forKey: Self.manifestKey)
-                self.defaults.set(found.signature, forKey: Self.signatureKey)
+                self.remember(found)
                 self.show(found.manifest, userInitiated: userInitiated)
                 log.notice("update check: \(found.manifest.version, privacy: .public) (\(String(describing: found.availability), privacy: .public))")
                 if userInitiated {
@@ -532,14 +520,14 @@ final class UpdateController: ObservableObject {
                 }
             case let .failure(error):
                 log.error("update check failed: \(String(describing: error), privacy: .public)")
-                self.state = userInitiated ? .failed(UpdateText.describe(error), before.manifest) : before
+                self.state = userInitiated ? .failed(UpdateText.describe(error), self.beforeCheck.manifest) : self.beforeCheck
             }
             if case .success = result { self.watchForQuiet() }
             LanguagePackManager.shared.updateSilently()
         }
     }
 
-    private func show(_ manifest: UpdateManifest, userInitiated: Bool = false) {
+    func show(_ manifest: UpdateManifest, userInitiated: Bool = false) {
         switch updater.availability(of: manifest) {
         case .available: state = userInitiated || automatic.includes(manifest) ? .available(manifest) : .idle
         case .needsNewerSystem: state = .needsNewerSystem(manifest)
@@ -549,17 +537,21 @@ final class UpdateController: ObservableObject {
 
     @discardableResult
     func install() -> String? {
-        guard task == nil, let manifest = state.manifest, updater.availability(of: manifest) == .available else { return nil }
-        guard updatesInPlace else {
-            NSWorkspace.shared.openWithoutWaiting(Self.releasesPage)
+        guard !remembersLeftBeta else {
+            channelChanged()
             return nil
         }
-        state = .downloading(manifest, nil)
-        let (updater, locations) = (updater, locations)
-        let reopenSettings = SettingsWindow.shared.isVisible
+        guard task == nil, let manifest = state.manifest, updater.availability(of: manifest) == .available else { return nil }
+        guard updatesInPlace else {
+            openDownloadPage(for: manifest)
+            return nil
+        }
+        (state, checksOnceFree) = (.downloading(manifest, nil), false)
+        let (updater, locations, reopenSettings) = (updater, locations, SettingsWindow.shared.isVisible)
         task = Task { [weak self] in
             let staged = await Result {
-                try await UpdateStaging.stage(manifest, updater: updater, locations: locations) { share in
+                try await self?.confirmChannel()
+                return try await UpdateStaging.stage(manifest, updater: updater, locations: locations) { share in
                     Task { @MainActor in
                         guard let self, case .downloading = self.state else { return }
                         self.state = .downloading(manifest, share)
@@ -570,6 +562,7 @@ final class UpdateController: ObservableObject {
             switch staged {
             case let .success(staged):
                 do {
+                    try await self.confirmChannel()
                     try UpdateStaging.launchHelper(staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
                                                    locations: locations, waitPID: getpid(), reopenSettings: reopenSettings)
                     self.state = .installing(manifest)
@@ -577,29 +570,24 @@ final class UpdateController: ObservableObject {
                     try? await Task.sleep(nanoseconds: 800_000_000)
                     NSApp.terminate(nil)
                 } catch {
-                    try? FileManager.default.removeItem(at: staged.folder)
-                    self.automatic.failed(manifest.version, error)
-                    self.state = .failed(UpdateText.describe(error), manifest)
-                    self.task = nil
-                    await self.notifier.installFailed(manifest.version)
+                    self.automatic.discard(staged)
+                    await self.installFailed(manifest, error)
                 }
             case let .failure(error):
                 log.error("update failed: \(String(describing: error), privacy: .public)")
-                self.automatic.failed(manifest.version, error)
-                self.state = .failed(UpdateText.describe(error), manifest)
-                self.task = nil
-                await self.notifier.installFailed(manifest.version)
+                await self.installFailed(manifest, error)
             }
         }
         return manifest.version
     }
 
-    func respond(_ action: UpdateNoticeAction) {
-        do {
-            try notifier.respond(action)
-        } catch {
-            log.error("could not turn update notifications off: \(String(describing: error), privacy: .public)")
-        }
+    private func installFailed(_ manifest: UpdateManifest, _ error: Error) async {
+        task = nil
+        guard !Task.isCancelled, !remembersLeftBeta else { return checkAfterLeaving() }
+        automatic.failed(manifest.version, error)
+        state = .failed(UpdateText.describe(error), manifest)
+        await notifier.installFailed(manifest.version)
+        if checksOnceFree { checkKeepingTheFailure() }
     }
 }
 
