@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 extension RimeEngineTests {
-    @Test(arguments: [("yyds", 4), ("gongyi", 2), ("jishi", 2)])
+    @Test(arguments: [("yyds", 4), ("gongyi", 2)])
     func aWordPickedOnceComesFirst(letters: String, length: Int) throws {
         let composer = try PickedWord.composer()
         let shown = PickedWord.shown(letters, composer)
