@@ -62,7 +62,9 @@ App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现�
 
 更新要不要自己安装，由核心的 `AutomaticUpdate.swift` 里的纯函数决定（分批比例、是否空闲、失败次数、提醒）；`AllInOneIMEMac`
 里的 `AutomaticUpdater` 负责下载和安装，`Updates+Automatic.swift` 向它提供各项状态。清单里可选的 `share`（1 到 100）
-是自己安装这个版本的 Mac 的百分比；没有它就是全部。
+是自己安装这个版本的 Mac 的百分比；没有它就是全部。`betaUpdates` 打开时，`Updater.latest(beta:)`（核心的
+`UpdateChannels.swift`）还会读 update-beta.json，取两者中较新的；beta 的清单没有或坏了，不影响正式版更新。
+比的是版本号，所以每个 beta 都要有自己的、比上一个高的版本号。
 
 在本机试：`make update-test`，或者用 `Scripts/build-update-manifest.swift` 的 `--test-key`，再
 `AllInOneIME --install-update --manifest-url http://127.0.0.1:<端口>/update-v2.json --key <测试公钥> --target-dir <目录>`。

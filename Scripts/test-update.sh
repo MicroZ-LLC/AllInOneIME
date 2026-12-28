@@ -75,6 +75,24 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do curl -sf "http://127.0.0.1:$port/update-v2.jso
 manifest="http://127.0.0.1:$port/update-v2.json"
 # update.json, which the versions before 0.7.1 read, is never written: it stays at 0.7.1.
 [ ! -e "$server/update.json" ] && pass "the update is in update-v2.json only" || fail "update.json is left alone"
+# A beta's manifest: files of its own, never a staged one, and the same bytes once it goes to everyone (make update-promote).
+site="$root/site"
+mkdir -p "$site/public"
+beta() {
+    swift "$repo/Scripts/build-update-manifest.swift" --test-key "$root/test.key" --out "$site/public" --beta \
+        --zip "$server/AllInOneIME-9.9.0-update.zip" --url "http://127.0.0.1:$port/AllInOneIME-9.9.0-update.zip" \
+        --notes "https://github.com/MicroZ-LLC/AllInOneIME/releases" --summary-en "Test update." --summary-zh "测试更新。" "$@"
+}
+beta --share 25 > /dev/null 2>&1 && fail "a staged beta is refused" || pass "a staged beta is refused"
+make -s -C "$repo" update-promote SITE_DIR="$site" > /dev/null 2>&1 && fail "promoting no beta is refused" \
+    || { [ -z "$(ls -A "$site/public")" ] && pass "promoting no beta is refused" || fail "promoting no beta writes nothing"; }
+beta > /dev/null
+[ "$(ls "$site/public" | tr '\n' ' ')" = "update-beta.json update-beta.json.sig " ] \
+    && pass "a beta is in update-beta.json only" || fail "a beta leaves update-v2.json alone"
+make -s -C "$repo" update-promote SITE_DIR="$site" > /dev/null
+cmp -s "$site/public/update-beta.json" "$site/public/update-v2.json" \
+    && cmp -s "$site/public/update-beta.json.sig" "$site/public/update-v2.json.sig" \
+    && pass "a promoted beta is the same signed manifest" || fail "a promoted beta is the same signed manifest"
 args="--manifest-url $manifest --key $key --target-dir $root"
 echo "test install: $root (installed $old, offered 9.9.0, server :$port)"
 

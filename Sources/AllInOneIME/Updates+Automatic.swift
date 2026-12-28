@@ -11,7 +11,7 @@ extension UpdateController {
         automatic.config = { LiveConfig.currentIfValid }
         automatic.now = { [weak self] in self?.now() ?? Date() }
         automatic.inPlace = { [weak self] in self?.updatesInPlace ?? false }
-        automatic.offer = { [weak self] in self?.task == nil ? self?.available : nil }
+        automatic.offer = { [weak self] in self?.task == nil && LiveConfig.latest.settled ? self?.available : nil }
         automatic.quiet = { [weak self] in self?.quiet() }
         automatic.discard = { staged in
             let folder = staged.folder
@@ -95,8 +95,12 @@ extension UpdateController {
             quietTimer = nil
             return
         }
+        guard quietTask == nil else { return }
         let automatic = automatic
-        Task { await automatic.step() }
+        quietTask = Task { [weak self] in
+            await automatic.step()
+            self?.quietTask = nil
+        }
     }
 
     func quiet() -> UpdateQuiet {

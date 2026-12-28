@@ -118,6 +118,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `checkForUpdates` | 每天在后台看一次有没有新版本 | `true` |
 | `installsUpdates` | 这样发现的新版本，在你不打字时自己装上（[什么时候](install.md)）；关掉后只有点「更新」才安装。只在 `checkForUpdates` 打开时有效 | `true` |
 | `notifiesUpdates` | 没有自动安装的新版本，用系统通知提醒你（发现时、3 天后、之后每周），带「更新」和「不再提示」（点它就关掉这一项）；只在 `checkForUpdates` 打开时有效 | `true` |
+| `betaUpdates` | 也接收 beta 更新，比别人先用上新版本；关掉以后留在现在这一版，等有更新的正式版再更新。不同步 | `false` |
 | `sendsInstallID` | 检查更新时，下载清单的请求带上这台 Mac 的随机安装 ID，用来统计安装数（见「隐私」）；关掉会删掉它。不同步 | `true` |
 | `agent` | `@agent` 交给哪个编程 agent（设置 →「命令」）：`claude`（Claude Code）、`gemini`（Gemini CLI）、`kiro`（Kiro CLI）或 `custom` | `claude` |
 | `agentCommand` | 自定义 agent 的命令，你打的字加在最后，例如 `["muse", "--"]` | `[]` |
