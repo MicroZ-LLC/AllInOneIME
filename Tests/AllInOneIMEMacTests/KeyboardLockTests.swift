@@ -9,8 +9,9 @@ struct KeyboardLockTests {
     @MainActor
     final class FakeMac {
         final class Hold: KeyHold {
-            var goneOn = 0, letGone = 0, works = true
+            var goneOn = 0, letGone = 0, works = true, asked = {}
             func goOn() -> Bool {
+                asked()
                 goneOn += 1
                 return works
             }
@@ -136,6 +137,18 @@ struct KeyboardLockTests {
         #expect(watch.ended == 1)
         cover.cancel()
         #expect(fake.watches.count == 1)
+    }
+
+    @Test func theHangWatchStartsAnewOnlyOnceTheKeysAreHeldForLonger() throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        lock.lock()
+        let hold = try #require(fake.holds.first), watch = try #require(fake.watches.first), before = watch.alive
+        var aliveWhenAsked: Int?
+        hold.asked = { aliveWhenAsked = watch.alive }
+        lock.check()
+        #expect(aliveWhenAsked == before)
+        #expect(watch.alive == before + 1)
+        lock.unlock()
     }
 
     @Test func lockingAgainAfterARefusalLocks() {

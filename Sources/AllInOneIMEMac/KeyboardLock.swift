@@ -83,14 +83,16 @@ public final class KeyboardLock: ObservableObject {
     }
 
     func check() {
-        hangWatch?.mainThreadIsAlive()
         let left = endsAt - mac.uptime()
         guard left > 0 else { return unlock() }
-        guard let hold else { return }
+        guard let hold else { return tellHangWatch() }
         if let refusal = refusal() { return refuse(refusal) }
         guard hold.goOn() else { return refuse(.system) }
+        tellHangWatch()
         stage = .locked(secondsLeft: Int(left.rounded(.up)))
     }
+
+    private func tellHangWatch() { hangWatch?.mainThreadIsAlive() }
 
     private func refuse(_ refusal: Refusal) {
         letGo()
