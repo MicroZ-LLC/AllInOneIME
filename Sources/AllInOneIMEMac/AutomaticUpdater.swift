@@ -46,10 +46,7 @@ public final class AutomaticUpdater<Staged> {
         guard !stepping, !installed, let manifest = offer(), mayInstall(manifest) else { return }
         stepping = true
         defer { stepping = false }
-        if let held = staged, held.manifest != manifest {
-            discard(held.value)
-            staged = nil
-        }
+        if let held = staged, held.manifest != manifest { discardHeld() }
         if staged == nil {
             do {
                 staged = (manifest, try await stage(manifest))
@@ -58,9 +55,16 @@ public final class AutomaticUpdater<Staged> {
                 return
             }
         }
+        guard !Task.isCancelled else { return discardHeld() }
         guard let held = staged, offer() == held.manifest, mayInstall(held.manifest),
               quiet()?.isQuiet(now: uptime()) == true else { return }
         installHeld(held.value, held.manifest)
+    }
+
+    public func discardHeld() {
+        guard !installed, let held = staged else { return }
+        staged = nil
+        discard(held.value)
     }
 
     private func installHeld(_ value: Staged, _ manifest: UpdateManifest) {

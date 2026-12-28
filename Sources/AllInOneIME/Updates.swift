@@ -584,18 +584,11 @@ final class UpdateController: ObservableObject {
 
     private func installFailed(_ manifest: UpdateManifest, _ error: Error) async {
         task = nil
-        guard !Task.isCancelled, installChannel == channel else { return channelChanged() }
+        guard !Task.isCancelled, !remembersLeftBeta else { return channelChanged() }
         automatic.failed(manifest.version, error)
         state = .failed(UpdateText.describe(error), manifest)
+        if installChannel != channel { check(userInitiated: false) }
         await notifier.installFailed(manifest.version)
-    }
-
-    func respond(_ action: UpdateNoticeAction, version: String?) {
-        do {
-            try notifier.respond(action == .update && !isOffered(version) ? .open : action)
-        } catch {
-            log.error("could not turn update notifications off: \(String(describing: error), privacy: .public)")
-        }
     }
 }
 

@@ -272,8 +272,13 @@ enum BetaChannelHarness {
             OffMain.say("install.started", updates.install() == "0.8.1")
             OffMain.say("install.downloads", settles { BetaFeedStub.asked("update.zip") })
             try choose(beta: true)
+            updates.notifier.defaults.set("0.8.1", forKey: UpdateNotifier.installingKey)
+            BetaFeedStub.hold("stable.json")
             OffMain.say("joined.goesOn", updates.state.manifest?.version == "0.8.1" && !BetaFeedStub.asked("beta.json"))
             BetaFeedStub.release("update.zip")
+            OffMain.say("joined.failed", settles { if case .failed(_, let m?) = updates.state { m.version == "0.8.1" } else { false } })
+            OffMain.say("joined.told", settles { poster.posted == ["0.8.1"] })
+            BetaFeedStub.release("stable.json")
             OffMain.say("joined.offered", offers("0.9.0"))
         }
 

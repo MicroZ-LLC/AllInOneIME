@@ -33,6 +33,14 @@ extension UpdateController {
         version != nil && state.manifest?.version == version
     }
 
+    func respond(_ action: UpdateNoticeAction, version: String?) {
+        do {
+            try notifier.respond(action == .update && !isOffered(version) ? .open : action)
+        } catch {
+            log.error("could not turn update notifications off: \(String(describing: error), privacy: .public)")
+        }
+    }
+
     var remembered: UpdateManifest? {
         guard let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey) else { return nil }
         return try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey)
@@ -90,6 +98,7 @@ extension UpdateController {
         guard remembersLeftBeta else { return false }
         if case .installing = state { return false }
         quietTask?.cancel()
+        automatic.discardHeld()
         for key in [Self.manifestKey, Self.signatureKey, Self.betaKey, Self.successKey] { defaults.removeObject(forKey: key) }
         notifier.forget()
         beforeCheck = .idle
