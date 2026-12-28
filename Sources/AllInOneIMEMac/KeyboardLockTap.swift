@@ -3,7 +3,7 @@ import Foundation
 import os
 
 public protocol KeyHold: AnyObject {
-    func goOn()
+    func goOn() -> Bool
     func letGo()
 }
 
@@ -19,7 +19,12 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         return tap.open() ? tap : nil
     }
 
-    public func goOn() { state.withLock { $0.hold(at: ProcessInfo.processInfo.systemUptime) } }
+    public func goOn() -> Bool {
+        guard let port, CFMachPortIsValid(port) else { return false }
+        state.withLock { $0.hold(at: ProcessInfo.processInfo.systemUptime) }
+        if !CGEvent.tapIsEnabled(tap: port) { CGEvent.tapEnable(tap: port, enable: true) }
+        return CGEvent.tapIsEnabled(tap: port)
+    }
 
     public func letGo() {
         state.withLock { $0.letGo() }
@@ -38,8 +43,11 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         guard let made = tap(at: .cghidEventTap) ?? tap(at: .cgSessionEventTap),
               let source = CFMachPortCreateRunLoopSource(nil, made, 0) else { return false }
         (port, self.source) = (made, source)
-        goOn()
         startThread()
+        guard goOn() else {
+            letGo()
+            return false
+        }
         return true
     }
 

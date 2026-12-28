@@ -8,8 +8,11 @@ struct KeyboardLockTests {
     @MainActor
     final class FakeMac {
         final class Hold: KeyHold {
-            var goneOn = 0, letGone = 0
-            func goOn() { goneOn += 1 }
+            var goneOn = 0, letGone = 0, works = true
+            func goOn() -> Bool {
+                goneOn += 1
+                return works
+            }
             func letGo() { letGone += 1 }
         }
 
@@ -76,6 +79,16 @@ struct KeyboardLockTests {
         lock.check()
         #expect(lock.stage == .refused(password ? .passwordField : .accessibility))
         #expect(try #require(fake.holds.first).letGone == 1)
+    }
+
+    @Test func aTapThatMacOSNoLongerServesIsNotShownAsALock() throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        lock.lock()
+        let hold = try #require(fake.holds.first)
+        hold.works = false
+        lock.check()
+        #expect(lock.stage == .refused(.system))
+        #expect(hold.letGone == 1)
     }
 
     @Test func theNoteThatTheKeyboardIsNotLockedGoesAwayByItself() {

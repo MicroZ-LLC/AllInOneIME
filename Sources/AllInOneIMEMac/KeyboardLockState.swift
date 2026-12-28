@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import IOKit.hidsystem
 
 public struct KeyboardLockState: Sendable {
     public enum Key: Sendable, Equatable {
@@ -14,13 +15,14 @@ public struct KeyboardLockState: Sendable {
 
     private var heldUntil: TimeInterval?
     private var taken: Set<Int64> = []
+    private var releasesOwed: Set<UInt64> = []
     private var silentChecks = 0
 
     public init() {}
 
     public mutating func hold(at now: TimeInterval) { (heldUntil, silentChecks) = (now + Self.heldWithoutNews, 0) }
 
-    public mutating func letGo() { (heldUntil, taken) = (nil, []) }
+    public mutating func letGo() { (heldUntil, taken, releasesOwed) = (nil, [], []) }
 
     public func holds(at now: TimeInterval) -> Bool { heldUntil.map { now < $0 } ?? false }
 
@@ -46,18 +48,44 @@ public struct KeyboardLockState: Sendable {
     }
 
     private mutating func takesModifier(_ code: Int64, flags: UInt64) -> Bool {
-        guard let flag = Self.flags[code] else { return true }
-        if taken.remove(code) != nil { return true }
-        let pressedBeforeTheLock = flags & flag.rawValue == 0
-        guard !pressedBeforeTheLock else { return false }
-        taken.insert(code)
-        return true
+        guard let modifier = Modifier.byKey[code] else { return true }
+        if modifier.isDown(in: flags) {
+            taken.insert(code)
+            return true
+        }
+        let otherSideIsDown = flags & modifier.flag != 0
+        guard taken.remove(code) != nil else {
+            if otherSideIsDown { releasesOwed.insert(modifier.flag) }
+            return false
+        }
+        return otherSideIsDown || releasesOwed.remove(modifier.flag) == nil
+    }
+}
+
+private struct Modifier {
+    let flag: UInt64
+    let side: UInt64
+    let bothSides: UInt64
+
+    func isDown(in flags: UInt64) -> Bool {
+        flags & flag != 0 && (flags & bothSides == 0 || flags & side != 0)
     }
 
-    private static let flags: [Int64: CGEventFlags] = [
-        54: .maskCommand, 55: .maskCommand, 56: .maskShift, 60: .maskShift, 58: .maskAlternate, 61: .maskAlternate,
-        59: .maskControl, 62: .maskControl, 63: .maskSecondaryFn,
-    ]
+    static let byKey: [Int64: Modifier] = {
+        var modifiers: [Int64: Modifier] = [63: Modifier(flag: CGEventFlags.maskSecondaryFn.rawValue, side: 0, bothSides: 0)]
+        let pairs: [(flag: CGEventFlags, left: (Int64, Int32), right: (Int64, Int32))] = [
+            (.maskCommand, (55, NX_DEVICELCMDKEYMASK), (54, NX_DEVICERCMDKEYMASK)),
+            (.maskShift, (56, NX_DEVICELSHIFTKEYMASK), (60, NX_DEVICERSHIFTKEYMASK)),
+            (.maskAlternate, (58, NX_DEVICELALTKEYMASK), (61, NX_DEVICERALTKEYMASK)),
+            (.maskControl, (59, NX_DEVICELCTLKEYMASK), (62, NX_DEVICERCTLKEYMASK)),
+        ]
+        for pair in pairs {
+            for (key, side) in [pair.left, pair.right] {
+                modifiers[key] = Modifier(flag: pair.flag.rawValue, side: UInt64(side), bothSides: UInt64(pair.left.1 | pair.right.1))
+            }
+        }
+        return modifiers
+    }()
 }
 
 extension KeyboardLockState.Key {

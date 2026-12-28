@@ -54,6 +54,21 @@ struct KeyboardLockStateTests {
         }
     }
 
+    @Test(arguments: [(leftShift, 60, CGEventFlags.maskShift.rawValue, 0x02, 0x04), (leftCommand, 54, command, 0x08, 0x10)] as [(Int64, Int64, UInt64, UInt64, UInt64)])
+    func aModifierHeldFromBeforeIsReleasedInItsAppThoughTheOtherSideIsPressed(_ left: Int64, _ right: Int64, _ flag: UInt64, _ leftSide: UInt64, _ rightSide: UInt64) {
+        let leftFirst = locked()
+        #expect(leftFirst.takes(.modifier(right, flags: flag | leftSide | rightSide), at: 0))
+        #expect(!leftFirst.takes(.modifier(left, flags: flag | rightSide), at: 0))
+        #expect(!leftFirst.takes(.modifier(right, flags: 0), at: 0))
+        #expect(leftFirst.takes(.modifier(right, flags: flag | rightSide), at: 0))
+        #expect(leftFirst.takes(.modifier(right, flags: 0), at: 0))
+
+        let rightFirst = locked()
+        #expect(rightFirst.takes(.modifier(right, flags: flag | leftSide | rightSide), at: 0))
+        #expect(rightFirst.takes(.modifier(right, flags: flag | leftSide), at: 0))
+        #expect(!rightFirst.takes(.modifier(left, flags: 0), at: 0))
+    }
+
     @Test func capsLockAndTheSpecialKeysAreTaken() {
         let state = locked()
         #expect(state.takes(.modifier(Self.capsLock, flags: CGEventFlags.maskAlphaShift.rawValue), at: 0))

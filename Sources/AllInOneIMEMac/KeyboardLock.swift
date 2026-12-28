@@ -80,7 +80,7 @@ public final class KeyboardLock: ObservableObject {
         guard left > 0 else { return unlock() }
         guard let hold else { return }
         if let refusal = refusal() { return refuse(refusal) }
-        hold.goOn()
+        guard hold.goOn() else { return refuse(.system) }
         stage = .locked(secondsLeft: Int(left.rounded(.up)))
     }
 
