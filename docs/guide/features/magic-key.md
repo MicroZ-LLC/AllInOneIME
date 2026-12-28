@@ -24,7 +24,8 @@ When the key changes, one of three animations plays: stardust, waves of coloured
 3. Stop for a moment, or press `↓`. The commands that fit are listed.
 4. Press `⏎` to run the first one, or choose another with `↑` `↓`.
 
-If the first letters are a command's name, such as `@tr`, `⏎` picks that command.
+If the first letters name a command, an app or an emoji, such as `@tr` or `@party`, `⏎` does that. The line at the
+bottom says so.
 
 ## Open the last AI result again
 

@@ -68,9 +68,9 @@ leaves the `@` as it is; in a terminal ← → on a lone `@` only close the list
 
 | Key | What it does |
 |---|---|
-| Type pinyin, Space / digits | In Chinese mode: pick words, as in any pinyin input method. After `@` too: ← → move the caret in the pinyin and choose, ↓ opens more candidates, Esc clears the pinyin |
+| Type pinyin, Space / digits | In Chinese mode: pick words, as in any pinyin input method. After `@` too: ← → move the caret in the pinyin and choose, ↓ opens more candidates |
 | The magic key (`@` by default), at the start of a line, or the key combination set instead of it, anywhere | Opens the list: with nothing typed, the commands, the most used lately (in this app first) on top, 7 at a time, scrolled with ↑↓, the wheel or the trackpad. Then type anything: a command's name (`@tr`) or what you want (`@saf`, `@3*7+2`, a sentence); the rows say what ⏎ does with it ([One @](#one--say-what-you-want-new)). ⏎ does the highlighted row (the first), Tab picks a command, ↑↓ choose, Esc or → leave what you typed as it is. Each row shown has its number: ⌥ and it does that row (⌥1 the first shown, as a click on it); the key hints at the bottom say "⌥+number pick" once. Digits alone are text there; while pinyin is typed they pick its words |
-| ⏎, ⌘⏎ | Runs the command (⌘⏎ too, which chat apps use to send: the command is never sent as typed; on `@note` it saves the note). While pinyin isn't picked yet, ⏎ puts the letters into the sentence as typed, as in normal typing, and runs nothing (that's how to write an English word without switching); ⏎ again runs it. Where the first letters are a command's name (`@tr`), ⏎ picks that command |
+| ⏎, ⌘⏎ | Runs the command (⌘⏎ too, which chat apps use to send: the command is never sent as typed; on `@note` it saves the note). While pinyin isn't picked yet, ⏎ puts the letters into the sentence as typed, as in normal typing, and runs nothing (that's how to write an English word without switching); ⏎ again runs it. Where the first letters name a command (`@tr`), an app or an emoji, ⏎ does that |
 | Space, ⏎ / digits | Once the results are up: insert the highlighted / numbered one; 0 is the original. ⏎ inserts even with a refine half typed (it's dropped). In a conversation (`@question`, `@improve`, `@translate` and the other AI commands) ⏎ sends what you typed on its line instead (with nothing typed, Space does nothing, and ⏎ does nothing in `@question`'s and inserts as ⇧⏎ does in an AI command's), ⇧⏎ inserts the latest version or answer, and a digit the version or answer it numbers (`0` the original in an AI command's first round) |
 | ⇧⏎ | With a refine typed after the rewrite of a selection: sends it. In a conversation (`@question`, an AI command): inserts the row highlighted, or with none (the next question's line selected) the latest version 1 or answer, dropping a question half typed. While a command is typed, or on other AI results with nothing typed: inserts what you typed as is, `@command` included. On other results (`@open`, a reminder …) it inserts the highlighted row, as ⏎ does |
 | ⌘C | Copies the highlighted result (for `@open`, the path); the candidate panel stays open. In a conversation: what is selected, on the next question's line or dragged over in a message (see [Conversations](question.md#conversations-with-question-new)), else the row ⇧⏎ would insert |
@@ -115,8 +115,8 @@ app or a reminder; right after it for a question), so nothing is a dead end (whe
 While you type a sentence after `@`, the list folds to one line, which says what ⏎ does now. Stop for half a second, or
 press ↓, and everything you can do with it is listed; typing on folds it again. In Chinese mode the panel is the one of
 normal typing while pinyin is typed: the candidates right under the text, no commands, and the footer says what ⏎ does.
-Where the first letters after `@` are a command's name (`@tr`), the footer names that command, ⏎ picks it, and ↓ lists
-the commands that match.
+Where the first letters after `@` name a command (`@tr`), an app or an emoji, the footer says so, ⏎ does it, and ↓ lists
+what matches.
 
 With text selected, `@` alone
 lists what to do with it: Reply first in a chat app, else Translate (another language) or Improve, Ask AI about it last;
