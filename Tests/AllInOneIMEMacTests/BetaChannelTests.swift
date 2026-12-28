@@ -3,7 +3,7 @@ import Testing
 
 @Suite(.serialized)
 struct BetaChannelTests {
-    @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading",
+    @Test(arguments: ["beta-switch", "beta-file", "beta-file-taken", "beta-restart", "beta-checking", "beta-downloading",
                        "beta-downloading-file", "beta-staged", "beta-large", "beta-joining", "beta-joining-offline", "beta-notice", "beta-replaced",
                        "beta-replaced-quietly", "beta-pulled-early", "beta-joined-early", "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
@@ -141,7 +141,8 @@ enum BetaChannelHarness {
                 try prepare(defaults)
                 switch way {
                 case "beta-switch": try switching()
-                case "beta-file": try editingTheFile()
+                case "beta-file": try editingTheFile { _ = LiveConfig.current }
+                case "beta-file-taken": try editingTheFile { if let read = LiveConfig.read(Config.defaultURL) { LiveConfig.take(read) } }
                 case "beta-restart": try restarting()
                 case "beta-staged": try leavingOnceStaged()
                 case "beta-large": try checkingWithALargeFile()
@@ -224,12 +225,12 @@ enum BetaChannelHarness {
             OffMain.say("stable.page", updates.releaseNotes(for: "0.8.1").absoluteString == notes + "0.8.1")
         }
 
-        static func editingTheFile() throws {
+        static func editingTheFile(noticed: () -> Void) throws {
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
             BetaFeedStub.hold("stable.json")
             try write(beta: false)
-            _ = LiveConfig.current
+            noticed()
             OffMain.say("edited.withdrawn", settles { updates.state == .idle })
             BetaFeedStub.release("stable.json")
             OffMain.say("edited.checked", isUpToDate())

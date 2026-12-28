@@ -136,7 +136,6 @@ enum LiveConfig {
                 readingLater = false
                 if let read {
                     take(read)
-                    parsedAnew()
                 } else if modificationDate(url) == date {
                     cached = (url, date, nil)
                 }
@@ -157,7 +156,9 @@ enum LiveConfig {
 
     static func take(_ read: (url: URL, date: Date?, config: Config)) {
         guard read.url == Config.defaultURL, modificationDate(read.url) == read.date else { return }
+        let known = cached.map { $0.url == read.url && $0.date == read.date && $0.config != nil } ?? false
         cached = (read.url, read.date, read.config)
+        if !known { parsedAnew() }
     }
 
     fileprivate static func modificationDate(_ url: URL) -> Date? { FileDate.followingLink(url.path) }
