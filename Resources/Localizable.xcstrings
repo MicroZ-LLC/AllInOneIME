@@ -31110,6 +31110,53 @@
         }
       }
     },
+    "Nothing was put in; the selected text is still there. Try again." : {
+      "comment" : "没有放进去，选中的文字还在。请再试一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts eingefügt; der ausgewählte Text ist noch da. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se insertó nada; el texto seleccionado sigue ahí. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été inséré ; le texte sélectionné est toujours là. Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も入力されませんでした。選択したテキストはそのままです。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아무것도 넣지 않았습니다. 선택한 텍스트는 그대로 있습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi inserido; o texto selecionado continua lá. Tente de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有放進去，選取的文字還在。請再試一次。"
+          }
+        }
+      }
+    },
     "Notifications" : {
       "comment" : "通知",
       "localizations" : {

@@ -123,30 +123,11 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    func typeOutResult(_ text: String, waits: Bool, in target: IMKTextInput) {
-        let end = untoldSelectionEnd(in: target, key: false)
-        if end != nil {
-            log.notice("inserted at the caret, selection not told (typed out, \(text.utf16.count, privacy: .public) UTF-16 units)")
-        }
-        onceReplaced(waits) { $0.typeOut(text, into: target, after: end) }
-    }
-
-    @MainActor
     func noteUntoldSelection() {
         untoldSelection.command = writesCommandWithoutSelection
         untoldSelection.pending = composer.selectionPending
         clipboardWasShown = session.clipboardShown
         if !untoldSelection.command { untoldSelection.markedAfter = false }
-    }
-
-    @MainActor
-    func putInAfter(_ text: String, end: NSRange, marking: Bool, in target: IMKTextInput) -> Bool {
-        log.notice("inserted at the caret, selection not told (\(text.utf16.count, privacy: .public) UTF-16 units, during a key: \(marking, privacy: .public))")
-        guard marking else {
-            insert(text, into: target, replacing: end)
-            return false
-        }
-        return putInAfterKey(text, range: end, in: target)
     }
 
     @MainActor @discardableResult
@@ -219,7 +200,7 @@ extension AllInOneIMEInputController {
     }
 
     @MainActor
-    private func putInAfterKey(_ text: String, range: NSRange, in target: IMKTextInput) -> Bool {
+    func putInAfterKey(_ text: String, range: NSRange, in target: IMKTextInput) -> Bool {
         guard !text.isEmpty else { return clearDuringKey(range, in: target, atCaret: false) }
         guard range.location == NSNotFound else { return clearDuringKey(range, in: target, atCaret: false, then: text) }
         if text.utf16.count < 2 {
