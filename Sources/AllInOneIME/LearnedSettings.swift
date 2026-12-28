@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMEMac
 import Foundation
 import SwiftUI
 
@@ -12,7 +13,8 @@ struct LearnedRow: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 titled(.learned)
-                Text(Self.count(model.learnedCount) + tr("，只存在这台 Mac 上", ", kept on this Mac only")).font(.callout).foregroundStyle(Color.quietText)
+                Text(model.learnedSummary.text + tr("，只存在这台 Mac 上", ", kept on this Mac only")).font(.callout).foregroundStyle(Color.quietText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .settingsRow(.learned, shown: model.spot)
@@ -22,12 +24,12 @@ struct LearnedRow: View {
         }
     }
 
-    static func count(_ count: Int) -> String {
-        switch count {
-        case 0: return LearnedSheet.nothing
-        case 1: return tr("学到了 1 项", "1 thing learned")
-        default: return tr("学到了 \(count) 项", "\(count) things learned")
-        }
+    static func count(_ count: Int) -> String { LearnedSummary(rows: count, weekStats: false, keepsAnything: false).text }
+}
+
+extension SettingsModel {
+    var learnedSummary: LearnedSummary {
+        LearnedSummary(rows: learnedCount, weekStats: weekStatsKept, keepsAnything: LearnedShared.store.keepsAnything)
     }
 }
 
@@ -35,7 +37,7 @@ struct LearnedSheet: View {
     @ObservedObject var model: SettingsModel
     let done: () -> Void
 
-    static var nothing: String { tr("还没有学到什么", "Nothing learned yet") }
+    static var nothing: String { LearnedRow.count(0) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,7 +49,7 @@ struct LearnedSheet: View {
                 .disabled(!model.canSave)
                 Section {
                     if model.learnedCount == 0 && !model.weekStatsKept {
-                        Text(Self.nothing).foregroundStyle(.secondary)
+                        Text(model.learnedSummary.withoutRows).foregroundStyle(.secondary)
                     }
                     ForEach(Array(model.learned.enumerated()), id: \.offset) { _, item in
                         LabeledContent {
@@ -83,7 +85,7 @@ struct LearnedSheet: View {
             .scrollContentBackground(.hidden)
             HStack {
                 Button(tr("全部忘掉", "Forget All")) { model.forgetAllLearned() }
-                    .disabled(model.learnedCount == 0 && !model.weekStatsKept)
+                    .disabled(!model.learnedSummary.canForgetAll)
                 Spacer()
                 Button(tr("完成", "Done"), action: done).keyboardShortcut(.defaultAction)
             }
