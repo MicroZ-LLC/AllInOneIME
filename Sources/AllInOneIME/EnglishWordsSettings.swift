@@ -51,6 +51,7 @@ struct EnglishWordsSection: View {
             }
         } header: {
             SectionTitle(tr("英文词", "English Words"), icon: CandidateView.Icon(symbol: "textformat.abc", color: .systemTeal))
+                .settingsRow(.englishWords, shown: model.spot)
         } footer: {
             Text(tr("打几个字母，以它们开头的英文词（你的、黑话库里的和 \(EnglishWords.curated.count) 个常用词）就出现在拼音的候选里：bedr → Bedrock。",
                     "Type a few letters and the English words they start (yours, your jargon list's and \(EnglishWords.curated.count) common ones) come up among pinyin's candidates: bedr → Bedrock."))

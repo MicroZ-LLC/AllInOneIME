@@ -19,6 +19,7 @@ struct RemovedCandidatesSection: View {
             }
         } header: {
             SectionTitle(tr("删掉的候选词", "Removed candidates"), icon: CandidateView.Icon(symbol: "eye.slash", color: .systemTeal))
+                .settingsRow(.removedCandidates, shown: model.spot)
         } footer: {
             Text(tr("在候选词上点右键（或按 ⌃⌦ 删除高亮的那个），它就不会再出现，学到的也一并忘掉。点 ✕ 恢复。",
                     "Right-click a candidate (or press ⌃⌦ for the highlighted one) and it no longer comes up; what was learned of it is forgotten too. ✕ brings it back."))

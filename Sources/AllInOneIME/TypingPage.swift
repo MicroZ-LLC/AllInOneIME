@@ -72,9 +72,11 @@ struct BlockSwitch: View {
 struct BlockNote: View {
     let text: String
     var color = Color.quietText
+    var whole = false
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(color).lineLimit(2).minimumScaleFactor(0.9).frame(maxWidth: .infinity, alignment: .leading)
+        Text(text).font(.system(size: whole ? 10.5 : 12)).foregroundStyle(color).lineLimit(whole ? nil : 2).minimumScaleFactor(whole ? 1 : 0.9)
+            .fixedSize(horizontal: false, vertical: whole).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -132,7 +134,7 @@ struct AutocompleteBlock: View {
                 BlockNote(text: reason == .signIn ? tr("要先登录", "Sign in first") : AutocompleteSwitch.words.reason(reason), color: .warningText)
                 if reason == .signIn { Button(tr("登录", "Sign In"), action: more).controlSize(.small).fixedSize() }
             } else {
-                BlockNote(text: destination)
+                BlockNote(text: destination, whole: true)
             }
             BlockMore(title: SettingsSpot.autocomplete.title, open: more)
         }
