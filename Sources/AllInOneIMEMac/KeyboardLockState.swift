@@ -10,22 +10,24 @@ public struct KeyboardLockState: Sendable {
     }
 
     public static let heldWithoutNews: TimeInterval = 5
-
-    public static let abandonedAfter: TimeInterval = 20
+    public static let silentChecksWhenHung = 20
 
     private var heldUntil: TimeInterval?
     private var taken: Set<Int64> = []
+    private var silentChecks = 0
 
     public init() {}
 
-    public mutating func hold(at now: TimeInterval) { heldUntil = now + Self.heldWithoutNews }
+    public mutating func hold(at now: TimeInterval) { (heldUntil, silentChecks) = (now + Self.heldWithoutNews, 0) }
 
     public mutating func letGo() { (heldUntil, taken) = (nil, []) }
 
     public func holds(at now: TimeInterval) -> Bool { heldUntil.map { now < $0 } ?? false }
 
-    public func isAbandoned(at now: TimeInterval) -> Bool {
-        heldUntil.map { now >= $0 - Self.heldWithoutNews + Self.abandonedAfter } ?? false
+    public mutating func foundHungByCheck() -> Bool {
+        guard heldUntil != nil else { return false }
+        silentChecks += 1
+        return silentChecks >= Self.silentChecksWhenHung
     }
 
     public mutating func takes(_ key: Key, at now: TimeInterval) -> Bool {

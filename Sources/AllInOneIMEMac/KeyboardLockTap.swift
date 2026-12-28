@@ -31,11 +31,11 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
 
     private func open() -> Bool {
         let info = Unmanaged.passUnretained(self).toOpaque()
-        func made(at place: CGEventTapLocation) -> CFMachPort? {
+        func tap(at place: CGEventTapLocation) -> CFMachPort? {
             CGEvent.tapCreate(tap: place, place: .headInsertEventTap, options: .defaultTap,
                               eventsOfInterest: KeyboardLockState.Key.eventMask, callback: keyboardLockCallback, userInfo: info)
         }
-        guard let made = made(at: .cghidEventTap) ?? made(at: .cgSessionEventTap),
+        guard let made = tap(at: .cghidEventTap) ?? tap(at: .cgSessionEventTap),
               let source = CFMachPortCreateRunLoopSource(nil, made, 0) else { return false }
         (port, self.source) = (made, source)
         goOn()
@@ -59,11 +59,7 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
 
     private func watchOver() {
         if port.map(CFMachPortIsValid) != true { CFRunLoopStop(CFRunLoopGetCurrent()) }
-        endHungProcess()
-    }
-
-    private func endHungProcess() {
-        if state.withLock({ $0.isAbandoned(at: ProcessInfo.processInfo.systemUptime) }) { abort() }
+        if state.withLock({ $0.foundHungByCheck() }) { abort() }
     }
 
     fileprivate func passes(_ type: CGEventType, _ event: CGEvent) -> Bool {

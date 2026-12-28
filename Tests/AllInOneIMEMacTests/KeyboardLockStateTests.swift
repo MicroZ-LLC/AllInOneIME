@@ -11,7 +11,7 @@ struct KeyboardLockStateTests {
         private var state = KeyboardLockState()
         func hold(at now: TimeInterval) { state.hold(at: now) }
         func letGo() { state.letGo() }
-        func isAbandoned(at now: TimeInterval) -> Bool { state.isAbandoned(at: now) }
+        func foundHungByCheck() -> Bool { state.foundHungByCheck() }
         func takes(_ key: KeyboardLockState.Key, at now: TimeInterval) -> Bool { state.takes(key, at: now) }
     }
 
@@ -70,15 +70,16 @@ struct KeyboardLockStateTests {
         #expect(state.takes(.down(Self.a, repeats: false), at: 100 + limit + 1))
     }
 
-    @Test func onlyALockWhoseMainThreadStaysSilentIsAbandoned() {
-        let state = locked(at: 100)
-        let limit = KeyboardLockState.abandonedAfter
-        #expect(!state.isAbandoned(at: 100 + limit - 0.1))
-        #expect(state.isAbandoned(at: 100 + limit))
-        state.hold(at: 100 + limit)
-        #expect(!state.isAbandoned(at: 100 + limit + 1))
+    @Test func onlyALockWhoseMainThreadStaysSilentIsFoundHung() {
+        let state = Lock(), checks = KeyboardLockState.silentChecksWhenHung
+        for _ in 0..<checks { #expect(!state.foundHungByCheck()) }
+        state.hold(at: 0)
+        for _ in 1..<checks { #expect(!state.foundHungByCheck()) }
+        state.hold(at: 1000)
+        for _ in 1..<checks { #expect(!state.foundHungByCheck()) }
+        #expect(state.foundHungByCheck())
         state.letGo()
-        #expect(!state.isAbandoned(at: 100 + 10 * limit))
+        #expect(!state.foundHungByCheck())
     }
 
     @Test func eventsAreReadAsTheirKeys() throws {
