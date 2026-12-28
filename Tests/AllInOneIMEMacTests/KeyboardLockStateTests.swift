@@ -9,7 +9,7 @@ struct KeyboardLockStateTests {
 
     private final class Lock {
         private var state: KeyboardLockState
-        init(capsLockIsOn: Bool = false) { state = KeyboardLockState(capsLockIsOn: capsLockIsOn) }
+        init(capsLockIsOn: Bool = false, keysDown: Set<Int64> = []) { state = KeyboardLockState(capsLockIsOn: capsLockIsOn, keysDown: keysDown) }
         @discardableResult
         func hold(at now: TimeInterval) -> Bool { state.hold(at: now) }
         func letGo() { state.letGo() }
@@ -17,8 +17,8 @@ struct KeyboardLockStateTests {
         func flagsBeforeTheLock(_ flags: UInt64, at now: TimeInterval) -> UInt64 { state.flagsBeforeTheLock(flags, at: now) }
     }
 
-    private func locked(at now: TimeInterval = 0) -> Lock {
-        let state = Lock()
+    private func locked(at now: TimeInterval = 0, keysDown: Set<Int64> = []) -> Lock {
+        let state = Lock(keysDown: keysDown)
         state.hold(at: now)
         return state
     }
@@ -47,6 +47,22 @@ struct KeyboardLockStateTests {
         #expect(!state.takes(.modifier(Self.leftCommand, flags: 0), at: 0))
     }
 
+    @Test func aKeyHeldFromBeforeIsReleasedInItsAppThoughAnotherKeyboardPressesItToo() {
+        let state = locked(keysDown: [Self.a])
+        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 0))
+        #expect(!state.takes(.up(.key(Self.a)), at: 0))
+        #expect(state.takes(.up(.key(Self.a)), at: 0))
+        #expect(state.takes(.down(.key(Self.a), repeats: false), at: 0))
+        #expect(state.takes(.up(.key(Self.a)), at: 0))
+    }
+
+    @Test func aShiftHeldFromBeforeStaysSeenThoughAnotherKeyboardPressesItToo() {
+        let state = locked(keysDown: [Self.leftShift]), shift = CGEventFlags.maskShift.rawValue | (Self.sides[Self.leftShift] ?? 0)
+        #expect(state.takes(.modifier(Self.leftShift, flags: shift), at: 0))
+        #expect(state.flagsBeforeTheLock(shift, at: 0) == shift)
+        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 0))
+    }
+
     @Test func theGlobeKeyIsTakenDownAndUp() {
         let state = locked()
         for _ in 0..<2 {
@@ -62,7 +78,7 @@ struct KeyboardLockStateTests {
         let starts: [Set<Int64>] = [[], [left], [right], [left, right]]
         for before in starts {
             for presses in 0..<64 {
-                let state = locked()
+                let state = locked(keysDown: before)
                 var down = before, seen = before
                 for step in 0..<6 {
                     let key = presses >> step & 1 == 0 ? left : right

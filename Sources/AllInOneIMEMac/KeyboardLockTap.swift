@@ -9,7 +9,8 @@ public protocol KeyHold: AnyObject {
 
 public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
     private let state = OSAllocatedUnfairLock(initialState: KeyboardLockState(
-        capsLockIsOn: CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)))
+        capsLockIsOn: CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift),
+        keysDown: Set((Int64(0)..<128).filter { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) })))
     private let loopLock = NSLock()
     private var loop: CFRunLoop?
     private var port: CFMachPort?

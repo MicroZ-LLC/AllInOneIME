@@ -210,6 +210,17 @@ struct KeyboardLockTests {
     }
 
     @Test(arguments: [true, false])
+    func aCapsLockPressedInAPasswordFieldStays(on: Bool) {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        fake.capsLock = on
+        lock.lock()
+        (fake.password, fake.capsLock) = (true, !on)
+        lock.check()
+        #expect(lock.stage == .refused(.passwordField))
+        #expect(fake.capsLock == !on)
+    }
+
+    @Test(arguments: [true, false])
     func aCapsLockPressedAsTheKeysComeBackStays(on: Bool) throws {
         let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
         fake.capsLock = on

@@ -18,9 +18,13 @@ public struct KeyboardLockState: Sendable {
 
     private var heldUntil: TimeInterval?
     private var taken: Set<Button> = []
+    private var heldFromBefore: Set<Button>
     private let capsLockWasOn: Bool
 
-    public init(capsLockIsOn: Bool) { capsLockWasOn = capsLockIsOn }
+    public init(capsLockIsOn: Bool, keysDown: Set<Int64>) {
+        capsLockWasOn = capsLockIsOn
+        heldFromBefore = Set(keysDown.map(Button.key))
+    }
 
     public mutating func hold(at now: TimeInterval) -> Bool {
         let ranOut = heldUntil.map { now >= $0 } ?? false
@@ -29,7 +33,7 @@ public struct KeyboardLockState: Sendable {
         return true
     }
 
-    public mutating func letGo() { (heldUntil, taken) = (nil, []) }
+    public mutating func letGo() { (heldUntil, taken, heldFromBefore) = (nil, [], []) }
 
     public func holds(at now: TimeInterval) -> Bool { heldUntil.map { now < $0 } ?? false }
 
@@ -40,6 +44,7 @@ public struct KeyboardLockState: Sendable {
             if !repeats { taken.insert(button) }
             return true
         case let .up(button):
+            guard heldFromBefore.remove(button) == nil else { return false }
             return taken.remove(button) != nil
         case let .modifier(code, flags):
             guard let modifier = Modifier.byKey[code] else { return true }
@@ -52,7 +57,8 @@ public struct KeyboardLockState: Sendable {
         let capsLock = CGEventFlags.maskAlphaShift.rawValue
         let flags = capsLockWasOn ? flags | capsLock : flags & ~capsLock
         return Modifier.byKey.reduce(flags) { flags, entry in
-            taken.contains(.key(entry.key)) ? entry.value.lifted(from: flags) : flags
+            let key = Button.key(entry.key)
+            return taken.contains(key) && !heldFromBefore.contains(key) ? entry.value.lifted(from: flags) : flags
         }
     }
 }
