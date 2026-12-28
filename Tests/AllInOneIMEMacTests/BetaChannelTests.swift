@@ -197,7 +197,7 @@ enum BetaChannelHarness {
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
             OffMain.say("on.notified", updates.notifier.lastNotified == "0.9.0")
-            OffMain.say("on.page", updates.available.map { updates.downloadPage(for: $0).absoluteString } == notes + "0.9.0")
+            OffMain.say("on.page", updates.releaseNotes(for: "0.9.0").absoluteString == notes + "0.9.0")
             BetaFeedStub.forgetRequests()
             try choose(beta: false)
             OffMain.say("left.gone", updates.available == nil)
@@ -207,7 +207,8 @@ enum BetaChannelHarness {
             try serve("stable.json", "0.8.1")
             updates.check(userInitiated: false)
             OffMain.say("stable.offered", offers("0.8.1"))
-            OffMain.say("stable.page", updates.available.map { updates.downloadPage(for: $0) } == UpdateController.releasesPage)
+            OffMain.say("other.page", updates.releaseNotes(for: "0.9.0") == UpdateController.releasesPage)
+            OffMain.say("stable.page", updates.releaseNotes(for: "0.8.1").absoluteString == notes + "0.8.1")
         }
 
         static func editingTheFile() throws {

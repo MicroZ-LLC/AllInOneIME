@@ -13,10 +13,6 @@ extension UpdateController {
         return (updater, channel)
     }
 
-    func downloadPage(for manifest: UpdateManifest) -> URL {
-        defaults.bool(forKey: Self.betaKey) ? releaseNotes(for: manifest.version) : Self.releasesPage
-    }
-
     func openDownloadPage(for manifest: UpdateManifest) {
         Task {
             guard let page = await settledDownloadPage(for: manifest) else { return channelChanged() }
@@ -26,7 +22,7 @@ extension UpdateController {
 
     func settledDownloadPage(for manifest: UpdateManifest) async -> URL? {
         guard (try? await confirmChannel()) != nil else { return nil }
-        return downloadPage(for: manifest)
+        return releaseNotes(for: manifest.version)
     }
 
     func isOffered(_ version: String?) -> Bool {
