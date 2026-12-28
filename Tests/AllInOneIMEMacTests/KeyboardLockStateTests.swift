@@ -119,6 +119,14 @@ struct KeyboardLockStateTests {
         #expect(state.takes(.up(.special(0)), at: 0))
     }
 
+    @Test func aSpecialKeyHeldFromBeforeIsReleasedInItsAppThoughAnotherKeyboardPressesItToo() {
+        let state = locked()
+        #expect(state.takes(.down(.special(0), repeats: true), at: 0))
+        #expect(state.takes(.down(.special(0), repeats: false), at: 0))
+        #expect(!state.takes(.up(.special(0)), at: 0))
+        #expect(state.takes(.up(.special(0)), at: 0))
+    }
+
     @Test func theKeysComeBackByThemselvesWhenTheMainThreadStopsSayingGoOn() {
         let state = locked(at: 100)
         let limit = KeyboardLockState.heldWithoutNews

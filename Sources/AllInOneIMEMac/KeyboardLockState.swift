@@ -41,7 +41,11 @@ public struct KeyboardLockState: Sendable {
         guard holds(at: now) else { return false }
         switch key {
         case let .down(button, repeats):
-            if !repeats { taken.insert(button) }
+            if !repeats {
+                taken.insert(button)
+            } else if !taken.contains(button) {
+                heldFromBefore.insert(button)
+            }
             return true
         case let .up(button):
             guard heldFromBefore.remove(button) == nil else { return false }

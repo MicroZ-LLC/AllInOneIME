@@ -7,10 +7,12 @@ struct HangWatchTests {
     private static let interval: TimeInterval = 0.02
     private static let hang = interval * Double(HangWatch.silentChecksWhenHung) * 5
 
+    static func stall(for time: TimeInterval) { Thread.sleep(forTimeInterval: time) }
+
     @Test func anAppWhoseMainThreadHangsIsEnded() async {
         await #expect(processExitsWith: .signal(SIGABRT)) {
             let watch = HangWatch(every: 0.02)
-            Thread.sleep(forTimeInterval: 30)
+            HangWatchTests.stall(for: 30)
             watch.end()
         }
     }
@@ -54,6 +56,10 @@ struct HangWatchTests {
         steps.withLock { $0.append("news") }
         #expect(steps.withLock { $0 } == ["hung", "dealt with", "news"])
         watch.end()
+    }
+
+    @Test func anAppThatWakesWithinTenSecondsGoesOn() {
+        #expect(HangWatch.checkEvery * Double(HangWatch.silentChecksWhenHung - 1) >= 10)
     }
 
     @Test func aHungAppIsEndedBeforeItsLockPassesKeysBehindTheCover() {

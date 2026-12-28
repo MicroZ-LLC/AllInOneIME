@@ -8,7 +8,7 @@ public protocol HangWatching: AnyObject {
 
 public final class HangWatch: HangWatching, @unchecked Sendable {
     public static let checkEvery: TimeInterval = 1
-    public static let silentChecksWhenHung = 10
+    public static let silentChecksWhenHung = 11
 
     private let silentChecks = OSAllocatedUnfairLock<Int?>(initialState: 0)
     private let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.allinoneime.hang-watch", qos: .userInteractive))
