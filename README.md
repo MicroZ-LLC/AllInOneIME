@@ -69,13 +69,13 @@ Sign in to AllInOneIME Cloud for 200 free requests a day, or use your own: Claud
 Amazon Bedrock, Apple Intelligence on this Mac, or a CLI you already have, such as Claude Code. [Set up the AI](docs/ai-setup.md)
 
 What you type stays on your Mac. Text goes out only when you run an AI command, or turn on a feature that says it sends
-text, such as Autocomplete. [What is sent, and when](https://allinoneime.com/guide/features/privacy/) · [Every detail](docs/privacy.md)
+text, such as Autocomplete. Logs never record it. [What is sent, and when](https://allinoneime.com/guide/features/privacy/) · [Every detail](docs/privacy.md)
 
 ## More
 
 - [User guide](https://allinoneime.com/guide/): how to use each feature
 - [Which apps it works in](docs/app-support.md)
-- Reference: [commands and keys](docs/commands.md), [typing](docs/input.md), [settings](docs/settings.md), [your own commands](docs/own-commands.md), [script extensions](docs/extensions.md), [plugins](docs/plugins.md)
+- [Reference](docs/README.md): every detail of commands, keys, typing, settings, plugins and extensions
 - [FAQ and troubleshooting](https://github.com/MicroZ-LLC/AllInOneIME/wiki)
 - [Development](docs/development.md) and [the rules every change follows](AGENTS.md)
 - [Report a problem](https://github.com/MicroZ-LLC/AllInOneIME/issues), or type `@reportissue`

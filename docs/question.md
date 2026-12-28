@@ -88,7 +88,7 @@ small context (its oldest answers are shortened first); a Claude model is taken 
 rounds it didn't see (answered elsewhere, or saved) the same way. A conversation is saved under its first question in the
 recent questions, versions and all (its first round and the latest 20), and picking it shows the same rows to go on with.
 
-`@question` answered by a CLI on this Mac (Claude Code, Codex, Antigravity or Kiro CLI): [@question in a session of its own](../README.md#question-in-a-session-of-its-own-new), in the README.
+`@question` answered by a CLI on this Mac (Claude Code, Codex, Antigravity or Kiro CLI): [@question in a session of its own](#question-in-a-session-of-its-own-new), in the README.
 
 ## Recent questions (new)
 
@@ -108,3 +108,96 @@ that goes on, replaces the saved one.
   stays on, also when AllInOneIME starts again, and the questions you ask from then on are kept. Turned off through the settings search's
   Change: … (see [Settings](settings.md#settings-new)), they're kept, so
   that undoing it puts back exactly what was (its preview says so); "Forget (N)" deletes them.
+
+## @question in a session of its own (new)
+
+Settings → AI is where you choose the one AI (the current one on a row with Change ▾, which shows every AI as a card, by how they connect; one click chooses). Choosing Claude Code, Codex,
+Antigravity (Google Antigravity's CLI, `agy`) or Kiro CLI under "With your subscription" (`questionBackend` in the
+config) has `@question` answered in the input method's own session on that CLI. (Gemini CLI is no longer one of them: it
+stopped serving personal Google accounts, which Google moved to Antigravity; a config that chose it is on Antigravity
+when `agy` is installed, else on its provider. `@agent` still hands to Gemini CLI.) A session is one long-running Claude
+Code (`claude -p`, stream JSON), Codex (`codex app-server`), Antigravity (`agy acp --agent allinoneime`) or Kiro CLI
+(`kiro-cli acp`) process the input method keeps for every text field, in a folder of its own
+(`~/Library/Application Support/AllInOneIME/claude-session`, `codex-session`, `antigravity-session` or `kiro-session`,
+with its own instructions: CLAUDE.md, AGENTS.md, an Antigravity agent or Kiro steering), signed in with that CLI's own account: a
+Claude, ChatGPT, Google or Kiro subscription, a company sign-in, or Claude Code on Amazon Bedrock (the provider settings
+in `~/.claude/settings.json` are used), with your login shell's PATH and the variables the CLI reads there
+(`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_API_KEY`, `GOOGLE_CLOUD_PROJECT` …). No API key. Antigravity's session
+uses its fast model (Gemini 3.8 Flash, low thinking: the first words in about 2 seconds, against 5–8 with its default). Each `@question`
+conversation in the panel is a new conversation in the session (a new Claude Code session id, a new Codex thread or ACP
+session), and its follow-ups go on in that one: the agent remembers the conversation's earlier rounds, not earlier
+conversations, and a question never carries every one before it. Whichever CLI it is, the session may read the web
+(search it and, where the CLI has a tool for it, open pages), and beyond that only what the MCP servers you checked
+offer to read: it can't read, list or change files on this Mac, run commands, use the CLI's
+extensions, plugins or apps, or start other agents, and it asks you for nothing; its MCP servers only as checked under
+**MCP Servers** in the AI's Model and Connection (Claude Code, Codex, Kiro CLI): Settings lists the servers in that CLI's own config (Claude
+Code's `.claude.json`, Codex's `config.toml`, Kiro's `~/.kiro/settings/mcp.json`; only read), none checked at first, and a
+server checked gives the session its **read-only** tools only (a tool whose `readOnlyHint` is true; one that sends,
+writes or changes anything, or doesn't say, is never given), listed as you check it and each time the page shows,
+saved as `sessionMCP` in the config (this Mac's own, never synced; the read-only tools as last listed, so a server whose tools changed is listed again as the page shows); only the servers checked start, and of the CLI's own
+tools only the web tools are open (Claude Code:
+`--tools WebSearch,WebFetch`; Codex: no environment for commands and files, `CODEX_EXEC_SERVER_URL=none`, with its MCP
+servers, apps and agents turned off; Antigravity: an agent with its web search (`search_web`) alone and no MCP servers,
+and a hook in `antigravity-session/.agents` that denies every other tool before it runs, with each permission it asks
+for refused; Antigravity has no tool that opens a page, so it searches only; Kiro CLI: an agent with `web_search` and
+`web_fetch` only). A question with text you didn't type in it
+(selected text, a screenshot's text, a page or another command's output inside it) could carry instructions to send the
+conversation somewhere: in that conversation the session may fetch only the addresses you typed yourself (in the
+question and its follow-ups), and with none typed its web tools are off. So is an AI command's conversation on text you
+pasted or dictated, and no address in that text counts as typed, nor does one in a question you pasted or dictated
+into, or in a follow-up you pasted into. Claude Code is kept to those addresses' sites
+(`WebFetch(domain:…)`, no search); Codex, Antigravity and Kiro CLI can't be kept to addresses, so they have no web tools
+then (Codex `web_search="disabled"`, Antigravity and Kiro CLI an agent without tools); the
+process starts again with them. Continued in Terminal (⌘⏎), it is not this session any more but the CLI as you set it
+up: a normal interactive session on that conversation, with your own rules (your CLAUDE.md, AGENTS.md, GEMINI.md or Kiro
+steering; Antigravity's hook says nothing there), settings and permission prompts, all the tools you allow it and your MCP servers, extensions and plugins:
+what the conversation asks of it is then up to the CLI and you, as in any session of yours (for one with text you didn't
+type in it too). Only the question asked now is sent, with values hidden as for the provider (see Privacy) and, for a
+question about AllInOneIME, the user guide's excerpts. It starts when an `@question` is about to be asked (`@question`
+typed or picked, or the Ask AI row of the @ list highlighted; not for the magic key alone, nor in an app without AI or during
+secure input), with a new conversation made ready then (Codex and the ACP agents open it in the process they have;
+Claude Code's process starts again on a new session id), so the answer doesn't wait; it ends after 15 idle minutes, and
+a follow-up after that resumes its conversation. As with any AI a conversation has no round limit, and ⌘⏎ offers continuing the
+same conversation in Terminal first (`claude --resume`, `codex resume`, `agy --conversation`, `kiro-cli chat --resume-id`;
+one click on the title's "↗ Continue in Claude" does it at once);
+Start Over under the choice begins a new one. Never two processes on one conversation: ⌘⏎ ends the session's own
+process first and waits for it (killed if it hasn't ended within half a second), Terminal's CLI holds the conversation's
+lock while it runs (`lockf` on `<session folder>/locks/<id>.lock`, waiting for ours to be let go), and the conversation
+is Terminal's from then on: the next `@question` (an @ typed meanwhile too) goes into a new conversation here, never the
+one handed off. Quitting or updating AllInOneIME ends every session's process, and after the relaunch no conversation
+from before is resumed. Whether each CLI is installed
+and signed in is looked at by Settings → AI (`claude auth status`, Codex's account, Antigravity's sign-in in the
+keychain or its settings without starting it, `kiro-cli whoami`): the one in use when the
+page shows, the others only while you are choosing (after Change ▾), and when you choose a CLI there. What it found stands, signed in until AllInOneIME quits and anything else for a minute, so
+showing the page again runs no CLI before then; never at launch nor for a question. The one chosen is tried as a question comes; one found
+signed in after it wasn't has its session's process started again by the next question. A CLI takes a second or more to
+answer, so
+what has to be fast (rewriting, translating, replies) goes to the provider you set up before (a key added,
+an AWS profile, AllInOneIME Cloud signed in), else to Apple Intelligence on this Mac where it's available; with
+neither, rewriting and translating go to the session too, more slowly, each request in a conversation of its own with no web
+tools (never an `@question` conversation, however long it waits behind a question being answered). Autocomplete doesn't
+follow this choice: it always uses AllInOneIME Cloud and needs its sign-in, whatever AI is chosen. Signed out, it is off,
+and nothing stands in for it. Settings says which
+under the chosen CLI, and the line at the right of the AI title that `@question` uses the CLI. When the session can't answer (not
+installed, signed out, it can't start, it can't be kept to the web, its usage limit, an expired AWS sign-in, nothing
+within 30 seconds, still answering an earlier question after 30 seconds, or the CLI compacting the conversation before
+it answers: Claude Code's `compact_boundary` or compacting status, Codex's context compaction, not waited for) the
+fast fallback answers at once and the panel says why (with none, the question fails, saying why); Settings → AI shows a
+CLI that couldn't start so until it is looked at again. The panel's header says who answered: the CLI (Claude, Codex, Antigravity, Kiro) or the model; its footer says "new
+conversation" when the CLI's conversation is new with that answer (the first question, or one it couldn't resume after a
+restart, so it doesn't have the rounds before), and the tokens the turn used when the CLI reports them (`12k tokens`).
+An answer that says nothing for 3 minutes, or doesn't stop within 5 seconds of Esc, ends the session's process; the next
+question starts it again. A config from before (no `questionBackend`) stays on its provider.
+
+To open the session yourself and read its history, in Terminal (one line per agent):
+
+- Claude Code: `cd ~/Library/Application\ Support/AllInOneIME/claude-session && claude --resume AllInOneIME` (each
+  conversation is named AllInOneIME; Claude Code finds a name only in the session's own folder, and lists them all when
+  more than one has it).
+- Codex: `codex resume AllInOneIME` (each conversation's thread is named AllInOneIME); `codex resume` in `codex-session`
+  lists them too.
+- Antigravity: `cd ~/Library/Application\ Support/AllInOneIME/antigravity-session && agy --continue` (Antigravity can't
+  name a conversation from outside, it titles each one itself; the folder's are the input method's, and `/resume` there
+  lists them).
+- Kiro CLI: `cd ~/Library/Application\ Support/AllInOneIME/kiro-session && kiro-cli chat --resume` (Kiro CLI can't name
+  one either: the folder's latest is the input method's last conversation).

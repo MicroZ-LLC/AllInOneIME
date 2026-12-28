@@ -68,14 +68,14 @@
 登录 AllInOneIME 云，每天免费 200 次。也可以用你自己的：Claude、Gemini、兼容 OpenAI 的服务、Amazon Bedrock、
 本机的 Apple Intelligence，或你已经在用的 CLI，比如 Claude Code。[怎么配置](docs/zh-CN/ai-setup.md)
 
-你打的字留在这台 Mac 上。只有执行 AI 命令，或打开了写明会发送文字的功能（比如续写），文字才会发出去。
+你打的字留在这台 Mac 上。只有执行 AI 命令，或打开了写明会发送文字的功能（比如续写），文字才会发出去。日志不记录你打的字。
 [什么时候发什么](https://allinoneime.com/guide/zh-cn/features/privacy/) · [隐私详情](docs/zh-CN/privacy.md)
 
 ## 更多
 
 - [使用指南](https://allinoneime.com/guide/zh-cn/)：每个功能怎么用
 - [在哪些 App 里能用](docs/zh-CN/app-support.md)
-- 详细参考：[命令和按键](docs/zh-CN/commands.md)、[输入](docs/zh-CN/input.md)、[设置](docs/zh-CN/settings.md)、[自己加命令](docs/zh-CN/own-commands.md)、[脚本扩展](docs/extensions.md)、[插件](docs/plugins.md)
+- [详细参考](docs/zh-CN/README.md)：命令、按键、输入、设置、插件和扩展的全部细节
 - [常见问题和排查](https://github.com/MicroZ-LLC/AllInOneIME/wiki/首页)
 - [开发](docs/zh-CN/development.md)，以及[每个改动都要遵守的规则](AGENTS.md)
 - [报告问题](https://github.com/MicroZ-LLC/AllInOneIME/issues)，或者打 `@reportissue`
