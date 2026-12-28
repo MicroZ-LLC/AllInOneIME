@@ -63,7 +63,7 @@ struct LightIconsTests {
 
             @MainActor static func settingsTile(_ system: NSColor, _ color: IconToken.Color, dark: Bool) -> [String] {
                 let page = PanelGround.gray(dark ? 0.12 : 1)
-                let look = IconLook(color, dark: dark, on: PanelGround.behindText(dark: dark, seesThrough: true), strong: CandidateView.increasesContrast)
+                let look = IconLook.inSettings(color, dark: dark, strong: CandidateView.increasesContrast)
                 let tile = LightTile(CandidateView.Icon(symbol: "keyboard.fill", color: system), size: 26)
                 let renderer = ImageRenderer(content: tile.background(Color(nsColor: NSColor(page))).environment(\.colorScheme, dark ? .dark : .light))
                 renderer.scale = 4

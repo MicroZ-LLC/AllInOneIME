@@ -29,10 +29,7 @@ struct LightTile: View {
             .overlay(shape.strokeBorder(Color(nsColor: look.edge.nsColor), lineWidth: IconLook.edgeWidth))
     }
 
-    private var look: IconLook {
-        let dark = scheme == .dark
-        return IconLook(token.color, dark: dark, on: PanelGround.behindText(dark: dark, seesThrough: true), strong: CandidateView.increasesContrast)
-    }
+    private var look: IconLook { .inSettings(token.color, dark: scheme == .dark, strong: CandidateView.increasesContrast) }
 
     @ViewBuilder private var glyph: some View {
         if let picture, picture.path == picturePath {

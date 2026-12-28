@@ -15,6 +15,7 @@ guide: commands/imessage, commands/reply, commands/settings, commands/translate,
 - The action key, Type results out, the config file and the Rime folder are in General → Advanced; `@translate`'s languages are in Commands → AI
   commands.
 - The search in Settings finds voice typing ("microphone", "dictation") and MCP servers; it found nothing for them before.
+- Typing says when macOS also acts on the fn key that voice typing uses, and shows a short example of how French, Korean and Hindi are typed.
 
 ## zh-CN
 
@@ -24,3 +25,4 @@ guide: commands/imessage, commands/reply, commands/settings, commands/translate,
 - 「命令」是一个列表：先是已有的，再是可以安装的。脚本、来源和建议单独一页，AI 的模型和连接也单独一页。
 - 执行键、逐字上屏、配置文件和 Rime 用户目录在「通用」→「高级」；`@translate` 的语言在「命令」→「AI 命令」。
 - 设置里能搜到语音输入（「语音」「麦克风」「听写」）和 MCP 服务器了，以前搜不到。
+- macOS 也会响应语音输入用的 fn 键时，「打字」页会提醒；法语、韩语和印地语那一块给出一个打法的小例子。

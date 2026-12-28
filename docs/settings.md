@@ -170,6 +170,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `checkForUpdates` | Look for a new version once a day, in the background | `true` |
 | `installsUpdates` | A new version found that way is installed by itself while you aren't typing ([when](install.md)); off, only when you click Update. Only while `checkForUpdates` is on | `true` |
 | `notifiesUpdates` | A macOS notification reminds you of a new version that isn't installed automatically (when found, after 3 days, then weekly), with Update and Don't Show Again (which turns this off); only while `checkForUpdates` is on | `true` |
+| `betaUpdates` | New versions come from the beta updates too, before everyone else gets them; off, this Mac stays on its version until a newer stable one is out. Never synced | `false` |
 | `sendsInstallID` | The update check's request for the manifest carries this Mac's random install ID, so installs can be counted (see Privacy); off deletes it. Never synced | `true` |
 | `agent` | The coding agent `@agent` hands the text to (Settings → Commands → Hand to agent): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
 | `agentCommand` | The custom agent's command, what you typed added as its last argument, e.g. `["muse", "--"]` | `[]` |
@@ -389,7 +390,7 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.
 
-The header says how many tasks wait for you and how many run, and has a refresh button.
+The header says how many tasks wait for you and how many run, and has two buttons: the keyboard locks the keyboard while you wipe it (hold the lock in the middle of the screen with the mouse for 3 seconds to unlock; it comes back by itself after 5 minutes, and when the Mac sleeps or the screen locks), and refresh.
 The panel is at most 600 points tall, and never taller than your screen leaves room for under the menu bar and above the Dock; with more than fits, the cards scroll and the header stays where it is.
 It never takes the focus from the app you're typing in: ticking off a reminder or refreshing leaves that app in front; only the Claude tasks' search box, once clicked, takes the keyboard.
 The icon is shown by default; turn it off with "Show in Menu Bar" in Settings → General.

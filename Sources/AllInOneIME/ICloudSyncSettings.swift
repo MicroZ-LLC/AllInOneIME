@@ -27,6 +27,12 @@ struct ICloudSyncSection: View {
                 if model.config.iCloudSync.enabled || sync.folderExists { moreMenu }
             }
             .settingsRow(.iCloudSync, shown: model.spot)
+            .confirmationDialog(tr("从 iCloud 移除同步的数据？", "Remove the synced data from iCloud?"), isPresented: $confirmingRemove) {
+                Button(tr("移除", "Remove"), role: .destructive, action: remove)
+                Button(tr("取消", "Cancel"), role: .cancel) {}
+            } message: {
+                Text(Self.removeMessage(keysStay: syncsKeys))
+            }
             if driveMissing || (model.config.iCloudSync.enabled && !sync.driveAvailable) {
                 HStack(alignment: .firstTextBaseline) {
                     Label(ICloudSync.turnOnDrive(language: UIText.language), systemImage: "exclamationmark.triangle.fill")
@@ -67,12 +73,6 @@ struct ICloudSyncSection: View {
             if let removeError { Text(removeError).font(.callout).foregroundStyle(Color.errorText) }
         }
         .disabled(!model.canSave)
-        .confirmationDialog(tr("从 iCloud 移除同步的数据？", "Remove the synced data from iCloud?"), isPresented: $confirmingRemove) {
-            Button(tr("移除", "Remove"), role: .destructive, action: remove)
-            Button(tr("取消", "Cancel"), role: .cancel) {}
-        } message: {
-            Text(Self.removeMessage(keysStay: syncsKeys))
-        }
     }
 
     static func removeMessage(keysStay: Bool) -> String {

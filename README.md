@@ -231,7 +231,7 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
 - Language pack updates (Chinese 0.7.7, Korean and Hindi 0.7.9): with one of these packs installed, about 30 seconds after the input method starts
   and with each update check, AllInOneIME asks for https://languages.allinoneime.com/packs.json and its signature
   `packs.json.sig` (the signed list of language packs); when the list offers a newer version of a pack you have, made for this
-  version, AllInOneIME downloads it by itself, without asking, from the GitHub release the list points at (Chinese about 35 MB, the others a few KB),
+  version, AllInOneIME downloads it by itself, without asking, from the address the list gives, on our own site (https://allinoneime.com/download/) or a GitHub release, and when that release can't be reached or is very slow, from our own site by itself (Chinese about 35 MB, the others a few KB),
   checks it against the signature and its SHA-256, and installs it in the background. These requests carry the
   system's default User-Agent (the app's name and build number, the versions of macOS's network library and of Darwin)
   and nothing else of yours: no install ID, nothing you typed, none of your settings. Turning off "Check for updates
@@ -336,10 +336,15 @@ commit (`git checkout <it>`):
   build and minimum macOS read from the apps, the asset's address, size and SHA-256, the release notes' address and the
   summary) and signs it into `update-v2.json.sig` with the key from the login keychain (`allinoneime-releases-signing`;
   macOS may ask to allow access). Commit both there, and don't push them yet.
+- For a beta first, the same with `UPDATE_BETA=1`: it writes `update-beta.json` and its `.sig`, which only the Macs with
+  "Get beta updates" on read, and leave the GitHub release out of "Latest", which the download links follow. Once it has held
+  up, `make update-promote` copies those two files over `update-v2.json` and its `.sig`: the same build, for everyone, and
+  its GitHub release becomes "Latest". A beta with a problem is replaced by the next one, under a higher version.
 - The GitHub release `v<version>`, as a draft on the release commit: the disk image, its `.sha256` and the update archive,
   with `build/release-notes.md` as its notes and the disk image's SHA-256 line at the end. Publishing it makes the tag,
   and is the owner's to do (only an admin and the pipeline's App may make tags here); nothing in it can be changed after
-  that, so every file goes in first.
+  that, so every file goes in first. When it is published in MicroZ-LLC/AllInOneIME-releases instead, add
+  `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases` to `make update-manifest`.
 - Once its files download, push the website's commit to its `main`, which deploys it. Then steps 8 to 10.
 
 ## License

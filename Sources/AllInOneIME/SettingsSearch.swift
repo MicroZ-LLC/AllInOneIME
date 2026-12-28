@@ -239,7 +239,7 @@ extension SettingsSpot {
         case .useSelection: return "selection selected text restore default 选中 文字 恢复默认"
         case .configFile: return "config file json 配置文件"
         case .rimeFolder: return "rime folder 目录"
-        case .updates: return "updates version check automatically notify notification 更新 版本 自动检查 通知"
+        case .updates: return "updates version check automatically notify notification beta 更新 版本 自动检查 通知 测试版"
         case .troubleshoot: return "doctor check problems fix diagnose troubleshoot 检查 问题 修复 诊断"
         case .reportIssue: return "report issue bug feedback github 报告 问题 反馈"
         }

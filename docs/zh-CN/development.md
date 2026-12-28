@@ -56,13 +56,16 @@ https://languages.allinoneime.com/packs.json ，先核对签名，再核对压�
 签名）：`make test-pack`，或者
 `AllInOneIME --install-pack zh-pinyin --library http://127.0.0.1:8765/ --key <测试公钥> --packs-dir <文件夹>`。
 
-App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载；
+App 先用内置的公钥核对签名再读 update-v2.json，不会装不比现在新的版本，只通过 https 从 allinoneime.com 或本仓库的 GitHub release 下载
+（GitHub 下不来的 release 文件改从 `https://allinoneime.com/download/<文件名>` 下载，前提是发版时把压缩包也放到了那里；发版流程现在还没有这一步）；
 压缩包的大小和 SHA-256 都对上、两个 App 的 bundle ID、版本和代码签名都没问题、新输入法能启动，才会安装。之后输入法把活交给
 自己的可执行文件（`--apply-update`）：它等输入法退出，像安装程序一样换 App（旧的先挪开，出错就放回去），再注册新的。
 
 更新要不要自己安装，由核心的 `AutomaticUpdate.swift` 里的纯函数决定（分批比例、是否空闲、失败次数、提醒）；`AllInOneIMEMac`
 里的 `AutomaticUpdater` 负责下载和安装，`Updates+Automatic.swift` 向它提供各项状态。清单里可选的 `share`（1 到 100）
-是自己安装这个版本的 Mac 的百分比；没有它就是全部。
+是自己安装这个版本的 Mac 的百分比；没有它就是全部。`betaUpdates` 打开时，`Updater.latest(beta:)`（核心的
+`UpdateChannels.swift`）还会读 update-beta.json，取两者中较新的；beta 的清单没有或坏了，不影响正式版更新。
+比的是版本号，所以每个 beta 都要有自己的、比上一个高的版本号。
 
 在本机试：`make update-test`，或者用 `Scripts/build-update-manifest.swift` 的 `--test-key`，再
 `AllInOneIME --install-update --manifest-url http://127.0.0.1:<端口>/update-v2.json --key <测试公钥> --target-dir <目录>`。
