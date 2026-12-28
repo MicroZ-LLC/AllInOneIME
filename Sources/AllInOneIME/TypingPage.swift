@@ -77,7 +77,7 @@ struct BlockSwitch: View {
     let title: String
     @Binding var isOn: Bool
 
-    var body: some View { Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(.small) }
+    var body: some View { Toggle(title, isOn: $isOn).toggleStyle(.settingsSwitch).labelsHidden().controlSize(.small) }
 }
 
 struct BlockNote: View {

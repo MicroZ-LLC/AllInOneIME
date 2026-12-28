@@ -1977,7 +1977,7 @@ extension SettingsView {
                 Text(bundle.title).fontWeight(.medium)
                 Text([bundle.version, bundle.author].compactMap { $0 }.joined(separator: " · ")).font(BlockLayout.note).foregroundStyle(Color.quietText)
                 Spacer()
-                Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.switch)
+                Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.settingsSwitch)
                     .controlSize(.small)
             }
             ForEach(bundle.preferences, id: \.name) { preference in
@@ -2013,7 +2013,7 @@ extension SettingsView {
                 Spacer()
                 Text(traits).font(BlockLayout.note).foregroundStyle(Color.quietText)
                 Toggle("", isOn: Binding(get: { model.isEnabled(command.id) }, set: { model.setEnabled(command.id, $0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
             }
             if let description = command.description {
                 Text(description).font(BlockLayout.note).foregroundStyle(Color.quietText).lineLimit(2).padding(.leading, 28)
@@ -2047,7 +2047,7 @@ private struct PreferenceField: View {
         LabeledContent {
             switch preference.kind {
             case .checkbox:
-                Toggle("", isOn: Binding(get: { value == "true" }, set: { save($0 ? "true" : "false") })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                Toggle("", isOn: Binding(get: { value == "true" }, set: { save($0 ? "true" : "false") })).labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
             case .dropdown:
                 Picker("", selection: Binding(get: { value }, set: { save($0) })) {
                     ForEach(preference.choices, id: \.value) { Text($0.title).tag($0.value) }
