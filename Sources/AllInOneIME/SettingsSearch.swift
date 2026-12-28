@@ -337,8 +337,8 @@ extension SettingsSpot {
     }
 
     static var learnEnglishWordsNote: String {
-        tr("同一个英文词打两次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
-           "An English word you type twice comes up among pinyin's candidates; it needs Accessibility, to skip password fields.")
+        tr("同一个英文词打两次，或 xswl 这样的字母上屏一次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
+           "An English word you type twice, or letters such as xswl you put in once, come up among pinyin's candidates; it needs Accessibility, to skip password fields.")
     }
 
     static var typeOutNote: String {
