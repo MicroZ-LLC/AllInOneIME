@@ -11,7 +11,7 @@ You want a new `@` command, or want to remove one you do not use.
 ## Install a plugin
 
 1. Open **Settings → Commands**.
-2. Choose the **Plugins** tab, then click **Browse Library…**.
+2. Under **Available**, click **Browse Library…**.
 3. Click a tile. It shows at the top, with an **Example** if the plugin has one.
 4. Read the line that says where your text goes.
 5. Click **Install**.
@@ -31,13 +31,12 @@ The result shows only there. Nothing is inserted. A plugin that uses AI asks you
 
 A plugin's folder goes to the Trash, so you can put it back. `@imessage` leaves the command list, and you can install it here again.
 
-## The three tabs
+## What the page shows
 
-- **Plugins**: commands you can install, and those you have.
-- **Built-in**: commands that come with AllInOneIME.
-- **My Commands**: commands you make yourself.
+- **Yours**: commands that come with AllInOneIME, plugins you installed and commands you made. **Add Command…** is the last one.
+- **Available**: plugins you can install.
 
-The search box looks in all three.
+The search box looks in both.
 
 ## Plugins that work offline
 
@@ -46,5 +45,5 @@ Plugins such as `@zone`, `@timestamp`, `@uuid`, `@json` and `@base64` need no ne
 ## Tips
 
 - Plugins from the library are reviewed and signed.
-- The library is fetched only when you click **Browse Library…** or **Refresh Library** in **Plugins**.
+- The library is fetched only when you click **Browse Library…** or **Refresh Library**.
 - For a sum you need no plugin: type it right after `@`, such as `@23*17`.

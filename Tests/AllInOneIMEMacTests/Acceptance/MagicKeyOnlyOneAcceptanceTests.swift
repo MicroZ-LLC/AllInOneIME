@@ -160,7 +160,8 @@ struct MagicKeyOnlyOneAcceptanceTests {
         #expect(taken.contains("so the magic key doesn't work. Click Change."), "\(taken)")
         #expect(!taken.contains("line start") && !taken.contains("still works") && !taken.contains("translate"), "\(taken)")
         let free = try #require(report["card.combinationText"])
-        #expect(free.contains("translate") && !free.contains("line start") && !free.contains("works too"), "\(free)")
+        #expect(free.contains("What Magic key does") && free.contains("Change"), "\(free)")
+        #expect(!free.contains("doesn't work") && !free.contains("translate") && !free.contains("line start") && !free.contains("works too"), "\(free)")
     }
 }
 
@@ -206,8 +207,9 @@ enum MagicKeyOnlyOneChild {
 
     private static func addTranslations(beside executable: URL) throws {
         var tables: [String: [String: String]] = [:]
-        for folder in ["Resources", ".build/checkouts/AllInOneIME-Core/Resources"] {
-            let data = try Data(contentsOf: repository.appendingPathComponent(folder + "/Localizable.xcstrings"))
+        let name = "Resources/Localizable.xcstrings"
+        for catalog in [repository.appendingPathComponent(name), try CoreCheckout.file(name)] {
+            let data = try Data(contentsOf: catalog)
             for (language, table) in try StringCatalog.tables(from: data) { tables[language, default: [:]].merge(table) { own, _ in own } }
         }
         for (language, table) in tables {

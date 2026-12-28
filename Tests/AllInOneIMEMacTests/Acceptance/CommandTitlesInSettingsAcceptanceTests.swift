@@ -12,7 +12,7 @@ struct CommandTitlesInSettingsAcceptanceTests {
         var testDescription: String { tile }
     }
 
-    static let parts = ["tile", "stage", "spoken"]
+    static let parts = ["tile", "tooltip", "stage", "spoken"]
     static let characters = [Names.at, Names.tilde]
     static let theirOwnTitles = [
         Titled(tile: "own:lunch", en: ("lunch", nil), zh: ("lunch", nil), name: "lunch"),
@@ -32,14 +32,24 @@ struct CommandTitlesInSettingsAcceptanceTests {
     static let looks = [("capital", ["Tasks"]), ("same", ["tasks"]), ("at", ["Tasks", "@tasks"]), ("tilde", ["Tasks", "~tasks"]),
                         ("otherLanguage", ["任务", "tasks"]), ("otherWord", ["Team tasks", "tasks"])]
 
+    private static func wanted(_ part: String, _ title: String, _ name: String?, _ state: String?, _ comma: String) -> [String] {
+        let lines = [title, name].compactMap { $0 }
+        switch part {
+        case "tile": return [title]
+        case "spoken": return [(lines + [state].compactMap { $0 }).joined(separator: comma)]
+        default: return lines
+        }
+    }
+
     private func expect(_ command: Titled, _ part: String, name: String?, _ item: Names.Case, in languages: [String] = Names.languages,
                         sourceLocation: SourceLocation = #_sourceLocation) throws {
         let told = try Names.runs.pages.get()
         for (language, words, comma) in [("en", command.en, ", "), ("zh-Hans", command.zh, "，")] where languages.contains(language) {
-            let lines = [words.title, name].compactMap { $0 }
-            let wanted = part == "spoken" ? [(lines + [words.state].compactMap { $0 }).joined(separator: comma)] : lines
-            let shown = told.texts(item, language, "titles.\(command.tile).\(part)")
-            #expect(shown == wanted, "\(item), \(language)", sourceLocation: sourceLocation)
+            let shown = told.texts(item, language, "titles.\(command.tile).\(part)"), lines = [words.title, name].compactMap { $0 }
+            let wanted = Self.wanted(part, words.title, name, words.state, comma)
+            #expect((part == "tooltip" ? Array(shown.prefix(lines.count)) : shown) == wanted, "\(item), \(language): \(shown)", sourceLocation: sourceLocation)
+            let again = shown.dropFirst(lines.count).filter { [command.name, item.prefix + command.name].contains($0.lowercased()) }
+            #expect(part != "tooltip" || again.isEmpty, "\(item), \(language): the name once more: \(shown)", sourceLocation: sourceLocation)
         }
     }
 
@@ -55,16 +65,16 @@ struct CommandTitlesInSettingsAcceptanceTests {
     }
 
     @Test(arguments: looks, parts)
-    func theNameStandsUnderTheTitleOnlyWhenItSaysMore(_ look: (name: String, lines: [String]), _ part: String) throws {
+    func theNameIsAddedToTheTitleOnlyWhenItSaysMore(_ look: (name: String, lines: [String]), _ part: String) throws {
         let told = try Names.runs.pages.get()
         for (language, comma) in [("en", ", "), ("zh-Hans", "，")] {
             let shown = told.texts(Names.at, language, "looks.\(look.name).\(part)")
-            #expect(shown == (part == "spoken" ? [look.lines.joined(separator: comma)] : look.lines), "\(language)")
+            #expect(shown == Self.wanted(part, look.lines[0], look.lines.dropFirst().first, nil, comma), "\(language)")
         }
     }
 
     @Test(arguments: theirOwnTitles + titledWithACapital, parts)
-    func withACharacterTheNameStaysUnderTheTitle(_ command: Titled, _ part: String) throws {
+    func withACharacterTheNameStaysWithTheTitle(_ command: Titled, _ part: String) throws {
         for item in Self.characters { try expect(command, part, name: item.prefix + command.name, item) }
     }
 

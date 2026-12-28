@@ -22,10 +22,14 @@ These features do not depend on the app in front:
 - Typing in every input language (pinyin and the other inputs), candidates, Shift to switch the language.
 - The `@` list and the commands that need no context: `@translate`, `@improve` and `@question` on what you type,
   `@open`, `@note`, `@reminder`, a sum (`@3*7`), an address, your own commands, snippets and script extensions.
+- Hangul after `@` and in follow-ups with Korean input, and Korean and Japanese times in `@reminder`: tested in TextEdit in a
+  trial build, by design in other apps.
 - Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and
   tried once on screen in a trial build, not app by app.
 - Translate as You Type.
 - A screenshot or copied text pasted with ⌃V into `@reply` or `@question`.
+- Lock the keyboard to clean it: by design in every app, tested on screen with TextEdit in front. While an app has secure input on (a
+  password field), macOS lets no app hold the keys, so the lock says that the keyboard is not locked.
 
 The general exceptions, the same for every feature:
 
@@ -86,7 +90,7 @@ Telegram, Discord, Teams, WhatsApp, Signal, LINE, Lark / Feishu. In Messages, Wh
 also tells your messages from theirs by side. The mail apps: Mail, Outlook, Spark (formal tone; a reply is an email
 body).
 
-Settings → More Settings → Privacy → "@ reads the window in front and the Chrome page" turns all of this off.
+Settings → Privacy → "@ reads the window in front and the Chrome page" turns all of this off.
 
 ## The web page for `@agent`
 
@@ -111,7 +115,7 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 the same replacement).
 
 An app whose field does not put the result in place of the selection is remembered on this Mac, and its selection is
-not used again. Settings → More Settings → Privacy → Learned… lists it; Forget lets it try again.
+not used again. Settings → Privacy → Learned… lists it; Forget lets it try again.
 
 ## Autocomplete
 
@@ -150,12 +154,11 @@ puts in depends on the kind of app:
 | Launchers (Raycast, Alfred, Spotlight, LaunchBar), remote desktops, virtual machines, SSH clients, password managers | No rows (by code). |
 | Every other app | The `default` form. |
 
-An app can have its own form, or Off, under Settings → More Settings → Suggestions → More… → "In these apps".
+An app can have its own form, or Off, under Settings → Commands → Scripts, Sources and Suggestions → "In these apps" (hidden until an app has one: search Settings for it).
 
 ## Per-app settings
 
-An app has two settings of its own: what a suggestion row inserts there (or Off), and No AI (Settings → More Settings →
-Privacy → "Apps without AI"). The input menu's "This App" has both. The input method also learns, per app, on this Mac:
+An app has two settings of its own: what a suggestion row inserts there (or Off), and No AI (Settings → Privacy → "Apps without AI"). The input menu's "This App" has both. The input method also learns, per app, on this Mac:
 
 - the input a field starts in (not in terminals or remote desktops). Where an app starts in another input than the
   others do (WeChat's Chinese, or one it learned), a needless switch before typing is told by the caret, at most three
@@ -245,5 +248,5 @@ only once their tree is woken; the input method wakes those two kinds, Teams, an
 app gives only buttons or nothing, as WeChat and Zoom do, use a screenshot or copied text with ⌃V. Everything in
 "Features that work in every app" works there either way.
 
-To report an app that does not work, type `@reportissue` and one short sentence, or use Settings → About → Report an
+To report an app that does not work, type `@reportissue` and one short sentence, or use Settings → General → Report an
 Issue…. Both draft a report and show it; it is sent to us only when you confirm.

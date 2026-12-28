@@ -82,8 +82,9 @@ final class SettingsModel: ObservableObject {
     typealias TestStatus = SettingsStore.TestStatus
 
     var configURL: URL { store.configURL }
-    @Published var spot: SettingsSpot?
+    @Published var spot: SettingsSpot? { didSet { keepShown(spot) } }
     @Published var expandedLists: Set<CollapsedRows.Kind> = []
+    @Published var untucked: Set<SettingsSpot> = []
     @Published var aiPicker = AIPickerState(chosen: .provider(.hosted), groups: [])
     var cliChecks: (([SessionAgent]) -> Void)?
     private var testTask: Task<Void, Never>?
@@ -226,10 +227,6 @@ final class SettingsModel: ObservableObject {
         store.setPinyinScheme(scheme)
         guard persists else { return }
         applyRime()
-    }
-
-    func setFuzzy(_ id: String, on: Bool) {
-        setFuzzyPinyin(on ? config.fuzzyPinyin + [id] : config.fuzzyPinyin.filter { $0 != id })
     }
 
     static var looksUpKeys = true
@@ -696,7 +693,7 @@ final class SettingsModel: ObservableObject {
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
-    @StateObject private var personalDictionaries = OffMainPublishLog.watched(PersonalDictionariesModel())
+    @StateObject var personalDictionaries = OffMainPublishLog.watched(PersonalDictionariesModel())
     @State private var customModel = false
     @State private var customProviderModel = false
     @State var commandEdit: CommandEdit?
@@ -708,10 +705,10 @@ struct SettingsView: View {
     @State var page: SettingsPage
     @ObservedObject private var sidebar: SettingsSidebarModel
     @State private var chosen = 0
-    @State private var openChip: Input?
-    private let chipShown: Input?
+    @State var openChip: Input?
+    let chipShown: Input?
     @State private var aiMore = SettingsDisclosure()
-    @State private var troubleshooting = false
+    @State var troubleshooting = false
     @State var foldersAndSources = SettingsDisclosure()
     @State var showsOtherFolders = false
     @ObservedObject private var packs = LanguagePackManager.shared
@@ -746,18 +743,19 @@ struct SettingsView: View {
 
     private func shown() {
         (UIText.commandTrigger, UIText.magicChord) = (model.config.commandTrigger, model.config.magicChord)
+        model.tuckAgain()
         assistant.expireUndo()
         assistant.dropStalePreview()
         assistant.probe()
-        model.windowShown(discoverExtensions: page == .commands)
+        model.windowShown(discoverExtensions: page.listsScripts)
     }
 
     @ViewBuilder var loadErrorSection: some View {
         if let loadError = model.loadError {
-            Section {
+            BlockSection {
                 Label(tr("配置文件有误，未做修改：", "The config file has an error and was left as is: ") + loadError,
                       systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.errorText)
                 Button(tr("打开配置文件", "Open Config File")) { NSWorkspace.shared.openWithoutWaiting(model.configURL) }
             }
         }
@@ -767,40 +765,9 @@ struct SettingsView: View {
         LabeledContent {
             KeyRecorder(key: $model.config.actionKey)
         } label: {
-            titled(SettingsSpot.actionKey.title, Self.actionKeyNote(model.config.actionKey, trigger: model.config.commandTrigger))
+            explained(SettingsSpot.actionKey.title, Self.actionKeyNote(model.config.actionKey, trigger: model.config.commandTrigger))
         }
         .settingsRow(.actionKey, shown: model.spot)
-    }
-
-    @ViewBuilder var typeOutSection: some View {
-        Section {
-            Toggle(isOn: $model.config.typeOut) {
-                titled(.typeOut)
-            }
-            .settingsRow(.typeOut, shown: model.spot)
-            if model.config.typeOut {
-                LabeledContent(tr("打字速度", "Typing speed")) {
-                    HStack(spacing: 8) {
-                        Text(tr("慢", "Slow")).font(.caption).foregroundStyle(.secondary)
-                        Slider(value: Binding(get: { TypeOut.position(of: model.config.typeOutRate) },
-                                              set: { model.config.typeOutRate = Self.roundedRate(TypeOut.rate(at: $0)) }))
-                            .frame(width: 180)
-                        Text(tr("快", "Fast")).font(.caption).foregroundStyle(.secondary)
-                        Text(Self.rateLabel(model.config.typeOutRate)).monospacedDigit().frame(minWidth: 92, alignment: .trailing)
-                    }
-                }
-                Toggle(tr("忽快忽慢（像真人打字）", "Speed up and slow down (like a person)"), isOn: $model.config.typeOutVaries)
-                Toggle(isOn: $model.config.typeOutMistakes) {
-                    titled(tr("偶尔打错再改", "Make occasional typos and fix them"), Self.typoNote)
-                }
-            }
-        }
-        .disabled(!model.canSave)
-    }
-
-    static var typoNote: String {
-        tr("偶尔按到旁边的键或多打一个字母，马上改回来，终端里不打错；打完的文字一字不差。",
-           "Now and then a neighboring key or a doubled letter, fixed at once and never in a terminal: the text ends up exactly the result.")
     }
 
     private var switchKeyRow: some View {
@@ -811,7 +778,7 @@ struct SettingsView: View {
             .pickerStyle(.segmented).labelsHidden().fixedSize()
         } label: {
             if let note = UIText.switchKeyHelp(model.config.switchKey) {
-                titled(SettingsSpot.switchKey.title, note)
+                explained(SettingsSpot.switchKey.title, note)
             } else {
                 Text(SettingsSpot.switchKey.title)
             }
@@ -819,49 +786,11 @@ struct SettingsView: View {
         .settingsRow(.switchKey, shown: model.spot)
     }
 
-    @ViewBuilder var typingSection: some View {
-        if !model.config.useSelection {
-            Section {
-                RestoreDefaultRow(title: SettingsSpot.useSelection.title + tr("：", ": ") + tr("关", "Off"),
-                                  note: RestoreDefaultRow.defaultIs(tr("开", "On"))) {
-                    model.config.useSelection = true
-                }
-                .settingsRow(.useSelection, shown: model.spot)
-            }
-            .disabled(!model.canSave)
-        }
-    }
-
-    @ViewBuilder var appearanceSection: some View {
-        Section {
-            Toggle(isOn: Binding(get: { model.config.menuBarIcon }, set: { model.setMenuBarIcon($0) })) {
-                titled(.menuBarIcon)
-            }
-            .settingsRow(.menuBarIcon, shown: model.spot)
-            .disabled(!model.canSave)
-            Picker(SettingsSpot.interfaceLanguage.title,
-                   selection: Binding(get: { InterfaceLanguage.code(forSetting: model.config.uiLanguage, shipped: UIText.shipped) },
-                                      set: { model.setUILanguage($0.map(InterfaceLanguage.setting(for:))) })) {
-                Text(tr("跟随系统", "Follow the system")).tag(String?.none)
-                Divider()
-                ForEach(UIText.shipped, id: \.self) { code in
-                    Text(InterfaceLanguage.name(code)).tag(String?.some(code))
-                }
-            }
-            .pickerStyle(.menu)
-            .settingsRow(.interfaceLanguage, shown: model.spot)
-            CandidatePanelRows(model: model, rows: .keyHints)
-        }
-    }
-
     @ViewBuilder var inputSection: some View {
-        Section {
+        BlockSection {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top) {
-                    titled(SettingsSpot.inputLanguages.title,
-                           UIText.inputLanguagesHelp(model.config.switchKey, switches: model.config.inputs.count > 1))
-                    Spacer()
-                }
+                explained(SettingsSpot.inputLanguages.title,
+                          UIText.inputLanguagesHelp(model.config))
                 HStack(spacing: 6) {
                     SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
@@ -874,37 +803,40 @@ struct SettingsView: View {
                 }
             }
             .settingsRow(.inputLanguages, shown: model.spot)
-            ForEach(LanguagePack.catalog) { pack in packRow(pack) }
-            CodeInputRow(model: model)
-            if Features.voiceInput { VoiceInputRows(model: model) }
-            if model.config.inputLanguages.contains(.chinese) { ChineseTypingRows(model: model) }
-            switchKeyRow
-            CandidatePanelRows(model: model, rows: .layout)
-        } header: {
-            SectionTitle(tr("打字", "Typing", key: "settings.typing"), icon: CommandIcons.input)
+            .disabled(!model.canSave)
+            ForEach(model.config.inputs.filter { Self.hasOptions($0, model.config) }, id: \.self) { input in
+                InputLinkRow(input: input, config: model.config) { openLanguage(input) }
+            }
+            Group {
+                packRows
+                CodeInputRow(model: model)
+                switchKeyRow
+            }
+            .disabled(!model.canSave)
         }
-        .disabled(!model.canSave)
-        .onChange(of: model.spot) { openChipOfSpot() }
-        .onAppear { openChipOfSpot() }
     }
 
-    private func openChipOfSpot() {
-        guard let chip = model.spot?.chip, model.config.inputs.contains(chip) else { return }
-        DispatchQueue.main.async { openChip = chip }
+    var packRows: some View { ForEach(LanguagePack.catalog) { pack in packRow(pack) } }
+
+    var showsPackRows: Bool {
+        LanguagePack.catalog.contains { pack in
+            switch packs.state(pack) {
+            case .downloading, .failed: true
+            case .notInstalled, .installed: false
+            }
+        }
     }
 
     private func codeChip(_ coding: String) -> some View {
-        let open = openChip == .code
         let name = tr("代码", "Code") + " · " + CodingLanguagePack.title(of: coding, installed: codingPacks.installed)
         return HStack(spacing: 2) {
-            Text(name).foregroundStyle(open ? .primary : .secondary)
-            Button { model.config.codingLanguage = nil } label: { Image(systemName: "xmark.circle.fill") }
+            Text(name).foregroundStyle(.secondary)
+            Button { model.config.codingLanguage = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.quietText) }
                 .buttonStyle(.borderless)
                 .help(tr("移除\(name)", "Remove \(name)")).accessibilityLabel(tr("移除\(name)", "Remove \(name)"))
         }
         .padding(.horizontal, 6).padding(.vertical, 2)
-        .background(open ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.1), in: Capsule())
-        .overlay(Capsule().strokeBorder(open ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1))
+        .background(Color.secondary.opacity(0.1), in: Capsule())
     }
 
     private var addInputMenu: some View {
@@ -922,7 +854,7 @@ struct SettingsView: View {
                 .disabled(full || LanguagePack.for(language).map(isDownloading) ?? false)
             }
             if !missing.isEmpty { Divider() }
-            Text(tr("更多输入语言即将支持", "More input languages are coming"))
+            MoreInputLanguages()
             if !codeAdded {
                 Divider()
                 Section(tr("代码", "Code")) {
@@ -942,11 +874,12 @@ struct SettingsView: View {
     }
 
     @ViewBuilder var aiCommandsSection: some View {
-        Section {
+        BlockSection {
             Text(model.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
                                     "Type @ and the name. The presets can be renamed and edited too, and added back once removed.")))
                 .font(.callout).foregroundStyle(.secondary)
                 .settingsRow(.aiCommands, shown: model.spot)
+            outputLanguagesRow
             AICommandsList(model: model)
             if model.config.improveTranslates {
                 RestoreDefaultRow(title: SettingsSpot.improveTranslates.title + tr("：", ": ") + tr("开", "On"),
@@ -972,9 +905,9 @@ struct SettingsView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
-                    titled(SettingsSpot.questionContinueIn.title,
-                           model.triggered(tr("@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
-                                              "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default.")))
+                    explained(SettingsSpot.questionContinueIn.title,
+                              model.triggered(tr("@question 或 AI 命令的对话里按 ⌘⏎，到这些地方接着聊；第一个是默认。",
+                                                 "⌘⏎ in a conversation of @question or an AI command continues it in one of these; the first is the default.")))
                     Spacer()
                     let missing = model.missingContinueChoices
                     if !missing.isEmpty {
@@ -997,15 +930,13 @@ struct SettingsView: View {
                               reorder: { model.setContinueIn($0) }, remove: { model.removeContinueIn($0) })
             }
             .settingsRow(.questionContinueIn, shown: model.spot)
-            Toggle(isOn: Binding(get: { model.config.rememberQuestions }, set: { model.setRememberQuestions($0) })) {
-                titled(SettingsSpot.rememberQuestions.title,
-                       model.triggered(tr("@question 后面不打字就列出最近 \(QuestionHistory.limit) 个问题和答案；关掉会忘掉它们。",
-                                          "@question with nothing after it lists your last \(QuestionHistory.limit) questions and their answers; turning it off forgets them.")))
+            BlockToggle(isOn: Binding(get: { model.config.rememberQuestions }, set: { model.setRememberQuestions($0) })) {
+                explained(SettingsSpot.rememberQuestions.title,
+                          model.triggered(tr("@question 后面不打字就列出最近 \(QuestionHistory.limit) 个问题和答案；关掉会忘掉它们。",
+                                             "@question with nothing after it lists your last \(QuestionHistory.limit) questions and their answers; turning it off forgets them.")))
             }
             .settingsRow(.rememberQuestions, shown: model.spot)
             RecentQuestionsRow(model: model)
-        } header: {
-            SectionTitle(tr("AI 命令", "AI Commands"), icon: CommandIcons.icon(for: .improve))
         }
         .disabled(!model.canSave)
     }
@@ -1028,14 +959,14 @@ struct SettingsView: View {
             }
         } label: {
             if model.config.hasLanguageToTranslateInto {
-                titled(SettingsSpot.outputLanguages.title, tr("每种一行，拖动排序", "A line in each; drag to reorder"))
+                explained(SettingsSpot.outputLanguages.title, tr("每种一行，拖动排序", "A line in each; drag to reorder"))
             } else {
                 let typed = model.config.inputLanguages.map { UIText.name(model.config.typedLanguage($0)) }.joined(separator: tr("、", ", "))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(SettingsSpot.outputLanguages.title)
                     Text(tr("再加一种\(typed)以外的语言：句子不会翻译成它本来的语言",
                             "Add one besides \(typed): a sentence isn't translated into its own language"))
-                        .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        .font(.callout).foregroundStyle(Color.warningText).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -1049,46 +980,49 @@ struct SettingsView: View {
     @ViewBuilder var providerSection: some View {
         let facts = model.aiFacts
         let chosen = model.config.ai
-        Section {
+        Group {
             if model.aiCards.choosing {
-                AIChoiceSettings(model: model)
+                BlockSection { AIChoiceSettings(model: model) }
             } else {
                 AIChosenRow(choice: chosen, status: facts.status(chosen, config: model.config)) {
                     withAnimation(.easeOut(duration: 0.15)) { model.changeAICards { $0.change() } }
                 }
                 .settingsRow(.provider, shown: model.spot)
                 .onAppear { model.aiPageShown() }
-                switch chosen {
-                case let .cli(agent):
-                    AISessionRows(model: model, agent: agent, status: facts.status(chosen, config: model.config))
-                case .provider(.bedrock): bedrockSettings
-                case .provider(.hosted): hostedSettings
-                case .provider(.apple): appleSettings
-                case let .provider(provider): apiKeySettings(provider)
-                }
-                if chosen.provider != nil {
-                    HStack {
-                        Button(SettingsSpot.testConnection.title) { model.runTest() }
-                            .disabled(model.testStatus == .running)
-                        switch model.testStatus {
-                        case .idle: EmptyView()
-                        case .running: ProgressView().controlSize(.small)
-                        case let .passed(text): Text("✓ \(text)").foregroundStyle(.green).textSelection(.enabled)
-                        case let .failed(text): Text("✗ \(text)").foregroundStyle(.red).textSelection(.enabled)
-                        }
-                    }
-                    .settingsRow(.testConnection, shown: model.spot)
-                }
+                if showsConnectionInline { BlockSection { connectionRows } }
             }
-        } header: {
-            AISectionHeader(cli: model.config.ai.agent != nil)
         }
         .disabled(!model.canSave)
     }
 
+    @ViewBuilder var connectionRows: some View {
+        let chosen = model.config.ai
+        switch chosen {
+        case let .cli(agent):
+            AISessionRows(model: model, agent: agent, status: model.aiFacts.status(chosen, config: model.config))
+        case .provider(.bedrock): bedrockSettings
+        case .provider(.hosted): hostedSettings
+        case .provider(.apple): appleSettings
+        case let .provider(provider): apiKeySettings(provider)
+        }
+        if chosen.provider != nil {
+            HStack {
+                Button(SettingsSpot.testConnection.title) { model.runTest() }
+                    .disabled(model.testStatus == .running)
+                switch model.testStatus {
+                case .idle: EmptyView()
+                case .running: ProgressView().controlSize(.small)
+                case let .passed(text): Text("✓ \(text)").foregroundStyle(Color.doneText).textSelection(.enabled)
+                case let .failed(text): Text("✗ \(text)").foregroundStyle(Color.errorText).textSelection(.enabled)
+                }
+            }
+            .settingsRow(.testConnection, shown: model.spot)
+        }
+    }
+
     @ViewBuilder var notesSection: some View {
-        Section {
-            Picker(tr("存到", "Save to"), selection: Binding(get: { model.config.notes.destination }, set: { destination in
+        BlockSection {
+            BlockPicker(tr("存到", "Save to"), selection: Binding(get: { model.config.notes.destination }, set: { destination in
                 DispatchQueue.main.async { model.setNotesDestination(destination) }
             })) {
                 Text(tr("备忘录", "Notes")).tag(NoteSettings.Destination.notes)
@@ -1107,15 +1041,15 @@ struct SettingsView: View {
                 }
                 if model.config.notes.folderURL == nil {
                     Text(tr("还没选文件夹：笔记先存到备忘录", "No folder chosen: notes go to Notes until you choose one"))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.warningText)
                 } else if model.notesFolderMissing {
-                    Text(NoteError.folderMissing(path: "").message(language: UIText.language)).foregroundStyle(.red)
+                    Text(NoteError.folderMissing(path: "").message(language: UIText.language)).foregroundStyle(Color.errorText)
                 }
             case .notion:
                 HStack {
                     Button(tr("创建集成…", "Create Integration…")) { NSWorkspace.shared.openWithoutWaiting(NotionAPI.integrationsPage) }
                     Text(tr("新建集成 → 内部 → 复制令牌", "New integration → Internal → copy the token"))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(BlockLayout.note).foregroundStyle(.secondary)
                 }
                 LabeledContent(tr("令牌", "Token")) {
                     KeyRowContent(state: model.notionTokenState, missing: tr("还没有设置", "Not set yet"),
@@ -1128,11 +1062,11 @@ struct SettingsView: View {
                                   remove: model.notionTokenSource == .keychain ? { model.removeNotionToken() } : nil,
                                   editing: $editingNotionToken)
                 }
-                if let error = model.notionTokenError { Text(error).foregroundStyle(.red) }
+                if let error = model.notionTokenError { Text(error).foregroundStyle(Color.errorText) }
                 Text(tr("在 Notion 里打开那个页面 → ··· → 连接 → 加上你的集成", "In Notion, open the page → ··· → Connections → add your integration"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(BlockLayout.note).foregroundStyle(.secondary)
                 LabeledContent(tr("页面或数据库链接", "Page or database link")) {
-                    TextField("", text: $model.notionLink, prompt: Text(verbatim: "https://www.notion.so/…"))
+                    BlockField(title: tr("页面或数据库链接", "Page or database link"), text: $model.notionLink, prompt: "https://www.notion.so/…")
                         .onSubmit { model.testNotes() }
                 }
                 HStack {
@@ -1145,81 +1079,13 @@ struct SettingsView: View {
                             Text(target.label(language: UIText.language)).foregroundStyle(.secondary).textSelection(.enabled)
                         }
                     case .running: ProgressView().controlSize(.small)
-                    case let .passed(text): Text("✓ \(text)").foregroundStyle(.green).textSelection(.enabled)
-                    case let .failed(text): Text("✗ \(text)").foregroundStyle(.red).textSelection(.enabled)
+                    case let .passed(text): Text("✓ \(text)").foregroundStyle(Color.doneText).textSelection(.enabled)
+                    case let .failed(text): Text("✗ \(text)").foregroundStyle(Color.errorText).textSelection(.enabled)
                     }
                 }
             }
-        } header: {
-            SectionTitle(model.triggered(tr("笔记（@note）", "Notes (@note)")), icon: CommandIcons.icon(for: .note))
         }
         .disabled(!model.canSave)
-    }
-
-    @ViewBuilder var requestSection: some View {
-        let defaults = Config.default
-        let usesTemperature = model.config.provider == .bedrock || model.config.provider == .apple
-        let effort = model.config.provider.needsKey ? model.providerSettings(model.config.provider).effort : nil
-        let defaultEffort = ProviderSettings.defaults(for: model.config.provider).effort
-        let shows = model.config.maxTokens != defaults.maxTokens || model.config.timeoutSeconds != defaults.timeoutSeconds
-            || (usesTemperature && model.config.temperature != defaults.temperature) || (effort != nil && effort != defaultEffort)
-        if shows {
-            Section {
-                if model.config.maxTokens != defaults.maxTokens {
-                    RestoreDefaultRow(title: tr("最多输出 \(model.config.maxTokens) tokens", "Up to \(model.config.maxTokens) output tokens"),
-                                      note: RestoreDefaultRow.defaultIs("\(defaults.maxTokens)")) { model.config.maxTokens = defaults.maxTokens }
-                }
-                if usesTemperature, model.config.temperature != defaults.temperature {
-                    RestoreDefaultRow(title: model.config.temperature.map { "temperature " + String(format: "%.1f", $0) }
-                                          ?? tr("不发 temperature", "No temperature sent"),
-                                      note: RestoreDefaultRow.defaultIs(defaults.temperature.map { String(format: "%.1f", $0) } ?? "-")) {
-                        model.config.temperature = defaults.temperature
-                    }
-                }
-                if model.config.timeoutSeconds != defaults.timeoutSeconds {
-                    RestoreDefaultRow(title: tr("超时 \(Int(model.config.timeoutSeconds)) 秒", "Timeout \(Int(model.config.timeoutSeconds)) s"),
-                                      note: RestoreDefaultRow.defaultIs(tr("\(Int(defaults.timeoutSeconds)) 秒", "\(Int(defaults.timeoutSeconds)) s"))) {
-                        model.config.timeoutSeconds = defaults.timeoutSeconds
-                    }
-                }
-                if let effort, effort != defaultEffort {
-                    RestoreDefaultRow(title: tr("思考", "Thinking") + tr("：", ": ") + (effort.isEmpty ? tr("未设置", "Not set") : effort),
-                                      note: RestoreDefaultRow.defaultIs(defaultEffort.map { $0.isEmpty ? tr("未设置", "Not set") : $0 } ?? tr("未设置", "Not set"))) {
-                        model.store.setProviderField(model.config.provider, \.effort, to: "", empty: nil)
-                    }
-                }
-            } header: {
-                SectionTitle(tr("模型参数", "Model Settings"), icon: CommandIcons.provider)
-            }
-            .disabled(!model.canSave)
-        }
-    }
-
-    @ViewBuilder var filesSection: some View {
-        Section {
-            let path = (model.configURL.path as NSString).abbreviatingWithTildeInPath
-            LabeledContent {
-                Button(tr("打开", "Open")) { NSWorkspace.shared.openWithoutWaiting(model.configURL) }
-            } label: {
-                titled(SettingsSpot.configFile.title, path)
-            }
-            .settingsRow(.configFile, shown: model.spot)
-            LabeledContent {
-                Button(tr("打开", "Open")) { NSWorkspace.shared.openWithoutWaiting(RimeDirectories.user) }
-            } label: {
-                titled(.rimeFolder)
-            }
-            .settingsRow(.rimeFolder, shown: model.spot)
-            if let saveError = model.saveError {
-                Text(saveError).foregroundStyle(.red)
-            }
-        } header: {
-            SectionTitle(tr("文件", "Files"), icon: CommandIcons.advanced)
-        } footer: {
-            Text(tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."))
-                .font(.caption).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-        }
     }
 
     private var query: String {
@@ -1247,7 +1113,7 @@ struct SettingsView: View {
     }
 
     private var pageList: some View {
-        SettingsSidebarList(page: page, config: model.config, issues: assistant.issues.map(\.element),
+        SettingsSidebarList(page: page, issues: assistant.issues.map(\.element),
                             updates: extensionSources.updateCount(for: model.config.extensionSources), full: sidebar.isFull, pick: pickPage)
     }
 
@@ -1296,7 +1162,7 @@ struct SettingsView: View {
             label()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8).padding(.vertical, 5)
-                .background(index == chosen ? Color.accentColor.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(index == chosen ? Color.settingsChosen(dark: 0.22) : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1336,27 +1202,9 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder func inputOptions(_ input: Input) -> some View {
-        switch input {
-        case .code:
-            CodeOptions(model: model)
-        case let .language(language):
-            if language != .english || LanguagePack.for(language) != nil {
-                languageOptions(language).disabled(personalDictionaries.isWorking)
-            }
-            if language == .chinese {
-                PersonalDictionariesSection(model: model, dictionaries: personalDictionaries)
-                RemovedCandidatesSection(model: model)
-                TextReplacementsSection(model: model)
-            }
-            if Self.showsEnglishWords(under: language, model.config) {
-                EnglishWordsSection(model: model)
-            }
-        }
-    }
-
-    @ViewBuilder private func languageOptions(_ language: Language) -> some View {
-        Section {
+    @ViewBuilder func languageOptions(_ language: Language) -> some View {
+        BlockSection {
+            if language == .chinese { ChineseTypingRows(model: model) }
             if let pack = LanguagePack.for(language) {
                 if !packs.isInstalled(pack) {
                     Label(tr("语言包下载完以后才能打\(pack.name.text(chinese: true))。", "\(pack.name.en) can be typed once its language pack has downloaded."),
@@ -1367,36 +1215,16 @@ struct SettingsView: View {
             }
             switch language {
             case .chinese:
-                Toggle(isOn: Binding(get: { !model.config.fuzzyPinyin.isEmpty },
-                                     set: { model.setFuzzyPinyin($0 ? SettingsModel.fuzzyDefaults : []) })) {
-                    titled(.fuzzyPinyin)
-                }
-                .settingsRow(.fuzzyPinyin, shown: model.spot)
-                if !model.config.fuzzyPinyin.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 8) {
-                        ForEach(FuzzyPinyin.pairs) { pair in
-                            Toggle(pair.label, isOn: Binding(get: { model.config.fuzzyPinyin.contains(pair.id) },
-                                                             set: { model.setFuzzy(pair.id, on: $0) }))
-                                .toggleStyle(.checkbox)
-                                .font(.system(.body, design: .monospaced))
-                        }
-                    }
-                }
-                if model.fuzzyBlocked {
-                    Label(tr("Rime 用户目录里有你自己的 \(FuzzyPinyin.fileName)，没有改动它，模糊音和字形没有生效。",
-                             "The Rime user folder has your own \(FuzzyPinyin.fileName): it was left as is, so fuzzy pinyin and the characters aren't applied."),
-                          systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange)
-                }
+                fuzzyPinyinRows
             case .english:
                 EmptyView()
             case .french:
-                Picker(selection: Binding(get: { model.config.keyboardLayout(for: .french) ?? "" },
+                BlockPicker(selection: Binding(get: { model.config.keyboardLayout(for: .french) ?? "" },
                                           set: { model.config.keyboardLayouts[Language.french.rawValue] = $0 })) {
                     ForEach(KeyboardLayouts.latin, id: \.id) { layout in Text(layout.name).tag(layout.id) }
                 } label: {
-                    titled(tr("键盘布局", "Keyboard layout"),
-                           tr("切到法语时按这个布局打字；死键（^、¨、´）也按它组合", "French types with this layout, its dead keys (^, ¨, ´) too"))
+                    explained(tr("键盘布局", "Keyboard layout"),
+                              tr("切到法语时按这个布局打字；死键（^、¨、´）也按它组合", "French types with this layout, its dead keys (^, ¨, ´) too"))
                 }
                 .pickerStyle(.menu)
             case .korean:
@@ -1408,64 +1236,14 @@ struct SettingsView: View {
                         "Type it as it sounds in Latin letters for Devanagari (namaste → नमस्ते): Space puts in the first spelling, a digit another."))
                     .foregroundStyle(.secondary)
             }
-        } header: {
-            SectionTitle(SessionText.inputName(language, language: UIText.language, chinese: model.config.typedChinese), icon: CommandIcons.input)
         } footer: {
             if language == .chinese {
                 Text(tr("改完词库会重新部署，一两秒生效。", "Applied in a second or two: the dictionaries are deployed again."))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(BlockLayout.note).foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .disabled(!model.canSave)
-    }
-
-    @ViewBuilder var aboutSection: some View {
-        InputSourceStepSection(status: .shared)
-        Section {
-            VStack(spacing: 10) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-                Text("AllInOneIME").font(.title2).bold()
-                if let version = Self.version {
-                    Text(tr("版本 \(version)", "Version \(version)")).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-                Text("© 2026 MicroZ LLC · FSL-1.1-ALv2").font(.caption).foregroundStyle(.secondary)
-                ChordText(commandsSummary, style: .callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-        }
-        UpdateSection(updates: .shared, model: model)
-            .settingsRow(.updates, shown: model.spot)
-        Section {
-            LabeledContent {
-                Button(tr("排查问题…", "Troubleshoot…")) { troubleshooting = true }
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(SettingsSpot.troubleshoot.title)
-                    Text(SettingsSpot.troubleshoot.note ?? "").font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    TroubleshootSummary(assistant: assistant)
-                }
-            }
-            .settingsRow(.troubleshoot, shown: model.spot)
-            HStack(spacing: 18) {
-                Link(tr("网站", "Website"), destination: URL(string: "https://allinoneime.com")!)
-                Link(tr("使用说明", "Documentation"), destination: URL(string: "https://allinoneime.com/docs")!)
-                Link(tr("更新日志", "Changelog"), destination: URL(string: "https://github.com/MicroZ-LLC/AllInOneIME/releases")!)
-                Link(tr("源代码", "Source code"), destination: URL(string: "https://github.com/MicroZ-LLC/AllInOneIME")!)
-                Spacer()
-            }
-            LabeledContent {
-                ReportIssueButton(config: model.config)
-            } label: {
-                titled(tr("反馈", "Feedback"),
-                       tr("AI 按版本号和按键、事件、设置的种类写一份草稿，不含你打的字。你看过以后，发给我们。",
-                          "The AI drafts a report from versions and kinds of keys, events and settings, never your text. You send it to us."))
-            }
-            .settingsRow(.reportIssue, shown: model.spot)
-        }
     }
 
     private func packDialogs(_ content: some View) -> some View {
@@ -1528,31 +1306,43 @@ struct SettingsView: View {
         }
     }
 
-    private var settings: some View {
-        NavigationSplitView {
-            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsSidebarGlass().ignoresSafeArea())
-        } detail: {
-            if page == .week {
-                WeekStatsPage().id(pageID)
-            } else if page == .commands {
-                commandsPage.id(pageID)
-            } else {
-            ScrollViewReader { proxy in
+    @ViewBuilder private var detail: some View {
+        switch page {
+        case .week: WeekStatsPage { leave(to: .general) }.id(pageID)
+        case .commands: commandsPage.id(pageID)
+        case .common: packDialogs(typingPage.id(pageID))
+        default: formPage
+        }
+    }
+
+    private var formPage: some View {
+        ScrollViewReader { proxy in
+            followingSpot(proxy) {
                 packDialogs(Form {
+                    pageHeading
                     loadErrorSection
                     ProblemBanners(assistant: assistant, page: page)
                     ChangeCard(assistant: assistant)
                     pageContent
                 }
-                .formStyle(.grouped)
-                .scrollContentBackground(.hidden)
-                .background(Color(nsColor: .textBackgroundColor))
-                .onAppear { scroll(proxy) }
-                .onChange(of: model.spotIDs) { scroll(proxy) }
-                .onChange(of: model.route.aiCommand) { scroll(proxy) }
-                .id(pageID))
+                .formStyle(BlockFormStyle()))
             }
-            }
+            .id(pageID)
+        }
+    }
+
+    func followingSpot(_ proxy: ScrollViewProxy, @ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .onAppear { scroll(proxy) }
+            .onChange(of: model.spotIDs) { scroll(proxy) }
+            .onChange(of: model.route.aiCommand) { scroll(proxy) }
+    }
+
+    private var settings: some View {
+        NavigationSplitView {
+            sidebarContent.modifier(SettingsSidebarColumn(sidebar: sidebar)).background(SettingsGlass(sidebar: true).ignoresSafeArea())
+        } detail: {
+            detail.background(SettingsGlass().ignoresSafeArea()).tint(.settingsSwitch)
         }
         .navigationSplitViewStyle(.balanced).magicKeyStage()
         .frame(minWidth: 760, idealWidth: 860, minHeight: 480, idealHeight: 720)
@@ -1593,9 +1383,15 @@ struct SettingsView: View {
         .onChange(of: model.config.defaultInput) { model.save() }
         .onChange(of: model.config.outputLanguage) { model.save() }
         .onChange(of: model.config.outputLanguages) { model.save() }
-        .onChange(of: model.config.inputLanguages) { model.save() }
+        .onChange(of: model.config.inputLanguages) {
+            model.save()
+            leaveRemovedLanguage()
+        }
         .onChange(of: model.config.keyboardLayouts) { model.save() }
-        .onChange(of: model.config.codingLanguage) { model.save() }
+        .onChange(of: model.config.codingLanguage) {
+            model.save()
+            leaveRemovedLanguage()
+        }
         .onChange(of: model.config.improveTranslates) { model.save() }
         .onChange(of: model.config.voiceInput) { model.save() }
         .onChange(of: model.config.useSelection) { model.save() }
@@ -1611,13 +1407,15 @@ struct SettingsView: View {
         .onChange(of: model.config.typeOutVaries) { model.save() }
         .onChange(of: model.config.typeOutMistakes) { model.save() }
         .onChange(of: model.config.switchKey) { model.save() }
+        .onChange(of: model.config.textReplacements) { model.save() }
         .onChange(of: model.config.findRaycastScripts) {
             model.save()
             model.refreshExtensionsInBackground(discover: model.config.findRaycastScripts)
         }
         .onChange(of: page) {
-            if page == .commands { model.refreshExtensionsInBackground(discover: true) }
+            if page.listsScripts { model.refreshExtensionsInBackground(discover: true) }
             if let spot = model.spot, spot.destination != page { model.spot = nil }
+            model.tuckAgain()
             model.collapseLists()
         }
         .onChange(of: model.config.customCommands) { model.refreshExtensionsInBackground() }
@@ -1655,6 +1453,7 @@ struct SettingsView: View {
             page = .ai
             model.reloadIfChangedOffMain(showingKeyOf: note) { provider, inUse in
                 if inUse {
+                    if !showsConnectionInline { page = .connection }
                     DispatchQueue.main.async { editingKey = provider }
                 } else if provider.needsKey {
                     keySheet = KeySheetRequest(provider: provider)
@@ -1680,7 +1479,7 @@ struct SettingsView: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     }
 
-    private var commandsSummary: String {
+    var commandsSummary: String {
         let languages = model.config.inputLanguages.map { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) }
             .joined(separator: tr("、", ", "))
         return model.config.magicChord.map { MagicKeyText.commandsSummary(languages: languages, chord: $0, language: UIText.language) }
@@ -1765,77 +1564,28 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var bedrockSettings: some View {
-        Picker(tr("模型", "Model"), selection: modelSelection) {
+        BlockPicker(tr("模型", "Model"), selection: modelSelection) {
             ForEach(SuggestedModel.all) { m in
                 Text(m.title + tr("　", "  ") + m.note).tag(m.id)
             }
             Text(tr("自定义…", "Custom…")).tag("custom")
-        }
+        }.settingsRow(.model, shown: model.spot)
         if customModel || !SuggestedModel.all.contains(where: { $0.id == model.config.modelId }) {
-            TextField(tr("模型 ID", "Model ID"), text: modelIdBinding,
-                      prompt: Text(tr("例如 ", "e.g. ") + "us.anthropic.claude-haiku-4-5-20251001-v1:0"))
+            LabeledContent(Self.modelIDTitle) {
+                BlockField(title: Self.modelIDTitle, text: modelIdBinding, prompt: tr("例如 ", "e.g. ") + "us.anthropic.claude-haiku-4-5-20251001-v1:0")
+                    .onSubmit { model.save() }
+            }
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            AWSProfilePicker(selection: $model.config.awsProfile, names: model.profiles, shownAs: model.profileShownAs, aws: model.aws)
+            AWSProfileStatusRow(profile: model.config.awsProfile, aws: model.aws, shownAs: model.profileShownAs, modelSent: model.bedrockModelSent)
+        }.settingsRow(.awsProfile, shown: model.spot)
+        let region = tr("区域", "Region")
+        LabeledContent(region) {
+            BlockField(title: region, text: regionBinding, prompt: tr("留空用 profile 的区域（\(model.profileRegion)）",
+                                                               "Empty: the profile's region (\(model.profileRegion))"))
                 .onSubmit { model.save() }
         }
-        AWSProfilePicker(selection: $model.config.awsProfile, names: model.profiles, shownAs: model.profileShownAs, aws: model.aws)
-        TextField(tr("区域", "Region"), text: regionBinding,
-                  prompt: Text(tr("留空用 profile 的区域（\(model.profileRegion)）",
-                                  "Empty: the profile's region (\(model.profileRegion))")))
-            .onSubmit { model.save() }
-        AWSProfileStatusRow(profile: model.config.awsProfile, aws: model.aws, shownAs: model.profileShownAs, modelSent: model.bedrockModelSent)
-    }
-
-    @ViewBuilder
-    private var hostedSettings: some View {
-        if let account = model.account {
-            LabeledContent(tr("账号", "Account")) {
-                HStack {
-                    Text(account.email ?? "").textSelection(.enabled)
-                    Button(tr("退出", "Sign Out")) { model.signOut() }
-                }
-            }
-            LabeledContent(tr("今天免费", "Free today")) {
-                Text("\(account.freeRemaining) / \(account.freeLimit)").monospacedDigit()
-            }
-            LabeledContent(tr("订阅剩余", "Subscription")) {
-                Text(account.isSubscribed || account.credits > 0 ? "\(account.credits)" : tr("未订阅", "None", key: "account.notSubscribed")).monospacedDigit()
-            }
-            HStack {
-                if account.isSubscribed, !HostedService.portalLink.isEmpty {
-                    Button(tr("管理订阅", "Manage Subscription")) { model.manageSubscription() }
-                } else if !account.isSubscribed, !HostedService.paymentLink.isEmpty {
-                    Button(tr("订阅：$3/月 3000 次", "Subscribe: $3/month for 3000")) { model.subscribe() }
-                }
-                Button(tr("刷新", "Refresh")) { model.refreshAccount() }
-            }
-            Text(tr("先用每天的免费次数，用完再用订阅的次数。付款在浏览器里完成，完成后点「刷新」。",
-                    "The day's free requests are used first, then the subscription's. Payment happens in the browser; click Refresh afterwards."))
-                .font(.caption).foregroundStyle(.secondary)
-        } else {
-            HStack { signInButtons(choosing: true) }
-            Text(tr("登录后每天免费 200 次，不用自己的 AWS 或 API key。",
-                    "Signed in, you get 200 free requests a day, without an AWS account or API key of your own."))
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        if let error = model.accountError { Text(error).foregroundStyle(.red) }
-    }
-
-    @ViewBuilder
-    private var appleSettings: some View {
-        let availability = AppleModel.system.availability
-        if availability == .available {
-            Text(tr("✓ 这台 Mac 上可以使用", "✓ Ready on this Mac")).foregroundStyle(.green)
-        } else {
-            Text(UIText.describe(AppleModelError.unavailable(availability))).foregroundStyle(.orange)
-            if availability != .deviceNotEligible, availability != .unsupportedSystem {
-                Button(tr("打开「Apple 智能与 Siri」设置…", "Open Apple Intelligence & Siri Settings…")) {
-                    NSWorkspace.shared.openWithoutWaiting(AppleModel.settingsURL)
-                }
-            }
-        }
-        let context = "\(AppleModel.system.contextSize / 1024)K"
-        Text(tr("这台 Mac 自带的模型：免费，文字不离开这台 Mac，但比云端的模型小（上下文约 \(context) tokens）。",
-                "The model built into this Mac: free, and nothing leaves the Mac, but smaller than the cloud models (about \(context) tokens of context)."))
-            .font(.caption).foregroundStyle(.secondary)
     }
 
     @ViewBuilder
@@ -1843,17 +1593,19 @@ struct SettingsView: View {
         let settings = model.config.settings(for: provider)
         let suggested = SuggestedModel.suggested(for: provider)
         if !suggested.isEmpty {
-            Picker(tr("模型", "Model"), selection: providerModelSelection(provider)) {
+            BlockPicker(tr("模型", "Model"), selection: providerModelSelection(provider)) {
                 ForEach(suggested) { m in
                     Text(m.title + tr("　", "  ") + m.note).tag(m.id)
                 }
                 Text(tr("自定义…", "Custom…")).tag("custom")
-            }
+            }.settingsRow(.model, shown: model.spot)
         }
         if suggested.isEmpty || customProviderModel || !suggested.contains(where: { $0.id == settings.model }) {
-            TextField(tr("模型 ID", "Model ID"), text: providerBinding(provider, \.model),
-                      prompt: Text(ProviderSettings.defaults(for: provider).model ?? tr("例如 ", "e.g. ") + Self.modelExample(provider)))
-                .onSubmit { model.save() }
+            LabeledContent(Self.modelIDTitle) {
+                BlockField(title: Self.modelIDTitle, text: providerBinding(provider, \.model),
+                           prompt: ProviderSettings.defaults(for: provider).model ?? tr("例如 ", "e.g. ") + Self.modelExample(provider))
+                    .onSubmit { model.save() }
+            }
         }
         LabeledContent("API key") {
             KeyRowContent(state: model.keyState(provider), missing: tr("还没有 API key", "No API key yet"),
@@ -1869,15 +1621,17 @@ struct SettingsView: View {
                           save: { model.saveKey($0, for: provider) },
                           remove: model.keySources[provider] == .keychain ? { model.removeKey(provider) } : nil,
                           editing: Binding(get: { editingKey == provider }, set: { editingKey = $0 ? provider : nil }))
-        }
-        if let error = model.keyError { Text(error).foregroundStyle(.red) }
+        }.settingsRow(.apiKey, shown: model.spot)
+        if let error = model.keyError { Text(error).foregroundStyle(Color.errorText) }
         let baseURLSet = model.providerSettings(provider).baseURL != nil
         DisclosureGroup(isExpanded: Binding(get: { aiMore.isExpanded(opensByItself: baseURLSet || model.spot == .baseURL) },
                                             set: { aiMore.click($0) })) {
-            TextField(SettingsSpot.baseURL.title, text: providerBinding(provider, \.baseURL),
-                      prompt: Text(ProviderSettings.defaults(for: provider).baseURL ?? ""))
-                .onSubmit { model.save() }
-                .settingsRow(.baseURL, shown: model.spot)
+            LabeledContent(SettingsSpot.baseURL.title) {
+                BlockField(title: SettingsSpot.baseURL.title, text: providerBinding(provider, \.baseURL),
+                           prompt: ProviderSettings.defaults(for: provider).baseURL ?? "")
+                    .onSubmit { model.save() }
+            }
+            .settingsRow(.baseURL, shown: model.spot)
             if provider == .openai {
                 LabeledContent {
                     Menu(tr("常用服务…", "Common Services…")) {
@@ -1887,8 +1641,8 @@ struct SettingsView: View {
                     }
                     .fixedSize()
                 } label: {
-                    titled(tr("兼容 OpenAI 的服务", "OpenAI-compatible services"),
-                           tr("选一个会填好它的 Base URL，再在「自定义…」里填它的模型。", "Picking one fills in its base URL; then enter its model under Custom…."))
+                    explained(tr("兼容 OpenAI 的服务", "OpenAI-compatible services"),
+                              tr("选一个会填好它的 Base URL，再在「自定义…」里填它的模型。", "Picking one fills in its base URL; then enter its model under Custom…."))
                 }
             }
         } label: {
@@ -1904,6 +1658,8 @@ struct SettingsView: View {
         model.setProviderSettings(settings, for: .openai)
         customProviderModel = true
     }
+
+    static var modelIDTitle: String { tr("模型 ID", "Model ID") }
 
     static func modelExample(_ provider: Provider) -> String {
         switch provider {
@@ -1985,7 +1741,7 @@ final class SettingsWindow {
     func saveOnQuit() -> (@Sendable () -> Void)? { model?.saveOnQuit() }
 
     func show(page asked: SettingsPage, spot: SettingsSpot? = nil, card: AIChoice? = nil, activating: Bool = false) {
-        let page = spot.map { $0.page == asked ? $0.destination : asked } ?? asked
+        let page = spot?.destination ?? asked
         settings.route = SettingsRoute()
         show(opening: page, activating: activating)
         model?.point(at: spot, card: card)
@@ -2099,9 +1855,15 @@ func titled(_ title: String, _ note: String) -> some View {
     }
 }
 
-@MainActor @ViewBuilder
+@MainActor
+func explained(_ title: String, _ note: String) -> some View { HelpTitle(title: title, help: FeatureHelp(title: title, line: note)) }
+
+@MainActor
 func titled(_ spot: SettingsSpot) -> some View {
-    if let note = spot.note { titled(spot.title, note) } else { Text(spot.title) }
+    VStack(alignment: .leading, spacing: 2) {
+        if let help = spot.help { HelpTitle(title: spot.title, help: help) } else { Text(spot.title) }
+        if let promise = spot.promise { Text(promise).font(.callout).foregroundStyle(Color.quietText).fixedSize(horizontal: false, vertical: true) }
+    }
 }
 
 enum SettingsImage {
@@ -2170,18 +1932,20 @@ extension SettingsView {
                 : skipped.file.lastPathComponent
             Label(tr("没有加载 \(file)：", "Not loaded, \(file): ") + UIText.describe(skipped.problem, file: skipped.file),
                   systemImage: "exclamationmark.triangle")
-                .font(.caption).foregroundStyle(Color.warningText)
+                .font(BlockLayout.note).foregroundStyle(Color.warningText)
         }
         if model.extensionIndex.commands.isEmpty, model.skippedExtensions.isEmpty {
             Text(tr("还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进「文件夹和来源」里的文件夹就行。",
                     "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder under “Folders and sources”."))
-                .font(.caption).foregroundStyle(Color.quietText)
+                .font(BlockLayout.note).foregroundStyle(Color.quietText)
         }
         if let error = model.extensionError { Text(error).foregroundStyle(Color.errorText) }
-        Text(model.triggered(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
-                                "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")))
-            .font(.caption).foregroundStyle(Color.quietText)
-                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static var scriptsHelp: FeatureHelp {
+        FeatureHelp(title: SettingsSpot.scriptExtensions.title,
+                    line: UIText.triggered(tr("每个脚本是一个 @ 命令，名字取自文件名（weekly-report.sh → @weeklyreport），写法见 docs/extensions.md。",
+                                              "Each script is an @ command named after its file (weekly-report.sh → @weeklyreport); see docs/extensions.md.")))
     }
 
     @ViewBuilder var extensionFolderRows: some View {
@@ -2189,10 +1953,10 @@ extension SettingsView {
             Button(tr("打开插件文件夹", "Open Plugins Folder")) { model.openPluginsFolder() }
             Button(tr("刷新", "Refresh")) { model.refreshPluginsInBackground() }
         }
-        Toggle(isOn: $model.config.findRaycastScripts) {
-            titled(tr("自动查找 Raycast 脚本", "Find Raycast scripts automatically"),
-                   tr("用聚焦（Spotlight）找带 @raycast 元数据的脚本，它们所在的文件夹会列在下面，用不着的可以隐藏。",
-                      "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want."))
+        BlockToggle(isOn: $model.config.findRaycastScripts) {
+            explained(tr("自动查找 Raycast 脚本", "Find Raycast scripts automatically"),
+                      tr("用聚焦（Spotlight）找带 @raycast 元数据的脚本，它们所在的文件夹会列在下面，用不着的可以隐藏。",
+                         "Spotlight finds scripts with @raycast metadata; their folders are listed below, and you can hide the ones you don't want."))
         }
         ExtensionFolderRows(model: model, showsOthers: $showsOtherFolders)
         if !model.extensionIndex.identical.isEmpty {
@@ -2200,7 +1964,7 @@ extension SettingsView {
             Label(identical.count == 1 ? tr("跳过了 1 个完全相同的副本", "Skipped 1 identical copy")
                       : tr("跳过了 \(identical.count) 个完全相同的副本", "Skipped \(identical.count) identical copies"),
                   systemImage: "doc.on.doc")
-                .font(.caption).foregroundStyle(Color.quietText)
+                .font(BlockLayout.note).foregroundStyle(Color.quietText)
                 .help(identical.map { ExtensionStore.abbreviated($0.path) }.joined(separator: "\n"))
         }
     }
@@ -2211,9 +1975,9 @@ extension SettingsView {
             HStack {
                 Image(systemName: "shippingbox.fill").foregroundStyle(Color.quietText).frame(width: 20)
                 Text(bundle.title).fontWeight(.medium)
-                Text([bundle.version, bundle.author].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.quietText)
+                Text([bundle.version, bundle.author].compactMap { $0 }.joined(separator: " · ")).font(BlockLayout.note).foregroundStyle(Color.quietText)
                 Spacer()
-                Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.switch)
+                Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.settingsSwitch)
                     .controlSize(.small)
             }
             ForEach(bundle.preferences, id: \.name) { preference in
@@ -2245,18 +2009,18 @@ extension SettingsView {
                 LightTile(IconToken.script(command))
                 Text(model.config.commandPrefix + name).font(.body.monospaced()).foregroundStyle(on ? .primary : Color.quietText)
                 Text(command.title).lineLimit(1).foregroundStyle(on ? .primary : Color.quietText)
-                if command.source == .raycast { Text("Raycast").font(.caption).foregroundStyle(Color.quietText) }
+                if command.source == .raycast { Text("Raycast").font(BlockLayout.note).foregroundStyle(Color.quietText) }
                 Spacer()
-                Text(traits).font(.caption).foregroundStyle(Color.quietText)
+                Text(traits).font(BlockLayout.note).foregroundStyle(Color.quietText)
                 Toggle("", isOn: Binding(get: { model.isEnabled(command.id) }, set: { model.setEnabled(command.id, $0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
             }
             if let description = command.description {
-                Text(description).font(.caption).foregroundStyle(Color.quietText).lineLimit(2).padding(.leading, 28)
+                Text(description).font(BlockLayout.note).foregroundStyle(Color.quietText).lineLimit(2).padding(.leading, 28)
             }
             if let hidden {
                 Label(tr("没有加载：", "Not loaded: ") + UIText.describe(hidden, file: command.file), systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(Color.warningText).padding(.leading, 28)
+                    .font(BlockLayout.note).foregroundStyle(Color.warningText).padding(.leading, 28)
             }
             if command.completion != nil, model.isEnabled(command.id) {
                 ScriptCompletionView(model: model, command: command).padding(.top, 2)
@@ -2283,7 +2047,7 @@ private struct PreferenceField: View {
         LabeledContent {
             switch preference.kind {
             case .checkbox:
-                Toggle("", isOn: Binding(get: { value == "true" }, set: { save($0 ? "true" : "false") })).labelsHidden()
+                Toggle("", isOn: Binding(get: { value == "true" }, set: { save($0 ? "true" : "false") })).labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
             case .dropdown:
                 Picker("", selection: Binding(get: { value }, set: { save($0) })) {
                     ForEach(preference.choices, id: \.value) { Text($0.title).tag($0.value) }
@@ -2312,7 +2076,7 @@ private struct PreferenceField: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(preference.title + (preference.required ? " *" : ""))
                 if let description = preference.description {
-                    Text(description).font(.caption).foregroundStyle(Color.quietText)
+                    Text(description).font(BlockLayout.note).foregroundStyle(Color.quietText)
                 }
             }
         }

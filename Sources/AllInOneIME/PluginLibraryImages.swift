@@ -27,10 +27,7 @@ enum PluginLibraryImages {
                 let name = { (page: String) in "\(page)-\(hant ? "zh-Hant" : chinese ? "zh" : "en")-\(dark ? "dark" : "light")" }
                 for (size, suffix) in [(NSSize(width: 880, height: 760), ""), (NSSize(width: 760, height: 480), "-small")] {
                     show(model, .library())
-                    for tab in CommandShelf.Tab.allCases {
-                        model.commandsPlace.open(tab)
-                        snapshot(model, size, dark, output, name("tab-" + tab.rawValue) + suffix)
-                    }
+                    snapshot(model, size, dark, output, name("commands") + suffix)
                 }
                 if options.contains("tabs") { continue }
                 atList(chinese: chinese, dark: dark, output, name("at-list"))

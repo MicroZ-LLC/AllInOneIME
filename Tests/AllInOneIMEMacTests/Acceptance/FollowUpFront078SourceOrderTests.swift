@@ -108,7 +108,10 @@ struct FollowUpFront078SourceOrderTests {
             #expect(!handler.contains("save("), "saved on every keystroke: \(handler)")
         }
         let label = try #require(code.range(of: "\"Your name\""), "no \"Your name\" field")
-        let field = try #require(code[..<label.lowerBound].range(of: "TextField(", options: .backwards), "no TextField for the name")
+        let field = try #require(code[..<label.lowerBound].range(of: "BlockField(", options: .backwards), "no field for the name")
+        let blocks = try AuditCSource.code("\(Source.executable)/SettingsBlockForm.swift")
+        let block = try #require(blocks.range(of: "struct BlockField"), "no BlockField")
+        #expect(Source.block(blocks, from: block.upperBound)?.contains("TextField(") == true, "BlockField isn't a text field")
         let end = code.range(of: "Toggle(", range: field.upperBound..<code.endIndex)?.lowerBound ?? code.endIndex
         let modifiers = String(code[field.lowerBound..<end])
         #expect(modifiers.range(of: #"\.onSubmit\s*[({]"#, options: .regularExpression) != nil, "the name isn't saved on Return: \(modifiers)")

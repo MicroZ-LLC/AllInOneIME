@@ -57,10 +57,10 @@ extension SelfTest {
             updates.lastResult = result
             let url = snapshotDirectory.appendingPathComponent("settings-about-update-\(name).png")
             try? FileManager.default.removeItem(at: url)
-            SettingsImage.render(model, page: .about, to: url) { _ = pump(timeout: $0) { false } }
+            SettingsImage.render(model, page: .updates, to: url) { _ = pump(timeout: $0) { false } }
             if FileManager.default.fileExists(atPath: url.path) { rendered += 1 }
         }
-        check(rendered == states.count, "the About page's Updates card renders in each state (\(rendered)/\(states.count))")
+        check(rendered == states.count, "Software Update renders in each state (\(rendered)/\(states.count))")
         let status = InputSourceStatus.shared
         let needed = status.needsAdding
         status.needsAdding = true
@@ -68,15 +68,15 @@ extension SelfTest {
         updates.lastResult = UpdateResult(from: "0.7.1", to: SystemIdentity.since, ok: true)
         let step = snapshotDirectory.appendingPathComponent("settings-about-input-source-step.png")
         try? FileManager.default.removeItem(at: step)
-        SettingsImage.render(model, page: .about, to: step) { _ = pump(timeout: $0) { false } }
+        SettingsImage.render(model, page: .general, to: step) { _ = pump(timeout: $0) { false } }
         status.needsAdding = needed
-        check(FileManager.default.fileExists(atPath: step.path), "the About page puts the step to add the input source first")
+        check(FileManager.default.fileExists(atPath: step.path), "the General page puts the step to add the input source first")
         model.config.checkForUpdates = false
         updates.state = .available(sample)
         updates.lastResult = nil
         let off = snapshotDirectory.appendingPathComponent("settings-about-update-not-checking.png")
         try? FileManager.default.removeItem(at: off)
-        SettingsImage.render(model, page: .about, to: off) { _ = pump(timeout: $0) { false } }
+        SettingsImage.render(model, page: .updates, to: off) { _ = pump(timeout: $0) { false } }
         check(FileManager.default.fileExists(atPath: off.path), "…and with checking off")
         check(Config.default.checkForUpdates, "checking for updates is on by default")
         testInstallingSetting(model, snapshotDirectory: snapshotDirectory)
@@ -88,7 +88,7 @@ extension SelfTest {
         (model.config.checkForUpdates, model.config.installsUpdates) = (true, false)
         let manual = snapshotDirectory.appendingPathComponent("settings-about-update-not-installing.png")
         try? FileManager.default.removeItem(at: manual)
-        SettingsImage.render(model, page: .about, to: manual) { _ = pump(timeout: $0) { false } }
-        check(FileManager.default.fileExists(atPath: manual.path), "the About page renders with installing updates off")
+        SettingsImage.render(model, page: .updates, to: manual) { _ = pump(timeout: $0) { false } }
+        check(FileManager.default.fileExists(atPath: manual.path), "Software Update renders with installing updates off")
     }
 }

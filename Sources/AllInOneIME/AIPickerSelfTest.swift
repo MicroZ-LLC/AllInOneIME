@@ -67,7 +67,7 @@ extension SelfTest {
         _ = named(cancel, in: window)?.perform(NSSelectorFromString("accessibilityPerformPress"))
         _ = pump(timeout: 1) { named(card, in: window) == nil }
         check(row != nil && hidden && shown && named(card, in: window) == nil && !model.aiCards.choosing,
-              "Settings → AI shows the AI in use with Change ▾ and no other AI's card; pressed, the cards show (\(card)'s: \(shown)); "
+              "Settings → AI shows the AI in use with Change and no other AI's card; pressed, the cards show (\(card)'s: \(shown)); "
                   + "Cancel collapses it (row: \(row != nil), collapsed at first: \(hidden))")
     }
 }

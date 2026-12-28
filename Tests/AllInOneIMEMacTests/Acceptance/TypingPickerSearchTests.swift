@@ -19,7 +19,7 @@ struct TypingPickerSearchTests {
             if TypingPickerSearchChild.wayWords.contains(search.query) || !shuangpin {
                 #expect(first.row == Self.typingRow, "\(searched) lands on \(first), not the Typing row: \(search.found)")
             } else {
-                #expect(first.page == "common" && first.shown, "\(searched) lands on \(first): \(search.found)")
+                #expect(first.page == "language" && first.shown, "\(searched) lands on \(first): \(search.found)")
             }
         }
     }

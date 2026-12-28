@@ -11,34 +11,38 @@ struct ICloudSyncSection: View {
     @State private var removeError: String?
 
     var body: some View {
-        Section {
+        Group {
             HStack(alignment: .center) {
-                Toggle(isOn: Binding(get: { model.config.iCloudSync.enabled }, set: setEnabled)) {
+                BlockToggle(isOn: Binding(get: { model.config.iCloudSync.enabled }, set: setEnabled)) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(SettingsSpot.iCloudSync.title)
+                        titled(.iCloudSync)
                         if model.config.iCloudSync.enabled {
                             TimelineView(.periodic(from: .now, by: 30)) { context in
                                 Text(statusLine(now: context.date)).font(.callout).foregroundStyle(statusColor)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                        } else {
-                            Text(SettingsSpot.iCloudNote).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
                 if model.config.iCloudSync.enabled || sync.folderExists { moreMenu }
             }
             .settingsRow(.iCloudSync, shown: model.spot)
+            .confirmationDialog(tr("从 iCloud 移除同步的数据？", "Remove the synced data from iCloud?"), isPresented: $confirmingRemove) {
+                Button(tr("移除", "Remove"), role: .destructive, action: remove)
+                Button(tr("取消", "Cancel"), role: .cancel) {}
+            } message: {
+                Text(Self.removeMessage(keysStay: syncsKeys))
+            }
             if driveMissing || (model.config.iCloudSync.enabled && !sync.driveAvailable) {
                 HStack(alignment: .firstTextBaseline) {
                     Label(ICloudSync.turnOnDrive(language: UIText.language), systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.warningText)
                     Spacer()
                     Button(tr("打开 iCloud 设置", "Open iCloud Settings"), action: Self.openICloudSettings)
                 }
             }
             if model.config.iCloudSync.enabled {
-                Toggle(isOn: Binding(get: { model.config.iCloudSync.hiddenWords || model.config.iCloudSync.recentQuestions },
+                BlockToggle(isOn: Binding(get: { model.config.iCloudSync.hiddenWords || model.config.iCloudSync.recentQuestions },
                                      set: setPrivate)) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tr("隐藏的词和最近的问题", "Hidden words and recent questions"))
@@ -48,7 +52,7 @@ struct ICloudSyncSection: View {
                         if model.config.iCloudSync.hiddenWords != model.config.iCloudSync.recentQuestions {
                             Text(model.config.iCloudSync.hiddenWords ? tr("现在只同步隐藏的词。", "Only the hidden words sync now.")
                                  : tr("现在只同步最近的问题。", "Only the recent questions sync now."))
-                                .font(.callout).foregroundStyle(.orange)
+                                .font(.callout).foregroundStyle(Color.warningText)
                         }
                     }
                 }
@@ -66,17 +70,9 @@ struct ICloudSyncSection: View {
                                       note: tr("默认会同步。", "Synced by default.")) { set(\.learnedWords, true) }
                 }
             }
-            if let removeError { Text(removeError).font(.callout).foregroundStyle(.red) }
-        } header: {
-            SectionTitle("iCloud", icon: CandidateView.Icon(symbol: "icloud.fill", color: .systemBlue))
+            if let removeError { Text(removeError).font(.callout).foregroundStyle(Color.errorText) }
         }
         .disabled(!model.canSave)
-        .confirmationDialog(tr("从 iCloud 移除同步的数据？", "Remove the synced data from iCloud?"), isPresented: $confirmingRemove) {
-            Button(tr("移除", "Remove"), role: .destructive, action: remove)
-            Button(tr("取消", "Cancel"), role: .cancel) {}
-        } message: {
-            Text(Self.removeMessage(keysStay: syncsKeys))
-        }
     }
 
     static func removeMessage(keysStay: Bool) -> String {
@@ -196,7 +192,7 @@ struct ICloudSyncSection: View {
 
     private var statusColor: Color {
         switch sync.status {
-        case .failed, .unavailable: return .red
+        case .failed, .unavailable: return .errorText
         default: return .secondary
         }
     }

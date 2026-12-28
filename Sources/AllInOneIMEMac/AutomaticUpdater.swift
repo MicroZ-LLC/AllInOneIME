@@ -46,21 +46,25 @@ public final class AutomaticUpdater<Staged> {
         guard !stepping, !installed, let manifest = offer(), mayInstall(manifest) else { return }
         stepping = true
         defer { stepping = false }
-        if let held = staged, held.manifest != manifest {
-            discard(held.value)
-            staged = nil
-        }
+        if let held = staged, held.manifest != manifest { discardHeld() }
         if staged == nil {
             do {
                 staged = (manifest, try await stage(manifest))
             } catch {
-                failed(manifest.version, error)
+                if !Task.isCancelled { failed(manifest.version, error) }
                 return
             }
         }
+        guard !Task.isCancelled else { return discardHeld() }
         guard let held = staged, offer() == held.manifest, mayInstall(held.manifest),
               quiet()?.isQuiet(now: uptime()) == true else { return }
         installHeld(held.value, held.manifest)
+    }
+
+    public func discardHeld() {
+        guard !installed, let held = staged else { return }
+        staged = nil
+        discard(held.value)
     }
 
     private func installHeld(_ value: Staged, _ manifest: UpdateManifest) {
@@ -92,13 +96,13 @@ public final class AutomaticUpdater<Staged> {
     public func takeNotice() -> String? {
         if let version = defaults.string(forKey: AutomaticUpdateKeys.updated) {
             defaults.removeObject(forKey: AutomaticUpdateKeys.updated)
-            return tr("AllInOneIME 已自动更新到 \(version)。更新内容：设置 →「关于」。",
-                      "AllInOneIME updated itself to \(version). Release notes: Settings → About.")
+            return tr("AllInOneIME 已自动更新到 \(version)。更新内容：设置 →「通用」。",
+                      "AllInOneIME updated itself to \(version). Release notes: Settings → General.")
         }
         guard enabled, inPlace(), told == nil else { return nil }
         defaults.set(now(), forKey: AutomaticUpdateKeys.told)
-        return tr("AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「关于」。",
-                  "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → About.")
+        return tr("AllInOneIME 以后会在你不打字的时候自己安装更新。想关掉：设置 →「通用」。",
+                  "AllInOneIME now installs its updates by itself, while you aren't typing. To turn that off: Settings → General.")
     }
 
     public func tellAgain() {

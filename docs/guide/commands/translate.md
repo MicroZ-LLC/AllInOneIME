@@ -10,7 +10,7 @@ You are writing to someone in another language.
 
 ## How to use it
 
-1. Once, in **Settings → Common → Translate to**, add the languages you need and drag them into order.
+1. Once, in **Settings → Commands → AI commands → Translate to**, add the languages you need and drag them into order.
 2. Type `@translate` and your sentence, then press `⏎`.
 3. You get one line per language. With only one language, you get three versions.
 4. Press a digit to insert a line.

@@ -26,6 +26,7 @@ struct CommandTiles: View {
     let look: (CommandShelf.Tile) -> CommandTileLook
     let focused: Bool
     let compact: Bool
+    var spot: SettingsSpot?
     let choose: (CommandShelf.Tile) -> Void
 
     private var tileSize: CGFloat { compact ? 40 : 48 }
@@ -34,14 +35,28 @@ struct CommandTiles: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: PluginShelfGrid.cellWidth), spacing: PluginShelfGrid.spacing, alignment: .top)],
-                  alignment: .leading, spacing: Self.spacing, pinnedViews: .sectionHeaders) {
+                  alignment: .leading, spacing: Self.spacing) {
             ForEach(shelf.sections, id: \.heading) { section in part(section) }
         }
+        .id(Self.top)
+    }
+
+    private static let top = "commandTiles.top"
+
+    static func reveal(_ section: CommandShelf.Section, in shelf: CommandShelf, _ proxy: ScrollViewProxy) {
+        if section == shelf.sections.first { return proxy.scrollTo(top, anchor: .top) }
+        if let tile = section.tiles.first { reveal(tile, proxy) }
     }
 
     static func reveal(_ tile: CommandShelf.Tile, _ proxy: ScrollViewProxy) {
         proxy.scrollTo(tile.id)
         DispatchQueue.main.async { proxy.scrollTo(TileUnderHeading(id: tile.id)) }
+    }
+
+    static func section(for spot: SettingsSpot?, in shelf: CommandShelf) -> CommandShelf.Section? {
+        guard let spot, [.customCommands, .plugins].contains(spot) else { return nil }
+        let wanted: [CommandShelf.Heading] = spot == .plugins ? [.available, .plugins, .installed] : [.yours, .mine]
+        return wanted.lazy.compactMap { heading in shelf.sections.first { $0.heading == heading } }.first ?? shelf.sections.first
     }
 
     private func part(_ section: CommandShelf.Section) -> some View {
@@ -50,9 +65,16 @@ struct CommandTiles: View {
                 view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id)) }
             }
         } header: {
-            Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
-                .background { Color(nsColor: .textBackgroundColor).padding(.bottom, -Self.spacing) }
+            heading(section).frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private func heading(_ section: CommandShelf.Section) -> some View {
+        let title = Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
+        if let spot, Self.section(for: spot, in: shelf)?.heading == section.heading {
+            title.settingsRow(spot, shown: spot).padding(.leading, 6)
+        } else {
+            title
         }
     }
 
@@ -63,21 +85,20 @@ struct CommandTiles: View {
                 LightTile(look.icon, size: tileSize).opacity(look.faded ? 0.5 : 1)
                     .overlay(alignment: .topTrailing) { TileBadge(badge: look.badge) }
                 Text(look.title).font(.callout).lineLimit(2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                if !look.nameBelow.isEmpty { Text(look.nameBelow).font(.caption).lineLimit(1).foregroundStyle(Color.quietText) }
             }
             .padding(.vertical, compact ? 6 : 9).padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
-            .background(isChosen ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(isChosen ? Color.settingsChosen(dark: 0.16) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 if isChosen, focused {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.settingsAccent, lineWidth: 2)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focusable(false)
-        .help([look.title, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
+        .help([look.title, look.nameBelow, look.summary, look.badge == .none ? "" : look.state ?? ""].filter { !$0.isEmpty }.joined(separator: "\n"))
         .id(tile.id)
         .accessibilityLabel([look.title, look.nameBelow, look.state ?? ""].filter { !$0.isEmpty }
             .joined(separator: tr("，", ", ", key: "pluginLibrary.comma")))
@@ -97,10 +118,10 @@ private struct TileBadge: View {
     }
 
     private func mark(_ symbol: String, _ color: Color) -> some View {
-        Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Color(nsColor: .textBackgroundColor))
+        Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Color.settingsBase)
             .frame(width: 17, height: 17)
             .background(color, in: Circle())
-            .overlay(Circle().strokeBorder(Color(nsColor: .textBackgroundColor), lineWidth: 1.5).padding(-1.5))
+            .overlay(Circle().strokeBorder(Color.settingsBase, lineWidth: 1.5).padding(-1.5))
             .offset(x: 6, y: -6)
             .accessibilityHidden(true)
     }
@@ -109,6 +130,7 @@ private struct TileBadge: View {
 extension CommandShelf.Heading {
     var title: String {
         switch self {
+        case .yours: return tr("已有", "Yours", key: "commands.yours")
         case .installed: return tr("已安装", "Installed")
         case .available: return tr("可以安装", "Available", key: "pluginLibrary.available")
         case .plugins: return CommandShelf.Tab.plugins.title
