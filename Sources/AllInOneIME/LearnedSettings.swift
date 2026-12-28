@@ -113,16 +113,17 @@ struct LearnedSheet: View {
 @MainActor
 enum LearnedSamples {
     static func store(in folder: URL) -> LearnedStore {
-        let models = folder.appendingPathComponent("unsupported-temperature.json")
+        let models = folder.appendingPathComponent("unsupported-temperature.json"), kept = folder.appendingPathComponent("learned.json")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? JSONEncoder().encode(["openai:o3-mini"]).write(to: models)
+        try? Data(#"{"lettersAsTyped": {"xswl": {"inARow": 2, "last": 0}}}"#.utf8).write(to: kept)
         let autocomplete = AutocompleteStore()
         autocomplete.learn { learning in
             var stopped = Autocomplete.Learning.App()
             stopped.stopped = true
             learning.apps["com.apple.dt.xcode"] = stopped
         }
-        let store = LearnedStore(file: nil, autocomplete: autocomplete, temperature: TemperatureSupport(file: models))
+        let store = LearnedStore(file: kept, autocomplete: autocomplete, temperature: TemperatureSupport(file: models))
         for _ in 0..<2 { store.corrected("com.apple.mail", to: .language(.english)) }
         store.turnTyposOff(in: "com.apple.Terminal")
         let picks = (0..<42).map { SuggestionPick(plugin: "github", source: "issues", match: "#\(1200 + $0)") }
