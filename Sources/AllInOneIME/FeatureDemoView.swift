@@ -28,10 +28,14 @@ struct FeatureDemoView: View {
 }
 
 private struct DemoGround: View {
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         ZStack {
-            Color.settings { $0 ? .init(hex: 0x15161F) : .init(hex: 0xE9E8F3) }
-            RadialGradient(colors: [Color.settingsGlow, .clear], center: UnitPoint(x: 0.15, y: 0), startRadius: 0, endRadius: 220)
+            Color.settings { $0 ? .init(hex: 0x15161F) : .init(hex: 0xEBEBEB) }
+            if scheme == .dark {
+                RadialGradient(colors: [Color.settingsGlow, .clear], center: UnitPoint(x: 0.15, y: 0), startRadius: 0, endRadius: 220)
+            }
         }
     }
 }
