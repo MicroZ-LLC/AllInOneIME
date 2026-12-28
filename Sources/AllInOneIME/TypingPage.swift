@@ -37,7 +37,7 @@ extension SettingsView {
         let config = model.config
         SettingsLinkBlock(symbol: "globe", title: SettingsSpot.inputLanguages.title, value: inputNames) { leave(to: .inputs) }
         if let input = config.inputs.first(where: { Self.hasOptions($0, config) }) {
-            SettingsLinkBlock(symbol: "textformat", title: InputLinkRow.title(input, config), value: InputLinkRow.note(input, config) ?? "") {
+            SettingsLinkBlock(symbol: "textformat", title: InputLinkRow.title(input, config), value: InputLinkRow.value(input, config)) {
                 openLanguage(input)
             }
         }
