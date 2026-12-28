@@ -186,10 +186,11 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
   editor may indent them, and its terminal never runs a line by itself. Tried on a Mac in VS Code; the other editors from
   the code.
 - **Selected text VS Code doesn't tell** (in its first seconds, for example) is kept, and what you put in goes after it.
-  All of this is from the code, not tried in the editor yet: AllInOneIME presses → first, so it needs Accessibility;
-  without it, the text is replaced, and ⌘Z brings it back. With several selections, it goes after each. If the editor
-  doesn't follow within 2 seconds, or you click first, nothing is put in and a notice says so; press a key first and
-  nothing is put in either. In the editor's terminal, → isn't pressed.
+  Tried on a Mac in VS Code with a row, one character and two lines. AllInOneIME presses → first, so it needs
+  Accessibility; without it, the text is replaced, and ⌘Z brings it back. From the code, not tried: with several
+  selections it goes after each; if the editor doesn't follow within 2 seconds, or you click first, nothing is put in and
+  a notice says so; press a key first and nothing is put in either; in the editor's terminal → isn't pressed; the other
+  editors.
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 
