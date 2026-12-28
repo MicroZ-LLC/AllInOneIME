@@ -4,9 +4,11 @@ import Foundation
 import Testing
 
 extension RimeEngineTests {
-    @Test(arguments: [("yyds", "永远的神"), ("yongyuandeshen", "永远的神"), ("gongyi", "公义")])
-    func aWordPickedOnceComesFirst(letters: String, word: String) throws {
+    @Test(arguments: [("yyds", 4), ("gongyi", 2), ("jishi", 2)])
+    func aWordPickedOnceComesFirst(letters: String, length: Int) throws {
         let composer = try PickedWord.composer()
+        let shown = PickedWord.shown(letters, composer)
+        let word = try #require(shown.dropFirst().first { $0.count == length && $0.containsHan && $0 != shown.first }, "\(shown)")
         try PickedWord.pick(word, for: letters, composer)
         #expect(PickedWord.first(letters, composer) == word)
     }
