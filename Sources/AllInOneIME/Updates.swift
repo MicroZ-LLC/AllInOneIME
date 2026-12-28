@@ -430,7 +430,7 @@ final class UpdateController: ObservableObject {
     private(set) var task: Task<Void, Never>?
     var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
     var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
-    var quietTimer: Timer?, quietTask: Task<Void, Never>?
+    var quietTimer: Timer?, quietTask: Task<Void, Never>?, beforeCheck = State.idle
     lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {
         let notifier = UpdateNotifier(poster: SystemUpdateNotices.shared, defaults: defaults)
@@ -497,15 +497,14 @@ final class UpdateController: ObservableObject {
 
     func check(userInitiated: Bool) {
         guard task == nil else { return }
-        let before = state
+        beforeCheck = state
         if userInitiated { state = .checking }
         defaults.set(now(), forKey: Self.attemptKey)
-        var updater = updater
-        updater.installID = installID(config: LiveConfig.currentIfValid)
-        let beta = channel
         task = Task { [weak self] in
-            let result = await Result { try await updater.latest(beta: beta) }
+            await LiveConfig.settle()
             guard let self else { return }
+            let (updater, beta) = self.settledRequest
+            let result = await Result { try await updater.latest(beta: beta) }
             self.task = nil
             guard beta == self.channel else { return self.check(userInitiated: userInitiated) }
             switch result {
@@ -522,7 +521,7 @@ final class UpdateController: ObservableObject {
                 }
             case let .failure(error):
                 log.error("update check failed: \(String(describing: error), privacy: .public)")
-                self.state = userInitiated ? .failed(UpdateText.describe(error), before.manifest) : before
+                self.state = userInitiated ? .failed(UpdateText.describe(error), self.beforeCheck.manifest) : self.beforeCheck
             }
             if case .success = result { self.watchForQuiet() }
             LanguagePackManager.shared.updateSilently()
@@ -545,7 +544,7 @@ final class UpdateController: ObservableObject {
         }
         guard task == nil, let manifest = state.manifest, updater.availability(of: manifest) == .available else { return nil }
         guard updatesInPlace else {
-            NSWorkspace.shared.openWithoutWaiting(Self.releasesPage)
+            NSWorkspace.shared.openWithoutWaiting(downloadPage(for: manifest))
             return nil
         }
         state = .downloading(manifest, nil)

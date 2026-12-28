@@ -3,7 +3,7 @@ import Testing
 
 @Suite(.serialized)
 struct BetaChannelTests {
-    @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading", "beta-staged",
+    @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading", "beta-staged", "beta-large",
                        "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
@@ -69,6 +69,7 @@ enum BetaChannelHarness {
     enum BetaChannelRound {
         static let updates = UpdateController.shared
         static let key = Curve25519.Signing.PrivateKey()
+        static let notes = "https://example.com/releases/tag/v"
         static let base = "http://127.0.0.1/beta-channel/"
         static let archive = Data("not an update".utf8)
         static let home = URL(fileURLWithPath: ProcessInfo.processInfo.environment["HOME"] ?? "/nonexistent")
@@ -76,7 +77,7 @@ enum BetaChannelHarness {
         static func serve(_ file: String, _ version: String) throws {
             let fields: [String: Any] = [
                 "schema": 1, "version": version, "build": "9", "minimumSystemVersion": "14.0", "url": base + "update.zip",
-                "sha256": SHA256.hash(data: archive).map { String(format: "%02x", $0) }.joined(), "size": archive.count,
+                "notesURL": notes + version, "sha256": SHA256.hash(data: archive).map { String(format: "%02x", $0) }.joined(), "size": archive.count,
             ]
             let data = try JSONSerialization.data(withJSONObject: fields)
             BetaFeedStub.serve(file, data)
@@ -118,6 +119,7 @@ enum BetaChannelHarness {
                 case "beta-file": try editingTheFile()
                 case "beta-restart": try restarting()
                 case "beta-staged": try leavingOnceStaged()
+                case "beta-large": try checkingWithALargeFile()
                 case "beta-command": try leavingDuringTheCommand()
                 case "beta-checking": try whileChecking()
                 case "beta-downloading": try whileDownloading()
@@ -175,6 +177,7 @@ enum BetaChannelHarness {
             try choose(beta: true)
             OffMain.say("on.offered", offers("0.9.0"))
             OffMain.say("on.notified", updates.notifier.lastNotified == "0.9.0")
+            OffMain.say("on.page", updates.available.map { updates.downloadPage(for: $0).absoluteString } == notes + "0.9.0")
             BetaFeedStub.forgetRequests()
             try choose(beta: false)
             OffMain.say("left.gone", updates.available == nil)
@@ -184,6 +187,7 @@ enum BetaChannelHarness {
             try serve("stable.json", "0.8.1")
             updates.check(userInitiated: false)
             OffMain.say("stable.offered", offers("0.8.1"))
+            OffMain.say("stable.page", updates.available.map { updates.downloadPage(for: $0) } == UpdateController.releasesPage)
         }
 
         static func editingTheFile() throws {
@@ -249,6 +253,20 @@ enum BetaChannelHarness {
             try write(beta: false, padding: padding)
             OffMain.say("left.readLater", LiveConfig.latest.settled == false)
             OffMain.say("left.notInstalled", throwsError { try await updates.mayLaunchHelper() })
+        }
+
+        static func checkingWithALargeFile() throws {
+            for (name, reachable) in [("online", true), ("offline", false)] {
+                let padding = Int(LiveConfig.parsedOnKeyBytes) + 1
+                try choose(beta: true, padding: padding)
+                OffMain.say("\(name).offered", offers("0.9.0"))
+                BetaFeedStub.forgetRequests()
+                if !reachable { BetaFeedStub.serve("stable.json", nil) }
+                try write(beta: false, padding: padding)
+                updates.check(userInitiated: false)
+                OffMain.say("\(name).withdrawn", settles { updates.task == nil && updates.state == (reachable ? .upToDate : .idle) })
+                OffMain.say("\(name).betaNotAsked", !BetaFeedStub.asked("beta.json"))
+            }
         }
 
         static func leavingDuringTheCommand() throws {

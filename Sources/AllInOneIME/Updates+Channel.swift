@@ -7,6 +7,16 @@ extension UpdateController {
 
     var channel: URL? { LiveConfig.current.betaUpdates ? betaManifestURL : nil }
 
+    var settledRequest: (updater: Updater, beta: URL?) {
+        var updater = updater
+        updater.installID = installID(config: LiveConfig.currentIfValid)
+        return (updater, channel)
+    }
+
+    func downloadPage(for manifest: UpdateManifest) -> URL {
+        defaults.bool(forKey: Self.betaKey) ? releaseNotes(for: manifest.version) : Self.releasesPage
+    }
+
     var remembered: UpdateManifest? {
         guard let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey) else { return nil }
         return try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey)
@@ -65,6 +75,7 @@ extension UpdateController {
         quietTask?.cancel()
         for key in [Self.manifestKey, Self.signatureKey, Self.betaKey] { defaults.removeObject(forKey: key) }
         notifier.forget()
+        beforeCheck = .idle
         switch state {
         case .downloading:
             task?.cancel()
