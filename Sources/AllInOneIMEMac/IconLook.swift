@@ -27,10 +27,18 @@ public struct IconLook: Equatable, Sendable {
         self.init(color, dark: dark, ground: Self.glass(dark: dark), on: backgrounds, strong: strong)
     }
 
-    private init(_ color: IconToken.Color, dark: Bool, ground: Layer, on backgrounds: [RGB], strong: Bool) {
+    public static func inSettings(_ color: IconToken.Color, dark: Bool, strong: Bool) -> IconLook {
+        let backgrounds = PanelGround.behindText(dark: dark, seesThrough: true)
+        guard !dark else { return IconLook(color, dark: true, on: backgrounds, strong: strong) }
+        let black = PanelGround.gray(0)
+        return IconLook(color, dark: false, ground: Layer(color: black, alpha: 0.05), edge: Layer(color: black, alpha: strong ? 0.8 : 0.12),
+                        on: backgrounds, strong: strong)
+    }
+
+    private init(_ color: IconToken.Color, dark: Bool, ground: Layer, edge: Layer? = nil, on backgrounds: [RGB], strong: Bool) {
         let own = RGB(color.tone(dark: dark).ink), lit = dark ? PanelGround.layer(Self.glow, Self.glowShare, over: [own]) : [own]
         self.ground = ground
-        edge = Layer(color: RGB(hex: dark ? 0xC4BEFF : 0x6E60DC), alpha: strong ? 0.8 : dark ? 0.27 : 0.24)
+        self.edge = edge ?? Layer(color: RGB(hex: dark ? 0xC4BEFF : 0x6E60DC), alpha: strong ? 0.8 : dark ? 0.27 : 0.24)
         ink = MagicKeyPalette.legible(lit.first ?? own, on: PanelGround.layer(ground.color, ground.alpha, over: backgrounds),
                                       minimum: Self.contrast, dark: dark)
     }

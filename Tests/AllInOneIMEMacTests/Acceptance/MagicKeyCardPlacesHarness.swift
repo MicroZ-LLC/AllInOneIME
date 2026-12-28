@@ -24,12 +24,17 @@ extension OnlyOneChild {
 
         func pixel(_ column: Int, _ row: Int) -> ArraySlice<UInt8> { bytes[((row * wide + column) * 4)...].prefix(3) }
 
-        func face(in area: NSRect) -> NSRect? {
+        func faceStart(in area: NSRect) -> CGFloat? {
             let palest = MagicKeyPalette.keyFaces(dark: false).flatMap { [$0.red, $0.green, $0.blue] }.min() ?? 1
             let row = Int((height - area.midY) / step), least = Int(palest * 255) - 4
-            let columns = (max(0, Int(area.minX / step))..<min(wide, Int(area.maxX / step))).filter { pixel($0, row).allSatisfy { Int($0) >= least } }
-            guard let first = columns.first, let last = columns.last else { return nil }
-            return NSRect(x: CGFloat(first) * step, y: area.minY, width: CGFloat(last + 1 - first) * step, height: area.height)
+            let columns = max(0, Int(area.minX / step))..<min(wide, Int(area.maxX / step)), block = pixel(columns.lowerBound, row)
+            func isPale(_ column: Int) -> Bool { pixel(column, row).allSatisfy { Int($0) >= least } }
+            func isDarkerThanTheBlock(_ column: Int) -> Bool { zip(pixel(column, row), block).allSatisfy { Int($1) - Int($0) > 16 } }
+            guard let edge = columns.first(where: isDarkerThanTheBlock), let face = (edge..<columns.upperBound).first(where: isPale),
+                  CGFloat(face - edge) * step <= 3 else { return nil }
+            let inside = face..<(face + Int(4 / step))
+            guard inside.upperBound <= columns.upperBound, inside.allSatisfy(isPale) else { return nil }
+            return CGFloat(face) * step
         }
 
         func lines(in area: NSRect, over contrast: Int) -> [NSRect] {
@@ -91,7 +96,7 @@ extension OnlyOneChild {
             emit("\(name).\(part)", NSStringFromRect(place))
         }
         guard let key = found["key"], let row = found["row"], let change = found["change"], let drawing = Drawing(window) else { return }
-        let face = drawing.face(in: NSRect(x: row.minX + 4, y: key.midY, width: 72, height: 1))
+        let drawn = drawing.faceStart(in: NSRect(x: row.minX + 4, y: key.midY, width: 72, height: 1))
         let beside = NSRect(x: key.maxX + 4, y: key.minY - 12, width: change.maxX - key.maxX, height: key.height + 24)
         let blockEnd = row.maxY + 12
         let under = NSRect(x: row.minX + 8, y: blockEnd + 4, width: row.width - 16, height: key.minY - blockEnd - 8)
@@ -100,7 +105,7 @@ extension OnlyOneChild {
             return lines.isEmpty ? "none" : lines.map(NSStringFromRect).joined(separator: "|")
         }
         emit("\(name).block", "\(drawing.height - 24 - blockEnd)")
-        emit("\(name).drawn", face.map { "\($0.minX)" } ?? "no face of a key")
+        emit("\(name).drawn", drawn.map { "\($0)" } ?? "no edge of a key with its face behind it")
         emit("\(name).lines", told(beside))
         emit("\(name).below", told(under))
         if let sentence { emit("\(name).needs", "\(ChordInlineText.width(sentence, fontSize: MagicKeyCard.calloutSize))") }
