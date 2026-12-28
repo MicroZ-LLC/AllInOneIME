@@ -67,7 +67,7 @@ extension SelfTest {
 
         let privacy = open(SettingsView(model: model, page: .privacy))
         let onPrivacy = texts(privacy)
-        check(onPrivacy.contains(SettingsSpot.learned.title) && onPrivacy.contains { $0.contains(LearnedRow.count(5)) }
+        check(onPrivacy.contains(SettingsSpot.learned.title) && onPrivacy.contains { $0.contains(LearnedRow.count(6)) }
               && !buttons(privacy, tr("学到的内容…", "Learned…")).isEmpty,
               "Privacy has the Learned row, its count and its Learned… button")
         close(privacy)
@@ -83,7 +83,7 @@ extension SelfTest {
 
         let sheet = open(LearnedSheet(model: model) {}, height: 420)
         let listed = texts(sheet)
-        check(model.learned.allSatisfy { listed.contains($0.text) } && buttons(sheet, tr("忘掉", "Forget")).count == 5 + (model.weekStatsKept ? 1 : 0),
+        check((model.learned.map(\.text) + [LearnedStore.lettersAsTypedText(1)]).allSatisfy(listed.contains) && buttons(sheet, tr("忘掉", "Forget")).count == 6 + (model.weekStatsKept ? 1 : 0),
               "the list shows each row with its Forget (\(model.learned.map(\.text)))")
         press(buttons(sheet, tr("忘掉", "Forget")).first)
         let mail = AppNames.name(for: "com.apple.mail")
@@ -91,7 +91,7 @@ extension SelfTest {
               "Forget forgets that row's thing alone (\(model.learned.map(\.text)))")
         press(buttons(sheet, tr("全部忘掉", "Forget All")).first)
         check(model.learned.isEmpty && store.items(appName: { _ in nil }).isEmpty && !store.autocomplete.learning.stopped("com.apple.dt.xcode")
-              && !store.typosOff(in: "com.apple.Terminal") && store.picks.isEmpty && store.temperature.models.isEmpty,
+              && !store.typosOff(in: "com.apple.Terminal") && store.picks.isEmpty && store.temperature.models.isEmpty && model.lettersAsTyped == 0,
               "Forget All forgets the rest, where each is kept")
         check(texts(sheet).contains(LearnedSheet.nothing), "the list then says \(LearnedSheet.nothing)")
         close(sheet)

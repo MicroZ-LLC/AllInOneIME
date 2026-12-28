@@ -210,6 +210,19 @@ extension RimeEngineTests {
         #expect(host.composer.draft.hasSuffix(picked) && host.document.isEmpty, "\(host.composer.draft)")
     }
 
+    @Test(arguments: ["zhegewenti", "mingtian"])
+    func returnAfterTheMagicKeyPutsTheLettersInFirst(letters: String) throws {
+        let composer = Composer(engine: try RimeFixture.session())
+        _ = composer.handleKeyDown(FakeHost.at)
+        for ch in letters { _ = composer.handleKeyDown(key(ch)) }
+        #expect(composer.engineState.isComposing)
+        let first = composer.handleKeyDown(enter)
+        #expect(first.handled && first.effects == [.updateMarkedText, .showPanel] && composer.phase == .drafting, "\(first.effects)")
+        #expect(composer.draft == composer.commandTrigger + letters && !composer.engineState.isComposing, "\(composer.draft)")
+        let second = composer.handleKeyDown(enter)
+        #expect(second.handled && composer.phase != .drafting, "\(second.effects)")
+    }
+
     static func host(layout: CandidateArrangement, dictionary: EnglishDictionary) throws -> FakeHost {
         var config = Config.default
         config.candidateLayout = layout

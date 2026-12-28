@@ -207,7 +207,10 @@ extension CandidatePanel {
 
     private func placement(of view: CandidateView, at anchor: NSRect) -> (frame: NSRect, side: Side) {
         let size = view.contentSize
-        let kept = placed.flatMap { Self.onTheSameLine($0.anchor, anchor) ? $0.side : nil }
+        let kept = placed.flatMap { placed in
+            let turnsToWords = view.model.picksWords && !placed.picksWords
+            return !turnsToWords && Self.onTheSameLine(placed.anchor, anchor) ? placed.side : nil
+        }
         let (origin, side) = Self.placement(for: size, anchor: anchor, textInset: view.textInset, keeping: kept)
         return (NSRect(origin: origin, size: size), side)
     }

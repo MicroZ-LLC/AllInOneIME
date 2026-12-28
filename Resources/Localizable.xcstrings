@@ -24712,49 +24712,49 @@
         }
       }
     },
-    "Kept on this Mac only, never synced, and never what you type: only apps, inputs, counts, models, command names and whether you space Chinese and English. What you forget can be learned again." : {
-      "comment" : "只存在这台 Mac 上，不同步，也不存你打的字：只有 App、输入、次数、模型、命令名和中英文之间加不加空格。忘掉的以后还会再学。",
+    "Kept on this Mac only, never synced: only apps, inputs, counts, models, command names, whether you space Chinese and English, and letters such as xswl that you put in as typed, with how often in a row and when; nothing else you type. Letters you remove from the candidates stay here too, so as not to come up again, until you forget them. What you forget can be learned again." : {
+      "comment" : "只存在这台 Mac 上，不同步：只有 App、输入、次数、模型、命令名、中英文之间加不加空格，和你原样上屏的 xswl 这样的字母（连续几次、什么时候）；不存你打的别的字。你从候选里删掉的字母也留在这里，免得再出现，直到你忘掉它们。忘掉的以后还会再学。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur auf diesem Mac gespeichert, nie synchronisiert und nie, was du tippst: nur Apps, Eingaben, Zählungen, Modelle, Befehlsnamen und ob du zwischen Chinesisch und Englisch Leerzeichen setzt. Was du vergisst, kann wieder gelernt werden."
+            "value" : "Nur auf diesem Mac gespeichert, nie synchronisiert: nur Apps, Eingaben, Zählungen, Modelle, Befehlsnamen, ob du zwischen Chinesisch und Englisch Leerzeichen setzt, und Buchstaben wie xswl, die du unverändert einfügst, mit wie oft in Folge und wann; sonst nichts, was du tippst. Buchstaben, die du aus den Kandidaten entfernst, bleiben auch hier, damit sie nicht wieder erscheinen, bis du sie vergisst. Was du vergisst, kann wieder gelernt werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se guarda solo en este Mac, nunca se sincroniza y nunca guarda lo que escribes: solo apps, entradas, recuentos, modelos, nombres de comandos y si separas el chino del inglés. Lo que olvides puede volver a aprenderse."
+            "value" : "Se guarda solo en este Mac y nunca se sincroniza: solo apps, entradas, recuentos, modelos, nombres de comandos, si separas el chino del inglés y las letras como xswl que insertas tal cual, con cuántas veces seguidas y cuándo; nada más de lo que escribes. Las letras que quitas de los candidatos también se quedan aquí, para que no vuelvan a aparecer, hasta que las olvides. Lo que olvides puede volver a aprenderse."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conservé sur ce Mac uniquement, jamais synchronisé, et jamais ce que vous tapez : seulement des apps, des saisies, des décomptes, des modèles, des noms de commandes et le fait de mettre ou non des espaces entre chinois et anglais. Ce que vous oubliez peut être appris à nouveau."
+            "value" : "Conservé sur ce Mac uniquement, jamais synchronisé : seulement des apps, des saisies, des décomptes, des modèles, des noms de commandes, le fait de mettre ou non des espaces entre chinois et anglais, et les lettres comme xswl que vous insérez telles quelles, avec combien de fois de suite et quand ; rien d’autre de ce que vous tapez. Les lettres que vous retirez des candidats restent aussi ici, pour ne plus apparaître, jusqu’à ce que vous les oubliiez. Ce que vous oubliez peut être appris à nouveau."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacだけに保存され、同期されず、入力した文字も保存しません：保存するのはApp、入力、回数、モデル、コマンド名、中国語と英語の間にスペースを入れるかどうかだけです。忘れたものはまた学習されることがあります。"
+            "value" : "このMacだけに保存され、同期されません：保存するのはApp、入力、回数、モデル、コマンド名、中国語と英語の間にスペースを入れるかどうか、そのまま確定したxswlのような文字列（続けて何回か、いつか）だけで、ほかに入力した文字は保存しません。候補から削除した文字列も、また出てこないように、忘れるまでここに残ります。忘れたものはまた学習されることがあります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 Mac에만 보관되고 동기화되지 않으며, 입력한 내용은 저장하지 않습니다. 앱, 입력, 횟수, 모델, 명령 이름, 중국어와 영어 사이에 공백을 넣는지만 저장합니다. 잊은 내용은 다시 학습될 수 있습니다."
+            "value" : "이 Mac에만 보관되고 동기화되지 않습니다. 앱, 입력, 횟수, 모델, 명령 이름, 중국어와 영어 사이에 공백을 넣는지, 그리고 그대로 넣은 xswl 같은 글자(연속 횟수와 시각)만 저장하며, 그 밖에 입력한 내용은 저장하지 않습니다. 후보에서 삭제한 글자도 다시 나오지 않도록 잊을 때까지 여기에 남습니다. 잊은 내용은 다시 학습될 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fica só neste Mac, nunca é sincronizado e nunca guarda o que você digita: só apps, entradas, contagens, modelos, nomes de comandos e se você separa chinês e inglês. O que você esquecer pode ser aprendido de novo."
+            "value" : "Fica só neste Mac e nunca é sincronizado: só apps, entradas, contagens, modelos, nomes de comandos, se você separa chinês e inglês e as letras como xswl que você insere como digitou, com quantas vezes seguidas e quando; nada mais do que você digita. As letras que você remove dos candidatos também ficam aqui, para não aparecerem de novo, até você esquecê-las. O que você esquecer pode ser aprendido de novo."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只存在這台 Mac 上，不同步，也不存你打的字：只有 App、輸入、次數、模型、命令名稱和中英文之間加不加空格。忘掉的以後還會再學。"
+            "value" : "只存在這台 Mac 上，不同步：只有 App、輸入、次數、模型、命令名稱、中英文之間加不加空格，和你原樣上屏的 xswl 這樣的字母（連續幾次、什麼時候）；不存你打的別的字。你從候選裡刪掉的字母也留在這裡，免得再出現，直到你忘掉它們。忘掉的以後還會再學。"
           }
         }
       }
@@ -31106,6 +31106,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不會自動更新：每天檢查一次，新提交在這裡提示；「更新」只做快轉，不執行 hook。"
+          }
+        }
+      }
+    },
+    "Nothing was put in; the selected text is still there. Try again." : {
+      "comment" : "没有放进去，选中的文字还在。请再试一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts eingefügt; der ausgewählte Text ist noch da. Versuche es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se insertó nada; el texto seleccionado sigue ahí. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été inséré ; le texte sélectionné est toujours là. Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も入力されませんでした。選択したテキストはそのままです。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아무것도 넣지 않았습니다. 선택한 텍스트는 그대로 있습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi inserido; o texto selecionado continua lá. Tente de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有放進去，選取的文字還在。請再試一次。"
           }
         }
       }

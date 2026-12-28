@@ -102,10 +102,27 @@ struct SelectionReplacedInAPageTests {
         #expect(try #require(Int(report["reads"] ?? "")) < 60, "each call waits for the app on the main thread: \(report)")
     }
 
-    @Test func aRowPutInByAKeyKeepsASelectionACodeEditorDoesNotTell() throws {
-        let report = try ControllerOffMainChild.run("replace-untoldrow")
+    @Test(arguments: [("row", "ok woxiangchifantwo wordsx then"), ("character", "ok woxiangchifan?x then"), ("typed", "ok woxiangchifantwo wordsx then"),
+                      ("caret", "ok woxiangchifan()x then")])
+    func whatIsPutInKeepsASelectionACodeEditorDoesNotTell(_ way: String, _ typedOn: String) throws {
+        let report = try ControllerOffMainChild.run("replace-put-\(way)")
         #expect(report["composing"] == "true", "\(report)")
-        #expect(report["text"] == "ok woxiangchifantwo words then", "\(report)")
+        #expect(report["typedOn"] == typedOn, "the selected text is gone: \(report)")
+    }
+
+    @Test(arguments: [("stays", "1", "true"), ("clicked", "1", "true"), ("appleft", "1", "true"), ("fieldleft", "1", "false")])
+    func nothingIsPutInOverASelectionThatStaysOrInAnotherPlace(_ way: String, _ presses: String, _ isTold: String) throws {
+        let report = try ControllerOffMainChild.run("replace-put-\(way)")
+        #expect(report["text"] == "ok woxiangchifan then", "\(report)")
+        #expect(report["presses"] == presses, "\(report)")
+        #expect(report["told"] == isTold, "\(report)")
+    }
+
+    @Test(arguments: ["gone", "terminal"])
+    func rightIsNotPressedWithoutASelectionOrInATerminal(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("replace-put-\(way)")
+        #expect(report["presses"] == "0", "\(report)")
+        #expect(report["text"]?.contains("two words") == true, "\(report)")
     }
 
     @Test func aSnippetsCaretMarkIsLeftToItsOwnMove() throws {
@@ -180,7 +197,7 @@ enum SelectionReplacedHarness {
         var text: String
         var selection: NSRange
         var selectsWhatItsRangeTook: Bool { ["com.google.Chrome", "com.tinyspeck.slackmacgap", "com.microsoft.VSCode"].contains(app) }
-        var marksOverItsSelection: Bool { app == "com.microsoft.VSCode" }
+        var putsOverItsSelection: Bool { app == "com.microsoft.VSCode" }
         var tellsItsText = true
         var marked: NSRange?
         var undoSteps = 0
@@ -200,7 +217,7 @@ enum SelectionReplacedHarness {
 
         func insertText(_ string: Any!, replacementRange: NSRange) {
             let inserted = (string as? NSAttributedString)?.string ?? string as? String ?? ""
-            let asked = replacementRange.location != NSNotFound
+            let asked = replacementRange.location != NSNotFound && !putsOverItsSelection
             let range = asked ? held(replacementRange) : marked ?? selection
             let typed = marked == nil
             undoSteps = typed ? inserted.split(separator: " ").count : 1
@@ -236,7 +253,10 @@ enum SelectionReplacedHarness {
             return NSRange(location: told(range.location), length: told(NSMaxRange(range)) - told(range.location))
         }
         func held(_ told: NSRange) -> NSRange {
-            guard app == "com.tinyspeck.slackmacgap" else { return told }
+            guard app == "com.tinyspeck.slackmacgap" else {
+                let start = min(told.location, length16)
+                return NSRange(location: start, length: min(told.length, length16 - start))
+            }
             let places = (0...length16).map { toldToTheInputMethod(NSRange(location: $0, length: 0)).location }
             let start = places.lastIndex { $0 <= told.location } ?? 0, end = places.firstIndex { $0 >= NSMaxRange(told) } ?? length16
             return NSRange(location: start, length: max(0, end - start))
@@ -248,7 +268,7 @@ enum SelectionReplacedHarness {
         func location(told offset: Int) -> Int? { (0...length16).last { toldOffset(of: $0) == offset } }
         func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
             let marking = (string as? NSAttributedString)?.string ?? string as? String ?? ""
-            let asked = replacementRange.location != NSNotFound && !marksOverItsSelection
+            let asked = replacementRange.location != NSNotFound && !putsOverItsSelection
             let range = asked ? held(replacementRange) : marked ?? selection
             let length = (marking as NSString).length
             if length == 0, takesCaretFromEmptyMark, asked { selection = NSRange(location: replacementRange.location, length: 0) }
@@ -290,6 +310,23 @@ enum SelectionReplacedHarness {
         }
     }
 
+    @MainActor protocol PressRightMissing: AnyObject {}
+    extension PressRightMissing {
+        static var pressRight: @MainActor () -> Void {
+            get { {} }
+            set {}
+        }
+        static var isInPageTerminal: @Sendable (_ app: String?) -> Bool {
+            get { { _ in false } }
+            set {}
+        }
+        static var watchClicks: @MainActor (_ clicked: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
+            get { { _ in {} } }
+            set {}
+        }
+    }
+    extension AllInOneIMEInputController: PressRightMissing {}
+
     @MainActor
     enum ReplaceRound {
         static let slack = "com.tinyspeck.slackmacgap"
@@ -301,7 +338,7 @@ enum SelectionReplacedHarness {
             OffMain.controller.chromiumApp = { $0 != "com.apple.TextEdit" }
             if let app = after("untold-", name) { return untold(app) }
             if name == "manylines" { return lines(slack, marking: false, (1...60).map { "line \($0)" }.joined(separator: "\n"), before: "") }
-            if name == "untoldrow" { return untold("com.microsoft.VSCode", thenPutting: "two words") }
+            if let way = after("put-", name) { return untold("com.microsoft.VSCode", thenPutting: way) }
             if name == "starting" { return starting() }
             if let before = after("history-", name) { return history(before) }
             if name == "line" { return line() }
@@ -501,7 +538,53 @@ enum SelectionReplacedHarness {
             SelectingField(app: app, text: "ok woxiangchifan then", selection: NSRange(location: 3, length: 13))
         }
 
-        static func untold(_ app: String, thenPutting row: String? = nil) {
+        static var presses = 0, isInFront = true
+        static var click: (@MainActor () -> Void)?
+
+        static func collapse(_ field: SelectingField) {
+            field.selection = NSRange(location: NSMaxRange(field.selection), length: 0)
+        }
+
+        static func put(_ way: String, in field: SelectingField) {
+            nonisolated(unsafe) let field = field
+            let controller = OffMain.controller!
+            controller.keysReachField = { _ in isInFront }
+            controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 2_000_000) }
+            controller.typeOutRandom = { 0.99 }
+            AllInOneIMEInputController.isInPageTerminal = { _ in way == "terminal" }
+            AllInOneIMEInputController.watchClicks = { clicked in
+                click = clicked
+                return {}
+            }
+            AllInOneIMEInputController.pressRight = {
+                presses += 1
+                switch way {
+                case "stays": return
+                case "clicked": click?()
+                case "appleft": isInFront = false
+                case "fieldleft": controller.deactivateServer(field)
+                default: break
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { collapse(field) }
+            }
+            switch way {
+            case "character": controller.apply([.commit("?")], client: field)
+            case "typed": controller.apply([.typeOut("two words")], client: field)
+            case "caret": controller.apply([.commit("()"), .moveCaret(back: 1, after: "()")], client: field)
+            default: controller.apply([.commit("two words")], client: field)
+            }
+            if way == "gone" { collapse(field) }
+            OffMain.pump(way == "stays" ? 2.5 : 1)
+            OffMain.say("presses", presses)
+            OffMain.say("told", controller.notice != nil)
+            guard !["stays", "clicked", "appleft", "fieldleft"].contains(way) else { return }
+            let text = field.text
+            field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+            OffMain.say("typedOn", field.text)
+            field.text = text
+        }
+
+        static func untold(_ app: String, thenPutting way: String? = nil) {
             let field = field(app)
             field.tellsItsText = false
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: ProcessInfo.processInfo.systemUptime,
@@ -509,10 +592,7 @@ enum SelectionReplacedHarness {
             _ = OffMain.controller.handle(key, client: field)
             OffMain.pump(0.5)
             OffMain.say("composing", OffMain.controller.composer.isComposing)
-            if let row {
-                _ = OffMain.controller.commitText(row, marking: true, pastedOver: false, in: field)
-                OffMain.pump(0.5)
-            }
+            if let way { put(way, in: field) }
             OffMain.say("text", field.text)
         }
     }
