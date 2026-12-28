@@ -20,8 +20,8 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
     }
 
     public func goOn() -> Bool {
-        guard let port, CFMachPortIsValid(port) else { return false }
-        state.withLock { $0.hold(at: ProcessInfo.processInfo.systemUptime) }
+        guard let port, CFMachPortIsValid(port),
+              state.withLock({ $0.hold(at: ProcessInfo.processInfo.systemUptime) }) else { return false }
         if !CGEvent.tapIsEnabled(tap: port) { CGEvent.tapEnable(tap: port, enable: true) }
         return CGEvent.tapIsEnabled(tap: port)
     }
@@ -55,21 +55,11 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         let thread = Thread { [self] in
             CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
             loopLock.withLock { loop = CFRunLoopGetCurrent() }
-            let watch = Timer(timeInterval: 1, repeats: true) { [self] _ in watchOver() }
-            RunLoop.current.add(watch, forMode: .common)
             CFRunLoopRun()
-            watch.invalidate()
         }
         thread.name = "com.allinoneime.keyboard-lock"
         thread.qualityOfService = .userInteractive
         thread.start()
-    }
-
-    private func watchOver() {
-        if port.map(CFMachPortIsValid) != true { CFRunLoopStop(CFRunLoopGetCurrent()) }
-        guard state.withLock({ $0.foundHungByCheck() }) else { return }
-        fieldLog.fault("keyboard lock: the main thread hangs, ending the app so that its shield goes away")
-        abort()
     }
 
     fileprivate func passes(_ type: CGEventType, _ event: CGEvent) -> Bool {

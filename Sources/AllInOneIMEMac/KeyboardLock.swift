@@ -19,14 +19,17 @@ public final class KeyboardLock: ObservableObject {
         public var allowsAccessibility: @MainActor () -> Bool
         public var guardsPassword: @MainActor () -> Bool
         public var holdKeys: @MainActor () -> (any KeyHold)?
+        public var watchForHangs: @MainActor () -> any HangWatching
         public var capsLockIsOn: @MainActor () -> Bool
         public var setCapsLock: @MainActor (Bool) -> Void
         public var uptime: @MainActor () -> TimeInterval
 
         public init(allowsAccessibility: @escaping @MainActor () -> Bool, guardsPassword: @escaping @MainActor () -> Bool,
-                    holdKeys: @escaping @MainActor () -> (any KeyHold)?, capsLockIsOn: @escaping @MainActor () -> Bool,
-                    setCapsLock: @escaping @MainActor (Bool) -> Void, uptime: @escaping @MainActor () -> TimeInterval) {
-            (self.allowsAccessibility, self.guardsPassword, self.holdKeys) = (allowsAccessibility, guardsPassword, holdKeys)
+                    holdKeys: @escaping @MainActor () -> (any KeyHold)?, watchForHangs: @escaping @MainActor () -> any HangWatching,
+                    capsLockIsOn: @escaping @MainActor () -> Bool, setCapsLock: @escaping @MainActor (Bool) -> Void,
+                    uptime: @escaping @MainActor () -> TimeInterval) {
+            (self.allowsAccessibility, self.guardsPassword) = (allowsAccessibility, guardsPassword)
+            (self.holdKeys, self.watchForHangs) = (holdKeys, watchForHangs)
             (self.capsLockIsOn, self.setCapsLock, self.uptime) = (capsLockIsOn, setCapsLock, uptime)
         }
     }
@@ -44,6 +47,7 @@ public final class KeyboardLock: ObservableObject {
     private var capsLockWasOn = false
     private var timer: Timer?
     private var leaving: LeavingTheMac?
+    private var hangWatch: (any HangWatching)?
 
     public init(mac: Mac) { self.mac = mac }
 
@@ -61,13 +65,15 @@ public final class KeyboardLock: ObservableObject {
     public func unlock() {
         letGo()
         timer?.invalidate()
-        (timer, leaving) = (nil, nil)
+        hangWatch?.end()
+        (timer, leaving, hangWatch) = (nil, nil, nil)
         if stage != .off { stage = .off }
     }
 
     private func watch() {
         guard timer == nil else { return }
         leaving = LeavingTheMac { [weak self] in self?.unlock() }
+        hangWatch = mac.watchForHangs()
         let timer = Timer(timeInterval: Self.checkEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
@@ -76,6 +82,7 @@ public final class KeyboardLock: ObservableObject {
     }
 
     func check() {
+        hangWatch?.mainThreadIsAlive()
         let left = endsAt - mac.uptime()
         guard left > 0 else { return unlock() }
         guard let hold else { return }

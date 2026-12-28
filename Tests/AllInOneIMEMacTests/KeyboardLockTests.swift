@@ -16,14 +16,25 @@ struct KeyboardLockTests {
             func letGo() { letGone += 1 }
         }
 
+        final class Watch: HangWatching {
+            var alive = 0, ended = 0
+            func mainThreadIsAlive() { alive += 1 }
+            func end() { ended += 1 }
+        }
+
         var allowed = true, password = false, opens = true, capsLock = false, now: TimeInterval = 1000
         var holds: [Hold] = []
+        var watches: [Watch] = []
 
         var mac: KeyboardLock.Mac {
             KeyboardLock.Mac(allowsAccessibility: { self.allowed }, guardsPassword: { self.password }, holdKeys: {
                 guard self.opens else { return nil }
                 self.holds.append(Hold())
                 return self.holds.last
+            }, watchForHangs: {
+                let watch = Watch()
+                self.watches.append(watch)
+                return watch
             }, capsLockIsOn: { self.capsLock }, setCapsLock: { self.capsLock = $0 }, uptime: { self.now })
         }
     }
@@ -101,6 +112,20 @@ struct KeyboardLockTests {
         fake.now += 1
         lock.check()
         #expect(lock.stage == .off)
+    }
+
+    @Test(arguments: [true, false])
+    func aHangIsWatchedForAsLongAsTheScreensAreCovered(refused: Bool) throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        fake.password = refused
+        lock.lock()
+        let watch = try #require(fake.watches.first), before = watch.alive
+        lock.check()
+        #expect(watch.alive == before + 1)
+        #expect(watch.ended == 0)
+        lock.unlock()
+        #expect(watch.ended == 1)
+        #expect(fake.watches.count == 1)
     }
 
     @Test func lockingAgainAfterARefusalLocks() {

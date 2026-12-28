@@ -9,9 +9,9 @@ struct KeyboardLockStateTests {
 
     private final class Lock {
         private var state = KeyboardLockState()
-        func hold(at now: TimeInterval) { state.hold(at: now) }
+        @discardableResult
+        func hold(at now: TimeInterval) -> Bool { state.hold(at: now) }
         func letGo() { state.letGo() }
-        func foundHungByCheck() -> Bool { state.foundHungByCheck() }
         func takes(_ key: KeyboardLockState.Key, at now: TimeInterval) -> Bool { state.takes(key, at: now) }
     }
 
@@ -81,20 +81,16 @@ struct KeyboardLockStateTests {
         let limit = KeyboardLockState.heldWithoutNews
         #expect(state.takes(.down(Self.a, repeats: false), at: 100 + limit - 0.1))
         #expect(!state.takes(.down(Self.a, repeats: false), at: 100 + limit))
-        state.hold(at: 100 + limit)
-        #expect(state.takes(.down(Self.a, repeats: false), at: 100 + limit + 1))
     }
 
-    @Test func onlyALockWhoseMainThreadStaysSilentIsFoundHung() {
-        let state = Lock(), checks = KeyboardLockState.silentChecksWhenHung
-        for _ in 0..<checks { #expect(!state.foundHungByCheck()) }
-        state.hold(at: 0)
-        for _ in 1..<checks { #expect(!state.foundHungByCheck()) }
-        state.hold(at: 1000)
-        for _ in 1..<checks { #expect(!state.foundHungByCheck()) }
-        #expect(state.foundHungByCheck())
-        state.letGo()
-        #expect(!state.foundHungByCheck())
+    @Test func aLockThatRanOutIsOverSoThatNoReleaseIsTakenFromAPressTheAppGot() {
+        let state = locked(at: 100), shift = CGEventFlags.maskShift.rawValue
+        #expect(state.takes(.modifier(Self.leftShift, flags: shift), at: 100))
+        #expect(state.hold(at: 104))
+        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 110))
+        #expect(!state.takes(.modifier(Self.leftShift, flags: shift), at: 110))
+        #expect(!state.hold(at: 111))
+        #expect(!state.takes(.modifier(Self.leftShift, flags: 0), at: 111))
     }
 
     @Test func eventsAreReadAsTheirKeys() throws {

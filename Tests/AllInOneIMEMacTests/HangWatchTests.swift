@@ -1,0 +1,34 @@
+import AllInOneIMEMac
+import Foundation
+import os
+import Testing
+
+struct HangWatchTests {
+    private static let interval: TimeInterval = 0.02
+    private static let hang = interval * Double(HangWatch.silentChecksWhenHung) * 5
+
+    @Test func anAppWhoseMainThreadHangsIsEnded() async {
+        await #expect(processExitsWith: .signal(SIGABRT)) {
+            let watch = HangWatch(every: 0.02)
+            Thread.sleep(forTimeInterval: 30)
+            watch.end()
+        }
+    }
+
+    @Test func aHangIsToldOnce() async throws {
+        let told = OSAllocatedUnfairLock(initialState: 0)
+        let watch = HangWatch(every: Self.interval) { told.withLock { $0 += 1 } }
+        for _ in 0..<500 where told.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .seconds(Self.hang))
+        #expect(told.withLock { $0 } == 1)
+        watch.end()
+    }
+
+    @Test func nothingIsToldAfterTheEnd() async throws {
+        let told = OSAllocatedUnfairLock(initialState: 0)
+        let watch = HangWatch(every: Self.interval) { told.withLock { $0 += 1 } }
+        watch.end()
+        try await Task.sleep(for: .seconds(Self.hang))
+        #expect(told.withLock { $0 } == 0)
+    }
+}

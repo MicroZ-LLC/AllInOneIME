@@ -99,7 +99,7 @@ final class KeyboardLockScreen: ObservableObject {
 private extension KeyboardLock.Mac {
     static var live: Self {
         Self(allowsAccessibility: { AXIsProcessTrusted() }, guardsPassword: { SecureInput.isOn }, holdKeys: { KeyboardLockTap.opened() },
-             capsLockIsOn: { CapsLockKey.isOn() }, setCapsLock: { CapsLockKey.setLock($0) },
+             watchForHangs: { HangWatch() }, capsLockIsOn: { CapsLockKey.isOn() }, setCapsLock: { CapsLockKey.setLock($0) },
              uptime: { ProcessInfo.processInfo.systemUptime })
     }
 }
