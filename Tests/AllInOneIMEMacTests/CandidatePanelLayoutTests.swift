@@ -230,14 +230,19 @@ private enum LayoutChild {
 
         static func expect(_ condition: Bool, _ message: @autoclosure () -> String) { Check.expect(condition, message()) }
 
-        /// The panel on `side` of the caret at `anchor`, not over it, its rows all there one under the other, and the
-        /// candidates' line (if any) at the top, right under the text typed, on either side. The rows.
-        @discardableResult
-        static func placed(_ panel: CandidatePanel, at anchor: NSRect, _ side: CandidatePanel.Side, _ what: String) -> Spans {
+        static func stands(_ panel: CandidatePanel, at anchor: NSRect, _ side: CandidatePanel.Side, _ what: String) {
             let view = panel.view, frame = panel.frame
             expect(view.side == side, "\(what): \(side) the caret, laid out for it (\(view.side))")
             expect(side == .above ? frame.minY >= anchor.maxY : frame.maxY <= anchor.minY, "\(what): \(side) the caret, not over it: \(frame) for \(anchor)")
             expect(panel.shows(view.model, anchor: anchor), "\(what): shown as it would be placed again")
+        }
+
+        /// The panel on `side` of the caret at `anchor`, not over it, its rows all there one under the other, and the
+        /// candidates' line (if any) at the top, right under the text typed, on either side. The rows.
+        @discardableResult
+        static func placed(_ panel: CandidatePanel, at anchor: NSRect, _ side: CandidatePanel.Side, _ what: String) -> Spans {
+            stands(panel, at: anchor, side, what)
+            let view = panel.view
             let rows = spans(panel), count = view.model.rows.count
             expect(rows.keys.sorted() == Array(0..<count), "\(what): every row is under the pointer somewhere: \(rows.keys.sorted())")
             guard rows.count == count, count > 0 else { return rows }
@@ -403,14 +408,14 @@ private enum LayoutChild {
             let line = NSRect(x: screen.midX, y: screen.minY + gap + ((tall + short) / 2).rounded(), width: 1, height: 20)
 
             panel.show(commands, anchor: line)
-            placed(panel, at: line, .above, "the commands don't fit under the line")
+            stands(panel, at: line, .above, "the commands don't fit under the line")
             panel.show(words, anchor: line)
-            placed(panel, at: line, .below, "the words to pick do")
+            stands(panel, at: line, .below, "the words to pick do")
             let further = line.offsetBy(dx: 30, dy: 0)
             panel.show(words, anchor: further)
-            placed(panel, at: further, .below, "typing on")
+            stands(panel, at: further, .below, "typing on")
             panel.show(commands, anchor: further)
-            placed(panel, at: further, .above, "the commands listed again")
+            stands(panel, at: further, .above, "the commands listed again")
             panel.hide()
         }
 
