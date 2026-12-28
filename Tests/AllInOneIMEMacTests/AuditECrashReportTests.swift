@@ -95,6 +95,13 @@ struct AuditECrashReportTests {
         #expect(CrashReports.frame(frame, images: ["AllInOneIME"], isReturn: true) == "AllInOneIME offset:0x1233")
     }
 
+    @Test(arguments: [Int.min, -1, 0]) func aFrameWithAnImpossiblePlaceIsReadWithoutACrash(offset: Int) {
+        let frame: [String: Any] = ["imageOffset": offset, "imageIndex": 0]
+        for isReturn in [false, true] {
+            #expect(CrashReports.frame(frame, images: ["AllInOneIME"], isReturn: isReturn) == "AllInOneIME offset:0x0")
+        }
+    }
+
     @Test func aRunningBuildHasItsUUID() throws {
         let uuid = try #require(RunningBuild.uuid)
         #expect(uuid.uuidString != "00000000-0000-0000-0000-000000000000")

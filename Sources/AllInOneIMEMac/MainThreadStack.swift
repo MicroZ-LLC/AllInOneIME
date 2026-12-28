@@ -71,7 +71,7 @@ public struct MainThreadStack: Sendable {
             let call = index > 0 || areAllReturns ? address &- 1 : address
             var info = Dl_info()
             guard dladdr(UnsafeRawPointer(bitPattern: call), &info) != 0 else { return String(format: "0x%lx", address) }
-            let image = info.dli_fname.map { URL(fileURLWithPath: String(cString: $0)).lastPathComponent } ?? "?"
+            let image = info.dli_fname.map { (String(cString: $0) as NSString).lastPathComponent } ?? "?"
             let offset = call &- UInt(bitPattern: info.dli_fbase)
             guard let start = info.dli_saddr, start != info.dli_fbase, let name = info.dli_sname else {
                 return UnnamedFrame.text(image: image, offset: Int(bitPattern: offset))

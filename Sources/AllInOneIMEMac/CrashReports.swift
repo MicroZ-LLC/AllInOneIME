@@ -77,7 +77,8 @@ public enum CrashReports {
         if let symbol = (frame["symbol"] as? String).flatMap(identifier) {
             return "\(image) \(symbol) + \(frame["symbolLocation"] as? Int ?? 0)"
         }
-        return UnnamedFrame.text(image: image, offset: max(0, (frame["imageOffset"] as? Int ?? 0) - (isReturn ? 1 : 0)))
+        let offset = max(frame["imageOffset"] as? Int ?? 0, 0)
+        return UnnamedFrame.text(image: image, offset: isReturn ? max(offset, 1) - 1 : offset)
     }
 
     static func identifier(_ symbol: String) -> String? {
