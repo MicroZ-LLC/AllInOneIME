@@ -108,9 +108,7 @@ struct InputLinkRow: View {
     static func value(_ input: Input, _ config: Config) -> String {
         if let note = note(input, config) { return note }
         switch input {
-        case .language(.french):
-            let layout = config.keyboardLayout(for: .french)
-            return KeyboardLayouts.latin.first { $0.id == layout }?.name ?? "é è ç"
+        case .language(.french): return "é è ç"
         case .language(.korean): return "g k s → 한"
         case .language(.hindi): return "namaste → नमस्ते"
         default: return ""
