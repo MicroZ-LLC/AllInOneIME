@@ -24,6 +24,9 @@ These features do not depend on the app in front:
   `@open`, `@note`, `@reminder`, a sum (`@3*7`), an address, your own commands, snippets and script extensions.
 - Pinyin after `@` typed as in normal typing, `⏎` putting its letters in as typed, and the commands listed after a pause:
   by design in every app. Tested with the panel alone, not by typing in installed apps.
+- Letters put in as typed (`xswl`) that come up among the pinyin candidates: by design in every app but terminals, remote
+  desktops, password managers and apps with No AI, never in a password field, and only with Accessibility allowed. Tested
+  with librime alone, not by typing in installed apps.
 - Hangul after `@` and in follow-ups with Korean input, and Korean and Japanese times in `@reminder`: tested in TextEdit in a
   trial build, by design in other apps.
 - Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and

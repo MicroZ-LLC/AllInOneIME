@@ -47,8 +47,9 @@ extension RimeEngineTests {
         let word = try #require(after.candidates.dropFirst().first).text
         #expect(word == before.candidates[2].text)
         host.press(FakeHost.space)
-        #expect(host.composer.engineState.isComposing || host.document == word, "\(host.document)")
-        host.press(FakeHost.escape)
+        let rest = host.composer.engineState
+        #expect(rest.isComposing ? rest.preedit.hasPrefix(word) : host.document == word, "\(rest.preedit) \(host.document)")
+        for _ in 0..<3 where host.composer.engineState.isComposing { host.press(FakeHost.escape) }
         #expect(!LettersTyped.shown(letters, host).contains(letters))
     }
 
