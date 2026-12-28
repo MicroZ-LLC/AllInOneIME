@@ -8,7 +8,7 @@ struct CandidatePanelLayoutTests {
         try LayoutChild.run("below")
     }
 
-    @Test func aboveTheCaretTheRowsAreOnTopAndThePinyinCandidatesUnderThem() throws {
+    @Test func aboveTheCaretThePinyinCandidatesAreOnTopAndTheRowsUnderThemToo() throws {
         try LayoutChild.run("above")
     }
 
@@ -811,6 +811,21 @@ private enum LayoutChild {
                    "no taller than a short screen: \(view.contentSize)")
             let last = view.rowFrame(2) ?? .zero
             expect(last.maxY <= view.footerY && last.minY >= (view.headerFrame?.maxY ?? 0), "the highlighted row in view: \(last)")
+            shortWithCandidates()
+        }
+
+        static func shortWithCandidates() {
+            for side in [CandidatePanel.Side.below, .above] {
+                let view = CandidateView()
+                var model = long(3, highlighted: 2)
+                model.candidates = composing.candidates
+                view.model = model
+                view.side = side
+                let line = view.candidatesFrame, pills = view.pills.map(\.frame)
+                view.screenHeight = 300
+                expect(view.overflow > 0 && line != nil && !pills.isEmpty, "\(side): the rows scroll under the candidates' line")
+                expect(view.candidatesFrame == line && view.pills.map(\.frame) == pills, "\(side): the line stays on top: \(view.pills.map(\.frame)) / \(pills)")
+            }
         }
     }
 

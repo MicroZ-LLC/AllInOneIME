@@ -1027,10 +1027,6 @@ extension CandidateView {
         }
         skeletons = skeletons.map { ($0.frame.offsetBy(dx: 0, dy: -shift), $0.keycap?.offsetBy(dx: 0, dy: -shift), $0.bar.offsetBy(dx: 0, dy: -shift)) }
         statusFrame?.origin.y -= overflow
-        if side == .above {
-            candidatesFrame?.origin.y -= overflow
-            pills = pills.map { ($0.frame.offsetBy(dx: 0, dy: -overflow), $0.label, $0.text) }
-        }
         footerY -= overflow
     }
 }
