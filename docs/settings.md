@@ -390,7 +390,7 @@ Click AllInOneIME's icon in the menu bar (the ∞-and-cursor mark, without a box
 
 Swipe a row (a note, a reminder or a task) to the left with two fingers to show its Remove button, or all the way to remove it at once; with a mouse, right-click it. Removing only takes it off the panel: the note stays in Notes, the reminder in Reminders (not completed), the task in Claude Code.
 
-The header says how many tasks wait for you and how many run, and has two buttons: the keyboard locks the keyboard while you wipe it (hold the lock in the middle of the screen with the mouse for 3 seconds to unlock; it comes back by itself after 5 minutes, and when the Mac sleeps or the screen locks), and refresh.
+The header says how many tasks wait for you and how many run, and has a refresh button.
 The panel is at most 600 points tall, and never taller than your screen leaves room for under the menu bar and above the Dock; with more than fits, the cards scroll and the header stays where it is.
 It never takes the focus from the app you're typing in: ticking off a reminder or refreshing leaves that app in front; only the Claude tasks' search box, once clicked, takes the keyboard.
 The icon is shown by default; turn it off with "Show in Menu Bar" in Settings → General.

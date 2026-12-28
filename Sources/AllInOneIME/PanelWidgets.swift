@@ -98,25 +98,17 @@ struct FloatingPanelView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityValue(panel.reminderCount)
-            HStack(spacing: 2) {
-                headerButton("keyboard", KeyboardLockText.menuItem) { panel.click { KeyboardLockScreen.shared.lockKeyboard() } }
-                headerButton("arrow.clockwise", tr("刷新", "Refresh")) { panel.refresh() }
+            Button { panel.refresh() } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Circle())
+                    .hoverHighlight(Circle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(tr("刷新", "Refresh"))
         }
         .padding(.leading, 8)
-    }
-
-    private func headerButton(_ symbol: String, _ label: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.panelQuiet)
-                .frame(width: 22, height: 22)
-                .contentShape(Circle())
-                .hoverHighlight(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .help(label)
     }
 
     @ViewBuilder
