@@ -9,15 +9,15 @@ struct KeyboardLockTests {
     @MainActor
     final class FakeMac {
         final class Hold: KeyHold {
-            var goneOn = 0, letGone = 0, works = true, asked = {}
+            var goneOn = 0, letGone = 0, works = true, asked = {}, letsGo = {}
             func goOn() -> Bool {
                 asked()
                 goneOn += 1
                 return works
             }
-            func letGo() -> Bool {
+            func letGo() {
                 letGone += 1
-                return works
+                letsGo()
             }
         }
 
@@ -207,6 +207,23 @@ struct KeyboardLockTests {
         fake.capsLock = !on
         lock.unlock()
         #expect(fake.capsLock == on)
+    }
+
+    @Test(arguments: [true, false])
+    func aCapsLockPressedAsTheKeysComeBackStays(on: Bool) throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        fake.capsLock = on
+        lock.lock()
+        let hold = try #require(fake.holds.first)
+        var restoredBefore: Bool?
+        hold.letsGo = {
+            restoredBefore = fake.capsLock
+            fake.capsLock = !on
+        }
+        fake.capsLock = !on
+        lock.unlock()
+        #expect(restoredBefore == on)
+        #expect(fake.capsLock == !on)
     }
 
     @Test(arguments: [true, false])

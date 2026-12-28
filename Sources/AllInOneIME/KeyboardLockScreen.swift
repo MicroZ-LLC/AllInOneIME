@@ -55,9 +55,10 @@ final class KeyboardLockScreen: ObservableObject {
     private func show(_ next: KeyboardLockCard) {
         closing?.cancel()
         closing = nil
-        let wasShowing = isShowing
+        let before = card
         card = next
-        guard !wasShowing else { return keepShowing() }
+        if before == .opening { cover() }
+        guard before == nil else { return keepShowing() }
         CandidatePanel.unhideAppIfHidden()
         cover()
         screenChange = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,

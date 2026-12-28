@@ -110,13 +110,12 @@ public final class KeyboardLock: ObservableObject {
     }
 
     private func letGo(andSay next: Stage) {
-        _ = hold?.goOn()
+        let holdsKeys = hold?.goOn() ?? false
         tellHangWatch()
         stage = next
-        guard let hold else { return }
-        self.hold = nil
-        let heldToTheEnd = hold.letGo()
-        if heldToTheEnd, mac.capsLockIsOn() != capsLockWasOn { mac.setCapsLock(capsLockWasOn) }
+        if holdsKeys, mac.capsLockIsOn() != capsLockWasOn { mac.setCapsLock(capsLockWasOn) }
+        hold?.letGo()
+        hold = nil
     }
 }
 
