@@ -86,7 +86,9 @@ registers the new one.
 Whether an update installs by itself is decided by pure functions in the core's `AutomaticUpdate.swift` (the staged share,
 whether it's quiet, failed attempts, reminders); `AutomaticUpdater` in `AllInOneIMEMac` drives the download and install,
 and `Updates+Automatic.swift` gives it the facts. The manifest's optional `share` (1 to 100) is the percentage of Macs that
-install a version by themselves; without it, all do.
+install a version by themselves; without it, all do. With `betaUpdates` on, `Updater.latest(beta:)` (the core's
+`UpdateChannels.swift`) reads update-beta.json as well and takes the newer of the two; a missing or broken one never holds a
+stable update back. Versions decide, so each beta build has a number of its own, higher than the last.
 
 To try it against a local server: `make update-test`, or `--test-key` with
 `Scripts/build-update-manifest.swift` and `AllInOneIME --install-update --manifest-url http://127.0.0.1:<port>/update-v2.json --key <its public key> --target-dir <folder>`.
