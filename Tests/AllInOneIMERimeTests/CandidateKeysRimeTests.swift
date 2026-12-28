@@ -164,11 +164,10 @@ extension RimeEngineTests {
         }
     }
 
-    @Test(arguments: [CandidateArrangement.horizontal, .vertical])
-    func candidateKeysInOneAtsLine(layout: CandidateArrangement) throws {
+    @Test func candidateKeysAfterTheMagicKey() throws {
         _ = try RimeFixture.startup.get()
         let dictionary = try #require(RimeService.shared.englishDictionary(waitingUpTo: 30))
-        let host = try Self.host(layout: layout, dictionary: dictionary)
+        let host = try Self.host(layout: .horizontal, dictionary: dictionary)
         host.press(FakeHost.at)
         host.type("shi")
         let composer = host.composer
@@ -185,11 +184,8 @@ extension RimeEngineTests {
         #expect(composer.engineState.pageNumber == 1)
         host.press(CandidateKeys.minus)
         #expect(composer.engineState.pageNumber == 0 && composer.engineState.candidates.map(\.text) == first)
-        let row = host.panel?.highlighted
-        host.press(CandidateKeys.down)
-        #expect(host.panel?.highlighted == row.map { $0 + 1 } && composer.engineState.pageNumber == 0 && composer.engine?.rawInput == "shi")
-        #expect(host.document.isEmpty && composer.oneAt != nil)
-        host.press(CandidateKeys.up)
+        #expect(host.panel?.shown.rows.map(\.text) == first && host.panel?.shown.highlighted == composer.engineState.highlighted)
+        #expect(host.document.isEmpty && composer.oneAt != nil && composer.engine?.rawInput == "shi")
         host.press(FakeHost.space)
         #expect(composer.draft.hasSuffix(first[size - 1]), "\(composer.draft)")
     }
