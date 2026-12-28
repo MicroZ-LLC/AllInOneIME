@@ -2,6 +2,11 @@ import AllInOneIMECore
 import AppKit
 
 extension SelfTest {
+    static func testOneAtCommands(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
+        testOneAtList(controller, client)
+        testKeyboardLockCommand(controller, client)
+    }
+
     static func testKeyboardLockCommand(_ controller: AllInOneIMEInputController, _ client: FakeTextClient) {
         let t = controller.composer.commandTrigger
         section("Lock Keyboard after \(t) (nothing is locked)", needs: .composing)
