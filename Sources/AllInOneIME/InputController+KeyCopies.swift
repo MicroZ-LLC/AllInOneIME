@@ -3,19 +3,35 @@ import AllInOneIMEMac
 import AppKit
 import os
 
+private struct TapRefusal {
+    let keyCode: UInt16
+    let timestamp: TimeInterval
+    let at: TimeInterval
+    let by: ObjectIdentifier
+}
+
 extension AllInOneIMEInputController {
     @MainActor static var keyEchoes = KeyEchoes()
+    @MainActor private static var refusedAtTap: [TapRefusal] = []
 
     @MainActor
     func answeredOnce(_ event: NSEvent, _ handle: () -> Bool) -> Bool {
         let key = MacKeyEvents.echoKey(event), now = ProcessInfo.processInfo.systemUptime, tap = atTap
-        if let copy = Self.keyEchoes.original(of: key, now: now, atTap: tap) {
+        if let copy = Self.keyEchoes.original(of: key, now: now, atTap: tap), !refusedByAnother(copy.key) {
             Self.logKeyCopy(key, of: copy.key, late: (now - event.timestamp) * 1000)
             return copy.handled
         }
         let handled = handle()
         Self.keyEchoes.answered(key, now: now, handled: handled, atTap: tap)
+        Self.refusedAtTap.removeAll { now - $0.at > KeyEchoes.window }
+        if tap, !handled { Self.refusedAtTap.append(TapRefusal(keyCode: key.keyCode, timestamp: key.timestamp, at: now, by: ObjectIdentifier(self))) }
         return handled
+    }
+
+    @MainActor
+    private func refusedByAnother(_ key: KeyEchoes.Key) -> Bool {
+        guard let index = Self.refusedAtTap.lastIndex(where: { $0.keyCode == key.keyCode && $0.timestamp == key.timestamp }) else { return false }
+        return Self.refusedAtTap.remove(at: index).by != ObjectIdentifier(self)
     }
 
     private static func logKeyCopy(_ key: KeyEchoes.Key, of first: KeyEchoes.Key, late: Double) {
