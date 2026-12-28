@@ -42,23 +42,12 @@ extension SettingsView {
             }
         }
         CandidateLayoutBlock(model: model) { leave(to: .candidates) }.settingsRow(.candidateLayout, shown: model.spot)
-        AutocompleteBlock(model: model, signIn: AnyView(blockSignIn)) { leave(to: .autocomplete) }
+        AutocompleteBlock(model: model) { leave(to: .autocomplete) }
             .settingsRow(.autocomplete, shown: model.spot)
         if Features.voiceInput {
             VoiceBlock(model: model) { leave(to: .voice) }.settingsRow(.voiceInput, shown: model.spot)
         }
         ClipboardBlock(model: model) { leave(to: .clipboard) }.settingsRow(.clipboardHistory, shown: model.spot)
-    }
-
-    @ViewBuilder private var blockSignIn: some View {
-        let title = tr("登录", "Sign In")
-        if model.accountBusy {
-            ProgressView().controlSize(.small)
-        } else if HostedService.googleEnabled {
-            Menu(title) { signInButtons(choosing: false) }.controlSize(.small)
-        } else {
-            Button(title) { model.signInAtTheSwitch() }.controlSize(.small)
-        }
     }
 
     private var inputNames: String {
@@ -77,15 +66,17 @@ struct BlockSwitch: View {
     let title: String
     @Binding var isOn: Bool
 
-    var body: some View { Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(.small) }
+    var body: some View { Toggle(title, isOn: $isOn).toggleStyle(.settingsSwitch).labelsHidden().controlSize(.small) }
 }
 
 struct BlockNote: View {
     let text: String
     var color = Color.quietText
+    var whole = false
 
     var body: some View {
-        Text(text).font(.system(size: 12)).foregroundStyle(color).lineLimit(2).minimumScaleFactor(0.9).frame(maxWidth: .infinity, alignment: .leading)
+        Text(text).font(.system(size: whole ? 10.5 : 12)).foregroundStyle(color).lineLimit(whole ? nil : 2).minimumScaleFactor(whole ? 1 : 0.9)
+            .fixedSize(horizontal: false, vertical: whole).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -131,23 +122,26 @@ struct CandidateLayoutBlock: View {
 
 struct AutocompleteBlock: View {
     @ObservedObject var model: SettingsModel
-    let signIn: AnyView
     let more: () -> Void
 
     var body: some View {
         let state = model.autocompleteState
         SettingsBlock(symbol: "text.cursor", title: SettingsSpot.autocomplete.title, help: SettingsSpot.autocomplete.help) {
-            BlockSwitch(title: SettingsSpot.autocomplete.title, isOn: Binding(get: { state.on }, set: { model.switchAutocomplete($0) }))
+            BlockSwitch(title: SettingsSpot.autocomplete.title, isOn: Binding(get: { state.on }, set: { turn($0) }))
                 .disabled(!model.canSwitchAutocomplete || !model.canSave)
         } content: {
             if let reason = state.reason {
                 BlockNote(text: reason == .signIn ? tr("要先登录", "Sign in first") : AutocompleteSwitch.words.reason(reason), color: .warningText)
-                if reason == .signIn { signIn.fixedSize() }
+                if reason == .signIn { Button(tr("登录", "Sign In"), action: more).controlSize(.small).fixedSize() }
             } else {
-                BlockNote(text: destination)
+                BlockNote(text: destination, whole: true)
             }
             BlockMore(title: SettingsSpot.autocomplete.title, open: more)
         }
+    }
+
+    private func turn(_ on: Bool) {
+        if on, model.autocompleteState.reason != nil { more() } else { model.switchAutocomplete(on) }
     }
 
     private var destination: String {

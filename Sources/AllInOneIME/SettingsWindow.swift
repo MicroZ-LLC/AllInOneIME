@@ -789,7 +789,8 @@ struct SettingsView: View {
     @ViewBuilder var inputSection: some View {
         BlockSection {
             VStack(alignment: .leading, spacing: 8) {
-                explained(SettingsSpot.inputLanguages.title, UIText.inputLanguagesHelp(model.config))
+                explained(SettingsSpot.inputLanguages.title,
+                          UIText.inputLanguagesHelp(model.config))
                 HStack(spacing: 6) {
                     SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
@@ -1568,7 +1569,7 @@ struct SettingsView: View {
                 Text(m.title + tr("　", "  ") + m.note).tag(m.id)
             }
             Text(tr("自定义…", "Custom…")).tag("custom")
-        }
+        }.settingsRow(.model, shown: model.spot)
         if customModel || !SuggestedModel.all.contains(where: { $0.id == model.config.modelId }) {
             LabeledContent(Self.modelIDTitle) {
                 BlockField(title: Self.modelIDTitle, text: modelIdBinding, prompt: tr("例如 ", "e.g. ") + "us.anthropic.claude-haiku-4-5-20251001-v1:0")
@@ -1578,7 +1579,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 6) {
             AWSProfilePicker(selection: $model.config.awsProfile, names: model.profiles, shownAs: model.profileShownAs, aws: model.aws)
             AWSProfileStatusRow(profile: model.config.awsProfile, aws: model.aws, shownAs: model.profileShownAs, modelSent: model.bedrockModelSent)
-        }
+        }.settingsRow(.awsProfile, shown: model.spot)
         let region = tr("区域", "Region")
         LabeledContent(region) {
             BlockField(title: region, text: regionBinding, prompt: tr("留空用 profile 的区域（\(model.profileRegion)）",
@@ -1597,7 +1598,7 @@ struct SettingsView: View {
                     Text(m.title + tr("　", "  ") + m.note).tag(m.id)
                 }
                 Text(tr("自定义…", "Custom…")).tag("custom")
-            }
+            }.settingsRow(.model, shown: model.spot)
         }
         if suggested.isEmpty || customProviderModel || !suggested.contains(where: { $0.id == settings.model }) {
             LabeledContent(Self.modelIDTitle) {
@@ -1620,7 +1621,7 @@ struct SettingsView: View {
                           save: { model.saveKey($0, for: provider) },
                           remove: model.keySources[provider] == .keychain ? { model.removeKey(provider) } : nil,
                           editing: Binding(get: { editingKey == provider }, set: { editingKey = $0 ? provider : nil }))
-        }
+        }.settingsRow(.apiKey, shown: model.spot)
         if let error = model.keyError { Text(error).foregroundStyle(Color.errorText) }
         let baseURLSet = model.providerSettings(provider).baseURL != nil
         DisclosureGroup(isExpanded: Binding(get: { aiMore.isExpanded(opensByItself: baseURLSet || model.spot == .baseURL) },
@@ -1976,7 +1977,7 @@ extension SettingsView {
                 Text(bundle.title).fontWeight(.medium)
                 Text([bundle.version, bundle.author].compactMap { $0 }.joined(separator: " · ")).font(BlockLayout.note).foregroundStyle(Color.quietText)
                 Spacer()
-                Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.switch)
+                Toggle("", isOn: Binding(get: { on }, set: { model.setEnabled(bundle.name, $0) })).labelsHidden().toggleStyle(.settingsSwitch)
                     .controlSize(.small)
             }
             ForEach(bundle.preferences, id: \.name) { preference in
@@ -2012,7 +2013,7 @@ extension SettingsView {
                 Spacer()
                 Text(traits).font(BlockLayout.note).foregroundStyle(Color.quietText)
                 Toggle("", isOn: Binding(get: { model.isEnabled(command.id) }, set: { model.setEnabled(command.id, $0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
             }
             if let description = command.description {
                 Text(description).font(BlockLayout.note).foregroundStyle(Color.quietText).lineLimit(2).padding(.leading, 28)
@@ -2046,7 +2047,7 @@ private struct PreferenceField: View {
         LabeledContent {
             switch preference.kind {
             case .checkbox:
-                Toggle("", isOn: Binding(get: { value == "true" }, set: { save($0 ? "true" : "false") })).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                Toggle("", isOn: Binding(get: { value == "true" }, set: { save($0 ? "true" : "false") })).labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
             case .dropdown:
                 Picker("", selection: Binding(get: { value }, set: { save($0) })) {
                     ForEach(preference.choices, id: \.value) { Text($0.title).tag($0.value) }

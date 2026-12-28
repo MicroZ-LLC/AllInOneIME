@@ -26,6 +26,7 @@ struct CommandTiles: View {
     let look: (CommandShelf.Tile) -> CommandTileLook
     let focused: Bool
     let compact: Bool
+    var spot: SettingsSpot?
     let choose: (CommandShelf.Tile) -> Void
 
     private var tileSize: CGFloat { compact ? 40 : 48 }
@@ -37,11 +38,25 @@ struct CommandTiles: View {
                   alignment: .leading, spacing: Self.spacing) {
             ForEach(shelf.sections, id: \.heading) { section in part(section) }
         }
+        .id(Self.top)
+    }
+
+    private static let top = "commandTiles.top"
+
+    static func reveal(_ section: CommandShelf.Section, in shelf: CommandShelf, _ proxy: ScrollViewProxy) {
+        if section == shelf.sections.first { return proxy.scrollTo(top, anchor: .top) }
+        if let tile = section.tiles.first { reveal(tile, proxy) }
     }
 
     static func reveal(_ tile: CommandShelf.Tile, _ proxy: ScrollViewProxy) {
         proxy.scrollTo(tile.id)
         DispatchQueue.main.async { proxy.scrollTo(TileUnderHeading(id: tile.id)) }
+    }
+
+    static func section(for spot: SettingsSpot?, in shelf: CommandShelf) -> CommandShelf.Section? {
+        guard let spot, [.customCommands, .plugins].contains(spot) else { return nil }
+        let wanted: [CommandShelf.Heading] = spot == .plugins ? [.available, .plugins, .installed] : [.yours, .mine]
+        return wanted.lazy.compactMap { heading in shelf.sections.first { $0.heading == heading } }.first ?? shelf.sections.first
     }
 
     private func part(_ section: CommandShelf.Section) -> some View {
@@ -50,8 +65,16 @@ struct CommandTiles: View {
                 view(of: tile).background { Color.clear.padding(.top, -Self.headingHeight - Self.spacing).id(TileUnderHeading(id: tile.id)) }
             }
         } header: {
-            Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
+            heading(section).frame(maxWidth: .infinity, minHeight: Self.headingHeight, maxHeight: Self.headingHeight, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private func heading(_ section: CommandShelf.Section) -> some View {
+        let title = Text(section.heading.title).font(.headline).accessibilityAddTraits(.isHeader)
+        if let spot, Self.section(for: spot, in: shelf)?.heading == section.heading {
+            title.settingsRow(spot, shown: spot).padding(.leading, 6)
+        } else {
+            title
         }
     }
 

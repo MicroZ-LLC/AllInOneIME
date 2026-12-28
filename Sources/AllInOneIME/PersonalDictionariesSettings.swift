@@ -194,6 +194,7 @@ struct PersonalDictionariesSection: View {
             }
         } header: {
             SectionTitle(tr("个人词库", "Personal Dictionaries"), icon: CandidateView.Icon(symbol: "character.book.closed", color: .systemTeal))
+                .settingsRow(.personalDictionaries, shown: model.spot)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(tr("副本只留在这台 Mac 上，不同步也不发给 AI；移除词库后，学到的词保留。",

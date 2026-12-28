@@ -30,6 +30,7 @@ struct SettingsSearchInputAliasesTests {
         "french", "français", "francais", "法语", "法文", "法語",
         "korean", "hangul", "한글", "한국어", "韩语", "韩文", "韓語",
         "hindi", "devanagari", "हिन्दी", "हिंदी", "印地语", "印地文", "印地語",
+        "japanese", "nihongo", "日本語", "日语", "日文", "日語", "ローマ字", "ひらがな", "일본어",
     ]
 
     @Test func quickAndSimplifiedCangjieLandOnChineseTyping() throws {

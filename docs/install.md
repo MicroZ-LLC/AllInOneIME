@@ -29,7 +29,7 @@ words and extensions stay, and if anything goes wrong the version you had is put
 most once a day, three times. A copy that the installer didn't put in the usual place never updates itself. A release may
 reach some Macs before others.
 
-To install one right away: Settings → General → Check for Updates, then "Update to <version>". To stop updates installing by
+To install one right away: Settings → General → Software Update → Check for Updates, then "Update to <version>". To stop updates installing by
 themselves, turn off "Install updates automatically" under General → Software Update: then a new version is installed only when you click, and
 a macOS notification reminds you when it's found, again after 3 days, then weekly, until you update or click **Don't Show
 Again** (back on with Restore Default on its row under General). **Update** in the notification installs it as General does, and

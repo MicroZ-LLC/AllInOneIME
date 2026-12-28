@@ -208,7 +208,7 @@ struct ExtensionSourcesSection: View {
                 Text(ExtensionSourceText.trustUpdates)
                 Spacer()
                 Toggle("", isOn: Binding(get: { source.trustUpdates }, set: { model.setTrustUpdates($0, of: source, root: sources.root) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
                     .accessibilityLabel(ExtensionSourceText.trustUpdates(of: source))
             }
             Text(ExtensionSourceText.trustUpdatesHelp).font(.caption).foregroundStyle(Color.quietText)

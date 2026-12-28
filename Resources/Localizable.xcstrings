@@ -1300,7 +1300,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " à lundi ?"
+            "value" : " à lundi ?"
           }
         },
         "ja" : {
@@ -1535,7 +1535,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : ", à vendredi !"
+            "value" : ", à vendredi !"
           }
         },
         "ja" : {
@@ -19150,7 +19150,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque script est une commande @ nommée d’après son fichier (weekly-report.sh → @weeklyreport) ; voir docs/extensions.md."
+            "value" : "Chaque script est une commande @ nommée d’après son fichier (weekly-report.sh → @weeklyreport) ; voir docs/extensions.md."
           }
         },
         "ja" : {
@@ -21897,7 +21897,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez fn et parlez ; relâchez, c’est du texte"
+            "value" : "Maintenez fn et parlez ; relâchez, c’est du texte"
           }
         },
         "ja" : {
@@ -26601,7 +26601,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autres réglages : %@"
+            "value" : "Autres réglages : %@"
           }
         },
         "ja" : {
@@ -27450,7 +27450,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nécessite une touche fn que macOS reçoit ; certains claviers externes ne l’envoient pas. Si une autre app écoute aussi fn (WeChat le fait par défaut), les deux enregistrent : désactivez son raccourci."
+            "value" : "Nécessite une touche fn que macOS reçoit ; certains claviers externes ne l’envoient pas. Si une autre app écoute aussi fn (WeChat le fait par défaut), les deux enregistrent : désactivez son raccourci."
           }
         },
         "ja" : {
@@ -29905,7 +29905,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n’est gardé : le collage n’est pas encore autorisé"
+            "value" : "Rien n’est gardé : le collage n’est pas encore autorisé"
           }
         },
         "ja" : {
@@ -30375,7 +30375,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien d’autre n’est envoyé ; il sert seulement à compter les installations."
+            "value" : "Rien d’autre n’est envoyé ; il sert seulement à compter les installations."
           }
         },
         "ja" : {
@@ -31272,7 +31272,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avec « Ne rien faire », la touche fn (🌐) ne change plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
+            "value" : "Avec « Ne rien faire », la touche fn (🌐) ne change plus de source d’entrée : ⌃Espace le fait (Raccourcis clavier… → Méthodes de saisie → « Sélectionner la source de saisie précédente »)."
           }
         },
         "ja" : {
@@ -33741,7 +33741,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marquez une pause : la suite de la phrase s’affiche en violet après le curseur, Tab l’accepte"
+            "value" : "Marquez une pause : la suite de la phrase s’affiche en violet après le curseur, Tab l’accepte"
           }
         },
         "ja" : {
@@ -43628,7 +43628,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un problème ?"
+            "value" : "Un problème ?"
           }
         },
         "ja" : {

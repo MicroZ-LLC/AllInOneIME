@@ -86,7 +86,7 @@ struct BlockToggle<Label: View>: View {
 
     var body: some View {
         if blocks {
-            BlockRow { label } control: { toggle.labelsHidden().toggleStyle(.switch).controlSize(.small) }
+            BlockRow { label } control: { toggle.labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small) }
         } else {
             toggle
         }

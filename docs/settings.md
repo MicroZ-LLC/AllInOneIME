@@ -115,11 +115,11 @@ had (one you changed since is left as it is, and named).
   even before one is set up, held to the allowed settings and values, with lookups for your apps, AWS profiles and
   language packs. Without it, your provider answers.
 
-**Troubleshoot.** Settings → General → **Troubleshoot…** (Check for problems before 0.6.7, `@doctor` before 0.6.5) checks
+**Troubleshoot.** Settings → General → **Something wrong?** → **Check** (Check for problems before 0.6.7, `@doctor` before 0.6.5) checks
 the setup on this Mac and lists ✗ problems first, then ⚠ warnings, a row each; what is fine is folded under one green
 line ("Everything looks good", or "10 more look good" under the problems), opened by clicking it (a ✓ row each). Under
 it in General, one line says the same ("Everything looks good", "2 things to look at"). The checks run as Settings opens
-or comes back to the front, and as Troubleshoot… opens; they ask for no permission, read no key and call no AI. What
+or comes back to the front, and as Troubleshoot opens; they ask for no permission, read no key and call no AI. What
 they find wrong also shows at the top of the page it's about, as a banner, with a dot by that page in the sidebar: red
 for a problem, orange for a warning. It checks the input method (installed, enabled, in your input sources), the AI
 provider (its key saved or the Bedrock profile's credentials found, never read or shown; Apple Intelligence), the
@@ -217,8 +217,8 @@ something, never naming them.
 
 - **Where an app starts is learned.** Switch the input with Shift before typing anything in a field, to the same input
   in two fields of an app in a row, and that app's text fields start in it from then on; it says so once ("Slack starts
-  in English from now on"). Only such switches count, never one in the middle of typing; Code counts like a language.
-  Learning never changes the default input (the first chip). To change what an app learned, do the same with another
+  in English from now on"), until you type on, and not right after the line about a needless Shift.
+  Only such switches count, never one in the middle of typing; Code counts like a language. Learning never changes the default input (the first chip). To change what an app learned, do the same with another
   input; to forget it, the input menu's This App shows "Starts in English (learned)" with Forget, as does Settings →
   Privacy → Learned…. What is learned stays on this Mac (see [Privacy](privacy.md)).
 - **A needless Shift is told.** When an app starts in another input than the others do (one it learned, or Chinese in
@@ -231,7 +231,7 @@ something, never naming them.
   while it's set: the input it starts in (`inputLanguage`; one the app learned comes first), Always Translate as You
   Type (`translateAlways`), autocomplete always or never (`autocomplete`) and typing out or not (`typeOut`). An app's own
   rewrite styles (`rewriteStyles`) are ignored since 0.7.8: kept in `config.json` as they were, never used or synced
-  (there is one `@improve` prompt now). Settings → General → "Previous per-app settings", there only while an app has one, lists
+  (there is one `@improve` prompt now). Settings → General → Advanced → "Previous per-app settings", there only while an app has one, lists
   them, a row per app, and Remove clears them for that app (its Insert, Off too, and No AI stay). An app set to no
   suggestions in an earlier version (`"suggestions": false`) is under "In these apps", at Off.
   Nothing in `config.json` is renamed or removed by 0.6.7, and these values sync as they did.

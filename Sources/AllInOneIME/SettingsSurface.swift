@@ -9,8 +9,28 @@ extension Color {
 
     static let settingsBase = settings { $0 ? .init(hex: 0x1C1D28) : .init(hex: 0xF3F3F8) }
     static let settingsAccent = settings { $0 ? .init(hex: 0xB3ACF8) : .init(hex: 0x5B50C8) }
-    static let settingsSwitch = settings { $0 ? .init(hex: 0x8176E6) : .init(hex: 0x6A5EDB) }
+    static let settingsSwitch = Color(PanelLight.RGB(hex: 0x8176E6))
     static let settingsGlow = settings { $0 ? .init(hex: 0x968CF5) : .init(hex: 0x8C80F0) }.opacity(0.26)
+}
+
+struct SettingsSwitchStyle: ToggleStyle {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.controlActiveState) private var active
+
+    func makeBody(configuration: Configuration) -> some View {
+        let native = Toggle(configuration).toggleStyle(.switch)
+        if #available(macOS 27, *), contrast != .increased {
+            let dark = scheme == .dark, lit = configuration.isOn && active != .inactive
+            native.tint(Color(PanelLight.RGB(hex: dark ? 0x7068FF : 0x5B50C8))).brightness(lit ? (dark ? 0.25 : 0.26) : 0)
+        } else {
+            native.tint(.settingsSwitch)
+        }
+    }
+}
+
+extension ToggleStyle where Self == SettingsSwitchStyle {
+    static var settingsSwitch: SettingsSwitchStyle { SettingsSwitchStyle() }
 }
 
 struct SettingsGlow: View {
@@ -82,7 +102,8 @@ struct SettingsBlock<Control: View, Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 15)).frame(width: 20).accessibilityHidden(true)
-                Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1).layoutPriority(1)
+                Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    .minimumScaleFactor(0.75).allowsTightening(true).layoutPriority(1)
                 if let help { HelpMark(help: help).padding(.leading, -4) }
                 Spacer(minLength: 4)
                 control
@@ -106,7 +127,8 @@ struct SettingsLinkBlock: View {
     var body: some View {
         Button(action: open) {
             SettingsBlock(symbol: symbol, title: title) {} content: {
-                Text(value).font(.system(size: 16, weight: .medium)).lineLimit(1).truncationMode(.tail)
+                Text(value).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                    .minimumScaleFactor(0.75).allowsTightening(true)
                 Spacer(minLength: 4)
                 BlockChevron()
             }

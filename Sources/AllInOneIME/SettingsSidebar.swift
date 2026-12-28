@@ -152,7 +152,7 @@ struct SettingsSidebarSearch: View {
                 .accessibilityLabel(Self.prompt)
                 .overlay(alignment: .leading) {
                     if sidebar.query.isEmpty, !composing {
-                        Text(Self.prompt).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1)
+                        Text(Self.prompt).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1).minimumScaleFactor(0.75)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
@@ -254,7 +254,7 @@ struct SettingsSidebarRow: View {
     private var named: some View {
         Label {
             HStack {
-                Text(page.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(ink).lineLimit(1).padding(.leading, 4)
+                Text(page.title).font(.system(size: 13.5)).fontWeight(.medium).foregroundStyle(ink).lineLimit(1).padding(.leading, 4)
                 Spacer(minLength: 4)
                 if let worst { dot(worst).padding(.trailing, 5) }
                 if updates > 0 { count.padding(.trailing, 5) }

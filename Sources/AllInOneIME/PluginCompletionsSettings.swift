@@ -210,7 +210,7 @@ struct PluginCompletionsView: View {
                     Button(tr("立即刷新", "Refresh Now")) { model.refreshNow(source, of: plugin) }
                 }
                 Toggle("", isOn: Binding(get: { on }, set: { model.setCompletionSource(source, of: plugin, enabled: $0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
                     .accessibilityLabel(title)
             }
             Group {
@@ -349,7 +349,7 @@ struct ScriptCompletionView: View {
                     Button(tr("立即刷新", "Refresh Now")) { model.refreshNow(source, of: command) }
                 }
                 Toggle("", isOn: Binding(get: { on }, set: { model.setCompletionSource(source, of: command, enabled: $0) }))
-                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    .labelsHidden().toggleStyle(.settingsSwitch).controlSize(.small)
                     .accessibilityLabel(model.config.commandPrefix + command.name + " " + title)
                     .disabled(state.cantTurnOn != nil && !on)
             }

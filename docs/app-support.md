@@ -22,6 +22,8 @@ These features do not depend on the app in front:
 - Typing in every input language (pinyin and the other inputs), candidates, Shift to switch the language.
 - The `@` list and the commands that need no context: `@translate`, `@improve` and `@question` on what you type,
   `@open`, `@note`, `@reminder`, a sum (`@3*7`), an address, your own commands, snippets and script extensions.
+- Hangul after `@` and in follow-ups with Korean input, and Korean and Japanese times in `@reminder`: tested in TextEdit in a
+  trial build, by design in other apps.
 - Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and
   tried once on screen in a trial build, not app by app.
 - Translate as You Type.
@@ -103,7 +105,7 @@ Select text, type `@improve`, `@translate`, `@question` or `@reply`, and the res
 | App | State | Notes |
 |---|---|---|
 | Native AppKit and WebKit apps | By design | The field tells the selection; it is read once Accessibility tells that the field is no password field (needs Accessibility permission). |
-| Chromium browsers, Electron apps | By design | Read with Accessibility just after `@` (needs Accessibility permission). |
+| Chromium browsers, Electron apps | By design | Read with Accessibility just after `@` (needs Accessibility permission). The caret comes after the result (tried on a Mac: Chrome, Slack). VS Code just started doesn't tell its selection: the text is kept, and the commands open without it. |
 | WeChat | By design | WeChat tells no field to Accessibility; the selection is read through the field itself. |
 | Terminals, password managers | No | Never read there (by code). |
 

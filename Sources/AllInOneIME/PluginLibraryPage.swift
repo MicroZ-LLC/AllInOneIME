@@ -45,7 +45,10 @@ struct PluginLibraryPage<Extensions: View>: View {
             if !CommandsShown.forImage.typed.isEmpty { stage.typed = CommandsShown.forImage.typed }
         }
         .onChange(of: model.config) { stage.config = model.config }
-        .onChange(of: model.spot) { if model.spot != nil { query = "" } }
+        .onChange(of: model.spot) { if model.spot != nil { (query, filter) = ("", .all) } }
+        .onChange(of: model.commandsPlace.picked(searching: false)) { _, now in
+            if let now, !contents.shelf.tiles.contains(now) { (query, filter) = ("", .all) }
+        }
         .onChange(of: searching) { if !searching { model.commandsPlace.searchEnded() } }
         .onDisappear { stage.leave() }
         .onExitCommand { query = "" }
@@ -172,7 +175,8 @@ struct PluginLibraryPage<Extensions: View>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    CommandTiles(shelf: contents.shelf, chosen: chosen, look: contents.look, focused: focus == .shelf, compact: compact) { tile in
+                    CommandTiles(shelf: contents.shelf, chosen: chosen, look: contents.look, focused: focus == .shelf, compact: compact,
+                                 spot: model.spot) { tile in
                         choose(tile)
                         focus = .shelf
                         if tile == .add, model.canSave { actions.add() }
@@ -199,13 +203,18 @@ struct PluginLibraryPage<Extensions: View>: View {
                 search(with: press.characters)
                 return .handled
             }
-            .onAppear { reveal(proxy) }
-            .onChange(of: model.commandsPlace.tab) { reveal(proxy) }
+            .onAppear { reveal(proxy, in: contents.shelf) }
+            .onChange(of: model.commandsPlace.tab) { reveal(proxy, in: contents.shelf) }
+            .onChange(of: [model.spot?.rawValue] + contents.shelf.sections.map(\.heading.rawValue)) {
+                if model.spot != nil { reveal(proxy, in: contents.shelf) }
+            }
         }
     }
 
-    private func reveal(_ proxy: ScrollViewProxy) {
-        if let tile = model.commandsPlace.picked(searching: searching) {
+    private func reveal(_ proxy: ScrollViewProxy, in shelf: CommandShelf) {
+        if let section = CommandTiles.section(for: model.spot, in: shelf) {
+            CommandTiles.reveal(section, in: shelf, proxy)
+        } else if let tile = model.commandsPlace.picked(searching: searching) {
             CommandTiles.reveal(tile, proxy)
         }
     }

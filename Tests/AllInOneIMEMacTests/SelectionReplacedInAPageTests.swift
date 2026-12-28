@@ -27,8 +27,8 @@ struct SelectionReplacedInAPageTests {
         #expect(report["selected"] == "我想", "the new selection is gone: \(report)")
     }
 
-    @Test func theSameTextSelectedInAnotherFieldIsLeftAlone() throws {
-        let report = try ControllerOffMainChild.run("replace-left")
+    @Test(arguments: ["left", "left-at-once"]) func theSameTextSelectedInAnotherFieldIsLeftAlone(_ when: String) throws {
+        let report = try ControllerOffMainChild.run("replace-\(when)")
         #expect(report["selected"] == "我想吃饭", "the caret moved in a field the result didn't go into: \(report)")
     }
 
@@ -96,6 +96,12 @@ struct SelectionReplacedInAPageTests {
         #expect(report["text"]?.contains("one") == true, "\(report)")
     }
 
+    @Test func aLongTextIsReadInAFewCallsNotOnePerLine() throws {
+        let report = try ControllerOffMainChild.run("replace-manylines")
+        #expect(report["typedOn"]?.hasSuffix("|line 60x") == true, "\(report)")
+        #expect(try #require(Int(report["reads"] ?? "")) < 60, "each call waits for the app on the main thread: \(report)")
+    }
+
     @Test func aSnippetsCaretMarkIsLeftToItsOwnMove() throws {
         let report = try ControllerOffMainChild.run("replace-caretmark")
         #expect(report["moved"] == "false", "\(report)")
@@ -105,6 +111,17 @@ struct SelectionReplacedInAPageTests {
     @Test func aKeyPressedFirstKeepsTheCaretWhereItIs() throws {
         let report = try ControllerOffMainChild.run("replace-pressed")
         #expect(report["moved"] == "false", "the caret jumped while typing went on: \(report)")
+    }
+
+    @Test func aKeyTheSystemHasNotCountedYetKeepsTheCaretToo() throws {
+        let report = try ControllerOffMainChild.run("replace-typedearly")
+        #expect(report["moved"] == "false", "the caret jumped while typing went on: \(report)")
+    }
+
+    @Test func theKeyThatPutsTheTextInIsNoTypingAfterIt() throws {
+        let report = try ControllerOffMainChild.run("replace-accepted")
+        #expect(report["moved"] == "true", "\(report)")
+        #expect(report["typedOn"] == "ok if a {|    b||}x", "\(report)")
     }
 
     @Test func aSelectionThatMovedMeanwhileIsStillReplacedWhereItWas() throws {
@@ -163,6 +180,7 @@ enum SelectionReplacedHarness {
         var undoSteps = 0
         var takesCaretFromEmptyMark = false
         var linesCommittedOverAMark = false
+        var reads = 0
         var caretMoved = false
         var looksBeforeItSettles = 0
         var isSettling = false
@@ -240,6 +258,7 @@ enum SelectionReplacedHarness {
         }
         func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
+            reads += 1
             let told = textToldToTheInputMethod
             guard tellsItsText, range.location != NSNotFound, NSMaxRange(range) <= (told as NSString).length else { return nil }
             return NSAttributedString(string: (told as NSString).substring(with: range))
@@ -275,6 +294,7 @@ enum SelectionReplacedHarness {
             SecureInput.probe = { nil }
             OffMain.controller.chromiumApp = { $0 != "com.apple.TextEdit" }
             if let app = after("untold-", name) { return untold(app) }
+            if name == "manylines" { return lines(slack, marking: false, (1...60).map { "line \($0)" }.joined(separator: "\n"), before: "") }
             if name == "starting" { return starting() }
             if let before = after("history-", name) { return history(before) }
             if name == "line" { return line() }
@@ -289,13 +309,15 @@ enum SelectionReplacedHarness {
             if name == "editor-bykey" { return overSelection("ok ", " then", byKey: true) }
             if name == "shortlines" { return lines(slack, marking: false, "a\n\na", before: "a") }
             if name == "shortest" { return lines(slack, marking: false, "\na") }
+            if name == "typedearly" { return lines(slack, marking: false, keyRecorded: .afterwards) }
+            if name == "accepted" { return lines(slack, marking: false, keyRecorded: .before) }
             if name == "pressed" { return lines(slack, marking: false, pressed: true) }
             if let app = after("lines-key-", name) { return lines(app, marking: true) }
             if let app = after("lines-click-", name) { return lines(app, marking: false) }
             let byKey = after("bykey-", name)
             let longer = after("longer-", name) ?? byKey
             let moved = name == "moved"
-            let field = field(moved || ["elsewhere", "left"].contains(name) ? "com.google.Chrome" : longer ?? name)
+            let field = field(moved || ["elsewhere", "left", "left-at-once"].contains(name) ? "com.google.Chrome" : longer ?? name)
             tellSelection(of: field)
             if name == "left" { leaveTheFieldAfterTheFirstLook() }
             if moved { field.selection = NSRange(location: 0, length: 0) }
@@ -306,6 +328,7 @@ enum SelectionReplacedHarness {
             } else {
                 OffMain.controller.replaceRange(result, range: 3..<16, in: field, duringKey: true, marking: true)
             }
+            if name == "left-at-once" { OffMain.controller.deactivateServer(field) }
             if name == "elsewhere" { field.selection = NSRange(location: 3, length: 2) }
             OffMain.pump(0.8)
             OffMain.say("replaced", field.text)
@@ -366,19 +389,26 @@ enum SelectionReplacedHarness {
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
         }
 
+        enum KeyRecorded { case before, afterwards }
+
         static func lines(_ app: String, marking: Bool, _ text: String = "if a {\n    b\n\n}", before: String = "ok ",
-                          pressed: Bool = false, looksBeforeItSettles: Int = 0) {
+                          pressed: Bool = false, looksBeforeItSettles: Int = 0, keyRecorded: KeyRecorded? = nil) {
             let field = SelectingField(app: app, text: before, selection: NSRange(location: (before as NSString).length, length: 0))
             let controller = OffMain.controller!
+            let recordedPress = LinesCaret.access.wasPressed
             tellCaret(of: field, pressed: pressed)
+            if keyRecorded != nil { LinesCaret.access.wasPressed = recordedPress }
+            if keyRecorded == .before { RecentInput.shared.seen(.key) }
             if marking, app != "com.apple.TextEdit" {
                 _ = controller.commitText(text, marking: true, pastedOver: false, in: field)
             } else {
                 controller.perform([.commit(text)], client: field)
             }
+            if keyRecorded == .afterwards { RecentInput.shared.seen(.key) }
             field.looksBeforeItSettles = looksBeforeItSettles
             OffMain.pump(0.6)
             OffMain.say("moved", field.caretMoved)
+            OffMain.say("reads", field.reads)
             OffMain.say("linesCommittedOverAMark", field.linesCommittedOverAMark)
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))

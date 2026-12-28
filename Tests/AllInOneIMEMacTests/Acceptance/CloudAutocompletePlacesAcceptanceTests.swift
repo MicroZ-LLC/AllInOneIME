@@ -25,6 +25,11 @@ struct CloudAutocompletePlacesAcceptanceTests {
     static let signInFirst = ["en": "Sign in first", "zh-Hans": "要先登录"]
     static let again = ["en": "Autocomplete now uses AllInOneIME Cloud; turn it on again", "zh-Hans": "续写现在用 AllInOneIME Cloud，请重新打开"]
     static let usedUp = ["en": "Today's suggestions are used up", "zh-Hans": "今天的续写次数用完了"]
+    static let blockSends = [
+        "en": "Each pause sends the text near the caret, and a chat's last messages, to AllInOneIME Cloud",
+        "zh-Hans": "每次停顿把光标附近的文字和聊天里最近几条消息发给 AllInOneIME Cloud",
+    ]
+    static let blockButton = ["en": "Sign In", "zh-Hans": "登录"]
     static let button = ["en": "Sign In…", "zh-Hans": "登录…"]
     static let settingsButton = ["en": "Sign in / Sign up with Email", "zh-Hans": "用邮箱登录 / 注册"]
     static let privacyLine = ["en": "While autocomplete is on, each pause also sends a chat app's last messages, other people's included. Turn this off to stop that.",
@@ -53,6 +58,9 @@ struct CloudAutocompletePlacesAcceptanceTests {
         + [State(name: "off", on: false, available: true)]
     static let all = withAReason + fine
     static let cloudIsTheAI = ["signedOut", "offSignedOut", "notAgreed", "usedUp", "on", "off"]
+    static let changeTheAI = ["en": "Change", "zh-Hans": "更换"]
+    static let testConnection = ["en": ["Test Connection"], "zh-Hans": ["测试连接"]]
+    static let agentsRows = ["en": ["Continue in Terminal", "How to sign in", "Not installed"], "zh-Hans": ["终端里接着聊", "怎么登录", "没装"]]
     static let signOut = ["en": "Sign Out", "zh-Hans": "退出"]
 
     @Test(arguments: languages, all)
@@ -84,18 +92,29 @@ struct CloudAutocompletePlacesAcceptanceTests {
 
     @Test(arguments: languages, all)
     func typingsBlockSaysWhatIsMissingOrElseWhereTheTextGoes(_ language: String, _ state: State) throws {
-        let block = try Self.texts("\(language).\(state.name).block").joined(separator: "\n"), near = try #require(Self.near[language])
-        #expect(block.contains(near) == (state.reason == nil), "\(block)")
+        let texts = try Self.texts("\(language).\(state.name).block"), block = texts.joined(separator: "\n")
+        #expect(block.contains(try #require(Self.blockSends[language])) == (state.reason == nil), "\(block)")
+        #expect(texts.filter { $0 == Self.blockButton[language] }.count == (state.reason == Self.signIn ? 1 : 0), "\(texts)")
+        #expect(!texts.contains(try #require(Self.settingsButton[language])), "the block signs in by itself: \(texts)")
         for (reason, said) in [(Self.signIn, Self.signInFirst), (Self.again, Self.again), (Self.usedUp, Self.usedUp)] {
             #expect(block.contains(try #require(said[language])) == (reason == state.reason), "\(block)")
         }
+    }
+
+    @Test(arguments: languages)
+    func typingsBlockNamesNoMessagesWhereNoneGo(_ language: String) throws {
+        let block = try Self.texts("\(language).onWithoutMessages.block").joined(separator: "\n")
+        #expect(block.contains(try #require(Self.near[language])), "\(block)")
+        #expect(!block.contains(language == "en" ? "messages" : "消息"), "\(block)")
     }
 
     @Test(arguments: languages, all)
     func theAIPagesHaveNothingOfAutocomplete(_ language: String, _ state: State) throws {
         let own = try Self.texts("\(language).\(state.name).ai"), inner = try Self.texts("\(language).\(state.name).connection")
         let ai = own + inner, title = try #require(Self.title[language])
-        #expect(!own.isEmpty && !inner.isEmpty)
+        #expect(own.contains(try #require(Self.changeTheAI[language])), "the AI in use isn't read: \(own)")
+        let rows = try #require((state.name.hasPrefix("cli") ? Self.agentsRows : Self.testConnection)[language])
+        #expect(inner.contains { rows.contains($0) }, "the connection of the AI in use isn't read: \(inner)")
         for text in [Self.near, Self.messages, Self.signIn, Self.again, Self.usedUp] {
             let words = try #require(text[language])
             #expect(!ai.contains { $0.contains(words) }, "AI says \(words): \(ai)")

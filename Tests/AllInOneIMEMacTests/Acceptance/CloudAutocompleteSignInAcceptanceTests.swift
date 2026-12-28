@@ -6,7 +6,7 @@ struct CloudAutocompleteSignInAcceptanceTests {
     static let told: Result<[String: String], Error> = Result {
         let child = try MagicKeyNamed.compile("AllInOneIME", harness: MagicKeyNamedHarness.shared + CloudAutocompleteSignInHarness.swift,
                                               until: "\nlet arguments = Array(CommandLine.arguments.dropFirst())\n")
-        let result = try ReviewUI076Process.run(child, try MagicKeyNamed.arguments([]), repository: MagicKeyNamed.repository, timeout: 400)
+        let result = try ReviewUI076Process.run(child, try MagicKeyNamed.arguments([]), repository: MagicKeyNamed.repository, timeout: 480)
         guard result.status == 0 else {
             let said = result.output.split(separator: "\n").filter { !$0.hasPrefix("KV\t") }.suffix(20).joined(separator: "\n")
             throw MagicKeyNamed.Failure(description: "the child failed (exit \(result.status)):\n\(said)")
@@ -15,6 +15,16 @@ struct CloudAutocompleteSignInAcceptanceTests {
     }
 
     static func value(_ key: String) throws -> String { try #require(try told.get()[key], "the child never told \(key)") }
+
+    static func list(_ key: String) throws -> [String] { try value(key).components(separatedBy: "\u{1E}").filter { !$0.isEmpty } }
+
+    static func saysAllOfTheSignIn(_ page: [String]) {
+        for text in ["Sign in to AllInOneIME to use it", "Each pause sends the text near the caret to AllInOneIME Cloud",
+                     "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included",
+                     "Sign in / Sign up with Email"] {
+            #expect(page.contains { $0.contains(text) }, "Autocomplete's page doesn't say \(text): \(page)")
+        }
+    }
 
     static let switches = ["menuSwitch", "cardSwitch", "settingsSwitch"]
     static let ways = switches + ["menuLine", "cardButton", "settingsButton", "search"]
@@ -70,6 +80,9 @@ struct CloudAutocompleteSignInAcceptanceTests {
         try Self.opens(key)
         #expect(try Self.value(key + ".after.untouched") == "true")
         #expect(try Self.value(key + ".after.said") == "true", "nothing says that it failed")
+        let page = try Self.list(key + ".after.page"), error = try Self.value(key + ".after.error")
+        #expect(!error.isEmpty && page.contains(error), "Autocomplete's page doesn't say \(error): \(page)")
+        Self.saysAllOfTheSignIn(page)
         try Self.staysOff(key + ".after", control: true)
     }
 
@@ -107,6 +120,73 @@ struct CloudAutocompleteSignInAcceptanceTests {
     func u2u3_signingInAgainAtTheAccountDoesNotTurnItOn(_ name: String) throws {
         try Self.opens("signOut.\(name).again")
         try Self.staysOff("signOut.\(name).again.after", control: false)
+    }
+
+    static let help = "What Autocomplete (Beta) does", more = "More settings for Autocomplete (Beta)"
+    static let blocks: [(name: String, reason: String)] = [
+        ("signedOut", "signIn"), ("offSignedOut", "signIn"), ("revoked", "signIn"), ("bedrockSignedOut", "signIn"), ("cliSignedOut", "signIn"),
+        ("notAgreed", "again"), ("bedrockNotAgreed", "again"), ("usedUp", "usedUp"),
+    ]
+
+    static func onlyOpensThePage(_ key: String) throws {
+        #expect(try value(key + ".used") == "true", "\(key): it can't be used")
+        #expect(try value(key + ".went") == "1", "\(key): it doesn't open Autocomplete's page once")
+        #expect(try value(key + ".signIns") == "0 false", "\(key): a sign-in began")
+        #expect(try value(key + ".untouched") == "true", "\(key): the settings changed")
+    }
+
+    @Test(arguments: blocks)
+    func withAReasonNothingOnTypingsBlockSignsInOrTurnsItOn(_ state: (name: String, reason: String)) throws {
+        let key = "block.\(state.name)", buttons = [Self.more] + (state.reason == "signIn" ? ["Sign In"] : [])
+        #expect(try Self.list(key + ".pressables") == (buttons + [Self.help]).sorted(), "all that can be pressed")
+        #expect(try Self.value(key + ".switches") == "1")
+        for button in buttons { try Self.onlyOpensThePage("\(key).press.\(button)") }
+        guard state.reason != "usedUp" else { return }
+        #expect(try Self.value(key + ".switch.before") == "false true")
+        try Self.onlyOpensThePage(key + ".switch")
+        #expect(try Self.value(key + ".switch.again") == "false true")
+    }
+
+    @Test(arguments: blocks)
+    func theAutocompletePageSaysWhatTypingsBlockLeavesOut(_ state: (name: String, reason: String)) throws {
+        let page = try Self.list("block.\(state.name).page")
+        guard state.reason != "signIn" else { return Self.saysAllOfTheSignIn(page) }
+        let reason = state.reason == "again" ? "Autocomplete now uses AllInOneIME Cloud; turn it on again" : "Today's suggestions are used up"
+        for text in [reason, "Each pause sends the text near the caret to AllInOneIME Cloud"] {
+            #expect(page.contains { $0.contains(text) }, "it doesn't say \(text): \(page)")
+        }
+    }
+
+    @Test(arguments: ["Sign In", more])
+    func onTheTypingPageTheBlocksButtonsLeadToTheAutocompletePage(_ button: String) throws {
+        let key = "typing.\(button)"
+        #expect(try Self.value(key + ".before") == "false", "the premise")
+        #expect(try Self.value(key + ".pressed") == "true")
+        #expect(try Self.value(key + ".after") == "true", "Autocomplete's page isn't there")
+        #expect(try Self.value(key + ".signIns") == "0")
+        #expect(try Self.value(key + ".untouched") == "true")
+    }
+
+    @Test(arguments: ["on", "bedrockOn", "cliOn", "appleOn", "usedUp"])
+    func typingsBlockAlwaysTurnsItOff(_ name: String) throws {
+        let key = "blockOff.\(name)"
+        #expect(try Self.value(key + ".before") == "true true", "the premise")
+        #expect(try Self.value(key + ".used") == "true")
+        #expect(try Self.value(key + ".saved") == "false false", "autocomplete, allowed")
+        #expect(try Self.value(key + ".again") == "false true")
+        #expect(try Self.value(key + ".went") == "0")
+        #expect(try Self.value(key + ".signIns") == "0 false")
+    }
+
+    @Test(arguments: ["on", "bedrockOn", "cliOn", "appleOn"])
+    func withNothingWrongTypingsBlockTurnsItOnThere(_ name: String) throws {
+        let key = "blockOn.\(name)"
+        #expect(try Self.value(key + ".before") == "false true", "the premise")
+        #expect(try Self.value(key + ".used") == "true")
+        #expect(try Self.value(key + ".saved") == "true true", "autocomplete, allowed")
+        #expect(try Self.value(key + ".again") == "true true")
+        #expect(try Self.value(key + ".went") == "0")
+        #expect(try Self.value(key + ".signIns") == "0 false")
     }
 
     @Test func u4_usedUpStaysOnAndComesBackByItself() throws {
