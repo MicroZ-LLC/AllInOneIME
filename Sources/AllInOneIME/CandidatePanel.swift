@@ -499,7 +499,7 @@ final class CandidateView: NSView {
     }
 
     var side: CandidatePanel.Side = .below {
-        didSet { if side != oldValue, model.candidates != nil { relayout() } }
+        didSet { if side != oldValue, chatLook != nil, model.candidates != nil { relayout() } }
     }
 
     var screenHeight: CGFloat? {
@@ -630,11 +630,11 @@ final class CandidateView: NSView {
             widest = max(widest, strip.width + p + Metrics.rowInsetX - inset)
             let origin = NSPoint(x: p + Metrics.rowInsetX, y: top + Metrics.rowInsetY)
             candidatesFrame = NSRect(origin: origin, size: NSSize(width: strip.width, height: Metrics.pillHeight + Metrics.stripGap))
-            let dy = origin.y + (side == .below ? 0 : Metrics.stripGap)
+            let dy = origin.y + (stripUnderRows ? Metrics.stripGap : 0)
             pills = strip.pills.map { ($0.frame.offsetBy(dx: origin.x, dy: dy), $0.label, $0.text) }
             return top + Metrics.pillHeight + Metrics.stripGap + 2 * Metrics.rowInsetY
         }
-        if side == .below, chatLook == nil, let strip { y = layoutCandidates(strip, top: y) }
+        if chatLook == nil, let strip { y = layoutCandidates(strip, top: y) }
         headerFrame = nil
         if let header = headerString() {
             let size = Self.measure(header, minHeight: 0)
@@ -669,7 +669,7 @@ final class CandidateView: NSView {
             y += size.height + 2 * Metrics.rowInsetY
         }
         if let field = chatLook?.layoutInput(self, top: y, inset: inset) { (y, widest) = (field.bottom, max(widest, field.width)) }
-        if side == .above || chatLook != nil, let strip { y = layoutCandidates(strip, top: y) }
+        if chatLook != nil, let strip { y = layoutCandidates(strip, top: y) }
 
         var width = horizontal ? max(cellsWidth, widest > 0 ? inset + widest + Metrics.rowInsetX + p : 0)
             : max(compact ? 0 : Metrics.minWidth, inset + widest + Metrics.rowInsetX + p, model.rows.isEmpty && model.isWaiting && model.numberedRowsComing ? textInset + Metrics.maxTextWidth + Metrics.rowInsetX + p : 0)
@@ -1027,10 +1027,6 @@ extension CandidateView {
         }
         skeletons = skeletons.map { ($0.frame.offsetBy(dx: 0, dy: -shift), $0.keycap?.offsetBy(dx: 0, dy: -shift), $0.bar.offsetBy(dx: 0, dy: -shift)) }
         statusFrame?.origin.y -= overflow
-        if side == .above {
-            candidatesFrame?.origin.y -= overflow
-            pills = pills.map { ($0.frame.offsetBy(dx: 0, dy: -overflow), $0.label, $0.text) }
-        }
         footerY -= overflow
     }
 }

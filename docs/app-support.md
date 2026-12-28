@@ -22,12 +22,16 @@ These features do not depend on the app in front:
 - Typing in every input language (pinyin and the other inputs), candidates, Shift to switch the language.
 - The `@` list and the commands that need no context: `@translate`, `@improve` and `@question` on what you type,
   `@open`, `@note`, `@reminder`, a sum (`@3*7`), an address, your own commands, snippets and script extensions.
+- Pinyin after `@` typed as in normal typing, `⏎` putting its letters in as typed, and the commands listed after a pause:
+  by design in every app. Tested with the panel alone, not by typing in installed apps.
 - Hangul after `@` and in follow-ups with Korean input, and Korean and Japanese times in `@reminder`: tested in TextEdit in a
   trial build, by design in other apps.
 - Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and
   tried once on screen in a trial build, not app by app.
 - Translate as You Type.
 - A screenshot or copied text pasted with ⌃V into `@reply` or `@question`.
+- Lock the keyboard to clean it: by design in every app, tested on screen with TextEdit in front. While an app has secure input on (a
+  password field), macOS lets no app hold the keys, so the lock says that the keyboard is not locked.
 
 The general exceptions, the same for every feature:
 

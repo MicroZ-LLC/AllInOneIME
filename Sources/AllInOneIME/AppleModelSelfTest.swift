@@ -41,7 +41,7 @@ extension SelfTest {
         tapShift(controller, client)
 
         check(improve(controller, client), "@improve drafted (pinyin)")
-        type("mingtiankaihuiwokenengyaochidao", controller, client)
+        pick("mingtiankaihuiwokenengyaochidao", controller, client)
         _ = enter(controller, client)
         if finishConversion(controller, "Apple Intelligence @improve (Chinese)") {
             let versions = controller.composer.choices.filter { $0.kind == .version }

@@ -23,7 +23,7 @@ extension SelfTest {
 
         question()
         check(controller.panelModel().rows.isEmpty, "none kept yet: no list under @question")
-        type("yijiayidengyuji", controller, client)
+        pick("yijiayidengyuji", controller, client)
         _ = enter(controller, client)
         guard finishConversion(controller, "@question to keep") else { return }
         let answer = controller.composer.choices.last?.text ?? ""
@@ -69,7 +69,7 @@ extension SelfTest {
         let secureInput = controller.services.secureInputActive
         controller.services.secureInputActive = { true }
         question()
-        type("mimashishenme", controller, client)
+        pick("mimashishenme", controller, client)
         _ = enter(controller, client)
         _ = pump(timeout: 1) { false }
         check(QuestionHistoryStore.history.entries.count == 1, "a question during secure input isn't kept")

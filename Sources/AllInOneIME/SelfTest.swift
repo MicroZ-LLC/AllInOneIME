@@ -433,7 +433,7 @@ enum SelfTest {
         defer { UIText.commandTrigger = triggerBefore }
         UIText.commandTrigger = "~"
         let note = SettingsView.actionKeyNote(.enter, trigger: "#")
-        check(note == "Return runs a command typed with #, also on pinyin not yet picked. Without #, Return is a normal Return."
+        check(note == "Return runs a command typed with #; while pinyin isn't picked yet, it puts in the letters as typed. Without #, Return is a normal Return."
               && SettingsView.actionKeyNote(.enter, trigger: "~").contains("Without ~,"),
               "the action key's note names the trigger the menu has: \(note)")
     }
@@ -1058,7 +1058,7 @@ enum SelfTest {
         type("q", controller, client)
         _ = enter(controller, client)
         check(controller.preedit == "question › ", "⏎ picks @question ('\(controller.preedit)')")
-        type("shenmeshiliangzijisuan", controller, client)
+        pick("shenmeshiliangzijisuan", controller, client)
         needing([.composing, .bedrock])
         _ = enter(controller, client)
         if finishConversion(controller, "@question") {
@@ -1077,7 +1077,7 @@ enum SelfTest {
         at()
         type("ag", controller, client)
         _ = press(controller, client, "\t", code: VirtualKey.tab)
-        type("bangwoxiegeshellxiaojiaoben", controller, client)
+        pick("bangwoxiegeshellxiaojiaoben", controller, client)
         let insertedBefore = client.inserted
         _ = enter(controller, client)
         check(terminal.count == 1 && terminal.first?.hasPrefix("帮我写") == true && client.inserted == insertedBefore
@@ -1089,7 +1089,7 @@ enum SelfTest {
         at()
         type("agent", controller, client)
         _ = space(controller, client)
-        type("nihao", controller, client)
+        pick("nihao", controller, client)
         _ = enter(controller, client)
         check(terminal.count == 1 && controller.preedit == "agent › 你好",
               "@agent doesn't start Claude Code while secure input is on (\(controller.preedit))")
@@ -1294,7 +1294,7 @@ enum SelfTest {
             _ = press(c, field, "@", code: 0x13, flags: .shift)
             type("n", c, field)
             _ = press(c, field, "\t", code: VirtualKey.tab)
-            type(pinyin, c, field)
+            pick(pinyin, c, field)
         }
         func notice() -> String? { controller.panelModel().detail }
         func settle() { _ = pump(timeout: 6) { notice() == nil } }
@@ -1405,7 +1405,7 @@ enum SelfTest {
             at()
             type("rem", controller, client)
             tab()
-            type("nihao", controller, client)
+            pick("nihao", controller, client)
             _ = enter(controller, client)
             return controller.composer.phase == .choosing ? controller.panelModel().rows.first : nil
         }
@@ -2520,7 +2520,7 @@ enum SelfTest {
         press(controller, client, "\t", code: VirtualKey.tab)
         type("wojintianyoudianbushufu", controller, client)
         readmeSnapshot("2-translate-pinyin", controller, client, in: snapshotDirectory)
-        _ = enter(controller, client)
+        _ = space(controller, client) && enter(controller, client)
         if finishConversion(controller, "@translate") {
             readmeSnapshot("3-translate", controller, client, in: snapshotDirectory)
             let lines = controller.composer.choices.filter {
@@ -2621,10 +2621,10 @@ enum SelfTest {
         _ = enter(controller, client)
         check(controller.preedit == "improve › ", "@i ⏎ picks @improve ('\(controller.preedit)')")
         type("wojintianyoudianbushufu", controller, client)
-        check(controller.panelModel().footer == "空格 选词 · ⏎ 润色 / 改写", "the footer names the command (\(controller.panelModel().footer))")
+        check(controller.panelModel().footer == "空格 选词 · ⏎ 字母原样", "the footer says what ⏎ does (\(controller.panelModel().footer))")
         readmeSnapshot("1b-sentence-pinyin", controller, client, in: snapshotDirectory)
         needing([.composing, .bedrock])
-        _ = enter(controller, client)
+        _ = space(controller, client) && enter(controller, client)
         if finishConversion(controller, "@improve") {
             let versions = controller.composer.choices.filter { $0.kind == .version }
             check(versions.count >= 2 && versions.allSatisfy { $0.text.containsHan } && controller.composer.choices.first?.text == "我今天有点不舒服",
@@ -2776,7 +2776,7 @@ enum SelfTest {
         section("no AI while secure input is on", needs: .composing)
         controller.services.secureInputActive = { true }
         improve(controller, client)
-        type("nihao", controller, client)
+        pick("nihao", controller, client)
         act(controller, client)
         if case let .failed(message) = controller.composer.phase {
             check(message.contains("安全输入"), "translation refused without a request: \(message)")
@@ -2830,8 +2830,8 @@ enum SelfTest {
         section("cache hit + Space commits", needs: [.composing, .bedrock])
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
-        check(act(controller, client) && controller.composer.sentText == sentence,
-              "the action key right on the pinyin converts it and sends it")
+        check(press(controller, client, "\r", code: VirtualKey.returnKey, flags: .command) && controller.composer.sentText == sentence,
+              "⌘⏎ right on the pinyin converts it and sends it")
         _ = pump(timeout: 2) { controller.composer.phase == .choosing }
         check(controller.composer.phase == .choosing, "same sentence answered from cache")
         _ = space(controller, client)
@@ -2902,7 +2902,7 @@ enum SelfTest {
         controller.applySettings()
         improve(controller, client)
         type("wojintianyoudianbushufu", controller, client)
-        check(controller.panelModel().footer == "Space picks · ⏎ to " + UIText.action(input: .chinese, config: settings),
+        check(controller.panelModel().footer == "Space picks · ⏎ letters as typed",
               "English footer while typing: \(controller.panelModel().footer)")
         _ = space(controller, client)
         check(controller.panelModel().status == draftHint(controller, input: .chinese)

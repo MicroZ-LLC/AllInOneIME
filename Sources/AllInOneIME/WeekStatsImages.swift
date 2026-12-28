@@ -98,7 +98,7 @@ enum WeekStatsImages {
         let presenter = PanelPresenter(config: .default, language: UIText.language,
                                        weekStats: { store.stats.snapshot(for: .current) })
         CandidatePanel.shared.appearance = NSAppearance(named: appearance)
-        let model = presenter.model(for: composer)
+        let model = presenter.model(for: composer).shown
         CandidatePanel.shared.show(model, anchor: NSRect(x: 240, y: 640, width: 2, height: 20))
         settle(0.3)
         SelfTest.snapshot(name, in: output, appearance: appearance)
