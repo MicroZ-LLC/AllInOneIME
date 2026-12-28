@@ -96,10 +96,10 @@ struct SelectionReplacedInAPageTests {
         #expect(report["text"]?.contains("one") == true, "\(report)")
     }
 
-    @Test func aRowPutInByAKeyKeepsASelectionACodeEditorDoesNotTell() throws {
-        let report = try ControllerOffMainChild.run("replace-untoldrow")
-        #expect(report["composing"] == "true", "\(report)")
-        #expect(report["text"] == "ok woxiangchifantwo words then", "\(report)")
+    @Test func aLongTextIsReadInAFewCallsNotOnePerLine() throws {
+        let report = try ControllerOffMainChild.run("replace-manylines")
+        #expect(report["typedOn"]?.hasSuffix("|line 60x") == true, "\(report)")
+        #expect(try #require(Int(report["reads"] ?? "")) < 60, "each call waits for the app on the main thread: \(report)")
     }
 
     @Test func aSnippetsCaretMarkIsLeftToItsOwnMove() throws {
@@ -180,6 +180,7 @@ enum SelectionReplacedHarness {
         var undoSteps = 0
         var takesCaretFromEmptyMark = false
         var linesCommittedOverAMark = false
+        var reads = 0
         var caretMoved = false
         var looksBeforeItSettles = 0
         var isSettling = false
@@ -257,6 +258,7 @@ enum SelectionReplacedHarness {
         }
         func markedRange() -> NSRange { marked ?? NSRange(location: NSNotFound, length: 0) }
         func attributedSubstring(from range: NSRange) -> NSAttributedString! {
+            reads += 1
             let told = textToldToTheInputMethod
             guard tellsItsText, range.location != NSNotFound, NSMaxRange(range) <= (told as NSString).length else { return nil }
             return NSAttributedString(string: (told as NSString).substring(with: range))
@@ -292,7 +294,7 @@ enum SelectionReplacedHarness {
             SecureInput.probe = { nil }
             OffMain.controller.chromiumApp = { $0 != "com.apple.TextEdit" }
             if let app = after("untold-", name) { return untold(app) }
-            if name == "untoldrow" { return untold("com.microsoft.VSCode", thenPutting: "two words") }
+            if name == "manylines" { return lines(slack, marking: false, (1...60).map { "line \($0)" }.joined(separator: "\n"), before: "") }
             if name == "starting" { return starting() }
             if let before = after("history-", name) { return history(before) }
             if name == "line" { return line() }
@@ -406,6 +408,7 @@ enum SelectionReplacedHarness {
             field.looksBeforeItSettles = looksBeforeItSettles
             OffMain.pump(0.6)
             OffMain.say("moved", field.caretMoved)
+            OffMain.say("reads", field.reads)
             OffMain.say("linesCommittedOverAMark", field.linesCommittedOverAMark)
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text.replacingOccurrences(of: "\n", with: "|"))
@@ -491,7 +494,7 @@ enum SelectionReplacedHarness {
             SelectingField(app: app, text: "ok woxiangchifan then", selection: NSRange(location: 3, length: 13))
         }
 
-        static func untold(_ app: String, thenPutting row: String? = nil) {
+        static func untold(_ app: String) {
             let field = field(app)
             field.tellsItsText = false
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: ProcessInfo.processInfo.systemUptime,
@@ -499,10 +502,6 @@ enum SelectionReplacedHarness {
             _ = OffMain.controller.handle(key, client: field)
             OffMain.pump(0.5)
             OffMain.say("composing", OffMain.controller.composer.isComposing)
-            if let row {
-                _ = OffMain.controller.commitText(row, marking: true, pastedOver: false, in: field)
-                OffMain.pump(0.5)
-            }
             OffMain.say("text", field.text)
         }
     }

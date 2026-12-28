@@ -23,6 +23,7 @@ struct LinesCaret {
                                             .milliseconds(10), .milliseconds(20), .milliseconds(30), .milliseconds(50), .milliseconds(100),
                                             .milliseconds(200)]
     private static let looksUntilSettled = 3
+    private static let readsPastTheEnd = 3
 
     let inserted: String
     let app: String
@@ -83,10 +84,10 @@ struct LinesCaret {
     }
 
     func place() -> Place {
-        let caret = client.selectedRange(), wanted = Self.withoutBreaks(inserted)
-        guard breaks > 0, caret.length == 0, caret.location != NSNotFound, let asTyped = letters(within: length) else { return .unknown }
-        guard asTyped != wanted else { return caret.location == start + length ? .after : .unknown }
-        guard let whole = (length + 1...length + breaks).first(where: { letters(within: $0) == wanted }) else { return .unknown }
+        let caret = client.selectedRange(), wanted = Self.letters(of: inserted)
+        guard breaks > 0, caret.length == 0, caret.location != NSNotFound, let asTyped = told(length) else { return .unknown }
+        guard Self.letters(of: asTyped) != wanted else { return caret.location == start + length ? .after : .unknown }
+        guard let longest = longestTold(), let whole = Self.end(of: wanted, in: longest), whole > length else { return .unknown }
         guard caret.location < start + whole else { return .after }
         guard caret.location > start, let missing = missing(from: caret.location, to: start + whole) else { return .unknown }
         return .short(by: missing)
@@ -101,12 +102,32 @@ struct LinesCaret {
         return lines.reduce(emptyLinesPassed + (startsPassingOne ? 1 : 0)) { $0 + $1.utf16.count }
     }
 
-    private func letters(within length: Int) -> String? {
-        client.attributedSubstring(from: NSRange(location: start, length: length)).map { Self.withoutBreaks($0.string) }
+    private func told(_ length: Int) -> String? {
+        client.attributedSubstring(from: NSRange(location: start, length: length))?.string
     }
 
-    private static func withoutBreaks(_ text: String) -> String {
-        String(text.filter { !$0.isNewline && $0 != "\u{FFFC}" }.map { $0.isWhitespace ? " " : $0 })
+    private func longestTold() -> String? {
+        let longest = length + breaks
+        return (max(length + 1, longest - Self.readsPastTheEnd)...longest).reversed().lazy.compactMap { told($0) }.first
+    }
+
+    nonisolated private static func end(of wanted: [Character], in told: String) -> Int? {
+        var end = 0, held = 0
+        for character in told {
+            end += character.utf16.count
+            guard let letter = letter(character) else { continue }
+            guard held < wanted.count, wanted[held] == letter else { return nil }
+            held += 1
+            if held == wanted.count { return end }
+        }
+        return nil
+    }
+
+    nonisolated private static func letters(of text: String) -> [Character] { text.compactMap { letter($0) } }
+
+    nonisolated private static func letter(_ character: Character) -> Character? {
+        guard !character.isNewline, character != "\u{FFFC}" else { return nil }
+        return character.isWhitespace ? " " : character
     }
 
     private func toldCaret(_ access: LinesCaretAccess) async -> Int? {
