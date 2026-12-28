@@ -36,9 +36,20 @@ final class KeyboardLockScreen: ObservableObject {
         case let .refused(refusal):
             log.notice("keyboard lock: refused, \(String(describing: refusal), privacy: .public)")
             show(.refused(refusal))
+            drawNow()
         case .off:
             if case .locked = card { open() } else { hide() }
+            drawNow()
         }
+    }
+
+    private func drawNow() {
+        for shield in shields {
+            shield.contentView?.needsLayout = true
+            shield.layoutIfNeeded()
+            shield.displayIfNeeded()
+        }
+        CATransaction.flush()
     }
 
     private func show(_ next: KeyboardLockCard) {

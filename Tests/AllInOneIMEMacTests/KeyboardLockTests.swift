@@ -131,6 +131,10 @@ struct KeyboardLockTests {
         lock.unlock()
         #expect(lock.stage == .off)
         #expect(watch.ended == 0)
+        let whileOpening = watch.alive
+        lock.check()
+        #expect(watch.alive == whileOpening + 1)
+        #expect(lock.stage == .off)
         lock.coverIsGone()
         #expect(watch.ended == 1)
         #expect(fake.watches.count == 1)
@@ -156,14 +160,20 @@ struct KeyboardLockTests {
         let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
         lock.lock()
         let hold = try #require(fake.holds.first)
+        let watch = try #require(fake.watches.first), before = (goneOn: hold.goneOn, alive: watch.alive)
         var letGoneWhenTold: Int?
-        let cover = lock.$stage.dropFirst().sink { _ in letGoneWhenTold = hold.letGone }
+        let cover = lock.$stage.dropFirst().sink { _ in
+            letGoneWhenTold = hold.letGone
+            #expect(hold.goneOn == before.goneOn + 1)
+            #expect(watch.alive == before.alive + 1)
+        }
         fake.password = refused
         if refused { lock.check() } else { lock.unlock() }
         #expect(letGoneWhenTold == 0)
         #expect(hold.letGone == 1)
         cover.cancel()
         lock.unlock()
+        lock.coverIsGone()
     }
 
     @Test func theHangWatchStartsAnewOnlyOnceTheKeysAreHeldForLonger() throws {

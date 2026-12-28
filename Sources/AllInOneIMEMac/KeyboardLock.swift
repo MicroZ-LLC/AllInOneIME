@@ -59,25 +59,26 @@ public final class KeyboardLock: ObservableObject {
         guard let hold = mac.holdKeys() else { return refuse(.system) }
         self.hold = hold
         endsAt = mac.uptime() + Self.limit
-        check()
+        tellHangWatch()
+        stage = .locked(secondsLeft: Int(Self.limit))
     }
 
     public func unlock() {
-        if stage != .off { stage = .off }
-        letGo()
-        timer?.invalidate()
-        (timer, leaving) = (nil, nil)
+        guard stage != .off else { return }
+        letGo(andSay: .off)
+        leaving = nil
     }
 
     public func coverIsGone() {
+        timer?.invalidate()
         hangWatch?.end()
-        hangWatch = nil
+        (timer, hangWatch) = (nil, nil)
     }
 
     private func watch() {
+        leaving = leaving ?? LeavingTheMac { [weak self] in self?.unlock() }
         guard timer == nil else { return }
-        leaving = LeavingTheMac { [weak self] in self?.unlock() }
-        hangWatch = hangWatch ?? mac.watchForHangs()
+        hangWatch = mac.watchForHangs()
         let timer = Timer(timeInterval: Self.checkEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
@@ -86,6 +87,7 @@ public final class KeyboardLock: ObservableObject {
     }
 
     func check() {
+        guard stage != .off else { return tellHangWatch() }
         let left = endsAt - mac.uptime()
         guard left > 0 else { return unlock() }
         guard let hold else { return tellHangWatch() }
@@ -99,8 +101,7 @@ public final class KeyboardLock: ObservableObject {
 
     private func refuse(_ refusal: Refusal) {
         endsAt = mac.uptime() + Self.refusalShows
-        stage = .refused(refusal)
-        letGo()
+        letGo(andSay: .refused(refusal))
     }
 
     private func refusal() -> Refusal? {
@@ -108,7 +109,10 @@ public final class KeyboardLock: ObservableObject {
         return mac.guardsPassword() ? .passwordField : nil
     }
 
-    private func letGo() {
+    private func letGo(andSay next: Stage) {
+        _ = hold?.goOn()
+        tellHangWatch()
+        stage = next
         guard let hold else { return }
         self.hold = nil
         let heldToTheEnd = hold.letGo()
