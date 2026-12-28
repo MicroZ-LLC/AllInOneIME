@@ -165,7 +165,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `englishWords` | Your English words among pinyin's candidates, as written: `["Bedrock", "OpenRouter Chat"]` (added in Settings or learned) | `[]` |
 | `addedEnglishWords` | Those of `englishWords` you added in Settings (the others were learned): past 2,000 words the oldest learned go first | `[]` |
 | `removedCandidates` | The candidates you removed (a right-click or ⌃⌦ while typing pinyin), as shown, the oldest first: none comes up again as a candidate until removed from here (Settings → Typing → Chinese → Dictionaries → Removed candidates, ✕). At most 5,000, the oldest go first. Syncs with the learned words | `[]` |
-| `learnsEnglishWords` | The same letters put in as typed twice while typing pinyin (bedrock ⏎), or a word typed twice in English mode, are learned as an English word | `true` |
+| `learnsEnglishWords` | The same letters put in as typed twice while typing pinyin (bedrock ⏎), or a word typed twice in English mode, are learned as an English word; a few letters such as xswl are remembered the first time, on this Mac only (see [Input](input.md)) | `true` |
 | `useSelection` | Commands work on the text selected in the field (see On the selected text); `false` turns it off in every app, otherwise it's learned per app | `true` |
 | `checkForUpdates` | Look for a new version once a day, in the background | `true` |
 | `installsUpdates` | A new version found that way is installed by itself while you aren't typing ([when](install.md)); off, only when you click Update. Only while `checkForUpdates` is on | `true` |

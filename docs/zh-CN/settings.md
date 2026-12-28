@@ -113,7 +113,7 @@ AI 会根据结果解释可能的原因，并标出建议修的几项。每一�
 | `englishWords` | 你的英文词，出现在拼音候选里，按你写的样子：`["Bedrock", "OpenRouter Chat"]`（在设置里加，或学到的） | `[]` |
 | `addedEnglishWords` | `englishWords` 里你在设置里加的词（其余是学到的）：超过 2000 个时先去掉最早学到的 | `[]` |
 | `removedCandidates` | 你删掉的候选（打拼音时右键或 ⌃⌦），照显示的样子，最早的在前：从这里去掉之前都不再作为候选出现（设置 →「打字」→「中文」→「词库」→「删掉的候选词」，✕）。最多 5,000 个，超过时先去掉最早的。随学到的词同步 | `[]` |
-| `learnsEnglishWords` | 打拼音时同样的字母原样上屏两次（bedrock ⏎），或在英文模式下把同一个词打两次，就学成英文词 | `true` |
+| `learnsEnglishWords` | 打拼音时同样的字母原样上屏两次（bedrock ⏎），或在英文模式下把同一个词打两次，就学成英文词；xswl 这样的几个字母一次就记住，只记在这台 Mac 上（见[输入](input.md)） | `true` |
 | `useSelection` | 命令处理输入框里选中的文字（见「对选中的文字用命令」）；`false` 在所有 App 里关掉，否则按 App 学 | `true` |
 | `checkForUpdates` | 每天在后台看一次有没有新版本 | `true` |
 | `installsUpdates` | 这样发现的新版本，在你不打字时自己装上（[什么时候](install.md)）；关掉后只有点「更新」才安装。只在 `checkForUpdates` 打开时有效 | `true` |

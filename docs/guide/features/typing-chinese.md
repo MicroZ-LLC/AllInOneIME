@@ -72,3 +72,5 @@ If AllInOneIME crashes at start several times in a row, it turns Chinese off so 
 - **Fuzzy pinyin** is for sounds you do not tell apart, such as z and zh.
 - **Shape codes** narrow the list: after the pinyin, type a backtick and the first letters of the shape code.
 - English words such as “github” come up among the pinyin candidates.
+- Letters such as “xswl” put in with Return are remembered; from the second time in a row they come first. Pick the
+  Chinese once and it is first again.

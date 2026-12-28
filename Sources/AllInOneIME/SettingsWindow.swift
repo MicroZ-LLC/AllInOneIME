@@ -29,7 +29,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var selectionOffApps: [String] = []
     @Published private(set) var weekStatsKept = false
 
-    var learnedCount: Int { learned.count + selectionOffApps.count }
+    var learnedCount: Int { learned.count + selectionOffApps.count + min(lettersAsTyped, 1) }
 
     func refreshLearned() {
         learned = LearnedShared.store.items(appName: { AppNames.name(for: $0) }, chinese: config.typedChinese)

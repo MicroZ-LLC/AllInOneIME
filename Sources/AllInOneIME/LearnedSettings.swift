@@ -28,6 +28,13 @@ struct LearnedRow: View {
 }
 
 extension SettingsModel {
+    var lettersAsTyped: Int { LearnedShared.store.lettersAsTypedCount }
+
+    func forgetLettersAsTyped() {
+        LearnedShared.store.forgetLettersAsTyped()
+        refreshLearned()
+    }
+
     var learnedSummary: LearnedSummary {
         LearnedSummary(rows: learnedCount, weekStats: weekStatsKept, keepsAnything: LearnedShared.store.keepsAnything)
     }
@@ -65,6 +72,13 @@ struct LearnedSheet: View {
                             Text(LearnedStore.selectionOffText(app) { AppNames.name(for: $0) ?? $0 }).fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    if model.lettersAsTyped > 0 {
+                        LabeledContent {
+                            Button(tr("忘掉", "Forget")) { model.forgetLettersAsTyped() }
+                        } label: {
+                            Text(LearnedStore.lettersAsTypedText(model.lettersAsTyped)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if model.weekStatsKept {
                         LabeledContent {
                             Button(tr("忘掉", "Forget")) { model.forgetWeekStats() }
@@ -75,8 +89,8 @@ struct LearnedSheet: View {
                 } header: {
                     SectionTitle(SettingsSpot.learned.title, icon: SettingsPage.privacy.icon)
                 } footer: {
-                    Text(tr("只存在这台 Mac 上，不同步，也不存你打的字：只有 App、输入、次数、模型、命令名和中英文之间加不加空格。忘掉的以后还会再学。",
-                            "Kept on this Mac only, never synced, and never what you type: only apps, inputs, counts, models, command names and whether you space Chinese and English. What you forget can be learned again."))
+                    Text(tr("只存在这台 Mac 上，不同步：只有 App、输入、次数、模型、命令名、中英文之间加不加空格，和 xswl 这样的字母你连续原样上屏了几次；不存你打的别的字。忘掉的以后还会再学。",
+                            "Kept on this Mac only, never synced: only apps, inputs, counts, models, command names, whether you space Chinese and English, and how often in a row you put in letters such as xswl as typed; nothing else you type. What you forget can be learned again."))
                         .font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
