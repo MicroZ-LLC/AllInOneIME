@@ -8,9 +8,7 @@ public protocol KeyHold: AnyObject {
 }
 
 public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
-    private let state = OSAllocatedUnfairLock(initialState: KeyboardLockState(
-        capsLockIsOn: CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift),
-        keysDown: Set((Int64(0)..<128).filter { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) })))
+    private let state = OSAllocatedUnfairLock(initialState: KeyboardLockState(capsLockIsOn: false, keysDown: []))
     private let loopLock = NSLock()
     private var loop: CFRunLoop?
     private var port: CFMachPort?
@@ -48,12 +46,18 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         guard let made = tap(at: .cghidEventTap) ?? tap(at: .cgSessionEventTap),
               let source = CFMachPortCreateRunLoopSource(nil, made, 0) else { return false }
         (port, self.source) = (made, source)
+        state.withLock { $0 = Self.keyboardNow() }
         guard goOn() else {
             letGo()
             return false
         }
         startThread()
         return true
+    }
+
+    private static func keyboardNow() -> KeyboardLockState {
+        KeyboardLockState(capsLockIsOn: CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift),
+                          keysDown: Set((Int64(0)..<128).filter { CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0)) }))
     }
 
     private func startThread() {
