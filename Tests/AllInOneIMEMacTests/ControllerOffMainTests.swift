@@ -195,7 +195,7 @@ enum ControllerOffMainChild {
         let round = scratch.appendingPathComponent("UpdateRound.swift")
         try UpdateRoundHarness.swift.write(to: round, atomically: true, encoding: .utf8)
         let agents = scratch.appendingPathComponent("AgentReturnRound.swift")
-        try (AgentReturnHarness.swift + AgentMonitorHarness.swift).write(to: agents, atomically: true, encoding: .utf8)
+        try (AgentReturnHarness.swift + AgentMonitorHarness.swift + AgentResultHarness.swift).write(to: agents, atomically: true, encoding: .utf8)
         let replacing = scratch.appendingPathComponent("SelectionReplaced.swift")
         let placesResultCaret = fm.fileExists(atPath: sources.appendingPathComponent("ResultCaret.swift").path)
         try (SelectionReplacedHarness.swift + (placesResultCaret ? "" : SelectionReplacedHarness.withoutResultCaret)).write(to: replacing, atomically: true, encoding: .utf8)

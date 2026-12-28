@@ -139,11 +139,13 @@ extension SessionServices {
             MainActor.assumeIsolated { AgentReturnKeeper.shared.keep(place, typedBy: AllInOneIMEInputController.activeController) }
         }
         services.showInAgentReply = { id, hidden in
-            DispatchQueue.main.async { MainActor.assumeIsolated { AgentReturnKeeper.shared.show(hidden, inReplyOf: id) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { AgentSpots.shared.keep(hidden, hiddenFrom: id) } }
         }
         services.listAgents = { try await AgentMonitor.shared.list() }
         services.lastAgents = { MainActor.assumeIsolated { AgentMonitor.shared.lastListed } }
         services.agentReturns = { MainActor.assumeIsolated { AgentReturnKeeper.shared.shown } }
+        services.markAgentSpot = { MainActor.assumeIsolated { AgentSpots.shared.mark(typedBy: AllInOneIMEInputController.activeController) } }
+        services.agentSpots = { MainActor.assumeIsolated { AgentSpots.shared.ids } }
         services.runProgram = { CommandRunner.run($0, input: $1) }
         services.runPlugin = { plugin, input, language in
             PluginRunner.run(plugin, input: input, language: language, preferences: { SuggestionsShared.pluginPreferences(plugin) })

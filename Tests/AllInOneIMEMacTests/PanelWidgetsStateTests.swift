@@ -7,7 +7,7 @@ struct PanelWidgetsStateTests {
 
     @Test func everyStateRendersAtThePanelsSize() throws {
         let report = try report()
-        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "returning"] {
+        for state in ["loading", "notDetermined", "denied", "failed", "notInstalled", "empty", "sample", "many", "swiped", "returning", "returningMany"] {
             #expect(report["render.\(state)"] == "true", "\(state) wasn't drawn: \(report["output"] ?? "")")
         }
     }
@@ -23,8 +23,42 @@ struct PanelWidgetsStateTests {
     @Test func aTaskWhoseResultGoesBackToItsBoxIsListedApart() throws {
         let report = try report()
         #expect(report["state.returning"] == "true", "\(report["output"] ?? "")")
+        #expect(report["returning.none"] == "true", "with no such task the two groups look like one list: \(report["output"] ?? "")")
         #expect(report["returning.changed"] == "true", "the open panel keeps saying what is no longer so: \(report["output"] ?? "")")
+        #expect(report["returning.bothInSight"] == "true", "many tasks of one group push the other out of sight: \(report["output"] ?? "")")
+        #expect(report["returning.drawnApart"] == "true", "a group isn't drawn, or nothing says how to use the empty one: \(report["output"] ?? "")")
+        #expect(report["returning.sameHeight"] == "true", "two long groups make the panel grow: \(report["output"] ?? "")")
+        #expect(report["returning.shortRows"] == "true", "rows without a reply show more of the list than five: \(report["output"] ?? "")")
         #expect(report["returning.keptListed"] == "true", "newer tasks push out a result still to come: \(report["output"] ?? "")")
+    }
+
+    @Test func aLongGroupUnfoldsAndFoldsByItself() throws {
+        let report = try report()
+        #expect(report["fold.folded"] == "true", "the two long groups don't start folded: \(report["output"] ?? "")")
+        #expect(report["fold.unfolded"] == "true", "“3 more…” doesn't show its group's rows, or opens the other too: \(report["output"] ?? "")")
+        #expect(report["fold.foldedAgain"] == "true", "“Show less” doesn't fold it back: \(report["output"] ?? "")")
+    }
+
+    @Test func aTaskGoesBackToWhereItWasAskedOrToTerminalOnRequest() throws {
+        let report = try report()
+        #expect(report["spots.listed"] == "true", "the open panel doesn't learn where a task was asked: \(report["output"] ?? "")")
+        #expect(report["spots.inTerminal"] == "true", "Open in Terminal does something else: \(report["output"] ?? "")")
+        #expect(report["spots.opened"] == "true", "a click doesn't go back: \(report["output"] ?? "")")
+        #expect(report["spots.outOfTheWay"] == "true", "the panel stays over the place it led to: \(report["output"] ?? "")")
+        #expect(report["spots.arrows"] == "true", "a task that ended without a reply says it goes back, but opens in Terminal: \(report["output"] ?? "")")
+        #expect(report["spots.answered"] == "true", "a click on a question of Claude's doesn't open it, or the panel stays in its way: \(report["output"] ?? "")")
+    }
+
+    @Test func theWholeOpenGearOpensSettingsAndNotTheWeekBehindIt() throws {
+        let report = try report()
+        #expect(report["gear.closed"] == "true", "beside the closed gear, a click doesn't open the week: \(report["output"] ?? "")")
+        #expect(report["gear.open"] == "true", "a click on the word out of the gear doesn't open Settings alone: \(report["output"] ?? "")")
+    }
+
+    @Test func aFailedTaskDoesNotLookDone() throws {
+        let report = try report()
+        #expect(report["cutShort.steady"] == "true", "the same list is drawn differently each time: \(report["output"] ?? "")")
+        #expect(report["cutShort.differs"] == "true", "a failed task is drawn as a finished one: \(report["output"] ?? "")")
     }
 
     @Test func theWeekCardReadsThroughDashboardSources() throws {
@@ -67,6 +101,8 @@ enum PanelWidgetsStateChild {
     static let harness = #"""
 
 // MARK: - PanelWidgetsStateTests' child (in place of main.swift's dispatch)
+
+import SwiftUI
 
 final class Hold { var on = true }
 struct Unreadable: LocalizedError { var errorDescription: String? { "The list couldn't be read" } }
@@ -117,6 +153,121 @@ func say(_ key: String, _ value: Bool) { print("\(key)\t\(value)") }
     say("render.\(name)", drawn > 0 && view.bounds.width == FloatingPanel.width && panel.listHeight > 0
         && view.bounds.height == panel.height && panel.height == min(panel.listHeight, FloatingPanel.maxPanelHeight(
             screenVisibleHeight: NSScreen.screens.first?.visibleFrame.height ?? 875)))
+}
+
+@MainActor func enhanced(_ on: Bool) {
+    _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: on as NSNumber, with: "AXEnhancedUserInterface")
+}
+
+@MainActor func ax(_ node: NSObject, _ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
+
+@MainActor func nodes(_ node: NSObject) -> [NSObject] { [node] + ((ax(node, "accessibilityChildren") as? [NSObject]) ?? []).flatMap(nodes) }
+
+@MainActor func press(_ label: String, in panel: FloatingPanel) -> Bool {
+    enhanced(true)
+    defer { enhanced(false) }
+    let press = NSSelectorFromString("accessibilityPerformPress")
+    var button: NSObject?
+    _ = pump(2) {
+        button = panel.window.map(nodes)?.first { ax($0, "accessibilityLabel") as? String == label && $0.responds(to: press) }
+        return button != nil
+    }
+    _ = button?.perform(press)
+    return button != nil
+}
+
+@MainActor func unfoldsAndFolds(_ panel: FloatingPanel) {
+    let (others, comesBack, less) = ("3 more…", "6 more…", "Show less ▴")
+    let folded = texts(in: panel)
+    say("fold.folded", folded.isSuperset(of: [others, comesBack]) && !folded.contains(less))
+    var open = folded
+    let unfolds = press(others, in: panel) && pump(2) {
+        open = texts(in: panel)
+        return open.contains(less)
+    }
+    let added = open.subtracting(folded).filter { $0.hasPrefix("Background task") }
+    print("unfolded: \(added.sorted())")
+    say("fold.unfolded", unfolds && added.count == 3 && open.contains(comesBack) && !open.contains(others))
+    say("fold.foldedAgain", press(less, in: panel) && pump(2) {
+        let again = texts(in: panel)
+        return again.isSuperset(of: [others, comesBack]) && !again.contains(less) && again.isDisjoint(with: added)
+    })
+}
+
+final class FirstClickHost: NSHostingView<AnyView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+@MainActor func opensWithAClickBesideTheGear(pointing: Bool) -> [String] {
+    var opened: [String] = []
+    let stand = standIns()
+    stand.week = week("77")
+    var sources = stand.sources
+    sources.openWeekStats = { opened.append("week") }
+    let panel = shown(sources), size = CGSize(width: 364, height: 32)
+    defer { panel.closeDropDown() }
+    let row = WeekAndSettings(panel: panel, gap: FloatingPanelView.gap, openSettings: { opened.append("settings") }, pointing: pointing)
+    let host = FirstClickHost(rootView: AnyView(row.frame(width: size.width, height: size.height)))
+    let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.alphaValue = 0
+    window.ignoresMouseEvents = true
+    window.contentView = host
+    window.orderBack(nil)
+    defer { window.close() }
+    _ = pump(0.5) { false }
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: size.width - SettingsRing.side - 28, y: size.height / 2), modifierFlags: [],
+                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                       eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)
+        event.map(window.sendEvent)
+        _ = pump(0.1) { false }
+    }
+    _ = pump(1) { !opened.isEmpty }
+    print("beside the gear, pointing \(pointing): \(opened)")
+    return opened
+}
+
+@MainActor func texts(in panel: FloatingPanel) -> Set<String> {
+    enhanced(true)
+    defer { enhanced(false) }
+    guard let window = panel.window else { return [] }
+    var found: Set<String> = []
+    _ = pump(2) {
+        found = Set(nodes(window).flatMap { node in ["accessibilityLabel", "accessibilityValue"].compactMap { ax(node, $0) as? String } })
+        return found.contains { $0.hasPrefix("Other background tasks") }
+    }
+    return found
+}
+
+@MainActor func heightOfTasksWithoutReply(_ count: Int) -> CGFloat {
+    let stand = standIns()
+    stand.sessions = (1...count).map {
+        AgentSession(id: "short\($0)", sessionId: "short\($0)", name: "Background task \($0)", state: "working",
+                     startedAt: stand.now.timeIntervalSince1970 * 1000 - Double($0) * 60_000)
+    }
+    let panel = shown(stand.sources)
+    defer { panel.closeDropDown() }
+    _ = pump(3) {
+        guard case let .list(rows) = panel.tasks else { return false }
+        return rows.count == count
+    }
+    _ = pump(0.3) { false }
+    return panel.listHeight
+}
+
+@MainActor func picture(taskState state: String) -> Data? {
+    let stand = standIns()
+    stand.sessions = [AgentSession(id: "e5f6a7b8", sessionId: "e5f6a7b8", name: "Clean the logs", state: state,
+                                   startedAt: stand.now.timeIntervalSince1970 * 1000 - 3_600_000)]
+    let panel = shown(stand.sources)
+    defer { panel.closeDropDown() }
+    guard pump(3, until: { if case let .list(rows) = panel.tasks { rows.count == 1 } else { false } }),
+          pump(1, until: { panel.listHeight > 0 && panel.window?.frame.height == panel.height }),
+          !pump(0.3, until: { false }), let view = panel.window?.contentView,
+          let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+    view.cacheDisplay(in: view.bounds, to: rep)
+    return rep.tiffRepresentation
 }
 
 /// `measured(height:)` on a panel dropped down and laid out.
@@ -220,6 +371,9 @@ MainActor.assumeIsolated {
     say("week.none", sample.weekStats == nil)
     sample.closeDropDown()
 
+    say("gear.closed", opensWithAClickBesideTheGear(pointing: false) == ["week"])
+    say("gear.open", !CandidateView.seesThrough || opensWithAClickBesideTheGear(pointing: true) == ["settings"])
+
     let crowded = standIns()
     crowded.reminders += (1...20).map {
         RemindersBridge.Reminder(id: "more\($0)", title: "To-do \($0)", due: nil, hasTime: false, overdue: false)
@@ -233,13 +387,36 @@ MainActor.assumeIsolated {
         if case let .list(items) = many.reminders, items.count == 22, case let .list(rows) = many.tasks, rows.count > 5 { return true }
         return false
     })
+    say("returning.none", {
+        guard case let .list(rows) = many.tasks else { return false }
+        return AgentTaskList.groups(rows).map { [$0.rows.count, $0.shown] } == [[0, 0], [14, 5]]
+    }())
     render(many, "many")
+    let heightWithOneLongGroup = many.listHeight
+    let onlyOthers = texts(in: many)
+    for number in 1...8 { crowded.returns["more\(number)"] = .putIn }
+    NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: nil)
+    say("returning.bothInSight", pump(1) {
+        guard case let .list(rows) = many.tasks else { return false }
+        return AgentTaskList.groups(rows).map { [$0.rows.count, $0.shown] } == [[8, 2], [6, 3]]
+    })
+    render(many, "returningMany")
+    say("returning.sameHeight", abs(many.listHeight - heightWithOneLongGroup) < 60)
+    say("returning.drawnApart", onlyOthers.isSuperset(of: ["Back to the message box", "Other background tasks · 14",
+            "Use \(many.commandTrigger)agent in a Slack message box, and its result goes back there"])
+        && texts(in: many).isSuperset(of: ["Back to the message box · 8", "Other background tasks · 6"]))
+    unfoldsAndFolds(many)
+    say("returning.shortRows", heightOfTasksWithoutReply(8) - heightOfTasksWithoutReply(5) < 60)
     if case let .list(rows) = many.tasks, let row = rows.first {
         many.showSwiped(.task(row.id))
         say("state.swiped", many.swipedRow == .task(row.id))
         render(many, "swiped")
     }
     many.closeDropDown()
+
+    let (doneOnce, doneAgain, failedOnce) = (picture(taskState: "done"), picture(taskState: "done"), picture(taskState: "failed"))
+    say("cutShort.steady", doneOnce != nil && doneOnce == doneAgain)
+    say("cutShort.differs", failedOnce != nil && failedOnce != doneOnce)
 
     let returning = standIns()
     returning.returns = ["e5f6a7b8": .putIn]
@@ -264,9 +441,38 @@ MainActor.assumeIsolated {
     NotificationCenter.default.post(name: .allInOneIMEAgentReturnsChanged, object: nil)
     say("returning.changed", pump(1) {
         guard case let .list(rows) = grouped.tasks else { return false }
-        return AgentTaskList.groups(rows).map(\.rows.count) == [2]
+        return AgentTaskList.groups(rows).map(\.rows.count) == [2, 0]
     } && returning.agentLooks == looksBefore)
-    grouped.closeDropDown()
+    returning.askedIn = ["a1b2c3d4": "com.apple.Notes"]
+    NotificationCenter.default.post(name: .allInOneIMEAgentSpotsChanged, object: nil)
+    say("spots.listed", pump(1) {
+        guard case let .list(rows) = grouped.tasks else { return false }
+        return rows.filter(\.goesBack).map(\.id) == ["a1b2c3d4"]
+    })
+    let asked = if case let .list(rows) = grouped.tasks { rows.first(where: \.goesBack) } else { AgentTaskRow?.none }
+    if let asked { grouped.showSwiped(.task(asked.id)) }
+    asked.map(grouped.openInTerminal)
+    say("spots.inTerminal", returning.openedAgents.isEmpty && returning.openedInTerminal == ["a1b2c3d4"] && grouped.isShowing
+        && grouped.swipedRow == nil)
+    returning.sessions = [AgentSession(id: "asks", sessionId: "asks", state: "blocked", startedAt: returning.now.timeIntervalSince1970 * 1000)]
+    returning.askedIn = ["asks": "com.apple.Notes"]
+    grouped.refresh()
+    var asks: AgentTaskRow?
+    _ = pump(3) {
+        if case let .list(rows) = grouped.tasks { asks = rows.first { $0.id == "asks" } }
+        return asks != nil
+    }
+    asks.map(grouped.open)
+    say("spots.answered", asks != nil && returning.openedAgents == ["asks"] && returning.openedInTerminal == ["a1b2c3d4"] && !grouped.isShowing)
+    asked.map(grouped.open)
+    say("spots.opened", returning.openedAgents == ["asks", "a1b2c3d4"] && returning.openedInTerminal.count == 1)
+    say("spots.outOfTheWay", !grouped.isShowing)
+    let ended = [("working", nil), ("done", nil), ("done", "All set")].map { state, reply in
+        var row = AgentTaskRow(id: state, title: state, progress: state == "done" ? .done : .working, started: nil, reply: reply)
+        row.askedIn = "com.apple.Notes"
+        return row
+    }
+    say("spots.arrows", ended.map(\.leadsBack) == [true, false, true])
 
     let busy = standIns()
     let ann = FieldPlace(window: "Ann (DM) - Team - Slack", label: "Message Ann")

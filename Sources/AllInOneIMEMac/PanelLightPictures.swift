@@ -48,7 +48,7 @@ struct PanelLightPictures: @unchecked Sendable {
         }
     }
 
-    private static func picture(_ columns: Int, _ rows: Int, _ color: (Int, Int) -> (PanelLight.RGB, Double)) -> CGImage? {
+    static func picture(_ columns: Int, _ rows: Int, _ color: (Int, Int) -> (PanelLight.RGB, Double)) -> CGImage? {
         var bytes = [UInt8](repeating: 0, count: columns * rows * 4)
         for row in 0..<rows {
             for column in 0..<columns {

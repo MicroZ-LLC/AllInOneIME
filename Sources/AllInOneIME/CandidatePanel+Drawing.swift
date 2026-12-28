@@ -38,8 +38,10 @@ extension CandidateView {
     func drawRow(_ row: PanelModel.Row, index: Int, layout: RowLayout, dark: Bool) {
         guard !layout.frame.isEmpty else { return }
         let chosen = index == model.highlighted
-        Self.onChosenBlock(chosen) { drawRowContent(row, index: index, layout: layout, dark: dark && !chosen) }
-        if layout.header { growth(index).drawLeading { drawHeaderRule(layout) } }
+        dimmedWhenKept(KeptCommandPanel.rowsAlpha) {
+            Self.onChosenBlock(chosen) { drawRowContent(row, index: index, layout: layout, dark: dark && !chosen) }
+            if layout.header { growth(index).drawLeading { drawHeaderRule(layout) } }
+        }
     }
 
     private func drawHeaderRule(_ layout: RowLayout) {
@@ -53,7 +55,7 @@ extension CandidateView {
         let growth = growth(index)
         growth.drawLeading {
             drawLabel(row, layout: layout, highlighted: highlighted, dark: dark)
-            if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: isDark) }
+            if icons.indices.contains(index), let icon = icons[index], let frame = layout.iconFrame { Self.draw(icon, in: frame, dark: isDark, chosen: highlighted) }
             if layout.parts != nil, let rest = restParts(index) {
                 drawFirstLine(row, rest: rest, layout: layout, highlighted: highlighted)
             } else {
@@ -147,6 +149,11 @@ extension CandidateView {
     }
 
     func drawFooter(dark: Bool) {
+        guard hasFooterContent else { return }
+        dimmedWhenKept(KeptCommandPanel.footerAlpha) { drawFooterContent(dark: dark) }
+    }
+
+    private func drawFooterContent(dark: Bool) {
         let inset = Metrics.padding + Metrics.rowInsetX
         Self.hairline(y: footerY, from: inset, to: bounds.width - inset)
         let midY = footerY + 1 + Metrics.footerGap + Metrics.smallKeycapHeight / 2
@@ -246,36 +253,6 @@ extension CandidateView {
         let size = image.size
         image.draw(in: NSRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    }
-
-    static func draw(_ icon: Icon, in frame: NSRect, dark: Bool = false) {
-        if let path = icon.item, let image = itemIcon(path) {
-            image.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            return
-        }
-        if let path = icon.image, let image = CommandIcons.image(path) {
-            let size = image.size
-            let scale = size.width > 0 && size.height > 0 ? min(frame.width / size.width, frame.height / size.height) : 1
-            let fitted = NSSize(width: size.width * scale, height: size.height * scale)
-            let rect = NSRect(x: frame.midX - fitted.width / 2, y: frame.midY - fitted.height / 2, width: fitted.width, height: fitted.height)
-            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            return
-        }
-        if let emoji = icon.emoji {
-            let text = NSAttributedString(string: emoji, attributes: [.font: NSFont.systemFont(ofSize: frame.height * 0.8), .foregroundColor: NSColor.labelColor])
-            let size = text.size()
-            text.draw(at: NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
-            return
-        }
-        let tone = icon.lightTone(dark: dark), ink = NSColor(tone.ink)
-        NSColor(tone.ground).setFill()
-        NSBezierPath(roundedRect: frame, xRadius: frame.width * 0.28, yRadius: frame.height * 0.28).fill()
-        guard let image = symbol(icon.symbol, pointSize: frame.height * 0.52, color: ink, dark: dark, cutOut: true)
-                ?? symbol("command", pointSize: frame.height * 0.52, color: ink, dark: dark, cutOut: true) else { return }
-        let size = image.size
-        let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2)
-        image.draw(in: NSRect(origin: origin, size: size), from: .zero, operation: .sourceOver, fraction: 1,
-                   respectFlipped: true, hints: nil)
     }
 
     func drawChip(dark: Bool) {

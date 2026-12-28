@@ -196,6 +196,7 @@ enum FastKeysLeftToTheAppHarness {
         }
 
         static func servePage() {
+            DraftKeeper.shared.readers.fieldIdentity = { _ in FieldRead(field: nil, told: true) }
             let answer: @convention(block) (AnyObject) -> AnyObject = { _ in KeyOrder.page }
             guard let method = class_getInstanceMethod(IMKInputController.self, NSSelectorFromString("client")) else { exit(3) }
             method_setImplementation(method, imp_implementationWithBlock(answer))
