@@ -37,7 +37,7 @@ extension SettingsView {
         let config = model.config
         SettingsLinkBlock(symbol: "globe", title: SettingsSpot.inputLanguages.title, value: inputNames) { leave(to: .inputs) }
         if let input = config.inputs.first(where: { Self.hasOptions($0, config) }) {
-            SettingsLinkBlock(symbol: "textformat", title: InputLinkRow.title(input, config), value: InputLinkRow.note(input, config) ?? "") {
+            SettingsLinkBlock(symbol: "textformat", title: InputLinkRow.title(input, config), value: InputLinkRow.value(input, config)) {
                 openLanguage(input)
             }
         }
@@ -154,6 +154,7 @@ struct AutocompleteBlock: View {
 struct VoiceBlock: View {
     @ObservedObject var model: SettingsModel
     let more: () -> Void
+    @State private var fnKeyAction = FnKeyAction.nothing
 
     var body: some View {
         SettingsBlock(symbol: "mic", title: SettingsSpot.voiceInput.title, help: SettingsSpot.voiceInput.help) {
@@ -161,6 +162,10 @@ struct VoiceBlock: View {
         } content: {
             if model.config.voiceInput, VoiceInput.isSupported { nextStep } else { standing }
             BlockMore(title: SettingsSpot.voiceInput.title, open: more)
+        }
+        .onAppear { fnKeyAction = VoiceInput.fnKeyAction }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification).receive(on: RunLoop.main)) { _ in
+            fnKeyAction = VoiceInput.fnKeyAction
         }
     }
 
@@ -181,6 +186,8 @@ struct VoiceBlock: View {
         } else if model.microphone != .granted {
             BlockNote(text: tr("还不能用麦克风", "The microphone isn't allowed yet"), color: .warningText)
             Button(tr("允许", "Allow")) { model.microphoneAction() }.fixedSize()
+        } else if let advice = VoiceInputText.short(fnKeyAction) {
+            BlockNote(text: advice, color: .warningText, whole: true)
         } else {
             standing
         }
