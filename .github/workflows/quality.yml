@@ -383,8 +383,6 @@ jobs:
       contents: read
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
-      # The folder the release pipeline builds in: a path can end up in a binary, and the same binary has the same symbols.
-      APP_DIR: /Users/runner/work/AllInOneIME-release/AllInOneIME-release/app
     steps:
       - uses: actions/checkout@v5
         with:
@@ -393,8 +391,13 @@ jobs:
         run: |
           [ -d "$DEVELOPER_DIR" ] || { echo "::error::The image has no $DEVELOPER_DIR: the pipeline's pins.json names it too"; exit 1; }
           xcodebuild -version
+      # The folder the release pipeline builds in: a path can end up in a binary, and the same binary has the same symbols.
       - name: The app, in the pipeline's folder
-        run: mkdir -p "$(dirname "$APP_DIR")" && cp -R . "$APP_DIR"
+        run: |
+          APP_DIR="$(dirname "$(dirname "$GITHUB_WORKSPACE")")/AllInOneIME-release/AllInOneIME-release/app"
+          mkdir -p "$(dirname "$APP_DIR")"
+          cp -R . "$APP_DIR"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
       - name: The packages, as pinned
         timeout-minutes: 10
         working-directory: ${{ env.APP_DIR }}
