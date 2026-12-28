@@ -22,5 +22,6 @@ You want to wipe the keyboard without typing anything.
 - The keyboard comes back by itself after 5 minutes, and when the Mac sleeps or the screen locks.
 - The power button (Touch ID) still works: macOS lets no app hold it back.
 - While an app waits for a password, macOS lets no app hold back keys. AllInOneIME then says that the keyboard isn't
-  locked. Leave the password field and try again.
+  locked, also when the password prompt comes up while you wipe. Leave the password field and try again. A terminal's
+  Secure Keyboard Entry counts as a password field too.
 - It needs **Accessibility** in **System Settings → Privacy & Security**, which AllInOneIME asks for at the start anyway.

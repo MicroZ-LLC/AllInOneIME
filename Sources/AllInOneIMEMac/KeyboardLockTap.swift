@@ -31,12 +31,12 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
 
     private func open() -> Bool {
         let info = Unmanaged.passUnretained(self).toOpaque()
-        let places = [CGEventTapLocation.cghidEventTap, .cgSessionEventTap]
-        let made = places.lazy.compactMap {
-            CGEvent.tapCreate(tap: $0, place: .headInsertEventTap, options: .defaultTap,
+        func made(at place: CGEventTapLocation) -> CFMachPort? {
+            CGEvent.tapCreate(tap: place, place: .headInsertEventTap, options: .defaultTap,
                               eventsOfInterest: KeyboardLockState.Key.eventMask, callback: keyboardLockCallback, userInfo: info)
-        }.first
-        guard let made, let source = CFMachPortCreateRunLoopSource(nil, made, 0) else { return false }
+        }
+        guard let made = made(at: .cghidEventTap) ?? made(at: .cgSessionEventTap),
+              let source = CFMachPortCreateRunLoopSource(nil, made, 0) else { return false }
         (port, self.source) = (made, source)
         goOn()
         startThread()
@@ -47,11 +47,23 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
         let thread = Thread { [self] in
             CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
             loopLock.withLock { loop = CFRunLoopGetCurrent() }
+            let watch = Timer(timeInterval: 1, repeats: true) { [self] _ in watchOver() }
+            RunLoop.current.add(watch, forMode: .common)
             CFRunLoopRun()
+            watch.invalidate()
         }
         thread.name = "com.allinoneime.keyboard-lock"
         thread.qualityOfService = .userInteractive
         thread.start()
+    }
+
+    private func watchOver() {
+        if port.map(CFMachPortIsValid) != true { CFRunLoopStop(CFRunLoopGetCurrent()) }
+        endHungProcess()
+    }
+
+    private func endHungProcess() {
+        if state.withLock({ $0.isAbandoned(at: ProcessInfo.processInfo.systemUptime) }) { abort() }
     }
 
     fileprivate func passes(_ type: CGEventType, _ event: CGEvent) -> Bool {

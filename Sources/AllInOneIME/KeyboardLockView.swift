@@ -43,7 +43,7 @@ struct KeyboardLockView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55)
+            Color.black.opacity(0.55).onTapGesture { if case .refused = card { close() } }
             switch card {
             case let .refused(refusal): RefusedCard(refusal: refusal, close: close)
             case let .locked(seconds): LockedCard(secondsLeft: seconds, unlock: unlock)

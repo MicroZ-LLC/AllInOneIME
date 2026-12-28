@@ -16,7 +16,7 @@ final class KeyboardLockScreen: ObservableObject {
     private var screenChange: NSObjectProtocol?
     private var closing: DispatchWorkItem?
 
-    var isShowing: Bool { !shields.isEmpty }
+    var isShowing: Bool { card != nil }
 
     func lockKeyboard() {
         FloatingPanel.shared.closeDropDown()
@@ -33,7 +33,9 @@ final class KeyboardLockScreen: ObservableObject {
     private func follow(_ stage: KeyboardLock.Stage) {
         switch stage {
         case let .locked(seconds): show(.locked(secondsLeft: seconds))
-        case let .refused(refusal): show(.refused(refusal))
+        case let .refused(refusal):
+            log.notice("keyboard lock: refused, \(String(describing: refusal), privacy: .public)")
+            show(.refused(refusal))
         case .off:
             if case .locked = card { open() } else { hide() }
         }
@@ -42,13 +44,14 @@ final class KeyboardLockScreen: ObservableObject {
     private func show(_ next: KeyboardLockCard) {
         closing?.cancel()
         closing = nil
+        let wasShowing = isShowing
         card = next
-        guard !isShowing else { return shields.forEach { ($0.alphaValue, $0.ignoresMouseEvents) = (1, false) } }
+        guard !wasShowing else { return shields.forEach { ($0.alphaValue, $0.ignoresMouseEvents) = (1, false) } }
         CandidatePanel.unhideAppIfHidden()
         cover()
         screenChange = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                               object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { KeyboardLockScreen.shared.cover() }
+            MainActor.assumeIsolated { KeyboardLockScreen.shared.screensChanged() }
         }
         log.notice("keyboard lock: shown")
     }
@@ -69,6 +72,12 @@ final class KeyboardLockScreen: ObservableObject {
         let item = DispatchWorkItem { MainActor.assumeIsolated { work(KeyboardLockScreen.shared) } }
         closing = item
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
+    private func screensChanged() {
+        if NSScreen.screens.isEmpty { return lock.unlock() }
+        if case .opening = card { return }
+        if isShowing { cover() }
     }
 
     private func cover() {
@@ -101,7 +110,7 @@ private final class KeyboardLockShield: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
-        level = .screenSaver
+        level = NSWindow.Level(rawValue: CandidatePanel.shared.level.rawValue + 1)
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
@@ -137,7 +146,6 @@ extension AllInOneIMEInputController {
 
     @objc func lockKeyboard(_ sender: Any?) {
         MainActor.assumeIsolated {
-            perform(composer.commitAll(), client: nil)
             KeyboardLockScreen.shared.lockKeyboard()
         }
     }

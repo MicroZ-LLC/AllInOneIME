@@ -33,6 +33,7 @@ public final class KeyboardLock: ObservableObject {
 
     public nonisolated static let limit: TimeInterval = 300
     public nonisolated static let pressToUnlock: TimeInterval = 3
+    nonisolated static let refusalShows: TimeInterval = 30
     private static let checkEvery: TimeInterval = 1
 
     @Published public private(set) var stage = Stage.off
@@ -48,35 +49,45 @@ public final class KeyboardLock: ObservableObject {
 
     public func lock() {
         guard hold == nil else { return }
-        if let refusal = refusal() { return stage = .refused(refusal) }
+        watch()
+        if let refusal = refusal() { return refuse(refusal) }
         capsLockWasOn = mac.capsLockIsOn()
-        guard let hold = mac.holdKeys() else { return stage = .refused(.system) }
+        guard let hold = mac.holdKeys() else { return refuse(.system) }
         self.hold = hold
         endsAt = mac.uptime() + Self.limit
+        check()
+    }
+
+    public func unlock() {
+        letGo()
+        timer?.invalidate()
+        (timer, leaving) = (nil, nil)
+        if stage != .off { stage = .off }
+    }
+
+    private func watch() {
+        guard timer == nil else { return }
         leaving = LeavingTheMac { [weak self] in self?.unlock() }
         let timer = Timer(timeInterval: Self.checkEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        check()
-    }
-
-    public func unlock() {
-        letGo()
-        if stage != .off { stage = .off }
     }
 
     func check() {
-        guard let hold else { return }
-        if let refusal = refusal() {
-            letGo()
-            return stage = .refused(refusal)
-        }
         let left = endsAt - mac.uptime()
         guard left > 0 else { return unlock() }
+        guard let hold else { return }
+        if let refusal = refusal() { return refuse(refusal) }
         hold.goOn()
         stage = .locked(secondsLeft: Int(left.rounded(.up)))
+    }
+
+    private func refuse(_ refusal: Refusal) {
+        letGo()
+        endsAt = mac.uptime() + Self.refusalShows
+        stage = .refused(refusal)
     }
 
     private func refusal() -> Refusal? {
@@ -88,8 +99,6 @@ public final class KeyboardLock: ObservableObject {
         guard let hold else { return }
         hold.letGo()
         self.hold = nil
-        timer?.invalidate()
-        (timer, leaving) = (nil, nil)
         if mac.capsLockIsOn() != capsLockWasOn { mac.setCapsLock(capsLockWasOn) }
     }
 }

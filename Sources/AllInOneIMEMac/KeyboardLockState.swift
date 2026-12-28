@@ -11,6 +11,8 @@ public struct KeyboardLockState: Sendable {
 
     public static let heldWithoutNews: TimeInterval = 5
 
+    public static let abandonedAfter: TimeInterval = 20
+
     private var heldUntil: TimeInterval?
     private var taken: Set<Int64> = []
 
@@ -21,6 +23,10 @@ public struct KeyboardLockState: Sendable {
     public mutating func letGo() { (heldUntil, taken) = (nil, []) }
 
     public func holds(at now: TimeInterval) -> Bool { heldUntil.map { now < $0 } ?? false }
+
+    public func isAbandoned(at now: TimeInterval) -> Bool {
+        heldUntil.map { now >= $0 - Self.heldWithoutNews + Self.abandonedAfter } ?? false
+    }
 
     public mutating func takes(_ key: Key, at now: TimeInterval) -> Bool {
         guard holds(at: now) else { return false }

@@ -78,6 +78,29 @@ struct KeyboardLockTests {
         #expect(try #require(fake.holds.first).letGone == 1)
     }
 
+    @Test func theNoteThatTheKeyboardIsNotLockedGoesAwayByItself() {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        fake.password = true
+        lock.lock()
+        fake.now += KeyboardLock.refusalShows - 1
+        lock.check()
+        #expect(lock.stage == .refused(.passwordField))
+        fake.now += 1
+        lock.check()
+        #expect(lock.stage == .off)
+    }
+
+    @Test func lockingAgainAfterARefusalLocks() {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        fake.password = true
+        lock.lock()
+        fake.password = false
+        lock.lock()
+        #expect(lock.stage == .locked(secondsLeft: 300))
+        lock.unlock()
+        #expect(lock.stage == .off)
+    }
+
     @Test(arguments: [true, false])
     func capsLockIsAsItWasBeforeTheWipe(on: Bool) {
         let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
@@ -86,6 +109,17 @@ struct KeyboardLockTests {
         fake.capsLock = !on
         lock.unlock()
         #expect(fake.capsLock == on)
+    }
+
+    @Test(arguments: [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification])
+    func sleepingOrLeavingTakesTheRefusalAway(_ name: Notification.Name) async throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        fake.password = true
+        lock.lock()
+        #expect(lock.stage == .refused(.passwordField))
+        NSWorkspace.shared.notificationCenter.post(name: name, object: nil)
+        for _ in 0..<50 where lock.stage != .off { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(lock.stage == .off)
     }
 
     @Test(arguments: [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification])
