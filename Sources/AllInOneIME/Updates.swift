@@ -544,15 +544,15 @@ final class UpdateController: ObservableObject {
         }
         guard task == nil, let manifest = state.manifest, updater.availability(of: manifest) == .available else { return nil }
         guard updatesInPlace else {
-            NSWorkspace.shared.openWithoutWaiting(downloadPage(for: manifest))
+            openDownloadPage(for: manifest)
             return nil
         }
         (state, installChannel) = (.downloading(manifest, nil), channel)
-        let (updater, locations) = (updater, locations)
-        let reopenSettings = SettingsWindow.shared.isVisible
+        let (updater, locations, reopenSettings) = (updater, locations, SettingsWindow.shared.isVisible)
         task = Task { [weak self] in
             let staged = await Result {
-                try await UpdateStaging.stage(manifest, updater: updater, locations: locations) { share in
+                try await self?.confirmChannel()
+                return try await UpdateStaging.stage(manifest, updater: updater, locations: locations) { share in
                     Task { @MainActor in
                         guard let self, case .downloading = self.state else { return }
                         self.state = .downloading(manifest, share)
@@ -563,7 +563,7 @@ final class UpdateController: ObservableObject {
             switch staged {
             case let .success(staged):
                 do {
-                    try await self.mayLaunchHelper()
+                    try await self.confirmChannel()
                     try UpdateStaging.launchHelper(staged, executable: Bundle.main.executablePath ?? CommandLine.arguments[0],
                                                    locations: locations, waitPID: getpid(), reopenSettings: reopenSettings)
                     self.state = .installing(manifest)

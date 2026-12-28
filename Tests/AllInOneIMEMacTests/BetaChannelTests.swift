@@ -4,7 +4,7 @@ import Testing
 @Suite(.serialized)
 struct BetaChannelTests {
     @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading", "beta-staged", "beta-large",
-                       "beta-joining", "beta-notice", "beta-pulled", "beta-pulled-early", "beta-command", "beta-unreachable"])
+                       "beta-joining", "beta-notice", "beta-replaced", "beta-pulled-early", "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
         for (name, held) in report.sorted(by: { $0.key < $1.key }) { #expect(held == "true", "\(way), \(name): \(report)") }
@@ -133,7 +133,7 @@ enum BetaChannelHarness {
                 case "beta-large": try checkingWithALargeFile()
                 case "beta-joining": try joiningWhileDownloading()
                 case "beta-notice": try clickingAnOldNotice()
-                case "beta-pulled": try pullingABeta()
+                case "beta-replaced": try replacingABeta()
                 case "beta-pulled-early": try pullingABetaBeingTold()
                 case "beta-command": try leavingDuringTheCommand()
                 case "beta-checking": try whileChecking()
@@ -297,15 +297,19 @@ enum BetaChannelHarness {
             OffMain.say("offered.installs", opened == 3 && updates.task != nil)
         }
 
-        static func pullingABeta() throws {
-            try choose(beta: true)
-            OffMain.say("on.offered", offers("0.9.0"))
-            OffMain.say("on.told", updates.notifier.lastNotified == "0.9.0")
-            BetaFeedStub.serve("beta.json", nil)
-            try serve("stable.json", "0.8.1")
-            updates.check(userInitiated: true)
-            OffMain.say("pulled.offered", offers("0.8.1"))
-            OffMain.say("pulled.told", updates.notifier.lastNotified == "0.8.1")
+        static func replacingABeta() throws {
+            for version in ["0.8.1", "0.9.1"] {
+                try serve("stable.json", "0.8.0")
+                try serve("beta.json", "0.9.0")
+                try choose(beta: true)
+                OffMain.say("\(version).before", offers("0.9.0"))
+                poster.posted = ["0.9.0"]
+                BetaFeedStub.serve("beta.json", nil)
+                try serve("stable.json", version)
+                updates.check(userInitiated: true)
+                OffMain.say("\(version).offered", offers(version))
+                OffMain.say("\(version).told", poster.posted.isEmpty && updates.notifier.lastNotified == version)
+            }
         }
 
         static func pullingABetaBeingTold() throws {
@@ -325,11 +329,22 @@ enum BetaChannelHarness {
             let padding = Int(LiveConfig.parsedOnKeyBytes) + 1
             try choose(beta: true, padding: padding)
             OffMain.say("on.offered", offers("0.9.0"))
-            OffMain.say("on.installs", !throwsError { try await updates.mayLaunchHelper() } && threw == false)
+            OffMain.say("on.installs", !throwsError { try await updates.confirmChannel() } && threw == false)
             LiveConfig.parsedAnew = {}
             try write(beta: false, padding: padding)
             OffMain.say("left.readLater", LiveConfig.latest.settled == false)
-            OffMain.say("left.notInstalled", throwsError { try await updates.mayLaunchHelper() })
+            let manifest = updates.state.manifest
+            OffMain.say("left.noPage", !throwsError {
+                if let manifest, await updates.settledDownloadPage(for: manifest) == nil { return }
+                throw UpdateError.cancelled
+            })
+            OffMain.say("left.notInstalled", throwsError { try await updates.confirmChannel() })
+            try choose(beta: true, padding: padding)
+            OffMain.say("again.offered", offers("0.9.0"))
+            try write(beta: false, padding: padding)
+            _ = updates.install()
+            OffMain.say("again.upToDate", isUpToDate())
+            OffMain.say("again.notDownloaded", !BetaFeedStub.asked("update.zip"))
         }
 
         static func checkingWithALargeFile() throws {

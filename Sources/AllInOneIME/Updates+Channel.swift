@@ -1,6 +1,6 @@
 import AllInOneIMECore
 import AllInOneIMEMac
-import Foundation
+import AppKit
 
 extension UpdateController {
     private static let manifestKey = "updateManifest", signatureKey = "updateManifestSignature", betaKey = "updateManifestIsBeta"
@@ -17,6 +17,18 @@ extension UpdateController {
         defaults.bool(forKey: Self.betaKey) ? releaseNotes(for: manifest.version) : Self.releasesPage
     }
 
+    func openDownloadPage(for manifest: UpdateManifest) {
+        Task {
+            guard let page = await settledDownloadPage(for: manifest) else { return channelChanged() }
+            NSWorkspace.shared.openWithoutWaiting(page)
+        }
+    }
+
+    func settledDownloadPage(for manifest: UpdateManifest) async -> URL? {
+        guard (try? await confirmChannel()) != nil else { return nil }
+        return downloadPage(for: manifest)
+    }
+
     func isOffered(_ version: String?) -> Bool {
         version != nil && state.manifest?.version == version
     }
@@ -30,7 +42,7 @@ extension UpdateController {
 
     func remember(_ found: Updater.Found) {
         let beta = defaults.bool(forKey: Self.betaKey) ? remembered : nil
-        if let beta, SemVer.compare(found.manifest.version, beta.version) < 0 { notifier.forget() }
+        if let beta, beta.version != found.manifest.version { notifier.forget() }
         defaults.set(found.data, forKey: Self.manifestKey)
         defaults.set(found.signature, forKey: Self.signatureKey)
         defaults.set(found.isBeta, forKey: Self.betaKey)
@@ -61,7 +73,7 @@ extension UpdateController {
         if LiveConfig.current.checkForUpdates { check(userInitiated: false) }
     }
 
-    func mayLaunchHelper() async throws {
+    func confirmChannel() async throws {
         await LiveConfig.settle()
         if Task.isCancelled || remembersLeftBeta { throw UpdateError.cancelled }
     }
