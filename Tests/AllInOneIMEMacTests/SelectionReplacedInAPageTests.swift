@@ -576,7 +576,7 @@ enum SelectionReplacedHarness {
             if way == "gone" { collapse(field) }
             OffMain.pump(way == "stays" ? 2.5 : 1)
             OffMain.say("presses", presses)
-            OffMain.say("told", controller.panelModel().notice != nil)
+            OffMain.say("told", controller.notice != nil)
             guard !["stays", "clicked", "appleft", "fieldleft"].contains(way) else { return }
             let text = field.text
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
