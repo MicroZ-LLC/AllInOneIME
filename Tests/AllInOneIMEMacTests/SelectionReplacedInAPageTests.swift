@@ -560,7 +560,9 @@ enum SelectionReplacedHarness {
                 presses += 1
                 switch way {
                 case "stays": return
-                case "clicked": click?()
+                case "clicked":
+                    controller.pointerDown()
+                    click?()
                 case "appleft": isInFront = false
                 case "fieldleft": controller.deactivateServer(field)
                 default: break

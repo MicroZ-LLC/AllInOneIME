@@ -66,16 +66,16 @@ extension AllInOneIMEInputController {
             defer { stopWatching() }
             let inTerminal = await Task.detached { isInPageTerminal(app) }.value
             @MainActor func isSameField() -> Bool { self.map { $0.fieldSession == session && $0.keysReach(target) } == true && !clicks.any }
-            guard !Task.isCancelled else { return }
             var selected = target.selectedRange()
-            if !inTerminal, isSameField(), selected.length > 0, selected.length != NSNotFound {
+            if !inTerminal, !Task.isCancelled, isSameField(), selected.length > 0, selected.length != NSNotFound {
                 Self.pressRight()
                 selected = await Self.selection(of: target, within: Self.collapseWait) { $0.length == 0 || !isSameField() }
             }
-            guard let self, !Task.isCancelled else { return }
-            let isReady = isSameField() && (inTerminal || selected.length == 0)
-            self.endReplace(inserted: isReady)
-            guard !isReady, self.fieldSession == session else { return }
+            guard let self else { return }
+            let isGivenUp = Task.isCancelled
+            let isReady = !isGivenUp && isSameField() && (inTerminal || selected.length == 0)
+            if !isGivenUp { self.endReplace(inserted: isReady) }
+            guard !isReady, !isGivenUp || clicks.any, self.fieldSession == session else { return }
             self.showNotice(tr("没有放进去，选中的文字还在。请再试一次。", "Nothing was put in; the selected text is still there. Try again."), client: target)
         }
     }
