@@ -7,6 +7,9 @@ struct Place {
     var name: String
     var provider = Provider.hosted
     var on = true, agreed = true, signedIn = true, cli = false, usedUp = false
+    var messages = true, revoked = false
+
+    var cloud: Autocomplete.CloudState { Autocomplete.CloudState(signedOut: revoked, usedUp: usedUp) }
 }
 
 @MainActor
@@ -20,6 +23,7 @@ enum PlacesChild {
         Place(name: "notAgreed", agreed: false),
         Place(name: "on"),
         Place(name: "off", on: false, agreed: false),
+        Place(name: "onWithoutMessages", messages: false),
         Place(name: "usedUp", usedUp: true),
         Place(name: "cliSignedOut", provider: .bedrock, signedIn: false, cli: true),
         Place(name: "cliNotAgreed", provider: .bedrock, agreed: false, cli: true),
@@ -40,7 +44,7 @@ enum PlacesChild {
         config.uiLanguage = InterfaceLanguage.setting(for: language)
         config.provider = place.provider
         config.anthropic.model = "claude-haiku-5-5"
-        config.agentPageContext = true
+        config.agentPageContext = place.messages
         config.redaction.enabled = false
         config.checkForUpdates = false
         config.maxTokens = 3000 + written
@@ -87,8 +91,10 @@ enum PlacesChild {
     static func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
 
     static func block(_ model: SettingsModel) -> AutocompleteBlock {
-        AutocompleteBlock(model: model, signIn: AnyView(SettingsView(model: model, page: .common).signInButtons(choosing: false))) {}
+        AutocompleteBlock(model: model) {}
     }
+
+    static func page(_ model: SettingsModel) -> [String] { texts(SettingsView(model: model, page: .autocomplete).autocompleteSection) }
 
     static func toggle(_ view: some View) -> String {
         let host = NSHostingView(rootView: view.frame(width: 600, height: 400))
@@ -117,9 +123,9 @@ enum PlacesChild {
     static func tell(_ place: Place, _ language: String, _ controller: AllInOneIMEInputController) {
         let key = "\(language).\(place.name)"
         sign(in: place.signedIn)
-        AutocompleteSwitch.cloudState = { Autocomplete.CloudState(usedUp: place.usedUp) }
+        AutocompleteSwitch.cloudState = { place.cloud }
         let config = write(place, language), model = model(place)
-        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: .init(usedUp: place.usedUp))
+        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: place.cloud)
         func shown() -> AutocompleteSwitch.Shown { AutocompleteSwitch.shown(LiveConfig.current) }
         pump(8) { shown().available && shown().reason == expected.reason && shown().on == expected.on }
         emit("\(key).expected", "\(expected.on) \(expected.available)")

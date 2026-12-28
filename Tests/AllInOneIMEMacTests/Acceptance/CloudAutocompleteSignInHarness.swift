@@ -1,5 +1,5 @@
 enum CloudAutocompleteSignInHarness {
-    static let swift = CloudAutocompletePlacesHarness.places + standIns + flows + start
+    static let swift = CloudAutocompletePlacesHarness.places + standIns + flows + CloudAutocompleteBlockHarness.swift + start
 
     static let standIns = #"""
 
@@ -221,7 +221,7 @@ enum SignInChild {
     static func begin(_ place: Place, _ language: String = "en") -> SettingsModel {
         speak(language)
         PlacesChild.sign(in: place.signedIn)
-        AutocompleteSwitch.cloudState = { Autocomplete.CloudState(usedUp: place.usedUp) }
+        AutocompleteSwitch.cloudState = { place.cloud }
         let config = PlacesChild.write(place, language)
         let model = SettingsModel(configURL: Config.defaultURL)
         model.refreshKeys()
@@ -229,7 +229,7 @@ enum SignInChild {
             openedByTheSwitch += 1
             model.signInAtTheSwitch()
         }
-        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: .init(usedUp: place.usedUp))
+        let expected = Autocomplete.switchState(config, signedIn: place.signedIn, cloud: place.cloud)
         PlacesChild.pump(8) { model.autocompleteState.reason == expected.reason && now.available && now.reason == expected.reason && now.on == expected.on }
         return model
     }
@@ -259,6 +259,8 @@ enum SignInChild {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         emit("\(key).after.untouched", "\(file == before)")
         emit("\(key).after.said", "\(model.accountError != nil)")
+        emit("\(key).after.error", model.accountError ?? "")
+        emit("\(key).after.page", PlacesChild.page(model).joined(separator: "\u{1E}"))
         tell(key + ".after", surface)
     }
 
@@ -393,6 +395,7 @@ MainActor.assumeIsolated {
     app.finishLaunching()
     _ = app.perform(Selector(("accessibilitySetValue:forAttribute:")), with: true as NSNumber, with: "AXEnhancedUserInterface")
     SignInChild.run()
+    BlockChild.run()
 }
 fflush(stdout)
 _exit(0)
