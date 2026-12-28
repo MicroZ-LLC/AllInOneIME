@@ -80,7 +80,10 @@ public final class KeyboardLockTap: KeyHold, @unchecked Sendable {
             return true
         }
         guard let key = KeyboardLockState.Key(type, event) else { return true }
-        return !state.withLock { $0.takes(key, at: now) }
+        let flags = event.flags.rawValue
+        let (taken, shown) = state.withLock { ($0.takes(key, at: now), $0.flagsWithoutTaken(flags, at: now)) }
+        if !taken, shown != flags { event.flags = CGEventFlags(rawValue: shown) }
+        return !taken
     }
 }
 

@@ -42,41 +42,44 @@ public struct KeyboardLockState: Sendable {
             return true
         case let .up(button):
             return taken.remove(button) != nil
-        case .modifier(Self.globe, let flags):
-            let isDown = flags & CGEventFlags.maskSecondaryFn.rawValue != 0
-            return takes(isDown ? .down(.key(Self.globe), repeats: false) : .up(.key(Self.globe)), at: now)
         case let .modifier(code, flags):
-            return SidedModifier.byKey[code]?.isPressed(in: flags) ?? true
+            guard let modifier = Modifier.byKey[code] else { return true }
+            return takes(modifier.isPressed(in: flags) ? .down(.key(code), repeats: false) : .up(.key(code)), at: now)
         }
     }
 
-    private static let globe: Int64 = 63
+    public func flagsWithoutTaken(_ flags: UInt64, at now: TimeInterval) -> UInt64 {
+        guard holds(at: now) else { return flags }
+        return Modifier.byKey.reduce(flags) { flags, entry in
+            taken.contains(.key(entry.key)) ? entry.value.lifted(from: flags) : flags
+        }
+    }
 }
 
-private struct SidedModifier {
+private struct Modifier {
     let flag: UInt64
     let side: UInt64
-    let bothSides: UInt64
+    let otherSide: UInt64
 
     func isPressed(in flags: UInt64) -> Bool {
-        flags & flag != 0 && (flags & bothSides == 0 || flags & side != 0)
+        flags & flag != 0 && (flags & (side | otherSide) == 0 || flags & side != 0)
     }
 
-    static let byKey: [Int64: SidedModifier] = {
-        var modifiers: [Int64: SidedModifier] = [:]
-        let pairs: [(flag: CGEventFlags, left: (Int64, Int32), right: (Int64, Int32))] = [
-            (.maskCommand, (55, NX_DEVICELCMDKEYMASK), (54, NX_DEVICERCMDKEYMASK)),
-            (.maskShift, (56, NX_DEVICELSHIFTKEYMASK), (60, NX_DEVICERSHIFTKEYMASK)),
-            (.maskAlternate, (58, NX_DEVICELALTKEYMASK), (61, NX_DEVICERALTKEYMASK)),
-            (.maskControl, (59, NX_DEVICELCTLKEYMASK), (62, NX_DEVICERCTLKEYMASK)),
-        ]
-        for pair in pairs {
-            for (key, side) in [pair.left, pair.right] {
-                modifiers[key] = SidedModifier(flag: pair.flag.rawValue, side: UInt64(side), bothSides: UInt64(pair.left.1 | pair.right.1))
-            }
-        }
-        return modifiers
-    }()
+    func lifted(from flags: UInt64) -> UInt64 {
+        flags & otherSide != 0 ? flags & ~side : flags & ~(side | flag)
+    }
+
+    static let byKey: [Int64: Modifier] = [
+        55: Modifier(.maskCommand, NX_DEVICELCMDKEYMASK, NX_DEVICERCMDKEYMASK), 54: Modifier(.maskCommand, NX_DEVICERCMDKEYMASK, NX_DEVICELCMDKEYMASK),
+        56: Modifier(.maskShift, NX_DEVICELSHIFTKEYMASK, NX_DEVICERSHIFTKEYMASK), 60: Modifier(.maskShift, NX_DEVICERSHIFTKEYMASK, NX_DEVICELSHIFTKEYMASK),
+        58: Modifier(.maskAlternate, NX_DEVICELALTKEYMASK, NX_DEVICERALTKEYMASK), 61: Modifier(.maskAlternate, NX_DEVICERALTKEYMASK, NX_DEVICELALTKEYMASK),
+        59: Modifier(.maskControl, NX_DEVICELCTLKEYMASK, NX_DEVICERCTLKEYMASK), 62: Modifier(.maskControl, NX_DEVICERCTLKEYMASK, NX_DEVICELCTLKEYMASK),
+        63: Modifier(.maskSecondaryFn, 0, 0),
+    ]
+
+    private init(_ flag: CGEventFlags, _ side: Int32, _ otherSide: Int32) {
+        (self.flag, self.side, self.otherSide) = (flag.rawValue, UInt64(side), UInt64(otherSide))
+    }
 }
 
 extension KeyboardLockState.Key {

@@ -65,9 +65,10 @@ public final class KeyboardLock: ObservableObject {
     public func unlock() {
         letGo()
         timer?.invalidate()
-        hangWatch?.end()
-        (timer, leaving, hangWatch) = (nil, nil, nil)
+        (timer, leaving) = (nil, nil)
         if stage != .off { stage = .off }
+        hangWatch?.end()
+        hangWatch = nil
     }
 
     private func watch() {

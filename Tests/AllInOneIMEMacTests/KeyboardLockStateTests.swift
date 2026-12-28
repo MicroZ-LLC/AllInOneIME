@@ -14,6 +14,7 @@ struct KeyboardLockStateTests {
         func letGo() { state.letGo() }
         func forgetKeys() { state.forgetKeys() }
         func takes(_ key: KeyboardLockState.Key, at now: TimeInterval) -> Bool { state.takes(key, at: now) }
+        func flagsWithoutTaken(_ flags: UInt64, at now: TimeInterval) -> UInt64 { state.flagsWithoutTaken(flags, at: now) }
     }
 
     private func locked(at now: TimeInterval = 0) -> Lock {
@@ -56,21 +57,20 @@ struct KeyboardLockStateTests {
     }
 
     @Test(arguments: [(55, 54, CGEventFlags.maskCommand), (56, 60, .maskShift), (58, 61, .maskAlternate), (59, 62, .maskControl)] as [(Int64, Int64, CGEventFlags)])
-    func howeverModifiersArePressedTheAppNeverSeesAPressAndIsLeftWithNoneDown(_ left: Int64, _ right: Int64, _ flag: CGEventFlags) {
+    func theAppSeesOnlyTheModifiersHeldFromBeforeHoweverTheyArePressed(_ left: Int64, _ right: Int64, _ flag: CGEventFlags) {
+        func flags(_ down: Set<Int64>) -> UInt64 { down.isEmpty ? 0 : down.reduce(flag.rawValue) { $0 | (Self.sides[$1] ?? 0) } }
         let starts: [Set<Int64>] = [[], [left], [right], [left, right]]
         for before in starts {
             for presses in 0..<64 {
                 let state = locked()
-                var down = before, theAppSeesOneDown = !before.isEmpty
+                var down = before, seen = before
                 for step in 0..<6 {
                     let key = presses >> step & 1 == 0 ? left : right
-                    let pressed = down.insert(key).inserted
-                    if !pressed { down.remove(key) }
-                    let flags = down.isEmpty ? 0 : down.reduce(flag.rawValue) { $0 | (Self.sides[$1] ?? 0) }
-                    let taken = state.takes(.modifier(key, flags: flags), at: 0)
-                    #expect(taken == pressed)
-                    if !taken { theAppSeesOneDown = !down.isEmpty }
-                    #expect(!down.isEmpty || !theAppSeesOneDown)
+                    let isPress = down.insert(key).inserted
+                    if !isPress { down.remove(key) }
+                    let taken = state.takes(.modifier(key, flags: flags(down)), at: 0)
+                    #expect(taken == (seen.remove(key) == nil))
+                    #expect(state.flagsWithoutTaken(flags(down), at: 0) == flags(seen))
                 }
             }
         }

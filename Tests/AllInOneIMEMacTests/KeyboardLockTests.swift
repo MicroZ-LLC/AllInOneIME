@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import Testing
 @testable import AllInOneIMEMac
@@ -123,8 +124,14 @@ struct KeyboardLockTests {
         lock.check()
         #expect(watch.alive == before + 1)
         #expect(watch.ended == 0)
+        var endedWhenTheCoverGoes: Int?
+        let cover = lock.$stage.dropFirst().sink { stage in
+            if stage == .off { endedWhenTheCoverGoes = watch.ended }
+        }
         lock.unlock()
+        #expect(endedWhenTheCoverGoes == 0)
         #expect(watch.ended == 1)
+        cover.cancel()
         #expect(fake.watches.count == 1)
     }
 
