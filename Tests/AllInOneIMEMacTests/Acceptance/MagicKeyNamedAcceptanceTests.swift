@@ -127,8 +127,7 @@ struct MagicKeyNamedAcceptanceTests {
     }
 
     static func checkPanel(_ item: Named.Case) throws {
-        let lines = [("用 @note 存的笔记会显示在这里", "Notes saved with @note show up here"),
-                     ("用 @reminder 加的提醒会显示在这里", "Reminders added with @reminder show up here"),
+        let lines = [("用 @reminder 加的提醒会显示在这里", "Reminders added with @reminder show up here"),
                      ("用 @agent 交给 Claude Code 后台的任务会显示在这里", "Tasks @agent hands to Claude Code in the background show up here")]
         for language in try Named.languages() {
             let key = "\(item.name).\(language).panel"
@@ -138,6 +137,7 @@ struct MagicKeyNamedAcceptanceTests {
                 let line = try Named.text(chinese, english, in: language).replacingOccurrences(of: "@", with: item.prefix)
                 #expect(words.contains(line), "\(key): no \(line) in \(words)")
             }
+            #expect(words.allSatisfy { !$0.contains(item.prefix + "note") }, "\(key) names the note command with no notes: \(words)")
             if item.chord != nil { #expect(words.allSatisfy(isFreeOfSymbols), "\(key) shows the stored character: \(words)") }
         }
     }

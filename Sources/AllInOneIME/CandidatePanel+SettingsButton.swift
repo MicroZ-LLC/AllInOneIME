@@ -10,7 +10,9 @@ extension CandidateView {
 
     var showsSettingsButton: Bool { model.showsSettings && model.chat == nil }
 
-    var showsFooter: Bool {
+    var showsFooter: Bool { keptFooter == true || hasFooterContent }
+
+    var hasFooterContent: Bool {
         showsSettingsButton || !model.footer.isEmpty || !model.hints.isEmpty || model.note != nil || model.detail != nil
     }
 
@@ -31,20 +33,21 @@ extension CandidateView {
         return settingsIconFrame?.insetBy(dx: outset, dy: outset)
     }
 
-    func isOnSettings(_ point: NSPoint) -> Bool { settingsFrame?.contains(point) ?? false }
+    func isOnSettings(_ point: NSPoint) -> Bool { openSettingsFrame?.contains(point) ?? false }
 
     func settingsMouseDown(_ event: NSEvent) -> Bool {
-        guard isOnSettings(convert(event.locationInWindow, from: nil)) else { return false }
+        guard keptFooter == nil, isOnSettings(convert(event.locationInWindow, from: nil)) else { return false }
+        ringView?.press()
         pointer.settingsClicked()
         return true
     }
 
     var settingsButton: (frame: NSRect, press: @MainActor @Sendable () -> Void)? {
-        settingsFrame.map { ($0, { @MainActor [weak self] in self?.pointer.settingsClicked() }) }
+        keptFooter != nil ? nil : settingsFrame.map { ($0, { @MainActor [weak self] in self?.pointer.settingsClicked() }) }
     }
 
     func drawSettingsButton(dark: Bool) {
-        guard let frame = settingsFrame, let icon = settingsIconFrame else { return }
+        guard !showsRing, let frame = settingsFrame, let icon = settingsIconFrame else { return }
         if hoveredSettings {
             NSColor.labelColor.withAlphaComponent(dark ? 0.1 : 0.07).setFill()
             NSBezierPath(roundedRect: frame.insetBy(dx: 1, dy: 1), xRadius: Metrics.keycapRadius, yRadius: Metrics.keycapRadius).fill()
@@ -63,7 +66,7 @@ extension CandidateView {
             settingsToolTip = nil
             return
         }
-        let frame = settingsFrame
+        let frame = keptFooter == nil ? settingsFrame : nil
         if frame != nil { window?.allowsToolTipsWhenApplicationIsInactive = true }
         guard frame != settingsToolTip?.frame else { return }
         if let old = settingsToolTip { removeToolTip(old.tag) }
