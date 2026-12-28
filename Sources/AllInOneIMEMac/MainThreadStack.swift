@@ -66,12 +66,13 @@ public struct MainThreadStack: Sendable {
 
     private static func strip(_ address: UInt) -> UInt { address & 0x0000_7FFF_FFFF_FFFF }
 
-    public static func symbols(_ addresses: [UInt]) -> [String] {
-        addresses.map { address in
+    public static func symbols(_ addresses: [UInt], areAllReturns: Bool = false) -> [String] {
+        addresses.enumerated().map { index, address in
+            let call = index > 0 || areAllReturns ? address &- 1 : address
             var info = Dl_info()
-            guard dladdr(UnsafeRawPointer(bitPattern: address), &info) != 0 else { return String(format: "0x%lx", address) }
+            guard dladdr(UnsafeRawPointer(bitPattern: call), &info) != 0 else { return String(format: "0x%lx", address) }
             let image = info.dli_fname.map { URL(fileURLWithPath: String(cString: $0)).lastPathComponent } ?? "?"
-            let offset = address &- UInt(bitPattern: info.dli_fbase)
+            let offset = call &- UInt(bitPattern: info.dli_fbase)
             guard let start = info.dli_saddr, start != info.dli_fbase, let name = info.dli_sname else {
                 return UnnamedFrame.text(image: image, offset: Int(bitPattern: offset))
             }

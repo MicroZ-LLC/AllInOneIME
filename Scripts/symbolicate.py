@@ -5,7 +5,8 @@ issue's "Recent problems", or macOS's crash report (.ips). The shipped app has n
 
   Scripts/symbolicate.py SYMBOLS_DIR [FILE]            text (standard input without FILE), each place followed by its function
   Scripts/symbolicate.py SYMBOLS_DIR FILE.ips          the crashed thread, a frame a line
-  … --arch x86_64                                      for text from an Intel Mac (a crash report says its own)
+  … --arch x86_64                                      for text from an Intel Mac, whose places are named wrongly without
+                                                       it (a crash report says its own)
 
 A crash report of another build than the symbols' is refused; text doesn't say its build, so take its version's."""
 import argparse
@@ -34,20 +35,30 @@ def text(symbols, arch, told):
     return PLACE.sub(lambda place: "%s [%s]" % (place[0], found[place[1]]), told)
 
 
-def crash(symbols, told):
+def symbols_of(folder, app):
+    return os.path.join(folder, app + ".dSYM", "Contents", "Resources", "DWARF", app)
+
+
+def crash(folder, told):
     body = json.loads(told.split("\n", 1)[1])
     images, threads = body["usedImages"], body["threads"]
-    frames = body.get("lastExceptionBacktrace") or threads[body["faultingThread"]]["frames"]
-    app = next(image for image in images if image.get("name") == APP)
+    raised = body.get("lastExceptionBacktrace")
+    frames = raised or threads[body["faultingThread"]]["frames"]
+    app = next((image for image in images if image.get("name") and os.path.isfile(symbols_of(folder, image["name"]))), None)
+    if app is None:
+        sys.exit("symbolicate: no symbols in %s for the report's app" % folder)
+    symbols = symbols_of(folder, app["name"])
     known = subprocess.run(["dwarfdump", "--uuid", symbols], check=True, capture_output=True, text=True).stdout
     if app["uuid"].lower() not in known.lower():
         sys.exit("symbolicate: the report is of another build (%s) than the symbols:\n%s" % (app["uuid"], known))
-    ours = [hex(frame["imageOffset"]) for frame in frames if images[frame["imageIndex"]] is app]
+    # Every frame but the interrupted one is where its call returns to, which can already be the next function: look before it.
+    places = [hex(frame["imageOffset"] - (1 if raised or index else 0)) for index, frame in enumerate(frames)]
+    ours = [place for place, frame in zip(places, frames) if images[frame["imageIndex"]] is app]
     found = names(symbols, app["arch"], list(dict.fromkeys(ours)))
     lines = []
-    for frame in frames:
+    for place, frame in zip(places, frames):
         image = images[frame["imageIndex"]]
-        name = found[hex(frame["imageOffset"])] if image is app else frame.get("symbol", hex(frame["imageOffset"]))
+        name = found[place] if image is app else frame.get("symbol", hex(frame["imageOffset"]))
         lines.append("%s  %s" % (image.get("name", "?"), name))
     return "\n".join(lines) + "\n"
 
@@ -58,16 +69,16 @@ def main():
     options.add_argument("file", nargs="?")
     options.add_argument("--arch", default="arm64")
     given = options.parse_args()
-    symbols = os.path.join(given.symbols, APP + ".dSYM", "Contents", "Resources", "DWARF", APP)
-    if not os.path.isfile(symbols):
+    is_crash = (given.file or "").endswith(".ips")
+    symbols = symbols_of(given.symbols, APP)
+    if not is_crash and not os.path.isfile(symbols):
         sys.exit("symbolicate: no %s" % symbols)
     if given.file:
         with open(given.file, encoding="utf-8") as file:
             told = file.read()
     else:
         told = sys.stdin.read()
-    is_crash = (given.file or "").endswith(".ips")
-    sys.stdout.write(crash(symbols, told) if is_crash else text(symbols, given.arch, told))
+    sys.stdout.write(crash(given.symbols, told) if is_crash else text(symbols, given.arch, told))
 
 
 if __name__ == "__main__":

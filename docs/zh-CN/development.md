@@ -29,8 +29,8 @@ unsetenv` 再同样重启），它对文本框的每次调用（IMK 的）、文
 `~/Library/Logs/AllInOneIME/imk-recording.jsonl`（或用绝对路径代替 `1`），每行一个 JSON 对象，到 50 MB 为止。你打的字不会在里面，
 只有长度。录下的只留在这台 Mac 上，也没有设置能打开它。
 
-App 里不带调试符号，体积能小一半以上：`make app` 把符号移到 `build/symbols`（每个 App 一个 `.dSYM`），`make dmg` 和
-`make release-parts` 还会把它们打成 `build/AllInOneIME-<版本>-symbols.zip`。每个发出去的版本都要把这个文件存好。这样的版本，日志、
+App 里不带调试符号，体积能小大约三分之一：`make app` 把符号移到 `build/symbols`（每个 App 一个 `.dSYM`），`make dmg` 和
+`make release-parts` 还会把它们打成 `build/AllInOneIME-<版本>-symbols.zip`。每个发出去的版本都要把这个文件存好：重新编译一次，哪怕是同一个提交，也不一定对得上。这样的版本，日志、
 反馈问题里的 “Recent problems” 和 macOS 的崩溃报告只会写出 App 自己的函数在什么位置，例如 `offset:0x1a2b3c`；
 `Scripts/symbolicate.py <符号文件夹> <文件>` 会把函数名、文件和行号补回去（Intel Mac 上来的文字加 `--arch x86_64`；别的版本的崩溃报告它会拒绝）。
 

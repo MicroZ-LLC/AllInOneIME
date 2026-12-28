@@ -1,5 +1,5 @@
 import AllInOneIMECore
-import AllInOneIMEMac
+@testable import AllInOneIMEMac
 import Foundation
 import Testing
 
@@ -68,7 +68,7 @@ struct AuditECrashReportTests {
         "libsystem_kernel.dylib __pthread_kill + 8",
         "libsystem_pthread.dylib pthread_kill + 296",
         "libsystem_c.dylib abort + 124",
-        "AllInOneIME offset:0x1234",
+        "AllInOneIME offset:0x1233",
         "AllInOneIME KeyGuard.makeTap + 52",
         "AllInOneIME AllInOneIMEInputController.handle + 120",
         "libsystem_pthread.dylib _pthread_start + 136",
@@ -82,10 +82,22 @@ struct AuditECrashReportTests {
         #expect(abs(report.time.timeIntervalSince(time)) < 0.01, "\(report.time), not the header's 2026-12-13 10:12:13 +0800")
         #expect(report.name == "EXC_CRASH:SIGABRT")
         #expect(report.stack == Self.faultingStack, "\(report.stack)")
-        #expect(RecentProblems.ownFrames(report.stack) == ["offset:0x1234", "KeyGuard.makeTap", "AllInOneIMEInputController.handle"])
-        #expect(report.build == "78")
-        #expect(RecentProblems.ownFrames(report.stack(readBy: "78")) == ["offset:0x1234", "KeyGuard.makeTap", "AllInOneIMEInputController.handle"])
-        #expect(RecentProblems.ownFrames(report.stack(readBy: "79")) == ["KeyGuard.makeTap", "AllInOneIMEInputController.handle"])
+        #expect(RecentProblems.ownFrames(report.stack) == ["offset:0x1233", "KeyGuard.makeTap", "AllInOneIMEInputController.handle"])
+        let build = try #require(UUID(uuidString: "00000000-0000-4000-8000-000000000003"))
+        #expect(report.build == build)
+        #expect(RecentProblems.ownFrames(report.stack(readBy: build)) == ["offset:0x1233", "KeyGuard.makeTap", "AllInOneIMEInputController.handle"])
+        #expect(RecentProblems.ownFrames(report.stack(readBy: UUID())) == ["KeyGuard.makeTap", "AllInOneIMEInputController.handle"])
+    }
+
+    @Test func aFrameIsPlacedInTheCallAndNotAfterIt() {
+        let frame: [String: Any] = ["imageOffset": 4660, "imageIndex": 0]
+        #expect(CrashReports.frame(frame, images: ["AllInOneIME"]) == "AllInOneIME offset:0x1234", "where the thread was")
+        #expect(CrashReports.frame(frame, images: ["AllInOneIME"], isReturn: true) == "AllInOneIME offset:0x1233")
+    }
+
+    @Test func aRunningBuildHasItsUUID() throws {
+        let uuid = try #require(RunningBuild.uuid)
+        #expect(uuid.uuidString != "00000000-0000-0000-0000-000000000000")
     }
 
     @Test func anExceptionWithoutASignalIsNamedByItsTypeAlone() throws {
@@ -98,9 +110,9 @@ struct AuditECrashReportTests {
         let backtrace = #"[{"imageOffset":45000,"symbol":"__exceptionPreprocess","symbolLocation":176,"imageIndex":5},{"imageOffset":102400,"symbol":"objc_exception_throw","symbolLocation":88,"imageIndex":6},{"imageOffset":65536,"symbol":"SettingsWindow.save()","symbolLocation":64,"imageIndex":0},{"imageOffset":4096,"imageIndex":0},{"imageOffset":61440,"symbol":"closure #2 in HangLog.start()","symbolLocation":12,"imageIndex":0}]"#
         let report = try #require(CrashReports.parse(Self.report(lastExceptionBacktrace: backtrace)))
         #expect(report.stack == ["CoreFoundation __exceptionPreprocess + 176", "libobjc.A.dylib objc_exception_throw + 88",
-                                 "AllInOneIME SettingsWindow.save + 64", "AllInOneIME offset:0x1000", "AllInOneIME HangLog.start + 12"],
+                                 "AllInOneIME SettingsWindow.save + 64", "AllInOneIME offset:0xfff", "AllInOneIME HangLog.start + 12"],
                 "\(report.stack)")
-        #expect(RecentProblems.ownFrames(report.stack) == ["SettingsWindow.save", "offset:0x1000", "HangLog.start"])
+        #expect(RecentProblems.ownFrames(report.stack) == ["SettingsWindow.save", "offset:0xfff", "HangLog.start"])
         #expect(report.name == "EXC_CRASH:SIGABRT")
     }
 

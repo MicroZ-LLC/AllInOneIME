@@ -28,9 +28,9 @@ if split; then ok "the symbols are split off"; else bad "the symbols are split o
 is "the executable has none left" "$(cat "$work/AllInOneIME")" "AAAA-1"
 is "the .dSYM has them" "$(sed -n 2p "$work/symbols/AllInOneIME.dSYM/Contents/Resources/DWARF/AllInOneIME")" "names"
 built
-if WARNS="unable to open object file" split; then bad "a .dSYM without names passes"; else ok "a .dSYM without names fails"; fi
+if (export WARNS="unable to open object file"; split); then bad "a .dSYM without names passes"; else ok "a .dSYM without names fails"; fi
 is "nothing is stripped then" "$(sed -n 2p "$work/AllInOneIME")" "names"
-if OTHER=1 split; then bad "another build's .dSYM passes"; else ok "another build's .dSYM fails"; fi
+if (export OTHER=1; split); then bad "another build's .dSYM passes"; else ok "another build's .dSYM fails"; fi
 is "nothing is stripped then either" "$(sed -n 2p "$work/AllInOneIME")" "names"
 
 split
@@ -45,7 +45,15 @@ report() {
 }
 report aaaa-1 >"$work/crash.ips"
 is "a crash report's thread" "$("$here/symbolicate.py" "$work/symbols" "$work/crash.ips")" "libsystem_c.dylib  abort
-AllInOneIME  function at 0x1234 (in AllInOneIME)"
+AllInOneIME  function at 0x1233 (in AllInOneIME)"
+report aaaa-1 | sed 's/"AllInOneIME"/"AllInOneIMESettings"/' >"$work/settings.ips"
+if "$here/symbolicate.py" "$work/symbols" "$work/settings.ips" >"$work/out" 2>&1; then bad "a report without symbols passes"
+else is "a report of an app without symbols is refused" "$(cat "$work/out")" "symbolicate: no symbols in $work/symbols for the report's app"; fi
+cp -R "$work/symbols/AllInOneIME.dSYM" "$work/symbols/AllInOneIMESettings.dSYM"
+mv "$work/symbols/AllInOneIMESettings.dSYM/Contents/Resources/DWARF/AllInOneIME" \
+    "$work/symbols/AllInOneIMESettings.dSYM/Contents/Resources/DWARF/AllInOneIMESettings"
+is "the Settings app's report uses its own symbols" \
+    "$("$here/symbolicate.py" "$work/symbols" "$work/settings.ips" | tail -1)" "AllInOneIMESettings  function at 0x1233 (in AllInOneIME)"
 report cccc-3 >"$work/other.ips"
 if "$here/symbolicate.py" "$work/symbols" "$work/other.ips" >/dev/null 2>&1; then bad "another build's report passes"
 else ok "another build's report is refused"; fi
