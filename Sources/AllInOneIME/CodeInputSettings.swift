@@ -88,6 +88,8 @@ struct CodeOptions: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .settingsRow(.codingLanguage, shown: model.spot)
+                CodeInputRow(model: model)
             } header: {
                 SectionTitle(tr("代码", "Code"), icon: CodeInputSettings.icon)
             }
@@ -152,7 +154,8 @@ struct CodingPacksSections: View {
                     .foregroundStyle(.secondary)
             }
         } header: {
-            SectionTitle(tr("已安装的编程语言", "Installed Coding Languages"), icon: CodeInputSettings.icon)
+            let title = SectionTitle(tr("已安装的编程语言", "Installed Coding Languages"), icon: CodeInputSettings.icon)
+            if model.config.codingLanguage == nil { title.settingsRow(.codingLanguage, shown: model.spot) } else { title }
         }
         .disabled(!model.canSave)
     }
