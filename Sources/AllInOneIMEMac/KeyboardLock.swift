@@ -67,6 +67,9 @@ public final class KeyboardLock: ObservableObject {
         timer?.invalidate()
         (timer, leaving) = (nil, nil)
         if stage != .off { stage = .off }
+    }
+
+    public func coverIsGone() {
         hangWatch?.end()
         hangWatch = nil
     }
@@ -74,7 +77,7 @@ public final class KeyboardLock: ObservableObject {
     private func watch() {
         guard timer == nil else { return }
         leaving = LeavingTheMac { [weak self] in self?.unlock() }
-        hangWatch = mac.watchForHangs()
+        hangWatch = hangWatch ?? mac.watchForHangs()
         let timer = Timer(timeInterval: Self.checkEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.check() }
         }

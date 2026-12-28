@@ -128,15 +128,27 @@ struct KeyboardLockTests {
         lock.check()
         #expect(watch.alive == before + 1)
         #expect(watch.ended == 0)
-        var endedWhenTheCoverGoes: Int?
-        let cover = lock.$stage.dropFirst().sink { stage in
-            if stage == .off { endedWhenTheCoverGoes = watch.ended }
-        }
         lock.unlock()
-        #expect(endedWhenTheCoverGoes == 0)
+        #expect(lock.stage == .off)
+        #expect(watch.ended == 0)
+        lock.coverIsGone()
         #expect(watch.ended == 1)
-        cover.cancel()
         #expect(fake.watches.count == 1)
+    }
+
+    @Test func lockingAgainWhileTheCoverFadesKeepsTheHangWatch() throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        lock.lock()
+        lock.unlock()
+        lock.lock()
+        #expect(fake.watches.count == 1)
+        #expect(try #require(fake.watches.first).ended == 0)
+        lock.unlock()
+        lock.coverIsGone()
+        lock.lock()
+        #expect(fake.watches.count == 2)
+        lock.unlock()
+        lock.coverIsGone()
     }
 
     @Test func theHangWatchStartsAnewOnlyOnceTheKeysAreHeldForLonger() throws {

@@ -100,6 +100,7 @@ final class KeyboardLockScreen: ObservableObject {
         (screenChange, closing, card) = (nil, nil, nil)
         shields.forEach { $0.orderOut(nil) }
         shields = []
+        lock.coverIsGone()
         log.notice("keyboard lock: gone")
     }
 }
