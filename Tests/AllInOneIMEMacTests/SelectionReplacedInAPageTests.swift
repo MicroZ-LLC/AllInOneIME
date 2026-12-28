@@ -102,6 +102,12 @@ struct SelectionReplacedInAPageTests {
         #expect(try #require(Int(report["reads"] ?? "")) < 60, "each call waits for the app on the main thread: \(report)")
     }
 
+    @Test func aRowPutInByAKeyKeepsASelectionACodeEditorDoesNotTell() throws {
+        let report = try ControllerOffMainChild.run("replace-untoldrow")
+        #expect(report["composing"] == "true", "\(report)")
+        #expect(report["text"] == "ok woxiangchifantwo words then", "\(report)")
+    }
+
     @Test func aSnippetsCaretMarkIsLeftToItsOwnMove() throws {
         let report = try ControllerOffMainChild.run("replace-caretmark")
         #expect(report["moved"] == "false", "\(report)")
@@ -295,6 +301,7 @@ enum SelectionReplacedHarness {
             OffMain.controller.chromiumApp = { $0 != "com.apple.TextEdit" }
             if let app = after("untold-", name) { return untold(app) }
             if name == "manylines" { return lines(slack, marking: false, (1...60).map { "line \($0)" }.joined(separator: "\n"), before: "") }
+            if name == "untoldrow" { return untold("com.microsoft.VSCode", thenPutting: "two words") }
             if name == "starting" { return starting() }
             if let before = after("history-", name) { return history(before) }
             if name == "line" { return line() }
@@ -494,7 +501,7 @@ enum SelectionReplacedHarness {
             SelectingField(app: app, text: "ok woxiangchifan then", selection: NSRange(location: 3, length: 13))
         }
 
-        static func untold(_ app: String) {
+        static func untold(_ app: String, thenPutting row: String? = nil) {
             let field = field(app)
             field.tellsItsText = false
             let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: ProcessInfo.processInfo.systemUptime,
@@ -502,6 +509,10 @@ enum SelectionReplacedHarness {
             _ = OffMain.controller.handle(key, client: field)
             OffMain.pump(0.5)
             OffMain.say("composing", OffMain.controller.composer.isComposing)
+            if let row {
+                _ = OffMain.controller.commitText(row, marking: true, pastedOver: false, in: field)
+                OffMain.pump(0.5)
+            }
             OffMain.say("text", field.text)
         }
     }

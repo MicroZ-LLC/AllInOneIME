@@ -180,9 +180,11 @@ An app has two settings of its own: what a suggestion row inserts there (or Off)
 - **Text of several lines** (a row of clipboard history, an AI's answer) goes in as typed text. Slack leaves the caret
   short of its end, so AllInOneIME moves it there (with Accessibility allowed), unless you press a key or click first.
   Put at the end of a line with another line below, the caret lands at the start of that next line.
+  Tried on a Mac in Slack and Chrome; other apps from the code.
 - **VS Code and editors like it** take a result put in place of the selection, or one line of text, as one change, which
   one ⌘Z takes out. Several lines put at the caret, or in place of everything the field holds, are typed in, so the
-  editor may indent them, and its terminal never runs a line by itself.
+  editor may indent them, and its terminal never runs a line by itself. Tried on a Mac in VS Code; the other editors from
+  the code.
 - **The language of each conversation** is remembered only where the window title tells the conversation apart (a web
   page's title, or one with the chat's name).
 
