@@ -206,7 +206,7 @@ enum ControllerOffMainChild {
         try (SelectionReplacedHarness.swift + (placesResultCaret ? "" : SelectionReplacedHarness.withoutResultCaret)
             + (placesLinesCaret ? "" : SelectionReplacedHarness.withoutLinesCaret)).write(to: replacing, atomically: true, encoding: .utf8)
         let beta = scratch.appendingPathComponent("BetaChannelRound.swift")
-        try BetaChannelHarness.swift.write(to: beta, atomically: true, encoding: .utf8)
+        try (BetaChannelHarness.swift + BetaNoticeHarness.swift).write(to: beta, atomically: true, encoding: .utf8)
         let others = try fm.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "main.swift" }
             .map { file in

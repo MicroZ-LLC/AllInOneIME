@@ -49,8 +49,8 @@ extension UpdateController {
     var remembersLeftBeta: Bool { channel == nil && defaults.bool(forKey: Self.betaKey) }
 
     func remember(_ found: Updater.Found) {
-        let beta = defaults.bool(forKey: Self.betaKey) ? remembered : nil
-        if let beta, beta.version != found.manifest.version { notifier.forget() }
+        let concernsBeta = found.isBeta || defaults.bool(forKey: Self.betaKey)
+        if concernsBeta, let remembered, remembered.version != found.manifest.version { notifier.forget() }
         defaults.set(found.data, forKey: Self.manifestKey)
         defaults.set(found.signature, forKey: Self.signatureKey)
         defaults.set(found.isBeta, forKey: Self.betaKey)
@@ -78,7 +78,7 @@ extension UpdateController {
 
     private func followParsedConfig() {
         guard leaveBeta() else { return }
-        if LiveConfig.current.checkForUpdates { check(userInitiated: false) }
+        checkAgain(userInitiated: false)
     }
 
     func confirmChannel() async throws {
@@ -90,7 +90,19 @@ extension UpdateController {
         defaults.removeObject(forKey: Self.successKey)
         if case .installing = state { return }
         leaveBeta()
+        checksOnceFree = task != nil
         check(userInitiated: true)
+    }
+
+    func checkAgain(userInitiated: Bool) {
+        let asked = userInitiated || checksOnceFree
+        if asked || LiveConfig.current.checkForUpdates { check(userInitiated: asked) }
+    }
+
+    func checkAfterLeaving() {
+        leaveBeta()
+        state = .idle
+        checkAgain(userInitiated: false)
     }
 
     @discardableResult

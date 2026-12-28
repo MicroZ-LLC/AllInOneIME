@@ -430,7 +430,7 @@ final class UpdateController: ObservableObject {
     private(set) var task: Task<Void, Never>?
     var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
     var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
-    var quietTimer: Timer?, quietTask: Task<Void, Never>?, beforeCheck = State.idle, installChannel: URL?
+    var quietTimer: Timer?, quietTask: Task<Void, Never>?, beforeCheck = State.idle, checksOnceFree = false
     lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {
         let notifier = UpdateNotifier(poster: SystemUpdateNotices.shared, defaults: defaults)
@@ -497,7 +497,7 @@ final class UpdateController: ObservableObject {
 
     func check(userInitiated: Bool) {
         guard task == nil else { return }
-        beforeCheck = state
+        (beforeCheck, checksOnceFree) = (state, false)
         if userInitiated { state = .checking }
         defaults.set(now(), forKey: Self.attemptKey)
         task = Task { [weak self] in
@@ -506,7 +506,8 @@ final class UpdateController: ObservableObject {
             let (updater, beta) = self.settledRequest
             let result = await Result { try await updater.latest(beta: beta) }
             self.task = nil
-            guard beta == self.channel else { return self.check(userInitiated: userInitiated) }
+            guard beta == self.channel else { return self.checkAgain(userInitiated: userInitiated) }
+            self.checksOnceFree = false
             switch result {
             case let .success(found):
                 self.lastChecked = self.now()
@@ -547,7 +548,7 @@ final class UpdateController: ObservableObject {
             openDownloadPage(for: manifest)
             return nil
         }
-        (state, installChannel) = (.downloading(manifest, nil), channel)
+        (state, checksOnceFree) = (.downloading(manifest, nil), false)
         let (updater, locations, reopenSettings) = (updater, locations, SettingsWindow.shared.isVisible)
         task = Task { [weak self] in
             let staged = await Result {
@@ -584,10 +585,10 @@ final class UpdateController: ObservableObject {
 
     private func installFailed(_ manifest: UpdateManifest, _ error: Error) async {
         task = nil
-        guard !Task.isCancelled, !remembersLeftBeta else { return channelChanged() }
+        guard !Task.isCancelled, !remembersLeftBeta else { return checkAfterLeaving() }
         automatic.failed(manifest.version, error)
         state = .failed(UpdateText.describe(error), manifest)
-        if installChannel != channel { check(userInitiated: false) }
+        if checksOnceFree { check(userInitiated: false) }
         await notifier.installFailed(manifest.version)
     }
 }
