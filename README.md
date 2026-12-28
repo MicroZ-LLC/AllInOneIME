@@ -89,7 +89,7 @@ Every key, in a table: [Keys](docs/commands.md#keys).
 - **[`@agent` in Slack](docs/guide/commands/agent.md)**: Claude Code works in the background and puts its answer back into the message box, for you to read and send. In other apps, click the finished task to go back to where you asked, and the answer shows beside the caret.
 - **[Chinese after the magic key](docs/guide/features/typing-chinese.md)** is typed as everywhere else, and ⏎ puts letters in as they are, so an English word fits into a Chinese sentence without switching. Letters such as `xswl` that you put in with ⏎ are remembered.
 - **Pinyin typed by mistake in English**: select the letters, press the magic key, and ⏎ turns them into Chinese, on this Mac, without AI.
-- **[Lock the keyboard](docs/guide/features/clean-keyboard.md)** (`@lock keyboard`) to clean it, and hold the lock on the screen for 3 seconds to unlock.
+- **[Lock the keyboard](docs/guide/features/clean-keyboard.md)** (from the menu bar panel) to clean it, and hold the lock on the screen for 3 seconds to unlock.
 - **[Settings](docs/settings.md)** is five pages with less on each, and a small ⓘ says what a feature is for.
 - **A new look** for the command panel, the menu bar panel and Settings, with a caret that casts a soft light.
 

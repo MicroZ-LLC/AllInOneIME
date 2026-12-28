@@ -78,7 +78,7 @@ Semua tombol dalam satu tabel: [Tombol](../commands.md#keys).
 - **[`@agent` di Slack](../guide/commands/agent.md)**: Claude Code bekerja di latar belakang dan menaruh jawabannya kembali ke kotak pesan, untuk Anda baca dan kirim. Di aplikasi lain, klik tugas yang selesai untuk kembali ke tempat Anda memintanya, dan jawabannya tampil di samping kursor.
 - **[Bahasa Mandarin setelah tombol ajaib](../guide/features/typing-chinese.md)** diketik seperti di tempat lain, dan ⏎ memasukkan huruf apa adanya, sehingga kata bahasa Inggris masuk ke kalimat Mandarin tanpa beralih. Huruf seperti `xswl` yang Anda masukkan dengan ⏎ akan diingat.
 - **Pinyin yang keliru diketik dalam bahasa Inggris**: pilih hurufnya, tekan tombol ajaib, lalu ⏎ mengubahnya menjadi aksara Mandarin, di Mac ini, tanpa AI.
-- **[Kunci papan ketik](../guide/features/clean-keyboard.md)** (`@lock keyboard`) untuk membersihkannya; tahan gembok di layar selama 3 detik untuk membukanya.
+- **[Kunci papan ketik](../guide/features/clean-keyboard.md)** (dari panel bilah menu) untuk membersihkannya; tahan gembok di layar selama 3 detik untuk membukanya.
 - **[Pengaturan](../settings.md)** kini lima halaman yang lebih ringkas, dan ⓘ kecil menjelaskan kegunaan sebuah fitur.
 - **Tampilan baru** untuk panel perintah, panel bilah menu, dan pengaturan, dengan kursor yang memancarkan cahaya lembut.
 

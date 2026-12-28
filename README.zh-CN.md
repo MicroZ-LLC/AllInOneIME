@@ -80,7 +80,7 @@
 - **[在 Slack 里用 `@agent`](docs/zh-CN/guide/commands/agent.md)**：Claude Code 在后台做完，把结果放回消息框，由你看过再发送。在别的 App 里，点做完的任务就回到当初交代它的地方，结果显示在光标旁。
 - **[按魔法键后打中文](docs/zh-CN/guide/features/typing-chinese.md)**，和平时打字一样；按 ⏎ 字母原样放进去，中文句子里打英文不用切换。`xswl` 这样按 ⏎ 上屏的字母会记住。
 - **忘了切到中文、打成了一串字母**：选中它们，按魔法键，再按 ⏎ 就转成中文，在这台 Mac 上完成，不经过 AI。
-- **[锁住键盘](docs/zh-CN/guide/features/clean-keyboard.md)**（`@锁键盘`），放心擦；用鼠标按住屏幕上的锁 3 秒就解开。
+- **[锁住键盘](docs/zh-CN/guide/features/clean-keyboard.md)**（在菜单栏面板顶上点键盘图标），放心擦；用鼠标按住屏幕上的锁 3 秒就解开。
 - **[设置](docs/zh-CN/settings.md)**变成五页，每页更少，小 ⓘ 说明每个功能是做什么的。
 - **新样子**：命令面板、菜单栏面板和设置都换了，光标会投出一束柔和的光。
 

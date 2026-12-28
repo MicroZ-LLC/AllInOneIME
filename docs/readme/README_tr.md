@@ -92,7 +92,7 @@ Tüm tuşlar, bir tabloda: [Tuşlar](../commands.md#keys).
 - **[Slack'te `@agent`](../guide/commands/agent.md)**: Claude Code arka planda çalışır ve yanıtını mesaj kutusuna geri koyar; siz okuyup gönderirsiniz. Diğer uygulamalarda, biten göreve tıklayınca onu istediğiniz yere dönersiniz ve yanıt imlecin yanında görünür.
 - **[Sihirli tuştan sonra Çince](../guide/features/typing-chinese.md)** her yerdeki gibi yazılır; ⏎ harfleri olduğu gibi ekler, böylece İngilizce bir sözcük dil değiştirmeden Çince cümleye girer. ⏎ ile eklediğiniz `xswl` gibi harfler hatırlanır.
 - **Yanlışlıkla İngilizce olarak yazılan pinyin**: harfleri seçin, sihirli tuşa basın, ⏎ onları Çinceye çevirir; bu Mac'te ve yapay zekâ olmadan.
-- Temizlemek için **[klavyeyi kilitleyin](../guide/features/clean-keyboard.md)** (`@lock keyboard`); açmak için ekrandaki kilidi 3 saniye basılı tutun.
+- Temizlemek için **[klavyeyi kilitleyin](../guide/features/clean-keyboard.md)** (menü çubuğu panelinden); açmak için ekrandaki kilidi 3 saniye basılı tutun.
 - **[Ayarlar](../settings.md)** artık daha sade beş sayfa; küçük bir ⓘ, özelliğin ne işe yaradığını söyler.
 - Komut paneli, menü çubuğu paneli ve ayarlar için **yeni bir görünüm** ve yumuşak bir ışık saçan imleç.
 

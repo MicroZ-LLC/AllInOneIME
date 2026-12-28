@@ -78,7 +78,7 @@ Todas las teclas, en una tabla: [Teclas](../commands.md#keys).
 - **[`@agent` en Slack](../guide/commands/agent.md)**: Claude Code trabaja en segundo plano y devuelve la respuesta al cuadro del mensaje, para que la leas y la envíes. En otras apps, haz clic en la tarea terminada para volver a donde la pediste, y la respuesta aparece junto al cursor.
 - **[El chino después de la tecla mágica](../guide/features/typing-chinese.md)** se escribe como en cualquier otro sitio, y ⏎ inserta las letras tal cual: una palabra en inglés cabe en una frase en chino sin cambiar de idioma. Las letras como `xswl` que insertas con ⏎ se recuerdan.
 - **Pinyin escrito por error en inglés**: selecciona las letras, pulsa la tecla mágica y ⏎ las convierte en chino, en este Mac y sin IA.
-- **[Bloquear el teclado](../guide/features/clean-keyboard.md)** (`@lock keyboard`) para limpiarlo; mantén pulsado el candado de la pantalla 3 segundos para desbloquearlo.
+- **[Bloquear el teclado](../guide/features/clean-keyboard.md)** (desde el panel de la barra de menús) para limpiarlo; mantén pulsado el candado de la pantalla 3 segundos para desbloquearlo.
 - **[Ajustes](../settings.md)** son cinco páginas más sencillas, y una pequeña ⓘ dice para qué sirve cada función.
 - **Nuevo aspecto** del panel de comandos, el de la barra de menús y Ajustes, con un cursor que proyecta una luz suave.
 

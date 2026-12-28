@@ -78,7 +78,7 @@ Mọi phím, trong một bảng: [Các phím](../commands.md#keys).
 - **[`@agent` trong Slack](../guide/commands/agent.md)**: Claude Code làm việc ngầm và đặt câu trả lời trở lại ô tin nhắn để bạn đọc rồi gửi. Trong các ứng dụng khác, bấm vào tác vụ đã xong để quay lại nơi bạn đã yêu cầu, câu trả lời hiện cạnh con trỏ.
 - **[Tiếng Trung sau phím ma thuật](../guide/features/typing-chinese.md)** được gõ như ở mọi nơi khác, và ⏎ chèn nguyên các chữ cái, nên một từ tiếng Anh nằm trong câu tiếng Trung mà không cần chuyển. Các chữ như `xswl` chèn bằng ⏎ sẽ được ghi nhớ.
 - **Gõ nhầm pinyin khi đang ở tiếng Anh**: chọn các chữ cái, nhấn phím ma thuật, rồi ⏎ chuyển chúng thành tiếng Trung, ngay trên máy Mac này, không dùng AI.
-- **[Khóa bàn phím](../guide/features/clean-keyboard.md)** (`@lock keyboard`) để lau; giữ ổ khóa trên màn hình trong 3 giây để mở khóa.
+- **[Khóa bàn phím](../guide/features/clean-keyboard.md)** (từ bảng trên thanh menu) để lau; giữ ổ khóa trên màn hình trong 3 giây để mở khóa.
 - **[Cài đặt](../settings.md)** còn năm trang gọn hơn, và một biểu tượng ⓘ nhỏ cho biết tính năng dùng để làm gì.
 - **Giao diện mới** cho bảng lệnh, bảng trên thanh menu và phần cài đặt, với con trỏ tỏa ánh sáng dịu.
 

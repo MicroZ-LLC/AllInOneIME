@@ -75,7 +75,7 @@ Alle Tasten in einer Tabelle: [Tasten](../commands.md#keys).
 - **[`@agent` in Slack](../guide/commands/agent.md)**: Claude Code arbeitet im Hintergrund und legt die Antwort zurück ins Nachrichtenfeld, damit du sie liest und sendest. In anderen Apps bringt dich ein Klick auf die fertige Aufgabe dorthin zurück, wo du gefragt hast, und die Antwort erscheint neben der Schreibmarke.
 - **[Chinesisch nach der magischen Taste](../guide/features/typing-chinese.md)** tippst du wie überall sonst, und ⏎ setzt die Buchstaben unverändert ein: So passt ein englisches Wort ohne Umschalten in einen chinesischen Satz. Buchstaben wie `xswl`, die du mit ⏎ einsetzt, werden gemerkt.
 - **Pinyin versehentlich auf Englisch getippt**: Buchstaben auswählen, magische Taste drücken, und ⏎ macht daraus Chinesisch, auf diesem Mac und ohne KI.
-- **[Tastatur sperren](../guide/features/clean-keyboard.md)** (`@lock keyboard`), um sie zu putzen; zum Entsperren das Schloss auf dem Bildschirm 3 Sekunden gedrückt halten.
+- **[Tastatur sperren](../guide/features/clean-keyboard.md)** (im Menüleistenfenster), um sie zu putzen; zum Entsperren das Schloss auf dem Bildschirm 3 Sekunden gedrückt halten.
 - **[Einstellungen](../settings.md)** hat fünf übersichtlichere Seiten, und ein kleines ⓘ sagt, wozu eine Funktion da ist.
 - **Ein neues Aussehen** für Befehlsfenster, Menüleistenfenster und Einstellungen, mit einer Schreibmarke, die ein weiches Licht wirft.
 

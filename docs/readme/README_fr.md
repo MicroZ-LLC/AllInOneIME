@@ -75,7 +75,7 @@ Toutes les touches, en un tableau : [Touches](../commands.md#keys).
 - **[`@agent` dans Slack](../guide/commands/agent.md)** : Claude Code travaille en arrière-plan et remet sa réponse dans le champ de message, à vous de la lire et de l'envoyer. Dans les autres apps, cliquez sur la tâche terminée pour revenir là où vous l'avez demandée : la réponse s'affiche à côté du curseur.
 - **[Le chinois après la touche magique](../guide/features/typing-chinese.md)** se tape comme partout ailleurs, et ⏎ insère les lettres telles quelles : un mot anglais entre dans une phrase chinoise sans changer de langue. Les lettres comme `xswl` insérées avec ⏎ sont mémorisées.
 - **Du pinyin tapé par erreur en anglais** : sélectionnez les lettres, appuyez sur la touche magique, et ⏎ les convertit en chinois, sur ce Mac et sans IA.
-- **[Verrouiller le clavier](../guide/features/clean-keyboard.md)** (`@lock keyboard`) pour le nettoyer ; maintenez le cadenas à l'écran pendant 3 secondes pour le déverrouiller.
+- **[Verrouiller le clavier](../guide/features/clean-keyboard.md)** (depuis le panneau de la barre des menus) pour le nettoyer ; maintenez le cadenas à l'écran pendant 3 secondes pour le déverrouiller.
 - **[Réglages](../settings.md)** tient en cinq pages plus légères, et un petit ⓘ dit à quoi sert une fonction.
 - **Une nouvelle apparence** pour le panneau de commandes, celui de la barre des menus et les Réglages, avec un curseur qui projette une lumière douce.
 
