@@ -305,6 +305,7 @@ enum SidebarChild {
         pictures()
         widths(assistant)
         searches(assistant)
+        glass(assistant)
         samples.restore()
         fflush(stdout)
         _exit(0)
