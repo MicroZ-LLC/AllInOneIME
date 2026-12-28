@@ -32,14 +32,14 @@ extension SettingsView {
     private var troubleshootRow: some View {
         LabeledContent {
             HStack(spacing: 8) {
-                if assistant.issues.isEmpty { TroubleshootSummary(assistant: assistant) }
                 ReportIssueButton(config: model.config)
                 Button(tr("检查", "Check")) { troubleshooting = true }
             }
+            .fixedSize()
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 HelpTitle(title: tr("哪里不对？", "Something wrong?"), help: Self.troubleshootHelp)
-                if !assistant.issues.isEmpty { TroubleshootSummary(assistant: assistant) }
+                TroubleshootSummary(assistant: assistant)
             }
         }
         .settingsRow(.troubleshoot, standingIn: [.reportIssue], shown: model.spot)

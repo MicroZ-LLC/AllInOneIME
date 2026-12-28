@@ -9,7 +9,7 @@ extension Color {
 
     static let settingsBase = settings { $0 ? .init(hex: 0x1C1D28) : .init(hex: 0xF3F3F8) }
     static let settingsAccent = settings { $0 ? .init(hex: 0xB3ACF8) : .init(hex: 0x5B50C8) }
-    static let settingsSwitch = settings { $0 ? .init(hex: 0x8176E6) : .init(hex: 0x6A5EDB) }
+    static let settingsSwitch = Color(PanelLight.RGB(hex: 0x8176E6))
     static let settingsGlow = settings { $0 ? .init(hex: 0x968CF5) : .init(hex: 0x8C80F0) }.opacity(0.26)
 }
 
