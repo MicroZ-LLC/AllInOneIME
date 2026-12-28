@@ -146,7 +146,7 @@ struct SettingsLinkRow: View {
                     if let note { Text(note).font(.callout).foregroundStyle(Color.quietText).lineLimit(1) }
                 }
                 Spacer(minLength: 8)
-                if let value { Text(value).foregroundStyle(Color.quietText).lineLimit(1) }
+                if let value { Text(value).foregroundStyle(Color.quietText).lineLimit(2).multilineTextAlignment(.trailing) }
                 BlockChevron()
             }
             .contentShape(Rectangle())

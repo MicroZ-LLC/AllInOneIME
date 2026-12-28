@@ -152,7 +152,7 @@ struct SettingsSidebarSearch: View {
                 .accessibilityLabel(Self.prompt)
                 .overlay(alignment: .leading) {
                     if sidebar.query.isEmpty, !composing {
-                        Text(Self.prompt).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1)
+                        Text(Self.prompt).foregroundStyle(Color.quietOnSidebarGlass).lineLimit(1).minimumScaleFactor(0.75)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
