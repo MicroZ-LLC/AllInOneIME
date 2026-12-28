@@ -1162,7 +1162,7 @@ struct SettingsView: View {
             label()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8).padding(.vertical, 5)
-                .background(index == chosen ? Color.settingsAccent.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(index == chosen ? Color.settingsChosen(dark: 0.22) : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

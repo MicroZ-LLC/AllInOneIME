@@ -8,9 +8,17 @@ extension Color {
     init(_ rgb: PanelLight.RGB) { self.init(nsColor: NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)) }
 
     static let settingsBase = settings { $0 ? .init(hex: 0x1C1D28) : .init(hex: 0xF4F4F4) }
-    static let settingsAccent = settings { $0 ? .init(hex: 0xB3ACF8) : .init(hex: 0x5B50C8) }
+    private static let darkAccent = PanelLight.RGB(hex: 0xB3ACF8)
+    static let settingsAccent = settings { $0 ? darkAccent : .init(hex: 0x5B50C8) }
     static let settingsSwitch = Color(PanelLight.RGB(hex: 0x8176E6))
     static let settingsGlow = Color(PanelLight.RGB(hex: 0x968CF5)).opacity(0.26)
+
+    static func settingsChosen(dark strength: Double) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { return .black.withAlphaComponent(0.08) }
+            return NSColor(srgbRed: darkAccent.red, green: darkAccent.green, blue: darkAccent.blue, alpha: strength)
+        })
+    }
 }
 
 struct SettingsSwitchStyle: ToggleStyle {
