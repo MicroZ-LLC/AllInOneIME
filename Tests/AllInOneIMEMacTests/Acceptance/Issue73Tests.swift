@@ -158,7 +158,8 @@ enum Issue73Child {
     static let temperature = arguments.count > 3 ? Double(arguments[3]) ?? 0 : 0
     /// The layouts' names, as the picker lists them.
     static var abcName = ""
-    static var opened = false
+    static var presses = 0
+    static var pressAgain = Date.distantPast
 
     static func say(_ line: String) {
         print(line)
@@ -220,8 +221,9 @@ enum Issue73Child {
         let rows = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.filter {
             role($0) == NSAccessibility.Role.button.rawValue && ax($0, "accessibilityLabel") as? String == "French"
         }
-        guard !opened, let row = rows.first else { return }
-        opened = true
+        guard Date() >= pressAgain, let row = rows.first else { return }
+        presses += 1
+        pressAgain = Date().addingTimeInterval(1)
         _ = row.perform(NSSelectorFromString("accessibilityPerformPress"))
     }
 
@@ -233,8 +235,10 @@ enum Issue73Child {
         }
         openFrench()
         guard Date() < deadline else {
-            let found = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.compactMap { node in role(node).map { "\($0) \(value(node) ?? "")" } }
-            fail("no Keyboard layout picker on French's page: \(found)")
+            let found = NSApp.windows.filter(\.isVisible).flatMap { nodes($0) }.compactMap { node in
+                role(node).map { "\($0) \(value(node) ?? ax(node, "accessibilityLabel") as? String ?? "")" }
+            }
+            fail("no Keyboard layout picker on French's page, its row pressed \(presses) times: \(found)")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated { find(until: deadline) } }
     }
