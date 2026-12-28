@@ -63,10 +63,10 @@ public final class KeyboardLock: ObservableObject {
     }
 
     public func unlock() {
+        if stage != .off { stage = .off }
         letGo()
         timer?.invalidate()
         (timer, leaving) = (nil, nil)
-        if stage != .off { stage = .off }
     }
 
     public func coverIsGone() {
@@ -98,9 +98,9 @@ public final class KeyboardLock: ObservableObject {
     private func tellHangWatch() { hangWatch?.mainThreadIsAlive() }
 
     private func refuse(_ refusal: Refusal) {
-        letGo()
         endsAt = mac.uptime() + Self.refusalShows
         stage = .refused(refusal)
+        letGo()
     }
 
     private func refusal() -> Refusal? {

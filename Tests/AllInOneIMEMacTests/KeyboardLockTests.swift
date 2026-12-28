@@ -151,6 +151,21 @@ struct KeyboardLockTests {
         lock.coverIsGone()
     }
 
+    @Test(arguments: [true, false])
+    func theCoverNoLongerSaysLockedWhenTheKeysComeBack(refused: Bool) throws {
+        let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
+        lock.lock()
+        let hold = try #require(fake.holds.first)
+        var letGoneWhenTold: Int?
+        let cover = lock.$stage.dropFirst().sink { _ in letGoneWhenTold = hold.letGone }
+        fake.password = refused
+        if refused { lock.check() } else { lock.unlock() }
+        #expect(letGoneWhenTold == 0)
+        #expect(hold.letGone == 1)
+        cover.cancel()
+        lock.unlock()
+    }
+
     @Test func theHangWatchStartsAnewOnlyOnceTheKeysAreHeldForLonger() throws {
         let fake = FakeMac(), lock = KeyboardLock(mac: fake.mac)
         lock.lock()
