@@ -462,7 +462,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 }
                 (check, rowByKey) = (nil, nil)
             case let .typeOut(text):
-                if let target { typeOutResult(text, waits: waits, in: target) }
+                if let target { waits = typeOutResult(text, waits: waits, duringKey: tookKey, in: target) }
             case let .moveCaret(back, inserted):
                 onceReplaced(waits) { $0.placeCaret(back: back, after: inserted, in: target) }
             case let .panel(model):
