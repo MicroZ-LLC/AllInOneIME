@@ -236,7 +236,10 @@ enum SelectionReplacedHarness {
             return NSRange(location: told(range.location), length: told(NSMaxRange(range)) - told(range.location))
         }
         func held(_ told: NSRange) -> NSRange {
-            guard app == "com.tinyspeck.slackmacgap" else { return told }
+            guard app == "com.tinyspeck.slackmacgap" else {
+                let start = min(told.location, length16)
+                return NSRange(location: start, length: min(told.length, length16 - start))
+            }
             let places = (0...length16).map { toldToTheInputMethod(NSRange(location: $0, length: 0)).location }
             let start = places.lastIndex { $0 <= told.location } ?? 0, end = places.firstIndex { $0 >= NSMaxRange(told) } ?? length16
             return NSRange(location: start, length: max(0, end - start))
