@@ -141,6 +141,24 @@ private enum LayoutChild {
         }
     }
 
+    final class Pinyin: PinyinEngine {
+        private(set) var rawInput = ""
+        func processKey(_ keycode: Int32, mask: Int32) -> Bool {
+            guard let letter = UInt8(exactly: keycode), (0x61...0x7A).contains(letter) else { return false }
+            rawInput.append(Character(Unicode.Scalar(letter)))
+            return true
+        }
+        func takeCommit() -> String? { nil }
+        func snapshot() -> EngineSnapshot {
+            guard !rawInput.isEmpty else { return EngineSnapshot() }
+            return EngineSnapshot(isComposing: true, preedit: rawInput, cursor: rawInput.count, candidates: [EngineCandidate(label: "1", text: "你好")])
+        }
+        func selectCandidate(onPage index: Int) -> Bool { false }
+        func commitComposition() -> String? { nil }
+        func clearComposition() { rawInput = "" }
+        func setAsciiMode(_ on: Bool) {}
+    }
+
     @MainActor enum Layout {
         typealias Row = PanelModel.Row
         typealias Spans = [Int: ClosedRange<CGFloat>]
@@ -369,9 +387,14 @@ private enum LayoutChild {
 
         static func words() {
             let panel = CandidatePanel()
-            var words = PanelModel(rows: [PanelModel.Row(label: "1", text: "你好", kind: .candidate)], highlighted: 0, footer: "Space picks")
-            words.picksWords = true
-            panel.show(picked, anchor: high)
+            let composer = Composer(engine: Pinyin()), presenter = PanelPresenter(config: .default, language: "en")
+            composer.commands = Command.catalog([])
+            _ = composer.handleKeyDown(KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift))
+            let commands = presenter.model(for: composer).shown
+            for letter in "nihao" { _ = composer.handleKeyDown(KeyEvent(keyCode: 0, characters: String(letter))) }
+            let words = presenter.model(for: composer).shown
+            expect(commands.rows.count > 1 && words.rows.map(\.text) == ["你好"], "the premise: \(commands.rows.map(\.text)) / \(words.rows.map(\.text))")
+            panel.show(commands, anchor: high)
             let tall = panel.frame.height
             panel.show(words, anchor: high)
             let short = panel.frame.height
@@ -379,14 +402,14 @@ private enum LayoutChild {
             expect(tall > short, "the commands take more room than the words: \(tall) / \(short)")
             let line = NSRect(x: screen.midX, y: screen.minY + gap + ((tall + short) / 2).rounded(), width: 1, height: 20)
 
-            panel.show(picked, anchor: line)
+            panel.show(commands, anchor: line)
             placed(panel, at: line, .above, "the commands don't fit under the line")
             panel.show(words, anchor: line)
             placed(panel, at: line, .below, "the words to pick do")
             let further = line.offsetBy(dx: 30, dy: 0)
             panel.show(words, anchor: further)
             placed(panel, at: further, .below, "typing on")
-            panel.show(picked, anchor: further)
+            panel.show(commands, anchor: further)
             placed(panel, at: further, .above, "the commands listed again")
             panel.hide()
         }
