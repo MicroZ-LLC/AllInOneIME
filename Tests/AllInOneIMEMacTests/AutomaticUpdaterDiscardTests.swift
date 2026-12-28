@@ -30,4 +30,20 @@ struct AutomaticUpdaterDiscardTests {
         await Task { await updater.step() }.value
         #expect(world.stageCalls == ["0.8.0"] && world.installs.isEmpty && world.discards == ["staged 0.8.0"])
     }
+
+    @Test func aDownloadThatFailsAsItIsCancelledIsNoAttempt() async throws {
+        for error in [UpdateError.cancelled, URLError(.cancelled)] as [any Error] {
+            let world = try AutomaticUpdateWorld()
+            defer { world.remove() }
+            let updater = world.updater()
+            world.ready(updater)
+            world.stageError = error
+            world.duringStage = { withUnsafeCurrentTask { $0?.cancel() } }
+            await Task { await updater.step() }.value
+            #expect(world.defaults.data(forKey: AutomaticUpdateKeys.attempts) == nil)
+            (world.stageError, world.duringStage) = (nil, {})
+            await updater.step()
+            #expect(world.stageCalls == ["0.8.0", "0.8.0"] && world.installs == ["staged 0.8.0"])
+        }
+    }
 }

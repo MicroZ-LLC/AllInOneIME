@@ -51,7 +51,7 @@ public final class AutomaticUpdater<Staged> {
             do {
                 staged = (manifest, try await stage(manifest))
             } catch {
-                failed(manifest.version, error)
+                if !Task.isCancelled { failed(manifest.version, error) }
                 return
             }
         }
