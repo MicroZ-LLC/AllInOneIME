@@ -231,7 +231,7 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
 - Language pack updates (Chinese 0.7.7, Korean and Hindi 0.7.9): with one of these packs installed, about 30 seconds after the input method starts
   and with each update check, AllInOneIME asks for https://languages.allinoneime.com/packs.json and its signature
   `packs.json.sig` (the signed list of language packs); when the list offers a newer version of a pack you have, made for this
-  version, AllInOneIME downloads it by itself, without asking, from the address the list gives, on our own site (https://allinoneime.com/download/) or a GitHub release (Chinese about 35 MB, the others a few KB),
+  version, AllInOneIME downloads it by itself, without asking, from the address the list gives, on our own site (https://allinoneime.com/download/) or a GitHub release, and when that release can't be reached or is very slow, from our own site by itself (Chinese about 35 MB, the others a few KB),
   checks it against the signature and its SHA-256, and installs it in the background. These requests carry the
   system's default User-Agent (the app's name and build number, the versions of macOS's network library and of Darwin)
   and nothing else of yours: no install ID, nothing you typed, none of your settings. Turning off "Check for updates
