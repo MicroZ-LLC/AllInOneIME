@@ -1,8 +1,24 @@
+import AllInOneIMECore
 import AllInOneIMEMac
+import AppKit
 import InputMethodKit
 
 extension AllInOneIMEInputController {
     @MainActor static var pressRight: @MainActor () -> Void = { TerminalPaste.post(VirtualKey.right) }
+
+    @MainActor static var isInPageTerminal: @Sendable (_ app: String?) -> Bool = { app in
+        guard let field = FocusedField.element(in: app) else { return false }
+        var classes: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(field, "AXDOMClassList" as CFString, &classes) == .success else { return false }
+        return (classes as? [String])?.contains("xterm-helper-textarea") == true
+    }
+
+    @MainActor static var watchClicks: @MainActor (_ clicked: @escaping @MainActor () -> Void) -> @MainActor () -> Void = { clicked in
+        let monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
+            MainActor.assumeIsolated { clicked() }
+        }
+        return { monitor.map(NSEvent.removeMonitor) }
+    }
 
     static let collapseWait: TimeInterval = 2
 
@@ -42,13 +58,30 @@ extension AllInOneIMEInputController {
     @MainActor
     private func onceSelectionCollapses(in target: IMKTextInput, _ put: @escaping @MainActor (AllInOneIMEInputController) -> Void) {
         cancelPendingReplace("another result after the selection")
-        let session = fieldSession
+        let session = fieldSession, app = target.bundleIdentifier(), isInPageTerminal = Self.isInPageTerminal
+        let clicks = ClicksSeen()
+        let stopWatching = Self.watchClicks { clicks.any = true }
         afterReplace = [put]
-        Self.pressRight()
         pendingReplace = Task { @MainActor [weak self] in
-            let selected = await Self.selection(of: target, within: Self.collapseWait) { $0.length == 0 }
+            defer { stopWatching() }
+            let inTerminal = await Task.detached { isInPageTerminal(app) }.value
+            func isSameField() -> Bool { self.map { $0.fieldSession == session && $0.keysReach(target) } == true && !clicks.any }
+            guard !Task.isCancelled else { return }
+            var selected = target.selectedRange()
+            if !inTerminal, isSameField(), selected.length > 0, selected.length != NSNotFound {
+                Self.pressRight()
+                selected = await Self.selection(of: target, within: Self.collapseWait) { $0.length == 0 || !isSameField() }
+            }
             guard let self, !Task.isCancelled else { return }
-            self.endReplace(inserted: self.fieldSession == session && selected.length == 0)
+            let isReady = isSameField() && (inTerminal || selected.length == 0)
+            self.endReplace(inserted: isReady)
+            guard !isReady, self.fieldSession == session else { return }
+            self.showNotice(tr("没有放进去，选中的文字还在。请再试一次。", "Nothing was put in; the selected text is still there. Try again."), client: target)
         }
     }
+}
+
+@MainActor
+private final class ClicksSeen {
+    var any = false
 }

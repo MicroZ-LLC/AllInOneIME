@@ -110,9 +110,19 @@ struct SelectionReplacedInAPageTests {
         #expect(report["typedOn"] == typedOn, "the selected text is gone: \(report)")
     }
 
-    @Test func nothingIsPutInOverASelectionThatStays() throws {
-        let report = try ControllerOffMainChild.run("replace-put-stays")
+    @Test(arguments: [("stays", "1", "true"), ("clicked", "1", "true"), ("appleft", "1", "true"), ("fieldleft", "1", "false")])
+    func nothingIsPutInOverASelectionThatStaysOrInAnotherPlace(_ way: String, _ presses: String, _ isTold: String) throws {
+        let report = try ControllerOffMainChild.run("replace-put-\(way)")
         #expect(report["text"] == "ok woxiangchifan then", "\(report)")
+        #expect(report["presses"] == presses, "\(report)")
+        #expect(report["told"] == isTold, "\(report)")
+    }
+
+    @Test(arguments: ["gone", "terminal"])
+    func rightIsNotPressedWithoutASelectionOrInATerminal(_ way: String) throws {
+        let report = try ControllerOffMainChild.run("replace-put-\(way)")
+        #expect(report["presses"] == "0", "\(report)")
+        #expect(report["text"]?.contains("two words") == true, "\(report)")
     }
 
     @Test func aSnippetsCaretMarkIsLeftToItsOwnMove() throws {
@@ -304,6 +314,14 @@ enum SelectionReplacedHarness {
     extension PressRightMissing {
         static var pressRight: @MainActor () -> Void {
             get { {} }
+            set {}
+        }
+        static var isInPageTerminal: @Sendable (_ app: String?) -> Bool {
+            get { { _ in false } }
+            set {}
+        }
+        static var watchClicks: @MainActor (_ clicked: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
+            get { { _ in {} } }
             set {}
         }
     }
@@ -520,17 +538,34 @@ enum SelectionReplacedHarness {
             SelectingField(app: app, text: "ok woxiangchifan then", selection: NSRange(location: 3, length: 13))
         }
 
+        static var presses = 0, isInFront = true
+        static var click: (@MainActor () -> Void)?
+
+        static func collapse(_ field: SelectingField) {
+            field.selection = NSRange(location: NSMaxRange(field.selection), length: 0)
+        }
+
         static func put(_ way: String, in field: SelectingField) {
             nonisolated(unsafe) let field = field
             let controller = OffMain.controller!
-            controller.keysReachField = { _ in true }
+            controller.keysReachField = { _ in isInFront }
             controller.typeOutSleep = { _ in try? await Task.sleep(nanoseconds: 2_000_000) }
             controller.typeOutRandom = { 0.99 }
+            AllInOneIMEInputController.isInPageTerminal = { _ in way == "terminal" }
+            AllInOneIMEInputController.watchClicks = { clicked in
+                click = clicked
+                return {}
+            }
             AllInOneIMEInputController.pressRight = {
-                guard way != "stays" else { return }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                    field.selection = NSRange(location: NSMaxRange(field.selection), length: 0)
+                presses += 1
+                switch way {
+                case "stays": return
+                case "clicked": click?()
+                case "appleft": isInFront = false
+                case "fieldleft": controller.deactivateServer(field)
+                default: break
                 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { collapse(field) }
             }
             switch way {
             case "character": controller.apply([.commit("?")], client: field)
@@ -538,8 +573,11 @@ enum SelectionReplacedHarness {
             case "caret": controller.apply([.commit("()"), .moveCaret(back: 1, after: "()")], client: field)
             default: controller.apply([.commit("two words")], client: field)
             }
+            if way == "gone" { collapse(field) }
             OffMain.pump(way == "stays" ? 2.5 : 1)
-            guard way != "stays" else { return }
+            OffMain.say("presses", presses)
+            OffMain.say("told", controller.panelModel().notice != nil)
+            guard !["stays", "clicked", "appleft", "fieldleft"].contains(way) else { return }
             let text = field.text
             field.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
             OffMain.say("typedOn", field.text)
