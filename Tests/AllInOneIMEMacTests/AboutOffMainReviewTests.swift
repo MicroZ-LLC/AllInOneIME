@@ -7,8 +7,8 @@ struct AboutOffMainReviewTests {
         let report = try Review076SecondPassChild.run("reopen-undecided-step")
         #expect(report["undecided"] == "true" && report["decided"] == "true", "the launch was decided too early or never: \(report)")
         #expect(report["shownAtOnce"] == "false", "Settings came up before the launch decided it shows the step: \(report)")
-        #expect(report["first"] == "inputSourceStep" && report["shown"] == "true" && report["pages"] == "about",
-                "not About with the step alone: \(report)")
+        #expect(report["first"] == "inputSourceStep" && report["shown"] == "true" && report["pages"] == "general",
+                "not General with the step alone: \(report)")
     }
 
     @Test func settingsOpenedAgainBeforeANothingDecisionShowsOnceDecided() throws {
