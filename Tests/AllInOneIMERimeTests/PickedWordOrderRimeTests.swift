@@ -33,6 +33,33 @@ extension RimeEngineTests {
         #expect(PickedWord.first("bhys", composer) == before)
     }
 
+    @Test func aWordOfTheUsersOwnPickedInBetweenMakesItAMistakeAgain() throws {
+        let words = EnglishWordsEngine(base: try RimeFixture.session(), dictionary: EnglishDictionary([]), words: ["zorblax"])
+        let composer = Composer(engine: words, actionKey: .enter)
+        let before = PickedWord.first("bhys", composer)
+        #expect(before != "碧海银沙")
+        try PickedWord.pick("碧海银沙", for: "bhys", composer)
+        PickedWord.delete("碧海银沙", composer)
+        try PickedWord.pick("zorblax", for: "zorblax", composer)
+        try PickedWord.pick("碧海银沙", for: "bhys", composer)
+        PickedWord.delete("碧海银沙", composer)
+        #expect(PickedWord.first("bhys", composer) == before)
+    }
+
+    @Test func aSessionHandedBackKeepsNoPickForTheNextOne() throws {
+        let session = try RimeFixture.session()
+        let composer = Composer(engine: session, actionKey: .enter)
+        let before = PickedWord.first("bhys", composer)
+        #expect(before != "碧海银沙")
+        try PickedWord.pick("碧海银沙", for: "bhys", composer)
+        PickedWord.delete("碧海银沙", composer)
+        RimeService.shared.handBack(session)
+        let next = try PickedWord.composer()
+        try PickedWord.pick("碧海银沙", for: "bhys", next)
+        PickedWord.delete("碧海银沙", next)
+        #expect(PickedWord.first("bhys", next) == before)
+    }
+
     @Test func aWordPickedAgainAfterItWasDeletedStaysFirstInTheNextSession() throws {
         let composer = try PickedWord.composer()
         let word = try #require(PickedWord.shown("ssmy", composer).dropFirst().first { $0.count == 4 && $0.containsHan })
