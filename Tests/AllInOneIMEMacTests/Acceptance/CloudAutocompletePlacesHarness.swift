@@ -86,6 +86,14 @@ enum PlacesChild {
         if let row = value as? AIChosenRow { return texts(row.body, depth + 1) }
         if let row = value as? SettingsLinkRow { return texts(row.body, depth + 1) }
         if let block = value as? AutocompleteBlock { return texts(block.body, depth + 1) }
+        if let rows = value as? AISessionRows { return texts(rows.body, depth + 1) }
+        if let servers = value as? MCPServersSection { return texts(servers.body, depth + 1) }
+        if let row = value as? RestoreDefaultRow { return texts(row.body, depth + 1) }
+        if let picker = value as? AWSProfilePicker { return texts(picker.body, depth + 1) }
+        if let status = value as? AWSProfileStatusRow { return texts(status.body, depth + 1) }
+        if let key = value as? KeyRowContent { return texts(key.body, depth + 1) }
+        if let field = value as? BlockField { return texts(field.body, depth + 1) }
+        if let title = value as? SectionTitle { return texts(title.body, depth + 1) }
         let mirror = Mirror(reflecting: value)
         guard depth < 80, mirror.displayStyle != .class else { return [] }
         return mirror.children.flatMap { texts($0.value, depth + 1) }

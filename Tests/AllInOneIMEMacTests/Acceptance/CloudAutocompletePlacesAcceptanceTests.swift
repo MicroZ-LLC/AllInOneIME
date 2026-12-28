@@ -59,6 +59,8 @@ struct CloudAutocompletePlacesAcceptanceTests {
     static let all = withAReason + fine
     static let cloudIsTheAI = ["signedOut", "offSignedOut", "notAgreed", "usedUp", "on", "off"]
     static let changeTheAI = ["en": "Change", "zh-Hans": "更换"]
+    static let testConnection = ["en": ["Test Connection"], "zh-Hans": ["测试连接"]]
+    static let agentsRows = ["en": ["Continue in Terminal", "How to sign in", "Not installed"], "zh-Hans": ["终端里接着聊", "怎么登录", "没装"]]
     static let signOut = ["en": "Sign Out", "zh-Hans": "退出"]
 
     @Test(arguments: languages, all)
@@ -111,7 +113,8 @@ struct CloudAutocompletePlacesAcceptanceTests {
         let own = try Self.texts("\(language).\(state.name).ai"), inner = try Self.texts("\(language).\(state.name).connection")
         let ai = own + inner, title = try #require(Self.title[language])
         #expect(own.contains(try #require(Self.changeTheAI[language])), "the AI in use isn't read: \(own)")
-        #expect(!inner.isEmpty)
+        let rows = try #require((state.name.hasPrefix("cli") ? Self.agentsRows : Self.testConnection)[language])
+        #expect(inner.contains { rows.contains($0) }, "the connection of the AI in use isn't read: \(inner)")
         for text in [Self.near, Self.messages, Self.signIn, Self.again, Self.usedUp] {
             let words = try #require(text[language])
             #expect(!ai.contains { $0.contains(words) }, "AI says \(words): \(ai)")
