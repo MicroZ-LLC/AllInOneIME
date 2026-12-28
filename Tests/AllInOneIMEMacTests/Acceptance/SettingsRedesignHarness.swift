@@ -191,6 +191,7 @@ extension NamesChild {
         timed("shelf", shelf)
         timed("links", links)
         timed("foundRows", foundRowsOnTheirPages)
+        timed("foundHeadings", foundHeadings)
         timed("codePage", codePage)
     }
 }

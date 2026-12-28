@@ -62,4 +62,35 @@ struct SettingsFoundRowsAcceptanceTests {
     func aResultOpensItsPageInASmallWindowWithTheRowInSight(_ page: Page, _ language: String) throws {
         for row in page.rows { try Self.onlyRings(row.spot, of: page, at: "opened.\(row.spot)", language) }
     }
+
+    static let yours = Words("Yours", "已有"), available = Words("Available", "可以安装")
+    static let commands = Page(name: "heading", rows: [("yours", yours), ("available", available)])
+
+    static func result(_ place: String, _ language: String) throws -> [String] {
+        #expect(try list("heading.\(place).before.edges", language).isEmpty, "\(place): a ring before the result was chosen")
+        let page = try Names.runs.redesign.get().texts(Names.at, language, "heading.\(place).page")
+        try #require(!page.isEmpty && !page.contains { $0.hasPrefix("no button") }, "\(place): the search doesn't offer it: \(page)")
+        return page
+    }
+
+    @Test(arguments: ["tall", "small"], Names.languages)
+    func pluginLibraryRingsTheHeadingOfWhatCanBeInstalled(_ size: String, _ language: String) throws {
+        _ = try Self.result("library.\(size)", language)
+        try Self.onlyRings("available", of: Self.commands, at: "library.\(size)", language)
+        try Self.onlyRings("yours", of: Self.commands, at: "library.\(size).own", language)
+        try Self.onlyRings("available", of: Self.commands, at: "library.\(size).again", language)
+    }
+
+    @Test(arguments: ["tall", "small"], Names.languages)
+    func myCommandsRingsTheHeadingOfYours(_ size: String, _ language: String) throws {
+        _ = try Self.result("own.\(size)", language)
+        try Self.onlyRings("yours", of: Self.commands, at: "own.\(size)", language)
+    }
+
+    @Test(arguments: ["tall", "small"], Names.languages)
+    func pluginLibraryRingsTheFirstHeadingWhenNothingCanBeInstalled(_ size: String, _ language: String) throws {
+        let page = try Self.result("nothing.\(size)", language)
+        #expect(!page.contains(Self.available.text(language)), "something can be installed: \(page)")
+        try Self.onlyRings("yours", of: Self.commands, at: "nothing.\(size)", language)
+    }
 }

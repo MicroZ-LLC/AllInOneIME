@@ -4,7 +4,9 @@ enum SettingsFoundRowsHarness {
 extension NamesChild {
     struct Picture {
         static let ring: [Int] = [0x5B, 0x50, 0xC8]
-        static let near = 14, stride: CGFloat = 4, shortest = 6, thickest: CGFloat = 5
+        static let near = 14, thickest: CGFloat = 5
+        nonisolated(unsafe) static var stride: CGFloat = 4
+        nonisolated(unsafe) static var shortest = 6
 
         let bytes: [UInt8]
         let wide: Int
@@ -109,6 +111,40 @@ extension NamesChild {
                 tellRing("\(name).opened.\(spot.rawValue)", opened)
                 close(opened)
             }
+        }
+    }
+
+    static let heights: [(size: String, height: CGFloat)] = [("tall", 1600), ("small", 480)]
+
+    static func search(_ title: String, _ place: String, _ model: SettingsModel, _ height: CGFloat, then more: (NSWindow) -> Void = { _ in }) {
+        let window = window(SettingsView(model: model, page: .general, assistant: AssistantModel(), query: title),
+                            NSSize(width: 900, height: height), visible: true)
+        _ = settled(window)
+        tellRing("\(place).before", window)
+        press(spoken(title, in: window).first ?? title, in: window, then: "\(place).page")
+        tellRing(place, window)
+        more(window)
+        close(window)
+    }
+
+    static func foundHeadings() {
+        let kept = (Picture.stride, Picture.shortest), english = language == "en"
+        (Picture.stride, Picture.shortest) = (2, 10)
+        defer { (Picture.stride, Picture.shortest) = kept }
+        let library = english ? "Plugin Library" : "插件库", own = english ? "My commands" : "我的命令"
+        for (size, height) in heights {
+            let full = everySetting(.provider(.anthropic))
+            search(library, "heading.library.\(size)", full, height) { window in
+                full.point(at: .customCommands)
+                tellRing("heading.library.\(size).own", window)
+                full.point(at: .plugins)
+                tellRing("heading.library.\(size).again", window)
+            }
+            search(own, "heading.own.\(size)", everySetting(.provider(.anthropic)), height)
+            let bare = everySetting(.provider(.anthropic))
+            bare.showLibrary(nil, status: [:])
+            for addon in Addon.all { bare.setAddon(addon.id, installed: true) }
+            search(library, "heading.nothing.\(size)", bare, height)
         }
     }
 }

@@ -177,16 +177,10 @@ extension NamesChild {
     static func foundCode() {
         let title = language == "en" ? "Code" : "代码"
         for (name, coding) in [("input", "python"), ("noInput", nil)] as [(String, String?)] {
-            for (size, height) in [("tall", 1600), ("small", 480)] as [(String, CGFloat)] {
+            for (size, height) in heights {
                 let model = everySetting(.provider(.anthropic))
                 model.config.codingLanguage = coding
-                let window = window(SettingsView(model: model, page: .general, assistant: AssistantModel(), query: title),
-                                    NSSize(width: 900, height: height), visible: true)
-                _ = settled(window)
-                tellRing("code.\(name).\(size).before", window)
-                press(spoken(title, in: window).first ?? title, in: window, then: "code.\(name).\(size).page")
-                tellRing("code.\(name).\(size)", window)
-                close(window)
+                search(title, "code.\(name).\(size)", model, height)
             }
         }
     }
