@@ -15,6 +15,7 @@ final class CodingShelf: URLProtocol, @unchecked Sendable {
         return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
 
+    @MainActor
     static func library(offering language: String, _ title: String) throws -> CodingPackLibrary {
         let key = Curve25519.Signing.PrivateKey(), data = try pack(language, title)
         let sha256 = CryptoKit.SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()

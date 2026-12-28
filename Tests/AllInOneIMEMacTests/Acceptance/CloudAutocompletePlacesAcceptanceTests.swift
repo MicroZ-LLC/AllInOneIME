@@ -58,6 +58,7 @@ struct CloudAutocompletePlacesAcceptanceTests {
         + [State(name: "off", on: false, available: true)]
     static let all = withAReason + fine
     static let cloudIsTheAI = ["signedOut", "offSignedOut", "notAgreed", "usedUp", "on", "off"]
+    static let changeTheAI = ["en": "Change", "zh-Hans": "更换"]
     static let signOut = ["en": "Sign Out", "zh-Hans": "退出"]
 
     @Test(arguments: languages, all)
@@ -109,7 +110,8 @@ struct CloudAutocompletePlacesAcceptanceTests {
     func theAIPagesHaveNothingOfAutocomplete(_ language: String, _ state: State) throws {
         let own = try Self.texts("\(language).\(state.name).ai"), inner = try Self.texts("\(language).\(state.name).connection")
         let ai = own + inner, title = try #require(Self.title[language])
-        #expect(!own.isEmpty && !inner.isEmpty)
+        #expect(own.contains(try #require(Self.changeTheAI[language])), "the AI in use isn't read: \(own)")
+        #expect(!inner.isEmpty)
         for text in [Self.near, Self.messages, Self.signIn, Self.again, Self.usedUp] {
             let words = try #require(text[language])
             #expect(!ai.contains { $0.contains(words) }, "AI says \(words): \(ai)")

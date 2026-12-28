@@ -83,6 +83,9 @@ enum PlacesChild {
         }
         if let text = value as? Text { return [strings(text, 0).joined()] }
         if let note = value as? BlockNote { return [note.text] }
+        if let row = value as? AIChosenRow { return texts(row.body, depth + 1) }
+        if let row = value as? SettingsLinkRow { return texts(row.body, depth + 1) }
+        if let block = value as? AutocompleteBlock { return texts(block.body, depth + 1) }
         let mirror = Mirror(reflecting: value)
         guard depth < 80, mirror.displayStyle != .class else { return [] }
         return mirror.children.flatMap { texts($0.value, depth + 1) }
