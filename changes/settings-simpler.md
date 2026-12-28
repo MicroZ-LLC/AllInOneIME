@@ -1,6 +1,6 @@
 ---
 section: Changed
-guide: commands/agent, commands/imessage, commands/js, commands/note, commands/reply, commands/settings, commands/translate, features/autocomplete, features/magic-key, features/menu-bar, features/plugin-library, features/privacy, features/snippets, features/typing-chinese, features/voice-input
+guide: commands/imessage, commands/reply, commands/settings, commands/translate, features/autocomplete, features/magic-key, features/menu-bar, features/plugin-library, features/privacy, features/typing-chinese, features/voice-input
 ---
 
 ## en
