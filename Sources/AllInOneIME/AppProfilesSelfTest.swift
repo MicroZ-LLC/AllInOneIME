@@ -62,7 +62,7 @@ extension SelfTest {
         check(controller.composer.inputLanguage == .chinese && controller.composer.typesResults && controller.composer.aiRefusal() == nil,
               "the mail app's field starts in pinyin, types results out, may use AI")
         improve(controller, client)
-        type("wojintianyoudianbushufu", controller, client)
+        pick("wojintianyoudianbushufu", controller, client)
         act(controller, client)
         if finishConversion(controller, "@improve in the mail app") {
             let rewrites = controller.composer.choices.filter(\.kind.isRewrite)

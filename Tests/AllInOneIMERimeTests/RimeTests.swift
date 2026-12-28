@@ -195,6 +195,7 @@ struct RimeEngineTests {
         _ = composer.handleKeyDown(enter)
         #expect(composer.draft == "@question ")
         for ch in "liangzijisuan" { _ = composer.handleKeyDown(key(ch)) }
+        _ = composer.handleKeyDown(space)
         #expect(composer.handleKeyDown(enter).effects.first == .startCommand(.question, input: "量子计算", id: 1))
         composer.engine?.clearComposition()
     }
@@ -219,6 +220,7 @@ struct RimeEngineTests {
         _ = composer.handleKeyDown(space)
         #expect(composer.draft == "@question 你好@stock AAPL " && !composer.engineState.isAsciiMode)
         for ch in "zenmeyang" { _ = composer.handleKeyDown(key(ch)) }
+        _ = composer.handleKeyDown(space)
         let effects = composer.handleKeyDown(enter).effects
         guard case let .startPlan(outer, plan, _)? = effects.first else {
             Issue.record("expected a plan: \(effects)")
@@ -234,6 +236,7 @@ struct RimeEngineTests {
         #expect(composer.actionKey == .enter)
         startImprove(composer)
         for ch in "wojintianyoudianbushufu" { _ = composer.handleKeyDown(key(ch)) }
+        _ = composer.handleKeyDown(space)
         let r = composer.handleKeyDown(enter)
         #expect(r.handled && r.effects.first == .startConversion(input: "我今天有点不舒服", id: 1))
         _ = composer.handleKeyDown(KeyEvent(keyCode: VirtualKey.delete, characters: "\u{7F}"))
