@@ -51,7 +51,8 @@ answer, brings the current round back into view. A very long round makes the pan
 screen), then it scrolls.
 
 There is no round limit, with any AI. ⌘⏎ at any round shows where the conversation can continue, numbered, picked with ⌥
-and their number (the footer says "⌥+number continue"; while an answer is still coming in ⌘⏎ does nothing, and never
+and their number (the footer says "⌥+number continue"; with pinyin of a
+follow-up still to pick, ⌘⏎ picks it and asks instead; while an answer is still coming in ⌘⏎ does nothing, and never
 reaches the app); ⌫ hides them again. What you type then is the first message there; only ⌥1, ⌥2 … send it (⏎ asks
 nothing more, and opens nothing). A question about selected text, a screenshot or the window in front takes that text along
 (a screenshot's as it was read, the window's as the question sent it, named as there: "Context (Slack: conversation)"),

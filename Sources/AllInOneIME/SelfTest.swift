@@ -1909,7 +1909,7 @@ enum SelfTest {
         let language = settings.uiLanguage
         settings.uiLanguage = "en"
         controller.applySettings()
-        var model = controller.panelModel()
+        var model = controller.panelModel().shown
         if let detail = model.detail, let english = englishNotices[detail] { model.detail = english }
         let interface = [model.footer, model.detail ?? ""] + model.rows.map(\.comment)
         check(!interface.joined().containsHan, "\(name)-en: English interface (\(model.footer) | \(model.detail ?? "-"))")
@@ -1918,7 +1918,7 @@ enum SelfTest {
         try? Data(controller.preedit.utf8).write(to: directory.appendingPathComponent("\(name).marked.txt"))
         settings.uiLanguage = language
         controller.applySettings()
-        showAfresh(controller.panelModel())
+        showAfresh(controller.panelModel().shown)
     }
 
     static func testTypos(_ controller: AllInOneIMEInputController, _ client: FakeTextClient, clear: () -> Void) {
