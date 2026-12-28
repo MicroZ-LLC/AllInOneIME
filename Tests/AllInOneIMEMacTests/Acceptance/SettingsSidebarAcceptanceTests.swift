@@ -6,8 +6,8 @@ struct SettingsSidebarAcceptanceTests {
     typealias Values = [String: String]
 
     private static let told: Result<Values, Error> = Result {
-        let executable = try MagicKeyOnlyOneChild.compile(SettingsSidebarHarness.swift, name: "settings-sidebar")
-        let result = try ReviewUI076Process.run(executable, [], repository: MagicKeyOnlyOneChild.repository, timeout: 120)
+        let executable = try MagicKeyOnlyOneChild.compile(SettingsSidebarGlassHarness.swift + SettingsSidebarHarness.swift, name: "settings-sidebar")
+        let result = try ReviewUI076Process.run(executable, [], repository: MagicKeyOnlyOneChild.repository, timeout: 180)
         guard result.status == 0 else {
             throw MagicKeyOnlyOneChild.Failure(description: "the child failed (\(result.status)):\n\(result.output.suffix(4000))")
         }
