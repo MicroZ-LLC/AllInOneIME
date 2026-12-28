@@ -430,7 +430,7 @@ final class UpdateController: ObservableObject {
     private(set) var task: Task<Void, Never>?
     var activity = UpdateActivity(uptime: ProcessInfo.processInfo.systemUptime, asleep: UpdateController.timeAsleep())
     var lastKey: TimeInterval?, secondsSinceAnyKey = ICloudSyncController.shared.secondsSinceKey
-    var quietTimer: Timer?, quietTask: Task<Void, Never>?, beforeCheck = State.idle
+    var quietTimer: Timer?, quietTask: Task<Void, Never>?, beforeCheck = State.idle, installChannel: URL?
     lazy var automatic = makeAutomatic()
     lazy var notifier: UpdateNotifier = {
         let notifier = UpdateNotifier(poster: SystemUpdateNotices.shared, defaults: defaults)
@@ -547,7 +547,7 @@ final class UpdateController: ObservableObject {
             NSWorkspace.shared.openWithoutWaiting(downloadPage(for: manifest))
             return nil
         }
-        state = .downloading(manifest, nil)
+        (state, installChannel) = (.downloading(manifest, nil), channel)
         let (updater, locations) = (updater, locations)
         let reopenSettings = SettingsWindow.shared.isVisible
         task = Task { [weak self] in
@@ -584,15 +584,15 @@ final class UpdateController: ObservableObject {
 
     private func installFailed(_ manifest: UpdateManifest, _ error: Error) async {
         task = nil
-        guard !Task.isCancelled, !remembersLeftBeta else { return channelChanged() }
+        guard !Task.isCancelled, installChannel == channel else { return channelChanged() }
         automatic.failed(manifest.version, error)
         state = .failed(UpdateText.describe(error), manifest)
         await notifier.installFailed(manifest.version)
     }
 
-    func respond(_ action: UpdateNoticeAction) {
+    func respond(_ action: UpdateNoticeAction, version: String? = nil) {
         do {
-            try notifier.respond(action)
+            try notifier.respond(action == .update && isWithdrawn(version) ? .open : action)
         } catch {
             log.error("could not turn update notifications off: \(String(describing: error), privacy: .public)")
         }

@@ -4,7 +4,7 @@ import Testing
 @Suite(.serialized)
 struct BetaChannelTests {
     @Test(arguments: ["beta-switch", "beta-file", "beta-restart", "beta-checking", "beta-downloading", "beta-staged", "beta-large",
-                       "beta-command", "beta-unreachable"])
+                       "beta-joining", "beta-notice", "beta-command", "beta-unreachable"])
     func theSwitchDecidesWhichUpdateIsOffered(way: String) throws {
         let report = try ControllerOffMainChild.run(way)
         for (name, held) in report.sorted(by: { $0.key < $1.key }) { #expect(held == "true", "\(way), \(name): \(report)") }
@@ -63,6 +63,7 @@ enum BetaChannelHarness {
         func permission() async -> UpdateNoticePermission { .denied }
         func askPermission() async -> Bool { false }
         func post(_ notice: UpdateNotice) async {}
+        func withdraw() {}
     }
 
     @MainActor
@@ -120,6 +121,8 @@ enum BetaChannelHarness {
                 case "beta-restart": try restarting()
                 case "beta-staged": try leavingOnceStaged()
                 case "beta-large": try checkingWithALargeFile()
+                case "beta-joining": try joiningWhileDownloading()
+                case "beta-notice": try clickingAnOldNotice()
                 case "beta-command": try leavingDuringTheCommand()
                 case "beta-checking": try whileChecking()
                 case "beta-downloading": try whileDownloading()
@@ -242,6 +245,36 @@ enum BetaChannelHarness {
             OffMain.say("left.upToDate", isUpToDate())
             OffMain.say("left.removed", settles { staged.isEmpty })
             OffMain.say("left.notAgain", updates.install() == nil)
+        }
+
+        static func joiningWhileDownloading() throws {
+            try serve("stable.json", "0.8.1")
+            updates.check(userInitiated: true)
+            OffMain.say("stable.offered", offers("0.8.1"))
+            BetaFeedStub.serve("update.zip", archive)
+            BetaFeedStub.hold("update.zip")
+            OffMain.say("install.started", updates.install() == "0.8.1")
+            OffMain.say("install.downloads", settles { BetaFeedStub.asked("update.zip") })
+            try choose(beta: true)
+            OffMain.say("joined.goesOn", updates.state.manifest?.version == "0.8.1" && !BetaFeedStub.asked("beta.json"))
+            BetaFeedStub.release("update.zip")
+            OffMain.say("joined.offered", offers("0.9.0"))
+        }
+
+        static func clickingAnOldNotice() throws {
+            var opened = 0
+            updates.notifier.openAbout = { opened += 1 }
+            updates.notifier.install = { updates.install() }
+            try serve("stable.json", "0.8.1")
+            try choose(beta: true)
+            OffMain.say("on.offered", offers("0.9.0"))
+            try choose(beta: false)
+            OffMain.say("left.offered", offers("0.8.1"))
+            updates.respond(.update, version: "0.9.0")
+            OffMain.say("old.opens", opened == 1 && updates.task == nil && updates.available?.version == "0.8.1")
+            BetaFeedStub.hold("update.zip")
+            updates.respond(.update, version: "0.8.1")
+            OffMain.say("offered.installs", opened == 1 && updates.task != nil)
         }
 
         static func leavingOnceStaged() throws {

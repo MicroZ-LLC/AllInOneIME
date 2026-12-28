@@ -56,6 +56,7 @@ public protocol UpdateNoticePoster: AnyObject {
     func permission() async -> UpdateNoticePermission
     func askPermission() async -> Bool
     func post(_ notice: UpdateNotice) async
+    func withdraw()
 }
 
 @MainActor
@@ -127,6 +128,7 @@ public final class UpdateNotifier {
 
     public func forget() {
         for key in [Self.notifiedKey, Self.reminderKey, Self.installingKey] { defaults.removeObject(forKey: key) }
+        poster.withdraw()
     }
 
     public func respond(_ action: UpdateNoticeAction) throws {

@@ -6,7 +6,8 @@ import UserNotifications
 final class SystemUpdateNotices: UpdateNoticePoster {
     static let shared = SystemUpdateNotices()
     nonisolated static let category = "update-available"
-    nonisolated static let userInfoKey = "update"
+    nonisolated static let userInfoKey = "update", versionKey = "updateVersion"
+    nonisolated private static let prefix = "update-"
 
     func permission() async -> UpdateNoticePermission {
         switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
@@ -27,7 +28,7 @@ final class SystemUpdateNotices: UpdateNoticePoster {
         content.title = notice.title
         content.body = String(notice.body.prefix(240))
         content.sound = .default
-        content.userInfo = [Self.userInfoKey: notice.kind.rawValue]
+        content.userInfo = [Self.userInfoKey: notice.kind.rawValue, Self.versionKey: notice.version]
         if notice.kind == .available {
             center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [
                 UNNotificationAction(identifier: UpdateNoticeAction.update.rawValue, title: tr("更新", "Update"), options: []),
@@ -36,10 +37,19 @@ final class SystemUpdateNotices: UpdateNoticePoster {
             content.categoryIdentifier = Self.category
         }
         do {
-            try await center.add(UNNotificationRequest(identifier: "update-\(notice.kind.rawValue)-\(notice.version)", content: content, trigger: nil))
+            try await center.add(UNNotificationRequest(identifier: "\(Self.prefix)\(notice.kind.rawValue)-\(notice.version)", content: content, trigger: nil))
             log.notice("update notification: \(notice.kind.rawValue, privacy: .public) \(notice.version, privacy: .public)")
         } catch {
             log.error("could not post the update notification: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    func withdraw() { Self.removeDelivered() }
+
+    nonisolated private static func removeDelivered() {
+        UNUserNotificationCenter.current().getDeliveredNotifications { delivered in
+            let ids = delivered.map(\.request.identifier).filter { $0.hasPrefix(prefix) }
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
 

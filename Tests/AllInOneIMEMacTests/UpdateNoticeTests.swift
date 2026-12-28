@@ -27,6 +27,8 @@ struct UpdateNoticeTests {
         }
 
         func post(_ notice: UpdateNotice) async { posted.append(notice) }
+
+        func withdraw() { posted = [] }
     }
 
     final class Fixture {
@@ -171,6 +173,18 @@ struct UpdateNoticeTests {
         poster.state = .allowed
         #expect(await notifier.found(manifest, availability: .available, installable: true))
         #expect(poster.asked == 1 && poster.posted.map(\.version) == ["0.7.1"])
+    }
+
+    @Test func aForgottenVersionLeavesNoNotice() async throws {
+        let fixture = try Fixture(config: "{}")
+        defer { fixture.remove() }
+        let poster = FakePoster()
+        let notifier = fixture.notifier(poster)
+        #expect(await notifier.found(try Self.manifest("0.9.0"), availability: .available, installable: true))
+        notifier.forget()
+        #expect(poster.posted.isEmpty && notifier.lastNotified == nil)
+        #expect(await notifier.found(try Self.manifest("0.8.1"), availability: .available, installable: true))
+        #expect(poster.posted.map(\.version) == ["0.8.1"])
     }
 
     @Test func theUsersOwnCheckCountsAsTold() async throws {

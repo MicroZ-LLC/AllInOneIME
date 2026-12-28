@@ -17,6 +17,11 @@ extension UpdateController {
         defaults.bool(forKey: Self.betaKey) ? releaseNotes(for: manifest.version) : Self.releasesPage
     }
 
+    func isWithdrawn(_ version: String?) -> Bool {
+        guard let version else { return false }
+        return state.manifest.map { SemVer.compare(version, $0.version) > 0 } ?? true
+    }
+
     var remembered: UpdateManifest? {
         guard let data = defaults.data(forKey: Self.manifestKey), let signature = defaults.data(forKey: Self.signatureKey) else { return nil }
         return try? Updater.verify(manifest: data, signature: signature, publicKey: updater.publicKey)
