@@ -56,7 +56,7 @@ public protocol UpdateNoticePoster: AnyObject {
     func permission() async -> UpdateNoticePermission
     func askPermission() async -> Bool
     func post(_ notice: UpdateNotice) async
-    func withdraw()
+    func withdraw(_ version: String)
 }
 
 @MainActor
@@ -72,7 +72,7 @@ public final class UpdateNotifier {
     public var install: () -> String?
     public var openAbout: () -> Void
     public var now: () -> Date = Date.init
-    private var posting = false
+    private var posting: Int?
     private var forgotten = 0
 
     public init(poster: any UpdateNoticePoster, defaults: UserDefaults = .standard, configURL: URL = Config.defaultURL) {
@@ -106,10 +106,10 @@ public final class UpdateNotifier {
 
     @discardableResult
     public func found(_ manifest: UpdateManifest, availability: UpdateAvailability, installable: Bool) async -> Bool {
-        guard availability == .available, installable, !posting, wants(manifest.version) else { return false }
-        posting = true
-        defer { posting = false }
+        guard availability == .available, installable, posting != forgotten, wants(manifest.version) else { return false }
         let round = forgotten
+        posting = round
+        defer { if posting == round { posting = nil } }
         let allowed: Bool
         switch await poster.permission() {
         case .allowed: allowed = true
@@ -119,7 +119,7 @@ public final class UpdateNotifier {
         guard allowed, round == forgotten, wants(manifest.version) else { return false }
         await poster.post(.available(manifest))
         guard round == forgotten else {
-            poster.withdraw()
+            poster.withdraw(manifest.version)
             return false
         }
         remember(UpdateReminder.adding(manifest.version, to: reminder, now: now()))
@@ -134,8 +134,8 @@ public final class UpdateNotifier {
 
     public func forget() {
         forgotten += 1
+        if let lastNotified { poster.withdraw(lastNotified) }
         for key in [Self.notifiedKey, Self.reminderKey, Self.installingKey] { defaults.removeObject(forKey: key) }
-        poster.withdraw()
     }
 
     public func respond(_ action: UpdateNoticeAction) throws {
@@ -163,6 +163,6 @@ public final class UpdateNotifier {
         let round = forgotten
         guard await poster.permission() == .allowed, round == forgotten else { return }
         await poster.post(.failed(version))
-        if round != forgotten { poster.withdraw() }
+        if round != forgotten { poster.withdraw(version) }
     }
 }

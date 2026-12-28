@@ -36,7 +36,7 @@ struct UpdateNoticeTests {
             whilePosting()
         }
 
-        func withdraw() { posted = [] }
+        func withdraw(_ version: String) { posted.removeAll { $0.version == version } }
     }
 
     final class Fixture {

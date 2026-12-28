@@ -72,7 +72,7 @@ enum BetaChannelHarness {
 
         func askPermission() async -> Bool { true }
         func post(_ notice: UpdateNotice) async { posted.append(notice.version) }
-        func withdraw() { posted = [] }
+        func withdraw(_ version: String) { posted.removeAll { $0 == version } }
     }
 
     @MainActor
@@ -318,11 +318,13 @@ enum BetaChannelHarness {
             updates.check(userInitiated: false)
             OffMain.say("on.asked", settles { poster.asked == 1 })
             BetaFeedStub.serve("beta.json", nil)
+            try serve("stable.json", "0.8.1")
             updates.check(userInitiated: false)
-            OffMain.say("pulled.upToDate", isUpToDate())
+            OffMain.say("pulled.offered", offers("0.8.1") && settles { poster.asked == 2 })
             poster.waits = false
-            RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-            OffMain.say("pulled.notTold", poster.posted.isEmpty && updates.notifier.lastNotified == nil)
+            OffMain.say("pulled.told", settles { updates.notifier.lastNotified == "0.8.1" })
+            _ = OffMain.pump(0.2)
+            OffMain.say("pulled.onlyStable", poster.posted == ["0.8.1"] && updates.notifier.lastNotified == "0.8.1")
         }
 
         static func leavingOnceStaged() throws {
