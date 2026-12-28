@@ -100,3 +100,23 @@
   `~/Library/Application Support/AllInOneIME/iCloudSync/state.json`；黑话库同步时，它最近的几份内容存在旁边的 `jargon-base.json`
   里（只有你的用户能读），用来合并两台 Mac 的列表。
 - 日志不记录输入内容。macOS 对所有第三方输入法都会提示"开发者能获取你输入的内容"，这是系统的通用提示。
+
+## 各样东西存在哪里
+
+API 密钥、令牌和密码在钥匙串里。其余的：
+
+| 位置 | 内容 |
+|---|---|
+| `~/.config/allinoneime/config.json` | 设置，从不放密钥或密码 |
+| `~/.config/allinoneime/jargon.txt`、`plugins/`、`extensions/` | 黑话库、装好的插件、你的脚本扩展 |
+| `~/Library/Application Support/AllInOneIME/LanguagePacks/`、`CodingPacks/` | 下载的语言包和代码包 |
+| `~/Library/Application Support/AllInOneIME/Rime` | Rime 用户目录：拼音学到的词、个人词库的副本。你自己的 `*.custom.yaml` 也放这里，放好后在输入法菜单里点「重新部署词库」。重装不会动它 |
+| `~/Library/Application Support/AllInOneIME/recent-questions.json` | 最近 5 个 `@question` 和答案 |
+| `~/Library/Application Support/AllInOneIME/clipboard-history.json`、`clipboard-history-images/` | 剪贴板历史 |
+| `~/Library/Application Support/AllInOneIME/learned.json` | 输入法学到的：每个 App 从哪种输入开始、选过的建议等 |
+| `~/Library/Application Support/AllInOneIME/usage.json` | 本周统计 |
+| `~/Library/Application Support/AllInOneIME/claude-session`、`codex-session`、`antigravity-session`、`kiro-session` | `@question` 在那个 CLI 里自己的会话用的文件夹 |
+| `~/Library/Application Support/AllInOneIME/Sources/` | 扩展来源的克隆，记着每个的地址和提交 |
+| `~/Library/Application Support/AllInOneIME/iCloudSync/` | 这台 Mac 通过 iCloud 同步过什么（只有打开同步才有） |
+| `~/Library/Caches/AllInOneIME` | 缓存：建议来源的列表、脚本扩展最后的状态行、成功连接过的 AI 服务地址 |
+| `~/Library/Logs/AllInOneIME` | 日志：Rime 的，以及记录更新过程的 `update.log` |

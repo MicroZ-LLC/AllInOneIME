@@ -146,3 +146,23 @@ Typing is local. Text goes out when you send it on purpose (the action key on a 
   `~/Library/Application Support/AllInOneIME/iCloudSync/state.json`; while the jargon list syncs, its last versions are
   kept beside that file in `jargon-base.json` (readable only by your user account), to merge the lists of two Macs.
 - Logs don't record what you type. For every third-party input method, macOS warns "The developer can access anything you type with this input source"; it's a generic system warning.
+
+## Where it is on this Mac
+
+API keys, tokens and passwords are in the keychain. The rest:
+
+| Where | What |
+|---|---|
+| `~/.config/allinoneime/config.json` | Settings, never a key or password |
+| `~/.config/allinoneime/jargon.txt`, `plugins/`, `extensions/` | The jargon list, installed plugins, your script extensions |
+| `~/Library/Application Support/AllInOneIME/LanguagePacks/`, `CodingPacks/` | Downloaded language packs and coding packs |
+| `~/Library/Application Support/AllInOneIME/Rime` | Rime's user folder: the words pinyin learned, and copies of your personal dictionaries. Your own `*.custom.yaml` files go here too; then pick Redeploy Dictionaries in the input menu. Reinstalling doesn't touch it |
+| `~/Library/Application Support/AllInOneIME/recent-questions.json` | Your last 5 `@question`s and their answers |
+| `~/Library/Application Support/AllInOneIME/clipboard-history.json`, `clipboard-history-images/` | Clipboard history |
+| `~/Library/Application Support/AllInOneIME/learned.json` | What the input method learned: the input each app starts in, the suggestion rows picked and the like |
+| `~/Library/Application Support/AllInOneIME/usage.json` | This week's stats |
+| `~/Library/Application Support/AllInOneIME/claude-session`, `codex-session`, `antigravity-session`, `kiro-session` | The folder `@question`'s own session of that CLI runs in |
+| `~/Library/Application Support/AllInOneIME/Sources/` | Extension sources' clones, with the address and commit of each |
+| `~/Library/Application Support/AllInOneIME/iCloudSync/` | What this Mac synced through iCloud (only with sync on) |
+| `~/Library/Caches/AllInOneIME` | Caches: suggestion sources' lists, script extensions' last status lines, the provider addresses a request succeeded at |
+| `~/Library/Logs/AllInOneIME` | Logs: Rime's, and `update.log` for updates |
