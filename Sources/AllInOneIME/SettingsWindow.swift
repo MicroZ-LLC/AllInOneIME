@@ -790,7 +790,7 @@ struct SettingsView: View {
         BlockSection {
             VStack(alignment: .leading, spacing: 8) {
                 explained(SettingsSpot.inputLanguages.title,
-                          UIText.inputLanguagesHelp(model.config.switchKey, switches: model.config.inputs.count > 1))
+                          UIText.inputLanguagesHelp(model.config))
                 HStack(spacing: 6) {
                     SettingsChips(items: model.config.inputLanguages,
                                   name: { SessionText.inputName($0, language: UIText.language, chinese: model.config.typedChinese) },
@@ -854,7 +854,7 @@ struct SettingsView: View {
                 .disabled(full || LanguagePack.for(language).map(isDownloading) ?? false)
             }
             if !missing.isEmpty { Divider() }
-            Text(tr("更多输入语言即将支持", "More input languages are coming"))
+            MoreInputLanguages()
             if !codeAdded {
                 Divider()
                 Section(tr("代码", "Code")) {
