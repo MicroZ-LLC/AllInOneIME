@@ -29,6 +29,7 @@ extension RimeEngineTests {
         }
         _ = composer.handleKeyDown(space)
         for character in "zenmeyang" { _ = composer.handleKeyDown(key(character)) }
+        _ = composer.handleKeyDown(space)
 
         let effects = composer.handleKeyDown(enter).effects
         guard case let .startPlan(command, plan, _)? = effects.first else {

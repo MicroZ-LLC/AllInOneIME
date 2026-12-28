@@ -22,6 +22,8 @@ These features do not depend on the app in front:
 - Typing in every input language (pinyin and the other inputs), candidates, Shift to switch the language.
 - The `@` list and the commands that need no context: `@translate`, `@improve` and `@question` on what you type,
   `@open`, `@note`, `@reminder`, a sum (`@3*7`), an address, your own commands, snippets and script extensions.
+- Pinyin after `@` typed as in normal typing, `⏎` putting its letters in as typed, and the commands listed after a pause:
+  by design in every app. Tested with the panel alone, not by typing in installed apps.
 - Hangul after `@` and in follow-ups with Korean input, and Korean and Japanese times in `@reminder`: tested in TextEdit in a
   trial build, by design in other apps.
 - Clipboard history (⌃V). Its list beside a command's panel is by design in every app: tested with the panels alone, and

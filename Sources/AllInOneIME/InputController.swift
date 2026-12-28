@@ -504,14 +504,7 @@ final class AllInOneIMEInputController: IMKInputController {
                 readSelectionAfterKey(id: id, in: target)
             case let .ghost(text): showGhost(text, in: target)
             case let .offer(offer): showOffer(offer, in: target)
-            case let .startTimer(.notice(token), seconds):
-                let box = WeakBox(self)
-                let timer = Timer(timeInterval: seconds, repeats: false) { _ in
-                    MainActor.assumeIsolated { box.value?.received(.timer(.notice(token))) }
-                }
-                RunLoop.main.add(timer, forMode: .default)
-            case let .startTimer(id, seconds):
-                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in self?.received(.timer(id)) }
+            case let .startTimer(id, seconds): start(id, after: seconds, for: target)
             case let .platform(.startVoice(id, language)):
                 startVoice(id: id, language: language)
             case let .platform(.stopVoice(id)):
@@ -759,7 +752,7 @@ final class AllInOneIMEInputController: IMKInputController {
         let panel = CandidatePanel.shared
         panel.take(by: self, .session({ [weak self] in self?.received($0) }, rows: true,
                                       chip: { [weak self] part in self?.translateChipClicked(part) }))
-        show(model, anchoredIn: client)
+        show(model.shown, anchoredIn: client)
         hideGhostBehindRows()
     }
 

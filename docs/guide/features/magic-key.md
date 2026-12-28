@@ -17,6 +17,16 @@ description: The key that opens the commands, and how to change it.
 
 When the key changes, one of three animations plays: stardust, waves of coloured light or a lavender beam. Click the big key to see another.
 
+## Type a sentence after it
+
+1. Type the magic key, then your sentence. In Chinese, the words to pick are right under it, as in normal typing.
+2. Want an English word in it? Type its letters and press `⏎`. They go in as typed, and nothing runs yet.
+3. With the words picked, stop for a moment or press `↓`. The commands that fit are listed.
+4. Press `⏎` to run the first one, or choose another with `↑` `↓`.
+
+If the first letters name a command, an app or an emoji, such as `@tr` or `@party`, `⏎` does that. The line at the
+bottom says so.
+
 ## Open the last AI result again
 
 You left the field and want the answer back. You have 10 minutes.

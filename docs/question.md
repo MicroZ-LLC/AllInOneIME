@@ -35,7 +35,7 @@ of the selection, and ⌫ deletes the selection; ⌥⌫ deletes the word before 
 a selection, both delete it). ⌘C copies the selection ("Copied"), ⌘X cuts it, ⌘V pastes on the line, ⌘Z undoes and ⌘⇧Z
 redoes (a run of typing, or of ⌫, is one step; the history ends when the question is sent or the panel closes). Pinyin
 being typed goes into the line first, as Space would pick it; ⌘Z only takes it away. Esc with a selection only removes
-it. ⏎ still sends the whole line.
+it. ⏎ on pinyin not picked yet puts its letters in as typed; ⏎ then sends the whole line.
 
 Drag over any message in the conversation (your question, an answer, a version, the original) to select part of it,
 within that message: ⌘C copies just that part, line breaks kept ("Copied"), and the panel stays; ⇧⏎ inserts it, as
@@ -51,7 +51,8 @@ answer, brings the current round back into view. A very long round makes the pan
 screen), then it scrolls.
 
 There is no round limit, with any AI. ⌘⏎ at any round shows where the conversation can continue, numbered, picked with ⌥
-and their number (the footer says "⌥+number continue"; while an answer is still coming in ⌘⏎ does nothing, and never
+and their number (the footer says "⌥+number continue"; with pinyin of a
+follow-up still to pick, ⌘⏎ picks it and asks instead; while an answer is still coming in ⌘⏎ does nothing, and never
 reaches the app); ⌫ hides them again. What you type then is the first message there; only ⌥1, ⌥2 … send it (⏎ asks
 nothing more, and opens nothing). A question about selected text, a screenshot or the window in front takes that text along
 (a screenshot's as it was read, the window's as the question sent it, named as there: "Context (Slack: conversation)"),
