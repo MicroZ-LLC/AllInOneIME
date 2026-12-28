@@ -65,7 +65,7 @@ extension AllInOneIMEInputController {
         pendingReplace = Task { @MainActor [weak self] in
             defer { stopWatching() }
             let inTerminal = await Task.detached { isInPageTerminal(app) }.value
-            func isSameField() -> Bool { self.map { $0.fieldSession == session && $0.keysReach(target) } == true && !clicks.any }
+            @MainActor func isSameField() -> Bool { self.map { $0.fieldSession == session && $0.keysReach(target) } == true && !clicks.any }
             guard !Task.isCancelled else { return }
             var selected = target.selectedRange()
             if !inTerminal, isSameField(), selected.length > 0, selected.length != NSNotFound {
