@@ -244,9 +244,13 @@ CLI 回答要 1 秒以上，所以要快的（改写、翻译、回复）用你�
   （那个仓库检出在本仓库旁边的 `../AllInOneIME-site`，或 `SITE_DIR` 指定的位置）（版本、build 号和最低 macOS 从 App 里读，下载地址、大小、SHA-256、
   更新说明的地址和摘要），再用登录钥匙串里的密钥（`allinoneime-releases-signing`，macOS 可能会问是否允许）签名成 `update-v2.json.sig`。
   两个文件都提交到官网仓库，先不要推送。
+- 想先发 beta，就在同一条命令里加 `UPDATE_BETA=1`：写出的是 `update-beta.json` 和它的 `.sig`，只有打开了「接收 beta 更新」的 Mac 会读；
+  GitHub 的 release 不要设成 “Latest”，下载链接指向的是它。用着没问题了，`make update-promote` 把这两个文件原样盖到 `update-v2.json` 和它的
+  `.sig` 上：同一个包推给所有人，再把它的 GitHub release 设成 “Latest”。beta 有问题就发下一个，版本号要更高。
 - GitHub 的 `v<版本>` release，先在发布提交上建成草稿：放进磁盘映像、它的 `.sha256` 和更新压缩包，发布说明用 `build/release-notes.md`，最后加上
   磁盘映像的 SHA-256 那一行。发布它就会打上标签，要由所有者来做（这个仓库里只有管理员和流水线的 App 能打标签）；发布以后里面的东西就不能再改，
-  所以文件要先放齐。
+  所以文件要先放齐。如果改在 MicroZ-LLC/AllInOneIME-releases 发布，`make update-manifest` 要加上
+  `RELEASE_REPOSITORY=MicroZ-LLC/AllInOneIME-releases`。
 - 文件能下载以后，把官网的提交推到它的 `main`，推送会自动部署。然后是第 8 到 10 步。
 
 ## 许可证

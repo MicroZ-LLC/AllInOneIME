@@ -37,6 +37,11 @@ clicking the notification opens General. It's never a window, so a key you are t
 AllInOneIME may notify you only before the first one, and if you say no, the line in General and the menu bar panel is all.
 "Check for updates automatically", on the same page, turns the daily look itself off. Updating from the app works from 0.6.3
 on; to update an older version, or if you prefer, install the new version's disk image over it, without uninstalling first.
+
+To get new versions before everyone else, turn on "Get beta updates" on that page (0.8.0 and later; off by default, and this
+Mac's own). A beta may have problems; one that holds up then goes to everyone as it is. Turn it off, and this Mac stays on
+the version it has until a newer stable one is out: it never goes back to an older one.
+
 Before upgrading, read the [changelog](../CHANGELOG.md): it has each version's changes and upgrade notes.
 
 Updating to 0.6.3 from an earlier version: 0.6.3 is the first version signed with a Developer ID, so the keychain

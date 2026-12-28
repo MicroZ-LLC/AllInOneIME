@@ -170,6 +170,7 @@ All settings are stored in `~/.config/allinoneime/config.json`; after a change, 
 | `checkForUpdates` | Look for a new version once a day, in the background | `true` |
 | `installsUpdates` | A new version found that way is installed by itself while you aren't typing ([when](install.md)); off, only when you click Update. Only while `checkForUpdates` is on | `true` |
 | `notifiesUpdates` | A macOS notification reminds you of a new version that isn't installed automatically (when found, after 3 days, then weekly), with Update and Don't Show Again (which turns this off); only while `checkForUpdates` is on | `true` |
+| `betaUpdates` | New versions come from the beta updates too, before everyone else gets them; off, this Mac stays on its version until a newer stable one is out. Never synced | `false` |
 | `sendsInstallID` | The update check's request for the manifest carries this Mac's random install ID, so installs can be counted (see Privacy); off deletes it. Never synced | `true` |
 | `agent` | The coding agent `@agent` hands the text to (Settings → Commands → Hand to agent): `claude` (Claude Code), `gemini` (Gemini CLI), `kiro` (Kiro CLI) or `custom` | `claude` |
 | `agentCommand` | The custom agent's command, what you typed added as its last argument, e.g. `["muse", "--"]` | `[]` |
