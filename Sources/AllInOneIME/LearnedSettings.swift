@@ -89,8 +89,8 @@ struct LearnedSheet: View {
                 } header: {
                     SectionTitle(SettingsSpot.learned.title, icon: SettingsPage.privacy.icon)
                 } footer: {
-                    Text(tr("只存在这台 Mac 上，不同步：只有 App、输入、次数、模型、命令名、中英文之间加不加空格，和 xswl 这样的字母你连续原样上屏了几次；不存你打的别的字。忘掉的以后还会再学。",
-                            "Kept on this Mac only, never synced: only apps, inputs, counts, models, command names, whether you space Chinese and English, and how often in a row you put in letters such as xswl as typed; nothing else you type. What you forget can be learned again."))
+                    Text(tr("只存在这台 Mac 上，不同步：只有 App、输入、次数、模型、命令名、中英文之间加不加空格，和你原样上屏的 xswl 这样的字母（连续几次、什么时候）；不存你打的别的字。你从候选里删掉的字母也留在这里，免得再出现，直到你忘掉它们。忘掉的以后还会再学。",
+                            "Kept on this Mac only, never synced: only apps, inputs, counts, models, command names, whether you space Chinese and English, and letters such as xswl that you put in as typed, with how often in a row and when; nothing else you type. Letters you remove from the candidates stay here too, so as not to come up again, until you forget them. What you forget can be learned again."))
                         .font(.caption).foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 }
